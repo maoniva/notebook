@@ -166,11 +166,23 @@ impl OpenLibrary {
 
     /// Applies to the open library what storage wrote of a remote change, as [`OpenLibrary::write_remote_change`]
     /// gave it: the notebooks, the summaries of its notes, and the blocks it puts and removes among the loaded
-    /// blocks, where the loaded blocks reach. Nothing it applies is unsaved, and it is no undo step.
+    /// blocks, where the loaded blocks reach. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
+    /// history at the steps that name a block it wrote or a note the open notebook lost, as
+    /// [`UndoSteps::cut_at_remote_change`] does.
+    ///
+    /// [`UndoSteps::cut_at_remote_change`]: notebook_editing::UndoSteps::cut_at_remote_change
     pub fn apply_remote(&mut self, taken: &RemoteChangeTaken) {
         let Some(written) = taken.written.as_ref() else {
             return;
         };
+        let written_blocks: Vec<BlockId> = (written.written.iter())
+            .filter_map(|item| match item.id {
+                ContentId::Block(block) => Some(block),
+                ContentId::Notebook(_) | ContentId::Note(_) => None,
+            })
+            .collect();
+        self.undo_steps
+            .cut_at_remote_change(&written_blocks, &taken.remove_notes);
         let Some(notes) = self.follow_remote_notes(written) else {
             return;
         };

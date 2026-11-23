@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use crate::script::run::{DeviceStart, DeviceSync, RunPlace, ScriptRun};
 use crate::script::scene::Scene;
 use crate::script::steps::Step;
-use crate::script::sync_steps::SyncStep;
+use crate::script::sync_steps::{ServerStep, SyncStep};
 use crate::script::{Failure, OpenScriptHost};
-use crate::sync_harness::{HarnessServer, RoundEnd};
+use crate::sync_harness::{HARNESS_LIBRARY, HarnessServer, RoundEnd};
+use sync_test_server::ServerSettings;
 
 const SYNC_ALL_TURNS: usize = 4;
 
@@ -97,6 +98,18 @@ impl DevicesRun {
                     .map_err(|message| format!("on {device}: {message}"))
             }
             Step::Sync(SyncStep::Sync { device: None, .. }) => self.sync_all(),
+            Step::Sync(SyncStep::Server(server_step)) => {
+                let server = &mut self.server.server;
+                match server_step {
+                    ServerStep::LosesTheNextReply => server.lose_next_reply(),
+                    ServerStep::IsFull => {
+                        server
+                            .set_used_bytes(HARNESS_LIBRARY, ServerSettings::DEPLOYED.quota_bytes);
+                    }
+                    ServerStep::HasRoom => server.set_used_bytes(HARNESS_LIBRARY, 0),
+                }
+                Ok(())
+            }
             _ => Err(
                 "a script of several devices takes each step on a device, as in \"on A: refresh\""
                     .to_owned(),

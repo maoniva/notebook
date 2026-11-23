@@ -4,6 +4,7 @@ use sync_test_server::MemoryServer;
 use std::path::Path;
 
 use notebook_store::Save;
+use notebook_sync_contract::ToApp;
 
 use crate::generated_library::make_library_file;
 use crate::script::run::{DeviceSync, ScriptRun};
@@ -11,18 +12,30 @@ use crate::script::sync_steps::SyncStep;
 use crate::sync_harness::{AppSide, RoundDone, RoundEnd};
 
 impl ScriptRun {
-    pub(super) fn take_sync_step(&self, step: &SyncStep) -> Result<(), String> {
+    pub(super) fn take_sync_step(&mut self, step: &SyncStep) -> Result<(), String> {
         match step {
             SyncStep::ExpectSyncStatus(expected) => {
-                let status = self.host.app().sync_status();
-                if status == *expected {
+                let line = self.host.app().sync_status_line();
+                if line == expected.as_deref() {
                     Ok(())
                 } else {
                     Err(format!(
-                        "expected the sync status {expected:?}, but it is {status:?}"
+                        "expected the sync status line {expected:?}, but it is {line:?}"
                     ))
                 }
             }
+            SyncStep::EngineSendsStatus(status) => {
+                let engine = self.scripted_sync.as_ref().ok_or(
+                    "the scene names no scripted sync engine, as in \"sync engine scripted\"",
+                )?;
+                engine.send(ToApp::Status(*status));
+                self.host.pass_thread_wakes();
+                self.take_requests();
+                Ok(())
+            }
+            SyncStep::Server(_) => Err(
+                "the server is the server of several devices, and the scene names none".to_owned(),
+            ),
             SyncStep::ExpectLibraryWrites(expected) => {
                 let writes = self.storage.take_library_writes();
                 if writes == *expected {
@@ -32,6 +45,16 @@ impl ScriptRun {
                         "expected the library writes {expected:?}, but they are {writes:?}"
                     ))
                 }
+            }
+            SyncStep::RemoteChangePutsText { block, text } => {
+                let block = self.names.block(*block)?;
+                self.scripted_sync
+                    .as_mut()
+                    .ok_or("the scene's app syncs through no scripted sync engine")?
+                    .put_block_text(block, text)?;
+                self.host.pass_thread_wakes();
+                self.take_requests();
+                Ok(())
             }
             SyncStep::Sync { .. } => {
                 Err("a round syncs a device, and the scene names no devices".to_owned())

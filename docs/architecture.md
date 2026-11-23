@@ -297,12 +297,18 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
 ## Identity
 
 - **Name shown to people:** "Notebook Rust" while it is in development.
-- **Identifier:** `com.avinoam.notebook-rust`.
+- **Identifier:** `com.maoniva.notebook`.
 - **Data folder:** named after the identifier, in each platform's usual place: `~/.local/share/` on Linux and
   `~/Library/Application Support/` on the Mac.
 
 The identifier is new on purpose. `com.avinoam.notebook` belongs to the Swift app and holds the owner's real notes,
 and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never reads or writes either folder.
+
+Until 23 November 2026 the identifier was `com.avinoam.notebook-rust`. The owner's free personal team made a Mac
+profile for it, and an identifier belongs to one team only, so the paid team, which signs the iPhone app, could not
+make the Mac profile that iCloud Keychain needs (#162, #192). Its folder keeps the copy of the owner's notes from
+before the change, and the app treats it as another app's: any folder whose name starts with `com.avinoam.` or
+`com.maoniva.`, other than the app's own, is one.
 
 ## Libraries
 
@@ -390,7 +396,7 @@ other than the scroll.
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 240 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs |
 | Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 4 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing |
 | Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing |
-| Writing a slice of 32 blocks: 32 changed blocks of the 8,200-block note in one save, from sending the request to the storage thread to taking in its reply, with the change queue's triggers and every other trigger of the library file, 100 writes (`measure-slice-writing`, ticket #151); a remote change of one slice writes as many (`docs/design/sync.md`, "Applying a slice") | 95 in 100 within 1 ms | Over the budget: 95 in 100 within 9.95, 9.56 and 4.94 ms over three runs, the median 9.40, 9.15 and 3.17 ms (ticket #151, `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured |
+| Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 4 ms | Over the budget at the slice size of 32: 95 in 100 within 11.74 to 25.54 ms over six runs. A slice of 4 held it in two runs (2.01 and 1.80 ms) and missed it in four (4.20 to 5.37 ms) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured |
 | Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 99 in 100 within 2 ms | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured |
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 95 in 100 within 12 ms | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured |
 | Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | 95 in 100 within 50 ms | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured |

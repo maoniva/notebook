@@ -436,7 +436,7 @@ def colour_distance(one, other):
 FIRST_LINE = "Lunch with Sam on March 14 at noon."
 LIST_LINES = ["Bread", "Milk", "Eggs"]
 PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
-APP_CLIPBOARD_FORMAT = "com.avinoam.notebook-rust.fragment"
+APP_CLIPBOARD_FORMAT = "com.maoniva.notebook.fragment"
 PINYIN_KEYS = ["n", "i", "h", "a", "o"]
 WHEEL_CLICKS = 5
 

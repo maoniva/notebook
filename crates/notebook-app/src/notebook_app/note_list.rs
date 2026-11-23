@@ -1,11 +1,11 @@
 use drawing::{Colour, DisplayList};
 use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
-use interface_kit::{ControlDescriptions, ControlId, SidebarSide};
+use interface_kit::{ControlDescriptions, ControlId, SidebarPlace, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
     HeaderAsk, NoteList, NoteListPlace, NoteListRows, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    SearchField, SearchRow,
+    SearchField, SearchRow, SyncStatusLine,
 };
 
 use super::NotebookApp;
@@ -42,31 +42,19 @@ impl NotebookApp {
         self.sidebars.note_list = Some(note_list);
         self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme_for(state)));
         self.sidebars.search_field = Some(SearchField::new(theme_for(state)));
+        self.sidebars.sync_status_line = Some(SyncStatusLine::new(theme_for(state)));
         self.keep_note_list_in_place(time);
     }
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
-        let switcher_place = self.notes_sidebar_place().filter(|_| shows);
-        self.place_notebook_switcher(switcher_place, time);
+        let shown_place = self.notes_sidebar_place().filter(|_| shows);
+        let sync_status_band = self.place_sync_status_line(shown_place);
+        self.place_notebook_switcher(shown_place, sync_status_band, time);
         let Some(place) = self.notes_sidebar_place() else {
             return;
         };
-        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
-            sidebars
-                .button_place(SidebarSide::Left)
-                .map(|button| button.origin.y)
-        });
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            match buttons_top.filter(|_| shows) {
-                Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
-                    content: place.content,
-                    shown: place.shown,
-                    buttons_top,
-                }),
-                None => header.hide(time),
-            }
-        }
+        self.place_notes_header(place, shows, time);
         let opening = self.model.open_sidebars().notes;
         if let Some(field) = self.sidebars.search_field.as_mut() {
             if shows || opening {
@@ -98,12 +86,31 @@ impl NotebookApp {
             NoteListPlace {
                 content: place.content,
                 shown: place.shown,
+                sync_status_band,
             },
             rows.len(),
         );
         note_list.give_rows((rows, self.model.note_order()), now, &mut self.fonts);
         if note_list.follow_note_read((note_read, rows), time) {
             self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    fn place_notes_header(&mut self, place: SidebarPlace, shows: bool, time: HostTime) {
+        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
+            sidebars
+                .button_place(SidebarSide::Left)
+                .map(|button| button.origin.y)
+        });
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            match buttons_top.filter(|_| shows) {
+                Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
+                    content: place.content,
+                    shown: place.shown,
+                    buttons_top,
+                }),
+                None => header.hide(time),
+            }
         }
     }
 
@@ -207,6 +214,9 @@ impl NotebookApp {
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.draw(display_list);
         }
+        if let Some(line) = self.sidebars.sync_status_line.as_ref() {
+            line.draw(display_list);
+        }
     }
 
     pub(super) fn describe_note_list(
@@ -233,6 +243,9 @@ impl NotebookApp {
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.describe(sidebar, descriptions);
+        }
+        if let Some(line) = self.sidebars.sync_status_line.as_ref() {
+            line.describe(sidebar, descriptions);
         }
     }
 

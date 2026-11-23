@@ -540,7 +540,8 @@ to the storage thread, as one request of storage's own did in this note's first 
 - **Part work never writes a notebook, note or block.** `PartTransaction` gives no way to. Content from another
   device is written by storage's own request, `ApplyRemoteChange` ("Applying a slice"), which the interface thread
   sends.
-- **Part work is short.** A piece reads or writes at most 64 rows, so a save sent behind it waits under 1 ms; the
+- **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
+  behind it waits well under the 4 ms a slice may take; the
   speed check measures saves while a pull is applied.
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
   statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
@@ -609,9 +610,9 @@ not taken in.
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
      the tables, such as a block whose place another block holds or whose note is gone. Then it runs the receipt;
    - applies what storage wrote to the open library through its one applier, as a patch that is not an undo step,
-     and says which blocks changed.
+     cuts the undo history ("Undo"), and says which blocks changed.
 
-   `notebook-app` then cuts the undo history ("Undo"); moves the selection by an action when the change moved its
+   `notebook-app` then moves the selection by an action when the change moved its
    text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
    thread which items were refused.
 5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
@@ -642,13 +643,16 @@ Why the wait for `ApplyRemoteChange`. Every save of the open library is sent by 
 storage thread, in order. If the interface sent the request and carried on, a save sent after it could write a
 block from before the remote change over the merge. Waiting means nothing else is sent between writing a remote
 change and taking it into the open library. A slice of 32 rows is a write like a save of a few blocks; the budget
-below asks it to take under 1 ms, and as measured by #151 it does not ("What sync will need" in
-`docs/design/storage.md`: a median of 3 to 9 ms with every trigger, of which the change queue's are a small part). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
+below asks it to take 95 in 100 within 4 ms, a quarter of a frame, and as measured it does not: no slice size of 4 or
+more holds that in every run on the Linux machine ("What sync will need" in `docs/design/storage.md`;
+`docs/not-yet.md`). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
 save.
 
 **A slice never keeps a save waiting longer than one slice.** The storage thread does one request at a time, so a
-save sent while a slice is written waits for it. A slice is 32 records so that it costs under 1 ms on the Linux
-machine; the sync thread's own part work reads at most 64 rows for the same reason. Budgets to add to
+save sent while a slice is written waits for it. A slice is meant to be as many records as cost 95 in 100 within 4 ms
+on the Linux machine; it is 32 until the owner chooses a size, since none of 4 or more holds that in every run. The
+sync thread's own part work reads at most 64 rows for the same reason; its rows are the change queue's and the
+engine's own tables', which no trigger follows. Budgets to add to
 `docs/architecture.md`, measured by `livetree task speed` while 20,000 records of the large generated library are
 pulled and applied:
 
@@ -657,7 +661,7 @@ pulled and applied:
 | Saving 3 unsaved blocks while a pull is applied | 95 in 100 within 3 ms, as now |
 | The work for one keystroke while a pull is applied | 95 in 100 within 3 ms, as now |
 | Taking in one remote change on the interface thread, from the wake to its patch applied, laying out what is loaded, when it forces no save | 95 in 100 within 2 ms |
-| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 1 ms |
+| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 4 ms |
 
 A remote change that forces a save adds that save, which has the budget of the first row. The slice size is a
 count, not a time, so a test with a fixed clock applies the same slices every run. If the budget fails, the count
@@ -882,6 +886,13 @@ blocks, and its `sync_records` row with it.
 Changes from other devices are never undo steps. When one touches a block that an undo step names, the history is
 cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
 step that names the block, and every one after it, are dropped.
+
+A remote change touches each block storage wrote of it, put or removed, and each note it takes out of the open
+notebook, whose blocks go with it; an item storage refused touches nothing. The cut is the library's, made by
+`OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows nothing of the engine and happens
+whatever sent the change. A cut also ends the open undo step, so typing after it starts a new one. The scripts
+`undo-cut-by-a-remote-change`, `redo-cut-by-a-remote-change` and `undo-steps-of-other-blocks-outlive-a-remote-change`
+show it with a scripted sync engine.
 
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep
@@ -1169,8 +1180,8 @@ keep secrets.
 
 | | iPhone, and the Mac once signed with a profile | Linux | The Mac signed ad hoc |
 |---|---|---|---|
-| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.avinoam.notebook-rust.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update; `errSecMissingEntitlement` answers `Failed(Unavailable)` (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and hard-linked into place, which fails when the file is there, so not even another program writing at once overwrites a key | `Failed(Unavailable)` |
-| The device key | The same calls with the service `com.avinoam.notebook-rust.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-keys/<account>` in the data folder, kept as library keys are | `Failed(Unavailable)` |
+| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.maoniva.notebook.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update; `errSecMissingEntitlement` answers `Failed(Unavailable)` (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and hard-linked into place, which fails when the file is there, so not even another program writing at once overwrites a key | `Failed(Unavailable)` |
+| The device key | The same calls with the service `com.maoniva.notebook.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-keys/<account>` in the data folder, kept as library keys are | `Failed(Unavailable)` |
 
 The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Mac once signed), `DeviceOnly`
 (Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
@@ -1196,13 +1207,13 @@ keys between two data folders under `/var/tmp`, kept as the Linux host keeps the
 refuses any path through `com.avinoam.notebook` or `com.avinoam.notebook2`.
 
 On the iPhone, `notebook-ios` launched with `NOTEBOOK_KEY_STORE_CHECK` set opens no library: it writes a throwaway key
-in the store `com.avinoam.notebook-rust.test-library-key`, writes it again with other bytes, reads it back, deletes
+in the store `com.maoniva.notebook.test-library-key`, writes it again with other bytes, reads it back, deletes
 it, prints each call and its answer without the bytes, and exits with success when each answer was right
 (`host_shared::check_key_store`, which the Linux host's tests run on files). `notebook-desktop` does the same with
 `NOTEBOOK_KEY_STORE_CHECK` set, on the Mac in the keychain and on Linux in the data folder's files, and
 `tools/mac-app-linux.sh key-store-check` runs it on the Mac.
 The app passes the service names, and every test that runs on the Mac or the iPhone passes
-`com.avinoam.notebook-rust.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
+`com.maoniva.notebook.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
 real library key.
 
 - **No device name.** The label is the empty name sealed ("The device key and the session"), so no host service
