@@ -1,6 +1,7 @@
 /// Numbers that look random and come from a seed, so a recipe gives the same library every time.
 ///
 /// This is `SplitMix64`, which is short and good enough for test data.
+#[derive(Debug)]
 pub struct SeededNumbers(u64);
 
 impl SeededNumbers {

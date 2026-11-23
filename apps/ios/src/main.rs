@@ -7,8 +7,8 @@
 //! frame it presents, with the times, for measuring. With `NOTEBOOK_KEY_STORE_CHECK` set, it opens no library: it
 //! writes a throwaway key through the key store, reads it back and deletes it, writes each call and its answer to
 //! standard error without the key's bytes, and exits with success when every answer was right. With a sync server's
-//! address and an access file, as `notebook-sync-net`'s `start_program_sync` finds them, it syncs the library with
-//! the server on a sync thread of its own. On any platform other than iOS it stops at once with an error.
+//! address, as `notebook-sync-net`'s `start_program_sync` finds it, it syncs the library with the server on a sync
+//! thread of its own, joining the oldest library whose key iCloud Keychain holds, or starting one. On any platform other than iOS it stops at once with an error.
 //! The text input scenarios run `notebook-ios-scenarios` instead, which this program does not contain.
 
 use std::error::Error;

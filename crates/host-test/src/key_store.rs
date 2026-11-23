@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use host_contract::{Secret, SecretBytes, SecretStore, ServiceFailure};
-use host_shared::{PlatformKeyStore, SecretWrite};
+use host_contract::{
+    Secret, SecretBytes, SecretStore, ServiceFailure, ServiceRequest, ServiceResult,
+};
+use host_shared::{PlatformKeyStore, PlatformServices, SecretWrite, service_result};
 
 type Items = BTreeMap<(String, String), SecretBytes>;
 
@@ -28,18 +30,53 @@ impl TestKeyStore {
         }
     }
 
+    /// Answers a key store request as the test host does, for a test that runs an engine with no app.
+    pub fn answer(&mut self, request: ServiceRequest) -> ServiceResult {
+        service_result(
+            PlatformServices {
+                clipboard: None,
+                key_store: Some(self),
+            },
+            request,
+        )
+    }
+
+    /// Every shared item of `service`, by account, as a test checks which library keys are left.
+    #[must_use]
+    pub fn shared_accounts(&self, service: &str) -> Vec<String> {
+        lock(&self.shared_items)
+            .keys()
+            .filter(|(held, _)| held == service)
+            .map(|(_, account)| account.clone())
+            .collect()
+    }
+
+    /// Makes this key store share its shared items with `other`'s from now on, as when the person signs both
+    /// devices in to one account: every shared item of this one moves into `other`'s, never over one it holds.
+    pub fn share_items_with(&mut self, other: &Self) {
+        if Arc::ptr_eq(&self.shared_items, &other.shared_items) {
+            return;
+        }
+        let own = std::mem::take(&mut *lock(&self.shared_items));
+        let mut theirs = lock(&other.shared_items);
+        for (key, bytes) in own {
+            theirs.entry(key).or_insert(bytes);
+        }
+        drop(theirs);
+        self.shared_items = Arc::clone(&other.shared_items);
+    }
+
     fn with_items<T>(&mut self, store: &SecretStore, change: impl FnOnce(&mut Items) -> T) -> T {
         if store.shared {
-            change(
-                &mut self
-                    .shared_items
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner),
-            )
+            change(&mut lock(&self.shared_items))
         } else {
             change(&mut self.device_items)
         }
     }
+}
+
+fn lock(items: &Mutex<Items>) -> std::sync::MutexGuard<'_, Items> {
+    items.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl PlatformKeyStore for TestKeyStore {

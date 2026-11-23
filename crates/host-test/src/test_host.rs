@@ -290,6 +290,16 @@ impl<A: App> TestHost<A> {
         self.key_store = Some(key_store);
     }
 
+    /// The key store given to [`Self::use_key_store`], if any.
+    pub const fn key_store_mut(&mut self) -> Option<&mut TestKeyStore> {
+        self.key_store.as_mut()
+    }
+
+    /// Takes back the key store given to [`Self::use_key_store`], as a test does to hand it to the host of a relaunch.
+    pub const fn take_key_store(&mut self) -> Option<TestKeyStore> {
+        self.key_store.take()
+    }
+
     /// Answers every key store request the app made that has no reply yet, oldest first, each reply an event of its
     /// own: from the key store given to [`Self::use_key_store`], or unavailable when there is none. A request the app
     /// makes on taking a reply waits for the next call.

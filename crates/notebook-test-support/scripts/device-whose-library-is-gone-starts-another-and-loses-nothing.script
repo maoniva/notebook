@@ -1,0 +1,34 @@
+# The server loses the library both devices are on, as when the owner empties it by hand. The next round on A finds
+# it gone: A deletes its key, finds no other in the key store, starts a library of its own and pushes every note it
+# holds. B finds its library gone too, and joins the one A started, with nothing lost on either.
+
+devices A B
+note
+  body "Eggs"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on B: press keys for new note
+on B: type "Shopping"
+on B: wait 800 ms
+on B: expect saves saved
+server deletes every library
+expect libraries on the server 0
+
+sync A
+expect libraries on the server 1
+on A: expect library keys 1
+on A: expect sync status "Up to date"
+sync all
+expect libraries on the server 1
+expect every device on the oldest library
+on A: expect note count 2
+on A: expect note 2 blocks body "Shopping"
+on B: expect note count 2
+on B: expect sync status "Up to date"
+
+on A: refresh
+on B: refresh

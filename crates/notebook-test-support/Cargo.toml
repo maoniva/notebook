@@ -66,12 +66,6 @@ path = "src/bin/measure_slice_writing.rs"
 test = false
 doctest = false
 
-[[bin]]
-name = "make-sync-access"
-path = "src/bin/make_sync_access.rs"
-test = false
-doctest = false
-
 [[test]]
 name = "notebook-test-support"
 path = "tests/main.rs"

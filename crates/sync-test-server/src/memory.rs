@@ -98,6 +98,31 @@ impl MemoryServer {
         self.lose_next_reply = true;
     }
 
+    /// Deletes `library` as the owner emptying the server by hand would: every route then answers `notFound`, and
+    /// its sockets close with `libraryDeleted`.
+    pub fn delete_library_by_hand(&mut self, library: LibraryId) {
+        if !matches!(self.libraries.get(&library), Some(LibraryState::Active(_))) {
+            return;
+        }
+        self.libraries.insert(library, LibraryState::Deleted);
+        for socket in self.library_sockets(library) {
+            socket.refuse(ServerFrame::LibraryDeleted, LIBRARY_DELETED_CLOSE_CODE);
+        }
+    }
+
+    /// Every library the server holds and has not deleted, smallest id first.
+    #[must_use]
+    pub fn active_libraries(&self) -> Vec<LibraryId> {
+        let mut libraries: Vec<LibraryId> = self
+            .libraries
+            .iter()
+            .filter(|(_, state)| matches!(state, LibraryState::Active(_)))
+            .map(|(library, _)| *library)
+            .collect();
+        libraries.sort();
+        libraries
+    }
+
     /// Counts the library as holding this many bytes of payloads, as the Worker's test build does.
     pub fn set_used_bytes(&mut self, library: LibraryId, bytes: u64) {
         if let Some(LibraryState::Active(active)) = self.libraries.get_mut(&library) {

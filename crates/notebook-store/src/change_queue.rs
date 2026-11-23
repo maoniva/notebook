@@ -301,6 +301,21 @@ pub fn read_notebooks(database: &mut impl Database) -> Result<Vec<NotebookToPut>
         .collect()
 }
 
+/// Every note of `notebook`, in Recently Deleted or not, by id.
+pub fn read_notebook_notes(
+    database: &mut impl Database,
+    notebook: NotebookId,
+) -> Result<Vec<NoteId>, StoreError> {
+    let rows = database.run(
+        "SELECT n.id FROM notes AS n JOIN notebooks AS b ON b.notebook_row = n.notebook_row \
+         WHERE b.id = :notebook_id ORDER BY n.id",
+        &[(":notebook_id", id_value(notebook.id()))],
+    )?;
+    rows.iter()
+        .map(|row| Ok(NoteId::new(id(row, 0)?)))
+        .collect()
+}
+
 /// Up to `count` rows of the change queue whose number is after `after`, oldest first, each with what it names as
 /// stored now.
 pub fn read_change_queue(

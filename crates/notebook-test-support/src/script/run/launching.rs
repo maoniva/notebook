@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 
 use host_contract::{EmojiFont, EmojiFontSizing};
 
-use notebook_app::NotebookApp;
+use host_test::TestKeyStore;
+use notebook_app::{KeyStoreServices, NotebookApp};
 use notebook_model::Time;
 use notebook_store_sqlite::{start_storage_thread, start_storage_thread_with_file_parts};
-use notebook_sync::{SYNC_FILE_PART, SyncAccess};
+use notebook_sync::SYNC_FILE_PART;
 
 use crate::sync_harness::DeviceEngine;
 
@@ -80,7 +81,7 @@ pub(super) fn launched_app(
         LaunchedSync::Device(sync) => {
             let (storage, part_work) =
                 start_storage_thread_with_file_parts(vec![SYNC_FILE_PART]).map_err(cannot_start)?;
-            let (engine, end) = DeviceEngine::new(sync.access.clone(), part_work, sync.seed);
+            let (engine, end) = DeviceEngine::new(part_work, sync.seed);
             sync.engine = Some(engine);
             (storage, Some(end))
         }
@@ -103,7 +104,9 @@ pub(super) fn launched_app(
         sizing: EmojiFontSizing::TextSize,
     });
     let app = match engine_end {
-        Some(end) => app.with_sync_engine(end),
+        Some(end) => app
+            .with_sync_engine(end)
+            .with_key_store_services(KeyStoreServices::of_tests()),
         None => app,
     };
     let app = match settings.default_text_size {
@@ -123,11 +126,12 @@ pub(super) fn launched_app(
     })
 }
 
-/// A device of a script of several devices: its access to the library, and its engine, made anew at each launch.
+/// A device of a script of several devices: its seed, its key store until its host is given it, and its engine,
+/// made anew at each launch.
 #[derive(Debug)]
 pub struct DeviceSync {
-    pub access: SyncAccess,
     pub seed: u8,
+    pub key_store: Option<TestKeyStore>,
     pub engine: Option<DeviceEngine>,
 }
 

@@ -24,10 +24,10 @@ impl NotebookApp {
             let notebook = self.new_ids.notebook_id(created);
             self.library.make_first_notebook(notebook, created);
         }
-        let holds_no_note = self
-            .library
-            .notebook()
-            .is_some_and(|notebook| notebook.notes.is_empty());
+        let listed = self.library.notebooks();
+        let holds_no_note = self.library.notebook().is_some_and(|notebook| {
+            notebook.notes.is_empty() && listed.iter().any(|listed| listed.id == notebook.id)
+        });
         if holds_no_note && self.add_note().is_some() {
             self.start_text_input();
             self.raise_keyboard();
