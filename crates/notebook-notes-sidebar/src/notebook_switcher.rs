@@ -1,8 +1,6 @@
 use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
-use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey,
-};
+use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
     MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
@@ -451,15 +449,4 @@ fn counted_words(counted: CountedNotes) -> String {
         CountedNotes::SearchHits(1) => "1 result".to_owned(),
         CountedNotes::SearchHits(count) => format!("{count} results"),
     }
-}
-
-/// Whether `key` opens a menu button's menu while it has the keyboard's focus: Return, Space, Down or Up.
-#[must_use]
-pub fn opens_menu(key: &KeyEvent) -> bool {
-    key.state == KeyState::Pressed
-        && match &key.key {
-            Key::Named(NamedKey::Enter | NamedKey::ArrowDown | NamedKey::ArrowUp) => true,
-            Key::Character(text) => text == " " && !key.repeat,
-            Key::Named(_) => false,
-        }
 }

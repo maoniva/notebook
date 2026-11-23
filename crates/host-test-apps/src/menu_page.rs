@@ -1,12 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey,
-    PointerButton, PointerEvent, PointerPhase,
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Role, Theme,
+    MenuContent, MenuFrom, MenuItem, MenuOpening, Role, Theme, opens_menu,
 };
 use text_layout::{Fonts, Paragraph, TextColours};
 
@@ -199,13 +198,4 @@ impl MenuPage {
             menu.describe(Some(BUTTON_ID), descriptions);
         }
     }
-}
-
-fn opens_menu(key: &KeyEvent) -> bool {
-    key.state == KeyState::Pressed
-        && match &key.key {
-            Key::Named(NamedKey::ArrowDown | NamedKey::Enter) => true,
-            Key::Character(text) => text == " ",
-            Key::Named(_) => false,
-        }
 }

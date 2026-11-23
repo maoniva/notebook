@@ -54,7 +54,7 @@ pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
-pub use keyboard_focus::{FocusCause, KeyboardFocus};
+pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::drawing::rounded_path;
 pub use list::{
     List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
