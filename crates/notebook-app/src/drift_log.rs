@@ -7,6 +7,8 @@ use host_contract::{
     TextInputDocument, ThreadWaker, WindowPlace,
 };
 
+use interface_kit::DescribesControls;
+
 use crate::{DrawnPlaces, Drift, NotebookApp};
 
 /// A [`NotebookApp`] that writes how far a block drifted in each frame it draws.
@@ -16,12 +18,18 @@ use crate::{DrawnPlaces, Drift, NotebookApp};
 /// how much of the viewport's height it drew as paper in place of blocks not laid out yet: a line
 /// `frame paper in place of blocks: pixels=<n>`.
 ///
+/// Logging controls too ([`Self::logging_controls`]), after each frame that placed, added or removed a control it
+/// writes a line `controls:`, then a line for each control as the app describes it, in the order drawn:
+/// `control <role> "<label>" at <x> <y> <width> by <height>`, in whole pixels of the app area.
+///
 /// A host runs it as it runs the app. It changes nothing the app does, so a program can write the lines beside the
-/// host's frame log to measure drift in the real program.
+/// host's frame log to measure drift in the real program, and a run of the real program can find a control by its
+/// role and label, as a script does.
 pub struct DriftLog {
     app: NotebookApp,
     destination: Box<dyn Write>,
     last_places: Option<DrawnPlaces>,
+    last_controls: Option<String>,
 }
 
 impl fmt::Debug for DriftLog {
@@ -41,6 +49,39 @@ impl DriftLog {
             app,
             destination,
             last_places: None,
+            last_controls: None,
+        }
+    }
+
+    /// It also writes the controls' places after each frame that changed them.
+    #[must_use]
+    pub fn logging_controls(mut self) -> Self {
+        self.last_controls = Some(String::new());
+        self
+    }
+
+    fn write_controls(&mut self) {
+        let Some(last_controls) = self.last_controls.as_mut() else {
+            return;
+        };
+        let mut controls = String::from("controls:\n");
+        for control in self.app.control_descriptions().as_slice() {
+            let rect = control.rect;
+            controls.push_str(&format!(
+                "control {:?} {:?} at {} {} {} by {}\n",
+                control.role,
+                control.label,
+                rect.origin.x.round(),
+                rect.origin.y.round(),
+                rect.size.width.round(),
+                rect.size.height.round()
+            ));
+        }
+        if *last_controls != controls {
+            self.destination
+                .write_all(controls.as_bytes())
+                .unwrap_or_default();
+            *last_controls = controls;
         }
     }
 
@@ -75,6 +116,7 @@ impl App for DriftLog {
         )
         .unwrap_or_default();
         self.last_places = Some(places);
+        self.write_controls();
         frame
     }
 

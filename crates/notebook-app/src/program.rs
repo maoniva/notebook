@@ -17,6 +17,10 @@ use crate::{
 /// and for each frame presented, with the times, for measuring.
 pub const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
 
+/// The environment variable that asks a program to write its controls' places on the frame log too
+/// ([`DriftLog::logging_controls`]), so that a run of the real program can find a control by its role and label.
+pub const CONTROL_LOG_VARIABLE: &str = "NOTEBOOK_CONTROL_LOG";
+
 /// The environment variable that fixes the app's clock.
 ///
 /// It holds milliseconds since the Unix epoch, in place of the wall clock's time, and the clock stands still at it
@@ -87,11 +91,16 @@ impl ProgramApp {
     }
 
     /// The app, which also writes how far a block drifted in each frame to standard error while the frame log is
-    /// asked for.
+    /// asked for, and its controls' places when [`CONTROL_LOG_VARIABLE`] is set too.
     #[must_use]
     pub fn logging_drift(self) -> Box<dyn App> {
         if self.frame_log.is_some() {
-            Box::new(DriftLog::new(self.app, Box::new(std::io::stderr())))
+            let log = DriftLog::new(self.app, Box::new(std::io::stderr()));
+            if std::env::var_os(CONTROL_LOG_VARIABLE).is_some() {
+                Box::new(log.logging_controls())
+            } else {
+                Box::new(log)
+            }
         } else {
             Box::new(self.app)
         }

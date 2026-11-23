@@ -246,6 +246,10 @@ scenario program turns on.
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
   `docs/architecture.md` are set on, so it belongs to the shipped apps.
+- **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and
+  place after a frame that changed them, so `livetree task end-to-end` presses the real program's controls by their
+  labels, as a script does, and finds no place from the screen. It is a variable of its own because describing every
+  control after each frame would weigh on the frames the speed budgets measure.
 - **The launch time** (`NOTEBOOK_LAUNCH_TIME`): `livetree task end-to-end` compares the real program's screens with
   stored frames, and the note list shows a new note's time from the clock; the variable stands the app's clock still
   at the time it gives (`NotebookApp::with_clock_standing_still`), so every time the app reads, as when a note is
