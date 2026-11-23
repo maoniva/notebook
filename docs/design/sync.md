@@ -634,7 +634,8 @@ Why the wait for `ApplyRemoteChange`. Every save of the open library is sent by 
 storage thread, in order. If the interface sent the request and carried on, a save sent after it could write a
 block from before the remote change over the merge. Waiting means nothing else is sent between writing a remote
 change and taking it into the open library. A slice of 32 rows is a write like a save of a few blocks; the budget
-below holds it under 1 ms. This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
+below asks it to take under 1 ms, and as measured by #151 it does not ("What sync will need" in
+`docs/design/storage.md`: a median of 3 to 9 ms with every trigger, of which the change queue's are a small part). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
 save.
 
 **A slice never keeps a save waiting longer than one slice.** The storage thread does one request at a time, so a

@@ -1736,7 +1736,7 @@ by point:
 - **A block written costs more than it did.** With the search and preview triggers a block written by a statement
   of its own costs about 0.1 ms, so `ApplyRemoteChange` writing a slice of 32 blocks is about 3 ms against the 1 ms
   budget the sync note sets for it, before the change queue's trigger is added. Either the slice is smaller, or its
-  blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers").
+  blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers"). Measured by #151 with the change queue's triggers in place (`livetree task speed-slice-writing`): 32 changed blocks of the 8,200-block note written in one save took 95 in 100 within 9.95, 9.56 and 4.94 ms over three runs, the median 9.40, 9.15 and 3.17 ms, against the budget of 1 ms, which does not hold. Outside the quiet lease, the same file with the queue's triggers dropped wrote in about the same time, with the preview's dropped about 2 ms less, and with none of the library file's triggers about 1.5 ms. In a loop of 32 plain `UPDATE`s of a block's text in one transaction, the queue's triggers cost about 0.2 ms of 1.05 ms (6 µs a block), the preview's about 0.3 ms, and the statements themselves about 0.6 ms. So what keeps a slice over 1 ms is a statement or two for each block and the preview, not the queue (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them
