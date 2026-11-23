@@ -14,6 +14,7 @@ pub const CHECK: Check = Check {
     rule: 10,
     summary: "comments are only /// docs on public items, //! docs at the top of a crate's root file and // SAFETY: notes",
     limits: None,
+    reads_docs: false,
     run,
 };
 
