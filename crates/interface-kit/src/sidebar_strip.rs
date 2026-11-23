@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerPhase};
 
-use crate::{OpenSidebars, SidebarPlace, SidebarPlaces};
+use crate::{OpenSidebars, SidebarPlace, SidebarPlaces, Theme};
 
 mod strip_spring;
 mod strip_touch;
@@ -58,9 +58,6 @@ pub struct SidebarStrip {
 const RIGHT_SHARE: f64 = 0.6;
 const FLICK_SPEED: f64 = 250.0;
 const STILL_APART: f64 = 0.01;
-const HAIRLINE_IN_FROM_THE_RIGHT: f32 = 9.0;
-const HAIRLINE_HIDDEN_BELOW_THE_TOP: f32 = 40.0;
-const HAIRLINE_FADES_IN_OVER: u16 = 48;
 
 impl SidebarStrip {
     /// The strip resting on the middle part, in `room`.
@@ -194,10 +191,11 @@ impl SidebarStrip {
         }
     }
 
-    /// Draws each sidebar that shows as a panel of `fill`: the right one with a hairline along its left edge, and the
-    /// left one with a hairline 9 in from its right edge that fades in downwards over 48, from 40 below the covered
-    /// top.
-    pub fn draw(&self, fill: Colour, hairline: Colour, display_list: &mut DisplayList) {
+    /// Draws each sidebar that shows as a panel of `fill`: the right one with `theme`'s sidebar hairline along its left
+    /// edge, and the left one with that hairline in from its right edge, fading in downwards below the covered top,
+    /// as the theme's sizes say.
+    pub fn draw(&self, fill: Colour, theme: &Theme, display_list: &mut DisplayList) {
+        let hairline = theme.pane_border;
         let places = self.places();
         for place in [places.left, places.right] {
             if place.shown.size.width > 0.0 {
@@ -218,10 +216,10 @@ impl SidebarStrip {
             });
         }
         let left_hairline = places.left.content.origin.x + places.left.content.size.width
-            - HAIRLINE_IN_FROM_THE_RIGHT
+            - f32::from(theme.sizes.strip_hairline_in_from_the_right)
             - 1.0;
         if places.left.shown.size.width > 0.0 && left_hairline >= 0.0 {
-            self.draw_fading_hairline(left_hairline, hairline, display_list);
+            self.draw_fading_hairline(left_hairline, theme, display_list);
         }
     }
 
@@ -233,17 +231,20 @@ impl SidebarStrip {
         requests.append(&mut self.requests);
     }
 
-    fn draw_fading_hairline(&self, x: f32, colour: Colour, display_list: &mut DisplayList) {
-        let top = self.room.covered_top + HAIRLINE_HIDDEN_BELOW_THE_TOP;
-        for step in 0..HAIRLINE_FADES_IN_OVER {
-            let share = f32::from(step + 1) / f32::from(HAIRLINE_FADES_IN_OVER + 1);
+    fn draw_fading_hairline(&self, x: f32, theme: &Theme, display_list: &mut DisplayList) {
+        let colour = theme.pane_border;
+        let fades_in_over = theme.sizes.strip_hairline_fades_in_over;
+        let top =
+            self.room.covered_top + f32::from(theme.sizes.strip_hairline_hidden_below_the_top);
+        for step in 0..fades_in_over {
+            let share = f32::from(step + 1) / f32::from(fades_in_over + 1);
             let alpha = geometry::opacity_nearest(f64::from(f32::from(colour.alpha) * share));
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(Point::new(x, top + f32::from(step)), Size::new(1.0, 1.0)),
                 colour: Colour { alpha, ..colour },
             });
         }
-        let solid_top = top + f32::from(HAIRLINE_FADES_IN_OVER);
+        let solid_top = top + f32::from(fades_in_over);
         display_list.push(DisplayItem::FillRect {
             rect: Rect::new(
                 Point::new(x, solid_top),

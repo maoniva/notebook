@@ -139,7 +139,7 @@ impl NotebookApp {
 
     pub(super) fn draw_strip(&self, paper: Colour, display_list: &mut DisplayList) {
         if let (Some(strip), Some(state)) = (self.sidebars.strip.as_ref(), self.host_state) {
-            strip.draw(paper, theme_for(state).pane_border, display_list);
+            strip.draw(paper, &theme_for(state), display_list);
         }
     }
 
