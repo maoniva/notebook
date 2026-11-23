@@ -17,6 +17,11 @@ use crate::{
 /// and for each frame presented, with the times, for measuring.
 pub const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
 
+/// The environment variable that fixes the time a program passes to the app at launch, in milliseconds since the
+/// Unix epoch, in place of the wall clock's, so that what a run shows from the clock, such as a note list row's time,
+/// is the same in every run.
+pub const LAUNCH_TIME_VARIABLE: &str = "NOTEBOOK_LAUNCH_TIME";
+
 /// The app a program hands its host, opened from the program's arguments and environment.
 #[derive(Debug)]
 pub struct ProgramApp {
@@ -55,7 +60,7 @@ impl ProgramApp {
         places: ProgramPlaces<'_>,
         program_started: Instant,
     ) -> Result<Self, LibraryFileRefused> {
-        let launch_time = wall_clock();
+        let launch_time = launch_time_given(std::env::var_os(LAUNCH_TIME_VARIABLE).as_deref());
         let named = named_library_file(arguments)?;
         let library_file = prepare_library_file(places.data_folder, named.as_deref())?;
         if let (None, Some(starter_library)) = (&named, places.starter_library) {
@@ -90,6 +95,16 @@ pub fn wall_clock() -> Time {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// The time a program launches at: the one `fixed` gives, in milliseconds since the Unix epoch, as
+/// [`LAUNCH_TIME_VARIABLE`] holds it, or the wall clock's now when it gives none or none that reads as a number.
+#[must_use]
+pub fn launch_time_given(fixed: Option<&std::ffi::OsStr>) -> Time {
+    fixed
+        .and_then(std::ffi::OsStr::to_str)
+        .and_then(|millis| millis.trim().parse::<i64>().ok())
+        .map_or_else(wall_clock, Time::from_unix_millis)
 }
 
 /// A random seed for the random part of new ids, different in each run of a program.

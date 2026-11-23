@@ -5,6 +5,7 @@
 
 mod drawing;
 mod drift_log;
+mod launch_time;
 mod library_file;
 mod loading;
 mod selection;
