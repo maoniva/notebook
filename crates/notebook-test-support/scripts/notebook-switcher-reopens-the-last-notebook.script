@@ -34,3 +34,5 @@ expect menu button "Work" reads "2 notes"
 expect list "Note List" holds list row "Plan the launch", list row "Order paper" marked
 expect note 2 blocks body "Order paper"
 expect caret at note 2 block 1 offset 0
+wait 300 ms
+refresh
