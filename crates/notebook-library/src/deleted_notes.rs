@@ -1,5 +1,5 @@
 use notebook_model::{BlockId, ListNumbering, NoteId, Time};
-use notebook_store::{DeletedNote, NoteToPut, StorageRequest};
+use notebook_store::{DeletedNote, NoteSummary, NoteToPut, StorageRequest};
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 
@@ -30,22 +30,17 @@ impl OpenLibrary {
     /// blocks, and the undo steps that change it go, as [`notebook_editing::UndoSteps::forget_note`] lets them go.
     /// It is unsaved until a save is answered. Says whether the note was in the notebook.
     pub fn delete_note(&mut self, note: NoteId, time: Time) -> bool {
-        let Some(notebook) = self.notebook.as_mut() else {
+        let Some(notebook_id) = self.notebook.as_ref().map(|notebook| notebook.id) else {
             return false;
         };
-        let Some(place) = notebook.notes.iter().position(|summary| summary.id == note) else {
+        let Some(summary) = self.take_note_out(note) else {
             return false;
         };
-        let summary = notebook.notes.remove(place);
-        let notebook_id = notebook.id;
-        let (first, last) = (place == 0, place == notebook.notes.len());
-        self.let_go_of_note_blocks(note, (first, last));
-        self.undo_steps.forget_note(note);
         if summary.preview.is_none() {
             self.saving.note_note_removed(note, time);
             return true;
         }
-        self.saving.note_note_deleted(
+        self.saving.note_note_put_outside(
             NoteToPut {
                 id: note,
                 notebook: notebook_id,
@@ -79,16 +74,7 @@ impl OpenLibrary {
             return false;
         };
         let restored = deleted.remove(place).summary;
-        let note_order = self.note_order;
-        let Some(notebook) = self.notebook.as_mut() else {
-            return false;
-        };
-        let place = notebook.notes.partition_point(|summary| {
-            note_order
-                .compare(&summary.dates(), &restored.dates())
-                .is_lt()
-        });
-        notebook.notes.insert(place, restored);
+        self.put_note_in_order(restored);
         self.saving.note_note_restored(note, time);
         self.keep_run_after_notes_moved(kept);
         true
@@ -103,6 +89,19 @@ impl OpenLibrary {
         if let Some(deleted) = self.deleted_notes.as_mut() {
             deleted.retain(|deleted| !notes.contains(&deleted.summary.id));
         }
+    }
+
+    pub(crate) fn take_note_out(&mut self, note: NoteId) -> Option<NoteSummary> {
+        let notebook = self.notebook.as_mut()?;
+        let place = notebook
+            .notes
+            .iter()
+            .position(|summary| summary.id == note)?;
+        let summary = notebook.notes.remove(place);
+        let (first, last) = (place == 0, place == notebook.notes.len());
+        self.let_go_of_note_blocks(note, (first, last));
+        self.undo_steps.forget_note(note);
+        Some(summary)
     }
 
     fn let_go_of_note_blocks(&mut self, note: NoteId, (first, last): (bool, bool)) {

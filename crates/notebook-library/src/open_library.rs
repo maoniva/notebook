@@ -68,6 +68,7 @@ pub enum AwaitedAnswer {
     },
     Saved,
     DeletedNotes,
+    WholeNote,
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
     Around(PlaceRequest, NotesSinceSent),
@@ -90,7 +91,8 @@ impl AwaitedAnswer {
             | Self::Sidebars
             | Self::Choices
             | Self::Saved
-            | Self::DeletedNotes => false,
+            | Self::DeletedNotes
+            | Self::WholeNote => false,
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
@@ -110,6 +112,7 @@ pub struct OpenLibrary {
     pub(crate) reaches_end: bool,
     pub(crate) removed_notes: Vec<NoteSummary>,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
+    pub(crate) whole_note: Option<Vec<NoteBlock>>,
     pub(crate) block_at_place: Option<BlockId>,
     pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
@@ -136,6 +139,7 @@ impl OpenLibrary {
             reaches_end: false,
             removed_notes: Vec::new(),
             deleted_notes: None,
+            whole_note: None,
             block_at_place: None,
             found_no_notebook: false,
             failure: None,

@@ -149,9 +149,16 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
-    pub fn note_note_deleted(&mut self, put: NoteToPut, time: Time) {
-        self.unsaved.delete_note(put);
+    pub fn note_note_put_outside(&mut self, put: NoteToPut, time: Time) {
+        self.unsaved.put_note_outside(put);
         self.saved_heights.remove(&put.id);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_blocks_copied(&mut self, blocks: &[NoteBlock], time: Time) {
+        for put in blocks {
+            self.unsaved.change_block(put.block.id(), Some(put.clone()));
+        }
         self.last_edit = Some(time);
     }
 
@@ -381,7 +388,7 @@ fn content_to_put(changes: &Changes, notebook: &OpenNotebook) -> Save {
             .notes
             .iter()
             .filter_map(|note| note_to_put(notebook, *note))
-            .chain(changes.notes_deleted.iter().copied())
+            .chain(changes.notes_outside.iter().copied())
             .collect(),
         blocks: changes
             .blocks

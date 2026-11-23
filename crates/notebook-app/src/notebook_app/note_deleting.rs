@@ -1,8 +1,9 @@
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime};
 use notebook_editor::{Action, NamedAction, NoteListShows};
-use notebook_model::NoteId;
-use notebook_notes_sidebar::{NoteDialogAsks, NoteListAsk, NoteRowMenu};
+use notebook_library::OpenLibrary;
+use notebook_model::{NoteId, Time};
+use notebook_notes_sidebar::{NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuOffers};
 use notebook_store::{NotePart, NoteSummary};
 
 use super::NotebookApp;
@@ -43,6 +44,9 @@ impl NotebookApp {
                 }
             }
             NoteListAsk::Menu { note, at } => self.open_note_row_menu(note, at, time),
+            NoteListAsk::Move { note, to } => self.move_note(note, to, time),
+            NoteListAsk::Copy { note, to } => self.copy_note(note, to, time),
+            NoteListAsk::Duplicate(note) => self.duplicate_note(note, time),
         }
     }
 
@@ -86,6 +90,17 @@ impl NotebookApp {
     }
 
     fn delete_note(&mut self, note: NoteId, time: HostTime) {
+        self.take_note_out(note, time, |library, wall_time| {
+            library.delete_note(note, wall_time)
+        });
+    }
+
+    pub(super) fn take_note_out(
+        &mut self,
+        note: NoteId,
+        time: HostTime,
+        take_out: impl FnOnce(&mut OpenLibrary, Time) -> bool,
+    ) {
         let notes: Vec<NoteId> = self
             .library
             .notebook()
@@ -109,7 +124,8 @@ impl NotebookApp {
         } else if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
             self.apply_action(Action::GoToNote(neighbour), time);
         }
-        if !self.library.delete_note(note, self.wall_time(time)) {
+        let wall_time = self.wall_time(time);
+        if !take_out(&mut self.library, wall_time) {
             self.after_notes_changed(time);
             return;
         }
@@ -131,6 +147,11 @@ impl NotebookApp {
         if !self.library.restore_note(note, kept, self.wall_time(time)) {
             return;
         }
+        self.show_note_joined(note, time);
+        self.after_notes_changed(time);
+    }
+
+    pub(super) fn show_note_joined(&mut self, note: NoteId, time: HostTime) {
         let placed = self.library.notebook().and_then(|notebook| {
             let index = notebook
                 .notes
@@ -155,7 +176,6 @@ impl NotebookApp {
                 note_list.glide_in(index, time);
             }
         }
-        self.after_notes_changed(time);
     }
 
     fn delete_notes_for_good(&mut self, notes: &[NoteId], time: HostTime) {
@@ -164,7 +184,7 @@ impl NotebookApp {
         self.after_notes_changed(time);
     }
 
-    fn after_notes_changed(&mut self, time: HostTime) {
+    pub(super) fn after_notes_changed(&mut self, time: HostTime) {
         self.save(time);
         self.report_own_change(false);
         self.keep_note_list_in_place(time);
@@ -192,6 +212,16 @@ impl NotebookApp {
             return;
         };
         let deleted = self.model.note_list_shows() == NoteListShows::RecentlyDeleted;
+        let current = self.library.notebook().map(|notebook| notebook.id);
+        let mut other_notebooks = self.library.notebooks();
+        other_notebooks.retain(|notebook| Some(notebook.id) != current);
+        let offers = if deleted {
+            NoteRowMenuOffers::Deleted
+        } else {
+            NoteRowMenuOffers::Note {
+                other_notebooks: &other_notebooks,
+            }
+        };
         let preview = if deleted {
             self.library
                 .deleted_notes()
@@ -208,7 +238,7 @@ impl NotebookApp {
         let label = preview.as_deref().unwrap_or("New Note");
         let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
         self.sidebars.note_row_menu = Some(NoteRowMenu::open(
-            (note, label, deleted),
+            (note, label, offers),
             (at, within),
             (theme_for(state), time),
             &mut self.fonts,

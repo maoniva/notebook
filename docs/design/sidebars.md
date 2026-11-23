@@ -286,6 +286,25 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   `docs/design/storage.md` keeps.
 
 
+### Moving, copying and duplicating
+
+Built by #134, as the Swift app did (`docs/research/old-app-library.md`, "Move, copy, duplicate"), with the storage
+that `docs/design/storage.md` gives it ("Moving, copying and duplicating a note"):
+
+- **The row's menu** on a row of the notebook's notes holds Move to Notebook and Copy to Notebook, each a submenu
+  of every other notebook by name, then Duplicate and Delete. With one notebook the two submenus are missing.
+- **Moving** takes the note out of the notebook as deleting does, with its undo steps, and the person stays in this
+  notebook: when the selection is in the note, the caret goes to the start of the note that took its place. The
+  note keeps its id, its blocks and its created, modified and written times, and stands in the other notebook where
+  the note order places it. A notebook's only note is moved after New Note has made a blank note for the caret;
+  its only note that is blank stays, as it does when it is deleted.
+- **Copying** leaves the note and the person where they are and makes a note like it in the other notebook, with
+  new ids for the note and each block. The app saves what is unsaved, reads the whole note, waiting for storage,
+  and saves the copy at once.
+- **Duplicating** is copying into this notebook; the app then goes to the copy as `GoToNote` does, and its row
+  glides in marked.
+- None of the three is an undo step.
+
 ### The notebook switcher
 
 Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user of the kit's menu:
@@ -521,7 +540,7 @@ Actions without a name carry what a control or a gesture made:
 | `OpenSearchMatch { note, block, range }` | A press on a row while searching | Reads around the block first. Selects the match and asks for it to be shown a third of the way down the viewport (#137) |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
 | `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` or `NewNote` ("Deleting and Recently Deleted"). |
-| `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. |
+| `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 
 - **Every change to notebooks and notes is an edit** (ADR 0003), planned inside `apply` and given back as
