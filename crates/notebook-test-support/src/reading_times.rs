@@ -37,6 +37,7 @@ pub fn time_reads(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Stri
     let started = Instant::now();
     library.read_at_launch(LaunchRequest {
         notebook: None,
+        note_order: None,
         environment: LAYOUT_ENVIRONMENT,
         blocks_before: BLOCKS_PER_SCREEN,
         blocks_after: BLOCKS_PER_SCREEN,

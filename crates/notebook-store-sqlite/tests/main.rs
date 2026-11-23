@@ -5,6 +5,7 @@ mod choices;
 mod library_file;
 mod list_numbering_above;
 mod messages;
+mod note_order;
 mod note_preview;
 mod notebooks;
 mod reading_a_note;

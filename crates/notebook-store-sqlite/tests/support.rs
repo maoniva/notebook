@@ -159,6 +159,7 @@ pub fn notebook_to_put() -> NotebookToPut {
 
 pub fn note_to_put(note: u32) -> NoteToPut {
     NoteToPut {
+        written: None,
         id: note_id(note),
         notebook: notebook_id(),
         created: Time::from_unix_millis(CREATED + i64::from(note)),

@@ -62,8 +62,8 @@ impl OpenLibrary {
             (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(read)) => {
                 self.take_in_loaded_note(request, read);
             }
-            (AwaitedAnswer::Around(request), StorageAnswer::BlocksAround(around)) => {
-                self.take_in_blocks_around(request, around);
+            (AwaitedAnswer::Around(request, notes_since), StorageAnswer::BlocksAround(around)) => {
+                self.take_in_blocks_around((request, notes_since), around);
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }
@@ -87,6 +87,8 @@ impl OpenLibrary {
         self.reaches_start = read_before < count_as_usize(blocks_before);
         self.reaches_end = read_after < count_as_usize(blocks_after);
         self.notebooks = launched.notebooks;
+        self.note_order = launched.note_order;
+        self.wanted_note_order = launched.note_order;
         self.loaded_blocks = launched.blocks;
         self.list_numbering_before_loaded = launched.list_numbering;
         self.notebook = Some(OpenNotebook {

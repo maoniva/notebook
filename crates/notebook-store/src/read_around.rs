@@ -3,8 +3,8 @@ use crate::error::StoreError;
 use crate::library_file::in_read_transaction;
 use crate::read::blocks_around;
 use crate::requests::{BlocksAround, PlaceRequest};
-use crate::rows::{bytes, id_value, integer, number_value, time};
-use crate::walk::{NotePlace, WalkStart};
+use crate::rows::{bytes, id_value, integer, number_value};
+use crate::walk::{NOTE_PLACE_COLUMNS, WalkStart, note_place_from_row};
 
 /// The blocks around a place in a note, in notebook order, in one transaction.
 pub fn read_around(
@@ -13,16 +13,11 @@ pub fn read_around(
 ) -> Result<BlocksAround, StoreError> {
     in_read_transaction(database, |database| {
         let rows = database.run(
-            "SELECT notebook_row, note_row, created FROM notes WHERE id = :note_id",
+            &format!("SELECT n.notebook_row, {NOTE_PLACE_COLUMNS} FROM notes AS n WHERE n.id = :note_id"),
             &[(":note_id", id_value(request.note.id()))],
         )?;
         let row = rows.first().ok_or(StoreError::UnknownNote)?;
-        let note = NotePlace {
-            notebook_row: integer(row, 0)?,
-            note_row: integer(row, 1)?,
-            id: request.note,
-            created: time(row, 2)?,
-        };
+        let note = note_place_from_row(row, 1, integer(row, 0)?)?;
         let start = WalkStart {
             order_key: order_key_at(database, note.note_row, request.order)?,
             note,
@@ -31,8 +26,8 @@ pub fn read_around(
         blocks_around(
             database,
             &start,
-            request.blocks_before,
-            request.blocks_after,
+            request.note_order,
+            (request.blocks_before, request.blocks_after),
         )
     })
 }

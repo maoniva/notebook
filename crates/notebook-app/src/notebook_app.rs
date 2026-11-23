@@ -324,6 +324,7 @@ impl NotebookApp {
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             notebook: None,
+            note_order: None,
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,

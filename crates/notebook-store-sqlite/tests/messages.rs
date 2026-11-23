@@ -6,6 +6,7 @@ use crate::support::{ENVIRONMENT, new_library, notebook_save};
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
+        note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
         blocks_before: 1,

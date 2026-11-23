@@ -12,6 +12,7 @@ const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
 const VERSION_5: &[u8] = include_bytes!("library-files/version-5.sqlite");
 const VERSION_6: &[u8] = include_bytes!("library-files/version-6.sqlite");
 const VERSION_7: &[u8] = include_bytes!("library-files/version-7.sqlite");
+const VERSION_8: &[u8] = include_bytes!("library-files/version-8.sqlite");
 
 fn library_from(saved: &[u8]) -> ScratchLibrary {
     let path = new_library();
@@ -69,7 +70,7 @@ fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
 
 #[test]
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
-    for saved in [VERSION_4, VERSION_5, VERSION_6, VERSION_7] {
+    for saved in [VERSION_4, VERSION_5, VERSION_6, VERSION_7, VERSION_8] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
         assert_eq!(
@@ -81,7 +82,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
             ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
         );
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 8));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 9));
         assert_eq!(schema_text(&path), new_library_schema());
         assert_eq!(
             previews(&path),
@@ -147,12 +148,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 9);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 10);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 9 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 10 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 9, newer than version 8, the newest this app reads"
+        "the library file is version 10, newer than version 9, the newest this app reads"
     );
 }
 
