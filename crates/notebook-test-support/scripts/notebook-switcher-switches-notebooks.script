@@ -94,8 +94,8 @@ click menu button "Journal"
 expect handled
 refresh
 expect menu button "Journal" is expanded
-expect menu "Journal" in menu button "Journal" at 12 696, 180 by 62
-expect menu "Journal" holds menu item "Journal" on, menu item "Work"
+expect menu "Journal" in menu button "Journal" at 12 607, 180 by 151
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 
 click menu item "Work"
 expect handled
@@ -111,7 +111,7 @@ expect no menu "Journal"
 
 click menu button "Work"
 refresh
-expect menu "Work" holds menu item "Journal", menu item "Work" on
+expect menu "Work" holds menu item "Journal", menu item "Work" on, menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 click menu item "Journal"
 refresh
 expect menu button "Journal" reads "2 notes"

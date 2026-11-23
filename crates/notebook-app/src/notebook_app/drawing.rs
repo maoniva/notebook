@@ -139,12 +139,13 @@ impl NotebookApp {
         self.draw_strip_bottom_fade(picture.theme.paper, over_notes);
         self.draw_sidebars(picture.theme.paper, over_notes);
         self.draw_toolbar(over_notes);
-        if self.keyboard_focus.shows() {
+        if self.keyboard_focus.shows() && !self.notebook_dialog_shows() {
             let theme = super::toolbar::theme_for(state);
             let controls = interface_kit::DescribesControls::control_descriptions(self);
             self.keyboard_focus.draw(&controls, &theme, over_notes);
         }
         self.draw_open_menu(time, over_notes);
+        self.draw_notebook_dialog(time, over_notes);
         draw_fade_under_covered_top(state, picture, over_notes);
         over_selection
     }
@@ -154,6 +155,7 @@ impl NotebookApp {
             self.model.window_focused()
                 && self.model.notebook_view_focused()
                 && !self.list_drag.dragging.moves_blocks()
+                && !self.notebook_dialog_shows()
         })
     }
 

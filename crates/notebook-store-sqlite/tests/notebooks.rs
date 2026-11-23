@@ -131,3 +131,116 @@ fn the_current_notebook_saved_on_the_device_opens_at_the_next_launch() {
     );
     assert_eq!(launch(&mut asker, None).name, "Work");
 }
+
+#[test]
+fn a_renamed_notebook_is_listed_by_its_new_name() {
+    let mut asker = Asker::open_new();
+    three_notebooks(&mut asker);
+    let renamed = NotebookToPut {
+        id: other_notebook(2),
+        name: "Accounts".to_owned(),
+        created: Time::from_unix_millis(CREATED),
+    };
+    save(
+        &mut asker,
+        Save {
+            notebooks: vec![renamed],
+            ..Save::default()
+        },
+    );
+    let names: Vec<String> = launch(&mut asker, None)
+        .notebooks
+        .into_iter()
+        .map(|notebook| notebook.name)
+        .collect();
+    assert_eq!(names, ["Accounts", "archive", "Journal"]);
+}
+
+#[test]
+fn a_notebook_named_as_another_in_another_case_is_refused() {
+    let mut asker = Asker::open_new();
+    three_notebooks(&mut asker);
+    let clashing = NotebookToPut {
+        id: other_notebook(3),
+        name: "JOURNAL".to_owned(),
+        created: Time::from_unix_millis(CREATED),
+    };
+    let answer = asker.ask(StorageRequest::Save(Box::new(Save {
+        notebooks: vec![clashing],
+        ..Save::default()
+    })));
+    assert!(answer.is_err(), "the save is refused, not {answer:?}");
+}
+
+#[test]
+fn removing_a_notebook_removes_its_notes_and_the_current_notebook_choice() {
+    let mut asker = Asker::open_new();
+    three_notebooks(&mut asker);
+    let choices = SavedChoices {
+        note_order: notebook_model::NoteOrder::Written,
+        dates_read_as_relative: false,
+        current_notebook: Some(other_notebook(1)),
+    };
+    save(
+        &mut asker,
+        Save {
+            choices: Some(choices),
+            ..Save::default()
+        },
+    );
+    save(
+        &mut asker,
+        Save {
+            notebooks_to_remove: vec![other_notebook(1)],
+            ..Save::default()
+        },
+    );
+    let launched = launch(&mut asker, None);
+    assert_eq!(
+        launched.notebooks,
+        [
+            summary(notebook_id(), "Journal", 2),
+            summary(other_notebook(2), "Work", 0),
+        ]
+    );
+    assert_eq!(launched.name, "Journal");
+    assert_eq!(
+        asker.ask(StorageRequest::ReadChoices),
+        Ok(StorageAnswer::Choices(Some(SavedChoices {
+            current_notebook: None,
+            ..choices
+        })))
+    );
+    assert_eq!(
+        asker.ask(StorageRequest::ReadAtLaunch(launch_request(Some(
+            other_notebook(1)
+        )))),
+        Err(StoreError::UnknownNotebook)
+    );
+}
+
+#[test]
+fn a_save_that_removes_the_notebook_it_carries_the_viewport_anchor_of_removes_it() {
+    let mut asker = Asker::open_new();
+    three_notebooks(&mut asker);
+    let anchor = notebook_store::ViewportAnchorToSave {
+        notebook: other_notebook(1),
+        block: crate::support::block_id(100),
+        distance_below_viewport_top: 40,
+        height_above_in_note: None,
+    };
+    save(
+        &mut asker,
+        Save {
+            viewport_anchor: Some(anchor),
+            notebooks_to_remove: vec![other_notebook(1)],
+            ..Save::default()
+        },
+    );
+    let names: Vec<String> = launch(&mut asker, None)
+        .notebooks
+        .into_iter()
+        .map(|notebook| notebook.name)
+        .collect();
+    assert_eq!(names, ["Journal", "Work"]);
+}

@@ -264,7 +264,18 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
 - **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every
   notebook by name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A
   press on it opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
-  notebook sends `SwitchNotebook`. The items that make, rename and delete a notebook come with their dialogs.
+  notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename Notebook… and,
+  while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **The notebook dialogs** (#130) are the kit's `Dialog`, built by `notebook-notes-sidebar`'s `NotebookDialog` and
+  held by the app, which offers it every event first while it shows. New Notebook… and Rename Notebook… hold a
+  field labelled "Name", Rename's starting with the current name selected; Create or Rename is disabled while the
+  name is not allowed, and the field's problem line says why once the name was changed or Return was pressed:
+  "A notebook needs a name." or "There is already a notebook named “Work”." The rule is `notebook-model`'s
+  `notebook_name`: the name is what was typed without the whitespace around it, refused when empty or when another
+  notebook has it in any case (`docs/design/storage.md`, `notebooks`). The Swift app also refused a leading dot, a
+  slash, a colon and its export folder's name, which kept a notebook usable as a folder of files; a notebook here is
+  no folder, so none is kept. Delete Notebook… is titled “Delete “Work”?”, says how many notes go with it, for good,
+  and starts with the focus on Cancel.
 - **Switching** saves what is unsaved, reads the other notebook as at launch, waiting for storage, and opens the
   notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
@@ -457,7 +468,7 @@ name them. Keys are given as on the Mac and, after the stroke, as on Linux.
 | `ShowRecentlyDeleted`, `ShowNotes` | "show recently deleted", "show notes" | none | Sets what the note list shows; `ShowRecentlyDeleted` empties the search text |
 | `StartSearch` | "search" | Cmd+F / Ctrl+F | Opens the notes sidebar, shown in full, and asks for the keyboard's focus in the search field. The Swift app had no key for search; without one the field cannot be reached by the keyboard alone (user story 22). |
 | `ToggleRelativeDates` | "relative or full dates" | none | Switches how dates read |
-| `NewNotebook`, `RenameNotebook`, `DeleteNotebook` | "new notebook", "rename notebook", "delete notebook" | none | Asks for the dialog. `DeleteNotebook` is taken only while the library holds more than one notebook. |
+| `NewNotebook`, `RenameNotebook`, `DeleteNotebook` | "new notebook", "rename notebook", "delete notebook" | none | Asks for the dialog. `DeleteNotebook` is taken only while the library holds more than one notebook. Not built: the switcher's menu opens the dialogs itself (`docs/not-yet.md`). |
 | `NewNote` | "new note" | Cmd+N / Ctrl+N, as now, and the New Note button | As now, and empties the search text and goes back to `Notes`; under `Strip` it goes to the notebook view |
 | `Cancel` | "cancel" | Escape, as now | The order below |
 
@@ -468,7 +479,7 @@ Actions without a name carry what a control or a gesture made:
 | `SettleSidebars(OpenSidebars)` | The shell, when `Sidebars` gives `settled_open` | Sets the open sidebars |
 | `ShowChrome`, `RestChrome`, `KeepSidebarInFull(sidebar)` | The shell, for a pointer move, a scroll by the person and the pointer entering a sidebar, each only when it would change the model | "When chrome fades" |
 | `SwitchNotebook(NotebookId)` | The notebook switcher's menu | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, empties the search text and goes back to `Notes`; a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
-| `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. |
+| `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. As built (#130), these are not actions of the interface model: the loaded run holds no notebook for a patch to change, so the app makes each change on `OpenLibrary` (`make_notebook`, `rename_current_notebook`, `remove_notebook`), saved as an edit is, and then applies `SwitchNotebook` for a new notebook, with the keyboard's focus on the notebook view and the caret in its blank note, and for a deleted one, to the first other notebook by name. |
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
 | `OpenSearchMatch { note, block, range }` | A press on a row while searching | Reads around the block first. Selects the match and asks for it to be shown a third of the way down the viewport (#137) |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |

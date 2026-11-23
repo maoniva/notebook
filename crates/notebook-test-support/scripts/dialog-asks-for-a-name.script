@@ -1,0 +1,73 @@
+# The kit's dialog asks for a name in a panel 300 wide, centred in the app area over a scrim, with its title, its
+# message, a rounded text field across it with its text selected, and its buttons at the trailing side. While it
+# shows, only its own controls can be named, it takes every key and press, and the focus moves among its field and
+# its buttons with Tab, never leaving it. Its user says what is wrong with the name, shown once the name changed or
+# Return was pressed, and the Default button is disabled meanwhile, so Return keeps the dialog open. Escape presses
+# Cancel, which leaves the name as it was.
+controls dialog
+host linux desktop
+app area 400 by 300
+
+refresh
+expect text "Fruit: Apples" is plain
+click button "Rename…"
+expect handled
+refresh
+expect dialog "Rename Fruit" at 50 54, 300 by 192
+expect dialog "Rename Fruit" is modal
+expect dialog "Rename Fruit" holds text "Choose a new name for the fruit.", text field "Name" focused, button "Cancel", button "Rename"
+expect text field "Name" at 70 132, 260 by 28
+expect text field "Name" reads "Apples"
+expect text field "Name" has no problem
+expect field selection 0 to 6
+expect no text "Fruit: Apples"
+
+press key backspace
+expect text field "Name" reads ""
+refresh
+expect text field "Name" has problem "A fruit needs a name."
+expect button "Rename" is disabled
+press key return
+refresh
+expect dialog "Rename Fruit" is modal
+
+type "pEARS"
+refresh
+expect text field "Name" has problem "There is already a fruit named Pears."
+press key return
+refresh
+expect dialog "Rename Fruit" is modal
+
+press key backspace
+press key backspace
+type "ches"
+refresh
+expect text field "Name" reads "pEAches"
+expect text field "Name" has no problem
+expect button "Rename" is plain
+
+press key tab
+expect button "Cancel" is focused
+press key tab
+expect button "Rename" is focused
+press key tab
+expect text field "Name" is focused
+press key shift tab
+expect button "Rename" is focused
+
+press key escape
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Apples" is plain
+wait 300 ms
+refresh
+
+click button "Rename…"
+refresh
+type "Plums"
+press key return
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Plums" is plain
+wait 300 ms
+refresh

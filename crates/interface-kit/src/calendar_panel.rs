@@ -344,12 +344,12 @@ fn lay_out_buttons(rect: Rect, theme: &Theme, fonts: &mut Fonts) -> [PanelButton
     let top = rect.origin.y + rect.size.height - padding - height;
     let mut right = rect.origin.x + rect.size.width - padding;
     let mut lay_out = |label: &'static str| {
-        let width = side.mul_add(2.0, width_of(fonts, label, sizes.words).ceil());
+        let width = side.mul_add(2.0, width_of(fonts, label, sizes.dialog_button).ceil());
         right -= width;
         let button = PanelButton {
             label,
             rect: Rect::new(Point::new(right, top), Size::new(width, height)),
-            words: fonts.lay_out_paragraph(Paragraph::plain(label, sizes.words), u16::MAX),
+            words: fonts.lay_out_paragraph(Paragraph::plain(label, sizes.dialog_button), u16::MAX),
         };
         right -= f32::from(sizes.dialog_button_gap);
         button

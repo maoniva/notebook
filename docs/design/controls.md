@@ -467,6 +467,14 @@ Its response says whether the event was taken, whether the text or the selection
 do: `Submitted` (Return), `Cancelled` (Escape), `WriteClipboard(String)`, `ReadClipboard`, and
 `TellTextInput(InputChanges)` for a change the platform did not make.
 
+As #130 built it, the field takes every event through one call, `handle_event(&HostEvent, FieldHost)`, where
+`FieldHost` carries the host's `KeyConventions`, the double click interval and whether the host draws the caret and
+the selection; the response holds `finished` (`FieldEnd::Submitted` or `Cancelled`), `clipboard`
+(`FieldClipboard::Write` or `Read`) and `tell_text_input`. `TextField` itself implements `TextInputDocument`, so a
+user hands `&mut field` to the host. The document is written without the fonts, so the field lays its text out
+again when its user calls `lay_out(fonts)`, before each event and frame, and the rectangles it answers between a
+write and that call are a step behind (`docs/not-yet.md`). The caret does not blink yet (`docs/not-yet.md`).
+
 - **Sizes.** 28 / 36 tall, with its text at 13 on 18 / 17 on 22, centred in its height. From its leading side: 10,
   the leading picture if it has one, 11 / 15 across, then 5, the text, and at the trailing side the clear button
   and 6, or 10 when no clear button shows. `Capsule` has fully rounded ends, for a field that stands alone, such as
@@ -558,6 +566,15 @@ pub struct DialogButton { pub key: u32, pub label: String, pub kind: DialogButto
 
   The focus starts on the field when there is one, on `Cancel` in a dialog with a `Destructive` button, and on the
   `Default` button otherwise. In a dialog the focus is drawn from the start, since no press put it there.
+- **As built** (#130): `Dialog::show(content, theme, time)` takes no fonts; `place((area, room), fonts)` lays it out,
+called before each event and frame, with the scrim over `area`. Its user says `set_accepts` beside `set_problem`, and
+`is_touched` says whether the text differs from what it opened with or Return met a disabled `Default` button, so
+that a user holds a problem back until then: New Notebook… does not open saying a name is needed. The dialog keeps
+the keyboard's focus among its own field and buttons itself, and the app's `KeyboardFocus` stays where it was
+underneath, so nothing needs giving back when it closes; `KeyboardFocus::enter` and `leave` are not used. A key
+with text that the field does not take answers `taken: false`, so that the host types it through the field's
+document, and its user offers it to nothing else. Its field is described with the problem as the field's `problem`.
+
 - **The pointer.** A press on a button holds it and its release presses it. A press anywhere else in the app area,
   on the panel or on the scrim, is taken and does nothing. The app answers `HitKind::Toolbar` everywhere while a
   dialog shows, and `Text` over its field's text, so that no gesture of the platform's begins under it and a

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use notebook_editing::Patch;
-use notebook_model::{BlockId, NoteBlock, NoteId, Time};
+use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
     NotebookToPut, Save, SavedChoices, SavedSidebars, SavedWindowPlace, StorageAnswer, StoreError,
@@ -32,6 +32,7 @@ pub struct ViewToSave {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Changes {
     notebooks: Vec<NotebookToPut>,
+    notebooks_to_remove: Vec<NotebookId>,
     blocks: Vec<(BlockId, Option<NoteBlock>)>,
     block_places: HashMap<BlockId, usize>,
     notes: Vec<NoteId>,
@@ -41,6 +42,7 @@ struct Changes {
 impl Changes {
     const fn is_empty(&self) -> bool {
         self.notebooks.is_empty()
+            && self.notebooks_to_remove.is_empty()
             && self.blocks.is_empty()
             && self.notes.is_empty()
             && self.notes_to_remove.is_empty()
@@ -48,7 +50,16 @@ impl Changes {
 
     fn put_notebook(&mut self, notebook: NotebookToPut) {
         self.notebooks.retain(|put| put.id != notebook.id);
+        self.notebooks_to_remove
+            .retain(|removed| *removed != notebook.id);
         self.notebooks.push(notebook);
+    }
+
+    fn remove_notebook(&mut self, notebook: NotebookId) {
+        self.notebooks.retain(|put| put.id != notebook);
+        if !self.notebooks_to_remove.contains(&notebook) {
+            self.notebooks_to_remove.push(notebook);
+        }
     }
 
     fn change_block(&mut self, block: BlockId, put: Option<NoteBlock>) {
@@ -78,6 +89,9 @@ impl Changes {
         let mut merged = std::mem::take(self);
         for notebook in newer.notebooks {
             merged.put_notebook(notebook);
+        }
+        for notebook in newer.notebooks_to_remove {
+            merged.remove_notebook(notebook);
         }
         for (block, put) in newer.blocks {
             merged.change_block(block, put);
@@ -202,6 +216,16 @@ impl Saving {
 
     pub fn note_new_notebook(&mut self, notebook: NotebookToPut) {
         self.unsaved.put_notebook(notebook);
+    }
+
+    pub fn note_notebook_put(&mut self, notebook: NotebookToPut, time: Time) {
+        self.unsaved.put_notebook(notebook);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_notebook_removed(&mut self, notebook: NotebookId, time: Time) {
+        self.unsaved.remove_notebook(notebook);
+        self.last_edit = Some(time);
     }
 
     pub fn note_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
@@ -409,6 +433,7 @@ impl Saving {
 fn content_to_put(changes: &Changes, notebook: &OpenNotebook) -> Save {
     Save {
         notebooks: changes.notebooks.clone(),
+        notebooks_to_remove: changes.notebooks_to_remove.clone(),
         notes: changes
             .notes
             .iter()

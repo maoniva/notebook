@@ -84,7 +84,7 @@ impl CalendarPanel {
                 corner_radius: f32::from(sizes.dialog_button_corner_radius),
                 colour: fill,
             });
-            let line = f32::from(sizes.words.line_height);
+            let line = f32::from(sizes.dialog_button.line_height);
             button.words.draw(
                 Point::new(
                     (button.rect.origin.x + (button.rect.size.width - button.words.width()) / 2.0)

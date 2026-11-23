@@ -1182,11 +1182,8 @@ The steps run in this order, each for its reason:
 
    An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
    keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
-4. **Remove notes, then notebooks.** After the blocks, so that a block moved out of a removed note in the same save
-   survives; a notebook after the notes, so that a note moved out of it in the same save does too. Removing a
-   notebook removes the notes still in it, deleted ones too, with their blocks, their saved heights and the
-   notebook's saved viewport anchor, and makes `current_notebook_row` null if it named it. The app offers it only
-   while there is more than one notebook; storage does not check that.
+4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
+   Notebooks are removed last of all (step 11).
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
    the old ones. The environment is found, or added when the file
    lacks it, as step 2 of the launch read does, and its `last_used` is set to the time of the save: the window may
@@ -1201,6 +1198,14 @@ The steps run in this order, each for its reason:
    in the statement. After the notebooks are put and removed, so that it can name a notebook this save made and
    cannot name one it removed.
 10. **Save the sidebars**, with `INSERT OR REPLACE`, one row for each sidebar the save carries.
+11. **Remove notebooks** (#130). Last, so that a note moved out of one in the same save survives, and so that the
+    save that removes a notebook may still carry its viewport anchor and its notes' heights, as the app's does: it
+    saves what the open notebook holds before it opens another. Removing a notebook removes the notes still in it,
+    deleted ones too, with their blocks, their saved heights and its saved viewport anchor, and makes
+    `current_notebook_row` null if it named it. The app offers it only while there is more than one notebook;
+    storage does not check that.
+
+A put of a notebook the file holds writes its name and keeps the time it was made, so a rename needs no read of it.
 
 A save is safe to send twice. Every put names its row by id and writes whole values, and every removal names an
 id, so a save replayed after a lost reply leaves the rows it left the first time.
@@ -1450,7 +1455,10 @@ with the columns added by `ALTER TABLE`, 79 ms of it building the search index; 
 place took 30 ms (that one measured from Python, on SQLite 3.46.1). The copy doubles the library's size on disk,
 6.4 MB here.
 
-For notebook names, the step makes the names unique before it makes the index, by sync's rule
+For notebook names, the step makes the names unique before it makes the index, by sync's rule. It is
+`from_version_9.sql`: ticket #130 built the index with the dialogs that rename a notebook, as library file version
+10, after #131's version 9, and its saved file of version 9 holds a second notebook named `journal`, made after
+`Journal`, which the step names `journal 2`. The rule
 (`docs/design/sync.md`, "Notebook names"): of two notebooks with one name, the one created later, or with the
 larger id when they were created together, takes the name followed by a space and a number.
 
