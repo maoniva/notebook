@@ -18,11 +18,7 @@ pub struct FingerInMargin {
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
-        self.follow_pointer_with_chrome(&pointer, time);
-        if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
-            return outcome;
-        }
-        if let Some(outcome) = self.sidebars_take_pointer(&pointer, time) {
+        if let Some(outcome) = self.chrome_or_toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
@@ -79,6 +75,16 @@ impl NotebookApp {
             }
             _ => EventOutcome::Ignored,
         }
+    }
+
+    fn chrome_or_toolbar_takes_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
+        self.follow_pointer_with_chrome(pointer, time);
+        self.toolbar_takes_pointer(pointer, time)
+            .or_else(|| self.sidebars_take_pointer(pointer, time))
     }
 
     fn tap_in_margin_takes_pointer(

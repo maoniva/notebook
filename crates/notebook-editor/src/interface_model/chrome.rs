@@ -129,8 +129,6 @@ impl InterfaceModel {
         true
     }
 
-    /// Opens the sidebar, or closes it when it is open and shows in full; an open sidebar that does not show in full
-    /// is shown in full instead, and stays open.
     pub(super) const fn toggle_sidebar(&mut self, sidebar: Sidebar) {
         let open = match sidebar {
             Sidebar::Notes => self.open_sidebars.notes,
@@ -142,8 +140,6 @@ impl InterfaceModel {
         self.chrome.keep_in_full(sidebar);
     }
 
-    /// Escape with a sidebar open: brings the open sidebars back in full when the chrome is hidden and none of them
-    /// shows in full, and otherwise hides the chrome and a toolbar that shows. Gives back `None` with no sidebar open.
     pub(super) const fn cancel_with_sidebars(&mut self) -> Option<bool> {
         let open = self.open_sidebars;
         if !open.notes && !open.info {

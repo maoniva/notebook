@@ -61,7 +61,6 @@ impl NotebookApp {
         self.follow_chrome();
     }
 
-    /// Heads each region for the level the model and the pointer now give it.
     pub(super) fn follow_chrome(&mut self) {
         if self.sidebars.sidebars.is_none() {
             return;
@@ -98,8 +97,6 @@ impl NotebookApp {
         }
     }
 
-    /// Follows the mouse: a move brings back chrome that typing hid or a scroll rested, and the mouse entering an
-    /// open sidebar keeps it in full.
     pub(super) fn follow_pointer_with_chrome(&mut self, pointer: &PointerEvent, time: HostTime) {
         if pointer.kind != PointerKind::Mouse || self.sidebars.sidebars.is_none() {
             return;
@@ -131,7 +128,6 @@ impl NotebookApp {
         self.follow_chrome();
     }
 
-    /// Rests the chrome, as a scroll of the notebook view by the person does.
     pub(super) fn rest_chrome_for_scroll(&mut self, time: HostTime) {
         let chrome = self.model.chrome();
         if self.sidebars.sidebars.is_some() && (chrome.is_hidden() || !chrome.is_resting()) {
@@ -145,7 +141,6 @@ impl NotebookApp {
         }
     }
 
-    /// Adds `items`, drawn for `region`, at the opacity the region is drawn at now.
     pub(super) fn draw_faded_chrome(
         &self,
         region: ChromeRegion,

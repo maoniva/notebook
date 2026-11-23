@@ -19,7 +19,7 @@ impl Easing {
             Self::Linear => progress,
             Self::CubicOut => 1.0 - (1.0 - progress).powi(3),
             Self::CubicInOut if progress < 0.5 => 4.0 * progress.powi(3),
-            Self::CubicInOut => 1.0 - (2.0 - 2.0 * progress).powi(3) / 2.0,
+            Self::CubicInOut => 1.0 - 2.0f64.mul_add(-progress, 2.0).powi(3) / 2.0,
         }
     }
 }
