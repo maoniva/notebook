@@ -248,7 +248,9 @@ impl NotebookApp {
         if !text.is_empty() {
             self.save(self.last_event_time);
         }
-        self.library.search(&text);
+        if self.library.text_searched() != text {
+            self.library.search(&text);
+        }
         self.keep_note_list_in_place(self.last_event_time);
         self.requests.push(HostRequest::Frame);
     }
