@@ -69,7 +69,7 @@ keyboard hides
 wait 1000 ms
 refresh
 expect strip offset 0
-expect caret at note 3 block 1 offset 0
+expect selection from note 3 block 1 offset 9 to note 3 block 1 offset 16
 finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
