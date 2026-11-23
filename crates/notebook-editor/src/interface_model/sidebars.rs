@@ -1,5 +1,15 @@
 use super::InterfaceModel;
 
+/// How the sidebars lie beside the notebook view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SidebarArrangement {
+    /// Beside it on the desktop, where both may be open at once.
+    #[default]
+    Beside,
+    /// On one strip with it on a phone, which shows one of the three, so that opening one sidebar closes the other.
+    Strip,
+}
+
 /// Which sidebars are open: where each is going, not how far it has come.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct OpenSidebars {
@@ -27,6 +37,23 @@ impl OpenSidebars {
             crate::Sidebar::Info => Self {
                 info: !self.info,
                 ..self
+            },
+        }
+    }
+}
+
+impl OpenSidebars {
+    /// These with every sidebar but `sidebar` closed, as the strip keeps one open at most.
+    #[must_use]
+    pub const fn only(self, sidebar: crate::Sidebar) -> Self {
+        match sidebar {
+            crate::Sidebar::Notes => Self {
+                notes: self.notes,
+                info: false,
+            },
+            crate::Sidebar::Info => Self {
+                notes: false,
+                info: self.info,
             },
         }
     }
@@ -66,6 +93,32 @@ impl InterfaceModel {
     #[must_use]
     pub const fn open_sidebars(&self) -> OpenSidebars {
         self.open_sidebars
+    }
+
+    /// How the sidebars lie beside the notebook view.
+    #[must_use]
+    pub const fn sidebar_arrangement(&self) -> SidebarArrangement {
+        self.sidebar_arrangement
+    }
+
+    pub(super) const fn arrange_sidebars(&mut self, arrangement: SidebarArrangement) -> bool {
+        self.sidebar_arrangement = arrangement;
+        if matches!(arrangement, SidebarArrangement::Strip) {
+            self.open_sidebars = OpenSidebars {
+                notes: false,
+                info: false,
+            };
+        }
+        true
+    }
+
+    pub(super) const fn close_sidebars_on_the_strip(&mut self) {
+        if matches!(self.sidebar_arrangement, SidebarArrangement::Strip) {
+            self.open_sidebars = OpenSidebars {
+                notes: false,
+                info: false,
+            };
+        }
     }
 
     /// The same model with dates reading as `dates_read`, as the device last had them, in place of full dates.

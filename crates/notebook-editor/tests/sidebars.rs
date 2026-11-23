@@ -1,6 +1,33 @@
-use notebook_editor::{DatesRead, InterfaceModel, NamedAction, OpenSidebars, Sidebar};
+use notebook_editor::{
+    Action, Ask, DatesRead, InterfaceModel, NamedAction, OpenSidebars, Sidebar, SidebarArrangement,
+};
 
-use crate::interface_model::{FixedNotebook, STEPS, apply};
+use crate::interface_model::{FixedNotebook, STEPS, apply, note_id};
+
+const NOTES_ONLY: OpenSidebars = OpenSidebars {
+    notes: true,
+    info: false,
+};
+
+const INFO_ONLY: OpenSidebars = OpenSidebars {
+    notes: false,
+    info: true,
+};
+
+fn on_the_strip(open: OpenSidebars) -> InterfaceModel {
+    let mut notebook = FixedNotebook::of(&[]);
+    let mut model = InterfaceModel::new(13, STEPS);
+    model
+        .apply(
+            Action::ArrangeSidebars(SidebarArrangement::Strip),
+            &mut notebook,
+        )
+        .expect("arranging the sidebars reads nothing");
+    model
+        .apply(Action::SettleSidebars(open), &mut notebook)
+        .expect("settling the sidebars reads nothing");
+    model
+}
 
 #[test]
 fn the_notes_sidebar_is_open_at_a_first_launch_and_its_action_closes_and_opens_it() {
@@ -76,4 +103,63 @@ fn dates_read_in_full_until_their_action_switches_them_to_relative_and_back() {
 fn how_dates_read_on_a_device_replaces_the_full_dates_of_a_first_launch() {
     let model = InterfaceModel::new(13, STEPS).with_dates_read(DatesRead::Relative);
     assert_eq!(model.dates_read(), DatesRead::Relative);
+}
+
+#[test]
+fn going_to_the_strip_closes_both_sidebars() {
+    let model = on_the_strip(OpenSidebars::default());
+    assert_eq!(model.sidebar_arrangement(), SidebarArrangement::Strip);
+    assert_eq!(model.open_sidebars(), OpenSidebars::default());
+}
+
+#[test]
+fn a_settled_pan_leaves_open_the_sidebars_it_settled_on() {
+    assert_eq!(on_the_strip(INFO_ONLY).open_sidebars(), INFO_ONLY);
+}
+
+#[test]
+fn on_the_strip_opening_one_sidebar_closes_the_other() {
+    let mut notebook = FixedNotebook::of(&[]);
+    let mut model = on_the_strip(NOTES_ONLY);
+    apply(
+        &mut model,
+        NamedAction::ToggleSidebar(Sidebar::Info),
+        &mut notebook,
+    )
+    .expect("a sidebar reads nothing");
+    assert_eq!(model.open_sidebars(), INFO_ONLY);
+}
+
+#[test]
+fn on_the_strip_going_to_a_note_closes_the_notes_sidebar_and_raises_the_keyboard_only_for_a_blank_note() {
+    let mut notebook = FixedNotebook::of(&[(1, "Written"), (2, "")]);
+    let mut asked_for_keyboard = Vec::new();
+    for note in [1, 2] {
+        let mut model = on_the_strip(NOTES_ONLY);
+        let applied = model
+            .apply(Action::GoToNote(note_id(note)), &mut notebook)
+            .expect("the note's start is loaded");
+        assert_eq!(model.open_sidebars(), OpenSidebars::default());
+        asked_for_keyboard.push(applied.asks.contains(&Ask::RaiseKeyboard));
+    }
+    assert_eq!(asked_for_keyboard, [false, true]);
+}
+
+#[test]
+fn beside_the_notebook_view_going_to_a_note_leaves_the_sidebars_open() {
+    let mut notebook = FixedNotebook::of(&[(1, "")]);
+    let mut model = InterfaceModel::new(13, STEPS);
+    let applied = model
+        .apply(Action::GoToNote(note_id(1)), &mut notebook)
+        .expect("the note's start is loaded");
+    assert_eq!(model.open_sidebars(), NOTES_ONLY);
+    assert!(!applied.asks.contains(&Ask::RaiseKeyboard));
+}
+
+#[test]
+fn on_the_strip_a_new_note_goes_to_the_notebook_view() {
+    let mut notebook = FixedNotebook::of(&[(1, "Written")]);
+    let mut model = on_the_strip(INFO_ONLY);
+    apply(&mut model, NamedAction::NewNote, &mut notebook).expect("the notebook's end is loaded");
+    assert_eq!(model.open_sidebars(), OpenSidebars::default());
 }

@@ -5,7 +5,7 @@ use notebook_editing::{
 use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
 use super::applying::{Applying, UndoOrRedo};
-use super::{
+use super::{SidebarArrangement, 
     Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
     TextInputChange, ToolbarShowing, TypingFormat,
 };
@@ -82,7 +82,11 @@ impl InterfaceModel {
     const fn apply_sidebar_action(&mut self, action: NamedAction) -> bool {
         match action {
             NamedAction::ToggleSidebar(sidebar) => {
-                self.open_sidebars = self.open_sidebars.toggled(sidebar);
+                let toggled = self.open_sidebars.toggled(sidebar);
+                self.open_sidebars = match self.sidebar_arrangement {
+                    SidebarArrangement::Beside => toggled,
+                    SidebarArrangement::Strip => toggled.only(sidebar),
+                };
             }
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             _ => return false,
