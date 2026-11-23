@@ -100,14 +100,13 @@ When a person last changed a note. On screen it reads "Edited".
 _Avoid_: Updated; edited, except as the word shown on screen
 
 **Written**:
-The day a person says a note was written, which can be long before it was created. A note has one only when a
-person sets it.
-_Avoid_: Written date for anything worked out from the note's text
+The day a note was written, which can be long before it was created: the day a person set, else the day of its
+written date annotation, else the day it was created. Every note has one.
+_Avoid_: Written date for a date annotation in the note's text
 
 **Note order**:
 The order of a notebook's notes, earliest first, by written, created or modified as the person chooses. The
-notebook view and the note list always show the same note order. A note with no written day is placed by the day
-it was created.
+notebook view and the note list always show the same note order.
 _Avoid_: Sort, sort field, sorting
 
 ### Editing
@@ -381,3 +380,94 @@ _Avoid_: Sync state, connection
 A device bringing the notes it holds into a library: the first time it syncs, and when it moves from a younger
 library into the oldest one its keychain holds. Both sets of notes are kept.
 _Avoid_: Linking, merging libraries, restoring
+
+### Transcription
+
+**Transcription**:
+Notes a model made from something a person recorded, together with what was recorded and its generation runs.
+_Avoid_: Capture, scan, import
+
+**Photo transcription**:
+A transcription made from photos.
+
+**Photo transcription page**:
+One photo of a photo transcription, in its order. Only a photo transcription has pages.
+_Avoid_: Image, shot, capture; page on its own
+
+**Generation**:
+One request to a model and what it sent back, kept unchanged forever. It is the original that generated text is
+compared with.
+_Avoid_: Reply, response, output, transcript
+
+**Generation run**:
+Generations that together read a transcription's pages once. A transcription has one or more, and one shows at a
+time; each makes its own notes.
+_Avoid_: Version, attempt, pass; run on its own
+
+**Not started**:
+A transcription that has what was recorded and no generation run yet. A photo transcription is not started from its
+first page until the person starts it.
+_Avoid_: Draft, pending
+
+**Active**, **paused**, **finished**:
+The three states of a generation run. An active run is sending requests or waiting its turn to. A paused run has
+stopped before reading every page, with a reason, and goes on only when the person continues it. A finished run has
+read every page.
+_Avoid_: Stopped, failed, cancelled (as a state); running, done
+
+**Transcription dialog**:
+The dialog where a person chooses a photo transcription's pages and its options, and starts it.
+_Avoid_: Capture sheet, options sheet, options panel
+
+**Context page**:
+The page before the first page of a request, sent for the model to see and not to transcribe.
+_Avoid_: Context image
+
+**Provider key**:
+The secret a model's provider gives a person to use its models.
+_Avoid_: API key, token
+
+**Generated text**:
+Text in a block that came from a generation, whether or not the person has edited it since. Text a person typed
+never is.
+_Avoid_: Model text, machine text
+
+**Source**:
+Where a stretch of generated text came from: its generation, and the stretch of that generation's text.
+_Avoid_: Provenance, origin
+
+**Annotation**:
+Data on a stretch of text that is not a format: an alt or a written date annotation.
+_Avoid_: Mark, tag
+
+**Alt**:
+An annotation on a stretch the model was unsure how to read, holding the readings it offered. It is unresolved,
+resolved or auto-resolved.
+_Avoid_: Uncertainty, suggestion, alternative
+
+**Reading**:
+One way an alt's stretch could read, with the model's confidence in it. An empty reading means the stretch should go.
+_Avoid_: Option, candidate
+
+**Resolved**:
+Settled by the person: an alt whose reading the person chose or typed, or a date part the person set or confirmed.
+_Avoid_: Addressed, confirmed
+
+**Auto-resolved**:
+Settled by the app on the person's behalf: an alt given a reading by a carried correction or a confident reading,
+or a date part carried from a resolved one. It can be told apart from resolved.
+_Avoid_: Applied, assumed, preselected
+
+**Correction**:
+A person's statement that a model misread generated text: what the generation says there should read otherwise. It
+is kept as a resolved alt, and can be carried to the other places in its generation run with the same text.
+_Avoid_: Replacement, fix, manual alt
+
+**Written date annotation**:
+An annotation on the date a note's text says it was written. A note holds at most one. Each of its parts, the day,
+the month and the year, is shown, guessed, resolved or auto-resolved.
+_Avoid_: Written date, date mark
+
+**Guessed**:
+A part of a written date annotation that the text does not show and the model filled in.
+_Avoid_: Inferred
