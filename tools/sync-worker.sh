@@ -5,12 +5,15 @@
 # Worker's test build the same way on a free port and runs against it the contract scenarios of `sync-test-server`,
 # the tests of `notebook-sync-net` that need it (the scenarios through the network client, and its sync threads), and,
 # when it is given no arguments to pass on, two real desktop programs syncing through it
-# (tools/sync-two-programs-linux.sh).
-# Run it through `livetree task sync-worker-test`, `sync-worker-dev` and `sync-worker`.
+# (tools/sync-two-programs-linux.sh); `network-client` starts one Worker the same way and runs against it only the
+# tests of `notebook-sync-net` that need it, with no display, which a push that changes sync code runs
+# (.githooks/pre-push).
+# Run it through `livetree task sync-worker-test`, `sync-worker-dev`, `sync-worker` and `sync-worker-network-client`.
 #
 # Usage: tools/sync-worker.sh test [vitest argument ...]
 #        tools/sync-worker.sh dev [--run <name>] [--port <port>]
 #        tools/sync-worker.sh contract [cargo nextest argument ...]
+#        tools/sync-worker.sh network-client [cargo nextest argument ...]
 set -eu
 
 worker_folder="$(cd "$(dirname "$0")/.." && pwd)/services/sync"
@@ -89,11 +92,22 @@ usage() {
 }
 
 install_packages() {
-    if ! command -v pnpm >/dev/null 2>&1; then
-        echo "sync-worker: pnpm is not on PATH; tools/setup-linux.sh installs Node and pnpm" >&2
+    for tool in node pnpm; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "sync-worker: $tool is not on PATH; run tools/setup-linux.sh, which installs Node and pnpm" >&2
+            exit 1
+        fi
+    done
+    if ! pnpm --dir "$worker_folder" install --frozen-lockfile --reporter=silent; then
+        echo "sync-worker: pnpm could not install the Worker's locked packages in $worker_folder;" \
+            "run tools/setup-linux.sh and try again" >&2
         exit 1
     fi
-    pnpm --dir "$worker_folder" install --frozen-lockfile --reporter=silent
+    if ! pnpm --dir "$worker_folder" exec wrangler --version >/dev/null 2>&1; then
+        echo "sync-worker: wrangler does not run from $worker_folder after installing its packages;" \
+            "run tools/setup-linux.sh and try again" >&2
+        exit 1
+    fi
 }
 
 run_tests() {
@@ -171,6 +185,24 @@ run_contract() {
     fi
 }
 
+# One Worker and `notebook-sync-net`'s tests against it, with no display: the step of `contract` a push that changes
+# sync code runs.
+run_network_client() {
+    repository="$(cd "$(dirname "$0")/.." && pwd)"
+    state="$state_root/network-client-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    install_packages
+    start_test_worker "$state"
+    cd "$repository"
+    if run_step env NOTEBOOK_SYNC_WORKER="http://127.0.0.1:$worker_port" cargo nextest run --locked \
+        --profile sync-worker --no-tests=fail -p notebook-sync-net "$@"; then
+        stop_workers
+        rm -rf "$state"
+    else
+        echo "sync-worker: notebook-sync-net's tests failed against the Worker; its state and log are kept in $state" >&2
+        exit 1
+    fi
+}
+
 [ $# -gt 0 ] || usage
 command_name=$1
 shift
@@ -178,5 +210,6 @@ case "$command_name" in
     test) run_tests "$@" ;;
     dev) run_dev "$@" ;;
     contract) run_contract "$@" ;;
+    network-client) run_network_client "$@" ;;
     *) usage ;;
 esac

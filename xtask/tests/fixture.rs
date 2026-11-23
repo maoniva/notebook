@@ -1,7 +1,8 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
+use std::io::Write as _;
+use std::process::{Command, Stdio};
 
 pub const SMALL_LAYERS: &str = r#"
 adapters = ["drawing-vello"]
@@ -178,6 +179,30 @@ impl Fixture {
             .current_dir(&self.root)
             .output()
             .unwrap();
+        CheckOutcome {
+            succeeded: output.status.success(),
+            output: String::from_utf8(output.stdout).unwrap()
+                + &String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+
+    pub fn touches_sync(&self, changed_paths: &str) -> CheckOutcome {
+        self.write();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .arg("touches-sync")
+            .current_dir(&self.root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(changed_paths.as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
         CheckOutcome {
             succeeded: output.status.success(),
             output: String::from_utf8(output.stdout).unwrap()

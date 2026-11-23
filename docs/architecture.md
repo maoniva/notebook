@@ -98,7 +98,8 @@ One part is not Rust: the sync server, a Cloudflare Worker in TypeScript in `ser
 repository's second toolchain: Node 24 or later, pnpm at the version its `package.json` names, wrangler, and vitest
 with Miniflare for its tests, all locked in its `pnpm-lock.yaml`. It shares no code with the crates, and the Rust
 client meets it only over HTTP and its socket, so no crate depends on it and no check of `layers.toml` covers it.
-`livetree task sync-worker-test` runs its type checks and tests, outside `cargo xtask check` and `verify`,
+`livetree task sync-worker-test` runs its type checks and tests, outside `cargo xtask check` and `verify` (a push
+whose commits change sync code also runs `notebook-sync-net`'s tests against it, ADR 0018),
 `livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
 `sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
 
