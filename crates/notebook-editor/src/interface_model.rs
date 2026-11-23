@@ -424,6 +424,9 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
+        if matches!(action, Action::Type { .. } | Action::Compose { .. }) {
+            changed.hide_chrome_for_typing();
+        }
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
@@ -441,28 +444,22 @@ impl InterfaceModel {
             }
             Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
-            Action::Type { over, text } => {
-                changed.hide_chrome_for_typing();
-                changed.type_text(over, &text, &mut applying)?
-            }
+            Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
             Action::Compose {
                 over,
                 text,
                 selection_in_text,
                 clauses,
-            } => {
-                changed.hide_chrome_for_typing();
-                changed.compose(
-                    over,
-                    composing::ComposingText {
-                        text,
-                        selection_in_text,
-                        clauses,
-                        finishes_deletion: false,
-                    },
-                    &mut applying,
-                )?
-            }
+            } => changed.compose(
+                over,
+                composing::ComposingText {
+                    text,
+                    selection_in_text,
+                    clauses,
+                    finishes_deletion: false,
+                },
+                &mut applying,
+            )?,
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
@@ -475,10 +472,10 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
-            Action::ShowChrome => changed.show_chrome(),
-            Action::RestChrome => changed.rest_chrome(),
-            Action::KeepSidebarInFull(sidebar) => changed.keep_sidebar_in_full(sidebar),
-            Action::SettleSidebars(open) => changed.settle_sidebars(open),
+            Action::ShowChrome
+            | Action::RestChrome
+            | Action::KeepSidebarInFull(_)
+            | Action::SettleSidebars(_) => changed.apply_chrome_action(&action),
         };
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;

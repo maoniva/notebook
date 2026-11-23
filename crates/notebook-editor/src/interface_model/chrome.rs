@@ -112,19 +112,29 @@ impl InterfaceModel {
         self.chrome.hide();
     }
 
-    pub(super) const fn show_chrome(&mut self) -> bool {
+    pub(super) const fn apply_chrome_action(&mut self, action: &super::Action) -> bool {
+        match *action {
+            super::Action::ShowChrome => self.show_chrome(),
+            super::Action::RestChrome => self.rest_chrome(),
+            super::Action::KeepSidebarInFull(sidebar) => self.keep_sidebar_in_full(sidebar),
+            super::Action::SettleSidebars(open) => self.settle_sidebars(open),
+            _ => false,
+        }
+    }
+
+    const fn show_chrome(&mut self) -> bool {
         self.chrome.hidden = false;
         self.chrome.resting = false;
         true
     }
 
-    pub(super) const fn rest_chrome(&mut self) -> bool {
+    const fn rest_chrome(&mut self) -> bool {
         self.chrome.hidden = false;
         self.chrome.resting = true;
         true
     }
 
-    pub(super) const fn keep_sidebar_in_full(&mut self, sidebar: Sidebar) -> bool {
+    const fn keep_sidebar_in_full(&mut self, sidebar: Sidebar) -> bool {
         self.chrome.keep_in_full(sidebar);
         true
     }
@@ -149,7 +159,7 @@ impl InterfaceModel {
         self.chrome.keep_in_full(sidebar);
     }
 
-    pub(super) const fn settle_sidebars(&mut self, open: OpenSidebars) -> bool {
+    const fn settle_sidebars(&mut self, open: OpenSidebars) -> bool {
         if open.notes && !self.open_sidebars.notes {
             self.chrome.keep_in_full(Sidebar::Notes);
         }
