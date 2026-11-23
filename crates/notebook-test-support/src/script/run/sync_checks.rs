@@ -128,6 +128,10 @@ impl ScriptRun {
         }
     }
 
+    pub(in crate::script) fn app(&self) -> &notebook_app::NotebookApp {
+        self.host.app()
+    }
+
     /// Every notebook, note and block this device's library file holds.
     pub fn library_rows(&self) -> Result<crate::LibraryRows, String> {
         self.sync

@@ -23,7 +23,6 @@ pub enum Doing {
     SyncCrashingBeforeBases,
 }
 
-/// How often each doing comes up, out of the sum of every weight.
 const WEIGHTS: &[(Doing, u32)] = &[
     (Doing::Type, 24),
     (Doing::Return, 6),

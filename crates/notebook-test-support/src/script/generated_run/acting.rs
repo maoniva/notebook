@@ -10,7 +10,6 @@ use crate::script::words::split_into_words;
 /// The names of the devices, in order.
 pub const DEVICE_NAMES: [&str; 4] = ["A", "B", "C", "D"];
 
-/// The time a person takes before each edit, a whole number of which never adds up to another device's clock offset.
 const TIME_BEFORE_AN_EDIT_MS: u32 = 50;
 
 const MOST_LIVE_NOTES: usize = 6;
@@ -35,7 +34,6 @@ pub struct Acting {
     typed: u32,
 }
 
-/// Where the text a device can see is read from, before and after it removes something.
 #[derive(Clone, Copy)]
 enum Seen {
     Loaded,

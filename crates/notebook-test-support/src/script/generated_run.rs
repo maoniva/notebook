@@ -29,8 +29,6 @@ launched at 2026-11-19 09:00:00
 sidebars at first launch of the app
 ";
 
-/// How far each device's clock is set ahead of the one before, so that no two devices edit in the same millisecond, as
-/// real devices almost never do.
 const CLOCK_OFFSET_MS: usize = 7;
 
 /// A generated multi-device run: a schedule made from a seed, of edits on two to four devices mixed with syncs,

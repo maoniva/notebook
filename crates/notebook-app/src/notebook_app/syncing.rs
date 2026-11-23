@@ -185,7 +185,7 @@ impl NotebookApp {
         let on_screen = self
             .view
             .as_ref()
-            .and_then(|view| view.viewport_anchor())
+            .and_then(notebook_view::NotebookView::viewport_anchor)
             .and_then(|anchor| run.block(anchor.block))
             .or_else(|| run.blocks.first())
             .map(|loaded| loaded.block.id());

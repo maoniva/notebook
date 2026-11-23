@@ -328,11 +328,6 @@ impl ScriptRun {
         Ok(self.host.send_scroll(scroll))
     }
 
-    /// The app under test.
-    pub(in crate::script) fn app(&self) -> &notebook_app::NotebookApp {
-        self.host.app()
-    }
-
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.
     pub fn keep_library(self) -> PathBuf {
         self.library_folder.keep().join("library.sqlite")

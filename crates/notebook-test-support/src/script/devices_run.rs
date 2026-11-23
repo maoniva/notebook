@@ -13,7 +13,6 @@ use sync_test_server::{MemoryServer, ServerSettings};
 
 const SYNC_ALL_TURNS: usize = 8;
 
-/// The devices of a script of several devices, on one server, and the libraries they were signed in to.
 pub(in crate::script) struct DevicesRun {
     server: HarnessServer,
     devices: Vec<(String, ScriptRun)>,
@@ -59,7 +58,6 @@ impl DevicesRun {
         Self::start_on(scene, place, open_host, HarnessServer::default())
     }
 
-    /// Starts the scene's devices as [`take_steps_on_devices`] does, syncing with `server`.
     pub(in crate::script) fn start_on(
         scene: &Scene,
         place: RunPlace<'_>,
@@ -121,7 +119,6 @@ impl DevicesRun {
         self.devices[device].1.library_rows()
     }
 
-    /// Ends the run on every device once every step has passed.
     pub(in crate::script) fn finish(&mut self) -> Result<(), String> {
         for (name, device) in &mut self.devices {
             device

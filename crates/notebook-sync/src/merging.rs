@@ -34,17 +34,7 @@ pub fn merged_slice(
         reading,
         deleted_in_page,
         in_slice: slice.iter().map(|pulled| pulled.id).collect(),
-        arriving_places: slice
-            .iter()
-            .filter_map(
-                |pulled| match pulled.copy.as_ref().map(|copy| &copy.content) {
-                    Some(Content::Block(block)) => {
-                        Some((block.note, block.block.order_key().clone()))
-                    }
-                    _ => None,
-                },
-            )
-            .collect(),
+        arriving_places: slice.iter().filter_map(arriving_place).collect(),
         merged_in_slice: slice
             .iter()
             .filter(|pulled| brings_news(pulled, reading))
@@ -352,8 +342,7 @@ impl SliceMerge<'_> {
             .min()
             .cloned();
         let random = (self.random)();
-        let mut id_random = [0; 10];
-        id_random.copy_from_slice(&random[..10]);
+        let id_random: [u8; 10] = random[..10].try_into().unwrap_or_default();
         let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
         let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
@@ -407,6 +396,13 @@ fn brings_news(pulled: &PulledRecord, reading: &MergeReading) -> bool {
         .and_then(|read| read.agreed.as_ref())
         .and_then(|agreed| agreed.version);
     agreed_version != Some(copy.version)
+}
+
+fn arriving_place(pulled: &PulledRecord) -> Option<(NoteId, OrderKey)> {
+    let Some(Content::Block(block)) = pulled.copy.as_ref().map(|copy| &copy.content) else {
+        return None;
+    };
+    Some((block.note, block.block.order_key().clone()))
 }
 
 fn changed_here(read: &ReadRecord) -> bool {
