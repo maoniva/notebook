@@ -1,8 +1,8 @@
-# A note header's Note Actions menu holds Set Written Date and, disabled, the note's dates in full, with Written
-# "None" while it has no written day. Set Written Date opens the calendar beside the button, at the day the note was
-# created, with today on. Setting a day changes no block and keeps the modified time: the header reads WRITTEN in
-# place of CREATED, and under the written order the note moves at once, in the note list and the notebook view,
-# with its row reading the written day. The day is saved, and kept across a relaunch.
+# A note header's Note Actions menu holds Set Written Date, Delete Note and, disabled, the note's dates in full, with
+# Written "None" while it has no written day. Set Written Date opens the calendar beside the button, at the day the
+# note was created, with today on. Setting a day changes no block and keeps the modified time: the header reads
+# WRITTEN in place of CREATED, and under the written order the note moves at once, in the note list and the notebook
+# view, with its row reading the written day. The day is saved, and kept across a relaunch.
 note
   body "Alpha"
 note
@@ -27,7 +27,7 @@ click menu button "Note Actions" in group 2 "Note Dates"
 expect handled
 refresh
 expect menu button "Note Actions" in group 2 "Note Dates" is expanded
-expect menu "Note Actions" holds menu item "Set Written Date", menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
 expect menu item "Created" reads "Jan 1, 2026 at 1:00 AM"
 expect menu item "Written" reads "None"
 expect menu item "Edited" reads "Jan 1, 2026 at 1:00 AM"
@@ -62,7 +62,7 @@ expect group 1 "Note Dates" holds button "Written", button "Edited", menu button
 
 click menu button "Note Actions" in group 1 "Note Dates"
 refresh
-expect menu "Note Actions" holds menu item "Set Written Date", menu item "Clear Written Date", menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Clear Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
 expect menu item "Written" reads "Dec 20, 2025"
 press key escape
 refresh

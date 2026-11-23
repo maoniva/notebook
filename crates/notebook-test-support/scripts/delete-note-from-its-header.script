@@ -1,0 +1,34 @@
+# A note header's Note Actions menu deletes its note, asking first as the note list does.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click list row "Bravo"
+refresh
+move pointer to menu button "Note Actions" in group 2 "Note Dates"
+click menu button "Note Actions" in group 2 "Note Dates"
+refresh
+click menu item "Delete Note"
+expect handled
+refresh
+expect dialog "Delete “Bravo”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
+click button "Delete"
+refresh
+expect list "Note List" holds list row "Alpha", list row "Charlie" marked
+expect note count 2
+expect note 1 blocks body "Alpha"
+expect note 2 blocks body "Charlie"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
