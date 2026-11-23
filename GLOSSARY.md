@@ -378,6 +378,29 @@ Generations that together read a transcription's pages once. A transcription has
 time; each makes its own notes.
 _Avoid_: Version, attempt, pass; run on its own
 
+**Not started**:
+A transcription that has what was recorded and no generation run yet. A photo transcription is not started from its
+first page until the person starts it.
+_Avoid_: Draft, pending
+
+**Active**, **paused**, **finished**:
+The three states of a generation run. An active run is sending requests or waiting its turn to. A paused run has
+stopped before reading every page, with a reason, and goes on only when the person continues it. A finished run has
+read every page.
+_Avoid_: Stopped, failed, cancelled (as a state); running, done
+
+**Transcription dialog**:
+The dialog where a person chooses a photo transcription's pages and its options, and starts it.
+_Avoid_: Capture sheet, options sheet, options panel
+
+**Context page**:
+The page before the first page of a request, sent for the model to see and not to transcribe.
+_Avoid_: Context image
+
+**Provider key**:
+The secret a model's provider gives a person to use its models.
+_Avoid_: API key, token
+
 **Generated text**:
 Text in a block that came from a generation, whether or not the person has edited it since. Text a person typed
 never is.
