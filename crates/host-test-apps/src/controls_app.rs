@@ -10,6 +10,7 @@ use interface_kit::{
 };
 use text_layout::Fonts;
 
+use crate::calendar_page::CalendarPage;
 use crate::dialog_page::DialogPage;
 use crate::field_page::FieldPage;
 use crate::menu_page::MenuPage;
@@ -47,6 +48,11 @@ pub enum ControlsPage {
     /// [`crate::THROW_AWAY_BUTTON`], which asks "Throw Away Apples?" with a destructive button. An empty name, or
     /// "Pears" in any case, is refused with a problem, shown once the name was changed or Return pressed.
     Dialog,
+    /// A button labelled "Choose Day" at the app area's top left, [`crate::CALENDAR_BUTTON`], whose press, Return or
+    /// Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as
+    /// today, its words in English and its weeks from Sunday. A line beside the button says "Day" and the day set
+    /// last.
+    Calendar,
 }
 
 impl ControlsPage {
@@ -58,6 +64,7 @@ impl ControlsPage {
             "menu" => Some(Self::Menu),
             "field" => Some(Self::Field),
             "dialog" => Some(Self::Dialog),
+            "calendar" => Some(Self::Calendar),
             _ => None,
         }
     }
@@ -75,6 +82,7 @@ pub struct ControlsApp {
     menu_page: MenuPage,
     field_page: FieldPage,
     dialog_page: DialogPage,
+    calendar_page: CalendarPage,
     requests: Vec<HostRequest>,
 }
 
@@ -99,6 +107,7 @@ impl ControlsApp {
             menu_page: MenuPage::new(),
             field_page: FieldPage::new(),
             dialog_page: DialogPage::new(),
+            calendar_page: CalendarPage::new(),
             requests: Vec::new(),
         }
     }
@@ -109,7 +118,7 @@ impl ControlsApp {
         match self.page {
             ControlsPage::Field => Some(self.field_page.field_selection()),
             ControlsPage::Dialog => self.dialog_page.field_selection(),
-            ControlsPage::List | ControlsPage::Menu => None,
+            ControlsPage::List | ControlsPage::Menu | ControlsPage::Calendar => None,
         }
     }
 
@@ -129,6 +138,10 @@ impl ControlsApp {
         match self.page {
             ControlsPage::Field => self.field_page.follow_state(state, &self.theme),
             ControlsPage::Dialog => self.dialog_page.follow_state(state, &self.theme),
+            ControlsPage::Calendar => self.calendar_page.place(
+                Rect::new(Point::new(0.0, 0.0), state.area.size),
+                &self.theme,
+            ),
             ControlsPage::List | ControlsPage::Menu => {}
         }
         if self.page != ControlsPage::List {
@@ -181,6 +194,7 @@ impl App for ControlsApp {
             let (taken, redraw) = match self.page {
                 ControlsPage::Field => self.field_page.handle_event(&event, &mut self.fonts),
                 ControlsPage::Dialog => self.dialog_page.handle_event(&event, &mut self.fonts),
+                ControlsPage::Calendar => self.calendar_page.handle_event(&event, &mut self.fonts),
                 ControlsPage::List | ControlsPage::Menu => {
                     self.menu_page.handle_event(&event, &mut self.fonts)
                 }
@@ -211,6 +225,7 @@ impl App for ControlsApp {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.menu_page.advance(request.time);
+        self.calendar_page.advance(request.time);
         self.dialog_page.advance(request.time, &mut self.fonts);
         self.list.advance(request.time);
         self.give_rows();
@@ -230,6 +245,8 @@ impl App for ControlsApp {
             self.dialog_page.draw(&mut self.fonts, &mut display_list);
         } else if self.page == ControlsPage::Menu {
             self.menu_page.draw(&mut self.fonts, &mut display_list);
+        } else if self.page == ControlsPage::Calendar {
+            self.calendar_page.draw(&mut self.fonts, &mut display_list);
         } else {
             let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
             display_list.push(DisplayItem::FillRect {
@@ -254,7 +271,7 @@ impl App for ControlsApp {
         match self.page {
             ControlsPage::Field => Some(self.field_page.text_input()),
             ControlsPage::Dialog => self.dialog_page.text_input(),
-            ControlsPage::List | ControlsPage::Menu => None,
+            ControlsPage::List | ControlsPage::Menu | ControlsPage::Calendar => None,
         }
     }
 
@@ -262,7 +279,7 @@ impl App for ControlsApp {
         let on_text = match self.page {
             ControlsPage::Field => self.field_page.text_contains(point),
             ControlsPage::Dialog => self.dialog_page.text_contains(point),
-            ControlsPage::List | ControlsPage::Menu => false,
+            ControlsPage::List | ControlsPage::Menu | ControlsPage::Calendar => false,
         };
         if on_text {
             return HitKind::Text;
@@ -273,6 +290,7 @@ impl App for ControlsApp {
         let on_page = match self.page {
             ControlsPage::Field => self.field_page.contains(point),
             ControlsPage::Dialog => self.dialog_page.contains(point),
+            ControlsPage::Calendar => self.calendar_page.contains(point),
             ControlsPage::List | ControlsPage::Menu => false,
         };
         if on_page || self.list.contains(point) || self.menu_page.contains(point) {
@@ -287,6 +305,7 @@ impl App for ControlsApp {
         self.menu_page.drain_requests(&mut self.requests);
         self.field_page.drain_requests(&mut self.requests);
         self.dialog_page.drain_requests(&mut self.requests);
+        self.calendar_page.drain_requests(&mut self.requests);
         if let Some(wake) = self.list.wake_at() {
             self.requests.push(HostRequest::WakeAt(wake));
         }
@@ -303,6 +322,8 @@ impl DescribesControls for ControlsApp {
             self.dialog_page.describe(&mut descriptions);
         } else if self.page == ControlsPage::Menu {
             self.menu_page.describe(&mut descriptions);
+        } else if self.page == ControlsPage::Calendar {
+            self.calendar_page.describe(&mut descriptions);
         } else {
             self.list.describe(None, &mut descriptions);
         }

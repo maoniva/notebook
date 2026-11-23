@@ -1,0 +1,52 @@
+# With a finger, Set Written Date shows the calendar in a dialog titled "Written Date", as a sheet: its days are 40
+# square, its buttons Cancel and Set, and the focus starts on the calendar. A tap on a day chooses it and Set sets
+# it, after which the dialog goes and the note moves as with a mouse. Cancel leaves the day as it was.
+note
+  body "Alpha"
+note
+  body "Bravo"
+host ios
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+tap menu button "Note Actions"
+wait 400 ms
+refresh
+tap menu item "Set Written Date"
+wait 400 ms
+refresh
+expect dialog "Written Date" is modal
+expect dialog "Written Date" holds calendar "Written Date" focused, button "Cancel", button "Set"
+expect calendar "Written Date" is focused
+expect day "1 January 2026" is marked, focused
+expect frame like written-date-dialog
+tap button "Cancel"
+wait 400 ms
+refresh
+expect no dialog "Written Date"
+expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+
+tap menu button "Note Actions"
+wait 400 ms
+refresh
+tap menu item "Set Written Date"
+wait 400 ms
+refresh
+tap button "Previous Month"
+refresh
+tap day "20 December 2025"
+refresh
+expect day "20 December 2025" is marked, focused
+tap button "Set"
+refresh
+expect saves saved
+wait 400 ms
+refresh
+expect no dialog "Written Date"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"

@@ -603,8 +603,19 @@ the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 i
 when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
 "2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
 ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
-below the pin top, so a header leaving with its note's last line slides under the header band. WRITTEN, the header's
-menu and its calendar come with the written day (#132).
+below the pin top, so a header leaving with its note's last line slides under the header band.
+
+**The written day** (#132). A note with a written day reads WRITTEN in place of CREATED, with the day alone, as
+"Dec 20" or "Dec 20, 2025" when it is not this year's. At a header's trailing side, 8 in from the sidebar's edge and
+centred in its 44, is a button of three dots labelled "Note Actions", a menu button inside the header's group. Its
+menu holds Set Written Date, Clear Written Date while a written day is set, a section line, and then, disabled, the
+note's Created, Written and Edited as full dates with the year on their second lines, Written reading "None" while
+unset. Set Written Date opens the kit's calendar titled "Written Date" at the written day, or the day the note was
+created, with today on: in its panel beside the button under a mouse, in a dialog with a finger. Set applies
+`SetWrittenDay { note, day }` and Clear Written Date the same with no day; the app saves at once, so under the
+written order the note moves in the note list and the notebook view as soon as the save is answered. The header's
+group is one stop of the keyboard's focus, and Left and Right move into it, to its date lines and its Note Actions
+button, where Return, Space or Down opens the menu with its first item highlighted.
 
 **Which scroll view owns what** (ADR 0015):
 

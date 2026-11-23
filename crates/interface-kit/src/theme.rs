@@ -256,6 +256,24 @@ pub struct ControlSizes {
     pub dialog_button: ParagraphStyle,
     /// The type of the line that says what is wrong with what is typed in a text field.
     pub problem_line: ParagraphStyle,
+    /// The width and height of one day of a calendar.
+    pub calendar_day_size: u16,
+    /// The height of a calendar's header, which holds its month and the buttons that change it.
+    pub calendar_header_height: u16,
+    /// The height of the row of a calendar's weekdays.
+    pub calendar_weekday_height: u16,
+    /// How wide the circle behind a calendar's chosen day is.
+    pub calendar_circle_size: u16,
+    /// The room between the calendar's panel's edge and what it holds, and between the calendar and its buttons.
+    pub calendar_panel_padding: u16,
+    /// The radius of the corners of the calendar's panel.
+    pub calendar_panel_corner_radius: u16,
+    /// The type of a calendar's month and year.
+    pub calendar_header: ParagraphStyle,
+    /// The type of a calendar's weekdays.
+    pub calendar_weekday: ParagraphStyle,
+    /// The type of a calendar's days.
+    pub calendar_day: ParagraphStyle,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {

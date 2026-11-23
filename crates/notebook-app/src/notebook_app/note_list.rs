@@ -140,6 +140,7 @@ impl NotebookApp {
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             header.advance(time);
         }
+        self.sidebars.note_actions.advance(time);
         self.keep_note_list_in_place(time);
     }
 

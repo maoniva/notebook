@@ -1,0 +1,35 @@
+# A press outside the calendar's panel is taken and cancels it, so it does nothing else, and so does Cancel; a day
+# chosen in a cancelled panel is not given. A press on a button holds it, and its release elsewhere presses nothing.
+controls calendar
+host linux desktop
+app area 400 by 400
+
+refresh
+click button "Choose Day"
+refresh
+click day "3 November 2026"
+refresh
+expect day "3 November 2026" is marked, focused
+click at 350 380
+expect handled
+refresh
+expect no calendar "Day"
+expect text "Day 10 November 2026" is plain
+wait 300 ms
+refresh
+
+click button "Choose Day"
+refresh
+expect day "10 November 2026" is marked, focused
+press button "Set"
+release at 30 300
+refresh
+expect calendar "Day" reads "November 2026"
+click day "4 November 2026"
+click button "Cancel"
+expect handled
+refresh
+expect no calendar "Day"
+expect text "Day 10 November 2026" is plain
+wait 300 ms
+refresh

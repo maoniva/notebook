@@ -157,7 +157,7 @@ impl NotebookApp {
     fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
         let place = self
             .control_place_on_screen(shift)
-            .filter(|_| !self.toolbar_shown() && !self.notebook_dialog_shows());
+            .filter(|_| !self.toolbar_shown() && !self.dialog_shows());
         let Some(state) = self.host_state else {
             return false;
         };

@@ -175,8 +175,8 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.notebook_dialog_shows() {
-            return if self.notebook_dialog_text_contains(point) {
+        if self.dialog_shows() {
+            return if self.dialog_text_contains(point) {
                 HitKind::Text
             } else {
                 HitKind::Toolbar
