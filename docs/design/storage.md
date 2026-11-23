@@ -1780,6 +1780,24 @@ by point:
   of its own costs about 0.1 ms, so `ApplyRemoteChange` writing a slice of 32 blocks is about 3 ms against the 1 ms
   budget the sync note sets for it, before the change queue's trigger is added. Either the slice is smaller, or its
   blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers"). Measured by #151 with the change queue's triggers in place (`livetree task speed-slice-writing`): 32 changed blocks of the 8,200-block note written in one save took 95 in 100 within 9.95, 9.56 and 4.94 ms over three runs, the median 9.40, 9.15 and 3.17 ms, against the budget of 1 ms, which does not hold. Outside the quiet lease, the same file with the queue's triggers dropped wrote in about the same time, with the preview's dropped about 2 ms less, and with none of the library file's triggers about 1.5 ms. In a loop of 32 plain `UPDATE`s of a block's text in one transaction, the queue's triggers cost about 0.2 ms of 1.05 ms (6 µs a block), the preview's about 0.3 ms, and the statements themselves about 0.6 ms. So what keeps a slice over 1 ms is a statement or two for each block and the preview, not the queue (`docs/not-yet.md`).
+- **`ApplyRemoteChange` itself, measured.** `livetree task speed-slice-writing` now times one `ApplyRemoteChange` of
+  changed blocks of the 8,200-block note, with the sync engine's receipt (a base and a version for each block, and
+  the cursor), from sending the request to taking in its reply, 100 changes for each slice size. The budget is 95 in
+  100 within 4 ms, a quarter of a frame. Six runs on the Linux machine, each cell the median / 95 in 100 within, in ms:
+
+  | Blocks | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 1.11 / 2.01 | 1.07 / 1.80 | 3.64 / 5.37 | 3.36 / 4.20 | 3.75 / 4.72 | 3.66 / 4.45 |
+  | 8 | 1.84 / 7.25 | 1.89 / 7.32 | 6.38 / 11.07 | 5.88 / 8.91 | 6.06 / 9.72 | 6.37 / 8.67 |
+  | 16 | 3.41 / 9.09 | 3.24 / 8.86 | 11.25 / 12.42 | 9.73 / 13.22 | 6.23 / 17.02 | 10.94 / 14.51 |
+  | 32 | 6.48 / 12.03 | 6.33 / 11.74 | 14.15 / 20.90 | 14.39 / 22.65 | 15.25 / 25.54 | 14.38 / 20.97 |
+
+  The time grows in step with the blocks: about 0.2 ms a block when the machine runs fast (runs 1 and 2) and about
+  0.45 to 0.65 ms when it runs slow (runs 3 to 6, with a load average of 7 to 10 on 12 threads under the quiet lease),
+  on a fixed part of under 1 ms. Each run swings between the two speeds in stretches, and about one change in 50 takes
+  20 to 50 ms, which looks like a checkpoint of the write-ahead log. The fixed part is small: the reads after the items
+  (the note named and the notebooks) take well under 0.1 ms on this file, and every statement is prepared once and reused. So no size of 4
+  or more holds 4 ms in every run, and the slice size stays 32 until the owner chooses (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them
