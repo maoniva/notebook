@@ -11,9 +11,9 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
-- A `git push` to `main` or a phase branch runs `livetree task verify` first (`.githooks/pre-push`), or only
-  `cargo xtask check --docs` when the push changes only Markdown files. When verify queues for long, the idle `ssh`
-  connection to GitHub drops, and the push fails with exit code 141 after verify passed. Keep the connection alive:
+- A `git push` to `main` or a phase branch runs `livetree task verify` first (`.githooks/pre-push`). When verify
+  queues for long, the idle `ssh` connection to GitHub drops, and the push fails with exit code 141 after verify
+  passed. Keep the connection alive:
   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
