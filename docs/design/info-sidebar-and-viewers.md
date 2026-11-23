@@ -1,9 +1,9 @@
 # The info sidebar and the transcription viewer
 
 How a transcription shows beside its notes and what opens from there: the transcription row in the info sidebar and
-its menu, the transcription viewer with its text, photos and replies, the gallery with its zoom, how a photo is
-drawn at all, previewing and switching generation runs and following a switch, and Split Note Here and Merge with
-Previous Note. It is the design note Phase 4.6's spec asks for (#193), written before any of its code.
+its menu, the transcription viewer with its text, photos and replies, the gallery with its zoom, previewing and
+switching generation runs and following a switch, and Split Note Here and Merge with Previous Note. It is the
+design note Phase 4.6's spec asks for (#193), written before any of its code.
 
 The owner's decisions of 23 November 2026 govern it and are in the spec; this note does not repeat their reasons.
 It settles what the spec lists under "Left to the design note and the tickets" and everything else the interface
@@ -13,8 +13,9 @@ needs decided, and says where it narrows or adds to the spec ("Where the design 
 `docs/design/settings.md` (4.1, branch `phase-4-settings-design-note`), `docs/design/generated-text.md` (4.2,
 `phase-4-model-text-design-note`), `docs/design/transcribing.md` (4.3, `phase-4-transcribing-design-note`),
 `docs/design/transcriptions-across-devices.md` (4.4, `phase-4-across-devices-design-note`) and
-`docs/design/alts-mode.md` (4.5, `phase-4-review-design-note`). "What the other notes change" lists the few places
-where 4.6 needs one of them to say more.
+`docs/design/alts-mode.md` (4.5, `phase-4-review-design-note`). When it was first written it found things it needs
+that an earlier sub-phase needs first. The notes for 4.1, 4.2 and 4.3 were amended to hold them before anything
+was built, and this note points at them ("What the other notes hold for this one").
 
 The design is fresh (ADR 0001). `docs/research/old-app-library.md`, section 5, and the reading report "the Swift
 app's review side" on #169 say how the Swift app's info pane and viewers behaved. The owner wants the main
@@ -26,11 +27,11 @@ the Note Actions menu, the kit's menu, dialog, list, header button and text fiel
 `docs/design/controls.md`); the interface model and its one function (ADR 0014); scroll views (ADR 0015); remote
 changes and the multi-device harness (`docs/design/sync.md`).
 
-**No decision record.** Nothing here contradicts one. Every change to content is an edit (ADR 0003); the two
-differences between platforms it meets, decoding a photo and a pinch, are a host service and an event with a kind
-of place (ADR 0006); every control is the kit's (ADR 0009); what is open changes only by an action (ADR 0014);
-every region that scrolls is a kit scroll view, and the gallery, which pans by a transform, has none (ADR 0015);
-the hosts keep one window, so the viewer is drawn in the app area (`docs/not-yet.md`).
+**No decision record.** Nothing here contradicts one. Every change to content is an edit (ADR 0003); the one
+difference between platforms it adds, a pinch, is an event with a kind of place, and a photo is decoded by the host
+service 4.3 builds (ADR 0006); every control is the kit's (ADR 0009); what is open changes only by an action (ADR
+0014); every region that scrolls is a kit scroll view, and the gallery, which pans by a transform, has none (ADR
+0015); the hosts keep one window, so the viewer is drawn in the app area (`docs/not-yet.md`).
 
 ## The decisions in one table
 
@@ -42,7 +43,7 @@ the hosts keep one window, so the viewer is drawn in the app area (`docs/not-yet
 | The viewer's sizes | The room less 32 on each side, at most 1280 by 900; side by side from 720 wide, tabs under that; a sheet with a finger | "The transcription viewer" |
 | How the viewer's text is laid out | The notebook view's block layout and drawing, read only, over a column of the viewer's own: `notebook-drawing` for the blocks, a small pure module for the places | "The text" |
 | Where the read only popovers sit | By 4.5's placing rules, inside the text side | "Annotations in the text" |
-| How a photo is drawn | A bitmap in the display list, decoded by the host off the interface thread at the size it is drawn | "Drawing a photo" |
+| How a photo is drawn | As 4.3 draws the thumbnails of its dialog: a bitmap in the display list, decoded by the host at the size it is drawn. 4.6 adds who asks, and at what size | "Drawing a photo" |
 | The gallery's zoom limits | From the fit to 3 device pixels for each pixel of the page photo, and at least 4 times the fit | "The gallery" |
 | How the photo side follows the reading line | It moves only when the page at the reading line changes; a person's own scroll of it is left alone until then | "The photos" |
 | How the follow rule finds its note fast | 4.2's page order of one run's notes, through `notes_of_run`: the cost is the run's notes, never the library's | "Following a switch" |
@@ -85,7 +86,7 @@ photo are used as that note defines them.
 - **Piece**: a parsed block, or the part of one that lies on one page, as the viewer lays it out.
 - **Gallery**: the surface over the viewer that shows one page at a time and zooms.
 - **The fit**: the size at which a whole page photo lies inside the gallery's room.
-- **Bitmap**: decoded pixels, as the display list carries them.
+- **Bitmap**: decoded pixels, as the display list carries them (4.3, "Drawing a photo").
 - **Viewed run**: the run the viewer shows, which is the showing run until another is previewed.
 
 Sizes are in pixels of the app area, written "mouse / finger" as `docs/design/controls.md` writes them.
@@ -97,12 +98,9 @@ One crate is added, in layer 4 beside the sidebars, the toolbar, `notebook-setti
 
 | Crate | What it gains |
 |---|---|
-| `drawing` | `Bitmap`, and `DisplayItem::Bitmap` |
-| `drawing-vello` | Drawing a bitmap on both targets, by the paint it already draws an emoji's picture with |
-| `host-contract` | `ServiceRequest::DecodePhoto`, `HostEventKind::Magnify`, `HitKind::Zoomable`, a read only text input field |
-| `host-shared`, the hosts | Decoding with the library 4.3 prepares photos with; the pinch on each platform |
-| `interface-kit` | `ZoomView`; placing a bitmap to fit or to cover; a dashed outline; a text field that is read only |
-| `model-providers` | `model_name`, a model's name for a person, beside each row of the compiled price table |
+| `host-contract` | `HostEventKind::Magnify`, `HitKind::Zoomable`, a read only text input field |
+| The hosts | The pinch on each platform |
+| `interface-kit` | `ZoomView`; a dashed outline; a text field that is read only; a page in outline; a panel's header with a line of its user's in its middle |
 | `notebook-transcribing` | The words of a row's label, a run's two lines, a usage line and the viewer's header; the items of a run's text; the pages a note's sources cover |
 | `notebook-editing` | The edits `SplitNote` and `MergeNotes` |
 | `notebook-store` | The reads of "Storage's reads" |
@@ -110,9 +108,8 @@ One crate is added, in layer 4 beside the sidebars, the toolbar, `notebook-setti
 | `notebook-editor` | The viewer's field of the interface model, the actions of "Actions", the gap's gesture |
 | `notebook-info-sidebar` | The rows: their places, what they draw, and their menu |
 | `notebook-transcription-viewer`, new, layer 4 | The transcription viewer: its header, the text, the replies, the photos and the gallery, built from the kit's controls and `notebook-drawing` |
-| `notebook-transcription-dialog` | The subtitles of Rerun and Add Pages |
 | `notebook-toolbar` | Split Note Here in the more bar |
-| `notebook-app` | Holds the viewer and the read only popovers, keeps the rows' answers and the decoded photos, routes input, follows a switch |
+| `notebook-app` | Holds the viewer and the read only popovers, keeps the rows' answers, asks 4.3's `DecodedPhotos` for each photo drawn, routes input, follows a switch |
 | `host-macos` | The pinch, and no menu bar item |
 | `notebook-test-support` | The steps and scene lines of "Scripts"; a generated transcription with photos |
 
@@ -125,8 +122,9 @@ One crate is added, in layer 4 beside the sidebars, the toolbar, `notebook-setti
 - **Why the row is `notebook-info-sidebar`'s.** It is placed by the same geometry as the note's header, in the
   same column, drawn in the same frame from the same viewport offset.
 - **Why the words are `notebook-transcribing`'s.** "Pages 12–19 of 180" and "Claude Sonnet 5.5 · High thinking"
-  are pure functions of numbers and options, read by the row, the menu, the viewer and the dialog's subtitle. In
-  layer 2 each of the four reaches them, and their tests are tables of literals.
+  are pure functions of numbers and options, read by the row, the menu and the viewer, beside the words of the
+  dialog's subtitles, which 4.3 put there. In layer 2 each of them reaches the words, and their tests are tables
+  of literals.
 - **Why `ZoomView` is the kit's.** A scale and an offset kept inside limits, changed by a pinch, a wheel, a drag
   and keys, know nothing of pages. In the kit it has a page of `ControlsApp` and scripts of its own.
 
@@ -316,57 +314,22 @@ The kit's `Menu`, opened from the three dots, labelled "Transcription Actions". 
 
 ## Drawing a photo
 
-Nothing before 4.6 says how a photo reaches the screen: the display list holds shapes and glyphs, and 4.3's grid
-"draws a thumbnail" without saying with what. The row, the viewer and that grid need the same three things.
+A photo reaches the screen as 4.3 built it for the thumbnails of its dialog (`docs/design/transcribing.md`,
+"Drawing a photo"): `DisplayItem::Bitmap` in the display list, the host service `DecodePhoto`, the kit's
+`place_bitmap`, and `DecodedPhotos` in `notebook-app` with its four sizes, its two decodes at once and its 64 MB.
+4.6 adds no way of drawing a photo. It adds three places that ask:
 
-**A bitmap in the display list.**
+| Asked by | The photo | At |
+|---|---|---|
+| A row's picture | The page photo, placed to cover | 128, the smallest size: 65 KB at most |
+| A page in the viewer's list | The page photo, placed to fit | The size it is drawn at |
+| The gallery | The page photo | The size the fit draws, and 2,576 once the scale passes what that bitmap holds: the one bitmap of that size the cache keeps |
 
-```rust
-/// Decoded pixels: `width × height × 4` bytes, red, green, blue and alpha, the colours multiplied by the alpha.
-pub struct Bitmap { pub id: BitmapId, pub width: u32, pub height: u32, pub pixels: Box<[u8]> }
-pub struct BitmapId(pub u64);       // made with the bitmap and never reused while the program runs
-
-DisplayItem::Bitmap { bitmap: Arc<Bitmap>, rect: Rect }
-```
-
-- The item draws the whole bitmap into `rect`, scaled, with the sampling `drawing-vello` already gives an emoji's
-  picture. A part of a bitmap, a rounded corner or a zoom is the item inside a `Clip`, which exists.
-- **Two display lists that name the same bitmap are equal by its id**, so a test compares a frame without
-  comparing megabytes, and the pixels are asserted through a stored image where they matter.
-- **On the graphics card** the renderer keeps one texture for each id, made the first time a frame names it, and
-  lets go of the textures whose bitmaps no `Arc` holds any more when a frame ends. On the processor the pixels are
-  the paint's.
-- **It is plain data**, as the rest of the list is: nothing in `drawing` decodes anything.
-
-**A host service that decodes.**
-
-| Added to the host contract | What it is |
-|---|---|
-| `ServiceRequest::DecodePhoto { file: PathBuf, longest_edge: u32 }` | Decode this photo so that its longer edge is `longest_edge` device pixels, or its own size where that is smaller, off the interface thread |
-| reply `PhotoDecoded(Arc<Bitmap>)` | The pixels, upright |
-| reply `Failed(Refused)` | The file is missing or cannot be decoded |
-
-| Host | With |
-|---|---|
-| iOS, macOS | ImageIO in `host-apple`: `CGImageSourceCreateThumbnailAtIndex` with the transform and the size, which decodes at a reduced size without the whole photo in memory |
-| Linux, the test host | The `image` library in `host-shared`, as 4.3's preparing: a JPEG decoded at the nearest of its eighths above the size, then `resize` with `Triangle` |
-
-It is a host's because decoding is where the platforms differ, as preparing is (4.3, "Options weighed": "the
-storage thread decoding photos"). The test host answers when a script says `photos are decoded`.
-
-**Decoded photos, kept by `notebook-app`.** `DecodedPhotos` is the one place that holds bitmaps. It is asked for
-a page's photo at a size, answers the bitmap it holds or none, and sends `DecodePhoto` when it holds none.
-
-- **Sizes** are four: 128, 512, 1,024 and 2,576 on the longer edge. A photo is asked for at the smallest that is
-  at least the device pixels it is drawn at. While a larger one is decoded, a smaller one already held is drawn
-  scaled up, so a photo sharpens and is never blank once it has shown.
-- **At most two decodes are out at once**, the newest ask first, and an ask whose photo is no longer wanted when
-  its turn comes is dropped. So a fast scroll past fifty rows decodes the few that are in view when it rests.
-- **It holds at most 64 MB of pixels**, and at most one bitmap of 2,576, which is up to 26.5 MB. Past that it lets
-  go of the bitmap drawn longest ago, never one the last frame drew. A row's picture is 65 KB at most, a page in
-  the viewer's list 4 MB at most.
-- **Which file.** The page photo, `<page id>.jpg`, whose path is `PhotoFolder`'s (4.3). `PagePhotos` (4.4) says
-  whether it is here.
+- **Always the page photo**, `<page id>.jpg`, never the cropped photo. `PagePhotos` (4.4) says whether its file is
+  here, and `DecodedPhotos` is asked only for a file that is: a photo the viewer fetches is decoded when it has
+  arrived, and a row fetches none.
+- **A fast scroll past fifty rows** decodes the few that are in view when it rests, by the cache's rule that an
+  ask no longer wanted when its turn comes is dropped.
 
 ## The transcription viewer
 
@@ -650,13 +613,9 @@ finishes (4.3) and a switch from another device (4.4).
 
 ## Rerun and Add Pages
 
-The operations are 4.3's, opened by its actions `RerunOf` and `AddPagesTo`. 4.6 gives them their menu items and
-the dialog's subtitle, a line at the top of the dialog's first part in the secondary ink:
-
-| Opened by | Subtitle, from `notebook-transcribing` |
-|---|---|
-| Rerun… | "Makes a new run of this transcription's 180 pages. Your notes stay as they are until it finishes." |
-| Add Pages… | "New pages continue “June 17th”, the last note of this transcription, with Claude Sonnet 5.5.": the note preview of the showing run's last note, cut at 40 characters with an ellipsis, and the name of the model of the run's options as they stand |
+The operations are 4.3's, opened by its actions `RerunOf` and `AddPagesTo`, and so is the subtitle its dialog
+shows for each (4.3, "The transcription dialog"): #193 words the subtitles, and 4.3 builds them with the two ways
+in. 4.6 gives the operations their menu items.
 
 - A rerun's notes are hidden while it runs and it shows itself when it finishes (4.3); the follow rule above then
   applies. The strip's "Rerun finished · now showing" is 4.3's.
@@ -813,7 +772,6 @@ All in `notebook-store`, on the storage thread. None writes.
 
 | Added | What it is | Each host |
 |---|---|---|
-| `ServiceRequest::DecodePhoto`, reply `PhotoDecoded` | "Drawing a photo" | Above |
 | `HostEventKind::Magnify { phase, change, position }` | A pinch: `phase` is `Start`, `Change`, `End` or `Cancel`; `change` multiplies the size since the event before; `position` is the point between the fingers, which moves as they do | macOS: `magnifyWithEvent:`. iOS: a pinch recogniser of the host's, which begins only where `hit_kind` answers `Zoomable`. Linux: winit's pinch gesture on Wayland; none on X11, where Ctrl and scroll zooms. The test host: a script's `pinch` |
 | `HitKind::Zoomable` | Over a photo in the viewer's list and over the gallery: a pinch may begin here. For every other gesture it is `Toolbar`: no text gesture of the platform's begins, and no scroller under it takes a pan that starts there, but for the list's own scroller over a photo in the list | Hosts that run no gestures of their own never ask |
 | `TextInputRequest`'s field gains `read_only: bool` | The platform may select in the field and not type into it, and raises no keyboard | iOS: a `UITextInteraction` for a text that cannot be edited. Elsewhere the kit selects by itself |
@@ -826,8 +784,6 @@ All in `notebook-store`, on the storage thread. None writes.
 - **Scrolling input no scroller takes reaches the app** (`docs/design/sidebars.md`), which is how a wheel and a
   trackpad pan and zoom the gallery on a host with its own scrollers. `Sidebars` is offered nothing while a panel
   shows.
-- A bitmap crosses the contract inside the frame's display list, shared by its `Arc`: megabytes are not copied
-  for a frame.
 
 ## What the interface kit gains
 
@@ -837,23 +793,24 @@ Each is built once in the kit, shaped as `docs/design/controls.md`, "How a contr
 | Added | What it is |
 |---|---|
 | `ZoomView` | "The gallery". Not described: its user describes what it shows |
-| `place_bitmap(bitmap, rect, BitmapPlacing::Fit \| Cover)` | The display items that draw a bitmap inside a rectangle whole, or covering it about its middle inside a clip, with rounded corners |
 | `dashed(path, on, off)` | A path of straight lines cut into dashes, as one path of short strokes |
 | A read only `TextField` | "The replies"; the state `ReadOnly`, word `read only` |
 | A page in outline | The `Picture` a row draws for a photo that is not here |
 
-What the viewer needs of 4.1's `Panel` beyond that note's words, each of which 4.3's transcription dialog and
-prompt editor need first: a size its user gives; an item at the header's leading end; and a body its user lays
-out, in place of the panel's one scroll view. "What the other notes change" names it.
+The viewer uses 4.1's `Panel` as that note was amended to have it (`docs/design/settings.md`, "What the interface
+kit gains"): at a size its user gives, with the run menu as the item at the header's leading end, and with a body
+its user lays out. One thing more is 4.6's alone, built by the ticket that builds the viewer: **a header whose
+middle holds a line of its user's** in place of the title, here `viewer_header`'s. The panel is still labelled by
+its title, "Transcription", in its description.
 
-`ControlsApp` gains the pages `bitmap`, a literal photo drawn to fit, to cover and with a dashed outline, and
-`zoom`, a `ZoomView` over a rectangle of a fixed size.
+`ControlsApp` gains the page `zoom`, a `ZoomView` over a rectangle of a fixed size, and 4.3's page `bitmap` gains
+the photo drawn with a dashed outline.
 
 ## Speed and memory
 
-The budgets of `docs/architecture.md` hold with rows in the info sidebar and with the viewer open, and a closed
-info sidebar costs nothing: no row is read, placed or drawn, and no photo decoded. Nothing of 4.6 is read at
-launch, so the cold open is as it was.
+Decoding a photo is measured by 4.3 ("What each ticket measures"). The budgets of `docs/architecture.md` hold with
+rows in the info sidebar and with the viewer open, and a closed info sidebar costs nothing: no row is read, placed
+or drawn, and no photo decoded. Nothing of 4.6 is read at launch, so the cold open is as it was.
 
 | What | Budget | Why it should hold |
 |---|---|---|
@@ -864,9 +821,8 @@ launch, so the cold open is as it was.
 | The same on 3,000 pages | None: measured and written down, with the bytes held | Opened rarely; the layout is still one screen |
 | Scrolling the viewer's text through 180 pages | No frame's app part over 16.7 ms on the test host | At most 16 pieces laid out in a frame |
 | A switch with its follow, on a run of 200 notes | Provisional: 95 in 100 within 50 ms | 4.2 measures the switch and the walk of a run's notes; this adds one read |
-| Decoding a page photo of 2,576 by 1,932 on the Linux machine, at 128, at 1,024 and whole | Provisional: within 25, 60 and 150 ms, on the host's thread | Measured by ticket 1 and written here |
 | A pinch's change to the end of the app's part of its frame | Within 2 ms | One transform; nothing is decoded or laid out |
-| Decoded pixels held | At most 64 MB, and one bitmap of 2,576 | `DecodedPhotos`' rule, asserted by a test that scrolls 180 pages |
+| Decoded pixels held | At most 64 MB, and one bitmap of 2,576 | `DecodedPhotos`' rule (4.3), asserted here by a script that scrolls the viewer's 180 photos and zooms one in the gallery |
 | Split Note Here and Merge with Previous Note with 100 blocks moved | Provisional: within 12 ms from the action to the end of the app's part | A plan over loaded blocks and one patch |
 
 A provisional budget is set from its first measurement, leaving room above the slowest run, as the others were.
@@ -880,21 +836,21 @@ are: every control of the row, the menu and the viewer has a role and a label, g
 script presses `menu button "Transcription Actions"`, chooses `menu item "Rerun…"` and expects
 `button "Pages 12–19 of 180" in group "Transcription"`.
 
-**Scene lines**, beside 4.2's and 4.3's:
+**Scene lines**, beside 4.2's and 4.3's. A run that crops or does not split into notes, and a generation's
+provider, model and thinking, are written with 4.3's words `cropped`, `one note` and `by` (its "Scripts"). These
+words write what only 4.6 reads:
 
 | Line | Meaning |
 |---|---|
-| `generation run cropped`, `generation run one note`, after `generation run` and before `paused` | The run crops pages, or does not split into notes |
-| `generation pages <a> to <b> ... by "<provider>" "<model>" thinking <level>` | The generation's provider, model and thinking, which its run takes when it is the newest |
 | `... took <ms> ms tokens <in> <out> <thinking> cost <microdollars>` | The generation's five numbers; each may be `none` |
 | `... reply "<file>"` | Its `raw_text`, from `notebook-test-support/provider-replies/`; without it the raw text is the parsed blocks' texts |
 | `page <n> has its original`, `page <n> crop <eight numbers>` | The original's file is in the transcription's folder, and `page_crops` holds those corners |
 
-**Steps and expectations:**
+**Steps and expectations.** 4.3's `photos are decoded`, `expect bitmap drawn page <n> at <x> <y>, <w> by <h>` and
+`expect decoded pixels at most <n> MB` serve a row, the list and the gallery as they serve its grid. New here:
 
 | Step or expectation | Meaning |
 |---|---|
-| `photos are decoded` | Answers every open `DecodePhoto` by decoding with `host-shared`'s code. Only the test host takes it |
 | `pinch at <x> <y> by <factor>`, `pinch at <x> <y> by <factor> moving <dx> <dy>` | A `Magnify` from `Start` to `End` at that point |
 | `scroll at <x> <y> by <n> with command`, `with control` | A scroll with that modifier |
 | `expect transcription row <n> of note <m> at <y>` | The top of the note's `n`th row in the app area; `expect transcription row <n> of note <m> clipped at <y>` where it is cut |
@@ -902,8 +858,6 @@ script presses `menu button "Transcription Actions"`, chooses `menu item "Rerun�
 | `expect viewer photos page <n> <state>, ...` | The pages in the photos' viewport, each `shown`, `downloading`, `unavailable` or `not here` |
 | `expect crop outline on page <n> <eight numbers>`, `expect no crop outline on page <n>` | The outline's corners in the app area |
 | `expect gallery page <n> of <m> scale <s> at <x> <y>, <w> by <h>`, `expect no gallery` | The gallery's page, its scale to two decimals and where the page is drawn |
-| `expect bitmap drawn page <n> at <x> <y>, <w> by <h>` | The last frame drew that page's bitmap there, wherever it is: a row, the list or the gallery |
-| `expect decoded pixels at most <n> MB` | What `DecodedPhotos` holds |
 | `expect viewer popover reads "<reading>" <confidence>, ...` | The read only alt popover's readings, in order; `expect no viewer popover` |
 
 - The viewer's own controls need no step of their own: `expect menu button "Generation Run" reads "Claude Opus
@@ -916,8 +870,8 @@ script presses `menu button "Transcription Actions"`, chooses `menu item "Rerun�
 - Stored images: the row with each badge, the menu with its Runs submenu open, the viewer side by side and under
   tabs with a preview's strip, and the gallery zoomed, each in light and in dark, and `livetree task screenshot`
   gains those frames.
-- On the script driver the steps mean what they mean on the test host. `photos are decoded` and `pinch` fail
-  there, as the finger steps do.
+- On the script driver the steps mean what they mean on the test host. `pinch` fails there, as the finger steps
+  do.
 
 ## Testing
 
@@ -926,7 +880,7 @@ literal libraries written with 4.2's and 4.3's scene lines and 4.3's recorded pr
 
 - **`notebook-transcribing`'s test program**: `pages_label` for each row of its table; `run_title` and
   `run_details` with every part present and absent, a run this year and last, an active run; `usage_line` with
-  each number missing; the subtitles; the pages a set of stretches covers, a stretch across a page start
+  each number missing; the pages a set of stretches covers, a stretch across a page start
   included; `run_text` for a named divider of a live, a deleted and a hidden note, a plain divider, a block cut
   by a page start, a cut moved past an annotation, flag 4, and a numbered list across two generations.
 - **`notebook-editing`'s test program**: `SplitNote` and `MergeNotes` over literal notes, typed and transcribed:
@@ -940,10 +894,7 @@ literal libraries written with 4.2's and 4.3's scene lines and 4.3's recorded pr
   `ReadFollowNote` for a covering note, a note before the page, and a run with no note.
 - **`interface-kit`'s test program and the pages `bitmap` and `zoom`**: the limits, the page kept inside the room,
   each row of the gallery's table of input as literal rectangles, the dashes of an outline as literal strokes.
-- **`drawing-vello`**: a bitmap drawn on the processor target equals a stored image; the graphics card target is
-  `graphics-card-pixels`'.
-- **`host-shared`**: decoding the literal photos at each size: the sizes out, upright for each Exif orientation,
-  and a refusal for a file that is no photo.
+  The bitmap itself, its decoding and `DecodedPhotos` are tested by 4.3.
 - **Scripts on the test host**, under `linux desktop`, `macos desktop` and `ios`:
   - rows: each label; two transcriptions in one note, stacked and each leaving with its text; the badge on the
     last note only, active and paused; a row with no text left; a row whose generations are not here; the picture
@@ -976,12 +927,7 @@ literal libraries written with 4.2's and 4.3's scene lines and 4.3's recorded pr
 - **The viewer's text as one text view of the kit's.** The kit knows no kind, list marker or annotation, and the
   text would look unlike the notes it is compared with.
 - **A table of each note's pages, kept by the store.** "Storage's reads".
-- **A photo decoded in shared code**, by the `image` library everywhere. One decoder, and megabytes of it in the
-  iPhone app beside ImageIO, which decodes at a reduced size without the whole photo in memory.
-- **A photo as a view of the platform's laid over the frame**, as the paste control is. No decode in the app, and
-  then nothing of ours could be drawn over it, the test host could not show it, and Linux has no such view.
-- **A photo named in the display list by its file**, decoded by the renderer. The renderer would read files and
-  hold a cache with rules, and a frame would wait for a decode or draw without saying what it left out.
+- **Other ways of drawing a photo** are weighed in 4.3's note, which holds the design now.
 - **A zoom in the photos list itself.** Two zooms to keep in step, and a scroll view whose content changes size
   under a pinch on a host that owns its scrollers.
 - **The gallery on a scroll view for each axis.** ADR 0015 would have it for a region that scrolls, but a pinch
@@ -997,20 +943,37 @@ literal libraries written with 4.2's and 4.3's scene lines and 4.3's recorded pr
 - **Split Note Here in the info sidebar's Note Actions menu.** It needs a place in the text, which that menu does
   not have.
 
-## What the other notes change
+## What the other notes hold for this one
 
-4.6 uses the five notes as written, with these additions. None changes a byte, a table or a rule of theirs.
+When this note was first written it asked six things of the notes for 4.1, 4.2 and 4.3. Each was something an
+earlier sub-phase needs before 4.6 exists, so those notes were amended before any of their code, and their tickets
+build what they now hold. None changed a byte or a table of theirs.
 
-| Note | What 4.6 needs | Why |
+| What 4.6 needs | Where it is now | Who builds it |
 |---|---|---|
-| 4.3 | **How a photo is drawn.** Its grid draws thumbnails "decoded off the interface thread" and names neither a display item nor a service. "Drawing a photo" here defines both, and 4.3's ticket for the dialog (#227) needs them before 4.6 exists. Either 4.3's note takes that section and its ticket 4 (#219) or 12 (#227) builds it, or ticket 1 below is built on 4.3's phase branch before #227 | Two ways of drawing a photo would otherwise be built |
-| 4.3 | `model-providers` gains `model_name`: a name for a person beside each row of the compiled price table | The Runs items, the viewer's run menu, the strip and the subtitle name a model, on devices that never asked for a list of models |
-| 4.3 | Its scene lines `generation run` and `generation pages` take the words of "Scripts" | A script must write a run that crops, a generation's numbers and its reply |
-| 4.3 | The transcription dialog shows a subtitle at the top of its first part for Rerun and Add Pages | #193 words them; 4.3's "a line names the model" becomes this line |
-| 4.2 | "The generation's text" says the viewer draws "starts a note" as its dividers. Here those are the plain dividers, and a named divider stands where a note begins | #193 has a divider name its note |
-| 4.1 | `Panel` with a size its user gives, an item at the header's leading end and a body its user lays out | The viewer has two scroll views side by side; 4.3's dialog and prompt editor need the same first |
-| 4.4 | Nothing. `PagePhotos` is asked by the viewer and asked again by Try Again; the row asks it only whether a file is here | |
-| 4.5 | Nothing. Both popovers are used with `PopoverUse::ReadOnly`, the underlines over a laid out piece, and the Note Actions item stays | |
+| **How a photo is drawn**: a bitmap in the display list, a host service that decodes, the decoded photos kept | 4.3's note, "Drawing a photo", moved there from this one whole, since its dialog's grid draws thumbnails first | 4.3's ticket 17, #252, which blocks its dialog, #227. ImageIO's decoding is #229's |
+| `model_name`, a model's name for a person beside each row of the compiled price table | 4.3's note, "The providers" | #220 |
+| A scene's run that crops or does not split, and a generation's provider, model and thinking | 4.3's note, "Scripts": `cropped`, `one note` and `by` | #217 |
+| The transcription dialog's subtitle for Rerun and for Add Pages | 4.3's note, "The transcription dialog", with a third subtitle for a run with no note left | #228 |
+| The dividers of the viewer's text: a named divider where a note of the run begins, a plain one at a "starts a note" where none does | 4.2's note, "The generation's text", whose sentence on the viewer now says so | Nothing to build there |
+| `Panel` at a size its user gives, with an item at the header's leading end and a body its user lays out | 4.1's note, "What the interface kit gains", which also lets its user word or disable the trailing button, as 4.3's dialog and prompt editor need | #197 |
+
+**What stays here.** Two things this note first asked of 4.3 are read by nothing before 4.6 and are built by its
+own tickets: the scene words for a generation's five numbers and for its reply's file ("Scripts"). So is the
+header's middle line ("What the interface kit gains"), which only the viewer shows.
+
+**The amended notes, checked.** This note was written before 4.2 held which run shows as `showing_run_id` and
+before 4.3 took in the generation run claim, `ReadNextRequest` reading forward and `RemoveRun` deleting a
+transcription it leaves empty. It names no column of either note, calls the showing run by that word alone, and
+reads a run's state as "every read of a run gives it", so nothing here disagreed with the amendments:
+
+- **Continue's second line**, "Page 121 of 180", is the first page the run has not read, which is where a
+  Continue starts, since it gives the run a new `active_since` (4.3, "A run reads forward").
+- **A transcription `RemoveRun` deleted** had no generation, so no block points into it and it has no row.
+
+4.4 and 4.5 are used as written. `PagePhotos` is asked by the viewer and asked again by Try Again, and the row
+asks it only whether a file is here; both popovers are used with `PopoverUse::ReadOnly`, the underlines over a laid
+out piece, and the Note Actions item stays.
 
 ## What 4.6 builds from this
 
@@ -1020,18 +983,18 @@ number in `docs/design/transcriptions-across-devices.md`, "What 4.4 builds from 
 
 | Ticket | What it takes from this note | Blocked by | What it measures |
 |---|---|---|---|
-| 1. A photo in the display list | `Bitmap` and `DisplayItem::Bitmap` on both targets; `DecodePhoto` on Linux and the test host; `DecodedPhotos` with its sizes, its two decodes at once and its 64 MB; `place_bitmap`; the page `bitmap`; `photos are decoded`. To be built before #227 if 4.3 does not take it ("What the other notes change") | #218 | Decoding a page photo at 128, at 1,024 and whole; the pixels held after 180 pages |
-| 2. The transcription row | "The transcription row" and "Where a row lies": `ReadNoteTranscriptions`, `ReadTranscription`, `RowAnswers`, `pages_label`, the picture, the badge, a row with no text left, a row whose records are not here, `ShowTranscriptionText` | 1; #207, #208, #226; 4.4's tickets 4 and 6 | Both reads; scrolling fast with the info sidebar open through the generated transcription |
-| 3. The row's menu | "The menu": every item and its states; `model_name`, `run_title`, `run_details`; `ShowRun` from a Runs item as one undo step, refused while active; the subtitles of Rerun and Add Pages; the scene lines for a run's options and a generation's numbers | 2; #228, #235, #238; 4.4's ticket 8 | Opening the menu to its frame, within the budget of a key press to its frame |
+| 1. A photo in the display list | Not a ticket of 4.6 any more: 4.3 builds it as its ticket 17, #252 ("What the other notes hold for this one"). The number is kept so that the others keep theirs | | |
+| 2. The transcription row | "The transcription row" and "Where a row lies": `ReadNoteTranscriptions`, `ReadTranscription`, `RowAnswers`, `pages_label`, the picture, the badge, a row with no text left, a row whose records are not here, `ShowTranscriptionText`; the kit's page in outline | #252, #207, #208, #226; 4.4's tickets 4 and 6 | Both reads; scrolling fast with the info sidebar open through the generated transcription |
+| 3. The row's menu | "The menu": every item and its states; `run_title` and `run_details`, over #220's `model_name`; `ShowRun` from a Runs item as one undo step, refused while active; Rerun… and Add Pages… opening #228's dialog; the scene words for a generation's numbers | 2; #220, #228, #235, #238; 4.4's ticket 8 | Opening the menu to its frame, within the budget of a key press to its frame |
 | 4. Following a switch | "Following a switch": the hidden notes reported with what hid them, `ReadFollowNote`, `FollowHiddenNote`, after `ShowRun`, a finished rerun and a remote switch, and Undo | 3; 4.4's ticket 4 | A switch with its follow on a run of 200 notes |
-| 5. The viewer and its text | The crate; the model's field and the actions; the panel in both arrangements; `ReadRunText`, `run_text`, the items and their places; links; the header; opening at a note and at a page; underlines and the read only popovers | 3; #197, #232, #239 | Opening the viewer on 180 pages and on 3,000; scrolling its text |
-| 6. The viewer's photos | "The photos": the list, each state with 4.4's fetch and Try Again, following the reading line, a caption's press, the crop outline with `dashed` and the scene lines for an original and corners | 1, 5; #217; 4.4's ticket 6 | Scrolling 180 photos: no frame over 16.7 ms on the test host, and the pixels held |
+| 5. The viewer and its text | The crate; the model's field and the actions; the panel in both arrangements, with the line in its header's middle; `ReadRunText`, `run_text`, the items and their places; links; the header; opening at a note and at a page; underlines and the read only popovers | 3; #197, #232, #239 | Opening the viewer on 180 pages and on 3,000; scrolling its text |
+| 6. The viewer's photos | "The photos": the list, each state with 4.4's fetch and Try Again, following the reading line, a caption's press, the crop outline with `dashed` and the scene lines for an original and corners | 5; #252, #217; 4.4's ticket 6 | Scrolling 180 photos: no frame over 16.7 ms on the test host, and the pixels held |
 | 7. The gallery | `ZoomView` and the page `zoom`; `Magnify` and `Zoomable` in the contract, the test host and the Linux host; the gallery's parts, input and limits; a pinch from the list | 6 | A pinch's change to its frame; one bitmap of 2,576 held |
-| 8. The replies | "The replies": the sections, `usage_line`, `ReadGenerationReplies`, the read only field under a mouse, Copy | 5; #225 | Laying out a reply of 30 KB: its time, written down |
+| 8. The replies | "The replies": the sections, `usage_line`, `ReadGenerationReplies`, the read only field under a mouse, Copy; the scene word `reply` | 5; #225 | Laying out a reply of 30 KB: its time, written down |
 | 9. Previewing a run | The viewer's run menu, `PreviewRun`, the strip, Use This Run | 4, 5 | Nothing new |
 | 10. Split Note Here | "Split Note Here": the edit, the action, the more bar's item on every host, the text's right click menu | #205, #208 | A split with 100 blocks moved |
 | 11. Merge with Previous Note | "Merge with Previous Note": the edit, the gap's press and hold, its menu, the dialog's sentences | #205, #208 | A merge with 100 blocks moved |
-| 12. The Mac and the iPhone (needs both) | `DecodePhoto` by ImageIO; `Magnify` on macOS; the pinch recogniser and `Zoomable` on iOS; the read only field as a text input document on iOS; the sheet and its tabs on a real phone | 7, 8; #229 | On the owner's iPhone: decoding a page photo at each size, and a pinch's frames |
+| 12. The Mac and the iPhone (needs both) | `Magnify` on macOS; the pinch recogniser and `Zoomable` on iOS; the read only field as a text input document on iOS; the sheet and its tabs on a real phone | 7, 8; #229 | On the owner's iPhone: a pinch's frames, and the pixels held with a photo zoomed |
 | 13. Closing checks (needs the owner) | "Testing" in full, the stored images and `livetree task screenshot`, `end-to-end` and `speed` with their new steps and rows, each provisional budget set, the rows for `docs/not-yet.md`, the other notes brought in step | every other | Every row of "Speed and memory" |
 
 Tickets 10 and 11 block nothing of the others and are built beside them from the start. Tickets 6, 8 and 9 are
@@ -1043,7 +1006,6 @@ built side by side once 5 has landed, and 4 beside 5.
 |---|---|
 | Deleting a transcription or a generation run by hand. The hidden notes of runs that are not showing keep a transcription from being deleted for good (4.4) | 3 |
 | A transcription row's picture is a drawn page until the device holds its first page's photo; the row fetches none (open question 0011) | 2 |
-| A model newer than the build is named by its provider's id in the Runs items and the viewer | 3 |
 | Show Alts stands in both the Note Actions menu and the transcription row's menu (open question 0012) | 3 |
 | The viewer's text cannot be selected or copied; the reply can | 5 |
 | A note that holds text of two runs is named by a divider only in the run it belongs to | 5 |
@@ -1056,18 +1018,18 @@ built side by side once 5 has landed, and 4 beside 5.
 | Comparing two runs side by side, retranscribing one page, and exporting or sharing a photo | 13 |
 | Merge with Previous Note and Split Note Here have no key, and Merge has no way in by the keyboard alone | 11 |
 | The text's right click menu holds Cut, Copy, Paste and Split Note Here alone; a finger has none | 10 |
-| A decoded photo is not kept on disk: a row's picture is decoded again each time the app is opened | 1 |
 
 The row on splitting a note from the toolbar (`docs/not-yet.md`, "Splitting a note and transcribing photos from
 the toolbar") is removed by ticket 10, 4.3's row "Add Pages and Rerun have no menu item until 4.6" by ticket 3,
-and the row on dashed lines in the display list gains "the kit cuts a path into dashes" with ticket 6.
+and the row on dashed lines in the display list gains "the kit cuts a path into dashes" with ticket 6. Two rows
+this note first listed are 4.3's now: a decoded photo not kept on disk (#252), and a model newer than the build
+named by its provider's id (#220).
 
 **The other notes, brought in step by the ticket that changes what they describe**: `docs/architecture.md` gains
-`notebook-transcription-viewer` in its table, its picture and `layers.toml` (5), the bitmap under `drawing` and
-`drawing-vello` (1), and the rows of "Speed and memory" (13); `GLOSSARY.md`'s **Interface model** gains the
-transcription viewer and its viewed run (5), and **Info sidebar** "and a row for each transcription a note came
-from" (2); `docs/design/host-contract.md` gains `DecodePhoto` (1), `Magnify` and `Zoomable` (7) and the read only
-field (12); `docs/design/controls.md` gains `ZoomView`, the bitmap's placing, the dashes and the read only field
-(1, 6, 7, 8); `docs/design/sidebars.md` gains a pointer here from "The info sidebar follows the notebook view"
-(2); `docs/design/toolbar.md` gains the more bar's second item (10); `docs/design/scripts.md` gains the lines and
-steps of "Scripts".
+`notebook-transcription-viewer` in its table, its picture and `layers.toml` (5), and the rows of "Speed and memory"
+(13); `GLOSSARY.md`'s **Interface model** gains the transcription viewer and its viewed run (5), and **Info
+sidebar** "and a row for each transcription a note came from" (2); `docs/design/host-contract.md` gains `Magnify`
+and `Zoomable` (7) and the read only field (12); `docs/design/controls.md` gains `ZoomView`, the dashes, the read
+only field, the page in outline and the header's middle line (2, 5, 6, 7, 8); `docs/design/sidebars.md` gains a
+pointer here from "The info sidebar follows the notebook view" (2); `docs/design/toolbar.md` gains the more bar's
+second item (10); `docs/design/scripts.md` gains the lines and steps of "Scripts".
