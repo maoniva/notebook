@@ -384,7 +384,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          \n\
          measurements:\n  \
          cold-open  launches the program on the large generated library, from process start to the first frame\n  \
-         scrolling  turns the wheel fast from the end of the large generated library to its start\n  \
+         scrolling  turns the wheel fast from the end of the large generated library to its start, with the info \
+         sidebar open\n  \
          reading    reads the large generated library on the storage thread, one screen of blocks at a time\n  \
          typing     types into the 8,200-block note of the large generated library, then selects all of it\n  \
          toolbar    formats a word of the 8,200-block note with the toolbar shown over it, and again with it hidden\n  \
