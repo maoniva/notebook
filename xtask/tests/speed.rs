@@ -384,7 +384,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          \n\
          Without --logs, it builds the programs, measures and keeps the logs under \
          /var/tmp/notebook-rust/speed/<worktree>/<measurement>.\n\
-         With --logs, it reports the logs already in <folder>/<measurement>.\n\
+         With --logs, it reports the logs already in <folder>/<measurement>, or in a folder of each note \
+         order in it.\n\
          \n\
          measurements:\n  \
          cold-open  launches the program on the large generated library, from process start to the first frame\n  \
@@ -397,7 +398,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
          notebooks  switches between the large generated library's notebook and a second one\n  \
-         search     types searches into the notes sidebar's search field over the large generated library\n"
+         search     types searches into the notes sidebar's search field over the large generated library\n  \
+         sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n"
     );
     assert!(!outcome.succeeded);
 }

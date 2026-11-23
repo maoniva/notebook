@@ -54,7 +54,8 @@ pub fn usage() -> String {
     let mut usage = "usage: cargo xtask speed [measurement...] [--logs <folder>]\n\n\
                      Without --logs, it builds the programs, measures and keeps the logs under \
                      /var/tmp/notebook-rust/speed/<worktree>/<measurement>.\n\
-                     With --logs, it reports the logs already in <folder>/<measurement>.\n\nmeasurements:\n"
+                     With --logs, it reports the logs already in <folder>/<measurement>, or in a folder of each note \
+                     order in it.\n\nmeasurements:\n"
         .to_owned();
     for measurement in ALL {
         writeln!(usage, "  {:<10} {}", measurement.name, measurement.summary).unwrap_or_default();
@@ -123,13 +124,22 @@ fn measure_and_report(
         if index > 0 {
             println!();
         }
-        let orders: Vec<Option<&str>> = if measurement.in_each_note_order && named_order.is_none() {
-            measuring::NOTE_ORDERS.iter().copied().map(Some).collect()
-        } else {
-            vec![named_order.as_deref()]
-        };
+        let mut orders: Vec<Option<&str>> =
+            if measurement.in_each_note_order && named_order.is_none() {
+                measuring::NOTE_ORDERS
+                    .iter()
+                    .copied()
+                    .filter(|order| measuring || folder.join(order).is_dir())
+                    .map(Some)
+                    .collect()
+            } else {
+                Vec::new()
+            };
+        let in_each = !orders.is_empty();
+        if orders.is_empty() {
+            orders.push(named_order.as_deref());
+        }
         for (order_index, note_order) in orders.iter().copied().enumerate() {
-            let in_each = orders.len() > 1;
             let folder = note_order
                 .filter(|_| in_each)
                 .map_or_else(|| folder.clone(), |order| folder.join(order));
