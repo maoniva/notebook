@@ -23,6 +23,7 @@ mod picture;
 mod plus;
 mod row;
 mod scroll_view;
+mod sidebar_strip;
 mod sidebars;
 mod spring_value;
 mod theme;
@@ -40,6 +41,7 @@ pub use list::{List, ListActivation, ListPlace, ListResponse, ListRow};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
+pub use sidebar_strip::{SidebarStrip, StripResponse, StripRoom};
 pub use sidebars::{
     OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
     Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
