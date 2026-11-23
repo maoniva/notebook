@@ -7,6 +7,7 @@ pub const CHECK: Check = Check {
     rule: 12,
     summary: "only the sync engine's crates, the programs and the test-only crates depend on a crate of the sync engine",
     limits: None,
+    reads_docs: false,
     run,
 };
 
