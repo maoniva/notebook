@@ -73,7 +73,9 @@ impl Step {
         match self {
             Self::Input(InputStep::Appearance(_))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
-            | Self::Sync(SyncStep::RemoteChangePutsText { .. }) => true,
+            | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
+                true
+            }
             Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
             Self::On { step, .. } => step.only_the_test_host_takes(),
             _ => false,

@@ -351,7 +351,7 @@ fn take_steps(
         StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
         StepOrStart::Step(..) | StepOrStart::Start(_) => None,
     });
-    scene.sync_engine_scripted = steps.iter().any(|(_, step)| {
+    scene.sync_engine_scripted |= steps.iter().any(|(_, step)| {
         matches!(
             step,
             StepOrStart::Step(Step::Sync(SyncStep::RemoteChangePutsText { .. }), _)

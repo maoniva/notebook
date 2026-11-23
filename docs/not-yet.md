@@ -309,3 +309,13 @@ Left out by the first rounds of sync (#153), which later tickets of the sync pha
 | A remote change that moves a note in the note order, such as a newer modified time in the order by modified, leaves the note where it was in the open notebook until it is opened again | `notebook-library`'s `remote_changes.rs`, re-placing the note's summary and its loaded blocks |
 | The selection following a remote change that moves or removes the block it is in. The undo history is cut by a remote change, but the selection stays where it was | `notebook-app`'s `syncing.rs` |
 | Timing saves while a pull is applied in `livetree task speed`. A test shows a save that comes due while a remote change is written waiting behind that one slice of at most 32 records, and no more; how long a slice takes is the row above on writing a slice of 32 blocks | `xtask speed`, with a measuring program that applies a pull while saving |
+
+Left out by the sync status line (#160), where the engine cannot yet bring a state about; a script's scripted engine
+shows each line:
+
+| Missing | Where it plugs in |
+|---|---|
+| "Some changes couldn’t be read" and its newer format's words from the engine. Nothing is held in `sync_held` (the row above), so the engine never sends `SomeUnreadable` or `NewerFormat` | `notebook-sync`, with `sync_held` |
+| "Syncing…" a second after a round starts, and the line keeping what it showed until then. The engine tells `Syncing` as each round starts, so the push after each save would make the line flicker; the harness's rounds take no host time | `notebook-sync`'s `rounds.rs`, with the sync thread's clock (#159) |
+| "Offline" and "Sync unavailable" holding through the next round until a request succeeds. The engine tells `Syncing` as the next round starts, over the failure, and then the state the round ends in | `notebook-sync`'s `rounds.rs` |
+| "Syncing…" all through joining. Joining is not built | `notebook-sync`, with joining (#158) |

@@ -337,6 +337,23 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
   interface model, `Option<NotebookId>` until the read at launch names it, and is kept in `saved_choices`.
 
+### The sync status line
+
+Built by #160 in `notebook-notes-sidebar` as `SyncStatusLine`, with the states and their words in
+`docs/design/sync.md`, "The sync status":
+
+- **Where it lies.** At the very foot of the notes sidebar, below the notebook switcher, 18 in from the sidebar's left
+  edge as the count line was and 8 above its foot, in the list's second line type and the secondary ink, wrapped to
+  the sidebar's width less 18 each side. "Offline – changes will sync when you’re connected" and the newer format's
+  words take two lines at the sidebar's narrowest. While it shows, the notebook switcher and the note list's foot rise
+  by its height and the 8 below it; the switcher keeps its own 10 below, so 10 lie between the capsule and the words.
+- **What it shows.** The words of the newest `SyncStatus` the engine sent, which `notebook-app` passes it. A device
+  with no `SyncEngine`, and one whose engine has sent no status yet, shows no line, and the switcher keeps the foot.
+  The Swift app showed its sync status in the settings pane, so there is no look of the sidebar's to follow; the line
+  reads as the count line did.
+- **Described** as `Text` labelled "Sync Status", with its words as its value, inside the group "Notes sidebar".
+  It takes no input.
+
 ## The motion
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped

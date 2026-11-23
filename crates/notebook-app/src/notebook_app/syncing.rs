@@ -1,4 +1,6 @@
 use host_contract::{HostRequest, HostTime, Lifecycle, ThreadWaker};
+use interface_kit::SidebarPlace;
+use notebook_notes_sidebar::{SyncStatusPlace, sync_status_words};
 use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreAnswer, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
@@ -23,12 +25,30 @@ impl NotebookApp {
         self
     }
 
-    /// The newest sync status the engine sent, or `None` when the app syncs nothing or was told none yet.
-    ///
-    /// The notes sidebar does not show it yet, so this is how a test sees it.
+    /// The words of the sync status line at the foot of the notes sidebar, whether or not the sidebar shows now, or
+    /// `None` when the app syncs nothing or was told no status yet.
     #[must_use]
-    pub const fn sync_status(&self) -> Option<SyncStatus> {
-        self.sync.status
+    pub fn sync_status_line(&self) -> Option<&'static str> {
+        self.sync.status.map(sync_status_words)
+    }
+
+    pub(super) fn place_sync_status_line(&mut self, place: Option<SidebarPlace>) -> f32 {
+        let status = self.sync.status;
+        let Some(line) = self.sidebars.sync_status_line.as_mut() else {
+            return 0.0;
+        };
+        match place {
+            Some(place) => line.place(
+                SyncStatusPlace {
+                    content: place.content,
+                    shown: place.shown,
+                    status,
+                },
+                &mut self.fonts,
+            ),
+            None => line.hide(),
+        }
+        line.band()
     }
 
     pub(super) fn follow_lifecycle(&mut self, lifecycle: Lifecycle, time: HostTime) {
@@ -65,7 +85,7 @@ impl NotebookApp {
     pub(super) fn take_in_what_the_engine_sent(&mut self) {
         while let Some(message) = self.sync.engine.as_ref().and_then(SyncEngine::try_receive) {
             match message {
-                ToApp::Status(status) => self.sync.status = Some(status),
+                ToApp::Status(status) => self.show_sync_status(status),
                 ToApp::RemoteChange {
                     change,
                     remote_change,
@@ -75,6 +95,15 @@ impl NotebookApp {
                 }
             }
         }
+    }
+
+    fn show_sync_status(&mut self, status: SyncStatus) {
+        if self.sync.status == Some(status) {
+            return;
+        }
+        self.sync.status = Some(status);
+        self.keep_note_list_in_place(self.last_event_time);
+        self.requests.push(HostRequest::Frame);
     }
 
     fn take_in_remote_change(&mut self, change: RemoteChangeNumber, remote_change: RemoteChange) {

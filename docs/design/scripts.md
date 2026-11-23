@@ -48,9 +48,10 @@ host starts the app there, at host time zero:
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 | `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
 | `devices <name> <name> ...` | Two to four devices, by name, such as `devices A B`, each its own app on the test host with a library file and key of its own, all syncing with one in-memory server (`docs/design/sync.md`, "Testing"). The first device's library is the one the scene names, which it pushes before its app launches; each other device pulls it into a new library file before its own app launches, so every device starts with the same library, synced. Each is given the library key directly, as joining is not built (#158). Every step then names its device with `on`, or is a step of several devices below. The script runs on the test host only: the script driver passes it over. |
+| `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
-text size and the devices may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
+text size, the devices and `sync engine scripted` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
 default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
@@ -318,6 +319,10 @@ window does not start with focus, for three reasons:
 
 ### Several devices
 
+A script whose scene names `sync engine scripted` takes `sync engine sends status <status>`: the engine sends the
+app that `Status`, `up to date`, `syncing`, `offline`, `unavailable`, `some unreadable` or `newer format`, and wakes it
+as an engine's thread does. The line it shows is read with `expect sync status`.
+
 A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
 is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time.
 
@@ -327,8 +332,11 @@ is stepped by the runner with no thread: a round runs only at a `sync` step, and
 | `sync <name>` | One round on that device: it pulls every page and takes each remote change in, as the engine sends them, then pushes what its change queue holds, until it rests |
 | `sync <name> and crash before its bases are stored` | The same until the server has saved the device's push, when the device crashes before it stores the bases: its app and engine end without saving, and it is launched again on its library file at the same wall clock time, with an engine that knows nothing of the round |
 | `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |
-| `expect sync status <status>` | The newest sync status the app was told: `up to date`, `syncing`, `offline`, `unavailable`, or `none` when it was told none. It needs no devices |
-| `remote change puts note <n> block <m> text "<text>"` | A remote change from a scripted sync engine, with no engine and no server, such as `remote change puts note 1 block 2 text "Milk"`: the block as the library file holds it now, with the text and no formats, against the change number the change queue holds for it now. A script with such a step runs one app that syncs through the scripted engine, which sends nothing else and answers nothing. It needs no devices, and runs on the test host only |
+| `expect sync status "<words>"` | The words of the sync status line at the foot of the notes sidebar, such as `expect sync status "Up to date"`, whether or not the sidebar is open; `expect sync status none` when the app syncs nothing or was told no status. It needs no devices |
+| `remote change puts note <n> block <m> text "<text>"` | A remote change from the scripted sync engine, such as `remote change puts note 1 block 2 text "Milk"`: the block as the library file holds it now, with the text and no formats, against the change number the change queue holds for it now. A script with such a step runs one app that syncs through the scripted engine, whether or not its scene names `sync engine scripted`. It needs no devices, and runs on the test host only |
+| `server loses the next reply` | The reply to the next request any device sends is lost after the server has done its work, as a dropped connection loses it; the engine says it is offline |
+| `server is full` | The library is counted as holding as many bytes as the server's quota, so a push that adds any is refused and the engine says sync is unavailable |
+| `server has room` | The library is counted as holding no bytes, so pushes fit again |
 | `expect library writes <write>, ...` | The writes the app sent storage since the last such expectation, in order, each `save` or `remote change writing <n> refusing <m>` with how many of its items storage wrote and refused; `expect library writes none` when there were none. It needs no devices |
 
 ## On the script driver

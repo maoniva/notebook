@@ -11,8 +11,9 @@ use notebook_sync_contract::{
     EngineWake, RemoteChangeNumber, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
 
-/// A sync engine the script plays: no engine and no server, only the remote changes its steps send, each read from
-/// the library file as another device would have read it.
+/// A sync engine the script plays, with no engine and no server behind it: it sends the app what the script's steps
+/// say, each remote change read from the library file as another device would have read it, and takes every message
+/// the app sends.
 #[derive(Debug)]
 pub struct ScriptedSync {
     part_work: PartWorkSender,
@@ -89,6 +90,12 @@ impl ScriptedSync {
                 receipt: Box::new(NoReceipt),
             },
         };
+        self.send(message);
+        Ok(())
+    }
+
+    /// Sends the app `message` and wakes it, as an engine's thread does.
+    pub fn send(&self, message: ToApp) {
         let wake = {
             let mut queues = lock(&self.link);
             queues.to_app.push_back(message);
@@ -97,7 +104,6 @@ impl ScriptedSync {
         if let Some(wake) = wake {
             wake.wake();
         }
-        Ok(())
     }
 
     fn read_stored(&self, content: ContentId) -> Result<StoredContent, String> {
