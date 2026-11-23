@@ -139,8 +139,16 @@ impl Reach {
 
 impl FormattedText {
     fn reach_from(&self, base: &Self) -> Reach {
-        let ours: Vec<char> = self.characters.iter().map(|&(character, _)| character).collect();
-        let theirs: Vec<char> = base.characters.iter().map(|&(character, _)| character).collect();
+        let ours: Vec<char> = self
+            .characters
+            .iter()
+            .map(|&(character, _)| character)
+            .collect();
+        let theirs: Vec<char> = base
+            .characters
+            .iter()
+            .map(|&(character, _)| character)
+            .collect();
         let reversed = |characters: &[char]| characters.iter().rev().copied().collect::<Vec<_>>();
         Reach {
             start: kept_at_end(&reversed(&theirs), &reversed(&ours)),
