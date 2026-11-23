@@ -251,7 +251,8 @@ pub fn save_note_order(path: &Path, note_order: notebook_model::NoteOrder) -> Re
         }),
         ..Save::default()
     };
-    write_library_file(save, path).map_err(|error| format!("the note order cannot be saved: {error}"))
+    write_library_file(save, path)
+        .map_err(|error| format!("the note order cannot be saved: {error}"))
 }
 
 fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
