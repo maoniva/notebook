@@ -11,22 +11,19 @@ const FLICK_TRAVEL: f32 = 3.0;
 const WHEEL_STEP_TRAVEL: f32 = 70.0;
 const WHEEL_BURST_GAP: Duration = Duration::from_millis(300);
 
-/// A gesture of the fingers on a trackpad, from `FingerStart` to `FingerEnd`, as the division sees it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum FingersGesture {
-    /// Not yet a swipe or not: the travel to the right and down added up so far.
-    Undecided { right: f32, down: f32 },
-    /// Not a swipe, left alone to its end.
+    Undecided {
+        right: f32,
+        down: f32,
+    },
     NotASwipe,
-    /// A swipe moving only the sidebar of `side`, which was `progress_at_start` open as it was claimed.
     Locked {
         side: SidebarSide,
         progress_at_start: f32,
         travel: f32,
         last_travel: f32,
     },
-    /// A swipe that opens the left sidebar to the right and the right one to the left, from `reach_at_start`:
-    /// how far the left sidebar showed, less how far the right one did, in pixels.
     Free {
         reach_at_start: f32,
         travel: f32,
@@ -34,7 +31,6 @@ pub(super) enum FingersGesture {
     },
 }
 
-/// Sideways clicks of a wheel, added up while each comes soon after the one before.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct WheelBurst {
     travel: f32,

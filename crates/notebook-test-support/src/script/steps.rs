@@ -62,9 +62,7 @@ pub enum Step {
 }
 
 impl Step {
-    /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, and how far its window can grow; or since the script driver's window has no menu
-    /// bar to choose from.
+    /// Whether only the test host can take the step: a platform's appearance, its window's growth or its menu bar.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))

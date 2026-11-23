@@ -77,8 +77,6 @@ impl WindowGrowing {
         self.motion_at(elapsed).0
     }
 
-    /// How far along its way it is, from 0 to 1 and past it as the spring overshoots, and how fast that share moves
-    /// a second, for a spring that starts still.
     fn motion_at(&self, elapsed: Duration) -> (f64, f64) {
         let WindowGrowthMotion::Spring { response, damping } = self.motion else {
             return (1.0, 0.0);

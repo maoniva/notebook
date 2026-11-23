@@ -77,7 +77,6 @@ const fn scroll(phase: ScrollPhase, delta: ScrollDelta) -> ScrollEvent {
     }
 }
 
-/// The fingers moving `right` pixels to the right and `down` pixels down, whose scroll delta is the other way.
 const fn fingers_move(right: f32, down: f32) -> ScrollEvent {
     scroll(
         ScrollPhase::FingerMove,
@@ -96,8 +95,6 @@ const fn wheel_lines(right: f32, down: f32) -> ScrollEvent {
     )
 }
 
-/// Plays a gesture of the fingers: down at `start`, each move of `moves` 10 ms after the one before, and up 10 ms
-/// after the last, giving what the fingers lifting answered.
 fn swipe(sidebars: &mut Sidebars, start: u64, moves: &[(f32, f32)]) -> SidebarsResponse {
     sidebars.handle_scroll(&fingers(ScrollPhase::FingerStart), LINE_LENGTH, at(start));
     let mut time = start;

@@ -222,8 +222,6 @@ impl HostScrollView {
         std::mem::take(&mut *self.ivars().passed_on.borrow_mut())
     }
 
-    /// Whether the window's own scroll view, which scrolls up and down and has no scroll view to hand a gesture
-    /// across its axis to, leaves `event` to the app, keeping what to pass on for the next layout pass.
     fn leaves_to_app(&self, event: &NSEvent) -> bool {
         if self.ivars().parent.borrow().is_some() || self.ivars().axis != ScrollAxis::Vertical {
             return false;

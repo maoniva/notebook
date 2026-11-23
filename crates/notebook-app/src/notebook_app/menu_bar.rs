@@ -1,24 +1,28 @@
-use host_contract::{EventOutcome, HostRequest, HostTime, MenuBarItem, MenuBarMenu};
+use host_contract::{EventOutcome, HostEventKind, HostRequest, HostTime, MenuBarItem, MenuBarMenu};
 use notebook_editor::{NamedAction, Sidebar, action_named};
 
 use super::NotebookApp;
 
 impl NotebookApp {
-    /// Asks the host for the menu bar the model calls for, when it differs from the one last asked for: New Note in
-    /// File, and in View an item that shows or hides each sidebar, reading Hide while the sidebar is open in full.
     pub(super) fn ask_for_menu_bar(&mut self) {
         if self.host_state.is_none() {
             return;
         }
         let menus = self.menu_bar_menus();
-        if self.menu_bar_asked.as_ref() != Some(&menus) {
-            self.menu_bar_asked = Some(menus.clone());
+        if self.sidebars.menu_bar_asked.as_ref() != Some(&menus) {
+            self.sidebars.menu_bar_asked = Some(menus.clone());
             self.requests.push(HostRequest::SetMenuBar(menus));
         }
     }
 
-    /// Runs the action an item of the menu bar names, wherever the keyboard's focus is.
-    pub(super) fn choose_menu_bar_item(&mut self, action: &str, time: HostTime) -> EventOutcome {
+    pub(super) fn take_menu_bar_choice(
+        &mut self,
+        event: &HostEventKind,
+        time: HostTime,
+    ) -> EventOutcome {
+        let HostEventKind::MenuBarItemChosen { action } = event else {
+            return EventOutcome::Ignored;
+        };
         action_named(action).map_or(EventOutcome::Ignored, |row| {
             self.run_action(row.action, time)
         })

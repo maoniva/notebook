@@ -72,9 +72,6 @@ impl HostContentView {
         }
     }
 
-    /// Widens the window's frame by `left` and `right` within the screen, at once or along the spring `motion`
-    /// names, stepped by a timer at the display's refresh: each step is a resize, which the layout pass reports to the
-    /// app before the frame drawn for it.
     fn grow_window(
         &self,
         window: &NSWindow,
@@ -118,7 +115,6 @@ impl HostContentView {
         }
     }
 
-    /// Moves the window's frame on along the growth under way, and stops the timer once it is done.
     pub(super) fn step_window_growth(&self) {
         let step = {
             let mut following = self.ivars().following.borrow_mut();
@@ -281,8 +277,6 @@ fn least_size_frame(window: &NSWindow, least: geometry::Size) -> Option<NSRect> 
     )))
 }
 
-/// How far the window's frame may move out on each side within the screen's visible frame, from edges at
-/// `edges`, of `left` and `right` asked for.
 fn growth_within_screen(window: &NSWindow, edges: (f64, f64), left: f32, right: f32) -> (f64, f64) {
     let mut left = f64::from(left);
     let mut right = f64::from(right);

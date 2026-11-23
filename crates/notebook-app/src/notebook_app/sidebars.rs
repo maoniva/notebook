@@ -21,7 +21,7 @@ use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
-/// leave it, as last laid out.
+/// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
 #[derive(Debug, Default)]
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
@@ -39,6 +39,7 @@ pub struct ShownSidebars {
     pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
     pub(super) dialog_time: host_contract::HostTime,
+    pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
 }
 
 impl NotebookApp {
@@ -272,8 +273,6 @@ impl NotebookApp {
         (response.taken || response.over_edge || in_a_panel).then_some(EventOutcome::Handled)
     }
 
-    /// Whether a scroll could be part of a sideways swipe of the sidebars: more sideways than up and down, or the
-    /// fingers lifting from one under way, so that it neither rests the chrome nor hides the toolbar.
     pub(super) fn scroll_may_be_a_swipe(&self, scroll: &ScrollEvent) -> bool {
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             return false;
@@ -285,8 +284,6 @@ impl NotebookApp {
             || (scroll.phase == ScrollPhase::FingerEnd && sidebars.is_swiped())
     }
 
-    /// Offers the sidebars a scroll no scroll view took, as a sideways swipe, and applies the sidebars it leaves open
-    /// once it settles.
     pub(super) fn sidebars_take_scroll(
         &mut self,
         scroll: &ScrollEvent,
@@ -395,6 +392,7 @@ impl NotebookApp {
             .note_actions
             .drain_requests(self.last_event_time, &mut self.requests);
         self.drain_dialog_requests();
+        self.ask_for_menu_bar();
     }
 
     fn keep_sidebars_for_saving(&mut self) {
