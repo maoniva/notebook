@@ -240,7 +240,7 @@ impl NotebookApp {
         self.sidebars.note_row_menu = Some(NoteRowMenu::open(
             (note, label, offers),
             (at, within),
-            (theme_for(state), time),
+            (theme_for(state).for_pointer(state.abilities.primary_pointer), time),
             &mut self.fonts,
         ));
         self.requests.push(HostRequest::Frame);

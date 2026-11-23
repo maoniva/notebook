@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
 use super::{HeldRow, List, ListActivation, ListResponse};
@@ -32,6 +34,10 @@ impl List {
                 self.held.as_mut().is_some_and(|held| {
                     held.pointer_over = over == Some(held.row)
                         && action_over.map(|(_, action)| action) == held.action;
+                    held.finger_still = held.finger_still.filter(|(down_at, _)| {
+                        (pointer.position.x - down_at.x).hypot(pointer.position.y - down_at.y)
+                            <= FINGER_STILL_DISTANCE
+                    });
                     true
                 })
             }
@@ -40,6 +46,8 @@ impl List {
                     row,
                     action: action_over.map(|(_, action)| action),
                     pointer_over: true,
+                    finger_still: (pointer.kind == PointerKind::Finger)
+                        .then_some((pointer.position, time)),
                 });
                 self.swipe = None;
                 if let Some(row) = over.filter(|_| action_over.is_none()) {
@@ -80,6 +88,22 @@ impl List {
         }
     }
 
+    /// When a finger held still on a row will have been held long enough to ask for the row's menu.
+    pub(super) fn finger_menu_due(&self) -> Option<HostTime> {
+        let (_, since) = self.held?.finger_still?;
+        Some(HostTime(since.0 + FINGER_HELD_FOR_MENU))
+    }
+
+    /// Asks for the menu of the row a finger has held still on for [`FINGER_HELD_FOR_MENU`] by `time`, letting the row
+    /// go so that the lift activates nothing.
+    pub(super) fn take_finger_held(&mut self, time: HostTime) -> Option<ListActivation> {
+        self.finger_menu_due().filter(|due| *due <= time)?;
+        let held = self.held.take()?;
+        self.swipe = None;
+        let (at, _) = held.finger_still?;
+        Some(ListActivation::MenuWanted { row: held.row, at })
+    }
+
     fn release(&mut self) -> Option<ListActivation> {
         let held = self.held.take()?;
         held.pointer_over.then(|| {
@@ -92,3 +116,8 @@ impl List {
         })
     }
 }
+
+/// How long a finger rests on a row before it asks for the row's menu.
+const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
+/// How far a finger may move and still count as held still.
+const FINGER_STILL_DISTANCE: f32 = 10.0;

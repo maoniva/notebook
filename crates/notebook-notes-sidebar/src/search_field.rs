@@ -76,6 +76,14 @@ impl SearchField {
         self.field.lay_out(fonts);
     }
 
+    /// Puts it at `rect`, as the foot of a phone's notes sidebar places it, showing within `shown`, and lays out its
+    /// text.
+    pub fn place_at(&mut self, rect: Rect, shown: Rect, fonts: &mut Fonts) {
+        self.visible = Some(shown);
+        self.field.place(rect);
+        self.field.lay_out(fonts);
+    }
+
     fn field_height(&self) -> f32 {
         f32::from(self.theme.sizes.text_field_height)
     }

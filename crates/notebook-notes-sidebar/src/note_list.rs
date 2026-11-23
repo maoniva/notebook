@@ -31,14 +31,36 @@ const DELETE_PERMANENTLY: &str = "Delete Permanently";
 /// The scroller the note list scrolls on.
 pub const NOTE_LIST_SCROLLER: ScrollerName = ScrollerName("note list");
 
-/// Where the notes sidebar lies: where its content is laid out, at its whole width, and the part that shows.
+/// Where the notes sidebar lies: where its content is laid out, at its whole width, the part that shows, and what
+/// lies above and below the note list.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NoteListPlace {
     /// Where the sidebar's content is laid out.
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
+    /// What lies above and below the note list.
+    pub bands: NoteListBands,
 }
+
+/// What lies above and below the note list in the notes sidebar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NoteListBands {
+    /// Beside the notebook view: the header and the search field above the list, the notebook switcher below it.
+    Beside,
+    /// On a phone's strip, as the Swift app laid it out: the list runs the sidebar's whole height, short of the
+    /// hairline's gutter on its trailing side, and its rows scroll under the notebook's title at the top and the search
+    /// field and New Note at the foot, which keep the room given clear above its first row and below its last.
+    Strip {
+        /// The room above the first row, from the sidebar's top.
+        above: f32,
+        /// The room below the last row, from the sidebar's foot.
+        below: f32,
+    },
+}
+
+/// The gutter a phone's strip keeps between the note list and the notes sidebar's trailing edge, where its hairline is.
+pub const STRIP_TRAILING_GUTTER: f32 = 9.5;
 
 /// What the note list did with an event.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -144,20 +166,36 @@ impl NoteList {
         self.place = Some(place);
         self.count = note_count;
         let content = place.content;
-        let above = HEADER_BAND + search_band(&self.theme);
-        let region = Rect::new(
-            Point::new(content.origin.x, content.origin.y + above),
-            Size::new(
-                content.size.width,
-                (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
+        let (region, room_above, room_below) = match place.bands {
+            NoteListBands::Beside => {
+                let above = HEADER_BAND + search_band(&self.theme);
+                let region = Rect::new(
+                    Point::new(content.origin.x, content.origin.y + above),
+                    Size::new(
+                        content.size.width,
+                        (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
+                    ),
+                );
+                (region, ROOM_ABOVE_ROWS, ROOM_BELOW_ROWS)
+            }
+            NoteListBands::Strip { above, below } => (
+                Rect::new(
+                    content.origin,
+                    Size::new(
+                        (content.size.width - STRIP_TRAILING_GUTTER).max(0.0),
+                        content.size.height,
+                    ),
+                ),
+                above,
+                below,
             ),
-        );
+        };
         self.list.place(ListPlace {
             region,
             shown: place.shown,
             row_count: note_count,
-            room_above: ROOM_ABOVE_ROWS,
-            room_below: ROOM_BELOW_ROWS,
+            room_above,
+            room_below,
         });
     }
 
@@ -334,7 +372,7 @@ impl NoteList {
 
     /// When its scroll view's own momentum next wants a wake.
     #[must_use]
-    pub const fn wake_at(&self) -> Option<HostTime> {
+    pub fn wake_at(&self) -> Option<HostTime> {
         self.list.wake_at()
     }
 

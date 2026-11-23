@@ -99,11 +99,13 @@ struct BuiltRow {
     second_line: Option<ParagraphLayout>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct HeldRow {
     row: usize,
     action: Option<usize>,
     pointer_over: bool,
+    /// Where and when a finger went down on the row, while it is still held there and may yet ask for its menu.
+    finger_still: Option<(Point, HostTime)>,
 }
 
 /// Rows of one height in a column that scrolls, of which only the rows on screen are built.
@@ -331,6 +333,7 @@ impl List {
                 self.held = None;
                 self.swipe = None;
             }
+            HostEventKind::Wake => response.activated = self.take_finger_held(event.time),
             HostEventKind::Key(key) if self.focused => {
                 let (taken, activated) = self.take_key(key);
                 response.taken |= taken;
@@ -370,8 +373,12 @@ impl List {
 
     /// When its scroll view's own momentum next wants a wake.
     #[must_use]
-    pub const fn wake_at(&self) -> Option<HostTime> {
-        self.scroll.wake_at()
+    pub fn wake_at(&self) -> Option<HostTime> {
+        let menu_due = self.finger_menu_due();
+        match (self.scroll.wake_at(), menu_due) {
+            (Some(scroll), Some(menu)) => Some(scroll.min(menu)),
+            (scroll, menu) => scroll.or(menu),
+        }
     }
 
     /// What it asks of the host: its scroller, and a frame while it reveals a row.
