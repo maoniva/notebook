@@ -1,5 +1,6 @@
 use notebook_model::{BlockId, NoteBlock, NoteId};
 
+use crate::choices::save_choices;
 use crate::database::{Database, Value};
 use crate::environments::use_environment;
 use crate::error::StoreError;
@@ -51,6 +52,9 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         }
         if let Some(sidebars) = &save.sidebars {
             save_sidebars(database, sidebars)?;
+        }
+        if let Some(choices) = save.choices {
+            save_choices(database, choices)?;
         }
         Ok(())
     })

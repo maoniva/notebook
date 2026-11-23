@@ -231,6 +231,13 @@ pub struct SavedSidebar {
     pub width: u32,
 }
 
+/// What a person chose in the sidebars on this device, which is theirs and not content, so it never syncs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SavedChoices {
+    /// Whether the info sidebar's dates read as relative, as "3 days ago", rather than in full.
+    pub dates_read_as_relative: bool,
+}
+
 /// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person
 /// first opens, closes or resizes it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -278,6 +285,8 @@ pub struct Save {
     pub text_size: Option<u32>,
     /// The sidebars, when they changed.
     pub sidebars: Option<SavedSidebars>,
+    /// What the person chose in the sidebars, when it changed.
+    pub choices: Option<SavedChoices>,
 }
 
 /// A request to the storage thread.
@@ -291,6 +300,8 @@ pub enum StorageRequest {
     ReadTextSize,
     /// Read the sidebars as this device last had them.
     ReadSidebars,
+    /// Read what the person chose in the sidebars on this device.
+    ReadChoices,
     /// The read at launch.
     ReadAtLaunch(LaunchRequest),
     /// Read the blocks beside a block.
@@ -316,6 +327,8 @@ pub enum StorageAnswer {
     TextSize(Option<u32>),
     /// The sidebars as this device last had them.
     Sidebars(SavedSidebars),
+    /// What the person chose in the sidebars on this device, or `None` when they never changed any of it.
+    Choices(Option<SavedChoices>),
     /// The read at launch. `None` when the library holds no notebook.
     ReadAtLaunch(Option<Box<LaunchedNotebook>>),
     /// The blocks read.

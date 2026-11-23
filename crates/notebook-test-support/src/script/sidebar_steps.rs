@@ -1,5 +1,6 @@
 use geometry::{Point, Rect, Size};
 use host_contract::WindowGrowth;
+use notebook_editor::Sidebar;
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -12,8 +13,12 @@ pub enum SidebarStep {
     WindowGrowth(WindowGrowth),
     /// The widest the app area may grow to when the app asks.
     WidestAppArea(f32),
-    /// Where the notes sidebar shows and how far it is open.
-    ExpectNotesSidebar { shown: Rect, progress: f32 },
+    /// Where a sidebar shows and how far it is open.
+    ExpectSidebar {
+        sidebar: Sidebar,
+        shown: Rect,
+        progress: f32,
+    },
     /// Where the text column lies.
     ExpectTextColumn(Rect),
     /// The window's least size the app last asked for.
@@ -40,13 +45,10 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect notes sidebar shown", |values| {
-        let shown = rect(values)?;
-        values.exactly("progress")?;
-        let progress = values.number("how far open, from 0 to 1")?;
-        Ok(Step::Sidebar(SidebarStep::ExpectNotesSidebar {
-            shown,
-            progress,
-        }))
+        read_sidebar_shown(values, Sidebar::Notes)
+    }),
+    ("expect info sidebar shown", |values| {
+        read_sidebar_shown(values, Sidebar::Info)
     }),
     ("expect text column", |values| {
         Ok(Step::Sidebar(SidebarStep::ExpectTextColumn(rect(values)?)))
@@ -58,6 +60,17 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect window growths", read_window_growths),
 ];
+
+fn read_sidebar_shown(values: &mut Values, sidebar: Sidebar) -> Result<Step, String> {
+    let shown = rect(values)?;
+    values.exactly("progress")?;
+    let progress = values.number("how far open, from 0 to 1")?;
+    Ok(Step::Sidebar(SidebarStep::ExpectSidebar {
+        sidebar,
+        shown,
+        progress,
+    }))
+}
 
 fn rect(values: &mut Values) -> Result<Rect, String> {
     let x = values.number("an x in pixels")?;

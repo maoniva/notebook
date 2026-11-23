@@ -27,13 +27,13 @@ mod typing;
 use applying::Applying;
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
-pub use sidebars::OpenSidebars;
+pub use sidebars::{DatesRead, OpenSidebars};
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
-/// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus and
-/// which sidebars are open.
+/// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
+/// which sidebars are open and how the info sidebar's dates read.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -48,6 +48,7 @@ pub struct InterfaceModel {
     text_size_steps: TextSizeSteps,
     window_focused: bool,
     open_sidebars: OpenSidebars,
+    dates_read: DatesRead,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -310,7 +311,7 @@ enum HeadMove {
 
 impl InterfaceModel {
     /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden, the window without the
-    /// keyboard's focus and the sidebars open at a first launch.
+    /// keyboard's focus, the sidebars open at a first launch and dates read in full.
     #[must_use]
     pub const fn new(text_size: u16, text_size_steps: TextSizeSteps) -> Self {
         Self {
@@ -325,6 +326,7 @@ impl InterfaceModel {
             text_size_steps,
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
+            dates_read: DatesRead::Full,
         }
     }
 

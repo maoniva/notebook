@@ -26,6 +26,7 @@ interface-kit = { path = "../interface-kit" }
 notebook-drawing = { path = "../notebook-drawing" }
 notebook-editing = { path = "../notebook-editing" }
 notebook-editor = { path = "../notebook-editor" }
+notebook-info-sidebar = { path = "../notebook-info-sidebar" }
 notebook-library = { path = "../notebook-library" }
 notebook-model = { path = "../notebook-model" }
 notebook-notes-sidebar = { path = "../notebook-notes-sidebar" }

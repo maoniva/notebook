@@ -181,7 +181,8 @@ _Avoid_: Command, shortcut
 **Interface model**:
 What the app holds about what the person is doing that is not content: the selection, the typing format, composing
 text, whether the toolbar shows, a list item being dragged, the text size, whether the window has the keyboard's
-focus and which sidebars are open. It changes only when an action is applied.
+focus, which sidebars are open and whether the info sidebar's dates read as relative or in full. It changes only
+when an action is applied.
 _Avoid_: UI model, view model, session
 
 ### On screen

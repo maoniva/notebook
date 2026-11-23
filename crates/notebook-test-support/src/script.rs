@@ -55,10 +55,11 @@ pub use crate::script::script_host::ScriptHost;
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.
 ///
-/// It is given the app, the state one of the script's hosts reports and that host in the script's words, such as
-/// `linux desktop`, and says why when it cannot open the host.
-pub type OpenScriptHost<'a> =
-    dyn FnMut(NotebookApp, HostState, &str) -> Result<Option<Box<dyn ScriptHost>>, String> + 'a;
+/// It is given the app, the state one of the script's hosts reports, that host in the script's words, such as
+/// `linux desktop`, and the script's first step that only the test host can take, in the script's words, such as
+/// `window grows never`, and says why when it cannot open the host.
+pub type OpenScriptHost<'a> = dyn FnMut(NotebookApp, HostState, &str, Option<&str>) -> Result<Option<Box<dyn ScriptHost>>, String>
+    + 'a;
 
 /// A script that did not pass: its file, the line that failed, what differed, and the library it left.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,7 +149,7 @@ pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
     run_on(
         path,
         text,
-        &mut |app, state, _| Ok(Some(test_host(app, state))),
+        &mut |app, state, _, _| Ok(Some(test_host(app, state))),
         PagesOfControls::OnTheTestHost,
     )
 }
@@ -317,13 +318,17 @@ fn take_steps(
     let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
         unreachable!("the scene comes before the first step");
     };
-    let scene = scene_lines.complete(line)?;
+    let mut scene = scene_lines.complete(line)?;
     if let SceneLibrary::Controls(page) = scene.library {
         if pages == PagesOfControls::PassedOver {
             return Ok(());
         }
         return take_steps_on_a_page(&scene, page, line, &steps).map_err(FailedRun::from);
     }
+    scene.test_host_step = steps.iter().find_map(|(_, step)| match step {
+        StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
+        StepOrStart::Step(..) | StepOrStart::Start(_) => None,
+    });
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
         let Some(mut run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {

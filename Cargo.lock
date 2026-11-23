@@ -1574,6 +1574,7 @@ dependencies = [
  "notebook-drawing",
  "notebook-editing",
  "notebook-editor",
+ "notebook-info-sidebar",
  "notebook-library",
  "notebook-model",
  "notebook-notes-sidebar",
@@ -1629,6 +1630,14 @@ dependencies = [
 [[package]]
 name = "notebook-info-sidebar"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "interface-kit",
+ "notebook-editor",
+ "notebook-model",
+ "text-layout",
+]
 
 [[package]]
 name = "notebook-ios"
