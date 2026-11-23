@@ -22,6 +22,7 @@ click list row "Bravo"
 refresh
 expect group 2 "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
 
+move pointer to menu button "Note Actions" in group 2 "Note Dates"
 click menu button "Note Actions" in group 2 "Note Dates"
 expect handled
 refresh
