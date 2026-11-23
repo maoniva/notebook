@@ -113,6 +113,8 @@ pub enum RoundEnd {
     AtRest,
     /// When the engine would store the bases of a push the server saved: the device crashes there.
     CrashBeforeBasesAreStored,
+    /// When the engine rests, the reply to its first push lost after the server did its work.
+    AtRestLosingThePushReply,
 }
 
 /// What a round the harness stepped did.
@@ -124,6 +126,8 @@ pub struct RoundDone {
     pub records_pushed: usize,
     /// Whether the device crashed where it was asked to.
     pub crashed: bool,
+    /// Whether the reply to a push was lost, as it was asked to be.
+    pub push_reply_lost: bool,
 }
 
 impl RoundDone {
@@ -186,6 +190,15 @@ impl DeviceEngine {
         self.rounds.signed_in().map(|signed| signed.library)
     }
 
+    /// Every notebook, note and block the device's library file holds, read on its storage thread.
+    ///
+    /// # Errors
+    ///
+    /// Says why when storage has ended or a row cannot be read.
+    pub fn read_library_rows(&self) -> Result<crate::LibraryRows, String> {
+        crate::LibraryRows::read(&self.part_work)
+    }
+
     /// Asks for the next round to read the key store again, as at a return to the front.
     pub const fn read_key_store_again(&mut self) {
         self.rounds.read_key_store_again();
@@ -216,6 +229,10 @@ impl DeviceEngine {
                     self.rounds.take_pull_answer(answer);
                 }
                 RoundStep::Push(signed, request) => {
+                    if end == RoundEnd::AtRestLosingThePushReply && !done.push_reply_lost {
+                        done.push_reply_lost = true;
+                        server.lose_next_reply();
+                    }
                     let answer = server.push(signed, &request);
                     self.rounds.take_push_answer(answer);
                 }

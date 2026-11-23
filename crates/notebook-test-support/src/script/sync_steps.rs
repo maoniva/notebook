@@ -34,6 +34,16 @@ pub enum SyncStep {
     ExpectEveryDeviceOnTheOldestLibrary,
     /// The server deletes every library it holds, as the owner emptying it by hand would.
     ServerDeletesEveryLibrary,
+    /// A round on every device in turn, twice over, changes nothing.
+    ExpectSyncsTwiceWithNothingNew,
+    /// Every device's library file holds the same notebooks, notes and blocks.
+    ExpectSameRows,
+    /// Every note outside Recently Deleted holds a block, in every device's library file.
+    ExpectLiveNotesHoldBlocks,
+    /// The order keys of each note's blocks, and the notebooks' names, are unique in every device's library file.
+    ExpectUniqueOrderKeysAndNotebookNames,
+    /// Every device's library file holds the text in a block of a note outside Recently Deleted.
+    ExpectTextInLiveNote(String),
 }
 
 /// What a step does to the server of a script of several devices.
@@ -94,6 +104,25 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     ("server deletes every library", |_| {
         Ok(Step::Sync(SyncStep::ServerDeletesEveryLibrary))
     }),
+    ("expect every device syncs twice with nothing new", |_| {
+        Ok(Step::Sync(SyncStep::ExpectSyncsTwiceWithNothingNew))
+    }),
+    ("expect every library holds the same rows", |_| {
+        Ok(Step::Sync(SyncStep::ExpectSameRows))
+    }),
+    ("expect every live note holds a block", |_| {
+        Ok(Step::Sync(SyncStep::ExpectLiveNotesHoldBlocks))
+    }),
+    ("expect unique order keys and notebook names", |_| {
+        Ok(Step::Sync(SyncStep::ExpectUniqueOrderKeysAndNotebookNames))
+    }),
+    ("expect every library holds text", |values| {
+        let text = values.word("the text, in quotes")?.text.clone();
+        for word in ["in", "a", "live", "note"] {
+            values.exactly(word)?;
+        }
+        Ok(Step::Sync(SyncStep::ExpectTextInLiveNote(text)))
+    }),
     ("expect library keys", |values| {
         Ok(Step::Sync(SyncStep::ExpectLibraryKeys(count(values)?)))
     }),
@@ -133,6 +162,11 @@ fn read_sync(values: &mut Values) -> Result<Step, String> {
     let device = values.word("a device's name")?.text.clone();
     let end = if values.rest_is_empty() {
         RoundEnd::AtRest
+    } else if values.next_is("losing") {
+        for word in ["losing", "its", "push", "reply"] {
+            values.exactly(word)?;
+        }
+        RoundEnd::AtRestLosingThePushReply
     } else {
         for word in ["and", "crash", "before", "its", "bases", "are", "stored"] {
             values.exactly(word)?;

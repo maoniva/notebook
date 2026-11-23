@@ -64,7 +64,12 @@ impl ScriptRun {
             | SyncStep::KeysReachEveryDevice
             | SyncStep::ExpectServerLibraries(_)
             | SyncStep::ExpectEveryDeviceOnTheOldestLibrary
-            | SyncStep::ServerDeletesEveryLibrary => {
+            | SyncStep::ServerDeletesEveryLibrary
+            | SyncStep::ExpectSyncsTwiceWithNothingNew
+            | SyncStep::ExpectSameRows
+            | SyncStep::ExpectLiveNotesHoldBlocks
+            | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
+            | SyncStep::ExpectTextInLiveNote(_) => {
                 Err("the step is one of several devices, and the scene names no devices".to_owned())
             }
         }
@@ -121,6 +126,15 @@ impl ScriptRun {
                 "expected the key store to hold {expected} library keys, but it holds {held}"
             ))
         }
+    }
+
+    /// Every notebook, note and block this device's library file holds.
+    pub fn library_rows(&self) -> Result<crate::LibraryRows, String> {
+        self.sync
+            .as_ref()
+            .and_then(|sync| sync.engine.as_ref())
+            .ok_or("the scene names no devices, so no device syncs")?
+            .read_library_rows()
     }
 
     /// The library this device's engine is signed in to, once it is.

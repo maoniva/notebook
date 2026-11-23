@@ -9,6 +9,7 @@ mod described_steps;
 mod devices_run;
 mod drawn_frames;
 mod expectations;
+mod generated_run;
 mod haptic_steps;
 mod input_method_steps;
 mod key_steps;
@@ -52,6 +53,7 @@ use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
 use host_test_apps::ControlsPage;
 
+pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shortest_failing};
 pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::mouse_phase::MousePhase;
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;

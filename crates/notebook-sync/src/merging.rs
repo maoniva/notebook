@@ -34,6 +34,13 @@ pub fn merged_slice(
         reading,
         deleted_in_page,
         in_slice: slice.iter().map(|pulled| pulled.id).collect(),
+        arriving_places: slice
+            .iter()
+            .filter_map(|pulled| match pulled.copy.as_ref().map(|copy| &copy.content) {
+                Some(Content::Block(block)) => Some((block.note, block.block.order_key().clone())),
+                _ => None,
+            })
+            .collect(),
         merged_in_slice: slice
             .iter()
             .filter(|pulled| brings_news(pulled, reading))
@@ -59,6 +66,7 @@ struct SliceMerge<'a> {
     reading: &'a MergeReading,
     deleted_in_page: &'a [ContentId],
     in_slice: Vec<ContentId>,
+    arriving_places: Vec<(NoteId, OrderKey)>,
     merged_in_slice: Vec<ContentId>,
     notebooks: Vec<NamedNotebook>,
     items: Vec<(RemoteItem, ReceiptRecord)>,
@@ -329,12 +337,21 @@ impl SliceMerge<'_> {
     }
 
     fn kept_both(&mut self, server: NoteBlock, local: &NoteBlock) -> NoteBlock {
-        let (server, next) = self.placed(server);
+        let (server, stored_next) = self.placed(server);
+        let after = server.block.order_key();
+        let next = self
+            .arriving_places
+            .iter()
+            .filter(|(note, order_key)| *note == server.note && order_key > after)
+            .map(|(_, order_key)| order_key)
+            .chain(stored_next.as_ref())
+            .min()
+            .cloned();
         let random = (self.random)();
         let mut id_random = [0; 10];
         id_random.copy_from_slice(&random[..10]);
         let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
-        let kept = block_kept_beside(local, id, server.block.order_key(), next.as_ref());
+        let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
         server
     }

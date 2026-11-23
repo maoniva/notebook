@@ -1,0 +1,36 @@
+# Overlapping edits to one block keep both versions, the device's own as a block right after the server's. Here B
+# made an empty block right after "Book the hall" and synced, then C appended to "Book the hall" and synced, so A,
+# which appended to it too, pulls both at once: its own version is kept between the server's block and B's, not
+# at the place B's block takes, which storage would refuse. Found by a generated run (seed 2).
+
+devices A B C
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on C: refresh
+on B: press key return
+on B: wait 800 ms
+sync B
+on C: type " in May"
+on C: wait 800 ms
+sync C
+on A: type " for Friday"
+on A: wait 800 ms
+on A: expect saves saved
+
+sync A
+on A: expect note 1 blocks body "Plan the launch", body "Book the hall in May", body "Book the hall for Friday", body ""
+sync all
+on B: expect note 1 blocks body "Plan the launch", body "Book the hall in May", body "Book the hall for Friday", body ""
+on C: expect note 1 blocks body "Plan the launch", body "Book the hall in May", body "Book the hall for Friday", body ""
+
+# Each device draws the change it took in, so that the script ends with every device at rest.
+on A: refresh
+on B: refresh
+on C: refresh
