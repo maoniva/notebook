@@ -33,9 +33,8 @@ platform-crates = [
     "host-linux",
     "host-macos",
 ]
-# `notebook-merge` joins the list when its code lands (docs/design/sync.md, "Crates"). `notebook-sync-contract`, which
-# the app depends on, never does.
-sync-engine = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server"]
+# `notebook-sync-contract`, which the app depends on, never joins the list.
+sync-engine = ["sync-protocol", "notebook-merge", "notebook-sync", "notebook-sync-net", "sync-test-server"]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite", "notebook-sync-net"]
 test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "sync-test-server"]
 tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
@@ -62,7 +61,7 @@ kit = [
 
 [layers]
 0 = ["notebook-model", "geometry", "sync-protocol"]
-1 = ["notebook-editing", "notebook-store", "drawing"]
+1 = ["notebook-editing", "notebook-store", "notebook-merge", "drawing"]
 2 = ["notebook-library", "notebook-view", "text-layout", "host-contract", "notebook-sync-contract"]
 3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
 4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]

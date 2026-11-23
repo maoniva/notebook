@@ -1975,6 +1975,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-merge"
+version = "0.0.0"
+dependencies = [
+ "notebook-model",
+ "proptest",
+]
+
+[[package]]
 name = "notebook-model"
 version = "0.0.0"
 dependencies = [
@@ -2031,6 +2039,7 @@ dependencies = [
 name = "notebook-sync"
 version = "0.0.0"
 dependencies = [
+ "notebook-merge",
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",

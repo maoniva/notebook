@@ -671,10 +671,8 @@ shrinks.
 inputs are the contract's messages, the server's answers and the answers to part work, and whose outputs are
 `RoundStep`s: a pull, a push, a piece of `SyncPartWork`, a message to the app, a wait, or rest. Step 1's part work is
 `SyncPartWork::ReadForMerge`, step 4's receipt is `SyncReceipt`, and the library's operation is
-`OpenLibrary::write_remote_change`, then `OpenLibrary::apply_remote`. Until `notebook-merge` (#154), step 2 keeps
-only what one side changed, in `notebook-sync`'s `pulling.rs`: the server's copy when this device's row is not queued
-or equals the base, this device's row when it equals the server's, and otherwise this device's row, staying queued,
-so that it is pushed over the server's copy. A slice storage refuses is read and merged again at most
+`OpenLibrary::write_remote_change`, then `OpenLibrary::apply_remote`. Step 2 is `notebook-sync`'s `merging.rs`
+(#154), which calls `notebook-merge`'s rules ("Merge rules"). A slice storage refuses is read and merged again at most
 `SLICE_ATTEMPTS` (3) times in a round; after that its records wait for the next round and the round stores no
 cursor, so the page is pulled again. A record whose name, envelope or payload cannot be read is left out of its page,
 and `sync_held` is not used yet (`docs/not-yet.md`).
@@ -828,7 +826,7 @@ that stays queued, so it is pushed like an edit.
 Two devices can make the same order key in one note, such as both pressing Return at the end of the same block. When
 an arriving or merged block's place is held by another block of the same note, the block with the smaller id keeps
 the key, and the other gets `between(the key, the next key in the note)`, as an item of a remote change that stays
-queued, so it is pushed like an edit (`docs/not-yet.md`'s row on it is removed by this).
+queued, so it is pushed like an edit.
 
 - **Why the smaller id.** Any rule both devices can work out alone would do; ids are unique, so it always decides,
   and both devices repairing make the same key, which their merge finds equal. The moved block lands right after the
@@ -838,6 +836,28 @@ queued, so it is pushed like an edit (`docs/not-yet.md`'s row on it is removed b
   So neither a save nor a remote change meets `blocks_in_order`'s uniqueness, and the rule runs in one place.
 - Generated: after any arrivals, keys in a note are unique, the smaller id of each collision keeps its key, and the
   new key lies between its neighbours.
+
+### How a slice uses the rules
+
+`notebook-sync`'s `merging.rs` (#154) merges a slice in its order, from what `SyncPartWork::ReadForMerge` read in one
+visit to the storage thread: each record as stored with its change number and what was agreed; for a block, the
+block holding its place in the server's copy and in this device's, with the order key after each; and, when the
+slice holds a notebook, every notebook with its change number.
+
+- **A record this device did not change** takes the server's copy, and a record changed on both sides is merged by
+  its rule. Either is then checked against the names and places this device holds.
+- **A notebook or block of this device's that the merge renames or moves** is an item of its own in the remote
+  change, before the record that made it move, with the change number read for it, staying queued. Its receipt
+  stores nothing (`ReceiptRecord::Unchanged`): what was agreed for it does not change.
+- **The block that keeps this device's version** beside an overlapping edit is a new item, staying queued, before
+  the block. Its id takes the time of the block whose version it keeps and random bytes from the rounds' source.
+  Its key comes after the block's, and before a block this device moved away from that key.
+- **A clash with a record of the same slice is left to storage.** When the holder of a place or a name is itself in
+  the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
+  the slice as written.
+- **With no base**, the deleted state is a plain field like the others: the server's copy wins a clash.
+- **Formats differ from Solid's.** Solid gave a clash of formats over one word to the server's copy; here each format
+  merges apart, so bold on one device and italic on the other is both.
 
 ### What the merge does not repair
 

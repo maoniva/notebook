@@ -1,0 +1,37 @@
+# Both devices press Return at the end of the same block and type, so each makes a block at the same order key. A
+# saves and syncs; B's block is still unsaved when A's arrives. B saves it first, storage refuses A's block, whose
+# place B's now holds, and the engine reads again, finds both and repairs the keys: the block with the smaller id,
+# A's, keeps the key, and B's moves right after it, an item of the remote change of its own. Both devices end with
+# both blocks, in one order.
+
+devices A B
+note
+  body "Eggs"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press key return
+on A: type "Milk"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+
+on B: press key return
+on B: type "Jam"
+on B: expect saves none
+on B: expect library writes none
+sync B
+on B: expect library writes save, remote change writing 0 refusing 2, remote change writing 3 refusing 0
+on B: expect note 1 blocks body "Eggs", body "Milk", body "Jam"
+
+sync all
+on A: expect note 1 blocks body "Eggs", body "Milk", body "Jam"
+on B: expect note 1 blocks body "Eggs", body "Milk", body "Jam"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

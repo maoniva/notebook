@@ -1,8 +1,9 @@
 use std::fmt;
 
+use notebook_model::{Block, NoteId, OrderKey};
 use notebook_store::{
-    ChangeNumber, ContentId, PartTransaction, PartWork, QueuedChange, RemoteChangeReceipt,
-    StoreError, StoredContent,
+    ChangeNumber, Content, ContentId, NotebookToPut, PartTransaction, PartWork, QueuedChange,
+    RemoteChangeReceipt, StoreError, StoredContent,
 };
 use sync_protocol::{Cursor, Version};
 
@@ -20,8 +21,9 @@ pub enum SyncPartWork {
     ReadCursor,
     /// Store the pull cursor, for a page that brought no remote change to carry it.
     WriteCursor(Cursor),
-    /// Read each record's notebook, note or block as stored, its change number and what was agreed for it.
-    ReadForMerge(Vec<ContentId>),
+    /// Read each record's notebook, note or block as stored, its change number and what was agreed for it; for a
+    /// block, who holds its place in the server's copy and in this device's; and every notebook when a record is one.
+    ReadForMerge(Vec<RecordToRead>),
     /// Read up to `count` rows of the change queue after `after`, oldest first, each with what was agreed for it.
     ReadChangeQueue {
         /// The change number to read after.
@@ -64,6 +66,39 @@ pub enum PushedRecord {
     },
 }
 
+/// A record a merge reads, with its place in the server's copy when it is a block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordToRead {
+    /// The record.
+    pub id: ContentId,
+    /// The note and order key of the server's copy, for a block.
+    pub server_place: Option<(NoteId, OrderKey)>,
+}
+
+/// What a merge reads of a slice: each record, the places its blocks take, and the notebooks.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct MergeReading {
+    /// Each record, in the order asked for.
+    pub records: Vec<ReadRecord>,
+    /// Each place of a block in the server's copy or in this device's: who holds it, and the next order key.
+    pub places: Vec<PlaceRead>,
+    /// Every notebook, each with its change number, when a record read is a notebook; otherwise none.
+    pub notebooks: Vec<(NotebookToPut, Option<ChangeNumber>)>,
+}
+
+/// A place in a note as stored: the block that holds it and the order key after it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlaceRead {
+    /// The note.
+    pub note: NoteId,
+    /// The order key.
+    pub order_key: OrderKey,
+    /// The block at that order key, with its change number, if one is there.
+    pub holder: Option<(Block, Option<ChangeNumber>)>,
+    /// The order key of the next block of the note, if one comes after.
+    pub next: Option<OrderKey>,
+}
+
 /// A record as the merge reads it: its content as stored, with its change number, and what was agreed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadRecord {
@@ -89,8 +124,8 @@ pub struct QueuedRecord {
 pub enum PartWorkAnswer {
     /// The stored cursor.
     Cursor(Option<Cursor>),
-    /// The records read for a merge.
-    ForMerge(Vec<ReadRecord>),
+    /// What was read for a merge.
+    ForMerge(MergeReading),
     /// The rows of the change queue read.
     ChangeQueue(Vec<QueuedRecord>),
     /// The write is done.
@@ -110,17 +145,10 @@ impl SyncPartWork {
                 write_cursor(transaction, *cursor)?;
                 Ok(PartWorkAnswer::Done)
             }
-            Self::ReadForMerge(ids) => {
-                let mut read = Vec::with_capacity(ids.len());
-                for &id in ids {
-                    read.push(ReadRecord {
-                        id,
-                        stored: transaction.read_content(id)?,
-                        agreed: read_agreed(transaction, id)?,
-                    });
-                }
-                Ok(PartWorkAnswer::ForMerge(read))
-            }
+            Self::ReadForMerge(records) => Ok(PartWorkAnswer::ForMerge(read_for_merge(
+                transaction,
+                records,
+            )?)),
             Self::ReadChangeQueue { after, count } => {
                 let changes = transaction.read_change_queue(*after, *count)?;
                 let mut queued = Vec::with_capacity(changes.len());
@@ -138,6 +166,72 @@ impl SyncPartWork {
             }
         }
     }
+}
+
+fn read_for_merge(
+    transaction: &mut PartTransaction<'_>,
+    to_read: &[RecordToRead],
+) -> Result<MergeReading, StoreError> {
+    let mut reading = MergeReading::default();
+    for record in to_read {
+        let stored = transaction.read_content(record.id)?;
+        let stored_place = match &stored.content {
+            Some(Content::Block(note_block)) => {
+                Some((note_block.note, note_block.block.order_key().clone()))
+            }
+            _ => None,
+        };
+        for (note, order_key) in record.server_place.iter().cloned().chain(stored_place) {
+            if !reading
+                .places
+                .iter()
+                .any(|place| place.note == note && place.order_key == order_key)
+            {
+                reading
+                    .places
+                    .push(read_place(transaction, note, order_key)?);
+            }
+        }
+        reading.records.push(ReadRecord {
+            id: record.id,
+            stored,
+            agreed: read_agreed(transaction, record.id)?,
+        });
+    }
+    if to_read
+        .iter()
+        .any(|record| matches!(record.id, ContentId::Notebook(_)))
+    {
+        for notebook in transaction.read_notebooks()? {
+            let change_number = transaction
+                .read_content(ContentId::Notebook(notebook.id))?
+                .change_number;
+            reading.notebooks.push((notebook, change_number));
+        }
+    }
+    Ok(reading)
+}
+
+fn read_place(
+    transaction: &mut PartTransaction<'_>,
+    note: NoteId,
+    order_key: OrderKey,
+) -> Result<PlaceRead, StoreError> {
+    let holder = match transaction.read_block_at_order_key(note, &order_key)? {
+        Some(block) => {
+            let change_number = transaction
+                .read_content(ContentId::Block(block.id()))?
+                .change_number;
+            Some((block, change_number))
+        }
+        None => None,
+    };
+    Ok(PlaceRead {
+        next: transaction.read_order_key_after(note, &order_key)?,
+        note,
+        order_key,
+        holder,
+    })
 }
 
 fn store_pushed(
@@ -218,6 +312,8 @@ impl PartWork for SyncPartWorkJob {
 pub enum ReceiptRecord {
     /// The server's copy is what was agreed.
     Agreed(Agreed),
+    /// Nothing changes in what was agreed, as for a record the merge changed beside the slice's own.
+    Unchanged,
     /// The record is gone from the server: nothing is agreed.
     Gone,
 }
@@ -245,6 +341,7 @@ impl RemoteChangeReceipt for SyncReceipt {
             match record {
                 ReceiptRecord::Agreed(agreed) => write_agreed(transaction, *id, agreed)?,
                 ReceiptRecord::Gone => forget_agreed(transaction, *id)?,
+                ReceiptRecord::Unchanged => {}
             }
         }
         if let Some(cursor) = self.cursor.filter(|_| written.len() == self.records.len()) {
