@@ -96,6 +96,8 @@ pub struct ControlSizes {
     pub segment_lead: u16,
     /// How thick the ring around a focused control is.
     pub focus_ring_width: u16,
+    /// The radius of the corners of the ring around a focused control.
+    pub focus_ring_corner_radius: u16,
     /// How thick a row's hairline edge is.
     pub row_edge_width: u16,
     /// How far below its row a row's shadow falls.
@@ -206,6 +208,7 @@ impl ControlSizes {
         segment_track_height: 24,
         segment_lead: 3,
         focus_ring_width: 2,
+        focus_ring_corner_radius: 7,
         row_edge_width: 1,
         row_shadow_drop: 6,
         row_shadow_blur_deviation: 16,
@@ -303,6 +306,7 @@ impl ControlSizes {
         segment_track_height: 32,
         segment_lead: 3,
         focus_ring_width: 2,
+        focus_ring_corner_radius: 7,
         row_edge_width: 1,
         row_shadow_drop: 6,
         row_shadow_blur_deviation: 16,

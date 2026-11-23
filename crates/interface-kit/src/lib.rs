@@ -18,6 +18,7 @@ mod describing;
 mod eased;
 mod easing;
 mod fade;
+mod keyboard_focus;
 mod list;
 mod menu;
 mod picture;
@@ -37,6 +38,7 @@ pub use describing::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
+pub use keyboard_focus::{FocusCause, KeyboardFocus};
 pub use list::{List, ListActivation, ListPlace, ListResponse, ListRow};
 pub use menu::{Menu, MenuContent, MenuFrom, MenuItem, MenuOpening, MenuResponse};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
