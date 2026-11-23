@@ -98,15 +98,23 @@ impl NotebookApp {
             .get(place + 1)
             .or_else(|| notes.get(place.checked_sub(1)?))
             .copied();
-        if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
+        if notes.len() == 1 {
+            if self
+                .note_summary(note)
+                .is_some_and(|summary| summary.preview.is_none())
+            {
+                return;
+            }
+            self.apply_action(Action::Named(NamedAction::NewNote), time);
+        } else if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
             self.apply_action(Action::GoToNote(neighbour), time);
         }
         if !self.library.delete_note(note, self.wall_time(time)) {
-            self.keep_note_list_in_place(time);
+            self.after_notes_changed(time);
             return;
         }
         if self.library.loaded_blocks().is_empty()
-            && let Some(shown) = neighbour.filter(|_| notes.len() > 1)
+            && let Some(shown) = neighbour
         {
             self.take_in_note(shown, NotePart::First(self.blocks_per_screen()));
         }

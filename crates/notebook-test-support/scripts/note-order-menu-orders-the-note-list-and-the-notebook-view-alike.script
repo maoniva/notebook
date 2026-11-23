@@ -26,7 +26,7 @@ click menu button "Note Order"
 expect handled
 refresh
 expect menu button "Note Order" is expanded
-expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited"
+expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
 click menu item "Created"
 expect handled
 refresh
@@ -39,7 +39,7 @@ expect note 3 blocks body "Charlie"
 
 click menu button "Note Order"
 refresh
-expect menu "Note Order" holds menu item "Written", menu item "Created" on, menu item "Edited"
+expect menu "Note Order" holds menu item "Written", menu item "Created" on, menu item "Edited", menu item "Recently Deleted"
 click menu item "Edited"
 refresh
 expect list "Note List" holds list row "Bravo", list row "Charlie" marked, list row "Alpha"
