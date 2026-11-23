@@ -117,7 +117,7 @@ sleep 0.2
 frames_after_click=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel))
 screenshot after-click.png
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
 sleep 0.2
 frames_on_focus=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click))
 DISPLAY="$display" xdotool key --delay 50 $arrow_keys
@@ -149,7 +149,7 @@ sleep 0.2
 frames_after_bold=$(($(frames) - frames_before_bold))
 screenshot after-toolbar-bold.png
 
-window_id=$(DISPLAY="$display" xdotool search --name "^Notebook Rust$" | head -n 1)
+window_id=$(DISPLAY="$display" xdotool search --name "^Notebook$" | head -n 1)
 DISPLAY="$display" tools/close-x11-window.py "$window_id"
 waited=0
 while kill -0 "$app_pid" 2>/dev/null; do
@@ -173,7 +173,7 @@ done
 sleep 1
 screenshot after-reopening.png
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
 DISPLAY="$display" xdotool key --delay 50 ctrl+n
 DISPLAY="$display" xdotool type --delay 50 "One"
 DISPLAY="$display" xdotool key --delay 50 Return
