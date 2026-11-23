@@ -1,16 +1,20 @@
+use crate::theme::{
+    HEADER_GAP_BETWEEN_BUTTONS, HEADER_NEW_NOTE_GAP_TO_EDGE, HEADER_NEW_NOTE_PICTURE_ON_STRIP,
+    HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+};
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{HostEvent, HostRequest, HostTime, PointerEvent};
 use interface_kit::{
     ControlDescriptions, ControlId, ControlState, HeaderButton, HeaderButtonPlace, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
+    MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::{NamedAction, NoteListShows};
 use notebook_model::NoteOrder;
 use text_layout::Fonts;
 
-const NEW_NOTE_GAP_TO_EDGE: f32 = 8.0;
-const GAP_BETWEEN_BUTTONS: f32 = 4.0;
+use crate::NotesSidebarOnStrip;
+
 const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
 const NOTE_ORDER_MENU: ControlId = ControlId::new("note order menu", 0);
 const NOTE_ORDER_LABEL: &str = "Note Order";
@@ -19,9 +23,14 @@ const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Created, "Created"),
     (NoteOrder::Modified, "Edited"),
 ];
-const RECENTLY_DELETED_ITEM: u32 = 10;
-const BACK_TO_NOTES_ITEM: u32 = 11;
-const DELETE_ALL_ITEM: u32 = 12;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteOrderMenuItem {
+    Order(NoteOrder),
+    RecentlyDeleted,
+    BackToNotes,
+    DeleteAll,
+}
 
 const SQUARE_AND_PENCIL: Picture = Picture {
     steps: &[
@@ -104,9 +113,10 @@ pub struct NoteOrderMenuOffers {
 pub struct NotesSidebarHeader {
     new_note: HeaderButton,
     note_order: HeaderButton,
-    menu: Option<Menu>,
+    menu: Option<Menu<NoteOrderMenuItem>>,
     theme: Theme,
     time: HostTime,
+    new_note_circle: Option<Rect>,
 }
 
 impl NotesSidebarHeader {
@@ -129,29 +139,62 @@ impl NotesSidebarHeader {
             menu: None,
             theme,
             time: HostTime(std::time::Duration::ZERO),
+            new_note_circle: None,
         }
     }
 
     /// Puts it in the notes sidebar where `place` says.
     pub fn place(&mut self, place: NotesSidebarHeaderPlace) {
+        self.new_note.set_theme(self.theme);
+        self.note_order.set_theme(self.theme);
+        self.new_note_circle = None;
         let content = place.content;
         let width = f32::from(self.theme.sizes.sidebar_button_width);
-        let new_note_left = content.origin.x + content.size.width - NEW_NOTE_GAP_TO_EDGE - width;
+        let new_note_left =
+            content.origin.x + content.size.width - HEADER_NEW_NOTE_GAP_TO_EDGE - width;
         self.new_note.place(HeaderButtonPlace {
             top_left: Point::new(new_note_left, place.buttons_top),
             shown: place.shown,
         });
         self.note_order.place(HeaderButtonPlace {
             top_left: Point::new(
-                new_note_left - GAP_BETWEEN_BUTTONS - width,
+                new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width,
                 place.buttons_top,
             ),
             shown: place.shown,
         });
     }
 
+    /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
+    /// 44 square, at the trailing end of the notebook's title, and New Note as a circle 46 across at the trailing end
+    /// of the foot, beside the search field, where `room` places them while the note list has scrolled `scrolled`.
+    pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
+        let note_order = room.note_order(crate::title_scale(scrolled));
+        let new_note = room.new_note();
+        self.note_order.set_theme(sized(
+            &self.theme,
+            note_order.size,
+            HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+        ));
+        self.new_note.set_theme(sized(
+            &self.theme,
+            new_note.size,
+            HEADER_NEW_NOTE_PICTURE_ON_STRIP,
+        ));
+        self.note_order.place(HeaderButtonPlace {
+            top_left: note_order.origin,
+            shown,
+        });
+        self.new_note.place(HeaderButtonPlace {
+            top_left: new_note.origin,
+            shown,
+        });
+        self.new_note_circle = Some(new_note);
+    }
+
     /// It stops showing and taking input, and closes its menu at `time`, as the sidebar closes.
     pub fn hide(&mut self, time: HostTime) {
+        self.new_note_circle = None;
         self.new_note.hide();
         self.note_order.hide();
         self.close_menu(time);
@@ -174,7 +217,7 @@ impl NotesSidebarHeader {
     pub fn open_note_order_menu(
         &mut self,
         (offers, within): (NoteOrderMenuOffers, Rect),
-        (by_key, time): (bool, HostTime),
+        MenuOpened { by_key, time }: MenuOpened,
         fonts: &mut Fonts,
     ) {
         self.time = self.time.max(time);
@@ -183,21 +226,30 @@ impl NotesSidebarHeader {
         };
         let items = match offers.shows {
             NoteListShows::Notes => {
-                let mut items: Vec<MenuItem> = (0_u32..)
-                    .zip(NOTE_ORDERS)
-                    .map(|(key, (order, word))| {
-                        MenuItem::item(key, word).checked(order == offers.current)
+                let mut items: Vec<MenuItem<NoteOrderMenuItem>> = NOTE_ORDERS
+                    .into_iter()
+                    .map(|(order, word)| {
+                        MenuItem::item(NoteOrderMenuItem::Order(order), word)
+                            .checked(order == offers.current)
                     })
                     .collect();
                 items.push(MenuItem::Section);
-                items.push(MenuItem::item(RECENTLY_DELETED_ITEM, "Recently Deleted"));
+                items.push(MenuItem::item(
+                    NoteOrderMenuItem::RecentlyDeleted,
+                    "Recently Deleted",
+                ));
                 items
             }
             NoteListShows::RecentlyDeleted => {
-                let mut items = vec![MenuItem::item(BACK_TO_NOTES_ITEM, "Back to Notes")];
+                let mut items = vec![MenuItem::item(
+                    NoteOrderMenuItem::BackToNotes,
+                    "Back to Notes",
+                )];
                 if offers.any_deleted {
                     items.push(MenuItem::Section);
-                    items.push(MenuItem::item(DELETE_ALL_ITEM, "Delete All…").destructive());
+                    items.push(
+                        MenuItem::item(NoteOrderMenuItem::DeleteAll, "Delete All…").destructive(),
+                    );
                 }
                 items
             }
@@ -225,18 +277,18 @@ impl NotesSidebarHeader {
         self.time = self.time.max(event.time);
         let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
         let response = menu.handle_event(event);
-        let action = response.chosen.and_then(|key| match key {
-            RECENTLY_DELETED_ITEM => Some(NamedAction::ShowRecentlyDeleted),
-            BACK_TO_NOTES_ITEM => Some(NamedAction::ShowNotes),
-            key => NOTE_ORDERS
-                .get(usize::try_from(key).ok()?)
-                .map(|(order, _)| NamedAction::SetNoteOrder(*order)),
+        let action = response.chosen.and_then(|item| match item {
+            NoteOrderMenuItem::Order(order) => Some(NamedAction::SetNoteOrder(order)),
+            NoteOrderMenuItem::RecentlyDeleted => Some(NamedAction::ShowRecentlyDeleted),
+            NoteOrderMenuItem::BackToNotes => Some(NamedAction::ShowNotes),
+            NoteOrderMenuItem::DeleteAll => None,
         });
         Some(NotesSidebarHeaderResponse {
             taken: response.taken,
             redraw: response.redraw,
             action,
-            ask: (response.chosen == Some(DELETE_ALL_ITEM)).then_some(HeaderAsk::DeleteAll),
+            ask: (response.chosen == Some(NoteOrderMenuItem::DeleteAll))
+                .then_some(HeaderAsk::DeleteAll),
         })
     }
 
@@ -280,6 +332,12 @@ impl NotesSidebarHeader {
     /// Adds its buttons to a display list, clipped to what shows of the sidebar.
     pub fn draw(&self, display_list: &mut DisplayList) {
         self.note_order.draw(display_list);
+        if let Some(circle) = self
+            .new_note_circle
+            .filter(|_| self.new_note.shown_rect().is_some())
+        {
+            draw_round_control(circle, &self.theme, display_list);
+        }
         self.new_note.draw(display_list);
     }
 
@@ -307,4 +365,37 @@ impl NotesSidebarHeader {
             descriptions.push(description);
         }
     }
+}
+
+fn sized(theme: &Theme, size: geometry::Size, picture: u16) -> Theme {
+    let whole =
+        |length: f32| u16::try_from(geometry::whole_pixels_nearest(f64::from(length))).unwrap_or(0);
+    Theme {
+        sizes: interface_kit::ControlSizes {
+            sidebar_button_width: whole(size.width),
+            sidebar_button_height: whole(size.height),
+            sidebar_button_picture_size: picture,
+            sidebar_button_corner_radius: whole(size.height / 2.0),
+            ..theme.sizes
+        },
+        ..*theme
+    }
+}
+
+pub fn draw_round_control(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
+    let radius = rect.size.height / 2.0;
+    display_list.push(drawing::DisplayItem::RoundedRectShadow(
+        drawing::RoundedRectShadow {
+            rect,
+            corner_radius: radius,
+            drop: f32::from(theme.sizes.row_shadow_drop),
+            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
+            colour: theme.row_shadow,
+        },
+    ));
+    display_list.push(drawing::DisplayItem::FillRoundedRect {
+        rect,
+        corner_radius: radius,
+        colour: theme.row_fill,
+    });
 }

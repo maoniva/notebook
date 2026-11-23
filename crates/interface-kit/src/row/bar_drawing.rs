@@ -3,6 +3,7 @@ use geometry::{Point, Rect, Size};
 
 use super::{PointerLook, Row, RowItem};
 use crate::button::Face;
+use crate::outline::{QUARTER_CIRCLE_CONTROL, inset};
 use crate::plus::{ControlPlace, draw_plus};
 use crate::{Button, ButtonShape, Theme};
 
@@ -154,7 +155,7 @@ fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: 
     let rect = place.rect;
     match &button.face {
         Face::Text(label) => {
-            let left = ((rect.size.width - label.width()) / 2.0).round();
+            let left = crate::centring::centred_start(0.0, rect.size.width, label.width());
             let top =
                 (rect.size.height - f32::from(u16::try_from(label.height()).unwrap_or(0))) / 2.0;
             label.draw(
@@ -184,16 +185,6 @@ fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: 
     }
 }
 
-pub(super) fn inset(rect: Rect, by: f32) -> Rect {
-    Rect::new(
-        Point::new(rect.origin.x + by, rect.origin.y + by),
-        Size::new(
-            by.mul_add(-2.0, rect.size.width),
-            by.mul_add(-2.0, rect.size.height),
-        ),
-    )
-}
-
 fn rounded(display_list: &mut DisplayList, rect: Rect, corner_radius: f32, colour: Colour) {
     display_list.push(DisplayItem::FillRoundedRect {
         rect,
@@ -202,11 +193,9 @@ fn rounded(display_list: &mut DisplayList, rect: Rect, corner_radius: f32, colou
     });
 }
 
-const QUARTER_CIRCLE_PULL: f32 = 0.552_284_8;
-
 fn capsule_path(rect: Rect) -> Path {
     let radius = rect.size.width.min(rect.size.height) / 2.0;
-    let pull = radius * QUARTER_CIRCLE_PULL;
+    let pull = radius * QUARTER_CIRCLE_CONTROL;
     let (left, top) = (rect.origin.x, rect.origin.y);
     let (right, bottom) = (left + rect.size.width, top + rect.size.height);
     let point = Point::new;

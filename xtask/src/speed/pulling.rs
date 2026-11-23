@@ -14,6 +14,7 @@ pub const MEASUREMENT: Measurement = Measurement {
               another device's library of 20,152 records",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "saving-while-pulling.log";
@@ -26,9 +27,9 @@ const MOMENTS: [(&str, &str); 3] = [
     ),
 ];
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let log_path = folder.join(LOG_FILE);
     let log = File::create(&log_path)

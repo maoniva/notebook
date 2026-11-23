@@ -18,11 +18,13 @@ use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
-    read_expect_composing_range, read_expect_selection_drawn, read_expect_selection_rects_answered,
+    read_expect_composing_range, read_expect_fills_drawn, read_expect_selection_rects_answered,
     read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
+use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
+use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
@@ -32,7 +34,9 @@ use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 
-pub use crate::script::expectations::{Expectation, SavingExpectation, WindowExpectation};
+pub use crate::script::expectations::{
+    DrawnFill, Expectation, SavingExpectation, WindowExpectation,
+};
 
 /// One line of a script after its scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +55,8 @@ pub enum Step {
     Scroller(ScrollerStep),
     /// A step about the sidebars and the window's room for them: input or an expectation.
     Sidebar(SidebarStep),
+    /// A step about the menu bar: choosing an item, or what its menus hold.
+    MenuBar(MenuBarStep),
     /// A step that names a control by its role and label: input or an expectation.
     Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
@@ -64,19 +70,26 @@ pub enum Step {
         /// The step.
         step: Box<Self>,
     },
+    /// Steps taken again and again, a number of rounds.
+    RepeatRounds(u32, Vec<Self>),
 }
 
 impl Step {
     /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, how far its window can grow, and a remote change from a scripted sync engine.
+    /// the platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the
+    /// selection, and a remote change from a scripted sync engine.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
+            | Self::MenuBar(MenuBarStep::Choose(_))
+            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
             | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
                 true
             }
-            Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
+            Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
+                steps.iter().any(Self::only_the_test_host_takes)
+            }
             Self::On { step, .. } => step.only_the_test_host_takes(),
             _ => false,
         }
@@ -172,6 +185,7 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("wait", read_wait),
     ("repeat until no frame", read_repeat),
+    ("repeat", read_repeat_rounds),
     ("move pointer to", |values| {
         if values
             .peek()
@@ -260,9 +274,23 @@ const STEPS: &[(&str, ReadStep)] = &[
         "expect selection rects answered",
         read_expect_selection_rects_answered,
     ),
-    ("expect selection drawn", read_expect_selection_drawn),
+    ("expect selection drawn", |values| {
+        read_expect_fills_drawn(DrawnFill::Selection, values)
+    }),
     ("expect no selection drawn", |_| {
-        Ok(Step::Expect(Expectation::SelectionDrawn(Vec::new())))
+        Ok(Step::Expect(Expectation::FillsDrawn(
+            DrawnFill::Selection,
+            Vec::new(),
+        )))
+    }),
+    ("expect found word drawn", |values| {
+        read_expect_fills_drawn(DrawnFill::FoundWord, values)
+    }),
+    ("expect no found word drawn", |_| {
+        Ok(Step::Expect(Expectation::FillsDrawn(
+            DrawnFill::FoundWord,
+            Vec::new(),
+        )))
     }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
@@ -363,6 +391,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         TOUCH_STEPS,
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
+        MENU_BAR_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;
@@ -463,33 +492,4 @@ fn read_wait(values: &mut Values) -> Result<Step, String> {
     let millis = values.number("a whole number of milliseconds")?;
     values.exactly("ms")?;
     Ok(Step::Input(InputStep::Wait(Duration::from_millis(millis))))
-}
-
-fn read_repeat(values: &mut Values) -> Result<Step, String> {
-    let rest = values.rest();
-    let mut parts = rest.split(|word| !word.quoted && word.text == ",");
-    if parts.next().is_none_or(|before| !before.is_empty()) {
-        return Err("expected a comma, then the steps to repeat".to_owned());
-    }
-    let mut steps = Vec::new();
-    for step_words in parts {
-        let step = read_step(step_words).unwrap_or_else(|| {
-            Err(format!(
-                "expected a step to repeat, but found \"{}\"",
-                step_words
-                    .iter()
-                    .map(|word| word.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            ))
-        })?;
-        if matches!(step, Step::RepeatUntilNoFrame(_)) {
-            return Err("a repeat cannot hold another repeat".to_owned());
-        }
-        steps.push(step);
-    }
-    if !steps.contains(&Step::Input(InputStep::Refresh)) {
-        return Err("the steps to repeat need a refresh, or the repeat never ends".to_owned());
-    }
-    Ok(Step::RepeatUntilNoFrame(steps))
 }

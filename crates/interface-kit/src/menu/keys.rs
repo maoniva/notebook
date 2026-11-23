@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use host_contract::{HostTime, Key, KeyEvent, KeyState, ModifierKey, NamedKey};
 
-use super::{Menu, MenuItem, MenuResponse, Panel, TypedToFind};
+use super::{Menu, MenuItem, MenuItemKey, MenuResponse, Panel, TypedToFind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MenuKey {
@@ -18,7 +18,7 @@ enum MenuKey {
     Find,
 }
 
-fn stops(panel: &Panel) -> impl DoubleEndedIterator<Item = usize> + '_ {
+fn stops<K: MenuItemKey>(panel: &Panel<K>) -> impl DoubleEndedIterator<Item = usize> + '_ {
     panel
         .items
         .iter()
@@ -27,7 +27,7 @@ fn stops(panel: &Panel) -> impl DoubleEndedIterator<Item = usize> + '_ {
         .map(|(index, _)| index)
 }
 
-pub fn first_stop(panel: &Panel) -> Option<usize> {
+pub fn first_stop<K: MenuItemKey>(panel: &Panel<K>) -> Option<usize> {
     stops(panel).next()
 }
 
@@ -54,8 +54,8 @@ fn menu_key(key: &KeyEvent) -> Option<MenuKey> {
     }
 }
 
-impl Menu {
-    pub(super) fn take_key(&mut self, key: &KeyEvent, time: HostTime) -> MenuResponse {
+impl<K: MenuItemKey> Menu<K> {
+    pub(super) fn take_key(&mut self, key: &KeyEvent, time: HostTime) -> MenuResponse<K> {
         let Some(menu_key) = menu_key(key) else {
             return MenuResponse::default();
         };
@@ -134,7 +134,7 @@ impl Menu {
         self.panels[panel_index].highlighted = Some(item);
     }
 
-    fn choose_highlighted(&mut self) -> MenuResponse {
+    fn choose_highlighted(&mut self) -> MenuResponse<K> {
         let top = self.top_panel();
         let taken = MenuResponse {
             taken: true,

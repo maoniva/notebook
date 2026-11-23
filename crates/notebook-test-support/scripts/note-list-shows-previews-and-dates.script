@@ -10,7 +10,7 @@ note
   body " "
 note
   large heading "A heading that is far too long to fit on one line of the note list row, cut short"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app

@@ -1,8 +1,8 @@
 use geometry::{Point, Rect, Vector};
 use host_contract::{
     App, EventOutcome, HitKind, HostEventKind, Modifiers, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
-    ScrollerName, Scrolling,
+    PointerKind, PointerPhase, ScrollAxis, ScrollDelta, ScrollEvent, ScrollPhase, Scroller,
+    ScrollerMotion, ScrollerName, Scrolling,
 };
 
 use super::TestHost;
@@ -70,11 +70,15 @@ impl<A: App> TestHost<A> {
         })
     }
 
-    /// Turns a wheel as the platform's scrollers take it, on a host that owns its scrollers: the last set of the
-    /// scrollers under the wheel's place takes it when it is mostly along its axis, and hands it to its parent
-    /// otherwise. A line is [`PLATFORM_WHEEL_LINE`] pixels. The scroller moves, kept between its ends, and the move is
-    /// sent settled, as a wheel with no gesture leaves it; a wheel that moves no scroller sends nothing and gives
-    /// `Ignored`.
+    /// Turns a wheel or moves fingers on a trackpad as the platform's scrollers take them, on a host that owns its
+    /// scrollers: the last set of the scrollers under the place takes the input when it is mostly along its axis, and
+    /// hands it to its parent otherwise. A line is [`PLATFORM_WHEEL_LINE`] pixels. The scroller moves, kept between
+    /// its ends, and the move is sent settled for a wheel with no gesture and dragging for the fingers, settled as they
+    /// lift.
+    ///
+    /// Input across the axis of every scroller it could go to, or where no scroller lies, reaches the app as it came
+    /// (`docs/design/host-contract.md`, "What no scroller takes reaches the app"): a wheel's click decided alone, and
+    /// the fingers decided once, at their first move, with `FingerStart` sent then, and kept to their lift.
     ///
     /// # Panics
     ///
@@ -91,10 +95,48 @@ impl<A: App> TestHost<A> {
             }
             ScrollDelta::Pixels(pixels) => pixels,
         };
-        let Some((name, offset)) = self.scroller_taking(scroll.position, delta, true) else {
+        let moved = delta.x != 0.0 || delta.y != 0.0;
+        if scroll.phase == ScrollPhase::Wheel && !self.scroller_pan_begins(scroll.position, delta) {
+            return self.deliver(HostEventKind::Scroll(scroll));
+        }
+        if scroll.phase == ScrollPhase::FingerStart {
+            self.fingers_passed_on = None;
+            self.fingers_at = scroll.position;
+        }
+        if scroll.phase != ScrollPhase::Wheel {
+            if self.fingers_passed_on.is_none() && moved {
+                let passed_on = !self.scroller_pan_begins(self.fingers_at, delta);
+                self.fingers_passed_on = Some(passed_on);
+                if passed_on {
+                    self.deliver(HostEventKind::Scroll(ScrollEvent {
+                        delta: ScrollDelta::Pixels(geometry::Vector::new(0.0, 0.0)),
+                        phase: ScrollPhase::FingerStart,
+                        ..scroll
+                    }));
+                }
+            }
+            if self.fingers_passed_on == Some(true) {
+                let phase = if scroll.phase == ScrollPhase::FingerEnd {
+                    ScrollPhase::FingerEnd
+                } else {
+                    ScrollPhase::FingerMove
+                };
+                return self.deliver(HostEventKind::Scroll(ScrollEvent { phase, ..scroll }));
+            }
+        }
+        let motion = match scroll.phase {
+            ScrollPhase::FingerStart | ScrollPhase::FingerMove => ScrollerMotion::Dragging,
+            ScrollPhase::Wheel | ScrollPhase::FingerEnd => ScrollerMotion::Settled,
+        };
+        let at = if scroll.phase == ScrollPhase::Wheel {
+            scroll.position
+        } else {
+            self.fingers_at
+        };
+        let Some((name, offset)) = self.scroller_taking(at, delta, true) else {
             return EventOutcome::Ignored;
         };
-        self.move_scroller(name, offset, ScrollerMotion::Settled)
+        self.move_scroller(name, offset, motion)
     }
 
     /// Pans a finger from `start` by `movement` as the platform's scrollers take the pan, on a host that owns its

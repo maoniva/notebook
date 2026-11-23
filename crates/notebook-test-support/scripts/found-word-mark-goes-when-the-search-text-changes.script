@@ -1,0 +1,73 @@
+# The match of the search hit opened last stays marked behind its text while the person moves the selection away,
+# and the mark goes when the search text changes.
+note
+  body "Groceries"
+  body "Eggs and milk"
+  body "Flour and sugar"
+note
+  body "Dentist"
+  body "Call about the cleaning"
+note
+  body "Trip"
+  body "Pack the tent"
+  body "Book the ferry"
+  body "Buy a map of the coast"
+  body "Water the plants before leaving"
+note
+  body "Garden"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Books"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Recipes"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Running"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Letters"
+  body "First line"
+  body "Second line"
+  body "Third line"
+note
+  body "Ideas"
+  body "First line"
+  body "Second line"
+  body "Third line"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click text field "Search"
+type "ferry"
+refresh
+click list row "Trip"
+refresh
+expect found word drawn 354.92725 266 40.590332 by 26
+
+click at 600 345
+refresh
+expect caret at note 3 block 5 offset 31
+expect found word drawn 354.92725 266 40.590332 by 26
+expect no selection drawn
+
+click text field "Search"
+type "tent"
+refresh
+expect text field "Search" reads "tent"
+expect no found word drawn
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -14,6 +14,7 @@ pub const MEASUREMENT: Measurement = Measurement {
               sidebar open",
     take,
     report,
+    in_each_note_order: true,
 };
 
 const LOG_FILE: &str = "scrolling.log";
@@ -33,9 +34,9 @@ const BUSY_APP_MILLISECONDS: f64 = 1.0;
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
 const OPEN_INFO_SIDEBAR: &str = "ctrl+2";
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     let mut screen = VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;

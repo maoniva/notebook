@@ -96,7 +96,10 @@ points. They were saved in a run before tickets #72 and #73 were merged, at the 
   above have none. The owner's own scroll with momentum is traced with `tools/compare-scrolling-mac.sh by-hand`,
   which needs nothing the owner has not granted: it was not yet run, and is asked of the owner in ticket #74's report.
 - The script driver's macOS window cannot put the scroll view past an end: `NSClipView` holds its bounds inside the
-  document outside a live scroll, so `move scroller` past an end lands at the end (`docs/not-yet.md`).
+  document outside a live scroll, so `move scroller` past an end lands at the end, and the driver reports that
+  script as not run (`docs/not-yet.md`). On 23 November 2026 `tools/compare-scrolling-mac.sh past-the-end
+  past-the-start` on the agent display showed the real host going 32 points past the end and 15 past the start,
+  with the notes drawn within 0.5 points of the bounce: the host reports the bounce to the app.
 
 ## Drawing on the graphics card (ticket #78)
 

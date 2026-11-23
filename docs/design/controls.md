@@ -262,13 +262,15 @@ pub struct ListRow {
     pub first_line: String,       // its label
     pub second_line: Option<String>,
     pub actions: Vec<RowAction>,  // buttons at its trailing end, each with a picture, a label and when it shows
-    pub swipe: Option<Picture>,   // what a finger's swipe to the right uncovers, when the row can be swiped
+    pub swipe: Option<RowSwipeAction>, // what a finger's swipe to the right uncovers, when the row can be swiped
 }
 // #127 built `key`, `first_line` and `second_line`, and `ListActivation::Row`. #133 built `actions`, as
 // `RowAction { control, label, picture, shows: RowActionShows::{Always, OnHover}, destructive }`, with
-// `ListActivation::Action` and `MenuWanted` from a secondary press; the swipe and a held finger's menu are not built
-// (`docs/not-yet.md`). A row's key is never 0, which is the list's own part. An action is described with the id
-// `ControlId::new(action.control, row key)`.
+// `ListActivation::Action` and `MenuWanted` from a secondary press. #141 built the swipe, as
+// `RowSwipeAction { label, picture }` with `ListActivation::Swiped` and `ListResponse::haptic`, and a held finger's
+// menu. A row's key is never 0, which is the list's own part. An action is described with the id
+// `ControlId::new(action.control, row key)`, and the swipe's picture, while it shows, as a `Text` with the swipe's
+// label and the id `ControlId::new("list swipe", row key)`, `Destructive` while letting go would act.
 
 /// What a list's response says the event did, beside whether it was taken and whether the list looks different.
 pub enum ListActivation {
@@ -306,15 +308,20 @@ pub enum ListActivation {
   fade (`docs/not-yet.md`).
 - **A finger's swipe.** On a row that can be swiped, a finger that moves more than 12 to the right, and further
   sideways than up or down, starts a swipe: the scroll view lets the touch go and the row follows the finger, moved
-  by the distance past those 12. Its picture, 16 across, shows in the uncovered room once the row has moved 36, in
-  the secondary ink. Past 92 the row moves only 0.35 of the finger's further distance, the picture turns to the
-  destructive colour, and the response asks for the haptic `Armed`; coming back under 92 asks for `Disarmed`.
-  Lifting past 92 answers `Swiped`; lifting before, or a cancelled touch, answers nothing. Either way the row
-  springs back to its place (`Theme::row_return_spring`). One row swipes at a time, and the list does not scroll
-  while one does.
+  by the distance past those 12. Its picture, 16 across, shows in the middle of the uncovered room once the row has
+  moved more than 36, in the secondary ink. Once the finger is more than 92 past those 12 the row moves only 0.35 of
+  the finger's further distance, the picture turns to the destructive colour, and the response asks for the haptic
+  `Armed`; coming back to 92 or under asks for `Disarmed`. Lifting past 92 answers `Swiped`; lifting before, or a
+  cancelled touch, answers nothing. Either way the row springs back to its place on `Theme::row_return_spring`, a
+  spring of 300 ms damped to 0.8, as the Swift app's did. One row swipes at a time, and the list does not scroll
+  while one does. The row's lines, fill and actions move with it; the marked row's border stays, joined to the
+  hairline, as the Swift row's selection did. `List::finger_leans_into_swipe` says, from the finger's first move,
+  that a finger holding a row that can be swiped has moved to the right more than up or down, so that its user keeps
+  a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
 - **A menu on a row.** A secondary press on a row, or a finger held still on it for 500 ms, answers `MenuWanted`
-  with the row and the point, and the held row lets go without activating. The list opens no menu itself. As built
-  (#133), the secondary press answers it as the button goes down; the held finger does not (`docs/not-yet.md`).
+  with the row and the point, and the held row lets go without activating. The list opens no menu itself. The
+  secondary press answers it as the button goes down (#133); the held finger answers it at the wake 500 ms after it
+  went down, unless it moved more than 10 from there first (#141), where it went down.
 - **Revealing a row** moves the scroll view over 180 ms, easing out as a cubic, until the row lies whole between the
   room kept clear at the top and the bottom, by the shorter way; a row that already does moves nothing. A drag or a
   scroll by the person ends a reveal where it is.
@@ -351,15 +358,15 @@ described as a `Button` with its label while any of it shows. It has no keyboard
 `Menu` is a column of items in a panel that floats over everything but a dialog.
 
 ```rust
-pub enum MenuItem {
-    Item { key: u32, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
-    Submenu { label: String, items: Vec<MenuItem> },    // one level: a submenu's items hold no submenu
+pub enum MenuItem<K> {
+    Item { key: K, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
+    Submenu { label: String, items: Vec<MenuItem<K>> },    // one level: a submenu's items hold no submenu
     Section,                                            // a line between two sections
 }
 
-impl Menu {
-    pub fn open(id: ControlId, label: &str, items: Vec<MenuItem>, from: MenuFrom, within: Rect, theme: Theme) -> Self;
-    pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse;   // chosen: Option<u32>, closed: bool
+impl<K: MenuItemKey> Menu<K> {
+    pub fn open(id: ControlId, label: &str, items: Vec<MenuItem<K>>, from: MenuFrom, within: Rect, theme: Theme) -> Self;
+    pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse<K>;   // chosen: Option<K>, closed: bool
     pub fn close(&mut self, time: HostTime);
     // contains, advance, is_still, drain_requests, draw, describe
 }
@@ -369,7 +376,9 @@ pub enum MenuFrom { Control(Rect), Point(Point) }
 
 As #129 built it, `open` takes four values, as `clippy.toml` allows: `Menu::open(MenuContent { id, label, items },
 MenuOpening { from, within, by_key, time }, theme, fonts)`. Items are made with `MenuItem::item(key, label)` and
-`checked`, `enabled`, `destructive` and `with_second_line`. `MenuResponse` says `taken`, `redraw`, `chosen` and
+`checked`, `enabled`, `destructive` and `with_second_line`. A menu's user tells its items apart by a key of its own
+type, any `Copy + Eq + Debug` type (`MenuItemKey`), such as an enum of its choices, so that no two items can share
+a key by arithmetic. `MenuResponse` says `taken`, `redraw`, `chosen` and
 `closed`; `is_open`, `is_gone`, `wake_at` and `contains` are its other calls. A menu taller than its room is cut to
 the room and does not scroll yet (`docs/not-yet.md`), so the host contract's change for a scrolling menu below is
 not made either. The first user is the notebook switcher, which holds its menu and draws it after everything else

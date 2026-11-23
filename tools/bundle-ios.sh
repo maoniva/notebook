@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the iOS app bundle "Notebook Rust" (com.maoniva.notebook) from a notebook-ios binary, with the icon
+# Makes the iOS app bundle "Notebook" (com.maoniva.notebook) from a notebook-ios binary, with the icon
 # from assets/icon. Without --device the bundle is for the simulator and signed ad hoc. With --device it is for an
 # iPhone and signed for development with an Xcode-managed provisioning profile whose application identifier covers
 # com.maoniva.notebook, and the certificate in the keychain that the profile names. The build number,

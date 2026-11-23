@@ -1,4 +1,5 @@
 use host_contract::HostTime;
+use notebook_library::NoteCopy;
 use notebook_model::{NoteId, NotebookId};
 
 use super::NotebookApp;
@@ -35,8 +36,14 @@ impl NotebookApp {
         let copy = self.new_ids.note_id(wall_time);
         let new_ids = &mut self.new_ids;
         let mut next_block_id = || new_ids.block_id(wall_time);
+        let note_copy = NoteCopy {
+            of: note,
+            to,
+            copy,
+            kept,
+        };
         self.library
-            .copy_note((note, to), (copy, &mut next_block_id), (kept, wall_time))
+            .copy_note(note_copy, &mut next_block_id, wall_time)
             .then_some(copy)
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "notebook-ios"
-description = "The Notebook Rust program for iOS."
+description = "The Notebook program for iOS."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

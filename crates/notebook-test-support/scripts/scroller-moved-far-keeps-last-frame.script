@@ -29,9 +29,9 @@ expect block reads none
 expect viewport offset 1300000
 expect block tops 2769277 2769519 2769683 2769717 2769817
 
-# The read comes in for a place the viewport has left, so the app reads around the place it is at now, and storage,
-# letting replies through, answers that too: the frame shows the blocks there.
-storage lets replies through
+# The read comes in for a place the viewport has left, so the app reads around the place it is at now, and storage
+# answers that too once it stops holding replies back: the frame shows the blocks there.
+storage answers at once
 refresh
 expect frame
 expect viewport offset 1300000

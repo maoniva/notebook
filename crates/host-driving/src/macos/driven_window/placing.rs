@@ -1,4 +1,5 @@
 use geometry::Size;
+use host_apple::WindowChange;
 use host_contract::{App, EventOutcome, WindowPlace};
 
 use super::DrivenWindow;
@@ -28,5 +29,22 @@ impl<A: App> DrivenWindow<A> {
             maximised: false,
         });
         let _ = self.host.report_window_place(place, self.time);
+    }
+
+    pub(super) fn grow_as_the_app_asked(&mut self) {
+        let widened_by: f32 = self
+            .host
+            .take_window_changes()
+            .into_iter()
+            .map(|change| match change {
+                WindowChange::Grow { left, right, .. } => left + right,
+                WindowChange::LeastSize(_) => 0.0,
+            })
+            .sum();
+        if widened_by <= 0.0 {
+            return;
+        }
+        let area = self.host.state().area.size;
+        let _ = self.resize(Size::new(area.width + widened_by, area.height));
     }
 }

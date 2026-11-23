@@ -2,7 +2,7 @@ use geometry::{Point, Rect};
 use host_contract::{ComposingClause, InputOffset, InputRange};
 
 use crate::script::block_lines::quoted;
-use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::steps::{DrawnFill, Expectation, InputStep, Step};
 use crate::script::window_steps::app_area_size;
 use crate::script::words::Values;
 
@@ -128,12 +128,12 @@ pub fn read_expect_selection_rects_answered(values: &mut Values) -> Result<Step,
     }
 }
 
-pub fn read_expect_selection_drawn(values: &mut Values) -> Result<Step, String> {
+pub fn read_expect_fills_drawn(fill: DrawnFill, values: &mut Values) -> Result<Step, String> {
     let mut rects = Vec::new();
     loop {
         rects.push(answered_rect(values)?);
         if values.rest_is_empty() {
-            return Ok(Step::Expect(Expectation::SelectionDrawn(rects)));
+            return Ok(Step::Expect(Expectation::FillsDrawn(fill, rects)));
         }
         values.exactly(",")?;
     }

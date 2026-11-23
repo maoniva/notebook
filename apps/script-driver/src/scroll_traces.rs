@@ -103,7 +103,7 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
         .ok_or_else(|| Untraced::Setup(format!("no generated library is called {recipe_name}")))?;
     trace_native_scrolling(
         &recipe.plain_text(),
-        &window_options("Notebook Rust, native reference"),
+        &window_options("Notebook, native reference"),
         BODY_TEXT_SIZE,
         options,
     )
@@ -116,7 +116,7 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
         .map_err(|error| Untraced::Setup(error.to_string()))?;
     let storage = start_storage_thread().map_err(|error| Untraced::Setup(error.to_string()))?;
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
-    let mut window = window_options("Notebook Rust, scroll trace");
+    let mut window = window_options("Notebook, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
     let traced = if window.frame_log.is_some() {
         TracedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))

@@ -138,8 +138,7 @@ impl NotebookApp {
         let place = ScrollPlace {
             region,
             content_length: whole_pixels_as_f64(view.notebook_height()),
-            line_length: f32::from(body_line_height(self.model.text_size()))
-                * f32::from(SCROLL_LINE_IN_TEXT_LINES),
+            line_length: self.notebook_scroll_line_length(),
         };
         let viewport_offset = view.viewport_offset();
         let scrolling = &mut self.notebook_view_scrolling;
@@ -201,21 +200,28 @@ impl NotebookApp {
         if self.toolbar_takes_scroll(&event) || self.note_list_takes_event(&event).is_some() {
             return;
         }
-        if scroll.phase != ScrollPhase::FingerStart {
+        if scroll.phase != ScrollPhase::FingerStart && !self.scroll_may_be_a_swipe(&scroll) {
             self.hide_toolbar();
             self.rest_chrome_for_scroll(time);
         }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         self.place_notebook_view_scrolling();
         let offset_before = self.notebook_view_scrolling.scroll_view.offset();
-        if self
+        let response = self
             .notebook_view_scrolling
             .scroll_view
-            .handle_event(&event)
-            .moved
-        {
+            .handle_event(&event);
+        if response.moved {
             self.follow_notebook_view_scrolling(offset_before);
         }
+        if !response.taken {
+            let line_length = self.notebook_scroll_line_length();
+            self.sidebars_take_scroll(&scroll, line_length, time);
+        }
+    }
+
+    pub(super) fn notebook_scroll_line_length(&self) -> f32 {
+        f32::from(body_line_height(self.model.text_size())) * f32::from(SCROLL_LINE_IN_TEXT_LINES)
     }
 
     pub(super) fn advance_notebook_view_scrolling(&mut self, time: HostTime) {

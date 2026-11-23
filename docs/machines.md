@@ -20,6 +20,11 @@ when written; check it still holds before relying on it, and fix this file when 
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
   in a folder named after the behaviour or crate the work is about, never after a ticket (`CODING_STANDARDS.md`,
   "Names"): `/var/tmp/notebook-rust/<behaviour>/`.
+- `/var/tmp/notebook-rust/scripts/` and `/var/tmp/notebook-rust/tests/` are shared by every worktree's tests, scripts
+  and `drive` runs at once, a folder `<process id>-<n>` for each, which removes itself when it passes. Remove only a
+  folder you name in full, never by a pattern such as `scripts/3*`: on 23 November 2026 one such clean-up ran during
+  another worktree's `drive` and removed the folders of the scripts it was running, which then failed with "the library
+  cannot be made" and "cannot be removed".
 
 ## The Linux machine
 
@@ -53,7 +58,9 @@ when written; check it still holds before relying on it, and fix this file when 
     org.gnome.desktop.interface enable-hot-corners false` on the session bus before starting the shell.
   - A window too large for the virtual monitor is maximised: give the monitor room for the window and the top bar.
 - Generated libraries are kept in a folder per library file version,
-  `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
+  `/var/tmp/notebook-rust/generated-libraries/version-<n>-<tables>/`, where `<tables>` is the fingerprint of the
+  tables a new file is made with (`library_file_tables_fingerprint`), so a branch that raises the version makes its
+  own, and so does a branch that took the same version number for other tables.
 - systemd-tmpfiles deletes a file under `/var/tmp` 30 days after it was last used, file by file. What must last, such
   as the iOS SDK copied from the Mac, lives in the home folder instead (`~/.local/share/notebook-rust-apple/`).
 

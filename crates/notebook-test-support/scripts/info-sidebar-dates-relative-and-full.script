@@ -2,7 +2,7 @@
 # each minute; the choice is saved on the device and kept across a relaunch, and a second press switches them back.
 note
   body "Lunch with Sam"
-host linux desktop
+host linux desktop, macos desktop
 app area 900 by 400
 launched at 2026-11-22 09:00:00
 

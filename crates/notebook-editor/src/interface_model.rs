@@ -36,7 +36,8 @@ pub use ask::{Ask, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
-pub use read_first::ReadFirst;
+pub use read_first::{BlockInNote, ReadFirst};
+pub use search::SearchHitPlace;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
 pub use window_focus::WindowFocus;
 
@@ -203,6 +204,8 @@ pub enum Action {
     KeepSidebarInFull(Sidebar),
     /// Sets what the note list is searched for, as the search field's text changes; empty when it is not searched.
     Search(String),
+    /// Opens a search hit, as a press on its row does: selects its match and asks for its block a third down.
+    OpenSearchHit(SearchHitPlace),
     /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
     /// Written Date do: an edit with no undo step that changes no block and keeps the note's modified time.
     SetWrittenDay {
@@ -444,21 +447,9 @@ impl InterfaceModel {
             Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
             Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
-            Action::Compose {
-                over,
-                text,
-                selection_in_text,
-                clauses,
-            } => changed.compose(
-                over,
-                composing::ComposingText {
-                    text,
-                    selection_in_text,
-                    clauses,
-                    finishes_deletion: false,
-                },
-                &mut applying,
-            )?,
+            compose @ Action::Compose { .. } => {
+                changed.compose_from_platform(compose, &mut applying)?
+            }
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
@@ -474,6 +465,7 @@ impl InterfaceModel {
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
             Action::Search(text) => changed.search(text),
+            Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
             Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
             Action::ShowChrome
             | Action::RestChrome

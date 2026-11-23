@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::hash::BuildHasher;
+use std::ops::Range;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32};
@@ -39,6 +40,21 @@ pub struct ViewportSelection {
     pub filled: bool,
 }
 
+/// The found word of the search hit opened last as a viewport marks it: a block and a range of its text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FoundWordDrawn<'a> {
+    /// The block the found word is in.
+    pub block: BlockId,
+    /// The found word, as UTF-8 byte offsets into the block's text.
+    pub found_word: &'a Range<usize>,
+}
+
+impl FoundWordDrawn<'_> {
+    fn in_block(self, block: BlockId) -> Option<Range<usize>> {
+        (self.block == block).then(|| self.found_word.clone())
+    }
+}
+
 /// Draws the paper alone over the area of `picture`, as a viewport shows when there is no notebook view.
 #[must_use]
 pub fn draw_paper(picture: ViewportPicture) -> DisplayList {
@@ -66,6 +82,7 @@ pub fn draw_viewport<S: BuildHasher>(
 ) -> DisplayList {
     let contents = ViewportContents {
         selection,
+        found_word: None,
         moved: &[],
     };
     draw_viewport_with_moved_blocks(view, layouts, picture, contents).0
@@ -76,6 +93,8 @@ pub fn draw_viewport<S: BuildHasher>(
 pub struct ViewportContents<'a> {
     /// The selection, if any.
     pub selection: Option<ViewportSelection>,
+    /// The match of the search hit opened last, filled behind its text under the selection, if any.
+    pub found_word: Option<FoundWordDrawn<'a>>,
     /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
     /// whole pixels, in the order they are drawn, over every other block.
     pub moved: &'a [(BlockId, Vector)],
@@ -105,8 +124,15 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             let selected = selected_blocks
                 .as_ref()
                 .and_then(|selected| selected.in_block(view, block));
+            let found_word = contents
+                .found_word
+                .and_then(|marked| marked.in_block(block));
             layout.draw(
-                DrawnBlock { left_top, selected },
+                DrawnBlock {
+                    left_top,
+                    selected,
+                    found_word,
+                },
                 picture.theme,
                 display_list,
             );
@@ -141,6 +167,11 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             draw(*block, left_top, &mut display_list);
         }
     }
+    put_in_notebook_order(view, &mut places);
+    (display_list, places)
+}
+
+fn put_in_notebook_order(view: &NotebookView, places: &mut [(BlockId, Point)]) {
     let order: HashMap<BlockId, usize> = view
         .laid_out_blocks()
         .iter()
@@ -148,7 +179,6 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
         .map(|(index, placed)| (placed.block, index))
         .collect();
     places.sort_by_key(|(block, _)| order.get(block).copied());
-    (display_list, places)
 }
 
 fn draw_separators(view: &NotebookView, picture: ViewportPicture, display_list: &mut DisplayList) {

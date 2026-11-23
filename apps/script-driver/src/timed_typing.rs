@@ -48,7 +48,7 @@ fn typing(library_file: &Path, log_file: &Path) -> Result<(), String> {
     let window = DrivenWindow::open(
         app,
         DrivenWindowOptions {
-            title: "Notebook Rust, typed into".to_owned(),
+            title: "Notebook, typed into".to_owned(),
             surface_size: WINDOW_SIZE,
             appearance: Appearance::Light,
             scale: None,

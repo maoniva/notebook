@@ -15,6 +15,8 @@ pub enum ReadFirst {
     WholeNote(NoteId),
     /// The first screen of a note, in place of the loaded blocks.
     NoteStart(NoteId),
+    /// The blocks around a block of a note, in place of the loaded blocks.
+    AroundBlock(BlockInNote),
     /// The notebook to open in place of the loaded one, with its notes and a screen of blocks around its viewport
     /// anchor.
     Notebook(NotebookId),
@@ -24,4 +26,13 @@ pub enum ReadFirst {
     UndoStep,
     /// The notes of the step to redo.
     RedoStep,
+}
+
+/// A block named by its note and its place in the note, as a read around it asks for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockInNote {
+    /// The note.
+    pub note: NoteId,
+    /// How many of the note's blocks come before it.
+    pub order: u64,
 }

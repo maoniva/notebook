@@ -8,7 +8,7 @@ impl OpenLibrary {
     /// name. It is unsaved until a save is answered; the read that opens it saves first. The name is the caller's to
     /// check: one another notebook has in any case is refused by storage, with the whole save.
     pub fn make_notebook(&mut self, id: NotebookId, name: &str, time: Time) {
-        self.saving.note_notebook_put(
+        self.saving.keep_notebook_put(
             NotebookToPut {
                 id,
                 name: name.to_owned(),
@@ -32,7 +32,7 @@ impl OpenLibrary {
         };
         name.clone_into(&mut open.name);
         let id = open.id;
-        self.saving.note_notebook_put(
+        self.saving.keep_notebook_put(
             NotebookToPut {
                 id,
                 name: name.to_owned(),
@@ -50,7 +50,7 @@ impl OpenLibrary {
     /// [`OpenLibrary::notebooks`]. It is unsaved until a save is answered; its caller opens another notebook, whose
     /// read saves first. A notebook's unsaved notes are saved before it is removed, in the same save.
     pub fn remove_notebook(&mut self, notebook: NotebookId, time: Time) {
-        self.saving.note_notebook_removed(notebook, time);
+        self.saving.keep_notebook_removed(notebook, time);
         self.notebooks.retain(|listed| listed.id != notebook);
     }
 

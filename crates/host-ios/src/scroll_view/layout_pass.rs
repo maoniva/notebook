@@ -1,0 +1,141 @@
+use host_apple::{ScrollViewPlace, ScrollerHost};
+use host_contract::{App, HostTime, TextInputRequest};
+use host_shared::FrameLog;
+use objc2::DefinedClass;
+
+use super::HostScrollView;
+use super::child_scroll_views::UiKitChildScrollViews;
+use crate::frame_drawing::FrameDrawing;
+use crate::layout_pass_work::LayoutPassWork;
+
+struct AfterLayout {
+    text_input: Vec<TextInputRequest>,
+    edit_menu_wanted: bool,
+    pasted_formats: Option<Vec<String>>,
+    content_moved: bool,
+    wake_at: Option<HostTime>,
+    now: HostTime,
+}
+
+fn waits_for_next_refresh(
+    drawing: &mut FrameDrawing,
+    host: &ScrollerHost<Box<dyn App>>,
+    frame_log: Option<&FrameLog>,
+) -> bool {
+    let waits = drawing.begin_layout_pass(host.wants_frame()) == LayoutPassWork::WaitForNextRefresh;
+    if waits && let Some(frame_log) = frame_log {
+        frame_log.happening("frame held for the next refresh", "");
+    }
+    waits
+}
+
+impl AfterLayout {
+    const fn waiting(wake_at: Option<HostTime>, now: HostTime) -> Self {
+        Self {
+            text_input: Vec::new(),
+            edit_menu_wanted: false,
+            pasted_formats: None,
+            content_moved: false,
+            wake_at,
+            now,
+        }
+    }
+}
+
+impl HostScrollView {
+    pub fn lay_out(&self) {
+        let Some(after) = self.lay_out_pass() else {
+            return;
+        };
+        self.set_wake_timer(after.wake_at, after.now);
+        if let Some(view) = self.text_input_view() {
+            if after.content_moved {
+                view.redraw_selection();
+            }
+            view.follow(after.text_input);
+            if let Some(formats) = after.pasted_formats {
+                view.accept_pasted_formats(&formats);
+            }
+            if after.edit_menu_wanted {
+                view.show_edit_menu();
+            }
+        }
+    }
+
+    fn lay_out_pass(&self) -> Option<AfterLayout> {
+        let mut running = self.ivars().running.try_borrow_mut().ok()?;
+        let bounds = self.bounds();
+        if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
+            return None;
+        }
+        let now = HostTime(running.timing.started.elapsed());
+        let view = self.view_size();
+        let running = &mut *running;
+        self.start_or_update_host(running, view, now)?;
+        let host = running.host.as_mut()?;
+        self.report_scrollers(host, running.timing.frame_log.as_ref(), now);
+        if waits_for_next_refresh(
+            &mut running.drawing,
+            host,
+            running.timing.frame_log.as_ref(),
+        ) {
+            host.end_layout_pass(now);
+            return Some(AfterLayout::waiting(host.wake_at(), now));
+        }
+        running
+            .drawing
+            .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
+        let changes = host.take_scroller_changes();
+        let mut content_moved = false;
+        for change in changes {
+            content_moved |= self.apply(change, running.timing.frame_log.as_ref());
+        }
+        self.ivars().children.borrow().place(self.contentOffset());
+        host.end_layout_pass(now);
+        let text_input = host.take_text_input_requests();
+        let frame_waits =
+            running.drawing.holds_frames_back() || running.drawing.holds_frame_for_next_refresh();
+        if host.wants_layout() && !(frame_waits && host.wants_frame()) {
+            self.need_layout();
+        }
+        self.cover_content_with_text_input_view();
+        if let Some(paste_control) = self.ivars().paste_control.get()
+            && !running.drawing.frame_owed()
+        {
+            paste_control.place(host.paste_control());
+        }
+        Some(AfterLayout {
+            text_input,
+            edit_menu_wanted: host.take_edit_menu_wanted(),
+            pasted_formats: host.take_pasted_formats(),
+            content_moved,
+            wake_at: host.wake_at(),
+            now,
+        })
+    }
+
+    fn report_scrollers(
+        &self,
+        host: &mut ScrollerHost<Box<dyn App>>,
+        frame_log: Option<&FrameLog>,
+        now: HostTime,
+    ) {
+        let offset = self.contentOffset().y;
+        let motion = self.motion();
+        if let Some(frame_log) = frame_log {
+            frame_log.happening(
+                "scroller moved",
+                &format!("offset={offset:.3} motion={motion:?}"),
+            );
+        }
+        if let Some(name) = self.ivars().scroller.get() {
+            let place = ScrollViewPlace {
+                scroller: name,
+                scroller_offset: offset,
+                motion,
+            };
+            host.move_scroller(place, now);
+        }
+        self.ivars().children.borrow().report(host, now);
+    }
+}

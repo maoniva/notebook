@@ -1,0 +1,53 @@
+# On the iPhone a finger held still on a row of the note list for 500 ms opens the row's menu where it went down, at a
+# finger's size, and lifting it then neither goes to the note nor closes the menu. A finger that moves first, or
+# lifts sooner, opens none.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+finger down at 200 118
+wait 499 ms
+refresh
+expect no menu "Monday"
+wait 1 ms
+refresh
+expect menu "Monday" at 172 118, 220 by 188
+expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
+finger up at 200 118
+refresh
+expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
+expect strip offset 400
+tap menu item "Duplicate"
+refresh
+expect no menu "Monday"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# A finger that moves more than 10 before the 500 ms are up is not held still, and opens no menu.
+finger down at 200 118
+wait 100 ms
+finger moves to 200 129
+wait 600 ms
+refresh
+expect no menu "Monday"
+finger cancelled at 200 129
+refresh

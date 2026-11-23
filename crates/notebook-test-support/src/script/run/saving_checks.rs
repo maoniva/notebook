@@ -20,8 +20,10 @@ impl ScriptRun {
             StorageStep::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
             StorageStep::TakesTime(time) => self.storage.take_time_over_saves(time),
             StorageStep::Replies(replies) => {
-                self.storage
-                    .hold_replies_back(replies == StorageReplies::HeldBack);
+                if replies != StorageReplies::LetThrough {
+                    self.storage
+                        .hold_replies_back(replies == StorageReplies::HeldBack);
+                }
                 if replies != StorageReplies::HeldBack {
                     self.storage.let_replies_through();
                     self.host.pass_thread_wakes();

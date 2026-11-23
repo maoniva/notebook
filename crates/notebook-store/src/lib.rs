@@ -34,7 +34,7 @@ pub use change_queue::{ChangeNumber, Content, ContentId, QueuedChange, StoredCon
 pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
 pub use file_parts::FilePart;
-pub use library_file::LIBRARY_FILE_VERSION;
+pub use library_file::{LIBRARY_FILE_VERSION, library_file_tables_fingerprint};
 pub use part_work::{PartTransaction, PartWork, PartWorkSender};
 pub use remote_change::{
     RemoteChange, RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, StoredNote,

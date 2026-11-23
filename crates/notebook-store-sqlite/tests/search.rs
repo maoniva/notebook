@@ -4,11 +4,10 @@ use notebook_model::{NoteId, NoteOrder, NotebookId, TextOffset, Time};
 use notebook_store::{
     NoteToPut, NotebookToPut, Save, SearchHit, SearchRequest, StorageAnswer, StorageRequest,
 };
-use rusqlite::Connection;
 
 use crate::support::{
-    Asker, CREATED, block_id, fixed_id, new_library, note_blocks, note_id, note_to_put,
-    notebook_id, notebook_to_put,
+    Asker, CREATED, block_id, fixed_id, note_blocks, note_id, note_to_put, notebook_id,
+    notebook_to_put,
 };
 
 fn save(asker: &mut Asker, save: Save) {
@@ -56,7 +55,8 @@ fn range(text: &str, start: usize, end: usize) -> Range<TextOffset> {
 }
 
 #[test]
-fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_the_block() {
+fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_the_note_and_block()
+{
     let mut asker = Asker::open_new();
     save(
         &mut asker,
@@ -75,13 +75,15 @@ fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_t
                 note: note_id(0),
                 block: block_id(1),
                 text: first.to_owned(),
-                matches: vec![range(first, 9, 16)],
+                order: 1,
+                found_words: vec![range(first, 9, 16)],
             },
             SearchHit {
                 note: note_id(2),
                 block: block_id(20),
                 text: third.to_owned(),
-                matches: vec![range(third, 0, 8), range(third, 13, 18)],
+                order: 0,
+                found_words: vec![range(third, 0, 8), range(third, 13, 18)],
             },
         ]
     );
@@ -105,9 +107,10 @@ fn every_word_typed_must_be_in_the_note_and_the_hit_is_the_first_block_holding_a
     let hits = search(&mut asker, "dent, morning!");
     assert_eq!(found_notes(&hits), [note_id(0), note_id(2)]);
     assert_eq!(hits[0].block, block_id(1));
-    assert_eq!(hits[0].matches, [range("the morning walk", 4, 11)]);
+    assert_eq!(hits[0].order, 1);
+    assert_eq!(hits[0].found_words, [range("the morning walk", 4, 11)]);
     assert_eq!(
-        hits[1].matches,
+        hits[1].found_words,
         [
             range("Morning dentist", 0, 7),
             range("Morning dentist", 8, 15)
@@ -122,7 +125,7 @@ fn case_and_accents_are_ignored_both_in_what_is_typed_and_in_the_notes() {
     save(&mut asker, notes(&[(0, &[text]), (1, &["resumption"])]));
     let hits = search(&mut asker, "résumé");
     assert_eq!(found_notes(&hits), [note_id(0)]);
-    assert_eq!(hits[0].matches, [range(text, 3, 11)]);
+    assert_eq!(hits[0].found_words, [range(text, 3, 11)]);
     assert_eq!(
         found_notes(&search(&mut asker, "RESU")),
         [note_id(0), note_id(1)]
@@ -156,9 +159,19 @@ fn the_hits_come_in_the_note_order_asked_for() {
 }
 
 #[test]
+fn a_search_finds_at_most_the_first_hundred_notes_in_the_note_order() {
+    let mut asker = Asker::open_new();
+    let texts: Vec<(u32, &[&str])> = (0..101).map(|note| (note, &["pear"][..])).collect();
+    save(&mut asker, notes(&texts));
+    let found = found_notes(&search(&mut asker, "pear"));
+    assert_eq!(found.len(), 100);
+    assert_eq!(found.first(), Some(&note_id(0)));
+    assert_eq!(found.last(), Some(&note_id(99)));
+}
+
+#[test]
 fn notes_of_other_notebooks_and_deleted_notes_are_left_out() {
-    let path = new_library();
-    let mut asker = Asker::open(&path);
+    let mut asker = Asker::open_new();
     let other_notebook = NotebookId::new(fixed_id(1, 1));
     let mut save_notes = notes(&[(0, &["kept plum"]), (1, &["deleted plum"])]);
     save_notes.notebooks.push(NotebookToPut {
@@ -172,10 +185,15 @@ fn notes_of_other_notebooks_and_deleted_notes_are_left_out() {
     });
     save_notes.blocks.extend(note_blocks(2, &["work plum"], 20));
     save(&mut asker, save_notes);
-    Connection::open(&path)
-        .expect("the file opens")
-        .execute("UPDATE notes SET deleted = 1 WHERE note_row = 2", [])
-        .expect("the note is marked deleted");
+    let mut deleted = note_to_put(1);
+    deleted.deleted = Some(Time::from_unix_millis(CREATED + 5000));
+    save(
+        &mut asker,
+        Save {
+            notes: vec![deleted],
+            ..Save::default()
+        },
+    );
     assert_eq!(found_notes(&search(&mut asker, "plum")), [note_id(0)]);
     assert_eq!(
         found_notes(&search_in(
@@ -209,5 +227,5 @@ fn a_block_holding_the_marks_search_uses_is_found_with_no_ranges() {
     save(&mut asker, notes(&[(0, &[text])]));
     let hits = search(&mut asker, "mark");
     assert_eq!(found_notes(&hits), [note_id(0)]);
-    assert_eq!(hits[0].matches, []);
+    assert_eq!(hits[0].found_words, []);
 }

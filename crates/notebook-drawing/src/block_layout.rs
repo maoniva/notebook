@@ -42,13 +42,15 @@ pub struct SelectedInBlock {
     pub filled: bool,
 }
 
-/// Where a block is drawn, and what part of it is selected.
+/// Where a block is drawn, and what part of it is selected and marked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawnBlock {
     /// The block's top left corner.
     pub left_top: Point,
     /// The part of its text a selection covers, if any.
     pub selected: Option<SelectedInBlock>,
+    /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
+    pub found_word: Option<Range<usize>>,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
@@ -182,6 +184,7 @@ impl BlockLayout {
 
     pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
         let (block_left_top, selected) = (drawn.left_top, drawn.selected);
+        let found_word_rects = self.found_word_rects(drawn.found_word);
         let text_origin = Point::new(
             block_left_top.x + f32::from(self.text_left),
             block_left_top.y + f32::from(self.text_top),
@@ -231,9 +234,25 @@ impl BlockLayout {
         let colours = theme.text_colours(checked);
         self.paragraph
             .draw_highlights(text_origin, colours, display_list);
+        fill_selection(
+            &found_word_rects,
+            text_origin,
+            theme.found_word,
+            display_list,
+        );
         fill_selection(&selection_rects, text_origin, theme.selection, display_list);
         self.paragraph
             .draw_over_highlights(text_origin, colours, display_list);
+    }
+
+    fn found_word_rects(&self, found_word: Option<Range<usize>>) -> Vec<Rect> {
+        found_word.map_or_else(Vec::new, |text| {
+            self.paragraph
+                .selection_rects(text, None, f32::from(self.text_width))
+                .into_iter()
+                .map(widened_by_found_word_overhang)
+                .collect()
+        })
     }
 
     fn divider(&self, text_origin: Point, divider_width: u16, divider_thickness: u16) -> Rect {
@@ -334,6 +353,19 @@ pub fn lay_out_block(
         caret_width: typography.caret_width,
         line_break_width: typography.line_break_width,
     }
+}
+
+fn widened_by_found_word_overhang(rect: Rect) -> Rect {
+    Rect::new(
+        Point::new(
+            rect.origin.x - f32::from(crate::theme::FOUND_WORD_OVERHANG),
+            rect.origin.y,
+        ),
+        Size::new(
+            f32::from(crate::theme::FOUND_WORD_OVERHANG).mul_add(2.0, rect.size.width),
+            rect.size.height,
+        ),
+    )
 }
 
 fn fill_selection(

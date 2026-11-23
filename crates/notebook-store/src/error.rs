@@ -7,14 +7,14 @@ use crate::{DatabaseError, LIBRARY_FILE_VERSION};
 /// Why storage could not do what it was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreError {
-    /// The file is a database, but not a Notebook Rust library.
+    /// The file is a database, but not a Notebook library.
     NotALibrary,
-    /// The file is a Notebook Rust library of a version newer than this app reads.
+    /// The file is a Notebook library of a version newer than this app reads.
     NewerVersion {
         /// The version number in the file.
         file_version: i64,
     },
-    /// The file is a Notebook Rust library of a version older than every upgrade step.
+    /// The file is a Notebook library of a version older than every upgrade step.
     TooOldToUpgrade {
         /// The version number in the file.
         file_version: i64,
@@ -45,7 +45,7 @@ pub enum StoreError {
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotALibrary => f.write_str("the file is not a Notebook Rust library"),
+            Self::NotALibrary => f.write_str("the file is not a Notebook library"),
             Self::NewerVersion { file_version } => write!(
                 f,
                 "the library file is version {file_version}, newer than version {LIBRARY_FILE_VERSION}, the newest this app reads"

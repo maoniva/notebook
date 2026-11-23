@@ -1,17 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase};
-use interface_kit::{Ease, Eased, Easing, SidebarSide};
+use interface_kit::{Eased, SidebarSide};
 use notebook_editor::{Action, ChromeLevel, ChromeRegion, Sidebar};
 
 use super::NotebookApp;
-
-const CHROME_FADE: Ease = Ease {
-    millis: 400,
-    easing: Easing::CubicInOut,
-};
-
-const RESTING_OPACITY: f64 = 0.3;
+use crate::theme::{CHROME_FADE, RESTING_OPACITY};
 
 const CHROME_REGIONS: [ChromeRegion; 4] = [
     ChromeRegion::Sidebar(Sidebar::Notes),
@@ -44,8 +38,8 @@ impl ChromeFading {
 }
 
 impl NotebookApp {
-    /// How opaque the chrome region is drawn now, from 0 to 1, or `None` where the host's pointer is a finger, which
-    /// has no sidebars beside the notebook view yet.
+    /// How opaque the chrome region is drawn now, from 0 to 1, or `None` where the host's pointer is a finger, whose
+    /// chrome never fades.
     ///
     /// A frame draws a faded region as one picture, so this is how a script sees how far a fade has gone.
     #[must_use]
@@ -148,8 +142,7 @@ impl NotebookApp {
         display_list: &mut DisplayList,
     ) {
         let opacity = self.sidebars.chrome.opacity(region);
-        let opacity = u8::try_from(geometry::whole_pixels_nearest(opacity * 255.0).clamp(0, 255))
-            .unwrap_or(u8::MAX);
+        let opacity = geometry::opacity_nearest(opacity * 255.0);
         match opacity {
             0 => {}
             u8::MAX => {

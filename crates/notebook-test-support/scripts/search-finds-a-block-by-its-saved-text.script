@@ -23,7 +23,7 @@ expect list "Note List" holds list row "Dentist" marked
 
 click list row "Dentist"
 refresh
-expect caret at note 2 block 1 offset 0
+expect selection from note 2 block 1 offset 0 to note 2 block 1 offset 7
 click at 300 345
 expect text area "Notebook" is focused
 press key home

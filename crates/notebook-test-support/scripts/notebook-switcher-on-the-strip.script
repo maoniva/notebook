@@ -1,5 +1,5 @@
-# On the iPhone's strip the notebook switcher sits at the foot of the notes sidebar, and its menu has a finger's
-# sizes: items 44 tall in a panel with 6 between its edge and them, opening above the switcher. Choosing another
+# On the iPhone's strip the notebook switcher is the notebook's name at the top of the notes sidebar, and its menu
+# has a finger's sizes: items 44 tall in a panel with 6 between its edge and them, opening below the name. Choosing another
 # notebook shows its note list on the strip at once: the notes sidebar stays open, with the strip at its resting
 # place and no spring between.
 notebook "Journal"
@@ -23,7 +23,7 @@ expect menu button "Journal" reads "1 note"
 tap menu button "Journal"
 expect handled
 refresh
-expect menu "Journal" in menu button "Journal" at 12 515, 225 by 243
+expect menu "Journal" in menu button "Journal" at 24 58, 225 by 243
 expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 
 tap menu item "Work"

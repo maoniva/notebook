@@ -87,12 +87,11 @@ impl NotebookApp {
                 *height_changes.entry(put.note).or_default() += i64::from(layout.height());
             }
         }
+        let run = self.laid_out_run();
         let notes = self
             .library
             .notebook()
-            .map(|notebook| notebook.notes.clone())
-            .unwrap_or_default();
-        let run = self.laid_out_run();
+            .map_or(&[][..], |notebook| notebook.notes.as_slice());
         if let Some(view) = self.view.as_mut() {
             for put_note in change.put_notes {
                 if let Some(index) = notes.iter().position(|summary| summary.id == *put_note) {

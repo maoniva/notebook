@@ -212,6 +212,11 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.set_state(state))
     }
 
+    fn choose_menu_bar_item(&mut self, label: &str) -> Result<EventOutcome, String> {
+        Self::choose_menu_bar_item(self, label)
+            .ok_or_else(|| format!("no item of the menu bar reads \"{label}\""))
+    }
+
     fn set_widest_area(&mut self, widest: f32) -> Result<(), String> {
         Self::set_widest_area(self, Some(widest));
         Ok(())

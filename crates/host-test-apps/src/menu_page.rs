@@ -1,12 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey,
-    PointerButton, PointerEvent, PointerPhase,
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Role, Theme,
+    MenuContent, MenuFrom, MenuItem, MenuOpening, Role, Theme, opens_menu,
 };
 use text_layout::{Fonts, Paragraph, TextColours};
 
@@ -18,40 +17,29 @@ const BUTTON_ID: ControlId = ControlId::new("fruit button", 0);
 const CHOSEN_ID: ControlId = ControlId::new("chosen", 0);
 const LABEL: &str = "Fruit";
 
-fn fruit() -> Vec<MenuItem> {
+fn fruit() -> Vec<MenuItem<&'static str>> {
     vec![
-        MenuItem::item(1, "Apples").checked(true),
-        MenuItem::item(2, "Apricots").with_second_line("Dried or fresh"),
+        MenuItem::item("Apples", "Apples").checked(true),
+        MenuItem::item("Apricots", "Apricots").with_second_line("Dried or fresh"),
         MenuItem::Section,
-        MenuItem::item(3, "Bananas").enabled(false),
+        MenuItem::item("Bananas", "Bananas").enabled(false),
         MenuItem::Submenu {
             label: "Berries".to_owned(),
             items: vec![
-                MenuItem::item(10, "Blackberries"),
-                MenuItem::item(11, "Blueberries"),
+                MenuItem::item("Blackberries", "Blackberries"),
+                MenuItem::item("Blueberries", "Blueberries"),
             ],
         },
         MenuItem::Section,
-        MenuItem::item(4, "Throw Away").destructive(),
+        MenuItem::item("Throw Away", "Throw Away").destructive(),
     ]
-}
-
-const fn label_of(key: u32) -> &'static str {
-    match key {
-        1 => "Apples",
-        2 => "Apricots",
-        4 => "Throw Away",
-        10 => "Blackberries",
-        11 => "Blueberries",
-        _ => "Bananas",
-    }
 }
 
 /// The menu page: a menu button labelled "Fruit" that opens a menu of fruit, a context menu of the same items at a
 /// secondary press anywhere else, and a line that says which item was chosen last.
 #[derive(Debug)]
 pub struct MenuPage {
-    menu: Option<Menu>,
+    menu: Option<Menu<&'static str>>,
     chosen: Option<&'static str>,
     theme: Theme,
     within: Rect,
@@ -80,7 +68,7 @@ impl MenuPage {
         if let Some(menu) = self.menu.as_mut().filter(|menu| menu.is_open()) {
             let response = menu.handle_event(event);
             if let Some(chosen) = response.chosen {
-                self.chosen = Some(label_of(chosen));
+                self.chosen = Some(chosen);
             }
             if response.taken || response.closed {
                 return (response.taken, response.redraw);
@@ -210,13 +198,4 @@ impl MenuPage {
             menu.describe(Some(BUTTON_ID), descriptions);
         }
     }
-}
-
-fn opens_menu(key: &KeyEvent) -> bool {
-    key.state == KeyState::Pressed
-        && match &key.key {
-            Key::Named(NamedKey::ArrowDown | NamedKey::Enter) => true,
-            Key::Character(text) => text == " ",
-            Key::Named(_) => false,
-        }
 }

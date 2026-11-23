@@ -60,6 +60,7 @@ impl List {
         let (Some(rect), Some(built)) = (self.row_rect(row), self.built.get(&row)) else {
             return Vec::new();
         };
+        let rect = self.moved_by_swipe(row, rect);
         let sizes = self.theme.sizes;
         let mut trailing = rect.origin.x + rect.size.width - f32::from(sizes.list_line_inset);
         let middle = rect.origin.y + rect.size.height / 2.0;

@@ -107,7 +107,7 @@ note modified at 2026-01-01 09:00:00
   body "E 18"
   body "E 19"
   body "E 20"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-01-06 12:00:00
 sidebars at first launch of the app

@@ -3,8 +3,8 @@
 # of the branch to build, after `tools/setup-apple-linux.sh macos`.
 #
 # - `build` builds notebook-desktop for a Mac with Apple silicon (tools/build-apple-linux.sh macos, as a heavy livetree
-#   task) and makes "Notebook Rust.app" from it with tools/bundle-mac-linux.sh, signed and checked, at
-#   target/aarch64-apple-darwin/release/Notebook Rust.app: for development with the owner's Mac profile when the
+#   task) and makes "Notebook.app" from it with tools/bundle-mac-linux.sh, signed and checked, at
+#   target/aarch64-apple-darwin/release/Notebook.app: for development with the owner's Mac profile when the
 #   signing folder holds one (tools/mac-signing-profile-wizard.sh), so that it reaches iCloud Keychain, and ad hoc
 #   otherwise. It needs no connection to the Mac. `--binary <file>` takes
 #   a notebook-desktop already built.
@@ -36,9 +36,9 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 
 usage="usage: $0 build [--binary <file>] | copy | install [--replace-library] <library file> | first-frame <library file> | key-store-check"
-bundle="$repository_root/target/aarch64-apple-darwin/release/Notebook Rust.app"
+bundle="$repository_root/target/aarch64-apple-darwin/release/Notebook.app"
 mac_folder=/var/tmp/notebook-rust/mac-app-from-linux
-mac_bundle="$mac_folder/Notebook Rust.app"
+mac_bundle="$mac_folder/Notebook.app"
 binary_in_bundle=Contents/MacOS/notebook-desktop
 
 [ "$(uname -s)" = Linux ] || { echo "Run this on Linux" >&2; exit 1; }
@@ -118,7 +118,7 @@ install() {
 set -eu
 cd $mac_folder
 install_status=0
-./install-mac.sh $replace_library "Notebook Rust.app" library.sqlite > install.log || install_status=\$?
+./install-mac.sh $replace_library "Notebook.app" library.sqlite > install.log || install_status=\$?
 cat install.log
 [ "\$install_status" -eq 0 ] || exit "\$install_status"
 installed=\$(sed -n 's/^Installed \(.*\) (com\.maoniva\.notebook)\$/\1/p' install.log)

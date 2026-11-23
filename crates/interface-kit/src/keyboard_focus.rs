@@ -4,7 +4,7 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
-use crate::list::drawing::rounded_path;
+use crate::outline::rounded_path;
 use crate::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role, Theme};
 
 /// What gave a control the keyboard's focus.
@@ -94,6 +94,15 @@ impl KeyboardFocus {
             }
             _ => false,
         }
+    }
+
+    /// Whether `key` may move the focus or leave it to the focused control's own keys, which only knowing the
+    /// controls can settle: on the main control only Tab moves it, so a user can skip describing its controls for any
+    /// other key there.
+    #[must_use]
+    pub fn may_move_on(&self, key: &KeyEvent) -> bool {
+        self.focused != self.main
+            || (key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
     }
 
     /// A press of the pointer gave `control` the focus, or the app or a key did.
@@ -302,6 +311,29 @@ impl KeyboardFocus {
             .map(|description| description.id)
             .collect()
     }
+}
+
+/// Whether `key` presses the button that has the keyboard's focus: Return or Space, pressed and not repeated.
+#[must_use]
+pub fn presses_button(key: &KeyEvent) -> bool {
+    key.state == KeyState::Pressed
+        && !key.repeat
+        && match &key.key {
+            Key::Named(NamedKey::Enter) => true,
+            Key::Character(text) => text == " ",
+            Key::Named(_) => false,
+        }
+}
+
+/// Whether `key` opens a menu button's menu while it has the keyboard's focus: Return, Space, Down or Up.
+#[must_use]
+pub fn opens_menu(key: &KeyEvent) -> bool {
+    key.state == KeyState::Pressed
+        && match &key.key {
+            Key::Named(NamedKey::Enter | NamedKey::ArrowDown | NamedKey::ArrowUp) => true,
+            Key::Character(text) => text == " " && !key.repeat,
+            Key::Named(_) => false,
+        }
 }
 
 const fn is_stop(description: &ControlDescription) -> bool {

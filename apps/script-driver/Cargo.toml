@@ -1,6 +1,6 @@
 [package]
 name = "notebook-script-driver"
-description = "Runs a script against the real Notebook Rust program, in a real window that it drives itself, and records and compares traces of scrolling on macOS."
+description = "Runs a script against the real Notebook program, in a real window that it drives itself, and records and compares traces of scrolling on macOS."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

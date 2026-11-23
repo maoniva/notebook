@@ -1,20 +1,15 @@
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use geometry::{Point, Size, Vector};
-use host_contract::{
-    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta,
-    ScrollEvent, ScrollPhase,
-};
-use host_test::{TestHost, linux_desktop_state};
-use notebook_app::{NotebookApp, wall_clock};
-use notebook_store_sqlite::start_storage_thread;
+use geometry::{Point, Vector};
+use host_contract::{Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
+use host_test::TestHost;
+use notebook_app::NotebookApp;
 
-const WINDOW: Size = Size::new(1200.0, 900.0);
+use crate::timing_host::{FRAME_INTERVAL, click_at, open_app, settle_until};
+
 const IN_THE_NOTE_LIST: Point = Point::new(125.0, 478.0);
-const FRAME_INTERVAL: Duration = Duration::from_millis(16);
-const MOST_FRAMES_TO_SETTLE: u32 = 2000;
 const LINES_BETWEEN_PRESSES: f32 = 4.0;
 const MOST_WHEEL_LINES: u32 = 10_000;
 const RANDOM_SEED: u64 = 127;
@@ -31,9 +26,7 @@ const RANDOM_SEED: u64 = 127;
 ///
 /// Returns why when storage fails, the library holds no note, or the note list never shows.
 pub fn time_note_list(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
-    let storage = start_storage_thread().map_err(|error| error.to_string())?;
-    let app = NotebookApp::new(storage, library_file, wall_clock(), RANDOM_SEED);
-    let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
+    let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
     if host.app().note_list_offset().is_none() || host.app().notes().is_empty() {
         return Err("the note list does not show".to_owned());
@@ -52,7 +45,7 @@ pub fn time_note_list(library_file: PathBuf, out: &mut dyn Write) -> Result<(), 
     let rows = host.app().notes().len();
     for _ in 0..rows.div_ceil(4) {
         let started = Instant::now();
-        press_and_release(&mut host);
+        click_at(&mut host, IN_THE_NOTE_LIST);
         host.advance_time(FRAME_INTERVAL);
         host.refresh();
         write_line(out, "go to note", started)?;
@@ -77,26 +70,6 @@ fn turn_wheel(host: &mut TestHost<NotebookApp>, lines: f32) {
     });
 }
 
-fn press_and_release(host: &mut TestHost<NotebookApp>) {
-    for phase in [PointerPhase::Down, PointerPhase::Up] {
-        host.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position: IN_THE_NOTE_LIST,
-            button: Some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-        });
-    }
-}
-
 fn settle(host: &mut TestHost<NotebookApp>) {
-    for _ in 0..MOST_FRAMES_TO_SETTLE {
-        std::thread::sleep(Duration::from_millis(1));
-        host.pass_thread_wakes();
-        host.advance_time(FRAME_INTERVAL);
-        if host.refresh().is_none() && host.app().note_list_offset().is_some() {
-            return;
-        }
-    }
+    settle_until(host, |app| app.note_list_offset().is_some());
 }

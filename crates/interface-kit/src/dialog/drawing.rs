@@ -1,10 +1,10 @@
 use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
-use geometry::{Point, Rect, Size};
+use geometry::Point;
 use host_contract::HostTime;
 use text_layout::TextColours;
 
 use super::{Dialog, DialogButtonKind, DialogPart, PlacedButton};
-use crate::list::drawing::rounded_path;
+use crate::outline::{inset, rounded_path};
 
 const DISABLED_OPACITY: u8 = 102;
 
@@ -102,7 +102,11 @@ impl Dialog {
         });
         let words = &placed.words;
         let at = Point::new(
-            (placed.rect.origin.x + (placed.rect.size.width - words.width()) / 2.0).round(),
+            crate::centring::centred_start(
+                placed.rect.origin.x,
+                placed.rect.size.width,
+                words.width(),
+            ),
             (placed.rect.origin.y
                 + (placed.rect.size.height - f32::from(sizes.dialog_button.line_height)) / 2.0)
                 .round(),
@@ -127,16 +131,6 @@ impl Dialog {
             });
         }
     }
-}
-
-fn inset(rect: Rect, by: f32) -> Rect {
-    Rect::new(
-        Point::new(rect.origin.x + by, rect.origin.y + by),
-        Size::new(
-            by.mul_add(-2.0, rect.size.width),
-            by.mul_add(-2.0, rect.size.height),
-        ),
-    )
 }
 
 const fn colours(ink: Colour, theme: &crate::Theme) -> TextColours {

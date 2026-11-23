@@ -30,6 +30,26 @@ pub struct PlaceLeftBehind {
 }
 
 impl NotebookView {
+    /// Replaces the laid out blocks. The viewport anchor keeps its block where it was on screen, if that block is
+    /// still laid out, unless an edit changed its note since the last run and its margins followed, as the notebook
+    /// view's description says.
+    ///
+    /// A note whose every block is in the run has its exact note height from then on, even after its blocks leave
+    /// the run. When the run starts inside a note, blocks laid out or let go of above a block that stays leave that
+    /// block where it was in its note. When the run comes to the start of that note and the block can no longer stay,
+    /// because the blocks above it turned out taller or shorter than the estimate left room for, the note's estimated
+    /// height changes by as much as the block moves, so the notebook height changes by that much too.
+    pub fn set_laid_out_run(&mut self, run: LaidOutRun) {
+        if run == self.run && self.notes_changed_since_run.is_empty() {
+            return;
+        }
+        self.remember_places_left_behind(&run);
+        self.run_place = self.run_place_kept(&run);
+        self.run = run;
+        self.place_again(Anchoring::KeepWhatIsOnScreen);
+        self.notes_changed_since_run.clear();
+    }
+
     /// Replaces the laid out blocks with a run read at a place far from those laid out before, so that `block`'s top
     /// is `top_in_note` below the top of its note's first block, as [`Self::estimated_place`] gave it. That holds
     /// when the run starts inside `block`'s note; otherwise the blocks before `block` place it. The viewport offset

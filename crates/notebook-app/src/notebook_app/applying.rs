@@ -155,6 +155,7 @@ impl NotebookApp {
         let text_left = self
             .host_state
             .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
+        let made_at = self.wall_time(self.last_event_time);
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,
@@ -162,7 +163,7 @@ impl NotebookApp {
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
-            made_at: self.launch_time.after(self.last_event_time.0),
+            made_at,
         };
         self.model.apply(action, &mut notebook)
     }
@@ -182,6 +183,7 @@ impl NotebookApp {
                 self.take_in_note(note, NotePart::First(count));
                 self.bring_view_up_to_date();
             }
+            ReadFirst::AroundBlock(block) => self.read_around_search_hit(block),
             ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
             ReadFirst::Notebook(notebook) => self.read_other_notebook(notebook),
             ReadFirst::UndoStep => {
@@ -263,6 +265,7 @@ impl NotebookApp {
             })
             .flatten()
             .collect();
+        self.let_go_of_found_word_edited(&put);
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
@@ -390,6 +393,9 @@ impl NotebookApp {
             Ask::FocusSearchField => {
                 self.keep_note_list_in_place(time);
                 self.focus_search_field(interface_kit::FocusCause::App, time);
+            }
+            Ask::ShowSearchHit { block, found_word } => {
+                self.show_search_hit(block, &found_word);
             }
             Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);

@@ -453,6 +453,7 @@ impl<A: App> WindowHost<A> {
                 | HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
                 | HostRequest::SetScroller(_)
                 | HostRequest::RemoveScroller(_)
+                | HostRequest::SetMenuBar(_)
                 | HostRequest::ShowEditMenu => {}
             }
         }

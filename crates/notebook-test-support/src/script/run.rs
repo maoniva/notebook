@@ -2,8 +2,7 @@ use std::path::{Path, PathBuf};
 
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
-    ScrollEvent, ScrollPhase, Scrolling,
+    EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
 };
 use notebook_editor::ActionRow;
 use notebook_model::NoteId;
@@ -37,7 +36,9 @@ mod input_method_checks;
 mod launching;
 mod list_drag_checks;
 mod loading_checks;
+mod menu_bar_checks;
 mod pointer_steps;
+mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
@@ -48,8 +49,6 @@ mod touch_checks;
 mod window_checks;
 
 const LIBRARIES_AREA: &str = "scripts";
-
-const MOST_REPEATS: u32 = 100_000;
 
 const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
@@ -74,6 +73,7 @@ pub struct ScriptRun {
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
     scripted_sync: Option<ScriptedSync>,
+    menu_bar: Vec<host_contract::MenuBarMenu>,
 }
 
 impl ScriptRun {
@@ -107,12 +107,7 @@ impl ScriptRun {
         } = place;
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
-        let save = match &scene.library {
-            SceneLibrary::Generated(recipe) => recipe.content(),
-            SceneLibrary::Written(notes) => written_library(notes)?,
-            SceneLibrary::Empty => Save::default(),
-            SceneLibrary::Controls(_) => return Err(failure(PAGE_OF_CONTROLS.to_owned())),
-        };
+        let save = scene_library_content(scene)?;
         let library_folder = ScratchFolder::new(LIBRARIES_AREA)
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
@@ -157,6 +152,7 @@ impl ScriptRun {
             fingers_at: None,
             sync,
             scripted_sync,
+            menu_bar: Vec::new(),
         };
         run.hand_over_key_store().map_err(failure)?;
         run.take_requests();
@@ -181,34 +177,20 @@ impl ScriptRun {
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
             Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
+            Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())
             }
+            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
         };
         self.take_requests();
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
         self.names.follow(&notes, app.loaded_run());
         taken.and_then(|()| self.check_every_control_labelled())
-    }
-
-    fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {
-        for round in 1..=MOST_REPEATS {
-            for step in steps {
-                self.take_one(step)
-                    .map_err(|message| format!("in round {round}, {message}"))?;
-                if *step == Step::Input(InputStep::Refresh) && self.last_refresh_drew == Some(false)
-                {
-                    return Ok(());
-                }
-            }
-        }
-        Err(format!(
-            "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
-        ))
     }
 
     fn note_frame_drawn(&mut self) {
@@ -225,6 +207,12 @@ impl ScriptRun {
         self.haptics.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.note_text_input_requests(&requests);
+        if let Some(menus) = requests.iter().rev().find_map(|request| match request {
+            HostRequest::SetMenuBar(menus) => Some(menus),
+            _ => None,
+        }) {
+            self.menu_bar.clone_from(menus);
+        }
         self.window_growths
             .extend(requests.iter().filter_map(|request| match request {
                 HostRequest::GrowWindow { left, right, .. } => Some((*left, *right)),
@@ -302,32 +290,6 @@ impl ScriptRun {
         Ok(outcome)
     }
 
-    fn scroll(
-        &mut self,
-        delta: ScrollDelta,
-        phase: ScrollPhase,
-        at: Option<Point>,
-    ) -> Result<EventOutcome, String> {
-        let state = self.host.state();
-        let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
-        let scroll = ScrollEvent {
-            delta,
-            phase,
-            position: at.unwrap_or(middle),
-            modifiers: Modifiers::NONE,
-        };
-        if state.abilities.scrolling == Scrolling::HostScroller {
-            if phase != ScrollPhase::Wheel {
-                return Err(
-                    "a host that owns its scrollers sends no trackpad input; move the scroller instead"
-                        .to_owned(),
-                );
-            }
-            return self.host.turn_platform_wheel(scroll);
-        }
-        Ok(self.host.send_scroll(scroll))
-    }
-
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.
     pub fn keep_library(self) -> PathBuf {
         self.library_folder.keep().join("library.sqlite")
@@ -370,10 +332,13 @@ impl ScriptRun {
             Expectation::SelectionRectsAnswered(expected) => {
                 self.check_selection_rects_answered(expected)
             }
-            Expectation::SelectionDrawn(expected) => self.check_selection_drawn(expected),
+            Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),
+            Expectation::DevicePixels { x, y, colours } => {
+                self.check_device_pixels(*x, *y, colours)
+            }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::Saving(saving) => self.check_saving(saving),
@@ -496,4 +461,18 @@ pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
         .map(|value| value.to_string())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {
+    Ok(match &scene.library {
+        SceneLibrary::Generated(recipe) => recipe.content(),
+        SceneLibrary::Written(notes) => written_library(notes)?,
+        SceneLibrary::Empty => Save::default(),
+        SceneLibrary::Controls(_) => {
+            return Err(Failure {
+                line: scene.first_step_line,
+                message: PAGE_OF_CONTROLS.to_owned(),
+            });
+        }
+    })
 }
