@@ -2,28 +2,17 @@ use geometry::{Point, Rect, Size};
 
 use crate::note_list::{NoteListBands, STRIP_TRAILING_GUTTER};
 
-/// How far below the covered top the note list's first row starts.
 const ROWS_BELOW_COVERED_TOP: f32 = 86.0;
-/// How far above the covered bottom, or the on-screen keyboard, the note list's last row ends.
 const ROWS_ABOVE_FOOT: f32 = 96.0;
-/// The side the search field and New Note keep from the sidebar's leading edge and its trailing gutter.
 const FOOT_SIDE_ROOM: f32 = 16.0;
-/// The gap between the search field and New Note.
 const FOOT_GAP: f32 = 12.0;
-/// How tall the search field is, and how wide and tall New Note's circle is.
 const FOOT_HEIGHT: f32 = 46.0;
-/// How far above the covered bottom the foot's controls end while no on-screen keyboard shows.
 const FOOT_ABOVE_COVERED_BOTTOM: f32 = 14.0;
-/// How far above an on-screen keyboard the foot's controls end while it shows.
 const FOOT_ABOVE_KEYBOARD: f32 = 12.0;
-/// The size of the note order button at the trailing end of the title's band.
 const HEADER_BUTTON_SIDE: f32 = 44.0;
-/// How far its trailing edge lies from the trailing gutter.
 const HEADER_BUTTON_IN_FROM_GUTTER: f32 = 12.0;
-/// Where it lies below the band's top at the title's whole size, and how far it rises as the title shrinks to nothing.
 const HEADER_BUTTON_FALL_WITH_TITLE: f64 = 33.0;
 const HEADER_BUTTON_RISE: f32 = 22.0;
-/// How far below the covered top the title's band starts.
 const BAND_BELOW_COVERED_TOP: f32 = 2.0;
 
 /// The room the notes sidebar has on a phone's strip, which places the note list, the notebook's title, the note order
@@ -58,10 +47,7 @@ impl NotesSidebarOnStrip {
         let left = self.content.origin.x + FOOT_SIDE_ROOM;
         Rect::new(
             Point::new(left, new_note.origin.y),
-            Size::new(
-                (new_note.origin.x - FOOT_GAP - left).max(0.0),
-                FOOT_HEIGHT,
-            ),
+            Size::new((new_note.origin.x - FOOT_GAP - left).max(0.0), FOOT_HEIGHT),
         )
     }
 
@@ -87,10 +73,13 @@ impl NotesSidebarOnStrip {
     #[must_use]
     pub fn note_order(&self, title_scale: f64) -> Rect {
         let content = self.content;
-        let right = content.origin.x + content.size.width - STRIP_TRAILING_GUTTER
+        let right = content.origin.x + content.size.width
+            - STRIP_TRAILING_GUTTER
             - crate::notebook_switcher::TITLE_SIDE_ROOM
             + HEADER_BUTTON_IN_FROM_GUTTER;
-        let top = content.origin.y + self.covered_top + BAND_BELOW_COVERED_TOP
+        let top = content.origin.y
+            + self.covered_top
+            + BAND_BELOW_COVERED_TOP
             + geometry::pixels_from_f64(HEADER_BUTTON_FALL_WITH_TITLE * title_scale)
             - HEADER_BUTTON_RISE;
         Rect::new(

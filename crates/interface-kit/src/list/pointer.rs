@@ -5,7 +5,6 @@ use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerP
 use super::{HeldRow, List, ListActivation, ListResponse};
 
 impl List {
-    /// Takes a pointer's event into `response`, answering whether it was the list's.
     pub(super) fn take_pointer(
         &mut self,
         pointer: &PointerEvent,
@@ -27,19 +26,7 @@ impl List {
         self.hovered_action = action_over.filter(|_| mouse);
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
-                response.haptic = self.follow_swipe(pointer);
-                if self.swipes() {
-                    return true;
-                }
-                self.held.as_mut().is_some_and(|held| {
-                    held.pointer_over = over == Some(held.row)
-                        && action_over.map(|(_, action)| action) == held.action;
-                    held.finger_still = held.finger_still.filter(|(down_at, _)| {
-                        (pointer.position.x - down_at.x).hypot(pointer.position.y - down_at.y)
-                            <= FINGER_STILL_DISTANCE
-                    });
-                    true
-                })
+                self.take_move(pointer, (over, action_over), response)
             }
             PointerPhase::Down if primary => {
                 self.held = over.map(|row| HeldRow {
@@ -63,22 +50,8 @@ impl List {
                 });
                 over.is_some()
             }
-            PointerPhase::Up if primary => {
-                if self.swipes() {
-                    response.activated = self.end_swipe(pointer, true, time);
-                    return true;
-                }
-                self.swipe = None;
-                let held = self.held.is_some();
-                response.activated = self.release();
-                held
-            }
-            PointerPhase::Cancel => {
-                let swiped = self.swipes();
-                let _ = self.end_swipe(pointer, false, time);
-                self.swipe = None;
-                self.held.take().is_some() || swiped
-            }
+            PointerPhase::Up if primary => self.take_lift(pointer, true, (time, response)),
+            PointerPhase::Cancel => self.take_lift(pointer, false, (time, response)),
             PointerPhase::Leave => {
                 self.hovered = None;
                 self.hovered_action = None;
@@ -88,14 +61,52 @@ impl List {
         }
     }
 
-    /// When a finger held still on a row will have been held long enough to ask for the row's menu.
+    fn take_move(
+        &mut self,
+        pointer: &PointerEvent,
+        (over, action_over): (Option<usize>, Option<(usize, usize)>),
+        response: &mut ListResponse,
+    ) -> bool {
+        response.haptic = self.follow_swipe(pointer);
+        if self.swipes() {
+            return true;
+        }
+        self.held.as_mut().is_some_and(|held| {
+            held.pointer_over =
+                over == Some(held.row) && action_over.map(|(_, action)| action) == held.action;
+            held.finger_still = held.finger_still.filter(|(down_at, _)| {
+                (pointer.position.x - down_at.x).hypot(pointer.position.y - down_at.y)
+                    <= FINGER_STILL_DISTANCE
+            });
+            true
+        })
+    }
+
+    fn take_lift(
+        &mut self,
+        pointer: &PointerEvent,
+        lifted: bool,
+        (time, response): (HostTime, &mut ListResponse),
+    ) -> bool {
+        if self.swipes() {
+            response.activated = self.end_swipe(pointer, lifted, time);
+            self.held = None;
+            return true;
+        }
+        self.swipe = None;
+        if !lifted {
+            return self.held.take().is_some();
+        }
+        let held = self.held.is_some();
+        response.activated = self.release();
+        held
+    }
+
     pub(super) fn finger_menu_due(&self) -> Option<HostTime> {
         let (_, since) = self.held?.finger_still?;
         Some(HostTime(since.0 + FINGER_HELD_FOR_MENU))
     }
 
-    /// Asks for the menu of the row a finger has held still on for [`FINGER_HELD_FOR_MENU`] by `time`, letting the row
-    /// go so that the lift activates nothing.
     pub(super) fn take_finger_held(&mut self, time: HostTime) -> Option<ListActivation> {
         self.finger_menu_due().filter(|due| *due <= time)?;
         let held = self.held.take()?;
@@ -117,7 +128,5 @@ impl List {
     }
 }
 
-/// How long a finger rests on a row before it asks for the row's menu.
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
-/// How far a finger may move and still count as held still.
 const FINGER_STILL_DISTANCE: f32 = 10.0;

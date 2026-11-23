@@ -14,8 +14,8 @@ use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours
 
 mod title;
 
+pub use title::SIDE_ROOM as TITLE_SIDE_ROOM;
 pub use title::{TitlePlace, title_scale};
-pub(crate) use title::SIDE_ROOM as TITLE_SIDE_ROOM;
 
 /// The notebook switcher's id, which its menu's items are parts of.
 pub const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);

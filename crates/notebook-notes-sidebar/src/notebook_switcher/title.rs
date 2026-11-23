@@ -6,35 +6,21 @@ use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 use super::{NotebookSwitcher, Shown, SwitcherPlace, counted_words};
 use crate::note_list::STRIP_TRAILING_GUTTER;
 
-/// How far in the title starts from the notes sidebar's leading edge, and keeps from its trailing gutter.
-pub(crate) const SIDE_ROOM: f32 = 24.0;
-/// How far below the covered top the header's band starts.
+pub const SIDE_ROOM: f32 = 24.0;
 const BELOW_COVERED_TOP: f32 = 2.0;
-/// How far below the band's top the title starts at its whole size.
 const TITLE_TOP: f32 = 14.0;
-/// How far below the title the count starts, at its whole size.
 const COUNT_GAP: f32 = 1.0;
-/// The room below the count, at its whole size.
 const COUNT_ROOM_BELOW: f32 = 6.0;
-/// The room the band keeps below what it holds.
 const BAND_ROOM_BELOW: f32 = 5.0;
-/// How far below the band the paper behind it fades out.
 const BACKDROP_BEYOND: f32 = 26.0;
-/// The share of the backdrop's depth that is wholly paper before it fades.
 const BACKDROP_SOLID_SHARE: f32 = 0.55;
-/// How far the note list scrolls for the backdrop to come in whole.
 const BACKDROP_IN_OVER: f64 = 24.0;
-/// How far the note list scrolls for every 1 the title shrinks by.
 const SHRINKS_OVER: f64 = 220.0;
-/// The least share of its size the title shrinks to.
 const LEAST_SCALE: f64 = 0.62;
-/// How far the note list scrolls before the count starts to fade, and over how far it fades.
 const COUNT_FADES_FROM: f64 = 30.0;
 const COUNT_FADES_OVER: f64 = 60.0;
-/// The gap between the name and its chevron, and the chevron's size, at the whole size.
 const CHEVRON_GAP: f32 = 4.0;
 const CHEVRON_SIZE: f32 = 15.0;
-/// How far below the title's middle the chevron's middle lies, at the whole size.
 const CHEVRON_DROP: f32 = 3.0;
 const TITLE: ParagraphStyle = ParagraphStyle {
     font_size: 32,
@@ -68,8 +54,6 @@ pub struct TitlePlace<'a> {
     pub scrolled: f64,
 }
 
-/// How the title is drawn, beside the capsule's words: its share of its whole size, the count's opacity and the
-/// paper behind it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct TitleLook {
     count_top: f32,
@@ -91,7 +75,7 @@ impl NotebookSwitcher {
         let scaled = |length: f32| geometry::pixels_from_f64(f64::from(length) * scale);
         let band_top = content.origin.y + place.covered_top + BELOW_COVERED_TOP;
         let left = content.origin.x + SIDE_ROOM;
-        let room = content.size.width - STRIP_TRAILING_GUTTER - SIDE_ROOM * 2.0;
+        let room = SIDE_ROOM.mul_add(-2.0, content.size.width - STRIP_TRAILING_GUTTER);
         let title_style = scaled_style(TITLE, scale);
         let chevron_size = scaled(CHEVRON_SIZE);
         let name_room = room - scaled(CHEVRON_GAP) - chevron_size;
@@ -107,7 +91,8 @@ impl NotebookSwitcher {
         let chevron = Rect::new(
             Point::new(
                 left + name.width() + scaled(CHEVRON_GAP),
-                (title_top + title_height / 2.0 + scaled(CHEVRON_DROP) - chevron_size / 2.0).round(),
+                (title_top + title_height / 2.0 + scaled(CHEVRON_DROP) - chevron_size / 2.0)
+                    .round(),
             ),
             Size::new(chevron_size, chevron_size),
         );
@@ -116,9 +101,8 @@ impl NotebookSwitcher {
             Size::new(chevron.origin.x + chevron_size - left, title_height),
         );
         let count_top = title_top + title_height + scaled(COUNT_GAP);
-        let band_bottom = count_top
-            + scaled(f32::from(COUNT.line_height) + COUNT_ROOM_BELOW)
-            + BAND_ROOM_BELOW;
+        let band_bottom =
+            count_top + scaled(f32::from(COUNT.line_height) + COUNT_ROOM_BELOW) + BAND_ROOM_BELOW;
         self.shown = Some(Shown {
             rect,
             visible: switcher.shown,
@@ -145,7 +129,12 @@ impl NotebookSwitcher {
         items: &mut DisplayList,
     ) {
         let theme = &self.theme;
-        draw_backdrop(shown.visible, (look.backdrop_bottom, look.backdrop_opacity), paper, items);
+        draw_backdrop(
+            shown.visible,
+            (look.backdrop_bottom, look.backdrop_opacity),
+            paper,
+            items,
+        );
         let ink = |ink| TextColours {
             ink,
             highlight: theme.label_highlight,
@@ -178,15 +167,19 @@ impl NotebookSwitcher {
     }
 }
 
-fn draw_backdrop(visible: Rect, (bottom, opacity): (f32, u8), paper: Colour, items: &mut DisplayList) {
+fn draw_backdrop(
+    visible: Rect,
+    (bottom, opacity): (f32, u8),
+    paper: Colour,
+    items: &mut DisplayList,
+) {
     if opacity == 0 {
         return;
     }
     let top = visible.origin.y;
     let solid = (bottom - top) * BACKDROP_SOLID_SHARE;
     let paper_at = |share: f32| Colour {
-        alpha: share_as_opacity(f64::from(share) * f64::from(opacity) / 255.0)
-            .min(paper.alpha),
+        alpha: share_as_opacity(f64::from(share) * f64::from(opacity) / 255.0).min(paper.alpha),
         ..paper
     };
     items.push(DisplayItem::FillRect {
@@ -199,7 +192,10 @@ fn draw_backdrop(visible: Rect, (bottom, opacity): (f32, u8), paper: Colour, ite
         let share = 1.0 - (geometry::pixels_from_whole(row) + 0.5) / (bottom - fading_top);
         items.push(DisplayItem::FillRect {
             rect: Rect::new(
-                Point::new(visible.origin.x, fading_top + geometry::pixels_from_whole(row)),
+                Point::new(
+                    visible.origin.x,
+                    fading_top + geometry::pixels_from_whole(row),
+                ),
                 Size::new(visible.size.width, 1.0),
             ),
             colour: paper_at(share),
@@ -215,7 +211,9 @@ pub fn title_scale(scrolled: f64) -> f64 {
 }
 
 fn scaled_style(style: ParagraphStyle, scale: f64) -> ParagraphStyle {
-    let scaled = |size: u16| u16::try_from(geometry::whole_pixels_nearest(f64::from(size) * scale)).unwrap_or(size);
+    let scaled = |size: u16| {
+        u16::try_from(geometry::whole_pixels_nearest(f64::from(size) * scale)).unwrap_or(size)
+    };
     ParagraphStyle {
         font_size: scaled(style.font_size),
         line_height: scaled(style.line_height),
@@ -224,5 +222,8 @@ fn scaled_style(style: ParagraphStyle, scale: f64) -> ParagraphStyle {
 }
 
 fn share_as_opacity(share: f64) -> u8 {
-    u8::try_from(geometry::whole_pixels_nearest(share.clamp(0.0, 1.0) * 255.0)).unwrap_or(u8::MAX)
+    u8::try_from(geometry::whole_pixels_nearest(
+        share.clamp(0.0, 1.0) * 255.0,
+    ))
+    .unwrap_or(u8::MAX)
 }

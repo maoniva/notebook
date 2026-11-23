@@ -5,18 +5,12 @@ use host_contract::{Haptic, HostTime, PointerEvent, PointerId, PointerKind};
 use super::{List, ListActivation};
 use crate::SpringValue;
 
-/// How far a finger moves to the right before a row follows it.
 const SWIPE_START: f32 = 12.0;
-/// How far a row moves before its picture shows in the room it uncovers.
 const PICTURE_SHOWS_PAST: f32 = 36.0;
-/// How far a row moves before letting go acts.
 const SWIPE_ACTS_PAST: f32 = 92.0;
-/// The share of the finger's distance past [`SWIPE_ACTS_PAST`] that the row follows.
 const PAST_THRESHOLD_SHARE: f32 = 0.35;
-/// How close to its place a row springing back counts as there.
 const RETURN_STILL_DISTANCE: f64 = 0.1;
 
-/// A finger's swipe of a row, from where the finger went down.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct RowSwipe {
     row: usize,
@@ -26,7 +20,6 @@ pub(super) struct RowSwipe {
     started: bool,
 }
 
-/// A row springing back to its place after a swipe.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct RowReturn {
     row: usize,
@@ -71,8 +64,6 @@ impl List {
         });
     }
 
-    /// Follows the finger of a swipe, starting it once the finger has gone [`SWIPE_START`] to the right and further
-    /// sideways than up or down, and says the haptic a crossing of [`SWIPE_ACTS_PAST`] asks for.
     pub(super) fn follow_swipe(&mut self, pointer: &PointerEvent) -> Option<Haptic> {
         let leans = self.finger_leans_into_swipe(pointer);
         let swipe = self.swipe.as_mut()?;
@@ -106,8 +97,6 @@ impl List {
         }
     }
 
-    /// Ends a swipe as its finger lifts or is cancelled: past [`SWIPE_ACTS_PAST`] a lift answers `Swiped`, and the row
-    /// springs back to its place either way.
     pub(super) fn end_swipe(
         &mut self,
         pointer: &PointerEvent,
@@ -125,7 +114,8 @@ impl List {
             travel,
             travel_at_last_advance: row_travel(swipe.finger_travel),
         });
-        (lifted && swipe.finger_travel > SWIPE_ACTS_PAST).then_some(ListActivation::Swiped(swipe.row))
+        (lifted && swipe.finger_travel > SWIPE_ACTS_PAST)
+            .then_some(ListActivation::Swiped(swipe.row))
     }
 
     pub(super) fn advance_row_return(&mut self, time: HostTime) {
@@ -158,7 +148,6 @@ impl List {
         self.row_return.is_some()
     }
 
-    /// How far `row` is drawn to the right of its place, by a swipe or springing back from one.
     pub(super) fn travel_of(&self, row: usize) -> f32 {
         if let Some(swipe) = self.swipe.filter(|swipe| swipe.row == row && swipe.started) {
             return row_travel(swipe.finger_travel);
@@ -168,8 +157,6 @@ impl List {
             .map_or(0.0, |row_return| row_return.travel_at_last_advance)
     }
 
-    /// Where the picture a swipe uncovers lies, in the middle of the room the row has moved out of, once that room is
-    /// wide enough, and whether letting go now acts.
     pub(super) fn swipe_picture_place(&self, row: usize, rect: Rect) -> Option<(Rect, bool)> {
         let travel = self.travel_of(row);
         if travel <= PICTURE_SHOWS_PAST {
@@ -206,9 +193,10 @@ impl List {
         let (Some(rect), Some(built)) = (self.row_rect(row), self.built.get(&row)) else {
             return;
         };
-        let (Some((place, armed)), Some(swipe)) =
-            (self.swipe_picture_place(row, rect), built.row.swipe.as_ref())
-        else {
+        let (Some((place, armed)), Some(swipe)) = (
+            self.swipe_picture_place(row, rect),
+            built.row.swipe.as_ref(),
+        ) else {
             return;
         };
         descriptions.push(crate::ControlDescription {

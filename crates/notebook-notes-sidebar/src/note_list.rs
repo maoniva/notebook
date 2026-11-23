@@ -10,6 +10,8 @@ use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
 
 use text_layout::{Fonts, TextColours};
 
+mod empty_words;
+
 use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
@@ -433,72 +435,6 @@ impl NoteList {
             descriptions.push(no_notes.describe(parent, shown(no_notes_at)));
             descriptions.push(hint.describe(parent, shown(hint_at)));
         }
-    }
-
-    fn no_notes_shown(&self) -> Option<&(SidebarWords, SidebarWords)> {
-        self.empty_lines
-            .as_ref()
-            .filter(|_| self.count == 0 && !self.shows_deleted && !self.searched)
-    }
-
-    fn no_deleted_notes_shown(&self) -> Option<&SidebarWords> {
-        self.no_deleted_notes
-            .as_ref()
-            .filter(|_| self.count == 0 && self.shows_deleted)
-    }
-
-    fn lay_out_words(&mut self, fonts: &mut Fonts) {
-        if self.no_deleted_notes.is_none() {
-            self.no_deleted_notes = Some(SidebarWords::new(
-                ControlId::new("no deleted notes", 0),
-                NO_DELETED_NOTES.to_owned(),
-                self.theme.sizes.list_first_line,
-                fonts,
-            ));
-        }
-        let style = self.theme.sizes.list_second_line;
-        if self.empty_lines.is_none() {
-            self.empty_lines = Some((
-                SidebarWords::new(
-                    ControlId::new("no notes", 0),
-                    NO_NOTES.to_owned(),
-                    self.theme.sizes.list_first_line,
-                    fonts,
-                ),
-                SidebarWords::new(
-                    ControlId::new("no notes hint", 0),
-                    self.hint.to_owned(),
-                    style,
-                    fonts,
-                ),
-            ));
-        }
-    }
-
-    fn empty_places(&self, no_notes: &SidebarWords, hint: &SidebarWords) -> (Rect, Rect) {
-        let content = self.place.map_or(
-            Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            |place| place.content,
-        );
-        let sizes = self.theme.sizes;
-        let first_height = f32::from(sizes.list_first_line.line_height);
-        let second_height = f32::from(sizes.list_second_line.line_height);
-        let middle = content.origin.x + content.size.width / 2.0;
-        let top = (content.origin.y + content.size.height / 2.0 - first_height).round();
-        let centred = |width: f32, top: f32, height: f32| {
-            Rect::new(
-                Point::new((middle - width / 2.0).round(), top),
-                Size::new(width, height),
-            )
-        };
-        (
-            centred(no_notes.width(), top, first_height),
-            centred(
-                hint.width(),
-                top + first_height + f32::from(sizes.list_line_gap),
-                second_height,
-            ),
-        )
     }
 }
 

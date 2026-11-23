@@ -163,8 +163,13 @@ impl NotesSidebarHeader {
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let note_order = room.note_order(crate::title_scale(scrolled));
         let new_note = room.new_note();
-        self.note_order.set_theme(sized(self.theme, note_order.size, NOTE_ORDER_PICTURE_ON_STRIP));
-        self.new_note.set_theme(sized(self.theme, new_note.size, NEW_NOTE_PICTURE_ON_STRIP));
+        self.note_order.set_theme(sized(
+            &self.theme,
+            note_order.size,
+            NOTE_ORDER_PICTURE_ON_STRIP,
+        ));
+        self.new_note
+            .set_theme(sized(&self.theme, new_note.size, NEW_NOTE_PICTURE_ON_STRIP));
         self.note_order.place(HeaderButtonPlace {
             top_left: note_order.origin,
             shown,
@@ -307,7 +312,10 @@ impl NotesSidebarHeader {
     /// Adds its buttons to a display list, clipped to what shows of the sidebar.
     pub fn draw(&self, display_list: &mut DisplayList) {
         self.note_order.draw(display_list);
-        if let Some(circle) = self.new_note_circle.filter(|_| self.new_note.shown_rect().is_some()) {
+        if let Some(circle) = self
+            .new_note_circle
+            .filter(|_| self.new_note.shown_rect().is_some())
+        {
             draw_round_control(circle, &self.theme, display_list);
         }
         self.new_note.draw(display_list);
@@ -342,8 +350,9 @@ impl NotesSidebarHeader {
 const NOTE_ORDER_PICTURE_ON_STRIP: u16 = 20;
 const NEW_NOTE_PICTURE_ON_STRIP: u16 = 20;
 
-fn sized(theme: Theme, size: geometry::Size, picture: u16) -> Theme {
-    let whole = |length: f32| u16::try_from(geometry::whole_pixels_nearest(f64::from(length))).unwrap_or(0);
+fn sized(theme: &Theme, size: geometry::Size, picture: u16) -> Theme {
+    let whole =
+        |length: f32| u16::try_from(geometry::whole_pixels_nearest(f64::from(length))).unwrap_or(0);
     Theme {
         sizes: interface_kit::ControlSizes {
             sidebar_button_width: whole(size.width),
@@ -352,20 +361,21 @@ fn sized(theme: Theme, size: geometry::Size, picture: u16) -> Theme {
             sidebar_button_corner_radius: whole(size.height / 2.0),
             ..theme.sizes
         },
-        ..theme
+        ..*theme
     }
 }
 
-/// Draws the raised round fill under a control at the foot of a phone's notes sidebar, as the search field's is.
-pub(crate) fn draw_round_control(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
+pub fn draw_round_control(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
     let radius = rect.size.height / 2.0;
-    display_list.push(drawing::DisplayItem::RoundedRectShadow(drawing::RoundedRectShadow {
-        rect,
-        corner_radius: radius,
-        drop: f32::from(theme.sizes.row_shadow_drop),
-        blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
-        colour: theme.row_shadow,
-    }));
+    display_list.push(drawing::DisplayItem::RoundedRectShadow(
+        drawing::RoundedRectShadow {
+            rect,
+            corner_radius: radius,
+            drop: f32::from(theme.sizes.row_shadow_drop),
+            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
+            colour: theme.row_shadow,
+        },
+    ));
     display_list.push(drawing::DisplayItem::FillRoundedRect {
         rect,
         corner_radius: radius,
