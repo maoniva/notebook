@@ -47,6 +47,7 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `livetree task screenshot`, `drive`, `input-method`, `window-place`, `clipboard` | Run the real program under a virtual screen of its own and fail when what it shows is wrong |
 | `livetree task end-to-end` | Go through what a person does in the real program on Linux, from clicking and typing to closing and reopening, and fail when a step's library rows, text or frame differ from what is expected |
 | `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
+| `livetree task generated-runs` | Run 300 generated multi-device runs of sync, beyond the fixed seeds `test` runs, each failure shrunk to a script |
 | `livetree task large-library` | Make the large generated library |
 | `livetree task sync-worker-test`, `sync-worker-dev`, `sync-worker` | Check the types and run the tests of the sync Worker in `services/sync`, on its own toolchain of pnpm and wrangler; start it locally under `wrangler dev`; run the contract scenarios of `sync-test-server` against it |
 | `tools/deploy-sync-worker.sh` | The owner's wizard that deploys the sync Worker to Cloudflare and writes its address; never run by an agent. `livetree task deploy-sync-worker-test` runs it against a local stand-in |

@@ -2,6 +2,8 @@ use std::fmt;
 use std::path::Path;
 
 use crate::script::devices_run::DevicesRun;
+use crate::sync_harness::HarnessServer;
+use sync_test_server::contract::ContractServer;
 use crate::script::run::RunPlace;
 use crate::script::scene::{HostKind, SceneLines};
 use crate::script::words::split_into_words;
@@ -82,14 +84,16 @@ impl GeneratedRun {
     /// Returns the seed and the shortest failing schedule as a script.
     pub fn run(&self) -> Result<(), GeneratedRunFailure> {
         let schedule = Schedule::of_seed(self.seed, self.length);
-        if self.run_entries(schedule.devices, &schedule.entries).is_ok() {
+        if self.run_entries(schedule.devices, &schedule.entries, HarnessServer::default())
+            .is_ok() {
             return Ok(());
         }
         let shortest = shortest_failing(&schedule.entries, |entries| {
-            self.run_entries(schedule.devices, entries).is_err()
+            self.run_entries(schedule.devices, entries, HarnessServer::default())
+                .is_err()
         });
         let failed = self
-            .run_entries(schedule.devices, &shortest)
+            .run_entries(schedule.devices, &shortest, HarnessServer::default())
             .err()
             .unwrap_or_else(|| Failed {
                 message: "the shortest failing schedule passed when run again".to_owned(),
@@ -103,12 +107,43 @@ impl GeneratedRun {
         })
     }
 
-    fn run_entries(&self, devices: usize, entries: &[Entry]) -> Result<(), Failed> {
+    /// Runs the schedule of the seed once on `server`, such as the Worker's test build through the network client,
+    /// whose clock it sets to the harness's time first. A failure is not shrunk: the server keeps what each run did,
+    /// so the schedule cannot be run again on it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the seed and the whole schedule as a script.
+    pub fn run_once_on(&self, mut server: Box<dyn ContractServer>) -> Result<(), GeneratedRunFailure> {
+        let schedule = Schedule::of_seed(self.seed, self.length);
+        server.set_clock(
+            sync_protocol::Timestamp::new(crate::sync_harness::HARNESS_START)
+                .unwrap_or_default(),
+        );
+        self.run_entries(
+            schedule.devices,
+            &schedule.entries,
+            HarnessServer::Other(server),
+        )
+        .map_err(|failed| GeneratedRunFailure {
+            seed: self.seed,
+            entries: schedule.entries.len(),
+            message: failed.message,
+            script: failed.script,
+        })
+    }
+
+    fn run_entries(
+        &self,
+        devices: usize,
+        entries: &[Entry],
+        server: HarnessServer,
+    ) -> Result<(), Failed> {
         let scene = format!("devices {}\n{LIBRARY_AND_HOST}", DEVICE_NAMES[..devices].join(" "));
         let first_line = scene.lines().count() + 1;
         let mut acting = None;
         let taken = caught(|| {
-            let run = start_devices(&scene)?;
+            let run = start_devices(&scene, server)?;
             let acting = acting.insert(Acting::new(run, first_line));
             for (device, name) in DEVICE_NAMES[..devices].iter().enumerate() {
                 acting.take(&format!("on {name}: refresh"))?;
@@ -132,7 +167,7 @@ impl GeneratedRun {
     }
 }
 
-fn start_devices(scene_text: &str) -> Result<DevicesRun, String> {
+fn start_devices(scene_text: &str, server: HarnessServer) -> Result<DevicesRun, String> {
     let mut scene_lines = SceneLines::default();
     let mut last_line = 0;
     for (line, text) in (1..).zip(scene_text.lines()) {
@@ -146,8 +181,11 @@ fn start_devices(scene_text: &str) -> Result<DevicesRun, String> {
         host: HostKind::LinuxDesktop,
         stored_images: Path::new(env!("CARGO_MANIFEST_DIR")),
     };
-    DevicesRun::start(&scene, place, &mut |app, state, _, _| {
-        Ok(Some(test_host(app, state)))
-    })
+    DevicesRun::start_on(
+        &scene,
+        place,
+        &mut |app, state, _, _| Ok(Some(test_host(app, state))),
+        server,
+    )
     .map_err(|failure| failure.message)
 }

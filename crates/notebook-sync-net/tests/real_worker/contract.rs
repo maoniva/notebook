@@ -11,14 +11,14 @@ use sync_test_server::contract::{ContractServer, EVERY_SCENARIO};
 
 use crate::real_worker::worker_address;
 
-struct WorkerOverNetwork {
+pub struct WorkerOverNetwork {
     server: NetworkServer,
     address: String,
     lose_next_reply: bool,
 }
 
 impl WorkerOverNetwork {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let address = worker_address();
         Self {
             server: NetworkServer::new(

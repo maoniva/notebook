@@ -117,7 +117,7 @@ fn a_save_that_comes_due_while_a_large_remote_change_is_applied_waits_behind_one
     let pushed_library = folder.path().join("a.sqlite");
     make_library_file(note_of_blocks(1, 1, &texts), &pushed_library).expect("A's library");
     let mut a_keys = TestKeyStore::default();
-    sync_library_file(&pushed_library, &mut a_keys, &mut server.server, 1)
+    sync_library_file(&pushed_library, &mut a_keys, server.contract(), 1)
         .expect("A starts a library and pushes its library");
 
     let typed_library = folder.path().join("b.sqlite");
@@ -145,7 +145,7 @@ fn a_save_that_comes_due_while_a_large_remote_change_is_applied_waits_behind_one
     };
     let done = engine
         .run_round(
-            &mut server.server,
+            server.contract(),
             &mut AppSide::Woken(&mut take_in),
             RoundEnd::AtRest,
         )

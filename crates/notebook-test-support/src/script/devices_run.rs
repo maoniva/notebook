@@ -9,7 +9,7 @@ use crate::LibraryRows;
 use crate::sync_harness::{HarnessServer, RoundEnd};
 use host_test::TestKeyStore;
 use sync_protocol::LibraryId;
-use sync_test_server::ServerSettings;
+use sync_test_server::{MemoryServer, ServerSettings};
 
 const SYNC_ALL_TURNS: usize = 8;
 
@@ -51,12 +51,21 @@ pub fn take_steps_on_devices(
 }
 
 impl DevicesRun {
-    pub(in crate::script) fn start(
+    fn start(
         scene: &Scene,
         place: RunPlace<'_>,
         open_host: &mut OpenScriptHost<'_>,
     ) -> Result<Self, Failure> {
-        let mut server = HarnessServer::default();
+        Self::start_on(scene, place, open_host, HarnessServer::default())
+    }
+
+    /// Starts the scene's devices as [`take_steps_on_devices`] does, syncing with `server`.
+    pub(in crate::script) fn start_on(
+        scene: &Scene,
+        place: RunPlace<'_>,
+        open_host: &mut OpenScriptHost<'_>,
+        mut server: HarnessServer,
+    ) -> Result<Self, Failure> {
         let mut devices = Vec::new();
         let shared_keys = TestKeyStore::default();
         for (index, name) in scene.devices.iter().enumerate() {
@@ -72,7 +81,7 @@ impl DevicesRun {
                     key_store: Some(key_store),
                     engine: None,
                 },
-                server: &mut server.server,
+                server: server.contract(),
                 holds_the_library_first: index == 0,
                 apart: scene.devices_apart,
             };
@@ -150,7 +159,7 @@ impl DevicesRun {
                 device: Some(device),
                 end,
             }) => {
-                let server = &mut self.server.server;
+                let server = self.server.contract();
                 let run = self
                     .devices
                     .iter_mut()
@@ -168,13 +177,14 @@ impl DevicesRun {
                 self.check_every_device_on_the_oldest_library()
             }
             Step::Sync(SyncStep::ServerDeletesEveryLibrary) => {
-                for library in self.server.server.active_libraries() {
-                    self.server.server.delete_library_by_hand(library);
+                let server = self.memory_server()?;
+                for library in server.active_libraries() {
+                    server.delete_library_by_hand(library);
                 }
                 Ok(())
             }
             Step::Sync(SyncStep::ExpectServerLibraries(expected)) => {
-                let held = self.server.server.active_libraries().len();
+                let held = self.memory_server()?.active_libraries().len();
                 if held == *expected {
                     Ok(())
                 } else {
@@ -205,8 +215,14 @@ impl DevicesRun {
         }
     }
 
+    fn memory_server(&mut self) -> Result<&mut MemoryServer, String> {
+        self.server
+            .memory()
+            .ok_or_else(|| "the step needs the in-memory server".to_owned())
+    }
+
     fn take_server_step(&mut self, server_step: ServerStep) -> Result<(), String> {
-        let server = &mut self.server.server;
+        let server = self.server.contract();
         if server_step == ServerStep::LosesTheNextReply {
             server.lose_next_reply();
             return Ok(());
@@ -244,7 +260,7 @@ impl DevicesRun {
             let mut changed = false;
             for (name, run) in &mut self.devices {
                 let done = run
-                    .run_round(&mut self.server.server, RoundEnd::AtRest)
+                    .run_round(self.server.contract(), RoundEnd::AtRest)
                     .map_err(|message| format!("on {name}: {message}"))?;
                 changed |= done.changed_anything();
             }
@@ -261,7 +277,7 @@ impl DevicesRun {
         for turn in ["first", "second"] {
             for (name, run) in &mut self.devices {
                 let done = run
-                    .run_round(&mut self.server.server, RoundEnd::AtRest)
+                    .run_round(self.server.contract(), RoundEnd::AtRest)
                     .map_err(|message| format!("on {name}: {message}"))?;
                 if done.changed_anything() {
                     return Err(format!(

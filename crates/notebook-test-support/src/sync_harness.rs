@@ -16,6 +16,7 @@ use notebook_sync_contract::{
 };
 use sync_protocol::{LibraryId, SyncServer, Timestamp};
 use sync_test_server::MemoryServer;
+use sync_test_server::contract::ContractServer;
 
 use crate::random::SeededNumbers;
 
@@ -25,20 +26,47 @@ pub const HARNESS_START: u64 = 1_800_000_000_000;
 
 const SERVER_SEED: u64 = 153;
 
-/// The in-memory server the devices of a harness sync with.
-#[derive(Debug)]
-pub struct HarnessServer {
-    /// The server.
-    pub server: MemoryServer,
+/// The server the devices of a harness sync with: the in-memory server, or another that turns the same knobs, such as
+/// the Worker's test build reached through the network client.
+pub enum HarnessServer {
+    /// The in-memory server.
+    Memory(MemoryServer),
+    /// Another server, which the harness only syncs with.
+    Other(Box<dyn ContractServer>),
+}
+
+impl std::fmt::Debug for HarnessServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Memory(server) => f.debug_tuple("Memory").field(server).finish(),
+            Self::Other(_) => f.write_str("Other"),
+        }
+    }
 }
 
 impl Default for HarnessServer {
     fn default() -> Self {
-        Self {
-            server: MemoryServer::new(
-                Timestamp::new(HARNESS_START).expect("the harness's time is a timestamp"),
-                SERVER_SEED,
-            ),
+        Self::Memory(MemoryServer::new(
+            Timestamp::new(HARNESS_START).expect("the harness's time is a timestamp"),
+            SERVER_SEED,
+        ))
+    }
+}
+
+impl HarnessServer {
+    /// The server, as the devices sync with it.
+    pub fn contract(&mut self) -> &mut dyn ContractServer {
+        match self {
+            Self::Memory(server) => server,
+            Self::Other(server) => server.as_mut(),
+        }
+    }
+
+    /// The in-memory server, when it is the one.
+    pub const fn memory(&mut self) -> Option<&mut MemoryServer> {
+        match self {
+            Self::Memory(server) => Some(server),
+            Self::Other(_) => None,
         }
     }
 }
@@ -212,7 +240,7 @@ impl DeviceEngine {
     /// Says why when the engine waits for an app that sends nothing, or storage fails.
     pub fn run_round(
         &mut self,
-        server: &mut MemoryServer,
+        server: &mut dyn ContractServer,
         app: &mut AppSide<'_>,
         end: RoundEnd,
     ) -> Result<RoundDone, String> {
@@ -360,7 +388,7 @@ fn stores_bases(work: &SyncPartWork) -> bool {
 pub fn sync_library_file(
     library_file: &Path,
     key_store: &mut TestKeyStore,
-    server: &mut MemoryServer,
+    server: &mut dyn ContractServer,
     seed: u8,
 ) -> Result<(), String> {
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])

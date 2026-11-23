@@ -2,7 +2,7 @@ use host_test::TestKeyStore;
 use notebook_app::KeyStoreServices;
 use notebook_model::NoteId;
 use sync_protocol::LibraryId;
-use sync_test_server::MemoryServer;
+use sync_test_server::contract::ContractServer;
 
 use std::path::Path;
 
@@ -79,7 +79,7 @@ impl ScriptRun {
     /// device that crashes is launched again on its library file, with an engine that knows nothing of before.
     pub fn run_round(
         &mut self,
-        server: &mut MemoryServer,
+        server: &mut dyn ContractServer,
         end: RoundEnd,
     ) -> Result<RoundDone, String> {
         let engine = self
@@ -170,7 +170,7 @@ impl ScriptRun {
 /// scene's library first or takes it from the server, or starts apart from the others.
 pub struct DeviceStart<'a> {
     pub sync: DeviceSync,
-    pub server: &'a mut MemoryServer,
+    pub server: &'a mut dyn ContractServer,
     pub holds_the_library_first: bool,
     pub apart: bool,
 }

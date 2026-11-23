@@ -1539,6 +1539,29 @@ How the contract runs (#152):
   sync steps, lost replies and crashes. After every device syncs twice with nothing new, every library holds the same
   rows; every live note holds a block; order keys and notebook names are unique; and an edit that met a delete is
   present. A failure prints its seed, and the schedule is shrunk to the shortest that fails.
+- **As built (#161)**: `notebook-test-support`'s `GeneratedRun` makes a schedule from its seed, two to four devices
+  and a list of entries, each a doing on one device and a number that chooses among what the device shows. It acts
+  each entry out as script lines on the scene of a script of several devices, choosing list rows, menu items and
+  notebooks from the app's control descriptions, so a run is a script, and its failure prints its seed and the
+  shortest failing schedule as a script that fails the same way from `scripts/`. Shrinking takes out ever smaller
+  runs of entries while the rest still fails, so every entry left is needed. The doings: typing a numbered piece of
+  text such as ` b3.`, Return, Backspace, moving the caret, moving a block, a new note, going to a note from the list,
+  moving one to Recently Deleted, restoring, deleting for good, renaming and making notebooks, switching notebooks,
+  a wait that saves, and a sync plain, losing its push's reply, losing its first reply, or crashing before its bases
+  are stored, after a wait that saves. An edit is left unsaved at a sync step unless a wait came between, in the note
+  the remote change names or another, so saving first, storage's refusal and the second merge run under generated
+  interleavings. Each device's clock starts 7 ms after the one before and 50 ms pass before each edit, since devices
+  that edit in the same millisecond hide an edit from "A note's deleted state". The end: every device waits to save,
+  `sync all`, then the script steps `expect every device syncs twice with nothing new`, `expect every library holds
+  the same rows` (every notebook, note and block, read through storage's part work), `expect every live note holds a
+  block`, `expect unique order keys and notebook names`, and `expect every library holds text "<piece>" in a live
+  note` for each piece still owed. A piece is owed from when its device shows it until a device that showed it
+  removes it, by an edit or by deleting or moving its note, so a piece in a note deleted on a device that never
+  showed it is owed, which is how "an edit that met a delete is present" is checked. `sync all` takes up to 8 turns,
+  as four devices need five turns for an edit that met a permanent delete to come back everywhere. `livetree task
+  test` runs seeds 1 to 8 of 40 entries; `livetree task generated-runs` runs 300 more of 60. Against the Worker,
+  `GeneratedRun::run_once_on` runs one schedule through `notebook-sync-net`, unshrunk, since the Worker keeps each
+  run's library.
 - **Against the real Worker**: the contract scenarios, through the plain client above, and one two-device run of the
   generated schedule, through `notebook-sync-net`, to `wrangler dev` on the Linux machine, as
   `livetree task sync-worker`.
