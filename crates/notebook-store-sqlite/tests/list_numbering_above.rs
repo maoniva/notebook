@@ -55,6 +55,7 @@ fn numbers(list_numbering: &ListNumbering, blocks: &[NoteBlock]) -> Vec<u32> {
 
 fn numbers_read_from(asker: &mut Asker, note: u32, order: u64, count: u32) -> Vec<u32> {
     let request = PlaceRequest {
+        note_order: notebook_model::NoteOrder::Created,
         note: note_id(note),
         order,
         blocks_before: 0,
@@ -144,6 +145,7 @@ fn numbers_of_blocks_read(asker: &mut Asker, request: StorageRequest) -> Vec<u32
 fn a_read_backward_and_a_read_of_a_note_s_last_blocks_number_on_from_the_items_above_them() {
     let mut asker = asker_with(&[&[(N, 0), (N, 0), (N, 0), (N, 0), (N, 0), (N, 0)]]);
     let backward = BlocksRequest {
+        note_order: notebook_model::NoteOrder::Created,
         from: block_id(4),
         direction: Direction::Backward,
         count: 2,
@@ -166,6 +168,7 @@ fn a_read_backward_and_a_read_of_a_note_s_last_blocks_number_on_from_the_items_a
 fn a_read_forward_gives_no_list_numbering() {
     let mut asker = asker_with(&[&[(N, 0), (N, 0), (N, 0)]]);
     let forward = BlocksRequest {
+        note_order: notebook_model::NoteOrder::Created,
         from: block_id(0),
         direction: Direction::Forward,
         count: 2,

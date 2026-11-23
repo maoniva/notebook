@@ -4,6 +4,7 @@ mod blocks;
 mod fragments;
 mod ids;
 mod list_numbering;
+mod note_orders;
 mod note_previews;
 mod notebook_names;
 mod order_keys;

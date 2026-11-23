@@ -12,6 +12,7 @@ use crate::support::{
 
 fn launch(asker: &mut Asker, blocks_before: u32, blocks_after: u32) -> LaunchedNotebook {
     let request = LaunchRequest {
+        note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
         blocks_before,
@@ -121,6 +122,7 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
 fn a_library_with_no_notebook_says_so_at_launch() {
     let mut asker = Asker::open_new();
     let request = LaunchRequest {
+        note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
         blocks_before: 5,
@@ -190,6 +192,7 @@ fn blocks_are_read_forward_and_backward_from_a_block_without_it() {
     save(&mut asker, notebook_save(4, 3));
     let read = |asker: &mut Asker, direction, count| match asker.ask(StorageRequest::ReadBlocks(
         BlocksRequest {
+            note_order: notebook_model::NoteOrder::Created,
             from: block_id(4),
             direction,
             count,
@@ -217,6 +220,7 @@ fn blocks_are_read_forward_and_backward_from_a_block_without_it() {
 fn reading_beside_a_block_that_is_not_there_is_refused() {
     let mut asker = Asker::open_new();
     let request = BlocksRequest {
+        note_order: notebook_model::NoteOrder::Created,
         from: block_id(4),
         direction: Direction::Forward,
         count: 1,
@@ -353,6 +357,7 @@ fn launch_in(
     now: i64,
 ) -> LaunchedNotebook {
     let request = LaunchRequest {
+        note_order: None,
         notebook: None,
         environment,
         blocks_before: 0,

@@ -1,7 +1,7 @@
 use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NotebookId, Selection,
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
     TextOffset, TextPosition,
 };
 
@@ -61,6 +61,7 @@ pub struct InterfaceModel {
     notebook_view_focused: bool,
     sidebar_arrangement: SidebarArrangement,
     dates_read: DatesRead,
+    note_order: NoteOrder,
     chrome: ChromeShowing,
 }
 
@@ -299,6 +300,7 @@ impl InterfaceModel {
             notebook_view_focused: true,
             sidebar_arrangement: SidebarArrangement::Beside,
             dates_read: DatesRead::Full,
+            note_order: NoteOrder::Written,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
         }
     }

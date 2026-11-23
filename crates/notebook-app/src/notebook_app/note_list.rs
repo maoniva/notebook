@@ -60,7 +60,7 @@ impl NotebookApp {
                     shown: place.shown,
                     buttons_top,
                 }),
-                None => header.hide(),
+                None => header.hide(time),
             }
         }
         let now = self.launch_time.after(self.last_event_time.0);
@@ -86,7 +86,7 @@ impl NotebookApp {
         if note_list.follow_note_read(note_read, time) {
             self.requests.push(HostRequest::Frame);
         }
-        note_list.give_rows(notes, now, &mut self.fonts);
+        note_list.give_rows((notes, self.model.note_order()), now, &mut self.fonts);
     }
 
     pub(super) fn note_list_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -124,6 +124,9 @@ impl NotebookApp {
             self.keep_note_list_in_place(time);
             return Some(outcome);
         }
+        if response.opens_note_order_menu {
+            self.open_note_order_menu(false, time);
+        }
         response.taken.then_some(EventOutcome::Handled)
     }
 
@@ -133,6 +136,9 @@ impl NotebookApp {
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
             switcher.advance(time);
+        }
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            header.advance(time);
         }
         self.keep_note_list_in_place(time);
     }

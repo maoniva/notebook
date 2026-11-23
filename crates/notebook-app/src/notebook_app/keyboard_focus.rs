@@ -14,6 +14,7 @@ const NOTE_LIST: ControlId = ControlId::new("note list", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
 const NOTES_SIDEBAR_NEW_NOTE: ControlId = ControlId::new("notes sidebar new note", 0);
+const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
 
 impl NotebookApp {
     pub(super) fn focus_takes_key(
@@ -41,6 +42,11 @@ impl NotebookApp {
         if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
             self.keyboard_focus.key_used();
             self.open_notebook_menu(true, time);
+            return Some(EventOutcome::Handled);
+        }
+        if focused == NOTE_ORDER_BUTTON && opens_menu(key) {
+            self.keyboard_focus.key_used();
+            self.open_note_order_menu(true, time);
             return Some(EventOutcome::Handled);
         }
         let pressed = key.state == KeyState::Pressed

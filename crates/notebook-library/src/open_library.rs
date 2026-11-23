@@ -4,7 +4,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{BlockId, ListNumbering, NoteBlock, NotebookId, Time};
+use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -69,7 +69,15 @@ pub enum AwaitedAnswer {
     Saved,
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
-    Around(PlaceRequest),
+    Around(PlaceRequest, NotesSinceSent),
+}
+
+/// Whether notes moved in the note order since a read that crosses from note to note was sent, so that it walked an
+/// order the library no longer holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotesSinceSent {
+    Unmoved,
+    Moved,
 }
 
 impl AwaitedAnswer {
@@ -81,7 +89,7 @@ impl AwaitedAnswer {
             | Self::Sidebars
             | Self::Choices
             | Self::Saved => false,
-            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(_) => true,
+            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
 }
@@ -104,6 +112,8 @@ pub struct OpenLibrary {
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
     pub(crate) saving: Saving,
+    pub(crate) note_order: NoteOrder,
+    pub(crate) wanted_note_order: NoteOrder,
 }
 
 impl OpenLibrary {
@@ -127,6 +137,8 @@ impl OpenLibrary {
             failure: None,
             undo_steps: UndoSteps::default(),
             saving: Saving::default(),
+            note_order: NoteOrder::Written,
+            wanted_note_order: NoteOrder::Written,
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
@@ -164,6 +176,7 @@ impl OpenLibrary {
             from,
             direction,
             count,
+            note_order: self.note_order,
         };
         self.send(
             StorageRequest::ReadBlocks(request),
@@ -267,7 +280,7 @@ impl OpenLibrary {
         self.awaited.iter().any(|(_, awaited)| {
             matches!(
                 awaited,
-                AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(_)
+                AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(..)
             )
         })
     }

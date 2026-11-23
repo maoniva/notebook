@@ -105,6 +105,7 @@ pub fn notes_of_lines(texts: &[&str]) -> Save {
             notebook,
             created,
             modified: created,
+            written: None,
         };
         blocks.extend(blocks_of_lines(&mut numbers, note, text));
         notes.push(note);
@@ -156,6 +157,7 @@ fn made_up_note(numbers: &mut SeededNumbers, notebook: NotebookId, note_index: u
         notebook,
         created,
         modified: Time::from_unix_millis(created.unix_millis() + hours_changed_after * HOUR_MILLIS),
+        written: None,
     }
 }
 

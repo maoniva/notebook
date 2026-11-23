@@ -182,7 +182,7 @@ impl NotebookApp {
                 HitKind::Toolbar
             };
         }
-        if self.toolbar_contains(point) || self.notebook_menu_contains(point) {
+        if self.toolbar_contains(point) || self.open_menu_contains(point) {
             return HitKind::Toolbar;
         }
         if self.sidebars_hold(point) {

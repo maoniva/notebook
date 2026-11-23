@@ -1,6 +1,6 @@
 use host_contract::{KeyConventions, KeyEvent, KeyState};
 use notebook_editing::MoveDirection;
-use notebook_model::{Formats, Kind};
+use notebook_model::{Formats, Kind, NoteOrder};
 
 pub use crate::action_table::ACTIONS;
 pub use crate::caret_movement::CaretMovement;
@@ -77,6 +77,8 @@ pub enum NamedAction {
     ToggleSidebar(Sidebar),
     /// Switches the info sidebar's dates between relative, as "3 days ago", and full.
     ToggleRelativeDates,
+    /// Puts the notebook view's notes and the note list's rows in the note order, by written, created or modified.
+    SetNoteOrder(NoteOrder),
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

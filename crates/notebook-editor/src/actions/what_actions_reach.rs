@@ -20,7 +20,7 @@ impl NamedAction {
     }
 
     /// Whether a key may name the action while another control than the notebook view has the keyboard's focus:
-    /// making a note, the sidebars and the text size, which act wherever the focus is.
+    /// making a note, the sidebars, the note order and the text size, which act wherever the focus is.
     #[must_use]
     pub const fn applies_wherever_the_focus_is(self) -> bool {
         matches!(
@@ -28,6 +28,7 @@ impl NamedAction {
             Self::NewNote
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates
+                | Self::SetNoteOrder(_)
                 | Self::ChangeTextSize(_)
         )
     }
@@ -42,6 +43,7 @@ impl NamedAction {
             Self::ShowEditMenu
                 | Self::ToggleSidebar(_)
                 | Self::ToggleRelativeDates
+                | Self::SetNoteOrder(_)
                 | Self::MoveToNotebookEnd(_)
                 | Self::NewNote
                 | Self::Undo

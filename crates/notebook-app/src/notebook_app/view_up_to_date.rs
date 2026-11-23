@@ -62,6 +62,9 @@ impl NotebookApp {
             }
             self.start_text_input();
         }
+        if brought_blocks {
+            self.follow_moved_notes();
+        }
         brought_blocks
     }
 }

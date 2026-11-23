@@ -36,5 +36,5 @@ pub use scratch_folder::ScratchFolder;
 pub use script::{
     InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure, ScriptHost,
     assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,
-    save_viewport_anchor, start_storage_that_answers_at_once,
+    save_note_order, save_viewport_anchor, start_storage_that_answers_at_once,
 };

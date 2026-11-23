@@ -237,6 +237,24 @@ pub fn save_viewport_anchor(
         .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))
 }
 
+/// Saves `note_order` as the chosen note order into the library file at `path`, so that the next launch reads its
+/// notes in that order.
+///
+/// # Errors
+///
+/// When the library file cannot be opened or written.
+pub fn save_note_order(path: &Path, note_order: notebook_model::NoteOrder) -> Result<(), String> {
+    let save = Save {
+        choices: Some(notebook_store::SavedChoices {
+            note_order,
+            ..notebook_store::SavedChoices::default()
+        }),
+        ..Save::default()
+    };
+    write_library_file(save, path)
+        .map_err(|error| format!("the note order cannot be saved: {error}"))
+}
+
 fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
     Box::new(TestHost::new(app, state))
 }

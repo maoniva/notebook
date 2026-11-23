@@ -106,6 +106,7 @@ impl ScriptRun {
             .map_err(|error| format!("the storage thread cannot start: {error}"))?;
         let launch = notebook_store::LaunchRequest {
             notebook: None,
+            note_order: None,
             environment: notebook_store::FingerprintedTextLayoutEnvironment {
                 text_width: 400,
                 text_size: 13,

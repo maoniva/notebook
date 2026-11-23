@@ -14,6 +14,7 @@ impl NotebookApp {
         let blocks_per_screen = self.blocks_per_screen();
         let request = LaunchRequest {
             notebook: Some(notebook),
+            note_order: Some(self.library.note_order()),
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,

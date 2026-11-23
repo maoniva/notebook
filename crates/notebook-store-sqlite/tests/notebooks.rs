@@ -15,6 +15,7 @@ fn other_notebook(number: u32) -> NotebookId {
 
 const fn launch_request(notebook: Option<NotebookId>) -> LaunchRequest {
     LaunchRequest {
+        note_order: None,
         notebook,
         environment: ENVIRONMENT,
         blocks_before: 5,
@@ -111,6 +112,7 @@ fn the_current_notebook_saved_on_the_device_opens_at_the_next_launch() {
     let mut asker = Asker::open(&path);
     three_notebooks(&mut asker);
     let choices = SavedChoices {
+        note_order: notebook_model::NoteOrder::Written,
         dates_read_as_relative: false,
         current_notebook: Some(other_notebook(2)),
     };
@@ -175,6 +177,7 @@ fn removing_a_notebook_removes_its_notes_and_the_current_notebook_choice() {
     let mut asker = Asker::open_new();
     three_notebooks(&mut asker);
     let choices = SavedChoices {
+        note_order: notebook_model::NoteOrder::Written,
         dates_read_as_relative: false,
         current_notebook: Some(other_notebook(1)),
     };

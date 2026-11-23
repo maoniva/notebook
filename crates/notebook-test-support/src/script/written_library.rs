@@ -28,7 +28,16 @@ pub struct WrittenNote {
     pub line: usize,
     /// Which of the script's notebooks holds it.
     pub notebook: usize,
+    pub dates: WrittenNoteDates,
     pub blocks: Vec<WrittenBlock>,
+}
+
+/// The dates a script gives a note on the line that starts it: a written day, and when it was modified when that is
+/// not when it was created.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WrittenNoteDates {
+    pub written: Option<i32>,
+    pub modified: Option<Time>,
 }
 
 /// A block written in a script, on its own line.
@@ -60,7 +69,8 @@ pub fn written_library(written: &WrittenNotebooks) -> Result<Save, Failure> {
             id,
             notebook,
             created,
-            modified: created,
+            modified: note.dates.modified.unwrap_or(created),
+            written: note.dates.written,
         });
         let block_count =
             u32::try_from(note.blocks.len()).expect("a note of fewer than 2^32 blocks");

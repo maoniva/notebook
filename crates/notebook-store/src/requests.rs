@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notebook_model::{BlockId, ListNumbering, NoteId, NotebookId, Time};
+use notebook_model::{BlockId, ListNumbering, NoteDates, NoteId, NoteOrder, NotebookId, Time};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
@@ -21,6 +21,9 @@ pub struct LaunchRequest {
     /// The notebook to open, or `None` at launch for the one this device was last in, or the first by name when it
     /// kept none.
     pub notebook: Option<NotebookId>,
+    /// The note order to read the notes in, or `None` at launch for the one this device kept, or written when it
+    /// kept none.
+    pub note_order: Option<NoteOrder>,
     /// The text layout environment the launch lays out in.
     pub environment: FingerprintedTextLayoutEnvironment,
     /// How many blocks to read before the anchor's block.
@@ -49,6 +52,8 @@ pub struct BlocksRequest {
     pub direction: Direction,
     /// The most blocks to read.
     pub count: u32,
+    /// The note order to cross from note to note in.
+    pub note_order: NoteOrder,
 }
 
 /// Which blocks of a note to read.
@@ -84,6 +89,8 @@ pub struct PlaceRequest {
     pub blocks_before: u32,
     /// How many blocks to read from the block at the place on, that block included.
     pub blocks_after: u32,
+    /// The note order to cross from note to note in.
+    pub note_order: NoteOrder,
 }
 
 /// The blocks read around a place.
@@ -120,6 +127,8 @@ pub struct NoteSummary {
     pub created: Time,
     /// When a person last changed it.
     pub modified: Time,
+    /// The day a person says it was written, as days since the Unix epoch, when a person set one.
+    pub written: Option<i32>,
     /// How many blocks it holds.
     pub block_count: u64,
     /// The total length in UTF-8 bytes of its block texts.
@@ -132,6 +141,19 @@ pub struct NoteSummary {
     pub height: Option<u32>,
     /// Its note preview, or `None` for a blank note.
     pub preview: Option<String>,
+}
+
+impl NoteSummary {
+    /// What places it in each note order.
+    #[must_use]
+    pub const fn dates(&self) -> NoteDates {
+        NoteDates {
+            id: self.id,
+            created: self.created,
+            modified: self.modified,
+            written: self.written,
+        }
+    }
 }
 
 /// The viewport anchor a notebook opens at.
@@ -169,6 +191,8 @@ pub struct LaunchedNotebook {
     pub id: NotebookId,
     /// Its name.
     pub name: String,
+    /// The note order its notes and blocks were read in.
+    pub note_order: NoteOrder,
     /// Its notes, in notebook order.
     pub notes: Vec<NoteSummary>,
     /// Where it opens. `None` when it holds no block.
@@ -201,6 +225,8 @@ pub struct NoteToPut {
     pub created: Time,
     /// When a person last changed it.
     pub modified: Time,
+    /// The day a person says it was written, as days since the Unix epoch, when a person set one.
+    pub written: Option<i32>,
 }
 
 /// A note height to save.
@@ -255,6 +281,8 @@ pub struct SavedChoices {
     pub dates_read_as_relative: bool,
     /// The notebook the person was last in, which opens at the next launch; `None` for the first by name.
     pub current_notebook: Option<NotebookId>,
+    /// The note order the notebook view and the note list show.
+    pub note_order: NoteOrder,
 }
 
 /// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person

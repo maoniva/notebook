@@ -197,8 +197,13 @@ sidebar:
   them. It is the kit's `HeaderButton` (`docs/design/controls.md`, "A header button"), 28 by 26, showing a square
   with a pencil, labelled "New Note", a part of the group "Notes Sidebar". It is part of the sidebar's content, so
   it slides in and out with it and takes presses only where it shows. A press sends `NewNote`, as Cmd+N / Ctrl+N
-  does. The Swift app put Settings and Sort beside it; Settings is out of this phase and the note order menu is
-  #131's.
+  does. The Swift app put Settings and Sort beside it; Settings is out of this phase.
+- **A Note Order button** before it, 4 to its leading side, built by #131: the same kind of button, showing three
+  lines each shorter than the one above, described as `menu button "Note Order"`, expanded while its menu is open.
+  A press, or Return, Space, Down or Up while it has the keyboard's focus, opens the kit's menu below it, labelled
+  "Note Order", with the items Written, Created and Edited and a check mark on the current order. Choosing one
+  sends `SetNoteOrder`. The header holds the menu as the notebook switcher holds its own, and the app offers events
+  to whichever of the two is open.
 
 ### The note list
 
@@ -209,9 +214,10 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   30 at the foot, in the second line's type and the secondary ink, 18 in from the sidebar's left edge: "1 note" or
   "<n> notes". An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred
   in the sidebar, in place of the count line.
-- **A row** reads the note preview, or "New Note" for a blank note, over the date of the note's created time: the
-  time if it is today, "Nov 22" if it is this year, and "Nov 22, 2025" otherwise, counted in UTC
-  (`docs/not-yet.md`). The note order ticket (#131) gives each order its own date. A row's key is a hash of its
+- **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
+  time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
+  it is this year, and "Nov 22, 2025" otherwise, counted in UTC (`docs/not-yet.md`); under Written, a note with a
+  written day shows that day, as "Nov 22" or "Nov 22, 2025", even when it is today. A row's key is a hash of its
   note's id, so its `ControlId` stays the same wherever the row is.
 - **The marked row** is the row of the note being read: the note of the viewport anchor's block, worked out each
   frame and after each event. When it changes the list reveals it over 180 ms; the first marking, as the sidebar
@@ -419,7 +425,7 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 | The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it under `Beside` |
 | The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `SidebarStrip` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
-| The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | reading the notes in the new order with the viewport anchor's block kept, and saving it |
+| The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | saving what is unsaved and the choice, then sorting the notes it holds into the new order with no read, keeping the viewport anchor's block on screen (`docs/design/storage.md`, "The note order in every read") |
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote`, `SwitchNotebook` and `ShowRecentlyDeleted` empty it | asking storage for the matches, and dropping an answer to an older text |
 | What the note list shows | `NoteListShows`: `Notes`, `RecentlyDeleted` | Whether the note list shows the notebook's notes or its deleted ones | `ShowRecentlyDeleted`, `ShowNotes`; `SwitchNotebook` goes back to `Notes` | reading the rows |
 | How dates read | `DatesRead`: `Full`, `Relative` | Whether the info sidebar's dates read as "3 days ago" | `ToggleRelativeDates` | saving it |
