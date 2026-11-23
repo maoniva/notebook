@@ -1,0 +1,92 @@
+use notebook_sync_net::{NotAnAddress, SyncServerAddress};
+
+#[test]
+fn a_local_worker_s_address_names_its_port_and_no_tls() {
+    let address = SyncServerAddress::parse("http://127.0.0.1:8787\n").expect("an address");
+    assert_eq!(
+        (
+            address.is_secure(),
+            address.host(),
+            address.port(),
+            address.request_url("/lib/x/pull"),
+            address.socket_url("/lib/x/socket"),
+        ),
+        (
+            false,
+            "127.0.0.1",
+            8787,
+            "http://127.0.0.1:8787/lib/x/pull".to_owned(),
+            "ws://127.0.0.1:8787/lib/x/socket".to_owned(),
+        )
+    );
+}
+
+#[test]
+fn a_deployed_worker_s_address_goes_over_tls_on_its_usual_port() {
+    let address =
+        SyncServerAddress::parse("https://notebook-sync.example.workers.dev/").expect("an address");
+    assert_eq!(
+        (
+            address.is_secure(),
+            address.port(),
+            address.request_url("/health"),
+            address.socket_url("/lib/x/socket"),
+        ),
+        (
+            true,
+            443,
+            "https://notebook-sync.example.workers.dev/health".to_owned(),
+            "wss://notebook-sync.example.workers.dev/lib/x/socket".to_owned(),
+        )
+    );
+}
+
+#[test]
+fn an_address_with_another_scheme_a_path_or_no_host_is_refused() {
+    let refused: Vec<_> = [
+        "ftp://example.com",
+        "https://example.com/sync",
+        "https://",
+        "http://:8787",
+        "http://example.com:port",
+        "example.com",
+    ]
+    .into_iter()
+    .map(SyncServerAddress::parse)
+    .collect();
+    assert_eq!(
+        refused,
+        vec![
+            Err(NotAnAddress("ftp://example.com".to_owned())),
+            Err(NotAnAddress("https://example.com/sync".to_owned())),
+            Err(NotAnAddress("https://".to_owned())),
+            Err(NotAnAddress("http://:8787".to_owned())),
+            Err(NotAnAddress("http://example.com:port".to_owned())),
+            Err(NotAnAddress("example.com".to_owned())),
+        ]
+    );
+}
+
+#[test]
+fn a_developer_build_syncs_with_the_address_it_is_given_at_launch() {
+    assert_eq!(
+        SyncServerAddress::for_program(Some("http://127.0.0.1:8787")),
+        Ok(Some(
+            SyncServerAddress::parse("http://127.0.0.1:8787").expect("an address")
+        ))
+    );
+}
+
+#[test]
+fn a_program_built_with_no_address_and_given_none_syncs_nothing() {
+    assert_eq!(SyncServerAddress::for_program(None), Ok(None));
+    assert_eq!(SyncServerAddress::for_program(Some("  ")), Ok(None));
+}
+
+#[test]
+fn an_address_given_at_launch_that_does_not_parse_is_refused_rather_than_replaced() {
+    assert_eq!(
+        SyncServerAddress::for_program(Some("127.0.0.1:8787")),
+        Err(NotAnAddress("127.0.0.1:8787".to_owned()))
+    );
+}

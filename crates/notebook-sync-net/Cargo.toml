@@ -1,0 +1,37 @@
+[package]
+name = "notebook-sync-net"
+description = "The sync engine's threads in the programs: the sync thread and the socket thread, over HTTPS and a WebSocket."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-sync-net"
+path = "tests/main.rs"
+
+[dependencies]
+notebook-store = { path = "../notebook-store" }
+notebook-sync = { path = "../notebook-sync" }
+notebook-sync-contract = { path = "../notebook-sync-contract" }
+sync-protocol = { path = "../sync-protocol" }
+serde = "1.0.229"
+ring = "0.17.14"
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-platform-verifier = "=0.7.1"
+tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+
+[dev-dependencies]
+notebook-model = { path = "../notebook-model" }
+notebook-store-sqlite = { path = "../notebook-store-sqlite" }
+notebook-test-support = { path = "../notebook-test-support" }
+sync-test-server = { path = "../sync-test-server" }
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-use host_contract::{HostRequest, HostTime, Lifecycle, ThreadWaker};
+use host_contract::{HostRequest, HostTime, Lifecycle, Secrets, ThreadWaker};
 use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreAnswer, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
@@ -35,13 +35,27 @@ impl NotebookApp {
         match lifecycle {
             Lifecycle::Foreground => {
                 self.come_to_foreground();
-                self.tell_engine(ToEngine::Foreground);
+                self.tell_engine_foreground();
             }
             Lifecycle::Background => {
                 self.save_on_leaving(time);
                 self.tell_engine(ToEngine::Background);
             }
             Lifecycle::CloseRequested => self.save_and_close(time),
+        }
+    }
+
+    /// Tells the engine the app is in front, or closes it when the host keeps no secrets, since no engine can join a
+    /// library there.
+    pub(super) fn tell_engine_foreground(&mut self) {
+        let keeps_no_secrets = self
+            .host_state
+            .is_some_and(|state| state.abilities.secrets == Secrets::Unavailable);
+        if keeps_no_secrets {
+            self.tell_engine(ToEngine::Close);
+            self.sync.engine = None;
+        } else {
+            self.tell_engine(ToEngine::Foreground);
         }
     }
 

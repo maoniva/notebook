@@ -58,76 +58,93 @@ impl HarnessServer {
     /// Says which request the server refused.
     pub fn join_device(&mut self) -> Result<SyncAccess, String> {
         self.devices += 1;
-        let number = self.devices;
-        let key = DeviceKey::from_scalar([number; 32]).ok_or("no device key")?;
-        let library = HARNESS_LIBRARY;
-        if number == 1 {
-            let claim = ClaimRequest {
-                device: registration(&key),
-                verifier: proof(0)?.verifier(),
-            };
-            self.server
-                .claim(library, &claim)
-                .map_err(|failure| format!("the claim failed: {failure:?}"))?;
-        } else {
-            let counter = self
-                .server
-                .admission_counter(library)
-                .map_err(|failure| format!("reading the counter failed: {failure:?}"))?
-                .counter
-                .get();
-            let request = AdmissionRequest {
-                device: registration(&key),
-                proof: proof(counter)?,
-                next_verifier: proof(counter + 1)?.verifier(),
-            };
-            self.server
-                .admit(library, &request)
-                .map_err(|failure| format!("the admission failed: {failure:?}"))?;
-        }
-        let device_id = key.device_id();
-        let challenge = self
-            .server
-            .challenge(library, &ChallengeRequest { device_id })
-            .map_err(|failure| format!("the challenge failed: {failure:?}"))?;
-        let session = self
-            .server
-            .session(
-                library,
-                &SessionRequest {
-                    device_id,
-                    nonce: challenge.nonce,
-                    signature: key.sign(&auth_message(library, &challenge.nonce)),
-                },
-            )
-            .map_err(|failure| format!("signing in failed: {failure:?}"))?;
-        let writer = Writer::parse(&format!("device-{number}")).ok_or("no writer")?;
-        Ok(SyncAccess::new(
-            SignedIn {
-                library,
-                token: session.token,
-            },
+        let (signed, writer) = join_library(
+            &mut self.server,
+            HARNESS_LIBRARY,
             &HARNESS_LIBRARY_KEY,
-            writer,
-        ))
+            self.devices,
+        )?;
+        Ok(SyncAccess::new(signed, &HARNESS_LIBRARY_KEY, writer))
     }
 }
 
-fn proof(counter: u64) -> Result<AdmissionProof, String> {
-    let counter = AdmissionCounter::new(counter).ok_or("no admission counter")?;
-    Ok(AdmissionProof::derive(
-        &HARNESS_LIBRARY_KEY,
-        HARNESS_LIBRARY,
-        counter,
+/// Joins device `number` to `library` on `server` and signs it in, as the harness gives a device its access.
+///
+/// Device 1 claims the library and each other is admitted by the proof of `key`. Each device's key is made from its
+/// number, and it writes as `device-<number>`.
+///
+/// # Errors
+///
+/// Says which request the server refused.
+pub fn join_library(
+    server: &mut dyn SyncServer,
+    library: LibraryId,
+    key: &LibraryKey,
+    number: u8,
+) -> Result<(SignedIn, Writer), String> {
+    let device_key = DeviceKey::from_scalar([number; 32]).ok_or("no device key")?;
+    if number == 1 {
+        let claim = ClaimRequest {
+            device: registration(&device_key, library, key),
+            verifier: proof(library, key, 0)?.verifier(),
+        };
+        server
+            .claim(library, &claim)
+            .map_err(|failure| format!("the claim failed: {failure:?}"))?;
+    } else {
+        let counter = server
+            .admission_counter(library)
+            .map_err(|failure| format!("reading the counter failed: {failure:?}"))?
+            .counter
+            .get();
+        let request = AdmissionRequest {
+            device: registration(&device_key, library, key),
+            proof: proof(library, key, counter)?,
+            next_verifier: proof(library, key, counter + 1)?.verifier(),
+        };
+        server
+            .admit(library, &request)
+            .map_err(|failure| format!("the admission failed: {failure:?}"))?;
+    }
+    let device_id = device_key.device_id();
+    let challenge = server
+        .challenge(library, &ChallengeRequest { device_id })
+        .map_err(|failure| format!("the challenge failed: {failure:?}"))?;
+    let session = server
+        .session(
+            library,
+            &SessionRequest {
+                device_id,
+                nonce: challenge.nonce,
+                signature: device_key.sign(&auth_message(library, &challenge.nonce)),
+            },
+        )
+        .map_err(|failure| format!("signing in failed: {failure:?}"))?;
+    let writer = Writer::parse(&format!("device-{number}")).ok_or("no writer")?;
+    Ok((
+        SignedIn {
+            library,
+            token: session.token,
+        },
+        writer,
     ))
 }
 
-fn registration(key: &DeviceKey) -> DeviceRegistration {
-    let subkey = SealingRoot::derive(&HARNESS_LIBRARY_KEY, HARNESS_LIBRARY).device_subkey();
+fn proof(library: LibraryId, key: &LibraryKey, counter: u64) -> Result<AdmissionProof, String> {
+    let counter = AdmissionCounter::new(counter).ok_or("no admission counter")?;
+    Ok(AdmissionProof::derive(key, library, counter))
+}
+
+fn registration(
+    device_key: &DeviceKey,
+    library: LibraryId,
+    key: &LibraryKey,
+) -> DeviceRegistration {
+    let subkey = SealingRoot::derive(key, library).device_subkey();
     DeviceRegistration {
-        device_id: key.device_id(),
-        label: key.label(&subkey, [7; 12]),
-        sign_pub: key.sign_pub(),
+        device_id: device_key.device_id(),
+        label: device_key.label(&subkey, [7; 12]),
+        sign_pub: device_key.sign_pub(),
     }
 }
 

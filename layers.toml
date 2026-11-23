@@ -33,10 +33,10 @@ platform-crates = [
     "host-linux",
     "host-macos",
 ]
-# `notebook-merge` and `notebook-sync-net` join the list when their code lands (docs/design/sync.md, "Crates").
-# `notebook-sync-contract`, which the app depends on, never does.
-sync-engine = ["sync-protocol", "notebook-sync", "sync-test-server"]
-adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
+# `notebook-merge` joins the list when its code lands (docs/design/sync.md, "Crates"). `notebook-sync-contract`, which
+# the app depends on, never does.
+sync-engine = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server"]
+adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite", "notebook-sync-net"]
 test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "sync-test-server"]
 tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
 kit = [
@@ -107,13 +107,18 @@ crates = ["notebook-store-sqlite"]
 [[heavy]]
 kind = "cryptography"
 libraries = ["p256", "aes-gcm", "hkdf", "sha2"]
-# notebook-sync and sync-test-server reach them only through sync-protocol.
-crates = ["sync-protocol", "notebook-sync", "sync-test-server"]
+# notebook-sync, notebook-sync-net and sync-test-server reach them only through sync-protocol.
+crates = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server"]
 
 [[heavy]]
 kind = "JSON"
 # Not serde itself, which winit and parley reach already.
 libraries = ["serde_json"]
 # xtask reads `cargo metadata` with it; it is a tool and never ships.
-# notebook-sync and sync-test-server reach it only through sync-protocol.
-crates = ["sync-protocol", "notebook-sync", "sync-test-server", "xtask"]
+# notebook-sync, notebook-sync-net and sync-test-server reach it only through sync-protocol.
+crates = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server", "xtask"]
+
+[[heavy]]
+kind = "network"
+libraries = ["ureq", "ureq-proto", "tungstenite", "rustls", "rustls-*", "ring"]
+crates = ["notebook-sync-net"]

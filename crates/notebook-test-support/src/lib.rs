@@ -11,7 +11,8 @@
 //! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
 //! differed. The crate's test program runs every script in its `scripts` folder. [`run_script_file_on`] runs one on
 //! another [`ScriptHost`], such as a real host's window that the `notebook-script-driver` program drives.
-//! [`sync_harness`] runs several devices' sync engines, as a script's `devices` line does.
+//! [`sync_harness`] runs several devices' sync engines, as a script's `devices` line does, and [`make_sync_access`],
+//! which the `make-sync-access` program runs, gives real programs access to a scratch library on a sync server.
 
 mod content;
 mod generate_command;
@@ -26,6 +27,7 @@ mod scratch_folder;
 mod script;
 mod search_times;
 mod slice_writing_times;
+mod sync_access;
 /// The multi-device harness, which steps several devices' sync engines with no thread.
 ///
 /// The devices share one in-memory server, each with its own library file and key, and a test decides when each
@@ -49,3 +51,4 @@ pub use script::{
 };
 pub use search_times::{SEARCHES, time_search};
 pub use slice_writing_times::time_slice_writes;
+pub use sync_access::make_sync_access;

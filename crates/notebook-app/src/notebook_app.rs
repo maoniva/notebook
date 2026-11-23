@@ -11,7 +11,6 @@ use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting}
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
-use notebook_sync_contract::ToEngine;
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
@@ -342,7 +341,7 @@ impl NotebookApp {
             now: self.launch_time,
         });
         self.requests.push(HostRequest::Frame);
-        self.tell_engine(ToEngine::Foreground);
+        self.tell_engine_foreground();
     }
 
     fn change_state(&mut self, state: HostState, time: HostTime) {

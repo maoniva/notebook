@@ -2,7 +2,10 @@
 # The sync Worker in services/sync, on its own toolchain of Node, pnpm and wrangler (ADR 0018). `test` installs the
 # locked packages, checks the types and runs the Worker's own tests under Miniflare; `dev` starts the Worker under
 # `wrangler dev` on 127.0.0.1, with its state in /var/tmp/notebook-rust/sync-worker/<run>/; `contract` starts the
-# Worker's test build the same way on a free port and runs the contract scenarios of `sync-test-server` against it.
+# Worker's test build the same way on a free port and runs against it the contract scenarios of `sync-test-server`,
+# the tests of `notebook-sync-net` that need it (the scenarios through the network client, and its sync threads), and,
+# when it is given no arguments to pass on, two real desktop programs syncing through it
+# (tools/sync-two-programs-linux.sh).
 # Run it through `livetree task sync-worker-test`, `sync-worker-dev` and `sync-worker`.
 #
 # Usage: tools/sync-worker.sh test [vitest argument ...]
@@ -80,7 +83,8 @@ run_contract() {
     echo "sync-worker: the Worker's test build on http://127.0.0.1:$port, state in $state"
     cd "$repository"
     if NOTEBOOK_SYNC_WORKER="http://127.0.0.1:$port" cargo nextest run --locked --profile sync-worker \
-        -p sync-test-server "$@"; then
+        -p sync-test-server -p notebook-sync-net "$@" \
+        && { [ $# -gt 0 ] || tools/sync-two-programs-linux.sh "http://127.0.0.1:$port" "$state/two-programs"; }; then
         kill "$worker" 2>/dev/null
         wait "$worker" 2>/dev/null || true
         trap - EXIT

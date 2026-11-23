@@ -87,6 +87,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
 | `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
 | `notebook-sync` | The sync engine: records and their payloads in their canonical encoding; the rounds that pull, apply and push, as a state machine with no input or output (`SyncRounds`); its part work and the receipt of a remote change; and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
+| `notebook-sync-net` | The sync engine's end of the sync contract in the programs: the sync thread, which runs `notebook-sync`'s rounds against the server, with their backoff and the lifecycle, and reaches the library file by part work; the socket thread, which keeps the WebSocket and its ping; the network client behind `SyncServer`, over HTTPS through ureq and the socket through tungstenite, with TLS through rustls and ring; and where a program finds the server's address (`docs/design/sync.md`, "The sync thread") | Merge rules, queries |
 | `notebook-test-support` | Generated libraries, fixtures, the script runner, and the multi-device harness, which steps each device's sync engine with no thread on one in-memory server | Shipped code |
 | `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
@@ -100,9 +101,10 @@ client meets it only over HTTP and its socket, so no crate depends on it and no 
 `livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
 `sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
 
-`sync-protocol`, `notebook-sync` and `sync-test-server` are the first crates of the sync engine, and
-`notebook-app` sees them only through `notebook-sync-contract`. The rest of the engine, `notebook-merge` and
-`notebook-sync-net`, is in `docs/design/sync.md`, "Crates", and joins the table above when its code lands.
+`sync-protocol`, `notebook-sync`, `notebook-sync-net` and `sync-test-server` are the crates of the sync engine so
+far, and `notebook-app` sees them only through `notebook-sync-contract`: the programs make the engine with
+`notebook-sync-net` and hand the app its end. The rest of the engine, `notebook-merge`, is in `docs/design/sync.md`,
+"Crates", and joins the table above when its code lands.
 
 Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
 hooks, lives in a test-only
@@ -122,7 +124,7 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry         sync-protocol
 
 adapters, used only by layer 6 and by tests:
-   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite
+   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
    notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    sync-test-server
@@ -145,7 +147,8 @@ the sync engine.
    in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
-   `sync-protocol`, and in the test-only `sync-test-server`, which reaches them only through it. All but
+   `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
+   them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
    `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
    two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
    are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
@@ -243,11 +246,14 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## Threads and launch
 
-Two threads and no async runtime (ADR 0008):
+Two threads, two more when the program syncs, and no async runtime (ADR 0008):
 
 - **Interface thread:** the host's main thread. The open library, the editor, layout and display lists live here.
 - **Storage thread:** owns the one database connection. Requests go in and replies come back as messages. A file
   part's crate sends it part work on the same channel, which answers by itself (`docs/design/storage.md`).
+- **Sync thread** and **socket thread**, in `notebook-sync-net`, only when the program has a sync server's address:
+  the first runs the rounds, blocking on each request, and the second blocks reading the WebSocket
+  (`docs/design/sync.md`, "The sync thread").
 
 Launch runs the slow things side by side. The storage thread opens the file and reads the first screen of blocks
 while the host opens the window and its surface. The interface thread then lays out one screen and
@@ -314,6 +320,7 @@ and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never rea
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
 | Sync's JSON | serde_json, on serde | `sync-protocol` |
+| Sync's network | ureq for HTTPS, tungstenite for the WebSocket, rustls with ring for TLS, and rustls-platform-verifier for the platform's own check of certificates | `notebook-sync-net` |
 
 The clipboard is clipboard-rs rather than the survey's arboard because arboard writes only text, HTML and images
 on Linux, and the host contract's clipboard carries representations under any name, the app's own format among them.
