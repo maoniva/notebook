@@ -9,8 +9,10 @@ changed it. This note does not repeat their reasons. It settles what the spec li
 and the tickets" and everything else the interface needs decided, and says where it narrows the spec.
 
 It is the interface over `docs/design/generated-text.md` (4.2, on the branch `phase-4-model-text-design-note`), and
-uses that note's sources, annotations, edits and reads as written. "What this note needs of the note on generated
-text" lists the five places where review needs that note extended, each with its reason.
+uses that note's sources, annotations, edits and reads as written. That note was amended to hold the five things
+review needed of it, and "What the note on generated text holds for this one" says where each is. The note on
+transcribing, `docs/design/transcribing.md` (4.3, on the branch `phase-4-transcribing-design-note`), makes the
+runs that are reviewed; "What the note on transcribing decides" lists what this note takes from it.
 
 The design is fresh (ADR 0001). The reading report "the Swift app's review side" on #169 says how the Swift app
 behaved. The owner wants the main interface to look like the Swift app, as a soft requirement; where this note
@@ -45,10 +47,10 @@ only by an action (ADR 0014), and the one new region that scrolls is a kit scrol
 | What is stored | Nothing but `block_stops`, which is rebuilt from blocks and never synced | "What is kept where" |
 | Where the code lives | One new crate, `notebook-alts-mode`, in layer 4; the rest in the crates that own each concern | "Which crate owns what" |
 
-**Where this note narrows the spec.** #191 says that choosing the current reading of a resolved alt again leaves it
-unresolved with its text unchanged. That holds here only when the text is the generation's. When the text is
-another reading the press changes nothing, because the note on generated text keeps an unresolved alt's text equal
-to the generation's and repairs any other on merge; Reset is the way back ("What a choice does").
+**Where the design narrows the spec.** #191 says that choosing the current reading of a resolved alt again leaves it
+unresolved with its text unchanged. That holds only when the text is the generation's. When the text is another
+reading the press changes nothing, and Reset is the way back. The narrowing is the note on generated text's, in
+the fourth row of the table of its "Choosing a reading", with its reason; "What a choice does" shows it.
 
 ## Words this note uses
 
@@ -73,7 +75,7 @@ Sizes are in pixels, written "mouse / finger" as `docs/design/controls.md` write
 |---|---|
 | `drawing`, `drawing-vello` | A filled path in the display list, for the popover's beak |
 | `interface-kit` | `Popover`; words that cannot be pressed as an item of a `Row`; the `Stepper`'s upright arrangement, its repeat while held and its answer when let go |
-| `notebook-editing` | The edits `ResetAlt`, `ResolveGuessedDateParts`, `ResetDate` and `PreselectObviousAlts`; the stops of a block |
+| `notebook-editing` | The edits `ResetAlt`, `ResolveGuessedDateParts`, `ResetDate` and `PreselectObviousAlts`, the last over 4.3's `preselect_alts`; the stops of a block |
 | `notebook-store` | `block_stops`; the reads of the block that holds the next stop and of a run's blocks that hold a stop |
 | `notebook-library` | Laying the loaded blocks over a read of a run's blocks; the count of other instances |
 | `notebook-drawing` | The underlines and the gap mark of a laid out block, and the rectangles a press finds an annotation by |
@@ -381,8 +383,10 @@ panel's edge. A divider stands between the groups below. Left to right:
 
 ### What a choice does
 
-A choice is the edit `ChooseReading` of the note on generated text, planned in `apply` as one `Alone` edit. The
-selection afterwards is the alt's stretch as the edit leaves it.
+A choice is the edit `ChooseReading` of the note on generated text, planned in `apply` as one `Alone` edit. What
+it does to the alt and the selection it leaves are that note's ("Choosing a reading"): the selection afterwards is
+the alt's stretch as the edit leaves it, or a caret at its start where the stretch is empty or the alt was
+dropped. The table is that note's, in the words of what the person presses:
 
 | The alt | The reading chosen | Afterwards |
 |---|---|---|
@@ -391,16 +395,18 @@ selection afterwards is the alt's stretch as the edit leaves it.
 | Resolved, its text the generation's | The generation's text | Unresolved |
 | Resolved, its text another reading or typed | The text as it stands | Nothing changes |
 | Resolved | A reading that is not the text | Resolved, with that reading as its text. When that reading is the generation's text, an alt a correction made is dropped instead, and the popover closes. |
-| Auto-resolved | Any reading, the text as it stands included | Resolved |
+| Auto-resolved | The text as it stands | Resolved, its text unchanged |
+| Auto-resolved | A reading that is not the text | As for a resolved alt |
 
-- **The fourth row is where this note narrows #191.** An unresolved alt's text is the generation's: the edits keep
-  that, the merge between devices repairs a block that breaks it, and carrying a correction and the stops both
-  read it. An alt left unresolved over another reading would be resolved again by the next merge. Reset says what
-  the person means there: put the model's text back and look again.
+- **The fourth row departs from #191's wording,** which has that press leave the alt unresolved with its text
+  unchanged. The note on generated text narrows it there and gives the reason: an unresolved alt's text is the
+  generation's. The stops read that rule too. Reset says what the person means there: put the model's text back
+  and look again.
 - **Reset** is the edit `ResetAlt { block, alt's start }`, new in `notebook-editing`: the alt's reading 0 becomes
   the stretch's text again with the alt's own source over it. An alt the model offered becomes unresolved and
   loses its time. An alt a correction made is dropped, and the popover closes with it. It needs no read: the note
-  on generated text keeps the generation's text and the source in the alt for this.
+  on generated text keeps the generation's text and the source in the alt for this. It is not `ChooseReading`,
+  which never leaves an alt unresolved over text it changed, and the selection it leaves is that edit's.
 
 ## Apply To All
 
@@ -423,8 +429,9 @@ The count is the number of other instances the edit would reach now: the instanc
    for it: the alt of the open popover when Apply To All could be offered on it; or, with no popover open, the
    resolved alt whose stretch holds the caret after an edit that typed or deleted in it, when its text is not the
    generation's and it is not the dismissed annotation.
-2. **The question** is the read of the note on generated text, the run's blocks that hold the alt's reading 0 as
-   words, named by the generation of the alt's own source. The app does not wait for it, as it does not wait for a
+2. **The question** is the read of the note on generated text, `ReadRunBlocks`: the run's blocks that hold the
+   alt's reading 0 as words, asked by the generation of the alt's own source, and answering that run's generation
+   ids with the blocks. The app does not wait for it, as it does not wait for a
    search: a keystroke that makes a correction costs what any keystroke costs.
 3. **The loaded blocks are laid over the answer.** The read sees the file, and the block just typed in is not
    saved yet. `notebook-library` takes the answer's blocks that are not loaded, and every loaded block that has a
@@ -466,7 +473,8 @@ A `Popover` labelled "Date Popover" holding three steppers and two columns of co
 - **The order is month, day, year**, the order the app writes a date in everywhere, as "Nov 22, 2025". #191 names
   the three parts and no order.
 - **A part's value** is the month's short name, the day's number or the year's. A guessed part with no value reads
-  "–". The words are its user's, as the calendar's are.
+  "–". Only a note converted from the Swift app holds such a part (#184); 4.3's grammar fills every part it
+  leaves guessed. The words are its user's, as the calendar's are.
 - **A part's underline** is as wide as the value: solid in `unresolved_alt_underline` for a guessed part,
   the same in dots for an auto-resolved part, solid in `resolved_alt_underline` for a resolved one and none for a
   shown one. Those are #191's "a guessed part is orange and an auto-resolved part is dotted", with a resolved part
@@ -510,8 +518,9 @@ tick stays on the date; Return goes on to the next stop.
 auto-resolved takes back the state and the value the generation gave it. It shows while any part is one of those.
 It carries nothing and takes back no carry; Undo does that. #191 says Reset drops what the person resolved; it
 drops an auto-resolved part too, as an alt's Reset does, so that Reset always means "as the model wrote it". The
-generation's states and values are kept in the annotation for this ("What this note needs of the note on generated
-text").
+generation's states and values are kept in the annotation for this, in its bytes 14 to 18 (the note on generated
+text, "A written date annotation"), so Reset needs no read and works on a device without the generation. The
+selection stays as it was.
 
 The Swift app's calendar and its "Set as Written Date" are not built (#191).
 
@@ -659,8 +668,11 @@ out of it.
 
 `PreselectObviousAlts(run)` makes the edit of the same name, new in `notebook-editing`, as one `Alone` edit: every
 unresolved alt in the blocks of the run's notes whose most confident reading has a confidence of at least 95
-becomes auto-resolved with that reading as its text. It is the rule 4.3 applies to each generation as it is
-committed, through the same function over one block ("What this note assumes of 4.3").
+becomes auto-resolved with that reading as its text. The edit is 4.3's `preselect_alts` over each of those
+blocks, the function 4.3's commit passes each block of a generation through (`docs/design/transcribing.md`, "From
+a generation to notes", rule 6). That note defines the rule, which is #191's: the most confident reading, the
+earlier of two equally confident, and an alt whose most confident reading is the generation's text auto-resolved
+with its text unchanged.
 
 - `apply` first asks `ReadFirst::RunStopBlocks(run)`: the shell saves, and reads, waiting, the blocks of the run's
   notes that have a row in `block_stops`. The patch puts those that changed, most of them not loaded, which the
@@ -704,63 +716,61 @@ text ("Merging between devices"). The mode and the popover are a device's own an
 | A device has a note's blocks and not its generations: every other device until 4.4, and a device the records have not reached yet after it | Annotations are drawn, chosen and reset, and stops are walked, from the block alone. Apply To All is not offered, a date part is resolved and not carried, and Preselect Obvious Alts cannot be asked for. |
 | A generation is committed while the person reviews its run | It arrives as the model wrote it (#191). `CheckPopover` and a new count follow, and its stops join the walk. |
 
-## What this note needs of the note on generated text
+## What the note on generated text holds for this one
 
-Each is an addition to `docs/design/generated-text.md`, to be made there before its tickets are built. None changes
-a rule it states.
+This note asked five additions of `docs/design/generated-text.md` when it was first written. That note was amended
+before any of its code and holds all five, and 4.2's tickets build them.
 
-1. **A written date annotation keeps what the generation gave.** Its record gains five bytes after the year:
+| What review needs | Where it is in that note | 4.2's ticket |
+|---|---|---|
+| A written date annotation keeps what the generation gave: the states and the values, in five bytes after the year that no edit changes | "A written date annotation", bytes 14 to 18; the record is 19 bytes, the worked block's `annotations` 79 and its payload 170 | 1; 9 leaves them as they are |
+| A note's summary names its generation run, by id, or none | "What `notes` gains" | 5 |
+| The read of a run's blocks is asked by a generation's id and answers the run's generation ids with the blocks | "Carrying a correction", `ReadRunBlocks { generation, phrase }` | 8 |
+| `ChooseReading` takes a reading by its number or the text as it stands | "Choosing a reading", with the table "What a choice does" shows | 7 |
+| The selection each edit leaves: `ChooseReading` the alt's stretch, or a caret where the alt was dropped or its text is empty; `CarryCorrection` and `ResolveDatePart` the selection as it was | "Under editing", and under each of the three edits | 7, 8, 9 |
 
-   | Bytes | Value |
-   |---|---|
-   | 14 | the parts' states as the generation gave them, packed as byte 9 is, each shown or guessed |
-   | 15 | the day the generation gave, or 0 |
-   | 16 | the month it gave, or 0 |
-   | 17 to 18 | the year it gave, or 0 |
+- **The edits that are this note's own say their selection here**, since that note names them and does not define
+  them: `ResetAlt` leaves what `ChooseReading` leaves, and `ResetDate`, `ResolveGuessedDateParts` and
+  `PreselectObviousAlts` leave the selection as it was.
+- **Reset and preselecting are not `ChooseReading`** (that note, "Choosing a reading"): each puts a reading's text
+  in as that edit does and sets a state of its own.
+- **The script form** of a block's sources and annotations, and of a transcription in the scene, is that note's
+  "In scripts", which "Scripts" below uses.
+- One thing that note leaves as a row of `docs/not-yet.md` shows here: a reading the person typed is gone once
+  another reading is chosen, so the popover shows a typed reading only while it is the text.
 
-   No edit changes them, and in a generation's parsed block they equal bytes 9 to 13. They are part of the
-   annotation's data, one field in a merge. **Why:** Reset has to put the model's guess back, and the annotation is
-   the only place a device that lacks the generation can read it from. That note keeps an alt's reading 0 and
-   source in the alt for exactly this reason. The worked block's date becomes 19 bytes,
-   `00000000 09000000 02 10 11 06 e807 10 11 06 e807`, its `annotations` 79 bytes and its payload 170.
-2. **A note's summary names its generation run**, by id, beside `annotation_written_day`, from
-   `notes.generation_run_row`. **Why:** a walk keeps to one run's notes and a date's carry starts from its note's
-   run, and both are decided in `apply` over the loaded notebook, which sees summaries and no table.
-3. **The read of a run's blocks is asked by a generation's id and answers the run's generation ids with the
-   blocks.** **Why:** an alt names its generation and not its run, and laying the loaded blocks over the answer
-   needs to know which loaded blocks are the run's ("The count").
-4. **`ChooseReading` takes a reading by its number or the text as it stands.** **Why:** a carried correction
-   leaves an auto-resolved alt whose text is none of its readings, and #191 has a choice of the current reading
-   make it resolved.
-5. **The selection each edit leaves**: `ChooseReading` and `ResetAlt` leave the alt's stretch selected, or a caret
-   where the alt was dropped or its text is empty; `CarryCorrection` and `ResolveDatePart` leave the selection as
-   it was. **Why:** the popover stays on the alt by the rule of "When a popover closes".
+## What the note on transcribing decides
 
-Two things that note already leaves to this one are settled above: Reset and Preselect Obvious Alts as edits. One
-thing it leaves as a row of `docs/not-yet.md` shows here: a reading the person typed is gone once another reading
-is chosen, so the popover shows a typed reading only while it is the text.
+`docs/design/transcribing.md` (4.3) was written beside this note. This is what review takes from it, each checked
+against that note as it stands.
 
-## What this note assumes of 4.3
-
-The note on transcribing is being written on the branch `phase-4-transcribing-design-note`. Each of these is to be
-checked against it, and this note corrected where they differ.
-
-1. **Preselecting is one pure function over a block** in `notebook-editing`, which 4.3's commit calls for each
-   block of a generation: an unresolved alt whose most confident reading has a confidence of at least 95 becomes
-   auto-resolved with that reading. #187 says "first reading" and #191 "most confident reading"; this note takes
-   them to be one rule and calls the one function.
-2. **A reading's confidence** is a whole per cent or none, and the grammar says whether reading 0 has one. The
-   popover orders the readings by it and needs nothing else.
-3. **A guessed part of a date may arrive with no value.** The date popover shows "–" for it and steps from the day
-   the note was created.
-4. **A generation's commit reaches the open library as a change the shell is told of**, between saves and not as
-   an undo step, as a remote change does, so that the shell can apply `CheckPopover` and ask for the count again.
-5. **The previous text of a continuation is the run's last note as it reads now** (#187, as #191 changed it), read
-   when the request is made. Review does nothing for it but test it.
-6. **A recorded provider**, a scene that holds a photo transcription, and steps that start and continue a run are
-   4.3's, and a script can read the request a continuation sent. The script of ticket 8 below stands on them.
-7. **The transcription dialog takes the keyboard's focus from the notebook view** as the settings pane does, so an
-   open popover closes under it.
+1. **Preselecting is one pure function over a block**, `preselect_alts` in `notebook-editing`, which 4.3 defines
+   and its ticket for the commit builds ("From a generation to notes", rule 6). 4.3's commit passes each block of
+   a generation through it when the run asks for that, and Preselect Obvious Alts passes each block of a run
+   through it. #187 says "first reading" and #191 "most confident reading"; they are two rules, and 4.3 takes
+   #191's.
+2. **A reading's confidence** is a whole per cent or none ("An alt's readings"). Reading 0 has one only when the
+   model listed the text itself among its readings. The popover orders the readings by it and needs nothing else.
+3. **A guessed part of a date never arrives with no value from 4.3**: its grammar fills a part the model left open
+   from today's date, guessed ("Dates"). A part with no value comes only from the conversion of the Swift app's
+   transcriptions (#184, 4.2's ticket 10). The date popover's "–", and its first step from the day the note was
+   created, are for those notes.
+4. **A generation's commit reaches the open library as a remote change does** ("Writing it"): between saves, with
+   every unsaved edit saved first, as a patch that is not an undo step, answering the notes made and the blocks
+   changed. The shell applies `CheckPopover` and asks for the count again from that answer. The history is cut at
+   a step that names the block the model's next words joined, so an undo of a choice made in that one block may
+   be gone after a commit.
+5. **The previous text of a continuation is the run's last note as it reads now** ("A request"), read after a save
+   when the request is made: a resolved or auto-resolved alt as its text alone, an unresolved alt as the grammar
+   writes one. Review does nothing for it but test it.
+6. **A recorded provider and the steps of a run are 4.3's** ("Scripts"): `provider answers "<file>"`, the dialog's
+   and the strip's buttons to start and continue, and `expect provider request "<file>"`, which reads the request
+   a continuation sent. The scene that holds a photo transcription is 4.2's `transcription pages`, `generation
+   run` and `generation pages`, with 4.3's `photos` and `paused`. The script of ticket 8 below stands on them.
+7. **The transcription dialog is a `Panel`** that `notebook-app` keeps as it keeps the settings pane ("The
+   transcription dialog"). That note does not say in words that the panel takes the keyboard's focus from the
+   notebook view; this note takes it to, as the settings pane does, so that an open popover closes under it by
+   `FocusNotebookView(false)`. Ticket 8 has a script for it.
 
 ## What 4.6 is left
 
@@ -799,13 +809,23 @@ alts and dates in its blocks, and `livetree task speed` a measurement for each r
 
 ## Scripts
 
-`docs/design/scripts.md` gains these with the tickets that need them. The tickets of 4.2 extend a block line with
-sources and annotations, since their own scripts need them; this note's scripts use that form whatever it is. The
-examples below assume it reads so:
+`docs/design/scripts.md` gains these with the tickets that need them. A block's sources and annotations, and a
+transcription in the scene, are written as the note on generated text says ("In scripts"), which 4.2's tickets 2
+and 4 build. A scene of this note's scripts, with one page, one run and that note's worked block as a note of the
+run:
 
 ```
-note from generation run 1
-  body "June 17th: the quick fox" generated date 0 to 9 month shown 6 day shown 17 year guessed 2024 alt 15 to 20 unresolved "quick", "quiet" 87, "quirk" 10
+transcription pages 1
+generation run
+generation pages 1 to 1 starting at 0
+  starts note body "June 17th: the quick fox" date 0 to 9 month shown 6 day shown 17 year guessed 2024 alt 15 to 20 unresolved generation 1 15 to 20 reading "quick" reading "quiet" 87 reading "quirk" 10
+notes of generation 1
+```
+
+and what a script expects after Space on `quiet`, with the clock at 23 November 2026, 00:00:00:
+
+```
+expect note 1 blocks body "June 17th: the quiet fox" source 0 to 15 generation 1 at 0 source 20 to 24 generation 1 at 20 date 0 to 9 month shown 6 day shown 17 year guessed 2024 alt 15 to 20 resolved at 2026-11-23 00:00:00.000 generation 1 15 to 20 reading "quick" reading "quiet" 87 reading "quirk" 10
 ```
 
 | Step or expectation | Meaning |
@@ -819,7 +839,7 @@ note from generation run 1
 | `expect popover points at <x> <y> from above`, `from below`, `expect popover points at nothing` | Where the open popover's beak ends and which side of its target it lies on; its rectangle is `expect group "Alt Popover" at ...` |
 | `expect underlines drawn <look> <x> <y> <w> by <h>, ...` | The annotations' underlines the last frame drew, in order, each `unresolved`, `auto-resolved`, `resolved`, `date` or `gap`, as one rectangle from its left end to its right, in the app area; `expect no underlines drawn` |
 | `preselect obvious alts of generation run <n>` | Applies `PreselectObviousAlts`, since 4.6 places its menu item. Only the test host takes it. |
-| `expect note <n> blocks ...` | As now, with a block's annotations written as in the scene |
+| `expect note <n> blocks ...` | As the note on generated text has it: a block's sources and annotations as literal words, a date part that was resolved followed by what the generation gave |
 
 - A stored image holds every look of #191's table in one frame, in light and in dark, and `livetree task
   screenshot` gains that frame.
@@ -895,8 +915,8 @@ also takes the blockers of its spec (#191: #181 and #187).
 | 3. The alt popover | `notebook-alts-mode`; `OpenAnnotation` by press and by tap, `hit_kind` and the pointer's shape; the readings shown; both ways the keys go; "What a choice does"; `ResetAlt`; "When a popover closes", the order of Escape and the toolbar; undo of each | 1, 2 | A press to the frame that shows the popover, within the budget of a key press to its frame |
 | 4. Stops | `block_stops` and its upgrade step, the read of the next stop's block, `NextAlt`, `GoToStop`, Return, the walk by run, the loop and the last stop; `ShowAltsIn`, the Note Actions item and the Mac's two menu items | 3; 4.2's ticket 5, with the run in a note's summary | Going to a stop that is not loaded |
 | 5. Apply To All | "The count" with the loaded blocks laid over the read, `InstancesCounted` and the popover it opens, the dismissed annotation, `ApplyToAll` and its key, counting again | 3; 4.2's ticket 8 | Taking a count in; Apply To All over 40 instances |
-| 6. The date popover | The stepper upright, held and let go; the date popover; `SetDatePart` with the read of the run's dates; `ResolveGuessedDateParts`; `ResetDate`; a date as a stop | 3, 4; 4.2's ticket 9, with the annotation's five bytes; 4.1's ticket for the kit's form and its controls | A part changed and carried over 200 notes, against the time 4.2's ticket 9 states |
-| 7. Preselect Obvious Alts | The edit, the action, the read of a run's blocks that hold a stop, the script step | 4; 4.3's ticket that commits a generation, for the shared function | The edit over a run of 180 pages, written down |
+| 6. The date popover | The stepper upright, held and let go; the date popover; `SetDatePart` with the read of the run's dates; `ResolveGuessedDateParts`; `ResetDate`; a date as a stop | 3, 4; 4.2's ticket 9, over the annotation of 19 bytes its ticket 1 stores; 4.1's ticket for the kit's form and its controls | A part changed and carried over 200 notes, against the time 4.2's ticket 9 states |
+| 7. Preselect Obvious Alts | The edit over 4.3's `preselect_alts`, the action, the read of a run's blocks that hold a stop, the script step | 4; 4.3's ticket that commits a generation, which builds `preselect_alts` | The edit over a run of 180 pages, written down |
 | 8. Review beside a run and across devices | `CheckPopover`; the scripts with 4.3's recorded provider; the scripts on the multi-device harness; the read only use of both popovers for 4.6 | 5, 6; 4.3's tickets for the run and the recorded provider | Nothing new |
 | 9. Closing checks | `livetree task end-to-end` and `speed` with their new steps and rows; the Mac and the iPhone, for the owner; the other notes brought in step | 1 to 8 | Every row of "Speed", with each provisional budget set |
 
