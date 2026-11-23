@@ -219,9 +219,15 @@ fn window_buttons_in(view: &NSView, window: &NSWindow) -> Option<Rect> {
     let close = in_view(NSWindowButton::CloseButton)?;
     let zoom = in_view(NSWindowButton::ZoomButton).unwrap_or(close);
     let left = close.origin.x.min(zoom.origin.x);
-    let top = close.origin.y.min(zoom.origin.y);
     let right = (close.origin.x + close.size.width).max(zoom.origin.x + zoom.size.width);
-    let bottom = (close.origin.y + close.size.height).max(zoom.origin.y + zoom.size.height);
+    let low = close.origin.y.min(zoom.origin.y);
+    let high = (close.origin.y + close.size.height).max(zoom.origin.y + zoom.size.height);
+    let (top, bottom) = if view.isFlipped() {
+        (low, high)
+    } else {
+        let height = view.bounds().size.height;
+        (height - high, height - low)
+    };
     Some(Rect::new(
         Point::new(pixels_from_f64(left), pixels_from_f64(top)),
         Size::new(pixels_from_f64(right - left), pixels_from_f64(bottom - top)),
