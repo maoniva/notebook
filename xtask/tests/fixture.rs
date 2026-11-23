@@ -189,7 +189,7 @@ impl Fixture {
     }
 
     fn run_git(&self, arguments: &[&str]) -> String {
-        let output = Command::new("git")
+        let output = without_git_variables_such_as_a_hooks_git_dir(&mut Command::new("git"))
             .args([
                 "-c",
                 "user.name=Fixture",
@@ -217,13 +217,15 @@ impl Fixture {
 
     fn xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {
         self.write();
-        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
-            .arg(command)
-            .args(arguments)
-            .current_dir(&self.root)
-            .env("CARGO_TARGET_DIR", self.root.join("target"))
-            .output()
-            .unwrap();
+        let output = without_git_variables_such_as_a_hooks_git_dir(&mut Command::new(env!(
+            "CARGO_BIN_EXE_xtask"
+        )))
+        .arg(command)
+        .args(arguments)
+        .current_dir(&self.root)
+        .env("CARGO_TARGET_DIR", self.root.join("target"))
+        .output()
+        .unwrap();
         CheckOutcome {
             succeeded: output.status.success(),
             output: String::from_utf8(output.stdout).unwrap()
@@ -286,4 +288,13 @@ impl Fixture {
         };
         self.root.join(folder).join(name)
     }
+}
+
+fn without_git_variables_such_as_a_hooks_git_dir(command: &mut Command) -> &mut Command {
+    for (name, _) in std::env::vars_os() {
+        if name.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(name);
+        }
+    }
+    command
 }
