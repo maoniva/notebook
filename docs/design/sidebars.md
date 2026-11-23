@@ -356,7 +356,8 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   notebook has it in any case (`docs/design/storage.md`, `notebooks`). The Swift app also refused a leading dot, a
   slash, a colon and its export folder's name, which kept a notebook usable as a folder of files; a notebook here is
   no folder, so none is kept. Delete Notebook… is titled “Delete “Work”?”, says how many notes go with it, for good,
-  and starts with the focus on Cancel.
+  counting its notes in Recently Deleted, which go too (the app saves and reads them, waiting for storage, as
+  showing Recently Deleted does), and starts with the focus on Cancel.
 - **Switching** saves what is unsaved, reads the other notebook as at launch, waiting for storage, and opens the
   notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the

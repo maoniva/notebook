@@ -3,8 +3,8 @@ use geometry::{Point, Rect};
 use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime};
 use notebook_editor::NoteListShows;
 use notebook_notes_sidebar::{
-    CountedNotes, HeaderAsk, NoteDialogAsks, NoteOrderMenuOffers, NotebookDialogKind,
-    NotebookSwitcher, SwitcherChoice, SwitcherPlace,
+    CountedNotes, HeaderAsk, LibraryNotebooks, NoteDialogAsks, NoteOrderMenuOffers,
+    NotebookDialogKind, NotebookSwitcher, SwitcherChoice, SwitcherPlace,
 };
 
 use super::NotebookApp;
@@ -179,7 +179,11 @@ impl NotebookApp {
         let notebooks = self.library.notebooks();
         let current = self.model.current_notebook();
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
-            switcher.open_menu((&notebooks, current), (by_key, time), &mut self.fonts);
+            let notebooks = LibraryNotebooks {
+                all: &notebooks,
+                current,
+            };
+            switcher.open_menu(notebooks, (by_key, time), &mut self.fonts);
             self.requests.push(HostRequest::Frame);
         }
     }

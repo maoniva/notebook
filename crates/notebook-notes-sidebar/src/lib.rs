@@ -34,11 +34,11 @@ pub use note_list::{
 pub use note_list_rows::{NoteListRows, SearchRow};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
-    NotebookDialogResponse,
+    NotebookDialogResponse, NotebookDialogScene,
 };
 pub use notebook_switcher::{
-    CountedNotes, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice,
-    SwitcherPlace, SwitcherResponse, TitlePlace, opens_menu, title_scale,
+    CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher,
+    SwitcherChoice, SwitcherPlace, SwitcherResponse, TitlePlace, opens_menu, title_scale,
 };
 pub use row_date::{row_date, row_date_in_order};
 pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuResponse};

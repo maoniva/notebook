@@ -11,7 +11,8 @@ use interface_kit::{
 use notebook_editor::Action;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
-    NoteDialog, NoteDialogAsks, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
+    LibraryNotebooks, NoteDialog, NoteDialogAsks, NotebookDialog, NotebookDialogAnswer,
+    NotebookDialogKind, NotebookDialogScene,
 };
 
 use super::NotebookApp;
@@ -97,9 +98,23 @@ impl NotebookApp {
             return;
         };
         let theme = super::toolbar::theme_for(state).for_pointer(state.abilities.primary_pointer);
+        let deleted_note_count = if kind == NotebookDialogKind::Delete {
+            self.save(time);
+            self.library.read_deleted_notes();
+            u64::try_from(self.library.deleted_notes().len()).unwrap_or(u64::MAX)
+        } else {
+            0
+        };
         let notebooks = self.library.notebooks();
-        let current = self.model.current_notebook();
-        let dialog = NotebookDialog::show(kind, (&notebooks, current), theme, time);
+        let scene = NotebookDialogScene {
+            kind,
+            notebooks: LibraryNotebooks {
+                all: &notebooks,
+                current: self.model.current_notebook(),
+            },
+            deleted_note_count,
+        };
+        let dialog = NotebookDialog::show(scene, theme, time);
         self.show_dialog(OpenDialog::Notebook(dialog));
     }
 

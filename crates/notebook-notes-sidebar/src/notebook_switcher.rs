@@ -92,6 +92,15 @@ pub enum SwitcherChoice {
     DeleteNotebook,
 }
 
+/// Every notebook of the library, by name without regard to case, and the current one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LibraryNotebooks<'a> {
+    /// Every notebook, each with its name and how many notes it holds.
+    pub all: &'a [NotebookSummary],
+    /// The notebook the person is in.
+    pub current: Option<NotebookId>,
+}
+
 /// What the notebook switcher did with an event.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SwitcherResponse {
@@ -206,10 +215,10 @@ impl NotebookSwitcher {
         self.menu.as_ref().is_some_and(Menu::is_open)
     }
 
-    /// Opens its menu of `notebooks`, with a check mark on `current`, as a press on it or a key does.
+    /// Opens its menu of every notebook, with a check mark on the current one, as a press on it or a key does.
     pub fn open_menu(
         &mut self,
-        (notebooks, current): (&[NotebookSummary], Option<NotebookId>),
+        notebooks: LibraryNotebooks<'_>,
         (by_key, time): (bool, HostTime),
         fonts: &mut Fonts,
     ) {
@@ -218,10 +227,11 @@ impl NotebookSwitcher {
             return;
         };
         let mut items: Vec<MenuItem<SwitcherMenuItem>> = notebooks
+            .all
             .iter()
             .map(|notebook| {
                 MenuItem::item(SwitcherMenuItem::Notebook(notebook.id), &notebook.name)
-                    .checked(Some(notebook.id) == current)
+                    .checked(Some(notebook.id) == notebooks.current)
             })
             .collect();
         items.push(MenuItem::Section);
@@ -233,7 +243,7 @@ impl NotebookSwitcher {
             SwitcherMenuItem::RenameNotebook,
             "Rename Notebook…",
         ));
-        if notebooks.len() > 1 {
+        if notebooks.all.len() > 1 {
             items.push(MenuItem::item(
                 SwitcherMenuItem::DeleteNotebook,
                 "Delete Notebook…",
