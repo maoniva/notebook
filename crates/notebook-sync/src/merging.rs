@@ -163,7 +163,12 @@ impl SliceMerge<'_> {
                 });
                 let base = related.agreed.as_ref().map(|agreed| &agreed.base);
                 let stays_queued = base != Some(&payload(&value));
-                (related.id, value, related.stored.change_number, stays_queued)
+                (
+                    related.id,
+                    value,
+                    related.stored.change_number,
+                    stays_queued,
+                )
             })
             .collect();
         for (id, value, read_change_number, stays_queued) in notes {
@@ -475,9 +480,8 @@ fn note_edited_elsewhere(pulled: &PulledRecord, reading: &MergeReading) -> Optio
         .iter()
         .find(|read| read.id == pulled.id)
         .and_then(|read| read.agreed.as_ref());
-    let unchanged = agreed.is_some_and(|agreed| {
-        agreed.version == Some(copy.version) || agreed.base == copy.payload
-    });
+    let unchanged = agreed
+        .is_some_and(|agreed| agreed.version == Some(copy.version) || agreed.base == copy.payload);
     (!unchanged).then_some(note_block.note)
 }
 
