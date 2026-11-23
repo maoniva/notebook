@@ -1,6 +1,7 @@
-use drawing::{Colour, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
 use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
-use interface_kit::{ControlDescriptions, ControlId, SidebarSide};
+use interface_kit::{ControlDescriptions, ControlId, Ease, Eased, Easing, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
@@ -12,6 +13,14 @@ use super::NotebookApp;
 use super::toolbar::theme_for;
 
 const SHOWN_PROGRESS: f32 = 0.001;
+const STRIP_FADE_BELOW_COVERED_TOP: f32 = 60.0;
+const STRIP_FADE_ABOVE_COVERED_BOTTOM: f32 = 10.0;
+/// How the strip's foot rises over an on-screen keyboard and falls when it goes: over the keyboard's own time, easing
+/// out, as the Swift app's iPhone sidebar followed it.
+const FOOT_FOLLOWS_KEYBOARD: Ease = Ease {
+    millis: 250,
+    easing: Easing::CubicOut,
+};
 
 impl NotebookApp {
     /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
@@ -32,7 +41,11 @@ impl NotebookApp {
             return;
         };
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let mut note_list = NoteList::new(theme, state.abilities.key_conventions);
+        let mut note_list = NoteList::new(
+            theme,
+            state.abilities.key_conventions,
+            state.abilities.primary_pointer,
+        );
         note_list.handle_event(
             &HostEvent {
                 time,
@@ -53,7 +66,7 @@ impl NotebookApp {
         let Some(place) = self.notes_sidebar_place() else {
             return;
         };
-        let on_strip = self.notes_sidebar_on_strip(place.content);
+        let on_strip = self.notes_sidebar_on_strip(place.content, time);
         self.place_notes_header_and_search_field((place, on_strip), shows, time);
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
@@ -177,6 +190,7 @@ impl NotebookApp {
             .filter(|_| self.notes_sidebar_shows())
         {
             note_list.draw(paper, display_list);
+            self.draw_strip_list_fades(paper, display_list);
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.draw(paper, display_list);
@@ -187,6 +201,39 @@ impl NotebookApp {
         if let Some(field) = self.sidebars.search_field.as_ref() {
             field.draw(display_list);
         }
+    }
+
+    /// On the strip, the paper fades the rows out toward the sidebar's top and foot, over the status bar and 60
+    /// below it and over the home indicator and 10 above it, as the Swift app's iPhone sidebar masked them.
+    fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
+        let (Some(state), Some(place)) = (
+            self.host_state.filter(|_| self.sidebars.strip.is_some()),
+            self.notes_sidebar_place(),
+        ) else {
+            return;
+        };
+        let Some(room) = place.content.overlap(place.shown) else {
+            return;
+        };
+        let covered = state.area.covered;
+        let top_depth = covered.top + STRIP_FADE_BELOW_COVERED_TOP;
+        let bottom_depth = covered.bottom + STRIP_FADE_ABOVE_COVERED_BOTTOM;
+        let (left, width) = (room.origin.x, room.size.width);
+        let content = place.content;
+        display_list.push(DisplayItem::FillRectFadingDown {
+            rect: Rect::new(
+                Point::new(left, content.origin.y),
+                Size::new(width, top_depth),
+            ),
+            colour: paper,
+        });
+        display_list.push(DisplayItem::FillRectFadingUp {
+            rect: Rect::new(
+                Point::new(left, content.origin.y + content.size.height - bottom_depth),
+                Size::new(width, bottom_depth),
+            ),
+            colour: paper,
+        });
     }
 
     pub(super) fn describe_note_list(
@@ -264,16 +311,34 @@ impl NotebookApp {
         }
     }
 
-    fn notes_sidebar_on_strip(&self, content: geometry::Rect) -> Option<NotesSidebarOnStrip> {
+    fn notes_sidebar_on_strip(
+        &mut self,
+        content: geometry::Rect,
+        time: HostTime,
+    ) -> Option<NotesSidebarOnStrip> {
         let state = self.host_state.filter(|_| self.sidebars.strip.is_some())?;
         let area = state.area;
+        let keyboard = area.keyboard.map_or(0.0, |keyboard| {
+            (area.size.height - keyboard.origin.y).max(0.0)
+        });
+        let rising = self
+            .sidebars
+            .strip_keyboard
+            .get_or_insert(Eased::still_easing(
+                f64::from(keyboard),
+                FOOT_FOLLOWS_KEYBOARD,
+            ));
+        if rising.goal().total_cmp(&f64::from(keyboard)).is_ne() {
+            rising.head_for(f64::from(keyboard), time);
+        }
+        if !rising.is_still(time) {
+            self.requests.push(HostRequest::Frame);
+        }
         Some(NotesSidebarOnStrip {
             content,
             covered_top: area.covered.top,
             covered_bottom: area.covered.bottom,
-            keyboard: area.keyboard.map_or(0.0, |keyboard| {
-                (area.size.height - keyboard.origin.y).max(0.0)
-            }),
+            keyboard: geometry::pixels_from_f64(rising.value(time)),
         })
     }
 

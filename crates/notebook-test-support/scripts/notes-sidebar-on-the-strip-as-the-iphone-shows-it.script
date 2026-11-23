@@ -70,11 +70,19 @@ tap at 200 400
 wait 300 ms
 refresh
 
-# With the search field focused and the keyboard up, the foot rises to 12 above the keyboard.
+# With the search field focused and the keyboard up, the foot rises to 12 above the keyboard over the keyboard's own
+# 250 ms, easing out: most of its 264 by halfway, where moving at one speed would have gone half.
 tap text field "Search"
 keyboard shows 300 pixels tall
 refresh
 expect focus on text field "Search"
+expect button "New Note" at 328.5 706, 46 by 46
+wait 125 ms
+refresh
+expect text field "Search" at 16 479.5, 300.5 by 46
+expect button "New Note" at 328.5 479.5, 46 by 46
+wait 125 ms
+refresh
 expect text field "Search" at 16 442, 300.5 by 46
 expect button "New Note" at 328.5 442, 46 by 46
 type "Mon"
