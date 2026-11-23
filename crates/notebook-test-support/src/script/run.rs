@@ -107,12 +107,7 @@ impl ScriptRun {
         } = place;
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
-        let save = match &scene.library {
-            SceneLibrary::Generated(recipe) => recipe.content(),
-            SceneLibrary::Written(notes) => written_library(notes)?,
-            SceneLibrary::Empty => Save::default(),
-            SceneLibrary::Controls(_) => return Err(failure(PAGE_OF_CONTROLS.to_owned())),
-        };
+        let save = scene_library_content(scene)?;
         let library_folder = ScratchFolder::new(LIBRARIES_AREA)
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
@@ -466,4 +461,18 @@ pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
         .map(|value| value.to_string())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {
+    Ok(match &scene.library {
+        SceneLibrary::Generated(recipe) => recipe.content(),
+        SceneLibrary::Written(notes) => written_library(notes)?,
+        SceneLibrary::Empty => Save::default(),
+        SceneLibrary::Controls(_) => {
+            return Err(Failure {
+                line: scene.first_step_line,
+                message: PAGE_OF_CONTROLS.to_owned(),
+            });
+        }
+    })
 }
