@@ -1,6 +1,7 @@
 # Escape is the open menu's before it is an action at all: it closes the notebook switcher's menu and leaves the
 # chrome as it was. With no menu open and the keyboard's focus on a control, Escape gives the focus back to the
-# notebook view, and still leaves the chrome. Only then does Escape hide the sidebars, as `chrome-escape-order` says.
+# notebook view, and still leaves the chrome. Only then does Escape hide the sidebars, as `chrome-escape-order` says. The pointer is moved
+# onto the text first, so that the new note control at the notebook's end, which shows under the mouse, is no stop.
 notebook "Journal"
 note
   body "Monday"
@@ -19,6 +20,7 @@ refresh
 expect menu "Journal" holds menu item "Journal" on, menu item "Work"
 press key escape
 expect handled
+move pointer to 700 100
 wait 400 ms
 refresh
 expect no menu "Journal"
