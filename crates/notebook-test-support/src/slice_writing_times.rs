@@ -19,9 +19,11 @@ const LAYOUT_ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedText
     layout_fingerprint: *b"measured",
 };
 
-/// Times writing 32 changed blocks in one save on the storage thread 100 times, as a remote change of one slice
-/// writes them, in the library file at `library_file`, as `measure-slice-writing` does. It writes a line
-/// `slice: ms=.. blocks=32` to `out` for each write, timed from sending the request to taking in its reply.
+/// Times writing 32 changed blocks in one save on the storage thread, 100 times, as `measure-slice-writing` does.
+///
+/// A remote change of one slice writes as many blocks in one transaction. It uses the library file at
+/// `library_file`, and writes a line `slice: ms=.. blocks=32` to `out` for each write, timed from sending the
+/// request to taking in its reply.
 ///
 /// # Errors
 ///
