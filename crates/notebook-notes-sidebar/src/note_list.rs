@@ -254,7 +254,7 @@ impl NoteList {
     }
 
     /// Takes the events that are its own, and names the action a press on a row of the notebook's notes makes,
-    /// going to its note, or what a row's action or its menu asks, among `rows`, the rows it was given.
+    /// going to its note or opening its search match, or what a row's action or its menu asks, among `rows`, the rows it was given.
     pub fn handle_event(&mut self, event: &HostEvent, rows: NoteListRows<'_>) -> NoteListResponse {
         let response = self.list.handle_event(event);
         let mut answer = NoteListResponse {
@@ -275,7 +275,12 @@ impl NoteList {
         };
         match activated {
             ListActivation::Row(_) if !rows.are_deleted() => {
-                answer.action = Some(Action::GoToNote(note));
+                answer.action = Some(
+                    rows.search_match(row)
+                        .map_or(Action::GoToNote(note), |found| {
+                            Action::OpenSearchMatch(found.clone())
+                        }),
+                );
             }
             ListActivation::Row(_) => {}
             ListActivation::Action { action: 0, .. } if rows.are_deleted() => {

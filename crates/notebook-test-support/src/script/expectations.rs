@@ -56,7 +56,7 @@ pub enum Expectation {
         rect: geometry::Rect,
     },
     SelectionRectsAnswered(Vec<geometry::Rect>),
-    SelectionDrawn(Vec<geometry::Rect>),
+    FillsDrawn(DrawnFill, Vec<geometry::Rect>),
     NoteCount(usize),
     PaperInPlaceOfBlocks(u32),
     ListDrag(ListDragExpectation),
@@ -89,4 +89,10 @@ pub enum SavingExpectation {
 pub enum WindowExpectation {
     WindowOpens(Option<WindowPlace>),
     SavedWindowPlace(Option<WindowPlace>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawnFill {
+    Selection,
+    SearchMatch,
 }

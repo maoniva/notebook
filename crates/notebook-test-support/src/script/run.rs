@@ -371,7 +371,7 @@ impl ScriptRun {
             Expectation::SelectionRectsAnswered(expected) => {
                 self.check_selection_rects_answered(expected)
             }
-            Expectation::SelectionDrawn(expected) => self.check_selection_drawn(expected),
+            Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),

@@ -182,6 +182,7 @@ impl NotebookApp {
                 self.take_in_note(note, NotePart::First(count));
                 self.bring_view_up_to_date();
             }
+            ReadFirst::AroundBlock(block) => self.read_around_search_match(block),
             ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
             ReadFirst::Notebook(notebook) => self.read_other_notebook(notebook),
             ReadFirst::UndoStep => {
@@ -263,6 +264,7 @@ impl NotebookApp {
             })
             .flatten()
             .collect();
+        self.let_go_of_search_match_edited(&put);
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
@@ -391,6 +393,7 @@ impl NotebookApp {
                 self.keep_note_list_in_place(time);
                 self.focus_search_field(interface_kit::FocusCause::App, time);
             }
+            Ask::ShowSearchMatch { block, text } => self.show_search_match(block, &text),
             Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);

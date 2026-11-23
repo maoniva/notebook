@@ -18,7 +18,7 @@ use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
-    read_expect_composing_range, read_expect_selection_drawn, read_expect_selection_rects_answered,
+    read_expect_composing_range, read_expect_fills_drawn, read_expect_selection_rects_answered,
     read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
@@ -31,7 +31,9 @@ use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
 use crate::script::words::{Values, Word, match_phrase};
 
-pub use crate::script::expectations::{Expectation, SavingExpectation, WindowExpectation};
+pub use crate::script::expectations::{
+    DrawnFill, Expectation, SavingExpectation, WindowExpectation,
+};
 
 /// One line of a script after its scene.
 #[derive(Clone, Debug, PartialEq)]
@@ -246,9 +248,23 @@ const STEPS: &[(&str, ReadStep)] = &[
         "expect selection rects answered",
         read_expect_selection_rects_answered,
     ),
-    ("expect selection drawn", read_expect_selection_drawn),
+    ("expect selection drawn", |values| {
+        read_expect_fills_drawn(DrawnFill::Selection, values)
+    }),
     ("expect no selection drawn", |_| {
-        Ok(Step::Expect(Expectation::SelectionDrawn(Vec::new())))
+        Ok(Step::Expect(Expectation::FillsDrawn(
+            DrawnFill::Selection,
+            Vec::new(),
+        )))
+    }),
+    ("expect search match drawn", |values| {
+        read_expect_fills_drawn(DrawnFill::SearchMatch, values)
+    }),
+    ("expect no search match drawn", |_| {
+        Ok(Step::Expect(Expectation::FillsDrawn(
+            DrawnFill::SearchMatch,
+            Vec::new(),
+        )))
     }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {

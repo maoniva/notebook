@@ -1,5 +1,7 @@
+use std::ops::Range;
+
 use host_contract::ClipboardContent;
-use notebook_model::{NoteId, Selection, TextPosition};
+use notebook_model::{BlockId, NoteId, Selection, TextOffset, TextPosition};
 
 use crate::actions::NotebookEnd;
 
@@ -31,6 +33,14 @@ pub enum Ask {
     RaiseKeyboard,
     /// Give the keyboard's focus to the notes sidebar's search field.
     FocusSearchField,
+    /// Jump the viewport so that the block's top sits a third of the way down it, and mark the match there until the
+    /// search text changes.
+    ShowSearchMatch {
+        /// The block the match is in.
+        block: BlockId,
+        /// The match, in the block's text.
+        text: Range<TextOffset>,
+    },
 }
 
 /// What changed that the platform's text input is told of.

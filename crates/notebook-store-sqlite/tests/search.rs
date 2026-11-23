@@ -56,7 +56,8 @@ fn range(text: &str, start: usize, end: usize) -> Range<TextOffset> {
 }
 
 #[test]
-fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_the_block() {
+fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_the_note_and_block()
+{
     let mut asker = Asker::open_new();
     save(
         &mut asker,
@@ -75,12 +76,14 @@ fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_t
                 note: note_id(0),
                 block: block_id(1),
                 text: first.to_owned(),
+                order: 1,
                 matches: vec![range(first, 9, 16)],
             },
             SearchHit {
                 note: note_id(2),
                 block: block_id(20),
                 text: third.to_owned(),
+                order: 0,
                 matches: vec![range(third, 0, 8), range(third, 13, 18)],
             },
         ]
@@ -105,6 +108,7 @@ fn every_word_typed_must_be_in_the_note_and_the_hit_is_the_first_block_holding_a
     let hits = search(&mut asker, "dent, morning!");
     assert_eq!(found_notes(&hits), [note_id(0), note_id(2)]);
     assert_eq!(hits[0].block, block_id(1));
+    assert_eq!(hits[0].order, 1);
     assert_eq!(hits[0].matches, [range("the morning walk", 4, 11)]);
     assert_eq!(
         hits[1].matches,

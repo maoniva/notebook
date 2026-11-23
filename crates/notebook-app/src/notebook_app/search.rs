@@ -1,12 +1,19 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
+use geometry::Rect;
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, EventOutcome, HostEvent, HostEventKind, HostRequest,
-    HostTime, PLAIN_TEXT_FORMAT, PointerPhase, ServiceRequest, TextInputDocument, TextInputRequest,
+    HostTime, PLAIN_TEXT_FORMAT, PointerPhase, ScrollerMove, ServiceRequest, TextInputDocument,
+    TextInputRequest,
 };
 use interface_kit::{FieldClipboard, FieldEnd, FieldHost, FocusCause};
-use notebook_editor::Action;
+use notebook_drawing::SearchMatchDrawn;
+use notebook_editor::{Action, BlockInNote, SearchMatch};
+use notebook_model::{BlockId, TextOffset, TextPosition};
 use notebook_notes_sidebar::{SEARCH_FIELD, SearchRow, search_snippet};
+use notebook_store::{PlaceRequest, SearchHit};
+use notebook_view::ViewportAnchor;
 
 use super::NotebookApp;
 use super::keyboard_focus::NOTEBOOK_VIEW;
@@ -233,6 +240,7 @@ impl NotebookApp {
         if text == before {
             return;
         }
+        self.search_match_shown = None;
         let emptied_by_an_action = self
             .sidebars
             .search_field
@@ -257,6 +265,58 @@ impl NotebookApp {
         }
         self.keep_note_list_in_place(self.last_event_time);
         self.requests.push(HostRequest::Frame);
+    }
+
+    /// The rectangles the last frame filled behind the match of the search hit opened last, in the order it drew them.
+    ///
+    /// A host sees the frame's pixels but not which of them mark the match, so this is how a script sees where it was
+    /// drawn.
+    #[must_use]
+    pub fn search_match_rects_drawn(&self) -> &[Rect] {
+        &self.last_frame.search_match_rects
+    }
+
+    pub(super) fn search_match_drawn(&self) -> Option<SearchMatchDrawn<'_>> {
+        self.search_match_shown
+            .as_ref()
+            .map(|(block, text)| SearchMatchDrawn {
+                block: *block,
+                text,
+            })
+    }
+
+    pub(super) fn read_around_search_match(&mut self, block: BlockInNote) {
+        let blocks_per_screen = self.blocks_per_screen();
+        self.library.load_around(PlaceRequest {
+            note: block.note,
+            order: block.order,
+            blocks_before: blocks_per_screen,
+            blocks_after: blocks_per_screen * 2,
+            note_order: self.library.note_order(),
+        });
+        self.take_in_read_note();
+    }
+
+    pub(super) fn show_search_match(&mut self, block: BlockId, text: &Range<TextOffset>) {
+        self.search_match_shown = Some((block, text.start.get()..text.end.get()));
+        if let Some(view) = self.view.as_mut() {
+            view.set_viewport_anchor(ViewportAnchor {
+                block,
+                distance_below_viewport_top: i64::from(view.viewport_height() / 3),
+            });
+            self.scroller_move = Some(ScrollerMove::Jump);
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn let_go_of_search_match_edited(&mut self, put: &HashSet<BlockId>) {
+        if self
+            .search_match_shown
+            .as_ref()
+            .is_some_and(|(block, _)| put.contains(block))
+        {
+            self.search_match_shown = None;
+        }
     }
 
     pub(super) fn search_again(&mut self) {
@@ -284,6 +344,7 @@ impl NotebookApp {
                 Some(SearchRow {
                     note: *places.get(&hit.note)?,
                     snippet: search_snippet(hit),
+                    opens: search_match(hit),
                 })
             })
             .collect();
@@ -296,5 +357,17 @@ impl NotebookApp {
             self.keep_note_list_in_place(self.last_event_time);
             self.requests.push(HostRequest::Frame);
         }
+    }
+}
+
+fn search_match(hit: &SearchHit) -> SearchMatch {
+    let start = TextPosition::start_of(hit.block).text_offset;
+    SearchMatch {
+        block: BlockInNote {
+            note: hit.note,
+            order: hit.order,
+        },
+        block_id: hit.block,
+        text: hit.matches.first().cloned().unwrap_or(start..start),
     }
 }
