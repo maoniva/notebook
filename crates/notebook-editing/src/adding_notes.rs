@@ -2,10 +2,22 @@ use notebook_model::{
     Block, BlockId, BlockParts, Indent, Kind, NoteBlock, NoteId, OrderKey, Selection,
 };
 
-use crate::edit::{LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
+use crate::edit::{Edit, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
 use crate::plan::caret_in;
 
-pub fn plan_add_note(
+pub fn plan_note_edit(
+    run: LoadedRun<'_>,
+    edit: &Edit,
+    selection: Selection,
+) -> Result<PlannedEdit, Refusal> {
+    match edit {
+        Edit::AddNote { note, block } => plan_add_note(run, *note, *block, selection),
+        Edit::RemoveNote { note } => plan_remove_note(run, *note, selection),
+        _ => Err(Refusal::ChangesNothing),
+    }
+}
+
+fn plan_add_note(
     run: LoadedRun<'_>,
     note: NoteId,
     block: BlockId,
@@ -44,7 +56,7 @@ pub fn plan_add_note(
     })
 }
 
-pub fn plan_remove_note(
+fn plan_remove_note(
     run: LoadedRun<'_>,
     note: NoteId,
     selection: Selection,
@@ -71,7 +83,10 @@ pub fn plan_remove_note(
         patch: Patch {
             put_notes: Vec::new(),
             put: Vec::new(),
-            remove: blocks.iter().map(|note_block| note_block.block.id()).collect(),
+            remove: blocks
+                .iter()
+                .map(|note_block| note_block.block.id())
+                .collect(),
             remove_notes: vec![note],
             selection,
         },

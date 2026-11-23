@@ -480,9 +480,8 @@ impl InterfaceModel {
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
         };
         changed.remove_blank_note_left(self.selection(), &mut applying);
-        let applied = applying.finish(taken);
         *self = changed;
-        Ok(applied)
+        Ok(applying.finish(taken))
     }
 
     const fn focus_window(&mut self, focus: WindowFocus) -> bool {

@@ -94,9 +94,7 @@ impl NotesSidebarHeader {
         NotesSidebarHeaderResponse {
             taken: response.taken,
             redraw: response.redraw,
-            action: response
-                .pressed
-                .then_some(NamedAction::NewNote),
+            action: response.pressed.then_some(NamedAction::NewNote),
         }
     }
 

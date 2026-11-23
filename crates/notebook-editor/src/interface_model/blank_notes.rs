@@ -5,13 +5,6 @@ use super::applying::Applying;
 use super::{ContentChange, InterfaceModel, LoadedNotebook};
 
 impl InterfaceModel {
-    /// Removes the note the selection was in before an action, `before`, when the action moved the selection out of
-    /// it into another note and the note is blank. A blank note goes for good, with no undo step. A notebook's only
-    /// note therefore stays, blank or not, since the selection has no other note to go to.
-    ///
-    /// It looks only after an action that moved the selection without an edit that keeps an undo step, such as a
-    /// click, a key that moves the caret, going to a note or adding a note, since such an edit could have changed
-    /// the note it left.
     pub(super) fn remove_blank_note_left(
         &self,
         before: Option<Selection>,

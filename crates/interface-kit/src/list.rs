@@ -12,6 +12,7 @@ use crate::{ControlId, Ease, Eased, Easing, ScrollPlace, ScrollView, Theme};
 
 mod describing;
 mod drawing;
+mod gliding;
 mod keys;
 mod row_lines;
 
@@ -95,16 +96,7 @@ pub struct List {
     hovered: Option<usize>,
     held: Option<HeldRow>,
     reveal: Option<Eased>,
-    glide: Option<Glide>,
-}
-
-/// A row gliding into its place: the share of a row's pitch it still lies below its place, going from 1 to 0, and
-/// that share as it was at the last advance.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Glide {
-    row: usize,
-    below: Eased,
-    below_now: f64,
+    glide: Option<gliding::Glide>,
 }
 
 impl List {
@@ -254,20 +246,6 @@ impl List {
         }
     }
 
-    /// Glides `row` into its place from one row's pitch below it, faded in as it comes, over
-    /// [`Theme::list_reveal_millis`], as a row just added to the list does.
-    pub const fn glide_in(&mut self, row: usize, time: HostTime) {
-        let ease = Ease {
-            millis: self.theme.list_reveal_millis,
-            easing: Easing::CubicOut,
-        };
-        self.glide = Some(Glide {
-            row,
-            below: Eased::start(1.0, 0.0, time, ease),
-            below_now: 1.0,
-        });
-    }
-
     /// Whether a reveal is under way.
     #[must_use]
     pub const fn is_revealing(&self) -> bool {
@@ -329,20 +307,14 @@ impl List {
                 self.reveal = None;
             }
         }
-        if let Some(glide) = self.glide.as_mut() {
-            glide.below_now = glide.below.value(time);
-            if glide.below.is_still(time) {
-                self.glide = None;
-            }
-        }
+        self.advance_glide(time);
         self.keep_rows_wanted();
     }
 
     /// Whether nothing of its own moves at `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
-        self.reveal.is_none_or(|reveal| reveal.is_still(time))
-            && self.glide.is_none_or(|glide| glide.below.is_still(time))
+        self.reveal.is_none_or(|reveal| reveal.is_still(time)) && self.glide_is_still(time)
     }
 
     /// When its scroll view's own momentum next wants a wake.
@@ -466,12 +438,6 @@ impl List {
                 f32::from(sizes.list_row_height),
             ),
         ))
-    }
-
-    pub(super) fn glide_below(&self, row: usize) -> f64 {
-        self.glide
-            .filter(|glide| glide.row == row)
-            .map_or(0.0, |glide| glide.below_now)
     }
 
     fn row_at(&self, point: Point) -> Option<usize> {
