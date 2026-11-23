@@ -27,6 +27,10 @@ launched at 2026-11-19 09:00:00
 sidebars at first launch of the app
 ";
 
+/// How far each device's clock is set ahead of the one before, so that no two devices edit in the same millisecond, as
+/// real devices almost never do.
+const CLOCK_OFFSET_MS: usize = 7;
+
 /// A generated multi-device run: a schedule made from a seed, of edits on two to four devices mixed with syncs,
 /// lost replies and crashes, on the in-memory server, after which every device syncs until nothing is new and every
 /// library is checked (`docs/design/sync.md`, "Generated multi-device runs").
@@ -106,8 +110,12 @@ impl GeneratedRun {
         let taken = caught(|| {
             let run = start_devices(&scene)?;
             let acting = acting.insert(Acting::new(run, first_line));
-            for device in 0..devices {
-                acting.take(&format!("on {}: refresh", DEVICE_NAMES[device]))?;
+            for (device, name) in DEVICE_NAMES[..devices].iter().enumerate() {
+                acting.take(&format!("on {name}: refresh"))?;
+                acting.take(&format!(
+                    "on {name}: wait {} ms",
+                    CLOCK_OFFSET_MS * (device + 1)
+                ))?;
             }
             for entry in entries {
                 acting.act(*entry)?;

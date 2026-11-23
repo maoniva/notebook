@@ -32,7 +32,7 @@ fn a_failing_run_prints_its_seed_and_shrinks_to_the_shortest_schedule() {
     assert_eq!(failure.entries, 0);
     assert_eq!(
         failure.message,
-        "line 22: on A: no live note holds the text \"never typed\""
+        "line 24: on A: no live note holds the text \"never typed\""
     );
     assert_eq!(
         failure.script,
@@ -49,7 +49,9 @@ launched at 2026-11-19 09:00:00
 sidebars at first launch of the app
 
 on A: refresh
+on A: wait 7 ms
 on B: refresh
+on B: wait 14 ms
 on A: wait 800 ms
 on B: wait 800 ms
 sync all

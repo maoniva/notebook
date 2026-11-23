@@ -10,6 +10,9 @@ use crate::script::words::split_into_words;
 /// The names of the devices, in order.
 pub const DEVICE_NAMES: [&str; 4] = ["A", "B", "C", "D"];
 
+/// The time a person takes before each edit, a whole number of which never adds up to another device's clock offset.
+const TIME_BEFORE_AN_EDIT_MS: u32 = 50;
+
 const MOST_LIVE_NOTES: usize = 6;
 const MOST_NOTEBOOKS: usize = 4;
 const NOTEBOOK_NAMES: [&str; 4] = ["Travel", "Work", "travel", "Home"];
@@ -172,6 +175,7 @@ impl Acting {
     }
 
     fn edit(&mut self, device: usize, step: &str) -> Result<(), String> {
+        self.on(device, &format!("wait {TIME_BEFORE_AN_EDIT_MS} ms"))?;
         self.removing(device, Seen::Loaded, |acting| acting.input(device, step))
     }
 
