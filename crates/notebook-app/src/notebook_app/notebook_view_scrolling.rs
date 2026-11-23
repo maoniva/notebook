@@ -181,6 +181,12 @@ impl NotebookApp {
         }
         let motion = self.notebook_view_scrolling.scroll_view.motion();
         self.hide_toolbar_for_scroller(motion);
+        if matches!(
+            motion,
+            ScrollerMotion::Dragging | ScrollerMotion::Decelerating
+        ) {
+            self.rest_chrome_for_scroll(event.time);
+        }
         self.follow_notebook_view_scrolling(offset_before);
         Some(self.follow_new_note_pull(motion, event.time))
     }
@@ -195,6 +201,7 @@ impl NotebookApp {
         }
         if scroll.phase != ScrollPhase::FingerStart {
             self.hide_toolbar();
+            self.rest_chrome_for_scroll(time);
         }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         self.place_notebook_view_scrolling();

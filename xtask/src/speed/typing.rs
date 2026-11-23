@@ -11,7 +11,7 @@ use super::statistics::Sorted;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "typing",
-    summary: "types into the 8,200-block note of the large generated library, then selects all of it",
+    summary: "types into the 8,200-block note of the large generated library with both sidebars open, then selects all of it",
     take,
     report,
 };
@@ -24,6 +24,7 @@ const TYPING_STOPPED: &str = "typing stopped";
 const SELECT_ALL_STARTED: &str = "select all started";
 const SELECT_ALL_STOPPED: &str = "select all stopped";
 const KEY_PRESSED: &str = "key pressed";
+const OPEN_INFO_SIDEBAR: &str = "ctrl+2";
 const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
 const KEYS: usize = 200;
 const MILLISECONDS_BETWEEN_KEYS: u32 = 50;
@@ -44,6 +45,8 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
     program.wait_for_first_frame()?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     thread::sleep(WAIT_AFTER_FOCUS);
+    screen.send_input(&format!("keys {OPEN_INFO_SIDEBAR}"))?;
+    thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     type_keys(&mut screen, &program)?;
     thread::sleep(WAIT_FOR_THE_SAVE);
     select_all(&mut screen, &program)?;

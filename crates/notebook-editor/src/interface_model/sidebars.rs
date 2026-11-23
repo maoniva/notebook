@@ -55,10 +55,11 @@ impl DatesRead {
 
 impl InterfaceModel {
     /// The same model with `open` open, as the device last had them, in place of the sidebars open at a first
-    /// launch.
+    /// launch, each shown in full.
     #[must_use]
     pub const fn with_open_sidebars(mut self, open: OpenSidebars) -> Self {
         self.open_sidebars = open;
+        self.chrome = super::ChromeShowing::with_open(open);
         self
     }
 

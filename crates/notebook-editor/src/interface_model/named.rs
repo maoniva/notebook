@@ -66,7 +66,9 @@ impl InterfaceModel {
             | NamedAction::Outdent
             | NamedAction::MoveBlocks(_) => self.change_blocks(action, applying),
             NamedAction::NewNote => self.new_note(applying),
-            NamedAction::Cancel => Ok(self.hide_toolbar_on_cancel()),
+            NamedAction::Cancel => Ok(self
+                .cancel_with_sidebars()
+                .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change)),
             NamedAction::ShowEditMenu => {
                 self.toolbar = ToolbarShowing::Hidden;
@@ -81,9 +83,7 @@ impl InterfaceModel {
 
     const fn apply_sidebar_action(&mut self, action: NamedAction) -> bool {
         match action {
-            NamedAction::ToggleSidebar(sidebar) => {
-                self.open_sidebars = self.open_sidebars.toggled(sidebar);
-            }
+            NamedAction::ToggleSidebar(sidebar) => self.toggle_sidebar(sidebar),
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             _ => return false,
         }

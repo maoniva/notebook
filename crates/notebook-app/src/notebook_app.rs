@@ -26,6 +26,7 @@ mod advancing;
 mod applying;
 mod around_viewport;
 mod caret;
+mod chrome_fading;
 mod clipboard;
 mod describing;
 mod drawing;

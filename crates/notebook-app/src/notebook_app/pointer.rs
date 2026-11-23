@@ -18,6 +18,7 @@ pub struct FingerInMargin {
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
+        self.follow_pointer_with_chrome(&pointer, time);
         if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }

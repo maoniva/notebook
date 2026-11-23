@@ -5,6 +5,9 @@ pub enum Easing {
     Linear,
     /// Fast at first and slowing to a stop, as a cubic: 1 - (1 - t)³.
     CubicOut,
+    /// Slow at first, fast in the middle and slowing to a stop, as a cubic each half: 4t³ up to halfway, and
+    /// 1 - (2 - 2t)³ / 2 after.
+    CubicInOut,
 }
 
 impl Easing {
@@ -15,6 +18,8 @@ impl Easing {
         match self {
             Self::Linear => progress,
             Self::CubicOut => 1.0 - (1.0 - progress).powi(3),
+            Self::CubicInOut if progress < 0.5 => 4.0 * progress.powi(3),
+            Self::CubicInOut => 1.0 - (2.0 - 2.0 * progress).powi(3) / 2.0,
         }
     }
 }

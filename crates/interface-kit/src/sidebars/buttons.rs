@@ -138,38 +138,44 @@ impl Sidebars {
     }
 
     pub(super) fn draw_buttons(&self, display_list: &mut DisplayList) {
-        let corner_radius = f32::from(self.theme.sizes.sidebar_button_corner_radius);
-        for (side, picture) in [
-            (SidebarSide::Left, LEFT_SIDEBAR),
-            (SidebarSide::Right, RIGHT_SIDEBAR),
-        ] {
-            let Some(place) = self.button_place(side) else {
-                continue;
-            };
-            let fill = if self.buttons.held == Some(side) {
-                Some(self.theme.held_fill)
-            } else if self.buttons.hovered == Some(side) {
-                Some(self.theme.hovered_fill)
-            } else {
-                None
-            };
-            if let Some(colour) = fill {
-                display_list.push(DisplayItem::FillRoundedRect {
-                    rect: place,
-                    corner_radius,
-                    colour,
-                });
-            }
-            let picture_size = f32::from(self.theme.sizes.sidebar_button_picture_size);
-            let picture_place = Rect::new(
-                Point::new(
-                    place.origin.x + (place.size.width - picture_size) / 2.0,
-                    place.origin.y + (place.size.height - picture_size) / 2.0,
-                ),
-                Size::new(picture_size, picture_size),
-            );
-            picture.draw(picture_place, self.theme.ink, display_list);
+        for side in [SidebarSide::Left, SidebarSide::Right] {
+            self.draw_button(side, display_list);
         }
+    }
+
+    /// Draws the button of `side`, if it is shown, so that its user may draw each button apart from the rest.
+    pub fn draw_button(&self, side: SidebarSide, display_list: &mut DisplayList) {
+        let Some(place) = self.button_place(side) else {
+            return;
+        };
+        let corner_radius = f32::from(self.theme.sizes.sidebar_button_corner_radius);
+        let fill = if self.buttons.held == Some(side) {
+            Some(self.theme.held_fill)
+        } else if self.buttons.hovered == Some(side) {
+            Some(self.theme.hovered_fill)
+        } else {
+            None
+        };
+        if let Some(colour) = fill {
+            display_list.push(DisplayItem::FillRoundedRect {
+                rect: place,
+                corner_radius,
+                colour,
+            });
+        }
+        let picture_size = f32::from(self.theme.sizes.sidebar_button_picture_size);
+        let picture_place = Rect::new(
+            Point::new(
+                place.origin.x + (place.size.width - picture_size) / 2.0,
+                place.origin.y + (place.size.height - picture_size) / 2.0,
+            ),
+            Size::new(picture_size, picture_size),
+        );
+        let picture = match side {
+            SidebarSide::Left => LEFT_SIDEBAR,
+            SidebarSide::Right => RIGHT_SIDEBAR,
+        };
+        picture.draw(picture_place, self.theme.ink, display_list);
     }
 }
 

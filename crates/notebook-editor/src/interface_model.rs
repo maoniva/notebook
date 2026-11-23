@@ -5,13 +5,14 @@ use notebook_model::{
     TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd};
+use crate::actions::{NamedAction, NotebookEnd, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
 use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
 mod caret_placing;
+mod chrome;
 mod composing;
 mod following;
 mod gestures;
@@ -24,6 +25,7 @@ mod sidebars;
 mod typing;
 
 use applying::Applying;
+pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use sidebars::{DatesRead, OpenSidebars};
@@ -32,7 +34,7 @@ pub use sidebars::{DatesRead, OpenSidebars};
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
 /// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
-/// which sidebars are open and how the info sidebar's dates read.
+/// which sidebars are open, how the info sidebar's dates read and how the chrome shows.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -48,6 +50,7 @@ pub struct InterfaceModel {
     window_focused: bool,
     open_sidebars: OpenSidebars,
     dates_read: DatesRead,
+    chrome: ChromeShowing,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -165,6 +168,14 @@ pub enum Action {
     StartKeyboardCaretFloat,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     EndKeyboardCaretFloat,
+    /// Brings back the chrome that typing hid or a scroll rested, as a pointer move does: at 0.3, and in full under
+    /// the pointer.
+    ShowChrome,
+    /// Rests the chrome at 0.3, as a scroll of the notebook view by the person does, apart from the sidebars shown in
+    /// full.
+    RestChrome,
+    /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
+    KeepSidebarInFull(Sidebar),
 }
 
 impl Action {
@@ -323,6 +334,7 @@ impl InterfaceModel {
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
             dates_read: DatesRead::Full,
+            chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
         }
     }
 
@@ -448,22 +460,28 @@ impl InterfaceModel {
             }
             Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
-            Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
+            Action::Type { over, text } => {
+                changed.hide_chrome_for_typing();
+                changed.type_text(over, &text, &mut applying)?
+            }
             Action::Compose {
                 over,
                 text,
                 selection_in_text,
                 clauses,
-            } => changed.compose(
-                over,
-                composing::ComposingText {
-                    text,
-                    selection_in_text,
-                    clauses,
-                    finishes_deletion: false,
-                },
-                &mut applying,
-            )?,
+            } => {
+                changed.hide_chrome_for_typing();
+                changed.compose(
+                    over,
+                    composing::ComposingText {
+                        text,
+                        selection_in_text,
+                        clauses,
+                        finishes_deletion: false,
+                    },
+                    &mut applying,
+                )?
+            }
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
@@ -476,6 +494,9 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
+            Action::ShowChrome => changed.show_chrome(),
+            Action::RestChrome => changed.rest_chrome(),
+            Action::KeepSidebarInFull(sidebar) => changed.keep_sidebar_in_full(sidebar),
         };
         let applied = applying.finish(taken);
         *self = changed;

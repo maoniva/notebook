@@ -38,6 +38,17 @@ impl Eased {
         }
     }
 
+    /// A number at `value`, still, that goes on to a goal it is sent to as `ease` says.
+    #[must_use]
+    pub const fn still_easing(value: f64, ease: Ease) -> Self {
+        Self {
+            from: value,
+            to: value,
+            started_at: HostTime(std::time::Duration::ZERO),
+            ease,
+        }
+    }
+
     /// A number going from `from` to `to` from `time`, as `ease` says.
     #[must_use]
     pub const fn start(from: f64, to: f64, time: HostTime, ease: Ease) -> Self {
@@ -74,6 +85,9 @@ impl Eased {
     /// Whether it has reached its goal by `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
+        if self.from.total_cmp(&self.to).is_eq() {
+            return true;
+        }
         let gone = time.0.saturating_sub(self.started_at.0);
         gone >= std::time::Duration::from_millis(u64::from(self.ease.millis))
     }

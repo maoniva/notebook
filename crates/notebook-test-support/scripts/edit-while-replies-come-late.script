@@ -97,3 +97,4 @@ expect blocks loaded from note 1 block 42 to note 1 block 60 and no others
 wait 800 ms
 expect saves saved
 
+refresh

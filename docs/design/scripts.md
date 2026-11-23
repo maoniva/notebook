@@ -220,6 +220,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect text column <x> <y> <w> by <h>` | Where the text column lies now: the part of the app area the notebook view lays its text in, with the side margin on each side, to a hundredth of a pixel |
 | `expect least window size <w> by <h>` | The least size of the window's inside the app last asked for (`SetMinimumWindowSize`). The test host and the script driver keep it without keeping the window to it, so a script may use any app area. |
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
+| `expect opacity of <region> <o>, ...` | How opaque each chrome region named is drawn now, from 0 to 1 to a hundredth: `notes sidebar`, `info sidebar`, `notes sidebar button` or `info sidebar button` (`docs/design/sidebars.md`, "When chrome fades"). A closed sidebar reads the level it would show at. It fails on a host whose pointer is a finger, which has no sidebars yet. |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
 `button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
