@@ -39,16 +39,16 @@ impl NotebookApp {
     /// made, so that notes edited at the one time keep the order they were made in under the edited order.
     #[must_use]
     pub const fn with_clock_standing_still(mut self) -> Self {
-        self.clock_stands_still = true;
+        self.wall_clock.stands_still = true;
         self.new_ids = crate::new_ids::NewIds::numbered_in_order();
         self
     }
 
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
-        if self.clock_stands_still {
-            self.launch_time
+        if self.wall_clock.stands_still {
+            self.wall_clock.launch_time
         } else {
-            self.launch_time.after(time.0)
+            self.wall_clock.launch_time.after(time.0)
         }
     }
 
@@ -167,5 +167,20 @@ impl NotebookApp {
         let note_top = top_of(loaded[first_in_note].block.id())?;
         let viewport_anchor_top = top_of(viewport_anchor.block)?;
         u32::try_from(viewport_anchor_top.checked_sub(note_top)?).ok()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallClock {
+    pub(super) launch_time: Time,
+    pub(super) stands_still: bool,
+}
+
+impl WallClock {
+    pub(super) const fn running_from(launch_time: Time) -> Self {
+        Self {
+            launch_time,
+            stands_still: false,
+        }
     }
 }

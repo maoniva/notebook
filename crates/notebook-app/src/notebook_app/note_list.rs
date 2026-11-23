@@ -15,8 +15,6 @@ use super::toolbar::theme_for;
 const SHOWN_PROGRESS: f32 = 0.001;
 const STRIP_FADE_BELOW_COVERED_TOP: f32 = 60.0;
 const STRIP_FADE_ABOVE_COVERED_BOTTOM: f32 = 10.0;
-/// How the strip's foot rises over an on-screen keyboard and falls when it goes: over the keyboard's own time, easing
-/// out, as the Swift app's iPhone sidebar followed it.
 const FOOT_FOLLOWS_KEYBOARD: Ease = Ease {
     millis: 250,
     easing: Easing::CubicOut,
@@ -203,8 +201,6 @@ impl NotebookApp {
         }
     }
 
-    /// On the strip, the paper fades the rows out toward the sidebar's top and foot, over the status bar and 60
-    /// below it and over the home indicator and 10 above it, as the Swift app's iPhone sidebar masked them.
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
         let (Some(state), Some(place)) = (
             self.host_state.filter(|_| self.sidebars.strip.is_some()),

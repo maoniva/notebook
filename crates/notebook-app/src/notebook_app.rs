@@ -160,8 +160,7 @@ pub struct NotebookApp {
     library: OpenLibrary,
     fonts: Fonts,
     layout_fingerprint: [u8; 8],
-    launch_time: Time,
-    clock_stands_still: bool,
+    wall_clock: saving::WallClock,
     new_ids: NewIds,
     last_event_time: HostTime,
     host_state: Option<HostState>,
@@ -220,8 +219,7 @@ impl NotebookApp {
             library: OpenLibrary::open(storage, library_path),
             fonts,
             layout_fingerprint,
-            launch_time,
-            clock_stands_still: false,
+            wall_clock: saving::WallClock::running_from(launch_time),
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
@@ -340,7 +338,7 @@ impl NotebookApp {
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,
-            now: self.launch_time,
+            now: self.wall_clock.launch_time,
         });
         self.requests.push(HostRequest::Frame);
     }

@@ -35,6 +35,7 @@ mod launching;
 mod list_drag_checks;
 mod loading_checks;
 mod pointer_steps;
+mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
@@ -44,8 +45,6 @@ mod touch_checks;
 mod window_checks;
 
 const LIBRARIES_AREA: &str = "scripts";
-
-const MOST_REPEATS: u32 = 100_000;
 
 const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
@@ -163,32 +162,6 @@ impl ScriptRun {
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
         self.names.follow(&notes, app.loaded_run());
         taken.and_then(|()| self.check_every_control_labelled())
-    }
-
-    fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {
-        for round in 1..=MOST_REPEATS {
-            for step in steps {
-                self.take_one(step)
-                    .map_err(|message| format!("in round {round}, {message}"))?;
-                if *step == Step::Input(InputStep::Refresh) && self.last_refresh_drew == Some(false)
-                {
-                    return Ok(());
-                }
-            }
-        }
-        Err(format!(
-            "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
-        ))
-    }
-
-    fn repeat_rounds(&mut self, rounds: u32, steps: &[Step]) -> Result<(), String> {
-        for round in 1..=rounds {
-            for step in steps {
-                self.take_one(step)
-                    .map_err(|message| format!("in round {round}, {message}"))?;
-            }
-        }
-        Ok(())
     }
 
     fn note_frame_drawn(&mut self) {
