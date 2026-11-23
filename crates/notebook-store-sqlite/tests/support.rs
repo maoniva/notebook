@@ -56,6 +56,11 @@ impl Asker {
     pub fn start_with_file_parts(file_parts: Vec<FilePart>) -> Self {
         let (storage, part_work) =
             start_storage_thread_with_file_parts(file_parts).expect("the storage thread starts");
+        Self::over(storage, part_work)
+    }
+
+    /// The asker of a storage thread the test started itself.
+    pub const fn over(storage: Storage, part_work: PartWorkSender) -> Self {
         Self {
             storage,
             part_work,
@@ -101,11 +106,22 @@ impl Asker {
     }
 
     pub fn ask(&mut self, request: StorageRequest) -> Result<StorageAnswer, StoreError> {
+        let number = self.send(request);
+        self.answer_to(number)
+    }
+
+    /// Sends `request` without waiting, and gives the number its reply carries.
+    pub fn send(&mut self, request: StorageRequest) -> RequestNumber {
         let number = RequestNumber(self.next_number);
         self.next_number += 1;
         self.storage
             .send(number, request)
             .expect("the storage thread is running");
+        number
+    }
+
+    /// Waits for the next reply, which must be the one to the request numbered `number`.
+    pub fn answer_to(&self, number: RequestNumber) -> Result<StorageAnswer, StoreError> {
         let reply = self
             .storage
             .wait_for_reply()
