@@ -301,7 +301,10 @@ first block's ends, and one number names a place in any block of the generation.
   its own stretch. So the bytes are a block's, and turning a parsed block into a block of a note copies it and adds
   one source over its text. In the same way each part of a written date annotation is shown or guessed there, and
   what the generation gave (bytes 14 to 18) equals what the annotation holds (bytes 9 to 13).
-- **The viewer of #193** draws these blocks, with "starts a note" as its dividers and the page starts as its captions.
+- **The viewer of #193** draws these blocks, with the page starts as its captions. Where a note of the run begins,
+  which is where the note's first generated text stands, it draws a divider that names the note. A block that
+  "starts a note" where no note of the run begins, as after a merge or a note deleted for good, gets a plain
+  divider (`docs/design/info-sidebar-and-viewers.md`, "The text").
 
 A generation whose `parsed` this app cannot read (a higher format) is kept and treated as a generation that is not
 here.
