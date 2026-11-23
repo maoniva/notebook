@@ -1,0 +1,95 @@
+# A note deleted for good on A comes back when B's edit to it reaches A only as a new block in a later slice of A's
+# pull than the note's own record. A crashed before it stored the bases of its push, which held the note and the
+# seventeen blocks it typed besides, so its next pull brings them back as it wrote them, and B's new block comes in
+# the slice after them: the note that slice reads is still deleted and queued here, and comes back with every block
+# agreed for it.
+
+devices A B
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: type " in May"
+on B: wait 800 ms
+on A: wait 50 ms
+on A: type " in June"
+on A: press key return
+on A: type "Line 1"
+on A: press key return
+on A: type "Line 2"
+on A: press key return
+on A: type "Line 3"
+on A: press key return
+on A: type "Line 4"
+on A: press key return
+on A: type "Line 5"
+on A: press key return
+on A: type "Line 6"
+on A: press key return
+on A: type "Line 7"
+on A: press key return
+on A: type "Line 8"
+on A: press key return
+on A: type "Line 9"
+on A: press key return
+on A: type "Line 10"
+on A: press key return
+on A: type "Line 11"
+on A: press key return
+on A: type "Line 12"
+on A: press key return
+on A: type "Line 13"
+on A: press key return
+on A: type "Line 14"
+on A: press key return
+on A: type "Line 15"
+on A: press key return
+on A: type "Line 16"
+on A: press key return
+on A: type "Line 17"
+on A: wait 800 ms
+sync A and crash before its bases are stored
+on A: refresh
+on A: right click list row "Plan the launch"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 300 ms
+on A: refresh
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Recently Deleted"
+on A: refresh
+on A: click button "Delete Permanently" in list row "Plan the launch"
+on A: refresh
+on A: click button "Delete Permanently"
+on A: refresh
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Back to Notes"
+on A: refresh
+on A: wait 800 ms
+
+sync B
+on B: expect note 2 blocks body "Plan the launch", body "Book the hall in June", body "Book the hall in May", body "Line 1", body "Line 2", body "Line 3", body "Line 4", body "Line 5", body "Line 6", body "Line 7", body "Line 8", body "Line 9", body "Line 10", body "Line 11", body "Line 12", body "Line 13", body "Line 14", body "Line 15", body "Line 16", body "Line 17"
+sync all
+on A: expect note count 2
+on A: refresh
+on A: expect note 2 blocks body "Plan the launch", body "Book the hall in June", body "Book the hall in May", body "Line 1", body "Line 2", body "Line 3", body "Line 4", body "Line 5", body "Line 6", body "Line 7", body "Line 8", body "Line 9", body "Line 10", body "Line 11", body "Line 12", body "Line 13", body "Line 14", body "Line 15", body "Line 16", body "Line 17"
+on B: expect note count 2
+on B: expect note 2 blocks body "Plan the launch", body "Book the hall in June", body "Book the hall in May", body "Line 1", body "Line 2", body "Line 3", body "Line 4", body "Line 5", body "Line 6", body "Line 7", body "Line 8", body "Line 9", body "Line 10", body "Line 11", body "Line 12", body "Line 13", body "Line 14", body "Line 15", body "Line 16", body "Line 17"
+
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

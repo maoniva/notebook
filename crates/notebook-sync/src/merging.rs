@@ -35,7 +35,9 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// bases, when this device deleted them too. A deletion the server sends of a record this device changed is not
 /// applied: the record stays queued, with nothing agreed, so that it is pushed against the server's tombstone, and
 /// so does a block of a note kept that way and a notebook still holding a note. A block another device changed, in
-/// a note this device moved to Recently Deleted, is an edit of that note, which is then not deleted.
+/// a note this device moved to Recently Deleted, is an edit of that note, which is then not deleted; and in a note
+/// this device deleted for good, brings the note back whole, as an edit of it does, even when that block alone
+/// shows the edit.
 /// `deleted_in_page` names what the server deleted in the page the slice is of.
 pub fn merged_slice(
     slice: &[PulledRecord],
@@ -50,7 +52,9 @@ pub fn merged_slice(
     let notes_edited_elsewhere: Vec<_> = (slice.iter())
         .filter_map(|pulled| note_edited_elsewhere(pulled, reading))
         .collect();
+    let notes_deleted_for_good = notes_deleted_for_good_here(reading, &notes_edited_elsewhere);
     let mut merging = SliceMerge {
+        notes_deleted_for_good,
         reading,
         deleted_in_page,
         in_slice: slice.iter().map(|pulled| pulled.id).collect(),
@@ -69,12 +73,32 @@ pub fn merged_slice(
             .collect(),
         random,
     };
-    for pulled in slice {
+    let notes_first = merging.bring_back_notes_deleted_for_good(slice);
+    for pulled in slice.iter().filter(|pulled| !notes_first.contains(&pulled.id)) {
         if let Some(read) = reading.records.iter().find(|read| read.id == pulled.id) {
             merging.take(pulled, read);
         }
     }
     merging.items
+}
+
+fn notes_deleted_for_good_here(
+    reading: &MergeReading,
+    notes_edited_elsewhere: &[NoteId],
+) -> Vec<NoteId> {
+    let mut notes: Vec<NoteId> = Vec::new();
+    for note in notes_edited_elsewhere {
+        let deleted_here = (reading.records.iter().chain(&reading.related)).any(|read| {
+            read.id == ContentId::Note(*note)
+                && read.stored.content.is_none()
+                && read.stored.change_number.is_some()
+                && read.agreed.is_some()
+        });
+        if deleted_here && !notes.contains(note) {
+            notes.push(*note);
+        }
+    }
+    notes
 }
 
 struct SliceMerge<'a> {
@@ -84,6 +108,7 @@ struct SliceMerge<'a> {
     arriving_places: Vec<(NoteId, OrderKey)>,
     merged_in_slice: Vec<ContentId>,
     notes_edited_elsewhere: Vec<NoteId>,
+    notes_deleted_for_good: Vec<NoteId>,
     notebooks: Vec<NamedNotebook>,
     items: Vec<(RemoteItem, ReceiptRecord)>,
     random: &'a mut dyn FnMut() -> [u8; 12],
@@ -120,7 +145,9 @@ impl SliceMerge<'_> {
         let local = read.stored.content.as_ref();
         let base = read.agreed.as_ref().map(|agreed| &agreed.base);
         let changed_here = changed_here(read);
-        let brought_back = local.is_none() && changed_here && base != Some(&copy.payload);
+        let brought_back = local.is_none()
+            && changed_here
+            && (base != Some(&copy.payload) || self.of_a_note_deleted_for_good(read.id, copy));
         let merged = match local {
             Some(local) if changed_here => merged_content(read, local, &copy.content),
             None if changed_here && !brought_back => Merged::Value(None),
@@ -150,6 +177,38 @@ impl SliceMerge<'_> {
         if brought_back && let ContentId::Note(note) = read.id {
             self.bring_back_blocks(note);
         }
+    }
+
+    fn of_a_note_deleted_for_good(&self, id: ContentId, copy: &ServerCopy) -> bool {
+        let note = match (id, &copy.content) {
+            (ContentId::Note(note), _) => note,
+            (_, Content::Block(note_block)) => note_block.note,
+            _ => return false,
+        };
+        self.notes_deleted_for_good.contains(&note)
+    }
+
+    /// Brings back whole each note this device deleted for good that the slice shows was edited elsewhere, before
+    /// the slice's other records: from the server's copy when the slice brings news of the note, and with its
+    /// notebook and its blocks from their bases otherwise. Gives the records it took from the slice.
+    fn bring_back_notes_deleted_for_good(&mut self, slice: &[PulledRecord]) -> Vec<ContentId> {
+        let mut taken = Vec::new();
+        for note in self.notes_deleted_for_good.clone() {
+            let id = ContentId::Note(note);
+            let pulled = slice.iter().find(|pulled| pulled.id == id);
+            let read = self.reading.records.iter().find(|read| read.id == id);
+            if let (Some(pulled), Some(read)) = (pulled, read)
+                && self.merged_in_slice.contains(&id)
+            {
+                self.take(pulled, read);
+                taken.push(id);
+            } else if let Some((id, value, change_number)) = self.deleted_here(id) {
+                self.bring_back_parent(&value);
+                self.push_brought_back(id, value, change_number);
+                self.bring_back_blocks(note);
+            }
+        }
+        taken
     }
 
     fn bring_back_parent(&mut self, content: &Content) {

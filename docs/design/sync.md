@@ -932,6 +932,16 @@ every note in it has been. Every edit to a block changes its note's modified, so
 bases, drops the queued deletions of them and of its notebook, and the next pull brings the remote edits. Pushing
 the note first means the server never holds a block whose note it has deleted.
 
+Not every edit elsewhere changes the note's record, though: a merge keeps the later modified, so a device whose edit
+is the earlier one pushes no note, and when its text was kept as a new block beside an overlapping edit, no record
+the deleting device agreed has changed. So, as for a note moved to Recently Deleted ("A note's deleted state"), a
+pulled block another device changed or made, in a note this device deleted for good and still has queued, is an
+edit of the note, and the note comes back whole before that block: the note, its notebook when this device deleted
+that too, and every block agreed for it, each from the server's copy when the slice brings news of it and from its
+base otherwise, none staying queued (#268; the scripts `a-block-kept-beside-brings-back-a-note-deleted-for-good`,
+`...-after-a-crash` and `a-block-kept-beside-in-a-later-slice-brings-back-a-note-deleted-for-good`). The merge
+reads the note beside each pulled block, and, when it is gone here and queued, its notebook and its agreed blocks.
+
 **A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
 queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its
 blocks, and its `sync_records` row with it.

@@ -1,0 +1,64 @@
+# A note deleted for good on C, after C crashed before it stored its bases, comes back with A's text when A's edit to
+# the same block as C's reaches C only as a new block. Found by the generated run of seed 1056.
+devices A B C
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: wait 7 ms
+on B: refresh
+on B: wait 14 ms
+on C: refresh
+on C: wait 21 ms
+on A: wait 50 ms
+on A: type " a1."
+on A: refresh
+on C: wait 50 ms
+on C: type " c2."
+on C: refresh
+on C: wait 800 ms
+sync C and crash before its bases are stored
+on C: refresh
+on C: wait 800 ms
+on C: right click list row 2
+on C: refresh
+on C: click menu item "Delete"
+on C: refresh
+on C: click button "Delete"
+on C: refresh
+on C: wait 800 ms
+on C: wait 800 ms
+on C: click menu button "Note Order"
+on C: refresh
+on C: click menu item "Recently Deleted"
+on C: refresh
+on C: click button "Delete Permanently" in list row 1
+on C: refresh
+on C: click button "Delete Permanently"
+on C: refresh
+on C: click menu button "Note Order"
+on C: refresh
+on C: click menu item "Back to Notes"
+on C: refresh
+on C: wait 800 ms
+on A: wait 800 ms
+on B: wait 800 ms
+on C: wait 800 ms
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect every live note holds a block
+expect unique order keys and notebook names
+expect every library holds text "a1." in a live note
+
+on A: refresh
+on B: refresh
+on C: refresh

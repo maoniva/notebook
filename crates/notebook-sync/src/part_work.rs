@@ -279,6 +279,7 @@ fn read_beside(
         (ContentId::Block(_), _, false) => {
             if let Some(note) = record.server_parent {
                 read_related(transaction, reading, note)?;
+                read_beside_a_note_deleted_here(transaction, reading, note)?;
             }
         }
         (ContentId::Note(note), Some(_), true) => {
@@ -300,6 +301,32 @@ fn read_beside(
             }
         }
         _ => {}
+    }
+    Ok(())
+}
+
+fn read_beside_a_note_deleted_here(
+    transaction: &mut PartTransaction<'_>,
+    reading: &mut MergeReading,
+    note: ContentId,
+) -> Result<(), StoreError> {
+    let agreed = (reading.related.iter())
+        .find(|related| related.id == note)
+        .filter(|related| {
+            related.stored.content.is_none() && related.stored.change_number.is_some()
+        })
+        .and_then(|related| related.agreed.clone());
+    let Some(agreed) = agreed else {
+        return Ok(());
+    };
+    let notebook = content_from_payload(note, &agreed.base)
+        .ok()
+        .and_then(|content| parent_of(&content));
+    if let Some(notebook) = notebook {
+        read_related(transaction, reading, notebook)?;
+    }
+    for (block, _) in read_agreed_children(transaction, note, u32::MAX)? {
+        read_related(transaction, reading, block)?;
     }
     Ok(())
 }

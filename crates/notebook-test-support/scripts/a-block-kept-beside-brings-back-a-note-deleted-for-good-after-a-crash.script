@@ -1,0 +1,60 @@
+# A note deleted for good on A comes back when B's edit to it reaches A only as a new block, after A crashed before it
+# stored the bases of its own push of its edit. A's next pull then brings the note's own record as A wrote it, which
+# alone would leave the note deleted: the new block from B is what brings the note back, from the server's copy of
+# the note and of each of its blocks.
+
+devices A B
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: type " in May"
+on B: wait 800 ms
+on A: wait 50 ms
+on A: type " in June"
+on A: wait 800 ms
+sync A and crash before its bases are stored
+on A: refresh
+on A: right click list row "Plan the launch"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 300 ms
+on A: refresh
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Recently Deleted"
+on A: refresh
+on A: click button "Delete Permanently" in list row "Plan the launch"
+on A: refresh
+on A: click button "Delete Permanently"
+on A: refresh
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Back to Notes"
+on A: refresh
+on A: wait 800 ms
+
+sync B
+on B: expect note 2 blocks body "Plan the launch", body "Book the hall in June", body "Book the hall in May"
+sync all
+on A: expect note count 2
+on A: refresh
+on A: expect note 2 blocks body "Plan the launch", body "Book the hall in June", body "Book the hall in May"
+on B: expect note count 2
+on B: expect note 2 blocks body "Plan the launch", body "Book the hall in June", body "Book the hall in May"
+
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh
