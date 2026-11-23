@@ -198,6 +198,28 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
 
+
+### The notebook switcher
+
+Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user of the kit's menu:
+
+- **Where it lies.** At the foot of the notes sidebar, 12 in from its sides and 10 above its foot, 28 tall, in a band
+  of 48 that the note list ends above; it takes the place of the count line, whose words it shows. It has the
+  toolbar's look: the row's see-through fill, hairline and shadow, as the spec asks.
+- **What it shows.** The current notebook's name, at 12 on 16, weight 600, cut with an ellipsis to its room; the
+  count, "1 note" or "<n> notes", in the secondary ink, 6 after it; and two chevrons at its trailing end. The Swift
+  app showed a book before the name, which is left out: the name says which notebook it is.
+- **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
+  inside the group "Notes sidebar".
+- **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every
+  notebook by name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A
+  press on it opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
+  notebook sends `SwitchNotebook`. The items that make, rename and delete a notebook come with their dialogs.
+- **Switching** saves what is unsaved, reads the other notebook as at launch, waiting for storage, and opens the
+  notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
+  revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
+  interface model, `Option<NotebookId>` until the read at launch names it, and is kept in `saved_choices`.
+
 ## The motion
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped

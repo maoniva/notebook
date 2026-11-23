@@ -45,24 +45,11 @@ pub struct WrittenBlock {
 /// order the script writes them, with fixed ids and order keys.
 pub fn written_library(written: &WrittenNotebooks) -> Result<Save, Failure> {
     let mut numbers = SeededNumbers::new(SEED);
-    let notebooks: Vec<NotebookId> = written
-        .names
-        .iter()
-        .map(|_| NotebookId::new(Id::new(FIRST_NOTE_CREATED, numbers.bytes())))
-        .collect();
     let mut save = Save {
-        notebooks: written
-            .names
-            .iter()
-            .zip(&notebooks)
-            .map(|(name, id)| NotebookToPut {
-                id: *id,
-                name: name.clone(),
-                created: FIRST_NOTE_CREATED,
-            })
-            .collect(),
+        notebooks: notebooks_to_put(&written.names, &mut numbers),
         ..Save::default()
     };
+    let notebooks: Vec<NotebookId> = save.notebooks.iter().map(|notebook| notebook.id).collect();
     for (hours_after_first, note) in (0..).zip(&written.notes) {
         let notebook = notebooks[note.notebook];
         let created = Time::from_unix_millis(
@@ -113,4 +100,15 @@ pub fn written_library(written: &WrittenNotebooks) -> Result<Save, Failure> {
         }
     }
     Ok(save)
+}
+
+fn notebooks_to_put(names: &[String], numbers: &mut SeededNumbers) -> Vec<NotebookToPut> {
+    names
+        .iter()
+        .map(|name| NotebookToPut {
+            id: NotebookId::new(Id::new(FIRST_NOTE_CREATED, numbers.bytes())),
+            name: name.clone(),
+            created: FIRST_NOTE_CREATED,
+        })
+        .collect()
 }

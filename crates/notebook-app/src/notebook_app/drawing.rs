@@ -149,12 +149,11 @@ impl NotebookApp {
     }
 
     pub(super) fn caret_to_draw(&self) -> Option<Rect> {
-        self.caret_in_viewport()
-            .filter(|_| {
-                self.model.window_focused()
-                    && self.model.notebook_view_focused()
-                    && !self.list_drag.dragging.moves_blocks()
-            })
+        self.caret_in_viewport().filter(|_| {
+            self.model.window_focused()
+                && self.model.notebook_view_focused()
+                && !self.list_drag.dragging.moves_blocks()
+        })
     }
 
     pub(super) const fn started_state(&self) -> HostState {

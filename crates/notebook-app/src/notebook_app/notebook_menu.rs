@@ -41,8 +41,6 @@ impl NotebookApp {
         );
     }
 
-    /// Offers `event` to the notebook switcher's open menu, which is offered every event first, and applies the
-    /// action a choice in it names.
     pub(super) fn notebook_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let response = self
             .sidebars
@@ -59,7 +57,10 @@ impl NotebookApp {
         response.taken.then_some(EventOutcome::Handled)
     }
 
-    pub(super) fn notebook_switcher_takes_press(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+    pub(super) fn notebook_switcher_takes_press(
+        &mut self,
+        event: &HostEvent,
+    ) -> Option<EventOutcome> {
         let pressed = self
             .sidebars
             .notebook_switcher
@@ -76,7 +77,17 @@ impl NotebookApp {
         let notebooks = self.library.notebooks();
         let current = self.model.current_notebook();
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
-            switcher.open_menu(&notebooks, current, (by_key, time), &mut self.fonts);
+            switcher.open_menu((&notebooks, current), (by_key, time), &mut self.fonts);
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(super) fn close_notebook_menu(&mut self) {
+        let time = self.last_event_time;
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut()
+            && switcher.menu_is_open()
+        {
+            switcher.close_menu(time);
             self.requests.push(HostRequest::Frame);
         }
     }

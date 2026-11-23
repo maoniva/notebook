@@ -7,7 +7,7 @@ use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKi
 use host_test::{TestHost, linux_desktop_state};
 use interface_kit::{DescribesControls, Role};
 use notebook_app::{NotebookApp, wall_clock};
-use notebook_store::{Save, StorageAnswer, StorageRequest};
+use notebook_store::{StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::recipe::Recipe;
@@ -46,7 +46,8 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
         host.advance_time(FRAME_INTERVAL);
         host.refresh();
         let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
-        writeln!(out, "switch notebook: ms={milliseconds:.3}").map_err(|error| error.to_string())?;
+        writeln!(out, "switch notebook: ms={milliseconds:.3}")
+            .map_err(|error| error.to_string())?;
         settle(&mut host);
     }
     Ok(())
@@ -57,7 +58,7 @@ fn add_second_notebook(library_file: &std::path::Path) -> Result<(), String> {
     let ask = |request| {
         storage
             .send(notebook_store::RequestNumber(1), request)
-            .map_err(|_| "the storage thread ended".to_owned())?;
+            .map_err(|_ended| "the storage thread ended".to_owned())?;
         storage
             .wait_for_reply()
             .ok_or_else(|| "the storage thread ended".to_owned())?
@@ -65,7 +66,7 @@ fn add_second_notebook(library_file: &std::path::Path) -> Result<(), String> {
             .map_err(|error| error.to_string())
     };
     ask(StorageRequest::Open(library_file.to_path_buf()))?;
-    let save: Save = Recipe::SMALL.content();
+    let save = Recipe::SMALL.content();
     match ask(StorageRequest::Save(Box::new(save)))? {
         StorageAnswer::Saved => {}
         other => return Err(format!("storage answered {other:?} to a save")),
@@ -74,8 +75,11 @@ fn add_second_notebook(library_file: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Where the control of `role` lies; for a menu item, the one that is checked when `checked` says so, or not.
-fn control_rect(host: &TestHost<NotebookApp>, role: Role, checked: Option<bool>) -> Result<Rect, String> {
+fn control_rect(
+    host: &TestHost<NotebookApp>,
+    role: Role,
+    checked: Option<bool>,
+) -> Result<Rect, String> {
     host.app()
         .control_descriptions()
         .as_slice()

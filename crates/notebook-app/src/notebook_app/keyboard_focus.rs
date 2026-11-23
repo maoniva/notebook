@@ -1,4 +1,7 @@
-use host_contract::{EventOutcome, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey, TextInputRequest};
+use host_contract::{
+    EventOutcome, HitKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey, PointerEvent,
+    PointerPhase, TextInputRequest,
+};
 use interface_kit::{ControlId, DescribesControls, FocusCause};
 use notebook_editor::{Action, NamedAction, Sidebar};
 use notebook_notes_sidebar::{NOTEBOOK_SWITCHER, opens_menu};
@@ -12,9 +15,11 @@ const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
 
 impl NotebookApp {
-    /// Offers `key` to the keyboard's focus and then to the control that has it, and says what came of it, or `None`
-    /// when neither took it, so that it goes on to the app's actions.
-    pub(super) fn focus_takes_key(&mut self, key: &KeyEvent, time: HostTime) -> Option<EventOutcome> {
+    pub(super) fn focus_takes_key(
+        &mut self,
+        key: &KeyEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
         let controls = self.control_descriptions();
         let before = self.keyboard_focus.focused();
         self.keyboard_focus.keep_among(&controls);
@@ -26,7 +31,11 @@ impl NotebookApp {
         self.focused_control_takes_key(key, time)
     }
 
-    fn focused_control_takes_key(&mut self, key: &KeyEvent, time: HostTime) -> Option<EventOutcome> {
+    fn focused_control_takes_key(
+        &mut self,
+        key: &KeyEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
         let focused = self.keyboard_focus.focused();
         if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
             self.keyboard_focus.key_used();
@@ -49,20 +58,21 @@ impl NotebookApp {
         Some(self.run_action(action, time))
     }
 
-    /// Whether a key naming `action` applies now: any while the notebook view has the keyboard's focus, and
-    /// otherwise only those that act wherever the focus is.
     pub(super) const fn key_names_action_here(&self, action: NamedAction) -> bool {
         self.model.notebook_view_focused() || action.applies_wherever_the_focus_is()
     }
 
-    /// A press of the pointer: the focus is no longer drawn, and a press on the notebook view's text gives it back to
-    /// the notebook view.
-    pub(super) fn focus_follows_press(&mut self, on_notebook_text: bool, time: HostTime) {
+    pub(super) fn focus_follows_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
+        if pointer.phase != PointerPhase::Down {
+            return;
+        }
+        let on_notebook_text = self.kind_of_hit(pointer.position) == HitKind::Text;
         let before = self.keyboard_focus.focused();
         let showed = self.keyboard_focus.shows();
         self.keyboard_focus.pointer_pressed();
         if on_notebook_text {
-            self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::Pointer);
+            self.keyboard_focus
+                .move_to(NOTEBOOK_VIEW, FocusCause::Pointer);
         }
         if showed {
             self.requests.push(HostRequest::Frame);

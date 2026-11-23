@@ -19,11 +19,10 @@ impl DescribesControls for NotebookApp {
                 label: "Notebook".to_owned(),
                 value: None,
                 rect: Rect::new(Point::new(0.0, 0.0), state.area.size),
-                states: ControlStates::NONE
-                    .with_if(
-                        ControlState::Focused,
-                        self.model.window_focused() && self.model.notebook_view_focused(),
-                    ),
+                states: ControlStates::NONE.with_if(
+                    ControlState::Focused,
+                    self.model.window_focused() && self.model.notebook_view_focused(),
+                ),
                 place_in_set: None,
                 problem: None,
             });

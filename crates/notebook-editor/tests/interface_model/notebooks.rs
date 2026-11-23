@@ -4,7 +4,10 @@ use notebook_model::{Id, NotebookId, Time};
 use super::{FixedNotebook, caret, model_with};
 
 fn notebook(number: u8) -> NotebookId {
-    NotebookId::new(Id::new(Time::from_unix_millis(1_700_000_000_000), [200 + number; 10]))
+    NotebookId::new(Id::new(
+        Time::from_unix_millis(1_700_000_000_000),
+        [200 + number; 10],
+    ))
 }
 
 #[test]

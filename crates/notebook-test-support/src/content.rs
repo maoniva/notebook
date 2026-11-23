@@ -51,8 +51,12 @@ impl Recipe {
             for note_index in 0..other.note_count {
                 let block_count = numbers.number_from(self.fewest_blocks, self.most_blocks);
                 let note = made_up_note(&mut numbers, notebook, note_index);
-                save.blocks
-                    .extend(made_up_blocks(&mut numbers, note.id, note.created, block_count));
+                save.blocks.extend(made_up_blocks(
+                    &mut numbers,
+                    note.id,
+                    note.created,
+                    block_count,
+                ));
                 save.notes.push(note);
             }
         }

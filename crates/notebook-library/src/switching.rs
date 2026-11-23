@@ -36,7 +36,7 @@ impl OpenLibrary {
 
     /// Notes that the person is now in `notebook`, to be saved with the next save as the notebook that opens at the
     /// next launch.
-    pub fn keep_current_notebook(&mut self, notebook: NotebookId) {
+    pub const fn keep_current_notebook(&mut self, notebook: NotebookId) {
         let choices = self.saving.choices_to_keep();
         self.saving.keep_choices(SavedChoices {
             current_notebook: Some(notebook),

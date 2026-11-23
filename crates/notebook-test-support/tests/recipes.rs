@@ -152,5 +152,9 @@ fn the_notebooks_recipe_holds_three_notebooks_of_short_notes() {
             .count()
     };
     assert_eq!((notes_in(0), notes_in(1), notes_in(2)), (3, 4, 2));
-    assert!(block_counts(&content).iter().all(|&count| (1..=4).contains(&count)));
+    assert!(
+        block_counts(&content)
+            .iter()
+            .all(|&count| (1..=4).contains(&count))
+    );
 }

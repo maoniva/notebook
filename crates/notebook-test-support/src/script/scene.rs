@@ -5,11 +5,11 @@ use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
 use crate::recipe::Recipe;
+use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
 use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
-use crate::script::Failure;
 use crate::script::written_library::{
     DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNotebooks,
 };
@@ -182,17 +182,10 @@ impl SceneLines {
                 SceneLibrary::Controls(read_page(&mut values)?),
                 "a library",
             )?,
-            SceneWord::Notebook => self.notebooks.push(values.word("the notebook's name")?.text.clone()),
-            SceneWord::Note => {
-                if self.notebooks.is_empty() {
-                    self.notebooks.push(DEFAULT_NOTEBOOK_NAME.to_owned());
-                }
-                self.notes.push(WrittenNote {
-                    line,
-                    notebook: self.notebooks.len() - 1,
-                    blocks: Vec::new(),
-                });
-            }
+            SceneWord::Notebook => self
+                .notebooks
+                .push(values.word("the notebook's name")?.text.clone()),
+            SceneWord::Note => self.start_note(line),
             SceneWord::Host => {
                 let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
                 while values.next_is(",") {
@@ -228,6 +221,17 @@ impl SceneLines {
             )?,
         }
         values.end()
+    }
+
+    fn start_note(&mut self, line: usize) {
+        if self.notebooks.is_empty() {
+            self.notebooks.push(DEFAULT_NOTEBOOK_NAME.to_owned());
+        }
+        self.notes.push(WrittenNote {
+            line,
+            notebook: self.notebooks.len() - 1,
+            blocks: Vec::new(),
+        });
     }
 
     fn read_block(&mut self, line: usize, block_line: BlockLine) -> Result<(), String> {

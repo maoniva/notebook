@@ -7,13 +7,14 @@
 //! the current notebook's name and note count and opens a menu of every notebook. Search is a ticket after it. Where the sidebar lies and how it moves is the
 //! interface kit's `Sidebars`.
 
-mod sidebar_words;
 mod note_list;
 mod notebook_switcher;
 mod row_date;
+mod sidebar_words;
 
 pub use note_list::{NoteList, NoteListPlace, NoteListResponse};
 pub use notebook_switcher::{
-    NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherPlace, SwitcherResponse, opens_menu,
+    NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherPlace, SwitcherResponse,
+    opens_menu,
 };
 pub use row_date::row_date;

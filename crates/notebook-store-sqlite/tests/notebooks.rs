@@ -13,7 +13,7 @@ fn other_notebook(number: u32) -> NotebookId {
     NotebookId::new(fixed_id(1, number))
 }
 
-fn launch_request(notebook: Option<NotebookId>) -> LaunchRequest {
+const fn launch_request(notebook: Option<NotebookId>) -> LaunchRequest {
     LaunchRequest {
         notebook,
         environment: ENVIRONMENT,
@@ -37,7 +37,6 @@ fn save(asker: &mut Asker, save: Save) {
     );
 }
 
-/// "Journal" with two notes, "archive" with one note and "Work" with none, written in that order.
 fn three_notebooks(asker: &mut Asker) {
     let mut written = notebook_save(2, 2);
     for (number, name) in [(1, "archive"), (2, "Work")] {

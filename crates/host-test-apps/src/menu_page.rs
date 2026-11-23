@@ -1,12 +1,12 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey, PointerButton,
-    PointerEvent, PointerPhase,
+    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey,
+    PointerButton, PointerEvent, PointerPhase,
 };
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu, MenuContent,
-    MenuFrom, MenuItem, MenuOpening, Role, Theme,
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
+    MenuContent, MenuFrom, MenuItem, MenuOpening, Role, Theme,
 };
 use text_layout::{Fonts, Paragraph, TextColours};
 
@@ -150,8 +150,10 @@ impl MenuPage {
     }
 
     fn chosen_words(&self) -> String {
-        self.chosen
-            .map_or_else(|| "Nothing Chosen".to_owned(), |chosen| format!("Chose {chosen}"))
+        self.chosen.map_or_else(
+            || "Nothing Chosen".to_owned(),
+            |chosen| format!("Chose {chosen}"),
+        )
     }
 
     pub fn draw(&self, fonts: &mut Fonts, display_list: &mut DisplayList) {
@@ -167,8 +169,13 @@ impl MenuPage {
         };
         let style = theme.sizes.menu_item;
         let label = fonts.lay_out_paragraph(Paragraph::plain(LABEL, style), u16::MAX);
-        label.draw(Point::new(MENU_BUTTON.origin.x + 10.0, MENU_BUTTON.origin.y + 5.0), colours, display_list);
-        let chosen = fonts.lay_out_paragraph(Paragraph::plain(&self.chosen_words(), style), u16::MAX);
+        label.draw(
+            Point::new(MENU_BUTTON.origin.x + 10.0, MENU_BUTTON.origin.y + 5.0),
+            colours,
+            display_list,
+        );
+        let chosen =
+            fonts.lay_out_paragraph(Paragraph::plain(&self.chosen_words(), style), u16::MAX);
         chosen.draw(CHOSEN_LINE, colours, display_list);
         if let Some(menu) = self.menu.as_ref() {
             menu.draw(self.time, display_list);

@@ -5,8 +5,6 @@ use notebook_store::LaunchRequest;
 use super::NotebookApp;
 
 impl NotebookApp {
-    /// Saves what is unsaved, then reads `notebook` in place of the open one, as at launch, and lets go of the
-    /// notebook view so that the next look at storage opens it at the other notebook's viewport anchor.
     pub(super) fn read_other_notebook(&mut self, notebook: NotebookId) {
         let Some(state) = self.host_state else {
             return;
@@ -34,8 +32,6 @@ impl NotebookApp {
         self.library.keep_current_notebook(notebook);
     }
 
-    /// Opens the notebook view on the notebook just read, with a caret placed as at launch, and tells text input
-    /// that everything changed.
     pub(super) fn follow_switched_notebook(&mut self) {
         self.bring_view_up_to_date();
         self.scroller_move = Some(ScrollerMove::Jump);

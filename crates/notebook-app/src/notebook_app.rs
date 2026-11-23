@@ -34,8 +34,8 @@ mod editing;
 mod far_places;
 mod far_viewport;
 mod kept_frame;
-mod keys;
 mod keyboard_focus;
+mod keys;
 mod kinds;
 mod list_dragging;
 mod new_note;
@@ -353,21 +353,7 @@ impl NotebookApp {
 impl NotebookApp {
     fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
-        if let Some(outcome) = self.notebook_menu_takes_event(&event) {
-            return outcome;
-        }
-        if !matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
-        ) && let Some(outcome) = self.note_list_takes_event(&event)
-        {
-            return outcome;
-        }
-        if !matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
-        ) && let Some(outcome) = self.take_scroller_move(&event)
-        {
+        if let Some(outcome) = self.offer_event_first(&event) {
             return outcome;
         }
         match event.kind {
@@ -412,6 +398,31 @@ impl NotebookApp {
             _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
+    }
+}
+
+impl NotebookApp {
+    fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        if let Some(outcome) = self.notebook_menu_takes_event(event) {
+            return Some(outcome);
+        }
+        if let HostEventKind::Pointer(pointer) = &event.kind {
+            self.focus_follows_pointer(pointer, event.time);
+        }
+        if !matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
+        ) && let Some(outcome) = self.note_list_takes_event(event)
+        {
+            return Some(outcome);
+        }
+        if matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
+        ) {
+            return None;
+        }
+        self.take_scroller_move(event)
     }
 }
 

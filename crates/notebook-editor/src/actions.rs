@@ -8,6 +8,8 @@ pub use crate::notebook_and_note_ends::{NoteEnd, NotebookEnd};
 pub use crate::sidebar::Sidebar;
 pub use crate::text_size::TextSizeChange;
 
+mod what_actions_reach;
+
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
 /// all name actions from [`ACTIONS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -72,54 +74,6 @@ pub enum NamedAction {
     ShowEditMenu,
     /// Opens the sidebar, or closes it when it is open.
     ToggleSidebar(Sidebar),
-}
-
-impl NamedAction {
-    /// Whether the action moves the caret or the selection to another place, as moving, extending, selecting all,
-    /// splitting a block, deleting and making a new note do.
-    #[must_use]
-    pub const fn moves_caret(self) -> bool {
-        matches!(
-            self,
-            Self::Move(_)
-                | Self::Extend(_)
-                | Self::MoveToNotebookEnd(_)
-                | Self::MoveToNoteEnd(_)
-                | Self::ExtendToNoteEnd(_)
-                | Self::SelectAll
-                | Self::SplitBlock
-                | Self::Delete(_)
-                | Self::NewNote
-        )
-    }
-
-    /// Whether a key may name the action while another control than the notebook view has the keyboard's focus:
-    /// making a note, the sidebars and the text size, which act wherever the focus is.
-    #[must_use]
-    pub const fn applies_wherever_the_focus_is(self) -> bool {
-        matches!(
-            self,
-            Self::NewNote | Self::ToggleSidebar(_) | Self::ChangeTextSize(_)
-        )
-    }
-
-    /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
-    /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
-    /// menu do not.
-    #[must_use]
-    pub const fn acts_on_selection(self) -> bool {
-        !matches!(
-            self,
-            Self::ShowEditMenu
-                | Self::ToggleSidebar(_)
-                | Self::MoveToNotebookEnd(_)
-                | Self::NewNote
-                | Self::Undo
-                | Self::Redo
-                | Self::ChangeTextSize(_)
-                | Self::Cancel
-        )
-    }
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

@@ -9,9 +9,9 @@ use notebook_model::{NoteId, Time};
 use notebook_store::NoteSummary;
 use text_layout::{Fonts, TextColours};
 
-use crate::sidebar_words::SidebarWords;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date;
+use crate::sidebar_words::SidebarWords;
 
 const HEADER_BAND: f32 = 42.0;
 const ROOM_ABOVE_ROWS: f32 = 4.0;

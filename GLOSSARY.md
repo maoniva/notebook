@@ -181,7 +181,8 @@ _Avoid_: Command, shortcut
 **Interface model**:
 What the app holds about what the person is doing that is not content: the selection, the typing format, composing
 text, whether the toolbar shows, a list item being dragged, the text size, whether the window has the keyboard's
-focus and which sidebars are open. It changes only when an action is applied.
+focus, whether the notebook view has it, which sidebars are open and the current notebook. It changes only when an
+action is applied.
 _Avoid_: UI model, view model, session
 
 ### On screen
@@ -287,6 +288,10 @@ _Avoid_: Right sidebar, info pane, inspector
 **Note list**:
 The list of the current notebook's notes in the notes sidebar, one row for each note.
 _Avoid_: Notes list, table of contents
+
+**Current notebook**:
+The notebook the notebook view and the note list show. A device keeps it, and the app opens in it at launch.
+_Avoid_: Active notebook, selected notebook, open notebook
 
 **Notebook switcher**:
 The control in the notes sidebar that shows the current notebook and changes it. It also makes, renames and deletes

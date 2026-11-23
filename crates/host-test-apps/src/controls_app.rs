@@ -94,8 +94,10 @@ impl ControlsApp {
     fn follow_state(&mut self, state: HostState) {
         self.state = Some(state);
         self.theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);
-        self.menu_page
-            .place(Rect::new(Point::new(0.0, 0.0), state.area.size), &self.theme);
+        self.menu_page.place(
+            Rect::new(Point::new(0.0, 0.0), state.area.size),
+            &self.theme,
+        );
         if self.page == ControlsPage::Menu {
             self.requests.push(HostRequest::Frame);
             return;

@@ -65,7 +65,6 @@ pub fn read_at_launch(
     })
 }
 
-/// Every notebook, by name without regard to case, with how many notes each holds.
 fn notebooks_by_name(database: &mut impl Database) -> Result<Vec<NotebookSummary>, StoreError> {
     let rows = database.run(
         "SELECT id, name, (SELECT count(*) FROM notes \

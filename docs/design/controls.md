@@ -112,7 +112,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
   inside a `Group` labelled "Toolbar"; the more control is a `MenuButton` labelled "More", and its open menu a `Menu`
   labelled "More" holding a `MenuItem` labelled with the host's name for its edit menu; the new note control is a
   `Button` labelled "New Note"; the notebook view is a `TextArea` labelled "Notebook" over the whole app area,
-  `Focused` while the window has the focus, until #129's focus says more. A toolbar control is labelled by what it
+  `Focused` while the window has the focus and the keyboard's focus is on it (#129). A toolbar control is labelled by what it
   does, as "Bold" or "Large Heading", and the list control is "List" whichever kind a press gives next.
 
 ### What publishing them would need
@@ -160,6 +160,8 @@ impl KeyboardFocus {
     /// A pointer press gave `control` the focus, or the app did.
     pub fn move_to(&mut self, control: ControlId, by: FocusCause);
     pub fn return_to_main(&mut self);
+    // #129 added: `main()`; `key_used()`, after a key pressed the focused control, so that the focus is drawn;
+    // `pointer_pressed()`, so that it is not; and `draw(controls, theme, display_list)`, the ring.
     /// A dialog opened: the focus goes to `first` and stays among the dialog's controls until it closes.
     pub fn enter(&mut self, dialog: ControlId, first: ControlId);
     /// The dialog closed: the focus goes back to where it was when the dialog opened.
@@ -223,8 +225,11 @@ item: the focus then returns to where it was before the menu.
 
 **Text input follows the focus.** When the focus moves to a text field the app sends `TextInputRequest::Start` with
 the field's content type and no scroller; when it moves back to the notebook view, `Start` with the notebook's; when
-it moves to a control that takes no text, `Stop`. This removes the row "Moving the keyboard's focus to a control" of
-`docs/not-yet.md` when #129 builds it.
+it moves to a control that takes no text, `Stop`. #129 built this, with Tab, Ctrl+Tab and Escape, Return and Space
+on the notes sidebar's button and the new note control, and Return, Space, Down and Up on the notebook switcher; the
+keys inside the toolbar as a stop are a row of `docs/not-yet.md`. A key the focus and the focused control do not
+take goes on to the actions that `NamedAction::applies_wherever_the_focus_is` names: new note, the sidebars and the
+text size. The app marks the focused control's description `Focused`.
 
 ## The list
 
@@ -345,6 +350,14 @@ impl Menu {
 pub enum MenuFrom { Control(Rect), Point(Point) }
 ```
 
+As #129 built it, `open` takes four values, as `clippy.toml` allows: `Menu::open(MenuContent { id, label, items },
+MenuOpening { from, within, by_key, time }, theme, fonts)`. Items are made with `MenuItem::item(key, label)` and
+`checked`, `enabled`, `destructive` and `with_second_line`. `MenuResponse` says `taken`, `redraw`, `chosen` and
+`closed`; `is_open`, `is_gone`, `wake_at` and `contains` are its other calls. A menu taller than its room is cut to
+the room and does not scroll yet (`docs/not-yet.md`), so the host contract's change for a scrolling menu below is
+not made either. The first user is the notebook switcher, which holds its menu and draws it after everything else
+the app draws.
+
 - **Items.** An item is 26 / 44 tall, and 40 / 58 with a second line. Its label is at 13 on 18 / 17 on 22, its
   second line at 11 on 14 / 13 on 16 in the secondary ink. From its leading side: 8 / 12, a column 16 / 20 wide for
   the check mark, 4 / 6, the label, and at the trailing side 8 / 12. The check mark's column is kept in every item
@@ -405,11 +418,12 @@ pub enum MenuFrom { Control(Rect), Point(Point) }
   of one scroller may overlap, and the one set later lies over the other and takes the gestures that start where
   both lie. On iOS and macOS that is the order the hosts add their scroll views in.
 - The app answers `HitKind::Toolbar` over an open menu, as it does over the toolbar's menu now: no gesture of the
-  platform's begins there, and a finger's pan that starts there scrolls nothing under it.
+  platform's begins there, and a finger's pan that starts there scrolls nothing under it. (Built by #129.)
 - On a host that draws the selection, an open menu, a dialog and its scrim are drawn into `Frame::over_selection`,
-  as the toolbar is, so that the platform's selection lies beneath them.
+  as the toolbar is, so that the platform's selection lies beneath them. (Built by #129 for the menu.)
 
-The toolbar's more menu becomes this menu, which removes the row "The more menu as a column of items".
+The toolbar's more menu becomes this menu: #129 left that for later, and rewrote the row of `docs/not-yet.md` as
+"The more menu on the kit's menu".
 
 ## The text field
 

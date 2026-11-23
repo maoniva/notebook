@@ -58,7 +58,10 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     );
     Ok(measuring::report_against_budget(
         BUDGET_ROW,
-        &format!("{} in {} within {at_rank:.2} ms", budget.count, budget.out_of),
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
         times.count() > 0 && at_rank <= budget.milliseconds,
         &format!(
             "{} in {} within {} ms",

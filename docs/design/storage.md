@@ -763,7 +763,9 @@ window exists and the app area's size is known.
 
 Launch makes one request to the storage thread, which answers in one read transaction, so everything comes from one
 moment of the file. Changing to another notebook sends the same request, naming the notebook and the note order;
-at launch it names neither, and the read takes both from `saved_choices`. The request carries:
+at launch it names neither, and the read takes both from `saved_choices`. Ticket #129 built the notebook's part:
+`LaunchRequest::notebook` is `Some` when the app switches, after a save of what is unsaved, and the answer's
+`notebooks` lists every notebook as "Reading the notebooks" says. The request carries:
 
 - the text layout environment: `text_width`, `text_size` and `layout_fingerprint`;
 - `blocks_before` and `blocks_after`: how many blocks to read on each side of the anchor's block. The caller works
@@ -912,13 +914,16 @@ launch names. The app waits for it where it waits for the text size.
 One request with no arguments, sent with the read of the sidebars, and waited for where it is:
 
 ```sql
-SELECT dates_read_as_relative FROM saved_choices WHERE only_row = 1;
+SELECT c.dates_read_as_relative, n.id FROM saved_choices AS c
+LEFT JOIN notebooks AS n ON n.notebook_row = c.current_notebook_row WHERE c.only_row = 1;
 ```
 
-No row answers that the person never changed a choice. A save of the choices inserts the row with the other
-columns at their defaults, the note order Written and no current notebook, and otherwise updates only the columns
-it carries, so the ticket that builds one choice never writes over another (ticket #128 built how dates read; the
-note order and the current notebook join the request and the save with the tickets that build them).
+No row answers that the person never changed a choice. A save of the choices inserts the row with the note order
+at its default, Written, and otherwise updates only the columns it carries, so the ticket that builds one choice
+never writes over another. Ticket #128 built how dates read and #129 the current notebook, which the save names by
+its id and writes as `(SELECT notebook_row FROM notebooks WHERE id = :current_notebook)`; the note order joins the
+request and the save with the ticket that builds it. The app keeps the choices it read and changes one field at a
+time (`OpenLibrary::keep_current_notebook`), so a save always carries the others as they stand.
 
 ## Searching
 

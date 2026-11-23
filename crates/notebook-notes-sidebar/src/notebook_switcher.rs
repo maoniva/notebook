@@ -1,9 +1,11 @@
 use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
-use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey};
+use host_contract::{
+    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey,
+};
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu, MenuContent,
-    MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
+    MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::NotebookId;
@@ -75,7 +77,7 @@ pub struct SwitcherResponse {
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
     rect: Rect,
-    shown: Rect,
+    visible: Rect,
     within: Rect,
     words: (String, String),
     name: ParagraphLayout,
@@ -129,17 +131,18 @@ impl NotebookSwitcher {
         if same {
             if let Some(shown) = self.shown.as_mut() {
                 shown.rect = rect;
-                shown.shown = place.shown;
+                shown.visible = place.shown;
                 shown.within = place.within;
             }
             return;
         }
-        let name_room = INSET.mul_add(-2.0, rect.size.width) - count.width() - GAP * 2.0 - CHEVRONS_SIZE;
+        let name_room =
+            GAP.mul_add(-2.0, INSET.mul_add(-2.0, rect.size.width) - count.width()) - CHEVRONS_SIZE;
         let name_width = u16::try_from(whole_pixels_at_most(name_room).max(1)).unwrap_or(1);
         let name = interface_kit::cut_to_width(fonts, &words.0, NAME, name_width);
         self.shown = Some(Shown {
             rect,
-            shown: place.shown,
+            visible: place.shown,
             within: place.within,
             words,
             name,
@@ -155,6 +158,13 @@ impl NotebookSwitcher {
         }
     }
 
+    /// Closes its menu at `time`.
+    pub fn close_menu(&mut self, time: HostTime) {
+        if let Some(menu) = self.menu.as_mut() {
+            menu.close(time);
+        }
+    }
+
     /// Whether its menu is open.
     #[must_use]
     pub fn menu_is_open(&self) -> bool {
@@ -164,8 +174,7 @@ impl NotebookSwitcher {
     /// Opens its menu of `notebooks`, with a check mark on `current`, as a press on it or a key does.
     pub fn open_menu(
         &mut self,
-        notebooks: &[NotebookSummary],
-        current: Option<NotebookId>,
+        (notebooks, current): (&[NotebookSummary], Option<NotebookId>),
         (by_key, time): (bool, HostTime),
         fonts: &mut Fonts,
     ) {
@@ -175,7 +184,9 @@ impl NotebookSwitcher {
         };
         let items = (0_u32..)
             .zip(notebooks)
-            .map(|(key, notebook)| MenuItem::item(key, &notebook.name).checked(Some(notebook.id) == current))
+            .map(|(key, notebook)| {
+                MenuItem::item(key, &notebook.name).checked(Some(notebook.id) == current)
+            })
             .collect();
         self.listed = notebooks.iter().map(|notebook| notebook.id).collect();
         let label = shown.words.0.clone();
@@ -220,10 +231,9 @@ impl NotebookSwitcher {
             return false;
         };
         pointer.phase == host_contract::PointerPhase::Down
-            && self
-                .shown
-                .as_ref()
-                .is_some_and(|shown| shown.rect.contains(pointer.position) && shown.shown.contains(pointer.position))
+            && self.shown.as_ref().is_some_and(|shown| {
+                shown.rect.contains(pointer.position) && shown.visible.contains(pointer.position)
+            })
     }
 
     /// Moves its menu on to `time`, and lets go of a menu that has gone.
@@ -258,8 +268,43 @@ impl NotebookSwitcher {
         };
         let theme = &self.theme;
         let rect = shown.rect;
-        let radius = HEIGHT / 2.0;
         let mut items = DisplayList::new();
+        self.draw_capsule(rect, &mut items);
+        let top = rect.origin.y + (HEIGHT - f32::from(NAME.line_height)) / 2.0;
+        let ink = TextColours {
+            ink: theme.ink,
+            highlight: theme.label_highlight,
+        };
+        let secondary = TextColours {
+            ink: theme.secondary_ink,
+            highlight: theme.label_highlight,
+        };
+        let name_left = rect.origin.x + INSET;
+        shown
+            .name
+            .draw(Point::new(name_left, top.round()), ink, &mut items);
+        let count_left = name_left + shown.name.width() + GAP;
+        shown
+            .count
+            .draw(Point::new(count_left, top.round()), secondary, &mut items);
+        let chevrons = Rect::new(
+            Point::new(
+                rect.origin.x + rect.size.width - INSET - CHEVRONS_SIZE,
+                rect.origin.y + (HEIGHT - CHEVRONS_SIZE) / 2.0,
+            ),
+            Size::new(CHEVRONS_SIZE, CHEVRONS_SIZE),
+        );
+        CHEVRONS.draw(chevrons, theme.secondary_ink, &mut items);
+        display_list.push(DisplayItem::Clip {
+            rect: shown.visible,
+            corner_radius: 0.0,
+            items,
+        });
+    }
+
+    fn draw_capsule(&self, rect: Rect, items: &mut DisplayList) {
+        let theme = &self.theme;
+        let radius = HEIGHT / 2.0;
         items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
             rect,
             corner_radius: radius,
@@ -267,7 +312,11 @@ impl NotebookSwitcher {
             blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
             colour: theme.row_shadow,
         }));
-        let fill = if self.menu_is_open() { theme.on_fill } else { theme.row_fill };
+        let fill = if self.menu_is_open() {
+            theme.on_fill
+        } else {
+            theme.row_fill
+        };
         items.push(DisplayItem::FillRoundedRect {
             rect,
             corner_radius: radius,
@@ -282,32 +331,6 @@ impl NotebookSwitcher {
             path: interface_kit::rounded_path(inset, radius - edge / 2.0),
             width: edge,
             colour: theme.row_edge,
-        });
-        let top = rect.origin.y + (HEIGHT - f32::from(NAME.line_height)) / 2.0;
-        let ink = TextColours {
-            ink: theme.ink,
-            highlight: theme.label_highlight,
-        };
-        let secondary = TextColours {
-            ink: theme.secondary_ink,
-            highlight: theme.label_highlight,
-        };
-        let name_left = rect.origin.x + INSET;
-        shown.name.draw(Point::new(name_left, top.round()), ink, &mut items);
-        let count_left = name_left + shown.name.width() + GAP;
-        shown.count.draw(Point::new(count_left, top.round()), secondary, &mut items);
-        let chevrons = Rect::new(
-            Point::new(
-                rect.origin.x + rect.size.width - INSET - CHEVRONS_SIZE,
-                rect.origin.y + (HEIGHT - CHEVRONS_SIZE) / 2.0,
-            ),
-            Size::new(CHEVRONS_SIZE, CHEVRONS_SIZE),
-        );
-        CHEVRONS.draw(chevrons, theme.secondary_ink, &mut items);
-        display_list.push(DisplayItem::Clip {
-            rect: shown.shown,
-            corner_radius: 0.0,
-            items,
         });
     }
 
@@ -326,7 +349,7 @@ impl NotebookSwitcher {
         };
         let rect = shown
             .rect
-            .overlap(shown.shown)
+            .overlap(shown.visible)
             .unwrap_or_else(|| Rect::new(shown.rect.origin, Size::new(0.0, 0.0)));
         descriptions.push(ControlDescription {
             id: NOTEBOOK_SWITCHER,

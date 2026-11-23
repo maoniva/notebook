@@ -136,7 +136,6 @@ pub fn lay_out_panel(items: Vec<MenuItem>, theme: &Theme, fonts: &mut Fonts, roo
     }
 }
 
-/// Moves `rect` sideways and up or down by as little as keeps it inside `room`.
 fn kept_inside(rect: Rect, room: Rect) -> Rect {
     let x = rect
         .origin
