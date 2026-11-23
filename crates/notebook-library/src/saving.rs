@@ -264,6 +264,15 @@ impl Saving {
                 .is_some_and(|sent| holds_in(&sent.changes))
     }
 
+    /// Whether any notebook is put unsaved, or sent and not answered yet, as a rename or a new notebook is.
+    pub fn holds_a_notebook_put(&self) -> bool {
+        !self.unsaved.notebooks.is_empty()
+            || self
+                .sent
+                .as_ref()
+                .is_some_and(|sent| !sent.changes.notebooks.is_empty())
+    }
+
     pub fn holds(&self, block: BlockId) -> bool {
         self.unsaved.change_of(block).is_some()
             || self
