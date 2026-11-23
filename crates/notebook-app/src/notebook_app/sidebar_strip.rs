@@ -1,5 +1,7 @@
-use drawing::{Colour, DisplayList};
-use geometry::{Point, Rect, Size};
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{
+    Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering, whole_pixels_nearest,
+};
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
     PointerPhase, TextInputRequest,
@@ -140,6 +142,31 @@ impl NotebookApp {
         }
     }
 
+    /// Fades the notebook view into the paper at the bottom of the screen on the strip, over the covered bottom and
+    /// 10 more, one whole pixel at a time.
+    pub(super) fn draw_strip_bottom_fade(&self, paper: Colour, display_list: &mut DisplayList) {
+        let (Some(strip), Some(state)) = (self.sidebars.strip.as_ref(), self.host_state) else {
+            return;
+        };
+        let middle = strip.places().middle;
+        let depth = whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED);
+        let bottom = state.area.size.height;
+        for row in 0..depth {
+            let share = f64::from(row + 1) / f64::from(depth + 1);
+            let alpha = whole_pixels_nearest(f64::from(paper.alpha) * share);
+            display_list.push(DisplayItem::FillRect {
+                rect: Rect::new(
+                    Point::new(middle.origin.x, bottom - pixels_from_whole_u32(depth - row)),
+                    Size::new(middle.size.width, 1.0),
+                ),
+                colour: Colour {
+                    alpha: u8::try_from(alpha).unwrap_or(paper.alpha),
+                    ..paper
+                },
+            });
+        }
+    }
+
     fn pan_may_start_at(&self, point: Point) -> bool {
         !self.notebook_is_scrolling()
             && self.kind_of_hit(point) != HitKind::Toolbar
@@ -162,6 +189,8 @@ impl NotebookApp {
         }
     }
 }
+
+const BOTTOM_FADE_BEYOND_COVERED: f32 = 10.0;
 
 const fn strip_room(state: HostState) -> StripRoom {
     StripRoom {

@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, PointerKind, PointerPhase};
 use interface_kit::{OpenSidebars, SidebarStrip, StripResponse, StripRoom};
@@ -233,4 +234,59 @@ fn with_less_motion_a_sidebar_opens_at_once() {
     );
     strip.set_open(NOTES_OPEN, at(0));
     assert_eq!(offset_at(&mut strip, 0), 400.0);
+}
+
+#[test]
+fn the_notes_sidebar_is_drawn_with_a_hairline_nine_in_from_its_right_edge_that_fades_in_below_the_covered_top() {
+    let paper = Colour::opaque(250, 249, 246);
+    let ink = Colour {
+        alpha: 49,
+        ..Colour::BLACK
+    };
+    let mut strip = SidebarStrip::new(
+        StripRoom {
+            covered_top: 47.0,
+            ..room(400.0)
+        },
+        at(0),
+    );
+    strip.jump_open(NOTES_OPEN, at(0));
+    let mut display_list = DisplayList::new();
+    strip.draw(paper, ink, &mut display_list);
+    let fills: Vec<(Rect, u8)> = display_list
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::FillRect { rect, colour } => Some((*rect, colour.alpha)),
+            _ => None,
+        })
+        .collect();
+    let hairline = |y: f32, height: f32| Rect::new(Point::new(390.0, y), Size::new(1.0, height));
+    assert_eq!(fills.len(), 50);
+    assert_eq!(fills[0], (rect(0.0, 400.0), 255));
+    assert_eq!(fills[1], (hairline(87.0, 1.0), 1));
+    assert_eq!(fills[24], (hairline(110.0, 1.0), 24));
+    assert_eq!(fills[48], (hairline(134.0, 1.0), 48));
+    assert_eq!(fills[49], (hairline(135.0, 665.0), 49));
+}
+
+#[test]
+fn the_info_sidebar_is_drawn_with_a_hairline_along_its_left_edge() {
+    let mut strip = strip();
+    strip.jump_open(INFO_OPEN, at(0));
+    let mut display_list = DisplayList::new();
+    strip.draw(Colour::WHITE, Colour::BLACK, &mut display_list);
+    assert_eq!(
+        display_list.items(),
+        [
+            DisplayItem::FillRect {
+                rect: rect(160.0, 240.0),
+                colour: Colour::WHITE,
+            },
+            DisplayItem::FillRect {
+                rect: rect(160.0, 1.0),
+                colour: Colour::BLACK,
+            },
+        ]
+    );
 }
