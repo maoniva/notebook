@@ -1,5 +1,5 @@
 use host_contract::{HostRequest, HostTime, Lifecycle, ThreadWaker};
-use notebook_store::RemoteChange;
+use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
     EngineWake, KeyStoreAnswer, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
 };
@@ -53,10 +53,13 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn wake_on_engine_messages(&self, waker: ThreadWaker) {
+    pub(super) fn wake_on_replies_and_engine_messages(&self, waker: ThreadWaker) {
         if let Some(engine) = self.sync.engine.as_ref() {
-            engine.wake_on_message(EngineWake::new(move || waker.wake()));
+            let engine_waker = waker.clone();
+            engine.wake_on_message(EngineWake::new(move || engine_waker.wake()));
         }
+        self.library
+            .wake_on_reply(ReplyWake::new(move || waker.wake()));
     }
 
     pub(super) fn take_in_what_the_engine_sent(&mut self) {

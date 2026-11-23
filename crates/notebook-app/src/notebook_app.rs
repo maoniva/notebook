@@ -10,7 +10,7 @@ use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
 use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
-use notebook_store::{LaunchRequest, ReplyWake, Storage};
+use notebook_store::{LaunchRequest, Storage};
 use notebook_sync_contract::ToEngine;
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
@@ -494,8 +494,6 @@ impl App for NotebookApp {
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
-        self.wake_on_engine_messages(waker.clone());
-        self.library
-            .wake_on_reply(ReplyWake::new(move || waker.wake()));
+        self.wake_on_replies_and_engine_messages(waker);
     }
 }
