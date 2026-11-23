@@ -83,6 +83,35 @@ fn saved_previews(library_folder: &notebook_test_support::ScratchFolder) -> Vec<
 }
 
 #[test]
+fn with_the_clock_standing_still_notes_made_one_after_another_have_ids_in_that_order() {
+    let mut made_ids = Vec::new();
+    for _ in 0..2 {
+        let (mut host, _library_folder) =
+            open_small_library_with(WINDOW, notebook_app::NotebookApp::with_clock_standing_still);
+        host.refresh();
+        let notes_before = host.app().notes().len();
+        for text in ["first", "second"] {
+            press_new_note(&mut host);
+            host.commit_text(text);
+            host.refresh();
+        }
+        let ids: Vec<_> = host.app().notes()[notes_before..]
+            .iter()
+            .map(|note| note.id)
+            .collect();
+        made_ids.push(ids);
+    }
+
+    assert_eq!(
+        (
+            made_ids[0][0] < made_ids[0][1],
+            &made_ids[0] == &made_ids[1]
+        ),
+        (true, true)
+    );
+}
+
+#[test]
 fn with_the_clock_standing_still_typing_is_saved_a_pause_after_the_last_key() {
     let (mut host, library_folder) =
         open_small_library_with(WINDOW, notebook_app::NotebookApp::with_clock_standing_still);

@@ -96,6 +96,15 @@ impl KeyboardFocus {
         }
     }
 
+    /// Whether `key` may move the focus or leave it to the focused control's own keys, which only knowing the
+    /// controls can settle: on the main control only Tab moves it, so a user can skip describing its controls for any
+    /// other key there.
+    #[must_use]
+    pub fn may_move_on(&self, key: &KeyEvent) -> bool {
+        self.focused != self.main
+            || (key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
+    }
+
     /// A press of the pointer gave `control` the focus, or the app or a key did.
     pub const fn move_to(&mut self, control: ControlId, by: FocusCause) {
         self.focused = control;

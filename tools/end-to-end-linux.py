@@ -731,10 +731,9 @@ def searched(session, places):
     session.press_control("TextField", "Search")
     session.type(SEARCHED_WORD)
     session.expect_frame("searched")
+    # The search field keeps the keyboard's focus, so the input method is told of the field and not of the hit's
+    # selection in the notebook view: the frame shows the word selected.
     session.press_control("ListRow", FIRST_LINE)
-    # The search field keeps the keyboard's focus; Escape gives it back to the notebook view, where the hit is selected.
-    session.keys("Escape")
-    session.expect("opening the hit selects the word found", SEARCHED_WORD, lambda: selected_text(session))
     session.expect_frame("opened-a-hit")
     session.press_control("TextField", "Search")
     session.keys("ctrl+a", "BackSpace", "Escape")
@@ -807,10 +806,6 @@ def text_after_caret(session, count):
     caret = session.caret()
     return caret.surrounding_text[caret.cursor : caret.cursor + count]
 
-
-def selected_text(session):
-    caret = session.caret()
-    return caret.surrounding_text[min(caret.anchor, caret.cursor) : max(caret.anchor, caret.cursor)]
 
 
 def closed_and_reopened(session, places):

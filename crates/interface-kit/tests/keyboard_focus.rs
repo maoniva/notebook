@@ -208,3 +208,30 @@ fn a_dialog_keeps_the_focus_among_its_controls_and_gives_it_back_when_it_closes(
     focus.leave(dialog);
     assert_eq!(focus.focused(), SWITCHER);
 }
+
+#[test]
+fn on_the_main_control_only_tab_may_move_the_focus_and_on_another_any_pressed_key_may() {
+    let letter = KeyEvent {
+        key: Key::Character("a".to_owned()),
+        state: KeyState::Pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+        text: Some("a".to_owned()),
+    };
+    let escape = key(NamedKey::Escape, Modifiers::NONE);
+    let left = key(NamedKey::ArrowLeft, Modifiers::NONE);
+    let mut focus = KeyboardFocus::new(NOTEBOOK);
+    let on_the_main_control =
+        [&letter, &escape, &left, &tab(), &control_tab()].map(|key| focus.may_move_on(key));
+    focus.move_to(SWITCHER, FocusCause::Key);
+    let on_another =
+        [&letter, &escape, &left, &tab(), &control_tab()].map(|key| focus.may_move_on(key));
+
+    assert_eq!(
+        (on_the_main_control, on_another),
+        (
+            [false, false, false, true, true],
+            [true, true, true, true, true]
+        )
+    );
+}

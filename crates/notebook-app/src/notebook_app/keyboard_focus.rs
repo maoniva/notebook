@@ -22,6 +22,9 @@ impl NotebookApp {
         key: &KeyEvent,
         time: HostTime,
     ) -> Option<EventOutcome> {
+        if !self.keyboard_focus.may_move_on(key) {
+            return None;
+        }
         let controls = self.control_descriptions();
         let before = self.keyboard_focus.focused();
         self.keyboard_focus.keep_among(&controls);

@@ -35,11 +35,12 @@ impl NotebookApp {
 
     /// The app with its clock standing still at the launch time: every time it reads, as when a note was made or
     /// edited, is the launch time. A run that compares what it shows from the clock, such as a note list row's time,
-    /// with stored frames then shows the same however long it takes. Notes made one after another keep their order,
-    /// since a new note is always made a millisecond after the one before it.
+    /// with stored frames then shows the same however long it takes. New ids are numbered in the order they are
+    /// made, so that notes edited at the one time keep the order they were made in under the edited order.
     #[must_use]
     pub const fn with_clock_standing_still(mut self) -> Self {
         self.clock_stands_still = true;
+        self.new_ids = crate::new_ids::NewIds::numbered_in_order();
         self
     }
 
