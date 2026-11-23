@@ -93,6 +93,16 @@ impl NamedAction {
         )
     }
 
+    /// Whether a key may name the action while another control than the notebook view has the keyboard's focus:
+    /// making a note, the sidebars and the text size, which act wherever the focus is.
+    #[must_use]
+    pub const fn applies_wherever_the_focus_is(self) -> bool {
+        matches!(
+            self,
+            Self::NewNote | Self::ToggleSidebar(_) | Self::ChangeTextSize(_)
+        )
+    }
+
     /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
     /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
     /// menu do not.

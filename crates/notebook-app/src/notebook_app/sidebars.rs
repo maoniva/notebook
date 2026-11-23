@@ -25,6 +25,7 @@ use crate::environment::TextColumn;
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
+    pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
 }
@@ -131,6 +132,7 @@ impl NotebookApp {
             .opened(sides_of(open), room(state), time);
         self.sidebars.sidebars = Some(sidebars);
         self.note_text_column_laid_out(state);
+        self.make_notebook_switcher();
         self.make_note_list(time);
     }
 
@@ -189,6 +191,9 @@ impl NotebookApp {
             time,
             kind: HostEventKind::Pointer(*pointer),
         };
+        if let Some(outcome) = self.notebook_switcher_takes_press(&event) {
+            return Some(outcome);
+        }
         if let Some(outcome) = self.note_list_takes_event(&event) {
             return Some(outcome);
         }
@@ -242,6 +247,9 @@ impl NotebookApp {
                 interface_kit::ControlId::new("notes sidebar", 0),
                 descriptions,
             );
+            if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+                switcher.describe(interface_kit::ControlId::new("notes sidebar", 0), descriptions);
+            }
         }
     }
 
@@ -249,6 +257,9 @@ impl NotebookApp {
         if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
             sidebars.draw(paper, display_list);
             self.draw_note_list(paper, display_list);
+            if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+                switcher.draw(display_list);
+            }
         }
     }
 
@@ -257,6 +268,9 @@ impl NotebookApp {
             sidebars.drain_requests(&mut self.requests);
         }
         self.drain_note_list_requests();
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
+            switcher.drain_requests(&mut self.requests);
+        }
     }
 
     fn keep_sidebars_for_saving(&mut self) {

@@ -20,7 +20,10 @@ impl DescribesControls for NotebookApp {
                 value: None,
                 rect: Rect::new(Point::new(0.0, 0.0), state.area.size),
                 states: ControlStates::NONE
-                    .with_if(ControlState::Focused, self.model.window_focused()),
+                    .with_if(
+                        ControlState::Focused,
+                        self.model.window_focused() && self.model.notebook_view_focused(),
+                    ),
                 place_in_set: None,
                 problem: None,
             });

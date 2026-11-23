@@ -132,6 +132,7 @@ pub fn inset(rect: Rect, by: f32) -> Rect {
     )
 }
 
+/// The outline of `rect` with its corners rounded to quarter circles of `radius`, for a pen to follow.
 pub fn rounded_path(rect: Rect, radius: f32) -> Path {
     let (left, top) = (rect.origin.x, rect.origin.y);
     let (right, bottom) = (left + rect.size.width, top + rect.size.height);

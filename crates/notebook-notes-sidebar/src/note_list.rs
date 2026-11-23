@@ -9,11 +9,11 @@ use notebook_model::{NoteId, Time};
 use notebook_store::NoteSummary;
 use text_layout::{Fonts, TextColours};
 
-use crate::count_line::SidebarWords;
+use crate::sidebar_words::SidebarWords;
+use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date;
 
 const HEADER_BAND: f32 = 42.0;
-const COUNT_BAND: f32 = 30.0;
 const ROOM_ABOVE_ROWS: f32 = 4.0;
 const ROOM_BELOW_ROWS: f32 = 8.0;
 const BLANK_NOTE_ROW: &str = "New Note";
@@ -42,7 +42,7 @@ pub struct NoteListResponse {
     pub action: Option<Action>,
 }
 
-/// The list of the current notebook's notes in the notes sidebar, with a count line under it.
+/// The list of the current notebook's notes in the notes sidebar, above the notebook switcher.
 ///
 /// It has a row for each note, earliest first, with its note preview, or "New Note" for a blank note, over the day
 /// it was created. The row of the note being read is marked and revealed, and an empty notebook says "No Notes" with
@@ -54,7 +54,6 @@ pub struct NoteList {
     hint: &'static str,
     place: Option<NoteListPlace>,
     count: usize,
-    count_line: Option<SidebarWords>,
     empty_lines: Option<(SidebarWords, SidebarWords)>,
 }
 
@@ -76,7 +75,6 @@ impl NoteList {
             },
             place: None,
             count: 0,
-            count_line: None,
             empty_lines: None,
         }
     }
@@ -90,7 +88,7 @@ impl NoteList {
             Point::new(content.origin.x, content.origin.y + HEADER_BAND),
             Size::new(
                 content.size.width,
-                (content.size.height - HEADER_BAND - COUNT_BAND).max(0.0),
+                (content.size.height - HEADER_BAND - NOTEBOOK_SWITCHER_BAND).max(0.0),
             ),
         );
         self.list.place(ListPlace {
@@ -109,7 +107,7 @@ impl NoteList {
     }
 
     /// Gives the list the rows that show of `notes`, the notebook's notes in order, with their dates as they read
-    /// at `now`, and lays out the count line.
+    /// at `now`, and lays out what an empty notebook says.
     pub fn give_rows(&mut self, notes: &[NoteSummary], now: Time, fonts: &mut Fonts) {
         let wanted = self.list.rows_wanted();
         let rows = notes
@@ -157,6 +155,12 @@ impl NoteList {
         }
     }
 
+    /// Says whether it has the keyboard's focus, so that it takes the keys that move among its rows, and whether that
+    /// changed.
+    pub const fn set_focused(&mut self, focused: bool) -> bool {
+        self.list.set_focused(focused)
+    }
+
     /// Moves a reveal on to `time`, the time of the frame about to be drawn.
     pub fn advance(&mut self, time: HostTime) {
         self.list.advance(time);
@@ -185,7 +189,7 @@ impl NoteList {
         self.list.offset()
     }
 
-    /// Adds it to a display list over the sidebar's `paper`: its rows, and the count line or what an empty notebook
+    /// Adds it to a display list over the sidebar's `paper`: its rows, or what an empty notebook
     /// says, clipped to what shows of the sidebar.
     pub fn draw(&self, paper: Colour, display_list: &mut DisplayList) {
         let Some(place) = self.place else {
@@ -201,12 +205,6 @@ impl NoteList {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             no_notes.draw(no_notes_at.origin, secondary, &mut words);
             hint.draw(hint_at.origin, secondary, &mut words);
-        } else if let Some(count_line) = self.count_line.as_ref() {
-            count_line.draw(
-                self.count_line_rect(count_line).origin,
-                secondary,
-                &mut words,
-            );
         }
         display_list.push(drawing::DisplayItem::Clip {
             rect: place.shown,
@@ -215,7 +213,7 @@ impl NoteList {
         });
     }
 
-    /// Adds the list and its rows inside `parent`, the notes sidebar, then the count line, or what an empty
+    /// Adds the list and its rows inside `parent`, the notes sidebar, then what an empty
     /// notebook says, as text.
     pub fn describe(&self, parent: ControlId, descriptions: &mut ControlDescriptions) {
         let Some(place) = self.place else {
@@ -230,25 +228,11 @@ impl NoteList {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             descriptions.push(no_notes.describe(parent, shown(no_notes_at)));
             descriptions.push(hint.describe(parent, shown(hint_at)));
-        } else if let Some(count_line) = self.count_line.as_ref() {
-            descriptions.push(count_line.describe(parent, shown(self.count_line_rect(count_line))));
         }
     }
 
     fn lay_out_words(&mut self, fonts: &mut Fonts) {
         let style = self.theme.sizes.list_second_line;
-        let counted = match self.count {
-            1 => "1 note".to_owned(),
-            count => format!("{count} notes"),
-        };
-        if !self
-            .count_line
-            .as_ref()
-            .is_some_and(|line| line.says(&counted))
-        {
-            let id = ControlId::new("note count", 0);
-            self.count_line = Some(SidebarWords::new(id, counted, style, fonts));
-        }
         if self.empty_lines.is_none() {
             self.empty_lines = Some((
                 SidebarWords::new(
@@ -265,21 +249,6 @@ impl NoteList {
                 ),
             ));
         }
-    }
-
-    fn count_line_rect(&self, count_line: &SidebarWords) -> Rect {
-        let content = self.place.map_or(
-            Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            |place| place.content,
-        );
-        let sizes = self.theme.sizes;
-        let line_height = f32::from(sizes.list_second_line.line_height);
-        let left = content.origin.x + f32::from(sizes.list_side_inset + sizes.list_line_inset);
-        let top = content.origin.y + content.size.height - f32::midpoint(COUNT_BAND, line_height);
-        Rect::new(
-            Point::new(left, top.round()),
-            Size::new(count_line.width(), line_height),
-        )
     }
 
     fn empty_places(&self, no_notes: &SidebarWords, hint: &SidebarWords) -> (Rect, Rect) {

@@ -9,7 +9,10 @@ use crate::script::block_lines::{BlockLine, read_block_line};
 use crate::script::launch_time::utc_time;
 use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
-use crate::script::{Failure, written_library::WrittenBlock, written_library::WrittenNote};
+use crate::script::Failure;
+use crate::script::written_library::{
+    DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNotebooks,
+};
 
 /// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
 /// without haptics, as the iOS host reports so far.
@@ -50,7 +53,7 @@ impl HostKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SceneLibrary {
     Generated(Recipe),
-    Written(Vec<WrittenNote>),
+    Written(WrittenNotebooks),
     Empty,
     Controls(ControlsPage),
 }
@@ -98,6 +101,7 @@ const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
 enum SceneWord {
     Library,
     Controls,
+    Notebook,
     Note,
     Host,
     AppArea,
@@ -110,6 +114,7 @@ enum SceneWord {
 const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("library", SceneWord::Library),
     ("controls", SceneWord::Controls),
+    ("notebook", SceneWord::Notebook),
     ("note", SceneWord::Note),
     ("host", SceneWord::Host),
     ("app area", SceneWord::AppArea),
@@ -146,6 +151,7 @@ pub fn is_scene_line(words: &[Word]) -> bool {
 #[derive(Debug, Default)]
 pub struct SceneLines {
     named_library: Option<SceneLibrary>,
+    notebooks: Vec<String>,
     notes: Vec<WrittenNote>,
     hosts: Option<Vec<HostKind>>,
     app_area: Option<(Size, Scale)>,
@@ -176,10 +182,17 @@ impl SceneLines {
                 SceneLibrary::Controls(read_page(&mut values)?),
                 "a library",
             )?,
-            SceneWord::Note => self.notes.push(WrittenNote {
-                line,
-                blocks: Vec::new(),
-            }),
+            SceneWord::Notebook => self.notebooks.push(values.word("the notebook's name")?.text.clone()),
+            SceneWord::Note => {
+                if self.notebooks.is_empty() {
+                    self.notebooks.push(DEFAULT_NOTEBOOK_NAME.to_owned());
+                }
+                self.notes.push(WrittenNote {
+                    line,
+                    notebook: self.notebooks.len() - 1,
+                    blocks: Vec::new(),
+                });
+            }
             SceneWord::Host => {
                 let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
                 while values.next_is(",") {
@@ -244,9 +257,12 @@ impl SceneLines {
                 message: "a note holds at least one block".to_owned(),
             });
         }
-        let library = match (self.named_library, self.notes.is_empty()) {
+        let library = match (self.named_library, self.notebooks.is_empty()) {
             (Some(library), true) => library,
-            (None, false) => SceneLibrary::Written(self.notes),
+            (None, false) => SceneLibrary::Written(WrittenNotebooks {
+                names: self.notebooks,
+                notes: self.notes,
+            }),
             (None, true) => return Err(missing("library")),
             (Some(_), false) => {
                 return Err(Failure {

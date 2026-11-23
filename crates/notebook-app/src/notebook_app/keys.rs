@@ -13,7 +13,11 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
+        if let Some(outcome) = self.focus_takes_key(key, time) {
+            return outcome;
+        }
         action_for_key(key, state.abilities.key_conventions)
+            .filter(|action| self.key_names_action_here(*action))
             .map_or(EventOutcome::Ignored, |action| {
                 self.run_named_action(action, Action::NamedByKey(action), time)
             })

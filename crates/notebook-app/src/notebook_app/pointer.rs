@@ -18,6 +18,10 @@ pub struct FingerInMargin {
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
+        if pointer.phase == PointerPhase::Down {
+            let on_text = self.kind_of_hit(pointer.position) == HitKind::Text;
+            self.focus_follows_press(on_text, time);
+        }
         if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
@@ -157,7 +161,7 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.toolbar_contains(point) {
+        if self.toolbar_contains(point) || self.notebook_menu_contains(point) {
             return HitKind::Toolbar;
         }
         if self.sidebars_hold(point) {

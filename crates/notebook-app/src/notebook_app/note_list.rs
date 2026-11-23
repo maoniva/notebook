@@ -40,6 +40,8 @@ impl NotebookApp {
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
+        let switcher_place = self.notes_sidebar_place().filter(|_| shows);
+        self.place_notebook_switcher(switcher_place, time);
         let Some(place) = self
             .sidebars
             .sidebars
@@ -97,6 +99,9 @@ impl NotebookApp {
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
             note_list.advance(time);
+        }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
+            switcher.advance(time);
         }
         self.keep_note_list_in_place(time);
     }
