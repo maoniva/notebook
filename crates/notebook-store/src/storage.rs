@@ -15,6 +15,7 @@ use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
+use crate::search::search;
 use crate::sidebars::read_sidebars;
 use crate::text_size::read_text_size;
 use crate::window_place::read_window_place;
@@ -304,6 +305,9 @@ fn answer<D: Database>(
         StorageRequest::ReadDeletedNotes(notebook) => Ok(StorageAnswer::DeletedNotes(
             read_deleted_notes(open(library)?, notebook)?,
         )),
+        StorageRequest::Search(request) => {
+            Ok(StorageAnswer::SearchHits(search(open(library)?, &request)?))
+        }
         StorageRequest::Save(save) => {
             write_save(open(library)?, &save)?;
             Ok(StorageAnswer::Saved)

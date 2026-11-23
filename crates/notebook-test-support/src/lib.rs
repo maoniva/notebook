@@ -23,6 +23,7 @@ mod recipe;
 mod saving_times;
 mod scratch_folder;
 mod script;
+mod search_times;
 mod slice_writing_times;
 mod text;
 
@@ -40,4 +41,5 @@ pub use script::{
     assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,
     save_note_order, save_viewport_anchor, start_storage_that_answers_at_once,
 };
+pub use search_times::{SEARCHES, time_search};
 pub use slice_writing_times::time_slice_writes;

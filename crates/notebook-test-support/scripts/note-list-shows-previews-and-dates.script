@@ -16,15 +16,15 @@ launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 
 refresh
-expect list "Note List" in group "Notes Sidebar" at 0 42, 250 by 710
+expect list "Note List" in group "Notes Sidebar" at 0 78, 250 by 674
 expect list "Note List" counts 3 rows
 expect list "Note List" holds list row "Groceries", list row "New Note", list row "A heading that is far too long to fit on one line of the not" marked
-expect list row "Groceries" at 8 46, 234 by 52
+expect list row "Groceries" at 8 82, 234 by 52
 expect list row "Groceries" reads "12:00 AM"
 expect list row "New Note" reads "1:00 AM"
 expect list row 3 reads "2:00 AM"
-expect list row 3 at 8 162, 234 by 52
-expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", list "Note List", menu button "Notebook written in a script"
+expect list row 3 at 8 198, 234 by 52
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", menu button "Notebook written in a script"
 expect menu button "Notebook written in a script" reads "3 notes"
 
 storage holds replies back

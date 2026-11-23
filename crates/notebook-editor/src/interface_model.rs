@@ -25,13 +25,14 @@ mod note_ends;
 mod notebooks;
 mod platform_selection_drag;
 mod read_first;
+mod search;
 mod sidebars;
 mod typing;
 mod window_focus;
 mod written_day;
 
 use applying::Applying;
-pub use ask::Ask;
+pub use ask::{Ask, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
@@ -43,7 +44,8 @@ pub use window_focus::WindowFocus;
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
 /// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
-/// which sidebars are open, how the info sidebar's dates read and how the chrome shows.
+/// which sidebars are open, how the info sidebar's dates read, how the chrome shows and what the note list is
+/// searched for.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -65,6 +67,7 @@ pub struct InterfaceModel {
     note_order: NoteOrder,
     note_list_shows: NoteListShows,
     chrome: ChromeShowing,
+    search_text: String,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -198,6 +201,8 @@ pub enum Action {
     RestChrome,
     /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
     KeepSidebarInFull(Sidebar),
+    /// Sets what the note list is searched for, as the search field's text changes; empty when it is not searched.
+    Search(String),
     /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
     /// Written Date do: an edit with no undo step that changes no block and keeps the note's modified time.
     SetWrittenDay {
@@ -217,15 +222,6 @@ impl Action {
             _ => None,
         }
     }
-}
-
-/// What changed that the platform's text input is told of.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextInputChange {
-    /// The selection, and not the text.
-    Selection,
-    /// The text, and with it the selection.
-    TextAndSelection,
 }
 
 /// A stretch of text between two text positions, from `start` to `end` in notebook order.
@@ -320,6 +316,7 @@ impl InterfaceModel {
             note_order: NoteOrder::Written,
             note_list_shows: NoteListShows::Notes,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
+            search_text: String::new(),
         }
     }
 
@@ -469,13 +466,14 @@ impl InterfaceModel {
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)
             }
-            Action::StartPlatformSelectionDrag => changed.start_platform_selection_drag(),
-            Action::EndPlatformSelectionDrag => changed.end_platform_selection_drag(),
-            Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
-            Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
+            Action::StartPlatformSelectionDrag
+            | Action::EndPlatformSelectionDrag
+            | Action::StartKeyboardCaretFloat
+            | Action::EndKeyboardCaretFloat => changed.apply_platform_gesture(&action),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
+            Action::Search(text) => changed.search(text),
             Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
             Action::ShowChrome
             | Action::RestChrome

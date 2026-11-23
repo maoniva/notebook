@@ -83,7 +83,8 @@ impl NotebookApp {
         if pointer.phase != PointerPhase::Down {
             return;
         }
-        let on_notebook_text = self.kind_of_hit(pointer.position) == HitKind::Text;
+        let on_notebook_text = self.kind_of_hit(pointer.position) == HitKind::Text
+            && !self.search_field_contains(pointer.position);
         let before = self.keyboard_focus.focused();
         let showed = self.keyboard_focus.shows();
         self.keyboard_focus.pointer_pressed();
@@ -97,7 +98,7 @@ impl NotebookApp {
         self.follow_keyboard_focus(before, time);
     }
 
-    fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
+    pub(super) fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
         let focused = self.keyboard_focus.focused();
         if let Some(note_list) = self.sidebars.note_list.as_mut()
             && note_list.set_focused(focused == NOTE_LIST)
@@ -120,5 +121,6 @@ impl NotebookApp {
                     .push(HostRequest::TextInput(TextInputRequest::Stop));
             }
         }
+        self.follow_search_field_focus(before);
     }
 }

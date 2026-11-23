@@ -7,12 +7,14 @@ use interface_kit::{
 };
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
-use notebook_store::{DeletedNote, NoteSummary};
+
 use text_layout::{Fonts, TextColours};
 
+use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
 use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
+use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
 const HEADER_BAND: f32 = 42.0;
@@ -85,44 +87,6 @@ pub enum NoteListAsk {
     },
 }
 
-/// The notes the note list has a row for: the notebook's, in the note order, or its notes in Recently Deleted, the
-/// one deleted longest ago first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoteListRows<'a> {
-    /// The notebook's notes.
-    Notes(&'a [NoteSummary]),
-    /// Its notes in Recently Deleted.
-    Deleted(&'a [DeletedNote]),
-}
-
-impl NoteListRows<'_> {
-    /// How many rows there are.
-    #[must_use]
-    pub const fn len(&self) -> usize {
-        match self {
-            Self::Notes(notes) => notes.len(),
-            Self::Deleted(deleted) => deleted.len(),
-        }
-    }
-
-    /// Whether there are none.
-    #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    fn summary(&self, row: usize) -> Option<&NoteSummary> {
-        match self {
-            Self::Notes(notes) => notes.get(row),
-            Self::Deleted(deleted) => deleted.get(row).map(|deleted| &deleted.summary),
-        }
-    }
-
-    const fn are_deleted(&self) -> bool {
-        matches!(self, Self::Deleted(_))
-    }
-}
-
 /// The list of the current notebook's notes in the notes sidebar, above the notebook switcher.
 ///
 /// It has a row for each note, earliest first, with its note preview, or "New Note" for a blank note, over the day
@@ -136,6 +100,7 @@ pub struct NoteList {
     place: Option<NoteListPlace>,
     count: usize,
     shows_deleted: bool,
+    searched: bool,
     empty_lines: Option<(SidebarWords, SidebarWords)>,
     no_deleted_notes: Option<SidebarWords>,
 }
@@ -159,21 +124,30 @@ impl NoteList {
             place: None,
             count: 0,
             shows_deleted: false,
+            searched: false,
             empty_lines: None,
             no_deleted_notes: None,
         }
     }
 
-    /// Puts it in the notes sidebar where `place` says, with a row for each of `note_count` notes.
+    /// Where the search field goes: the top of the room below the notes sidebar's header, for `content`.
+    #[must_use]
+    pub const fn search_field_top(content: Rect) -> f32 {
+        content.origin.y + HEADER_BAND
+    }
+
+    /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `note_count`
+    /// notes.
     pub fn place(&mut self, place: NoteListPlace, note_count: usize) {
         self.place = Some(place);
         self.count = note_count;
         let content = place.content;
+        let above = HEADER_BAND + search_band(&self.theme);
         let region = Rect::new(
-            Point::new(content.origin.x, content.origin.y + HEADER_BAND),
+            Point::new(content.origin.x, content.origin.y + above),
             Size::new(
                 content.size.width,
-                (content.size.height - HEADER_BAND - NOTEBOOK_SWITCHER_BAND).max(0.0),
+                (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
             ),
         );
         self.list.place(ListPlace {
@@ -191,9 +165,10 @@ impl NoteList {
         self.list.hide();
     }
 
-    /// Gives the list the rows that show of `rows`, with the dates of `note_order` as they read at `now`, and lays
-    /// out what an empty list says. A row of the notebook's notes has an action that deletes its note, shown under
-    /// the mouse; a row of Recently Deleted has Restore and Delete Permanently.
+    /// Gives the list the rows that show of `rows`, with the dates of `note_order` as they read at `now`, or for a
+    /// search hit the words around its match, and lays out what an empty list says. A row of the notebook's notes has
+    /// an action that deletes its note, shown under the mouse; a row of Recently Deleted has Restore and Delete
+    /// Permanently.
     pub fn give_rows(
         &mut self,
         (rows, note_order): (NoteListRows<'_>, NoteOrder),
@@ -205,6 +180,7 @@ impl NoteList {
             self.shows_deleted = rows.are_deleted();
             self.list.mark(None);
         }
+        self.searched = matches!(rows, NoteListRows::Searched { .. });
         let actions = if rows.are_deleted() {
             vec![
                 row_action(
@@ -233,15 +209,20 @@ impl NoteList {
         };
         let list_rows = wanted
             .clone()
-            .filter_map(|row| rows.summary(row))
-            .map(|note| ListRow {
-                key: row_key(note.id),
-                first_line: note
-                    .preview
-                    .clone()
-                    .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
-                second_line: Some(row_date_in_order(note, note_order, now)),
-                actions: actions.clone(),
+            .filter_map(|row| {
+                let note = rows.summary(row)?;
+                let second_line = rows
+                    .snippet(row)
+                    .map_or_else(|| row_date_in_order(note, note_order, now), str::to_owned);
+                Some(ListRow {
+                    key: row_key(note.id),
+                    first_line: note
+                        .preview
+                        .clone()
+                        .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
+                    second_line: Some(second_line),
+                    actions: actions.clone(),
+                })
             })
             .collect();
         self.list.set_rows(wanted.start, list_rows, fonts);
@@ -249,9 +230,14 @@ impl NoteList {
     }
 
     /// Marks the row of the note being read, `note` among the notes in order, and reveals it when it changed: over
-    /// a short ease, or at once when no row was marked before, as when the sidebar opens.
-    pub fn follow_note_read(&mut self, note: Option<usize>, time: HostTime) -> bool {
-        let note = note.filter(|_| !self.shows_deleted);
+    /// a short ease, or at once when no row was marked before, as when the sidebar opens. Among `rows` while
+    /// searched, the row is the note's hit, and none when the search did not find it; in Recently Deleted none is.
+    pub fn follow_note_read(
+        &mut self,
+        (note, rows): (Option<usize>, NoteListRows<'_>),
+        time: HostTime,
+    ) -> bool {
+        let note = note.and_then(|note| rows.row_of_note(note));
         let marked_before = self.list.marked();
         let changed = self.list.mark(note);
         match note.filter(|_| changed) {
@@ -391,7 +377,7 @@ impl NoteList {
     fn no_notes_shown(&self) -> Option<&(SidebarWords, SidebarWords)> {
         self.empty_lines
             .as_ref()
-            .filter(|_| self.count == 0 && !self.shows_deleted)
+            .filter(|_| self.count == 0 && !self.shows_deleted && !self.searched)
     }
 
     fn no_deleted_notes_shown(&self) -> Option<&SidebarWords> {

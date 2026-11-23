@@ -53,7 +53,9 @@ impl NotebookApp {
 
     pub(super) fn save(&mut self, time: HostTime) {
         let view = self.view_to_save();
-        self.library.save(view, self.wall_time(time));
+        if self.library.save(view, self.wall_time(time)) {
+            self.search_again();
+        }
         self.ask_for_the_save_wake();
         self.follow_moved_notes();
     }

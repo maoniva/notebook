@@ -408,6 +408,12 @@ trigger carries a `WHEN` that compares the content columns of `OLD` and `NEW`, s
 column: a note or block put without a change raises no change number, so a save of one block does not make storage
 refuse a change from another device to its neighbours ("Applying a slice").
 
+**The search index is never queued.** `block_search` is derived from `blocks` and lives only on its device: its
+triggers write to its own tables, which no queue trigger watches, and the queue's triggers write to theirs, which
+no search trigger watches, so neither set fires the other. A remote change applied through `blocks` keeps the index
+right by the same triggers as a local one. Rebuilding the index, or the counts it sits beside, queues nothing
+(`notebook-store-sqlite`'s test `rebuilding_the_search_index_and_the_counts_queues_nothing`).
+
 **The queue rule.** A row's `change_number` is raised by every change to its notebook, note or block, and the
 counter never goes back, so a number is never given twice. A reader takes a row's number with the content, and
 **settles** it when it has dealt with what it read, which removes the row only if its number is still the one read:

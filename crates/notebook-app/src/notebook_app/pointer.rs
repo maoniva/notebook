@@ -185,6 +185,9 @@ impl NotebookApp {
         if self.toolbar_contains(point) || self.open_menu_contains(point) {
             return HitKind::Toolbar;
         }
+        if self.search_field_text_contains(point) {
+            return HitKind::Text;
+        }
         if self.sidebars_hold(point) {
             return HitKind::Control;
         }
