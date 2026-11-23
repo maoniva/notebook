@@ -284,6 +284,8 @@ pub struct MeasuredEnvironment {
 pub struct Save {
     /// Notebooks to write.
     pub notebooks: Vec<NotebookToPut>,
+    /// Notebooks to remove, with their notes, deleted ones too, and their blocks.
+    pub notebooks_to_remove: Vec<NotebookId>,
     /// Notes to write.
     pub notes: Vec<NoteToPut>,
     /// Notes to remove, with their blocks.

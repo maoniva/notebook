@@ -5,6 +5,8 @@ CREATE TABLE notebooks (
     created INTEGER NOT NULL
 ) STRICT;
 
+CREATE UNIQUE INDEX notebooks_by_name ON notebooks (name COLLATE NOCASE);
+
 CREATE TABLE notes (
     note_row INTEGER PRIMARY KEY,
     id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),

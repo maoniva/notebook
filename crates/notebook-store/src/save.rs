@@ -32,6 +32,12 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         for &note in &save.notes_to_remove {
             remove_note(database, note)?;
         }
+        for &notebook in &save.notebooks_to_remove {
+            database.run(
+                "DELETE FROM notebooks WHERE id = :id",
+                &[(":id", id_value(notebook.id()))],
+            )?;
+        }
         let environment_row = match &save.environment {
             Some(measured) => Some(use_environment(
                 database,
