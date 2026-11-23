@@ -1,7 +1,7 @@
 use notebook_sync_contract::SyncStatus;
 
 use crate::script::recorded_storage::LibraryWrite;
-use crate::script::steps::{ReadStep, Step, read_step};
+use crate::script::steps::{BlockName, ReadStep, Step, block_name, read_step};
 use crate::script::words::Values;
 use crate::sync_harness::RoundEnd;
 
@@ -17,6 +17,8 @@ pub enum SyncStep {
     ExpectSyncStatus(Option<SyncStatus>),
     /// The writes the app sent storage since the last such expectation.
     ExpectLibraryWrites(Vec<LibraryWrite>),
+    /// A remote change from a scripted sync engine that puts the text in the block.
+    RemoteChangePutsText { block: BlockName, text: String },
 }
 
 const SYNC_STATUSES: &[(&str, Option<SyncStatus>)] = &[
@@ -43,6 +45,12 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
         )?)))
     }),
     ("expect library writes", read_expect_library_writes),
+    ("remote change puts", |values| {
+        let block = block_name(values)?;
+        values.exactly("text")?;
+        let text = values.word("the block's text, in quotes")?.text.clone();
+        Ok(Step::Sync(SyncStep::RemoteChangePutsText { block, text }))
+    }),
 ];
 
 fn read_sync(values: &mut Values) -> Result<Step, String> {

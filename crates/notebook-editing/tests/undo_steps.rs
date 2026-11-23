@@ -1,7 +1,7 @@
 use notebook_editing::{Edit, PlannedEdit, StepJoining, UndoSteps, plan_edit};
 use notebook_model::{Formats, NoteBlock};
 
-use crate::support::{BODY, blocks, caret, id, texts, whole_run, written};
+use crate::support::{BODY, blocks, caret, id, note, texts, whole_run, written};
 
 fn typed_at_end(blocks_now: &[NoteBlock], typed: &str) -> PlannedEdit {
     let text = blocks_now[0].block.text();
@@ -61,4 +61,18 @@ fn typing_joins_the_open_step_until_it_is_ended() {
     assert_eq!(earlier.patch.selection, caret(1, "abcd", 4));
     assert_eq!(texts(&earlier.inverse.put), [(id(1), "ab")]);
     assert_eq!(earlier.inverse.selection, caret(1, "ab", 2));
+}
+
+#[test]
+fn a_remote_change_that_takes_a_note_away_cuts_the_steps_that_change_it() {
+    let mut steps = UndoSteps::default();
+    let blocks_now = blocks(&[written((1, 1, 0x10), BODY, "ab")]);
+    steps.record(typed_at_end(&blocks_now, "c"), StepJoining::Alone);
+
+    steps.cut_at_remote_change(&[id(2)], &[note(2)]);
+    let kept = steps.step_to_undo().is_some();
+    steps.cut_at_remote_change(&[], &[note(1)]);
+
+    assert!(kept);
+    assert_eq!(steps.step_to_undo(), None);
 }

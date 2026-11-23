@@ -47,6 +47,14 @@ impl UndoStep {
         notes
     }
 
+    /// Whether the step puts or removes `block`, either way.
+    #[must_use]
+    pub fn names_block(&self, block: BlockId) -> bool {
+        [&self.patch, &self.inverse].iter().any(|patch| {
+            patch.remove.contains(&block) || patch.put.iter().any(|put| put.block.id() == block)
+        })
+    }
+
     fn adds_or_removes_notes(&self) -> bool {
         [&self.patch, &self.inverse]
             .iter()
@@ -203,6 +211,28 @@ impl UndoSteps {
         self.undone.retain(|step| !step.notes().contains(&note));
         if self.open_typing == Some(note) {
             self.open_typing = None;
+        }
+    }
+
+    /// Cuts the history where a change from another device touched `blocks` and took away `notes`, since a step that
+    /// names one of them was planned against what the change replaced: the newest step to undo that names one goes,
+    /// with every older step, and the step to redo that names one goes, with every step that would be redone after
+    /// it. Steps newer than the cut name none of them, so they stay whole.
+    pub fn cut_at_remote_change(&mut self, blocks: &[BlockId], notes: &[NoteId]) {
+        let touched = |step: &UndoStep| {
+            blocks.iter().any(|block| step.names_block(*block))
+                || step.notes().iter().any(|note| notes.contains(note))
+        };
+        let newest_done = self.done.iter().rposition(touched);
+        let soonest_redone = self.undone.iter().rposition(touched);
+        if let Some(newest) = newest_done {
+            self.done.drain(..=newest);
+        }
+        if let Some(soonest) = soonest_redone {
+            self.undone.drain(..=soonest);
+        }
+        if newest_done.is_some() || soonest_redone.is_some() {
+            self.end_step();
         }
     }
 

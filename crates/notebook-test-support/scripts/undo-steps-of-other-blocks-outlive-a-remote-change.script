@@ -1,0 +1,29 @@
+# A change from another device cuts the undo history at the newest step that names its block, so a later step that
+# names only other blocks still undoes. The step it cut, and every step before it, are gone.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-23 09:00:00
+
+refresh
+expect caret at note 2 block 1 offset 4
+type " and bread"
+press keys for move up
+press keys for move to line end
+type " and ham"
+wait 800 ms
+expect saves saved
+remote change puts note 2 block 1 text "Milk and tea"
+expect note 1 blocks body "Eggs and ham"
+expect note 2 blocks body "Milk and tea"
+press keys for undo
+expect note 1 blocks body "Eggs"
+expect note 2 blocks body "Milk and tea"
+press keys for undo
+expect note 1 blocks body "Eggs"
+expect note 2 blocks body "Milk and tea"
+refresh
