@@ -655,14 +655,14 @@ phase" are rewritten to say settings pane, the one for the pane itself removed.
 
 ## What 4.1 builds from this
 
-| Ticket's subject | What it takes from this note |
-|---|---|
-| The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", the script steps that set and read a value |
-| Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host |
-| The kit's panel | `Panel`, the page `panel` |
-| The kit's form and its controls | `Form`, `Choice`, `Stepper`, `Switch`, `Swatch`, the marked field, the page `form` |
-| The settings pane, with Appearance, Text size and Reset | "The settings pane", the first rows of "The Theme section", `SetAppearance`, the gear, the key and the Mac's menu |
-| Colours | "Colours", the hex fields |
-| Weight, spacing, indent and width | The rest of "The Theme section", "The text layout environment", `body_text_weight`, the budget |
-| EB Garamond and the Font row | "Fonts" |
-| Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md`, and the other notes brought in step |
+| Ticket | Its subject | What it takes from this note |
+|---|---|---|
+| #195 | The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", the script steps that set and read a value |
+| #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host |
+| #197 | The kit's panel | `Panel`, the page `panel` |
+| #198 | The kit's form and its controls | `Form`, `Choice`, `Stepper`, `Switch`, `Swatch`, the marked field, the page `form` |
+| #199 | The settings pane, with Appearance, Text size and Reset | "The settings pane", the first rows of "The Theme section", `SetAppearance`, the gear, the key and the Mac's menu |
+| #200 | Colours | "Colours", the hex fields |
+| #201 | Weight, spacing, indent and width | The rest of "The Theme section", "The text layout environment", `body_text_weight`, the budget |
+| #202 | EB Garamond and the Font row | "Fonts" |
+| #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md`, and the other notes brought in step |
