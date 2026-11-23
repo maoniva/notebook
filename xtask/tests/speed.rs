@@ -14,6 +14,8 @@ const BUDGETS: &str = "# Architecture
 | Paper in place of blocks while scrolling fast | 0 frames |
 | The app's part of a frame while scrolling fast | 8 ms |
 | Saving 3 unsaved blocks | 95 in 100 within 5 ms |
+| Scrolling the note list | 99 in 100 within 2 ms |
+| Going to a note from the note list | 95 in 100 within 12 ms |
 | Cold open on Linux, the first launch after an install: median, from process start to the first presented frame | 500 ms |
 | Cold open on Linux, the first launch on a library file: median under Xvfb, from process start to the first presented frame | 60 ms |
 | Cold open on Linux, a later launch: median under Xvfb, from process start to the first presented frame | 50 ms |
@@ -389,7 +391,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          reading    reads the large generated library on the storage thread, one screen of blocks at a time\n  \
          typing     types into the 8,200-block note of the large generated library, then selects all of it\n  \
          toolbar    formats a word of the 8,200-block note with the toolbar shown over it, and again with it hidden\n  \
-         saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n"
+         saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n  \
+         note-list  scrolls the note list of the large generated library and goes to notes from it\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -553,6 +556,58 @@ fn saving_over_its_budget_fails_naming_the_budget() {
         "| 20 | 5.50 | 0.61 | 5.50 | 6.00 |\n\
          \n\
          Saving 3 unsaved blocks: 95 in 100 within 5.50 ms, over the budget of 5 ms\n"
+    ));
+    assert!(!outcome.succeeded);
+}
+
+fn note_list_log(slowest_go_ms: f64) -> String {
+    let mut log = String::new();
+    for number in 1..=10 {
+        writeln!(
+            log,
+            "note list frame: ms={:.3}",
+            0.1f64.mul_add(f64::from(number), 0.5)
+        )
+        .unwrap();
+    }
+    for number in 1..=4 {
+        let ms = if number == 4 {
+            slowest_go_ms
+        } else {
+            f64::from(number) + 3.0
+        };
+        writeln!(log, "go to note: ms={ms:.3}").unwrap();
+    }
+    log
+}
+
+#[test]
+fn the_note_list_report_holds_scrolling_and_going_to_a_note_to_their_budgets() {
+    let outcome = Fixture::new("speed_note_list")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/note-list/note-list.log", &note_list_log(7.0))
+        .speed(&["note-list", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "| note list frame | 10 | 1.05 | 1.50 | 1.50 |\n\
+         | go to note | 4 | 5.50 | 7.00 | 7.00 |\n"
+    ));
+    assert!(outcome.output.ends_with(
+        "Scrolling the note list: 99 in 100 within 1.50 ms, within 99 in 100 within 2 ms\n\
+         Going to a note from the note list: 95 in 100 within 7.00 ms, within 95 in 100 within 12 ms\n"
+    ));
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn going_to_a_note_over_its_budget_fails() {
+    let outcome = Fixture::new("speed_note_list_over")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/note-list/note-list.log", &note_list_log(20.0))
+        .speed(&["note-list", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "Going to a note from the note list: 95 in 100 within 20.00 ms, over the budget of 95 in 100 within 12 ms\n"
     ));
     assert!(!outcome.succeeded);
 }

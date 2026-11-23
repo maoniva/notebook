@@ -48,7 +48,7 @@ impl ScriptRun {
     }
 }
 
-fn check_described(
+pub(in crate::script) fn check_described(
     described: &[ControlDescription],
     expectation: &DescribedExpectation,
 ) -> Result<(), String> {
@@ -65,9 +65,6 @@ fn check_described(
             ))
         }
         DescribedExpectation::None(name) => check_none(described, name),
-        DescribedExpectation::Reads(name, expected) => {
-            check_reads(described, name, expected.as_deref())
-        }
         DescribedExpectation::States(name, expected) => {
             let states = states_of(one_control(described, name)?);
             if states == *expected {
@@ -99,26 +96,48 @@ fn check_described(
                 held_words(&held)
             ))
         }
+        DescribedExpectation::Reads(..) | DescribedExpectation::Counts(..) => {
+            check_value(described, expectation)
+        }
     }
 }
 
-fn check_reads(
+fn check_value(
     described: &[ControlDescription],
-    name: &ControlName,
-    expected: Option<&str>,
+    expectation: &DescribedExpectation,
 ) -> Result<(), String> {
-    let value = one_control(described, name)?.value.as_deref();
-    if value == expected {
-        return Ok(());
+    match expectation {
+        DescribedExpectation::Reads(name, expected) => {
+            let value = &one_control(described, name)?.value;
+            if value == expected {
+                return Ok(());
+            }
+            Err(format!(
+                "expected {name} reads {}, but it reads {}",
+                value_words(expected.as_deref()),
+                value_words(value.as_deref())
+            ))
+        }
+        DescribedExpectation::Counts(name, expected) => {
+            let list = one_control(described, name)?.id;
+            let count = described
+                .iter()
+                .filter(|description| description.parent == Some(list))
+                .find_map(|description| description.place_in_set)
+                .map_or(0, |place| place.count);
+            if count == *expected {
+                return Ok(());
+            }
+            Err(format!(
+                "expected {name} counts {expected} rows, but it counts {count}"
+            ))
+        }
+        _ => Ok(()),
     }
-    let words = |value: Option<&str>| {
-        value.map_or_else(|| "nothing".to_owned(), |text| format!("\"{text}\""))
-    };
-    Err(format!(
-        "expected {name} reads {}, but it reads {}",
-        words(expected),
-        words(value)
-    ))
+}
+
+fn value_words(value: Option<&str>) -> String {
+    value.map_or_else(|| "nothing".to_owned(), |value| format!("\"{value}\""))
 }
 
 fn matching<'d>(
@@ -153,7 +172,7 @@ fn matching<'d>(
     Ok(found)
 }
 
-fn one_control<'d>(
+pub(in crate::script) fn one_control<'d>(
     described: &'d [ControlDescription],
     name: &ControlName,
 ) -> Result<&'d ControlDescription, String> {
@@ -221,7 +240,10 @@ fn is_inside(
     false
 }
 
-fn middle_of(description: &ControlDescription, name: &ControlName) -> Result<Point, String> {
+pub(in crate::script) fn middle_of(
+    description: &ControlDescription,
+    name: &ControlName,
+) -> Result<Point, String> {
     let rect = description.rect;
     if rect.size.width <= 0.0 || rect.size.height <= 0.0 {
         return Err(format!(

@@ -1,0 +1,21 @@
+# A wheel's line scrolls the kit's list by one row and the gap after it, and the list builds the rows that now show
+# and lets go of those that do not.
+controls list
+host linux desktop
+app area 400 by 300
+
+refresh
+scroll 2 lines down at 100 100
+expect handled
+refresh
+expect frame
+expect no list row "Row 1"
+expect list row "Row 2" at 8 0, 244 by 2
+expect list row "Row 3" at 8 8, 244 by 52
+expect list row 8 at 8 298, 244 by 2
+expect no list row "Row 9"
+
+# A wheel outside the list leaves it where it is.
+scroll 2 lines down at 300 100
+expect ignored
+expect list row "Row 3" at 8 8, 244 by 52

@@ -1352,7 +1352,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1418,10 +1418,11 @@ step:
   then the indexes, the statement that fills `preview`, and the preview's triggers. Tried on the large generated
   library: the 240 notes and 20,152 blocks were all there after it, `PRAGMA foreign_key_check` found nothing, the
   stored text of `notes` equalled the text given, and the block triggers, which name `notes`, still ran.
-- **Foreign keys are off while steps run**, as they are on every new connection until the pragmas are set, and
-  the steps rely on it: with them on, `DROP TABLE notes` would remove every block, by `ON DELETE CASCADE`. The
-  rows keep their `note_row`, so the blocks, saved heights and anchors that refer to a note still do. The test of a
-  saved file's upgrade runs `PRAGMA foreign_key_check` on the result.
+- **Foreign keys are off while steps run**: the upgrade turns them off before its transaction, since the bundled
+  SQLite starts every connection with them on and a transaction cannot change them, and the steps rely on it: with
+  them on, `DROP TABLE notes` would remove every block, by `ON DELETE CASCADE`. The rows keep their `note_row`, so
+  the blocks, saved heights and anchors that refer to a note still do. The test of a saved file's upgrade runs
+  `PRAGMA foreign_key_check` on the result.
 - **A ticket that adds one of the four columns of `notes` adds the table as this note has it,** all four, so that
   `notes` is made again once and the columns' order does not depend on which ticket lands first. The indexes,
   triggers and reads of a column come with the ticket that uses it.

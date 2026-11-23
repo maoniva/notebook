@@ -12,7 +12,7 @@ use notebook_store::{
 };
 
 use crate::saving::{Saving, ViewToSave};
-use crate::summaries::{AppliedPatch, change_summaries, mark_modified};
+use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -321,7 +321,7 @@ impl OpenLibrary {
     }
 
     /// Applies a planned patch made at `time` to the loaded blocks, and keeps the summaries of their notes in step
-    /// with them: the block count, the text bytes and the heading counts, no saved note height, since the one saved
+    /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since the one saved
     /// is no longer the note's, and `time` as when the note was modified. The blocks and notes it changes, puts or
     /// removes are unsaved until a save is answered.
     ///
@@ -354,6 +354,12 @@ impl OpenLibrary {
             };
             change_summaries(&mut notebook.notes, &mut self.removed_notes, &applied);
             mark_modified(&mut notebook.notes, patch, &before, time);
+            let run = LoadedRun {
+                blocks: &self.loaded_blocks,
+                reaches_start: self.reaches_start,
+                reaches_end: self.reaches_end,
+            };
+            follow_previews(&mut notebook.notes, patch, &before, run);
         }
     }
 

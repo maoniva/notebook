@@ -12,6 +12,7 @@ impl NotebookApp {
         let _ = self.follow_pointer_with_selection_head(time);
         self.keep_scrolling_while_selecting();
         self.place_notebook_view_scrolling();
+        self.advance_note_list(time);
         let state = self.started_state();
         if self.keep_frame_while_far_place_is_brought_in(state) {
             return;

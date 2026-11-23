@@ -42,7 +42,7 @@ impl NotebookApp {
                 let index = summaries
                     .iter()
                     .position(|summary| summary.id == text.note)?;
-                let summary = summaries[index];
+                let summary = &summaries[index];
                 Some(HeaderNote {
                     text: NoteTextOnScreen {
                         note: text.note,

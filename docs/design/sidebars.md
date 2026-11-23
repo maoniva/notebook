@@ -179,6 +179,25 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
   `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 
+### The note list
+
+Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/controls.md`, "The list"):
+
+- **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to 30 above its foot, at the
+  sidebar's whole width, with 4 kept clear above the first row and 8 below the last. The count line sits in the
+  30 at the foot, in the second line's type and the secondary ink, 18 in from the sidebar's left edge: "1 note" or
+  "<n> notes". An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred
+  in the sidebar, in place of the count line.
+- **A row** reads the note preview, or "New Note" for a blank note, over the date of the note's created time: the
+  time if it is today, "Nov 22" if it is this year, and "Nov 22, 2025" otherwise, counted in UTC
+  (`docs/not-yet.md`). The note order ticket (#131) gives each order its own date. A row's key is a hash of its
+  note's id, so its `ControlId` stays the same wherever the row is.
+- **The marked row** is the row of the note being read: the note of the viewport anchor's block, worked out each
+  frame and after each event. When it changes the list reveals it over 180 ms; the first marking, as the sidebar
+  opens, reveals it at once.
+- **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
+  it, and a press on a row, before the sidebars and the notebook view.
+
 ## The motion
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped
@@ -371,7 +390,7 @@ Actions without a name carry what a control or a gesture made:
 | `ShowChrome`, `RestChrome`, `KeepSidebarInFull(sidebar)` | The shell, for a pointer move, a scroll by the person and the pointer entering a sidebar, each only when it would change the model | "When chrome fades" |
 | `SwitchNotebook(NotebookId)` | The notebook switcher's menu | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, empties the search text and goes back to `Notes`; a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
 | `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. |
-| `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note first. A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
+| `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
 | `OpenSearchMatch { note, block, range }` | A press on a row while searching | Reads around the block first. Selects the match and asks for it to be shown a third of the way down the viewport (#137) |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
 | `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. |

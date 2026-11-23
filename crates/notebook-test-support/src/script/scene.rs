@@ -1,6 +1,7 @@
 use geometry::{Scale, Size};
 use host_contract::{Haptics, HostState};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
+use host_test_apps::ControlsPage;
 use notebook_model::Time;
 
 use crate::recipe::Recipe;
@@ -51,6 +52,7 @@ pub enum SceneLibrary {
     Generated(Recipe),
     Written(Vec<WrittenNote>),
     Empty,
+    Controls(ControlsPage),
 }
 
 /// Everything a script sets before its first step.
@@ -97,6 +99,7 @@ const UNNAMED_DEFAULT_TEXT_SIZE: u16 = 17;
 #[derive(Clone, Copy, Debug)]
 enum SceneWord {
     Library,
+    Controls,
     Note,
     Host,
     AppArea,
@@ -108,6 +111,7 @@ enum SceneWord {
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("library", SceneWord::Library),
+    ("controls", SceneWord::Controls),
     ("note", SceneWord::Note),
     ("host", SceneWord::Host),
     ("app area", SceneWord::AppArea),
@@ -163,16 +167,17 @@ impl SceneLines {
         let mut values = Values::new(rest);
         match scene_word {
             SceneWord::Library => {
-                let name = values.word("the name of a recipe, or empty")?;
-                let library = if name.text == "empty" {
-                    SceneLibrary::Empty
-                } else {
-                    Recipe::named(&name.text)
-                        .map(SceneLibrary::Generated)
-                        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))?
-                };
-                set_once(&mut self.named_library, library, "a library")?;
+                set_once(
+                    &mut self.named_library,
+                    read_library(&mut values)?,
+                    "a library",
+                )?;
             }
+            SceneWord::Controls => set_once(
+                &mut self.named_library,
+                SceneLibrary::Controls(read_page(&mut values)?),
+                "a library",
+            )?,
             SceneWord::Note => self.notes.push(WrittenNote {
                 line,
                 blocks: Vec::new(),
@@ -254,12 +259,18 @@ impl SceneLines {
             }
         };
         let (app_area, scale) = self.app_area.ok_or_else(|| missing("app area"))?;
+        let controls = matches!(library, SceneLibrary::Controls(_));
+        let launched_at = match self.launched_at {
+            Some(time) => time,
+            None if controls => Time::from_unix_millis(0),
+            None => return Err(missing("launch time")),
+        };
         Ok(Scene {
             library,
             hosts: self.hosts.ok_or_else(|| missing("host"))?,
             app_area,
             scale,
-            launched_at: self.launched_at.ok_or_else(|| missing("launch time"))?,
+            launched_at,
             default_text_size: self
                 .default_text_size
                 .unwrap_or(DefaultTextSize::Pixels(UNNAMED_DEFAULT_TEXT_SIZE)),
@@ -273,6 +284,22 @@ impl SceneLines {
             test_host_step: None,
         })
     }
+}
+
+fn read_library(values: &mut Values<'_>) -> Result<SceneLibrary, String> {
+    let name = values.word("the name of a recipe, or empty")?;
+    if name.text == "empty" {
+        return Ok(SceneLibrary::Empty);
+    }
+    Recipe::named(&name.text)
+        .map(SceneLibrary::Generated)
+        .ok_or_else(|| format!("there is no recipe named \"{}\"", name.text))
+}
+
+fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {
+    let name = values.word("the name of a page of controls, such as list")?;
+    ControlsPage::named(&name.text)
+        .ok_or_else(|| format!("there is no page of controls named \"{}\"", name.text))
 }
 
 fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {

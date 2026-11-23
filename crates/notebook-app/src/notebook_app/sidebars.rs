@@ -1,8 +1,8 @@
 use drawing::{Colour, DisplayList};
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
-    PointerShape,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerEvent,
+    PointerKind, PointerPhase, PointerShape,
 };
 use interface_kit::{
     OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
@@ -24,6 +24,7 @@ use crate::environment::TextColumn;
 #[derive(Debug, Default)]
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
+    pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
@@ -139,6 +140,7 @@ impl NotebookApp {
             .opened(sides_of(open), room(state), time);
         self.sidebars.sidebars = Some(sidebars);
         self.note_text_column_laid_out(state);
+        self.make_note_list(time);
     }
 
     pub(super) fn follow_room_with_sidebars(&mut self, state: HostState, time: HostTime) {
@@ -194,6 +196,13 @@ impl NotebookApp {
     ) -> Option<EventOutcome> {
         if self.info_sidebar_takes_pointer(pointer, time) {
             return Some(EventOutcome::Handled);
+        }
+        let event = HostEvent {
+            time,
+            kind: HostEventKind::Pointer(*pointer),
+        };
+        if let Some(outcome) = self.note_list_takes_event(&event) {
+            return Some(outcome);
         }
         let sidebars = self.sidebars.sidebars.as_mut()?;
         let widths = sidebars.widths();
@@ -251,12 +260,17 @@ impl NotebookApp {
                 descriptions.push(description);
             }
         }
+        self.describe_note_list(
+            interface_kit::ControlId::new("notes sidebar", 0),
+            descriptions,
+        );
         self.describe_info_sidebar(descriptions);
     }
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         if let Some(sidebars) = self.sidebars.sidebars.as_ref() {
             sidebars.draw(paper, display_list);
+            self.draw_note_list(paper, display_list);
         }
         self.draw_info_sidebar(display_list);
     }
@@ -265,6 +279,7 @@ impl NotebookApp {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.drain_requests(&mut self.requests);
         }
+        self.drain_note_list_requests();
     }
 
     fn keep_sidebars_for_saving(&mut self) {

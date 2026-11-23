@@ -1,0 +1,37 @@
+# The notes sidebar's note list has a row for each note, earliest first: its note preview, the first line that is
+# not blank, trimmed and cut at 60 characters, or "New Note" for a blank note, over the time it was created, since
+# each was created today. The row of the note being read, the newest at a first launch, is marked, and a count
+# line under the list says how many notes there are. Typing in a note's first line changes its row before any save.
+note
+  body ""
+  body "  Groceries  "
+  checkbox unchecked "Eggs"
+note
+  body " "
+note
+  large heading "A heading that is far too long to fit on one line of the note list row, cut short"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect list "Note List" in group "Notes Sidebar" at 0 42, 250 by 728
+expect list "Note List" counts 3 rows
+expect list "Note List" holds list row "Groceries", list row "New Note", list row "A heading that is far too long to fit on one line of the not" marked
+expect list row "Groceries" at 8 46, 234 by 52
+expect list row "Groceries" reads "12:00 AM"
+expect list row "New Note" reads "1:00 AM"
+expect list row 3 reads "2:00 AM"
+expect list row 3 at 8 162, 234 by 52
+expect group "Notes Sidebar" holds list "Note List", text "3 notes"
+
+storage holds replies back
+click list row "Groceries"
+expect handled
+expect caret at note 1 block 1 offset 0
+type "Milk "
+refresh
+expect list row "Milk" reads "12:00 AM"
+expect saves none
+storage answers at once

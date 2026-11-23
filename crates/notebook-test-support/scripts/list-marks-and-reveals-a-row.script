@@ -1,0 +1,41 @@
+# A press on a row of the kit's list activates it, and the test app marks it. Return on the marked row activates it
+# again, and the test app reveals it: the list scrolls it whole into view over 180 ms, easing out as a cubic. A
+# scroll by the person ends a reveal where it is.
+controls list
+host linux desktop
+app area 400 by 300
+
+refresh
+click list row "Row 3"
+expect handled
+expect list row "Row 3" is marked
+expect list row "Row 1" is plain
+
+# Row 3 is scrolled half out at the top, and Return reveals it: from an offset of 174 to 116.
+scroll 3 lines down at 100 100
+refresh
+expect list row "Row 3" at 8 0, 244 by 2
+press key return
+expect handled
+refresh
+expect list row "Row 3" at 8 0, 244 by 2
+wait 90 ms
+refresh
+expect frame
+expect list row "Row 3" at 8 0.75, 244 by 52
+wait 90 ms
+refresh
+expect list row "Row 3" at 8 8, 244 by 52
+expect list row "Row 3" is marked, focused
+refresh
+expect no frame
+
+# A reveal that a wheel's turn meets ends there: the list stays where the wheel puts it.
+scroll 3 lines down at 100 100
+refresh
+press key return
+scroll 1 lines down at 100 100
+wait 200 ms
+refresh
+expect no list row "Row 3"
+expect list row "Row 6" at 8 0, 244 by 2

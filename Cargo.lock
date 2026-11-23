@@ -957,6 +957,8 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "interface-kit",
+ "text-layout",
 ]
 
 [[package]]
@@ -1575,6 +1577,7 @@ dependencies = [
  "notebook-info-sidebar",
  "notebook-library",
  "notebook-model",
+ "notebook-notes-sidebar",
  "notebook-store",
  "notebook-test-support",
  "notebook-toolbar",
@@ -1674,6 +1677,16 @@ dependencies = [
 [[package]]
 name = "notebook-notes-sidebar"
 version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-contract",
+ "interface-kit",
+ "notebook-editor",
+ "notebook-model",
+ "notebook-store",
+ "text-layout",
+]
 
 [[package]]
 name = "notebook-script-driver"
@@ -1715,6 +1728,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-test",
+ "host-test-apps",
  "interface-kit",
  "notebook-app",
  "notebook-editing",

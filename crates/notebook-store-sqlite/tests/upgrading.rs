@@ -11,6 +11,7 @@ use crate::support::{Asker, ScratchLibrary, new_library, note_id};
 const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
 const VERSION_5: &[u8] = include_bytes!("library-files/version-5.sqlite");
 const VERSION_6: &[u8] = include_bytes!("library-files/version-6.sqlite");
+const VERSION_7: &[u8] = include_bytes!("library-files/version-7.sqlite");
 
 fn library_from(saved: &[u8]) -> ScratchLibrary {
     let path = new_library();
@@ -39,13 +40,36 @@ fn new_library_schema() -> String {
     schema_text(&path)
 }
 
+fn previews(path: &Path) -> Vec<Option<String>> {
+    let connection = Connection::open(path).expect("the file opens");
+    let mut statement = connection
+        .prepare("SELECT preview FROM notes ORDER BY note_row")
+        .expect("prepared");
+    statement
+        .query_map([], |row| row.get(0))
+        .expect("read")
+        .collect::<Result<_, _>>()
+        .expect("rows")
+}
+
+fn foreign_key_problems(path: &Path) -> usize {
+    let connection = Connection::open(path).expect("the file opens");
+    let mut statement = connection
+        .prepare("PRAGMA foreign_key_check")
+        .expect("prepared");
+    statement
+        .query_map([], |_| Ok(()))
+        .expect("checked")
+        .count()
+}
+
 fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
     path.with_file_name(format!("library-version-{version}.sqlite"))
 }
 
 #[test]
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
-    for saved in [VERSION_4, VERSION_5, VERSION_6] {
+    for saved in [VERSION_4, VERSION_5, VERSION_6, VERSION_7] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
         assert_eq!(
@@ -57,8 +81,16 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
             ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
         );
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 7));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 8));
         assert_eq!(schema_text(&path), new_library_schema());
+        assert_eq!(
+            previews(&path),
+            [
+                Some("note 0 block 0".to_owned()),
+                Some("note 1 block 0".to_owned())
+            ]
+        );
+        assert_eq!(foreign_key_problems(&path), 0);
     }
 }
 
@@ -115,12 +147,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 8);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 9);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 8 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 9 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 8, newer than version 7, the newest this app reads"
+        "the library file is version 9, newer than version 8, the newest this app reads"
     );
 }
 

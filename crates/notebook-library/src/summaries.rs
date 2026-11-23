@@ -1,5 +1,6 @@
+use notebook_editing::LoadedRun;
 use notebook_editing::Patch;
-use notebook_model::{Block, Kind, NoteBlock, NoteId, Time};
+use notebook_model::{Block, Kind, NoteBlock, NoteId, Time, note_preview};
 use notebook_store::NoteSummary;
 
 /// A patch applied at `time`, with the blocks `before` it that it puts or removes.
@@ -41,6 +42,54 @@ pub fn mark_modified(notes: &mut [NoteSummary], patch: &Patch, before: &[NoteBlo
             summary.modified = time;
         }
     }
+}
+
+/// Works the note preview of each note `patch` changed out again from the loaded blocks `run`, after the patch is
+/// applied to them, where the run holds the note's start and so its first line that is not blank. A note whose start
+/// is not loaded keeps the preview storage gave it, which its save will keep right.
+pub fn follow_previews(
+    notes: &mut [NoteSummary],
+    patch: &Patch,
+    before: &[NoteBlock],
+    run: LoadedRun<'_>,
+) {
+    let changed = patch.put.iter().map(|put| put.note);
+    for note in changed.chain(before.iter().map(|old| old.note)) {
+        let Some(summary) = notes.iter_mut().find(|summary| summary.id == note) else {
+            continue;
+        };
+        if let LoadedPreview::Known(preview) = loaded_preview(run, note) {
+            summary.preview = preview;
+        }
+    }
+}
+
+enum LoadedPreview {
+    Known(Option<String>),
+    Unknown,
+}
+
+fn loaded_preview(run: LoadedRun<'_>, note: NoteId) -> LoadedPreview {
+    let of_note = |note_block: &NoteBlock| note_block.note == note;
+    let (Some(first), Some(last)) = (
+        run.blocks.iter().position(of_note),
+        run.blocks.iter().rposition(of_note),
+    ) else {
+        return LoadedPreview::Unknown;
+    };
+    if first == 0 && !run.reaches_start {
+        return LoadedPreview::Unknown;
+    }
+    let preview = note_preview(
+        run.blocks[first..=last]
+            .iter()
+            .map(|note_block| note_block.block.text()),
+    );
+    let more_unloaded = last + 1 == run.blocks.len() && !run.reaches_end;
+    if preview.is_none() && more_unloaded {
+        return LoadedPreview::Unknown;
+    }
+    LoadedPreview::Known(preview)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

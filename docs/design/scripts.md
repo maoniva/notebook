@@ -222,10 +222,13 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect window growths <left> left <right> right, ...` | The growths of the window the app asked for since the last such expectation (`GrowWindow`), each how far on the left and on the right, to a hundredth; `expect window growths none` when there were none. The test host makes each at once, up to the widest app area. |
 
 The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
-`button "Show Notes Sidebar"`, shown `on` while the sidebar is open; the info sidebar likewise as
-`group "Info Sidebar"` and `button "Show Info Sidebar"`. Inside the info sidebar, each header that shows is
-`group <n> "Note Dates"`, numbered by its note's place in the notebook from 1, at the part of it below the pin top,
-and holds `button "Created"` and `button "Edited"`, each reading its date in words, as in
+`button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
+`list "Note List"`, a row for each note whose label is its note preview, or "New Note" for a blank note, and whose
+value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
+for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
+`button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
+place in the notebook from 1, at the part of it below the pin top, and holds `button "Created"` and
+`button "Edited"`, each reading its date in words, as in
 `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
 long ago and in full.
 
@@ -235,11 +238,12 @@ Every control carries a role and a label (`docs/design/controls.md`, "Roles and 
 control by them. The steps below come with the tickets that build the controls (#127, #129, #142); until a control
 is described, a step that names it fails as for any control that is not there. Built so far (#142): the control
 names, with a number and `in`; `click`, `press`, `release on`, `right click`, `move pointer to`, `tap` and `finger
-down on` a control; and the expectations `at`, `no`, `is` and `holds`, and `reads` (#128). A control described with no width or no height,
+down on` a control; and the expectations `at`, `no`, `is` and `holds`. A control described with no width or no height,
 such as a toolbar control scrolled wholly out of the bar, cannot be pressed: the step fails, saying so. After every
-step the runner reads the descriptions, and a control described with an empty label fails the step. The scene line
-`controls <page>`, the keys, `finger moves`, `finger up`, `has problem`, `counts`, `expect focus on`,
-`expect field selection` and the rule for a dialog come with the tickets that need them.
+step the runner reads the descriptions, and a control described with an empty label fails the step. Built by #127:
+the scene line `controls <page>` with the page `list`, `press key`, `reads` and `counts`. `finger moves`, `finger
+up`, `has problem`, `expect focus on`, `expect field selection` and the rule for a dialog come with the tickets that
+need them.
 
 A control is written `<role> "<label>"`:
 
@@ -260,7 +264,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 
 | Step | Meaning |
 |---|---|
-| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app showing that page of controls, such as `controls list` or `controls menu`. The steps and expectations about notes fail there. |
+| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app, `ControlsApp` in `host-test-apps`, showing that page of controls, such as `controls list` or `controls menu`. It needs a host and an app area and no launch time. The page `list` is a list labelled "Rows" of 40 rows down the left of the app area, 260 wide, with the keyboard's focus: row n reads "Row n" over "Second line n", and a press or Return on a row marks it and reveals it. Such a script takes the screen's, time's, the app area's, the mouse's, the wheel's and the keys' steps, the steps that name a control, and `expect frame`, `expect no frame`, `expect handled` and `expect ignored`; every other step fails there. It runs on the test host only: the script driver passes it over. |
 | `click <control>`, `press <control>`, `release on <control>`, `right click <control>`, `move pointer to <control>` | As `click at`, `press at`, `release at`, `right click at` and `move pointer to`, at the middle of the control |
 | `tap <control>`, `finger down on <control>` | As `tap at` and `finger down at`, at the middle of the control |
 | `finger moves <n> pixels up` or `down`, `left` or `right` | The finger that is down moves that far from where it is |

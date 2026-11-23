@@ -177,6 +177,11 @@ impl NotebookApp {
             ReadFirst::BlocksBeside(position) => self.load_blocks_beside(position),
             ReadFirst::NotebookStart | ReadFirst::NotebookEnd => self.read_notebook_end(read),
             ReadFirst::WholeNote(note) => self.take_in_note(note, NotePart::Whole),
+            ReadFirst::NoteStart(note) => {
+                let count = self.blocks_per_screen();
+                self.take_in_note(note, NotePart::First(count));
+                self.bring_view_up_to_date();
+            }
             ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
             ReadFirst::UndoStep => {
                 if self.library.read_to_undo() {

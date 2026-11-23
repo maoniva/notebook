@@ -1,0 +1,198 @@
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use host_contract::{
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostState, HostTime, ScrollerName, TextInputDocument,
+};
+use interface_kit::{
+    ControlDescriptions, ControlId, DescribesControls, List, ListActivation, ListPlace, ListRow,
+    Theme,
+};
+use text_layout::Fonts;
+
+const PAPER: Colour = Colour::opaque(255, 254, 252);
+
+/// How many rows the list page's list has.
+pub const LIST_PAGE_ROWS: usize = 40;
+
+/// How wide the list page's list is, from the app area's left edge, with a hairline at its right edge.
+pub const LIST_PAGE_WIDTH: f32 = 260.0;
+
+/// The room the list page's list keeps clear above its first row and below its last.
+pub const LIST_PAGE_ROOM: f32 = 8.0;
+
+/// Which page of controls the test app shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ControlsPage {
+    /// A list labelled "Rows" of [`LIST_PAGE_ROWS`] rows down the app area's left side, [`LIST_PAGE_WIDTH`] wide,
+    /// with the keyboard's focus. Row `n`, from 1, reads "Row n" over "Second line n". A press or Return on a row
+    /// marks it and reveals it.
+    List,
+}
+
+impl ControlsPage {
+    /// The page a script names, such as `list`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        (name == "list").then_some(Self::List)
+    }
+}
+
+/// An app that shows one page of the interface kit's controls and holds no Notebook type, so that each control has
+/// scripts of its own.
+#[derive(Debug)]
+pub struct ControlsApp {
+    page: ControlsPage,
+    fonts: Fonts,
+    state: Option<HostState>,
+    theme: Theme,
+    list: List,
+    requests: Vec<HostRequest>,
+}
+
+impl ControlsApp {
+    /// The app showing `page`.
+    #[must_use]
+    pub fn new(page: ControlsPage) -> Self {
+        let theme = Theme::LIGHT;
+        let mut list = List::new(
+            ControlId::new("rows", 0),
+            "Rows",
+            ScrollerName("rows"),
+            theme,
+        );
+        list.set_focused(true);
+        Self {
+            page,
+            fonts: Fonts::bundled(),
+            state: None,
+            theme,
+            list,
+            requests: Vec::new(),
+        }
+    }
+
+    /// The page it shows.
+    #[must_use]
+    pub const fn page(&self) -> ControlsPage {
+        self.page
+    }
+
+    fn follow_state(&mut self, state: HostState) {
+        self.state = Some(state);
+        self.theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);
+        let region = Rect::new(
+            Point::new(0.0, 0.0),
+            Size::new(LIST_PAGE_WIDTH, state.area.size.height),
+        );
+        self.list.place(ListPlace {
+            region,
+            shown: region,
+            row_count: LIST_PAGE_ROWS,
+            room_above: LIST_PAGE_ROOM,
+            room_below: LIST_PAGE_ROOM,
+        });
+        self.requests.push(HostRequest::Frame);
+    }
+
+    fn give_rows(&mut self) {
+        let wanted = self.list.rows_wanted();
+        let rows = wanted
+            .clone()
+            .map(|index| {
+                let number = index + 1;
+                ListRow {
+                    key: u64::try_from(number).unwrap_or(u64::MAX),
+                    first_line: format!("Row {number}"),
+                    second_line: Some(format!("Second line {number}")),
+                }
+            })
+            .collect();
+        self.list.set_rows(wanted.start, rows, &mut self.fonts);
+    }
+
+    fn take_activation(&mut self, activated: ListActivation, time: HostTime) {
+        let ListActivation::Row(row) = activated;
+        self.list.mark(Some(row));
+        self.list.reveal(row, time);
+    }
+}
+
+impl App for ControlsApp {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
+            self.follow_state(*state);
+        }
+        let response = self.list.handle_event(&event);
+        if let Some(activated) = response.activated {
+            self.take_activation(activated, event.time);
+        }
+        if response.redraw || response.activated.is_some() {
+            self.requests.push(HostRequest::Frame);
+        }
+        self.give_rows();
+        if response.taken {
+            EventOutcome::Handled
+        } else {
+            EventOutcome::Ignored
+        }
+    }
+
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        self.list.advance(request.time);
+        self.give_rows();
+        let state = self
+            .state
+            .expect("the host starts the app before asking for a frame");
+        let size = state.area.size;
+        let mut display_list = DisplayList::new();
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(Point::new(0.0, 0.0), size),
+            colour: PAPER,
+        });
+        let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(
+                Point::new(LIST_PAGE_WIDTH - hairline, 0.0),
+                Size::new(hairline, size.height),
+            ),
+            colour: self.theme.pane_border,
+        });
+        self.list.draw(PAPER, &mut display_list);
+        Frame {
+            size,
+            scale: state.area.scale,
+            display_list,
+            paste_control: None,
+            over_selection: DisplayList::new(),
+        }
+    }
+
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        None
+    }
+
+    fn hit_kind(&self, point: Point) -> HitKind {
+        if self.list.contains(point) {
+            HitKind::Control
+        } else {
+            HitKind::Background
+        }
+    }
+
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.list.drain_requests(&mut self.requests);
+        if let Some(wake) = self.list.wake_at() {
+            self.requests.push(HostRequest::WakeAt(wake));
+        }
+        requests.append(&mut self.requests);
+    }
+}
+
+impl DescribesControls for ControlsApp {
+    fn control_descriptions(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        self.list.describe(None, &mut descriptions);
+        descriptions
+    }
+}

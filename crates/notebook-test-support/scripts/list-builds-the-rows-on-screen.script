@@ -1,0 +1,17 @@
+# The kit's list builds only the rows any part of which shows, and says how many it has in all. Rows are 52 tall
+# with 6 between them, 8 in from the list's sides, under 8 kept clear above the first.
+controls list
+host linux desktop, macos desktop
+app area 400 by 300
+
+refresh
+expect list "Rows" at 0 0, 260 by 300
+expect list "Rows" is focused
+expect list "Rows" counts 40 rows
+expect list "Rows" holds list row "Row 1", list row "Row 2", list row "Row 3", list row "Row 4", list row "Row 5", list row "Row 6"
+expect list row "Row 1" at 8 8, 244 by 52
+expect list row "Row 1" reads "Second line 1"
+expect list row "Row 2" at 8 66, 244 by 52
+# The sixth row's top two pixels show, at the bottom of the list.
+expect list row 6 at 8 298, 244 by 2
+expect no list row "Row 7"
