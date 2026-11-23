@@ -11,8 +11,8 @@ use notebook_store::{
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync::{
-    Agreed, PartWorkAnswer, ReadRecord, ReceiptRecord, SLICE_RECORDS, SYNC_FILE_PART, SyncPartWork,
-    SyncPartWorkJob, SyncReceipt, payload,
+    Agreed, PartWorkAnswer, ReadRecord, ReceiptRecord, RecordToRead, SLICE_RECORDS, SYNC_FILE_PART,
+    SyncPartWork, SyncPartWorkJob, SyncReceipt, payload,
 };
 use sync_protocol::{Cursor, Generation, Sequence, Version};
 
@@ -107,14 +107,21 @@ impl Asker {
 
     fn read_for_merge(&self, ids: Vec<ContentId>) -> Result<Vec<ReadRecord>, String> {
         let (answer, answered) = mpsc::channel();
-        let job = SyncPartWorkJob::new(SyncPartWork::ReadForMerge(ids), move |read| {
+        let records = ids
+            .into_iter()
+            .map(|id| RecordToRead {
+                id,
+                server_place: None,
+            })
+            .collect();
+        let job = SyncPartWorkJob::new(SyncPartWork::ReadForMerge(records), move |read| {
             let _ignored = answer.send(read);
         });
         self.part_work
             .send(Box::new(job))
             .map_err(|error| error.to_string())?;
         match answered.recv().map_err(|error| error.to_string())? {
-            Ok(PartWorkAnswer::ForMerge(records)) => Ok(records),
+            Ok(PartWorkAnswer::ForMerge(reading)) => Ok(reading.records),
             other => Err(format!("the read for a merge gave {other:?}")),
         }
     }

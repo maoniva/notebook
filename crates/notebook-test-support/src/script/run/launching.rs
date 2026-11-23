@@ -71,7 +71,10 @@ pub(super) fn launched_app(
     sync: LaunchedSync<'_>,
 ) -> Result<NotebookApp, String> {
     let cannot_start = |error: std::io::Error| format!("the storage thread cannot start: {error}");
-    let random_seed = RANDOM_SEED + sync.as_ref().map_or(0, |sync| u64::from(sync.seed));
+    let random_seed = match &sync {
+        LaunchedSync::Device(sync) => RANDOM_SEED + u64::from(sync.seed),
+        LaunchedSync::Nothing | LaunchedSync::Scripted(_) => RANDOM_SEED,
+    };
     let (storage, engine_end) = match sync {
         LaunchedSync::Nothing => (start_storage_thread().map_err(cannot_start)?, None),
         LaunchedSync::Device(sync) => {
