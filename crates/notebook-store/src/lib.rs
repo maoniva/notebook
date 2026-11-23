@@ -17,6 +17,7 @@ mod read_around;
 mod requests;
 mod rows;
 mod save;
+mod search;
 mod sidebars;
 mod storage;
 mod text_size;
@@ -31,7 +32,8 @@ pub use requests::{
     BlocksAround, BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment,
     LaunchAnchor, LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight,
     NotePart, NoteRequest, NoteSummary, NoteToPut, NotebookSummary, NotebookToPut, PlaceRequest,
-    Save, SavedChoices, SavedSidebar, SavedSidebars, SavedWindowPlace, StorageAnswer,
+    Save, SavedChoices,
+    SearchHit, SearchRequest, SavedSidebar, SavedSidebars, SavedWindowPlace, StorageAnswer,
     StorageRequest, ViewportAnchorToSave,
 };
 pub use storage::{

@@ -1,6 +1,9 @@
+use std::ops::Range;
 use std::path::PathBuf;
 
-use notebook_model::{BlockId, ListNumbering, NoteDates, NoteId, NoteOrder, NotebookId, Time};
+use notebook_model::{
+    BlockId, ListNumbering, NoteDates, NoteId, NoteOrder, NotebookId, TextOffset, Time,
+};
 
 /// A text layout environment, as storage names it: the width given to text and the text size, with a fingerprint from
 /// `text-layout` that changes whenever its fonts or line breaking change.
@@ -338,6 +341,30 @@ pub struct Save {
     pub choices: Option<SavedChoices>,
 }
 
+/// A search of one notebook's notes for the words a person typed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchRequest {
+    /// What the person typed. Each word in it is matched as the start of a word.
+    pub text: String,
+    /// The notebook to search.
+    pub notebook: NotebookId,
+    /// The note order to give the hits in.
+    pub note_order: NoteOrder,
+}
+
+/// One note a search found: a note that holds every word typed, in any of its blocks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchHit {
+    /// The note.
+    pub note: NoteId,
+    /// The first of its blocks that holds any of the words.
+    pub block: BlockId,
+    /// That block's text.
+    pub text: String,
+    /// Where the words are in that text, in order. Empty when they cannot be told apart from the text.
+    pub matches: Vec<Range<TextOffset>>,
+}
+
 /// A request to the storage thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StorageRequest {
@@ -359,6 +386,8 @@ pub enum StorageRequest {
     ReadNote(NoteRequest),
     /// Read the blocks around a place in a note.
     ReadAround(PlaceRequest),
+    /// Search a notebook's notes.
+    Search(SearchRequest),
     /// Write a save.
     Save(Box<Save>),
     /// Close the library file and end the storage thread.
@@ -384,6 +413,8 @@ pub enum StorageAnswer {
     Blocks(BlocksRead),
     /// The blocks read around a place.
     BlocksAround(BlocksAround),
+    /// The notes a search found, in the note order.
+    SearchHits(Vec<SearchHit>),
     /// The save is written.
     Saved,
     /// The library file is closed and the storage thread has ended.
