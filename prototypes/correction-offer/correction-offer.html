@@ -100,7 +100,7 @@ select { font: inherit; color: inherit; background: var(--paper); border: 1px so
   <aside>
     <section>
       <h2>Interface for the offer</h2>
-      <label class="opt"><input type="radio" name="variant" value="D"><span><b>D. Alts mode.</b> <small>While alts are showing, an edit of generated text is taken as an alt by itself. If the run has other instances, the alt bar opens on it, with Apply To All before the next arrow. With alts hidden, an edit is an ordinary edit.</small></span></label>
+      <label class="opt"><input type="radio" name="variant" value="D"><span><b>D. Alts mode.</b> <small>While alts are showing, every edit of generated text is an alt at once, of any length, and the alt follows your typing. If the run has other instances, the alt bar opens on it, with Apply To All before the next arrow. With alts hidden, an edit is an ordinary edit.</small></span></label>
       <label class="opt"><input type="radio" name="variant" value="A"><span><b>A. Chip by the word.</b> <small>A small control appears under the edit, saying how many other instances there are. It goes away by itself.</small></span></label>
       <label class="opt"><input type="radio" name="variant" value="B"><span><b>B. Quiet underline.</b> <small>Nothing appears. Every edited stretch that could be a correction keeps a dashed underline; click it, now or next week, to see the original and replace the others.</small></span></label>
       <label class="opt"><input type="radio" name="variant" value="C"><span><b>C. Bar at the bottom.</b> <small>A bar like find and replace: what changed, how many more, step through them, replace all.</small></span></label>
@@ -109,7 +109,7 @@ select { font: inherit; color: inherit; background: var(--paper); border: 1px so
     <section>
       <h2>Rules to try</h2>
       <label class="opt"><input type="checkbox" id="kAlts" checked><span><b>Alts are showing</b> <small>(the view alts mode; in D it also decides whether an edit is taken as an alt)</small></span></label>
-      <label>The offer appears (A, C and D)
+      <label>The offer appears (A and C)
         <select id="kWhen"><option value="leave">when the caret leaves the edited words</option><option value="typing">while typing</option><option value="pause">after a pause of one second</option></select></label>
       <label>It goes away (A and C)
         <select id="kAway"><option value="edit">at the next edit elsewhere, or Esc</option><option value="timer">also after 8 seconds</option></select></label>
@@ -386,7 +386,7 @@ const Model = (() => {
     return reached;
   }
 
-  return { isWord, textOf, newRun, applyEdit, stretchAt, changedStretches, instancesOf, judge, accept, putBack, addLaterPage,
+  return { dropAlt, isWord, textOf, newRun, applyEdit, stretchAt, changedStretches, instancesOf, judge, accept, putBack, addLaterPage,
     altRange, markCorrection, applyToAll, addModelAlt, chooseReading };
 })();
 if (typeof module !== 'undefined') module.exports = Model;
@@ -432,32 +432,45 @@ function undo() {
 
 // ---- editing
 function edit(bi, p, del, ins, how) {
-  if (variant === 'D' && pending && (pending.s.bi !== bi || p < pending.s.a || p > pending.s.b)) showOffer(pending.s, pending.j);
   pushUndo();
   Model.applyEdit(st, bi, p, del, ins);
   lastEdit = { bi, p0: p, p1: p + ins.length };
   pop = null; note = '';
-  const d = variant === 'D';
-  const s = Model.stretchAt(st, bi, lastEdit.p0, lastEdit.p1), j = Model.judge(st, s, d ? { ...rules(), needOthers: false } : rules());
-  if (d) j.verdict = !j.offer ? 'An ordinary edit: no alt is made.' : $('kAlts').checked ? 'Taken as an alt.' : 'Alts are hidden: an ordinary edit.';
+  const s = Model.stretchAt(st, bi, lastEdit.p0, lastEdit.p1);
+  if (variant === 'D') {
+    clearTimeout(timers.pause); clearTimeout(timers.away);
+    last = offer = pending = null;
+    if (!$('kAlts').checked) note = 'Alts are hidden: an ordinary edit, nothing kept.';
+    else if (s) markEdit(s);
+    return;
+  }
+  const j = Model.judge(st, s, rules());
   last = { s, j };
   clearTimeout(timers.pause); clearTimeout(timers.away);
   offer = null; pending = null;
-  if (variant !== 'B' && j.offer && (!d || $('kAlts').checked)) {
+  if (variant !== 'B' && j.offer) {
     const when = how === 'now' ? 'typing' : $('kWhen').value;
     if (when === 'typing') showOffer(s, j);
     else { pending = { s, j }; if (when === 'pause') timers.pause = setTimeout(showPending, 1000); }
   }
 }
-function showOffer(s, j) {
-  if (variant === 'D') {
-    const id = Model.markCorrection(st, s), n = j.others.length;
-    pending = null; last = null;
-    note = `Taken as an alt: the model read ${q(s.G)}, it now reads ${q(s.C)}. ` +
-      (n ? `${n} other instance${n === 1 ? '' : 's'}, so the alt bar opened with Apply To All.` : 'No other instance, so nothing opened.');
+// Alts mode: the edited words are an alt at once, and the alt follows the typing.
+function markEdit(s) {
+  const ids = [...new Set(st.blocks[s.bi].chars.slice(s.a, s.b).map(c => c.a).filter(Boolean))];
+  const kept = ids.find(id => st.alts[id].model || st.alts[id].state === 'auto');
+  if (kept) { pop = { alt: kept, bi: s.bi }; note = 'Typed inside an alt: its text changes.'; return; }
+  ids.forEach(id => Model.dropAlt(st, id));
+  if (!s.G) note = 'It only adds text, so no alt is made. (Open: should it be one?)';
+  else if (!s.C) note = 'It only deletes generated text, so no alt is made here. (Open: should it be one?)';
+  else if (s.G === s.C) note = 'It reads as the model read again: no alt.';
+  else {
+    const id = Model.markCorrection(st, s), n = Model.instancesOf(st, s.G).length;
+    note = `An alt: the model read ${q(s.G)}, it now reads ${q(s.C)}. ` +
+      (n ? `${n} other instance${n === 1 ? '' : 's'}: the alt bar is open with Apply To All.` : 'No other instance, so the bar stays shut.');
     pop = n ? { alt: id, bi: s.bi } : null;
-    return;
   }
+}
+function showOffer(s, j) {
   offer = { s, j, step: 0 }; pending = null;
   clearTimeout(timers.away);
   if ($('kAway').value === 'timer') timers.away = setTimeout(() => { offer = null; render(); }, 8000);
@@ -757,7 +770,7 @@ const SCENARIOS = [
     ['Change “the boat shed” to “a boat shed”', () => retype(0, 'the boat', 'a boat'), 'The offer counts every “the” in the run. Pressing it by mistake is one undo, but should it be offered at all?'],
     ['Press the offer, or Apply To All, anyway', pressOffer, 'The damage, and what undoing it takes.'] ] },
   { name: 'A fix that grows', about: 'The person fixes the name and adds to the sentence in the same stretch.', steps: [
-    ['Change “Jon” to “John and Mary” in the first note', () => retype(0, 'Jon', 'John and Mary'), 'Three words: offered at a limit of 3, though only the first word is the correction. Try a limit of 1 or 2.'] ] },
+    ['Change “Jon” to “John and Mary” in the first note', () => retype(0, 'Jon', 'John and Mary'), 'Three words: offered at a limit of 3, though only the first word is the correction. In D there is no limit: Apply To All would put “John and Mary” in four places.'] ] },
 ];
 let tab = 0, stepAt = 0;
 function renderScenarios() {
