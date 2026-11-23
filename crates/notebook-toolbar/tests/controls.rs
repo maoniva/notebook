@@ -1,10 +1,10 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, Haptics, HostAbilities, KeyConventions, Modifiers, PasteControl, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
+    EditMenu, Haptics, HostAbilities, HostTime, KeyConventions, Modifiers, PasteControl,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, Scrolling,
 };
 use interface_kit::Theme;
-use notebook_editor::{Action, action_named};
+use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
 use notebook_toolbar::{
     FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU, SelectionHolds, Toolbar, ToolbarResponse,
@@ -26,6 +26,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         haptics: Haptics::NotPlayed,
         edit_menu,
         paste_control: PasteControl::Drawn,
+        covered_top: host_contract::CoveredTop::Backed,
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);
@@ -54,8 +55,14 @@ fn press_control(toolbar: &mut Toolbar, kind: PointerKind, name: &str) -> Toolba
         rect.origin.x + rect.size.width / 2.0,
         rect.origin.y + rect.size.height / 2.0,
     );
-    toolbar.handle_pointer(&pressing(kind, PointerPhase::Down, middle));
-    toolbar.handle_pointer(&pressing(kind, PointerPhase::Up, middle))
+    toolbar.handle_pointer(
+        &pressing(kind, PointerPhase::Down, middle),
+        HostTime::default(),
+    );
+    toolbar.handle_pointer(
+        &pressing(kind, PointerPhase::Up, middle),
+        HostTime::default(),
+    )
 }
 
 fn described(toolbar: &Toolbar) -> Vec<String> {
@@ -105,13 +112,12 @@ fn a_mouse_has_the_list_control_indents_formats_and_headings_and_no_more_control
             "italic",
             "underline",
             "strikethrough",
-            "highlight",
             "large heading",
             "small heading",
             "body on",
         ]
     );
-    assert_eq!(toolbar.size(), Size::new(354.0, 36.0));
+    assert_eq!(toolbar.size(), Size::new(326.0, 36.0));
 }
 
 #[test]
@@ -142,7 +148,6 @@ fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
             "italic",
             "underline",
             "strikethrough",
-            "highlight",
             "list next bullet",
             "outdent",
             "indent",
@@ -196,23 +201,25 @@ fn the_list_control_gives_bullet_numbered_checkbox_and_none_in_turn() {
         [
             (
                 "list next bullet".to_owned(),
-                Some(Action::ToggleListKind(Kind::Bullet))
+                Some(NamedAction::ToggleListKind(Kind::Bullet))
             ),
             (
                 "list next numbered".to_owned(),
-                Some(Action::ToggleListKind(Kind::Numbered))
+                Some(NamedAction::ToggleListKind(Kind::Numbered))
             ),
             (
                 "list next checkbox".to_owned(),
-                Some(Action::ToggleListKind(Kind::Checkbox { checked: false }))
+                Some(NamedAction::ToggleListKind(Kind::Checkbox {
+                    checked: false
+                }))
             ),
             (
                 "list next none".to_owned(),
-                Some(Action::SetKind(Kind::Body))
+                Some(NamedAction::SetKind(Kind::Body))
             ),
             (
                 "list next bullet".to_owned(),
-                Some(Action::ToggleListKind(Kind::Bullet))
+                Some(NamedAction::ToggleListKind(Kind::Bullet))
             ),
         ]
     );

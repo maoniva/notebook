@@ -1,0 +1,190 @@
+use std::time::Instant;
+
+use drawing_vello::GraphicsCardRenderer;
+use host_contract::{App, Frame, HostTime};
+use objc2::rc::Retained;
+use objc2_core_foundation::CGRect;
+use objc2_quartz_core::CATransaction;
+use objc2_ui_kit::UIView;
+
+use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
+use host_apple::{LayerDrawing, ScrollerHost};
+use host_shared::FrameLog;
+
+/// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
+/// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
+/// the view laid over the scroll view, over UIKit's selection views.
+///
+/// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
+/// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
+/// frame is presented in each commit ([`OnePresentPerCommit`]): one drawn after it in the same commit is owed too,
+/// and held for a layout pass at the next refresh.
+pub struct FrameDrawing {
+    drawing_view: Retained<UIView>,
+    over_selection_view: Retained<UIView>,
+    layer_drawing: Option<LayerDrawing>,
+    last_presented: Option<Frame>,
+    frame_owed: bool,
+    visible: bool,
+    presents: OnePresentPerCommit,
+}
+
+impl FrameDrawing {
+    /// Draws into `drawing_view`, and what goes over the selection into `over_selection_view`, neither of which has a
+    /// layer of the graphics card's until [`Self::use_renderer`].
+    pub const fn new(
+        drawing_view: Retained<UIView>,
+        over_selection_view: Retained<UIView>,
+    ) -> Self {
+        Self {
+            drawing_view,
+            over_selection_view,
+            layer_drawing: None,
+            last_presented: None,
+            frame_owed: true,
+            visible: true,
+            presents: OnePresentPerCommit::new(),
+        }
+    }
+
+    /// Draws with `renderer` from now on, onto a layer added over the drawing view, and writes why not to the frame
+    /// log, or to standard error without one, when the graphics card cannot draw onto it. The drawing view then
+    /// shows its background, the paper's colour, and nothing else.
+    pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
+        if let Some(frame_log) = frame_log {
+            let times = renderer.preparation_times();
+            frame_log.graphics_card_ready((times.device, times.shaders), "");
+        }
+        let layer_drawing = LayerDrawing::new(renderer).and_then(|mut layer_drawing| {
+            let over_selection = layer_drawing.add_layer_over_selection()?;
+            self.over_selection_view.layer().addSublayer(over_selection);
+            Ok(layer_drawing)
+        });
+        match layer_drawing {
+            Ok(layer_drawing) => {
+                self.drawing_view.layer().addSublayer(layer_drawing.layer());
+                self.layer_drawing = Some(layer_drawing);
+                self.frame_owed = true;
+            }
+            Err(unavailable) => note_unavailable(&unavailable.to_string(), frame_log),
+        }
+    }
+
+    /// Sets whether the scene can be seen. A frame is owed from the moment it can again, since what the layer
+    /// shows was drawn before it went.
+    pub fn set_visible(&mut self, visible: bool) {
+        if visible && !self.visible {
+            self.frame_owed = true;
+            self.last_presented = None;
+        }
+        self.visible = visible;
+    }
+
+    /// Whether frames are held back, because the scene cannot be seen or the graphics card is not ready: a layout
+    /// pass asked for only to draw would draw nothing.
+    pub const fn holds_frames_back(&self) -> bool {
+        !self.visible || self.layer_drawing.is_none()
+    }
+
+    /// Whether a frame drawn in this commit waits for the next refresh to be presented.
+    pub const fn holds_frame_for_next_refresh(&self) -> bool {
+        self.presents.holds_frame_for_next_refresh()
+    }
+
+    /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.
+    pub const fn frame_owed(&self) -> bool {
+        self.frame_owed
+    }
+
+    /// Notes that Core Animation committed, and says whether a frame was held for a layout pass at the next refresh.
+    pub const fn end_commit(&mut self) -> AfterCommit {
+        self.presents.end_commit()
+    }
+
+    /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
+    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. A frame equal to the last one presented
+    /// is not drawn again.
+    pub fn draw_if_wanted<A: App>(
+        &mut self,
+        host: &mut ScrollerHost<A>,
+        frame_log: Option<&mut FrameLog>,
+        now: HostTime,
+    ) {
+        let wanted = host.wants_frame() || self.frame_owed;
+        if !wanted {
+            return;
+        }
+        if self.holds_frames_back() {
+            self.frame_owed = true;
+            return;
+        }
+        self.frame_owed = !self.draw(host, frame_log, now);
+    }
+
+    fn draw<A: App>(
+        &mut self,
+        host: &mut ScrollerHost<A>,
+        frame_log: Option<&mut FrameLog>,
+        now: HostTime,
+    ) -> bool {
+        let bounds = self.drawing_view.bounds();
+        let Some(layer_drawing) = self.layer_drawing.as_mut() else {
+            return false;
+        };
+        let frame_started = Instant::now();
+        let frame = host.frame(now);
+        if self.last_presented.as_ref() == Some(&frame) {
+            if let Some(frame_log) = frame_log {
+                frame_log.happening("frame already presented", "");
+            }
+            return true;
+        }
+        if self.presents.choose() == PresentChoice::HoldForNextRefresh {
+            if let Some(frame_log) = frame_log {
+                frame_log.happening("frame held for the next refresh", "");
+            }
+            return false;
+        }
+        let frame_drawn = Instant::now();
+        fit_layer(layer_drawing, bounds);
+        let presented = layer_drawing.draw(&frame, host.frame_size());
+        if let Some(frame_log) = frame_log {
+            match &presented {
+                Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
+                Err(not_presented) => {
+                    frame_log.happening("frame not presented", &not_presented.reason());
+                }
+            }
+        }
+        let was_presented = presented.is_ok();
+        if was_presented {
+            self.presents.note_presented();
+        }
+        self.last_presented = was_presented.then_some(frame);
+        was_presented
+    }
+}
+
+fn fit_layer(layer_drawing: &LayerDrawing, bounds: CGRect) {
+    let layers = [
+        Some(layer_drawing.layer()),
+        layer_drawing.layer_over_selection(),
+    ];
+    if layers.iter().flatten().all(|layer| layer.frame() == bounds) {
+        return;
+    }
+    CATransaction::begin();
+    CATransaction::setDisableActions(true);
+    for layer in layers.into_iter().flatten() {
+        layer.setFrame(bounds);
+    }
+    CATransaction::commit();
+}
+
+/// Writes to the frame log, or to standard error without one, that the graphics card cannot draw.
+pub fn note_unavailable(reason: &str, frame_log: Option<&FrameLog>) {
+    match frame_log {
+        Some(frame_log) => frame_log.happening("graphics card unavailable", reason),
+        None => eprintln!("graphics card unavailable: {reason}"),
+    }
+}

@@ -9,7 +9,7 @@ launched at 2026-09-21 14:13:20
 
 refresh
 expect frame
-expect viewport offset 5159
-expect block tops 5259 5527 5587 5621 5681 5741 5775 5835 6063 6097 6287 6347
+expect viewport offset 5613
+expect block tops 5631 5899 5959 5993 6053 6113 6147 6207 6435 6469 6659 6719
 expect list numbers 1 2 1
 expect frame like small-library-every-kind

@@ -1,10 +1,15 @@
+use std::sync::Arc;
+
 use drawing::{DisplayList, FrameRenderer, GlyphRun};
 use geometry::Scale;
 use vello_cpu::kurbo::{self, Affine};
 use vello_cpu::peniko;
 use vello_cpu::{RenderContext, Resources};
 
-use crate::display_list_drawing::{PreparedFonts, VelloCanvas, draw_display_list, vello_glyphs};
+use crate::display_list_drawing::{
+    BlurredRoundedRect, PictureKey, PreparedFont, PreparedFonts, VelloCanvas, draw_display_list,
+    picture_paint, vello_glyphs,
+};
 use crate::{Image, ImageSize};
 
 /// Draws display lists into images on the processor, on the calling thread, keeping what it prepared for each font
@@ -83,12 +88,32 @@ impl VelloCanvas for ProcessorCanvas<'_> {
         self.context.set_paint(colour);
     }
 
+    fn set_gradient(&mut self, gradient: peniko::Gradient) {
+        self.context.set_paint(gradient);
+    }
+
     fn fill_rect(&mut self, rect: &kurbo::Rect) {
         self.context.fill_rect(rect);
     }
 
     fn fill_path(&mut self, path: &kurbo::BezPath) {
         self.context.fill_path(path);
+    }
+
+    fn fill_path_with_blurred_rounded_rect(
+        &mut self,
+        path: &kurbo::BezPath,
+        blurred: &BlurredRoundedRect,
+    ) {
+        self.context.set_fill_rule(peniko::Fill::EvenOdd);
+        self.context.fill_blurred_rounded_rect_in(
+            path,
+            &blurred.rect,
+            blurred.corner_radius,
+            blurred.vello_blur_deviation,
+            false,
+        );
+        self.context.set_fill_rule(peniko::Fill::NonZero);
     }
 
     fn stroke_path(&mut self, path: &kurbo::BezPath, width: f64) {
@@ -116,9 +141,29 @@ impl VelloCanvas for ProcessorCanvas<'_> {
         self.context.pop_layer();
     }
 
-    fn fill_glyphs(&mut self, font: &peniko::FontData, glyph_run: &GlyphRun) -> usize {
+    fn fill_picture(
+        &mut self,
+        _key: PictureKey,
+        picture: &Arc<vello_cpu::Pixmap>,
+        transform: Affine,
+    ) {
+        self.context.set_transform(transform);
         self.context
-            .glyph_run(self.resources, font)
+            .set_paint(picture_paint(vello_cpu::ImageSource::Pixmap(Arc::clone(
+                picture,
+            ))));
+        self.context.fill_rect(&kurbo::Rect::new(
+            0.0,
+            0.0,
+            f64::from(picture.width()),
+            f64::from(picture.height()),
+        ));
+    }
+
+    fn fill_glyphs(&mut self, font: &PreparedFont, glyph_run: &GlyphRun) -> usize {
+        self.context
+            .glyph_run(self.resources, &font.vello_font)
+            .atlas_cache(true)
             .font_size(glyph_run.font_size)
             .normalized_coords(&glyph_run.normalized_coords)
             .hint(true)

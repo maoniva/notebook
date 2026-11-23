@@ -27,4 +27,20 @@ impl Colour {
             alpha: 255,
         }
     }
+
+    /// This colour laid over the opaque colour `under`, as one opaque colour: each channel mixed by this colour's
+    /// alpha, in sRGB, as the renderer blends a fill over what is drawn before it.
+    #[must_use]
+    pub fn over(self, under: Self) -> Self {
+        let alpha = u16::from(self.alpha);
+        let mix = |top: u8, bottom: u8| {
+            let mixed = (u16::from(top) * alpha + u16::from(bottom) * (255 - alpha) + 127) / 255;
+            u8::try_from(mixed).unwrap_or(u8::MAX)
+        };
+        Self::opaque(
+            mix(self.red, under.red),
+            mix(self.green, under.green),
+            mix(self.blue, under.blue),
+        )
+    }
 }

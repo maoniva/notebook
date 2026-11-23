@@ -1,0 +1,16 @@
+# On the iPhone the first note an empty library gets at its first launch is ready to type in as a new note is: text
+# input starts with the caret in its empty block and the app asks the host to raise the keyboard, so typing goes
+# into it at once, without a tap on the text first.
+
+library empty
+host ios
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+expect note count 1
+expect caret at note 1 block 1 offset 0
+expect text input requests start, raise keyboard, changed geometry
+input method commits "First words"
+expect note 1 blocks body "First words"
+refresh

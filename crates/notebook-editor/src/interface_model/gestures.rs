@@ -1,0 +1,100 @@
+use host_contract::PointerButton;
+use notebook_editing::{Edit, StepJoining, lift_list_item};
+use notebook_model::{BlockId, Indent, Kind, Selection};
+
+use super::TextInputChange;
+use super::applying::Applying;
+use super::{Ask, ContentChange, InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
+use crate::actions::NamedAction;
+use crate::kinds::kind_edit;
+
+impl InterfaceModel {
+    pub(super) const fn drag_selection(&mut self, selection: Selection) -> bool {
+        self.set_selection(selection);
+        true
+    }
+
+    pub(super) const fn lift_list_item(&mut self, item: BlockId) -> bool {
+        self.dragged_list_item = Some(item);
+        true
+    }
+
+    pub(super) fn press(
+        &mut self,
+        selection: Selection,
+        button: PointerButton,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        self.set_selection(selection);
+        self.typing_format = None;
+        if button == PointerButton::Secondary {
+            self.toolbar = ToolbarShowing::Shown;
+        } else if selection.is_caret() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        applying.change(ContentChange::EndUndoStep);
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        true
+    }
+
+    pub(super) fn release_press(&mut self) -> bool {
+        let holds_characters = self
+            .selection()
+            .is_some_and(|selection| !selection.is_caret());
+        if holds_characters {
+            self.toolbar = ToolbarShowing::Shown;
+        }
+        holds_characters
+    }
+
+    pub(super) fn toggle_checked_at(
+        &mut self,
+        item: BlockId,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(note_block) = applying
+            .run()
+            .block(item)
+            .filter(|note_block| matches!(note_block.block.kind(), Kind::Checkbox { .. }))
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        let edit = kind_edit(NamedAction::ToggleChecked, &[note_block]);
+        self.make_alone_edit(edit, applying)?;
+        Ok(true)
+    }
+
+    pub(super) fn drop_list_item(
+        &mut self,
+        gap: usize,
+        indent: Indent,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(item) = self.dragged_list_item else {
+            return Ok(false);
+        };
+        let edit = lift_list_item(applying.run(), item)
+            .and_then(|lifted| lifted.landing_edit(gap, indent));
+        let moved = self.make_alone_edit(edit, applying)?;
+        self.dragged_list_item = None;
+        Ok(moved)
+    }
+
+    fn make_alone_edit(
+        &mut self,
+        edit: Option<Edit>,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        applying.change(ContentChange::EndUndoStep);
+        let (Some(edit), Some(selection)) = (edit, self.selection()) else {
+            return Ok(false);
+        };
+        let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? else {
+            return Ok(false);
+        };
+        self.set_selection(after);
+        applying.ask(Ask::TellTextInput(TextInputChange::TextAndSelection));
+        Ok(true)
+    }
+}

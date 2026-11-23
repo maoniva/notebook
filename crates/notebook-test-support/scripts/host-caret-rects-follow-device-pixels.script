@@ -1,0 +1,34 @@
+# The iOS host draws the caret and the selection itself, from the rectangles the text input document answers, so
+# those rectangles move with the drawn blocks by each device pixel the scroller moves, past a whole pixel and in a
+# bounce alike. A short notebook is padded to the viewport's height, so every drag of it is a bounce.
+
+note
+  body "First line"
+  body "Second line"
+host ios
+app area 390 by 844 at scale 3
+launched at 2026-11-20 09:00:00
+
+refresh
+expect frame
+expect blocks drawn at 350 384
+expect caret rect at 22 answered at 117 384 2 by 26
+
+move scroller notebook to -40.3333333333 dragging
+refresh
+expect frame
+expect viewport offset 0
+expect bounce -41
+expect blocks drawn at 390.33 424.33
+expect caret rect at 22 answered at 117 424.33334 2 by 26
+
+move scroller notebook to 30.6666666667 dragging
+refresh
+expect frame
+expect bounce 30
+expect blocks drawn at 319.33 353.33
+expect caret rect at 22 answered at 117 353.33334 2 by 26
+
+move scroller notebook to 30.8 dragging
+refresh
+expect no frame

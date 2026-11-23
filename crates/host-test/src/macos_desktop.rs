@@ -6,8 +6,12 @@ use host_contract::{
     Preferences, Scrolling,
 };
 
-/// What the macOS host reports for a window whose inside is `size`, at a scale of 1, with nothing covered, in its
-/// light appearance and with the fallback preferences it reports.
+const MACOS_TITLE_BAR_HEIGHT: f32 = 32.0;
+
+/// What the macOS host reports for a window whose inside is `size`.
+///
+/// It is at a scale of 1, with its title bar covering a band 32 pixels tall at the top, in its light appearance and
+/// with the fallback preferences it reports.
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input.
 #[must_use]
@@ -16,7 +20,10 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
         area: AppArea {
             size,
             scale: Scale(1.0),
-            covered: Insets::ZERO,
+            covered: Insets {
+                top: MACOS_TITLE_BAR_HEIGHT,
+                ..Insets::ZERO
+            },
             keyboard: None,
         },
         abilities: HostAbilities {
@@ -26,9 +33,10 @@ pub const fn macos_desktop_state(size: Size) -> HostState {
             handles_selection_gestures: false,
             scrolling: Scrolling::HostScroller,
             key_conventions: KeyConventions::CommandKey,
-            haptics: Haptics::NotPlayed,
+            haptics: Haptics::Played,
             edit_menu: EditMenu::None,
             paste_control: host_contract::PasteControl::Drawn,
+            covered_top: host_contract::CoveredTop::Backed,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

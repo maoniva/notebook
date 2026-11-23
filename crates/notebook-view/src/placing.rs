@@ -5,6 +5,7 @@ use crate::notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins,
 #[derive(Clone, Debug, Default)]
 pub struct Placed {
     pub notebook_height: u64,
+    pub last_note_view_bottom: u64,
     pub separator_tops: Vec<u64>,
     pub blocks: Vec<PlacedBlock>,
     pub tops_in_note: Vec<(NoteId, u64)>,
@@ -12,16 +13,42 @@ pub struct Placed {
     pub exact_heights: Vec<(usize, u32)>,
 }
 
-/// Where a note view's blocks start in the notebook view, and how tall they are together: its note height.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Where a note view's blocks start in the notebook view, how tall they are together, its note height, and how
+/// tall its top margin is above them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoteContent {
+    pub note: NoteId,
     pub top: u64,
     pub note_height: u64,
+    pub top_margin: u64,
+}
+
+impl NoteContent {
+    pub const fn note_view_top(&self) -> u64 {
+        self.top - self.top_margin
+    }
 }
 
 impl Placed {
     pub fn block(&self, block: BlockId) -> Option<&PlacedBlock> {
         self.blocks.iter().find(|placed| placed.block == block)
+    }
+
+    /// The note view of the note `block` is in, when `block` is placed.
+    pub fn note_content_of(&self, block: BlockId) -> Option<NoteContent> {
+        let index = self
+            .blocks
+            .iter()
+            .position(|placed| placed.block == block)?;
+        let (note, _) = self.tops_in_note.get(index)?;
+        self.note_content(*note)
+    }
+
+    pub fn note_content(&self, note: NoteId) -> Option<NoteContent> {
+        self.note_contents
+            .iter()
+            .find(|content| content.note == note)
+            .copied()
     }
 
     pub fn top_in_note(&self, block: BlockId) -> Option<u64> {
@@ -35,6 +62,7 @@ impl Placed {
     pub fn below_paper(&self, paper: u64) -> Self {
         Self {
             notebook_height: self.notebook_height + paper,
+            last_note_view_bottom: self.last_note_view_bottom + paper,
             separator_tops: self.separator_tops.iter().map(|top| top + paper).collect(),
             blocks: self
                 .blocks
@@ -116,8 +144,10 @@ impl Placing<'_> {
             }
             let content_top = note_view_top + heights.top_margin;
             placed.note_contents.push(NoteContent {
+                note: note.id,
                 top: content_top,
                 note_height: heights.note_height,
+                top_margin: heights.top_margin,
             });
             let mut top_in_note = heights.above_laid_out_blocks;
             for laid_out in group.iter().flat_map(|group| group.blocks) {
@@ -133,6 +163,7 @@ impl Placing<'_> {
             last_bottom_margin = heights.bottom_margin;
         }
         let room_added = u64::from(self.room_below_last_note).saturating_sub(last_bottom_margin);
+        placed.last_note_view_bottom = note_view_top;
         placed.notebook_height = note_view_top + room_added;
         placed
     }

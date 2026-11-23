@@ -46,7 +46,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 3445
+expect viewport offset 3791
 
 # Scrolling up reads the tall block of wide letters, which already sits below the note's top margin, though the
 # first block of the note is not read yet.
@@ -59,19 +59,19 @@ expect no drift
 scroll 400 pixels up
 refresh
 expect no drift
-expect viewport offset 2877
-expect block tops 64
+expect viewport offset 3223
+expect block tops 200 3562
 
-# One scroll of 2,900 pixels would take the viewport above the notebook view, so it stops at its top, with the tall
-# block's top 64 pixels below the top of the viewport. The first block is read, and keeping the tall block where it
+# One scroll of 3,246 pixels would take the viewport above the notebook view, so it stops at its top, with the tall
+# block's top 200 pixels below the top of the viewport. The first block is read, and keeping the tall block where it
 # is on screen moves the viewport offset down by the first block's height.
-scroll 2900 pixels up
+scroll 3246 pixels up
 refresh
 expect no drift
 expect viewport offset 580
-expect block tops 64 644
+expect block tops 200 780
 
 # The start is above, where scrolling up reaches it.
 repeat until no frame, scroll 100 pixels up, refresh, expect no drift
 expect viewport offset 0
-expect block tops 64
+expect block tops 200

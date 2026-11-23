@@ -1,37 +1,38 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use geometry::{Point, Rect, whole_pixels_covering};
+use geometry::{Point, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerShape, ScrollReason, TextInputDocument, ThreadWaker,
+    HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
     WindowPlace,
 };
-use notebook_drawing::{
-    BlockLayout, DEFAULT_TEXT_SIZE, ViewportContents, draw_caret, draw_composing_underlines,
-    draw_paper, draw_viewport_with_moved_blocks,
-};
-use notebook_editor::{CaretBlink, ClickCounting, PointerSelecting, ViewportScrolling};
+use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE, TEXT_SIZES};
+use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting, TextSizeSteps};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Selection, Time};
+use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, ReplyWake, Storage};
-use notebook_view::{NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
-use crate::environment::{body_line_height, text_layout_environment};
+use crate::environment::text_layout_environment;
 use crate::new_ids::NewIds;
 use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
+use pointer::FingerInMargin;
 
+mod advancing;
+mod applying;
 mod around_viewport;
 mod caret;
 mod clipboard;
+mod drawing;
+mod drawn_toolbar;
 mod editing;
 mod far_places;
 mod far_viewport;
-mod formatting;
 mod kept_frame;
 mod keys;
 mod kinds;
@@ -39,29 +40,28 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
+mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
 mod saving;
-mod scroller;
 mod selecting;
 mod selection_reading;
 mod text_input;
 mod text_size;
 mod toolbar;
-mod undoing;
 mod view;
 mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
-use formatting::HeldTypingFormat;
+use drawing::LastFrame;
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
-use scroller::KnownScroller;
+use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
-use text_input::{InputStretch, OpenComposition};
+use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -75,6 +75,11 @@ use toolbar::ShownToolbar;
 /// lays out at most a frame's amount of the blocks that came in each frame, nearest the viewport first, and where
 /// blocks are not in yet a frame draws the paper of their notes. It waits for storage only at launch, for a save, at
 /// close, and when a key needs blocks that are not loaded.
+///
+/// The selection, the typing format, whether the toolbar shows, the text size and window focus are its interface
+/// model, which changes only by applying an action: keys, text commands, the toolbar's controls, the new note control,
+/// the pull and focus send actions, and the app reads what applying one asks it to read, makes the edits it planned and
+/// carries out what it asks of the host.
 ///
 /// Once the notebook view opens it puts the caret at launch: at the end of the viewport anchor's block when no
 /// anchor was saved, and otherwise at the start of the first block whose top is in the viewport. A primary press of
@@ -122,7 +127,8 @@ use toolbar::ShownToolbar;
 /// The open library saves the unsaved blocks 800 ms after the last edit, through a wake it asks the host for, and
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
-/// waits for its answer; one storage refuses is tried again 5 s later. An input method's composing text is drawn in
+/// waits for its answer; one storage refuses is tried again 5 s later. A close request whose save storage refuses
+/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input method's composing text is drawn in
 /// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
 /// key the app acts on, leaving the screen or closing makes happen first.
 ///
@@ -142,32 +148,23 @@ pub struct NotebookApp {
     new_ids: NewIds,
     last_event_time: HostTime,
     host_state: Option<HostState>,
-    text_size: u16,
-    default_text_size: u16,
+    model: InterfaceModel,
     chosen_default_text_size: Option<u16>,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
     layouts: HashMap<BlockId, BlockLayout>,
-    scrolling: ViewportScrolling,
+    notebook_view_scrolling: NotebookViewScrolling,
     scroll_speed: ScrollSpeed,
-    far_read_top_in_note: Option<u64>,
+    far_read_place: Option<EstimatedPlace>,
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
-    drawn_blocks: Vec<PlacedBlock>,
-    drawn_paper_in_place_of_blocks: u32,
-    drawn_scrolled_distance: i64,
-    scroller: Option<KnownScroller>,
-    selection: Option<Selection>,
+    last_frame: LastFrame,
     selection_head_note: Option<SelectionHeadNote>,
-    pointer_selecting: Option<PointerSelecting>,
-    click_counting: ClickCounting,
-    caret_goal: Option<f32>,
-    held_typing_format: Option<HeldTypingFormat>,
-    scroller_move_reason: Option<ScrollReason>,
-    drawn_bounce: i32,
+    pointer_selecting: PointerSelecting,
+    finger_in_margin: Option<FingerInMargin>,
+    scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
-    drawn_caret: Option<Rect>,
     pointer_shape: Option<PointerShape>,
     text_input_started: bool,
     input_stretch: Option<InputStretch>,
@@ -176,9 +173,9 @@ pub struct NotebookApp {
     new_note_control: NewNoteControl,
     new_note_pull: PulledNewNoteControl,
     keyboard_room: u32,
-    composition: Option<OpenComposition>,
-    input_viewport_place: Option<(u64, i32)>,
+    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
     wakes: Wakes,
+    close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
@@ -206,32 +203,23 @@ impl NotebookApp {
             new_ids: NewIds::new(random_seed),
             last_event_time: HostTime::default(),
             host_state: None,
-            text_size: DEFAULT_TEXT_SIZE,
-            default_text_size: DEFAULT_TEXT_SIZE,
+            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
             chosen_default_text_size: None,
             launch_environment: None,
             view: None,
             layouts: HashMap::new(),
-            scrolling: ViewportScrolling::default(),
+            notebook_view_scrolling: NotebookViewScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
-            far_read_top_in_note: None,
+            far_read_place: None,
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
-            drawn_blocks: Vec::new(),
-            drawn_paper_in_place_of_blocks: 0,
-            drawn_scrolled_distance: 0,
-            scroller: None,
-            selection: None,
+            last_frame: LastFrame::default(),
             selection_head_note: None,
-            pointer_selecting: None,
-            click_counting: ClickCounting::default(),
-            caret_goal: None,
-            held_typing_format: None,
-            scroller_move_reason: None,
-            drawn_bounce: 0,
+            pointer_selecting: PointerSelecting::default(),
+            finger_in_margin: None,
+            scroller_move: None,
             caret_blink: CaretBlink::new(None),
-            drawn_caret: None,
             pointer_shape: None,
             text_input_started: false,
             input_stretch: None,
@@ -240,9 +228,9 @@ impl NotebookApp {
             new_note_control: NewNoteControl::default(),
             new_note_pull: PulledNewNoteControl::default(),
             keyboard_room: 0,
-            composition: None,
             input_viewport_place: None,
             wakes: Wakes::default(),
+            close_deadline: None,
             clipboard: ClipboardRequests::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),
@@ -286,11 +274,11 @@ impl NotebookApp {
     /// tops.
     #[must_use]
     pub fn drawn_blocks(&self) -> &[PlacedBlock] {
-        &self.drawn_blocks
+        &self.last_frame.blocks
     }
 
     pub(crate) const fn drawn_scrolled_distance(&self) -> i64 {
-        self.drawn_scrolled_distance
+        self.last_frame.scrolled_distance
     }
 
     /// The numbers the last frame drew before its numbered items, top to bottom.
@@ -298,7 +286,8 @@ impl NotebookApp {
     /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
     #[must_use]
     pub fn drawn_list_numbers(&self) -> Vec<u32> {
-        self.drawn_blocks
+        self.last_frame
+            .blocks
             .iter()
             .filter_map(|placed| self.layouts.get(&placed.block)?.list_number())
             .collect()
@@ -307,10 +296,10 @@ impl NotebookApp {
     fn start(&mut self, state: HostState) {
         self.host_state = Some(state);
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        self.default_text_size = self.default_text_size_on(state);
-        self.text_size = self.text_size_at_start();
-        let environment = text_layout_environment(state, self.text_size);
-        self.scrolling = scrolling_for(state, self.text_size);
+        let default_text_size = self.default_text_size_on(state);
+        let text_size = self.text_size_at_start(default_text_size);
+        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
+        let environment = text_layout_environment(state, text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
         self.open_new_note_control(state);
@@ -329,10 +318,6 @@ impl NotebookApp {
         let before = self.host_state.replace(state);
         self.caret_blink
             .set_interval(state.preferences.caret_blink_interval);
-        let scrolling = |state| scrolling_for(state, self.text_size);
-        if before.map(scrolling) != Some(scrolling(state)) {
-            self.scrolling = scrolling(state);
-        }
         if before.map(|before| before.area.size) != Some(state.area.size) {
             let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
             self.lay_out_anew(viewport_anchor);
@@ -345,17 +330,18 @@ impl NotebookApp {
         self.host_state
             .map_or(0, |state| whole_pixels_covering(state.area.size.height))
     }
-
-    fn blocks_per_screen(&self) -> u32 {
-        self.viewport_height()
-            .div_ceil(u32::from(body_line_height(self.text_size).max(1)))
-            + 1
-    }
 }
 
 impl NotebookApp {
     fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
+        if !matches!(
+            event.kind,
+            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
+        ) && let Some(outcome) = self.take_scroller_move(&event)
+        {
+            return outcome;
+        }
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
             HostEventKind::StateChanged(state) => self.change_state(state),
@@ -368,79 +354,36 @@ impl NotebookApp {
             HostEventKind::TextCommand(command) => {
                 return self.handle_text_command(command, event.time);
             }
+            HostEventKind::EditMenuWanted { after_tap_in_place } => {
+                return self.take_edit_menu_wanted(after_tap_in_place, event.time);
+            }
+            HostEventKind::PlatformSelectionDragStarted => {
+                return self.take_platform_selection_drag(true, event.time);
+            }
+            HostEventKind::PlatformSelectionDragEnded => {
+                return self.take_platform_selection_drag(false, event.time);
+            }
+            HostEventKind::KeyboardCaretFloatStarted => {
+                return self.take_keyboard_caret_float(true, event.time);
+            }
+            HostEventKind::KeyboardCaretFloatEnded => {
+                return self.take_keyboard_caret_float(false, event.time);
+            }
+            HostEventKind::PlatformPasteControlPressed => {
+                return self.run_action(NamedAction::Paste, event.time);
+            }
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
-            HostEventKind::ScrollerMoved {
-                scroller_offset,
-                motion,
-            } => return self.take_scroller_move(scroller_offset, motion, event.time),
             HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
             HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
             HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
                 self.save_and_close(event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
+            _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
-    }
-
-    fn draw_frame_for(&mut self, request: FrameRequest) -> Frame {
-        self.follow_momentum(request.time);
-        self.scroll_while_selecting(request.time);
-        self.load_around_viewport(request.time);
-        let _ = self.follow_pointer_with_selection_head();
-        self.keep_scrolling_while_selecting();
-        self.tell_scroller();
-        let state = self
-            .host_state
-            .expect("a host draws a frame only after it has started the app");
-        if let Some(kept) = self.keep_frame_while_far_place_is_brought_in(state) {
-            return kept;
-        }
-        let picture = self.bounced_picture(state);
-        self.drawn_bounce = picture.bounce;
-        let list_drag = self.list_drag_frame(request.time);
-        let moved = list_dragging::block_moves(&list_drag);
-        let contents = ViewportContents {
-            selection: self.drawn_selection(),
-            moved: &moved,
-        };
-        let (mut display_list, places, drawn_blocks) = self.view.as_ref().map_or_else(
-            || (draw_paper(picture), Vec::new(), Vec::new()),
-            |view| {
-                let (display_list, places) =
-                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
-                (display_list, places, view.blocks_in_viewport())
-            },
-        );
-        self.drawn_blocks = drawn_blocks;
-        self.drawn_paper_in_place_of_blocks = self.paper_in_place_of_blocks();
-        self.note_list_drag_drawn(&list_drag, places);
-        let underlines = self.composing_underlines(picture);
-        draw_composing_underlines(&underlines, picture, &mut display_list);
-        self.follow_drawn_blocks_with_input_text();
-        self.drawn_scrolled_distance = self
-            .view
-            .as_ref()
-            .map_or(0, NotebookView::scrolled_distance);
-        let caret = self
-            .caret_in_viewport()
-            .filter(|_| !self.list_drag.dragging.moves_blocks());
-        self.drawn_caret = caret.filter(|_| self.caret_blink.is_shown(request.time));
-        if let Some(rect) = self.drawn_caret {
-            draw_caret(rect, picture, &mut display_list);
-        }
-        self.draw_new_note_control(state, request.time, &mut display_list);
-        self.draw_new_note_pull(state, &mut display_list);
-        self.draw_toolbar(state, &mut display_list);
-        self.wakes.caret_blink = caret.and_then(|_| self.caret_blink.next_change(request.time));
-        self.kept_frame.drawn(Frame {
-            size: state.area.size,
-            scale: state.area.scale,
-            display_list,
-            paste_control: self.drawn_paste_control(),
-        })
     }
 }
 
@@ -471,6 +414,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.drain_scroll_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }
@@ -485,6 +429,9 @@ impl App for NotebookApp {
     }
 }
 
-fn scrolling_for(state: HostState, text_size: u16) -> ViewportScrolling {
-    ViewportScrolling::new(state.abilities.scrolling, body_line_height(text_size))
+const fn text_size_steps(default: u16) -> TextSizeSteps {
+    TextSizeSteps {
+        sizes: &TEXT_SIZES,
+        default,
+    }
 }

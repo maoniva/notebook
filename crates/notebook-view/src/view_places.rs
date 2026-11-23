@@ -37,6 +37,7 @@ pub struct ViewportAnchor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Anchoring {
     KeepWhatIsOnScreen,
+    KeepEditedNoteView,
     KeepViewportOffset,
     MoveToAnchor,
 }

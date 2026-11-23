@@ -1,0 +1,387 @@
+use host_contract::{ClipboardContent, ClipboardRepresentation};
+use notebook_editing::{
+    FRAGMENT_FORMAT, LoadedRun, StepJoining, fragment_bytes, fragment_plain_text, lift_fragment,
+};
+use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
+
+use super::applying::{Applying, UndoOrRedo};
+use super::{
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
+    TextInputChange, ToolbarShowing, TypingFormat,
+};
+use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
+use crate::caret_movement::SelectionWithCaretGoal;
+use crate::formatting::format_toggled;
+use crate::kinds::{indent_edit, kind_edit, move_edit};
+use crate::typing::deletion;
+
+impl InterfaceModel {
+    pub(super) fn apply_named(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let reads = self.reads_before_named(action, applying.run());
+        if reads.selection_back {
+            applying.read(ReadFirst::Selection)?;
+        }
+        if let Some(selection) = reads.beside_selection {
+            applying.read_beside(selection)?;
+        }
+        if !matches!(
+            action,
+            NamedAction::ToggleFormat(_) | NamedAction::ShowEditMenu
+        ) {
+            self.typing_format = None;
+        }
+        match action {
+            NamedAction::Move(movement) => {
+                Ok(self.move_selection(movement, HeadMove::MakesCaret, applying))
+            }
+            NamedAction::Extend(movement) => {
+                Ok(self.move_selection(movement, HeadMove::KeepsAnchor, applying))
+            }
+            NamedAction::MoveToNotebookEnd(end) => self.move_to_notebook_end(end, applying),
+            NamedAction::MoveToNoteEnd(end) => {
+                self.move_to_note_end(end, HeadMove::MakesCaret, applying)
+            }
+            NamedAction::ExtendToNoteEnd(end) => {
+                self.move_to_note_end(end, HeadMove::KeepsAnchor, applying)
+            }
+            NamedAction::SelectAll => self.select_note(applying),
+            NamedAction::SplitBlock => self.split_block(applying),
+            NamedAction::Delete(movement) => self.delete(movement, applying),
+            NamedAction::Cut | NamedAction::Copy => Ok(self.copy(action, applying)),
+            NamedAction::Paste => Ok(self.ask_to_paste(applying)),
+            NamedAction::Undo => self.step_through_undo(UndoOrRedo::Undo, applying),
+            NamedAction::Redo => self.step_through_undo(UndoOrRedo::Redo, applying),
+            NamedAction::ToggleFormat(format) => Ok(self.toggle_format(format, applying)),
+            NamedAction::SetKind(_)
+            | NamedAction::ToggleListKind(_)
+            | NamedAction::ToggleChecked
+            | NamedAction::Indent
+            | NamedAction::Outdent
+            | NamedAction::MoveBlocks(_) => self.change_blocks(action, applying),
+            NamedAction::NewNote => self.new_note(applying),
+            NamedAction::Cancel => Ok(self.hide_toolbar_on_cancel()),
+            NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change)),
+            NamedAction::ShowEditMenu => {
+                self.toolbar = ToolbarShowing::Hidden;
+                applying.ask(Ask::ShowEditMenu);
+                Ok(true)
+            }
+        }
+    }
+
+    pub(super) fn apply_named_by_control(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if matches!(
+            action,
+            NamedAction::Cut | NamedAction::Copy | NamedAction::Paste
+        ) {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.apply_named(action, applying)
+    }
+
+    pub(super) fn apply_named_by_key(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if action.moves_caret() {
+            self.toolbar = ToolbarShowing::Hidden;
+        }
+        self.apply_named(action, applying)
+    }
+
+    fn hide_toolbar_on_cancel(&mut self) -> bool {
+        let shown = self.toolbar == ToolbarShowing::Shown;
+        self.toolbar = ToolbarShowing::Hidden;
+        shown
+    }
+
+    fn move_selection(
+        &mut self,
+        movement: CaretMovement,
+        head_move: HeadMove,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        let Some(selection) = self.selection else {
+            return false;
+        };
+        let Some(moved) = selection.moved(
+            &applying.caret_blocks(),
+            movement,
+            head_move == HeadMove::KeepsAnchor,
+        ) else {
+            return false;
+        };
+        self.selection = Some(moved);
+        applying.show_selection(moved.selection(), TextInputChange::Selection);
+        true
+    }
+
+    fn move_to_notebook_end(
+        &mut self,
+        end: NotebookEnd,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if applying.notes().is_empty() {
+            return Ok(false);
+        }
+        applying.read(match end {
+            NotebookEnd::Start => ReadFirst::NotebookStart,
+            NotebookEnd::End => ReadFirst::NotebookEnd,
+        })?;
+        let blocks = applying.run().blocks;
+        let caret = match end {
+            NotebookEnd::Start => blocks
+                .first()
+                .map(|first| TextPosition::start_of(first.block.id())),
+            NotebookEnd::End => blocks.last().map(|last| TextPosition::end_of(&last.block)),
+        };
+        let Some(caret) = caret else {
+            return Ok(false);
+        };
+        self.set_selection(Selection::caret(caret));
+        applying.ask(Ask::JumpToNotebookEnd(end));
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        Ok(true)
+    }
+
+    fn select_note(
+        &mut self,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(head) = self.selection().map(|selection| selection.head) else {
+            return Ok(false);
+        };
+        let Some(note) = applying.run().note_of(head.block) else {
+            return Ok(false);
+        };
+        applying.read(ReadFirst::WholeNote(note))?;
+        let run = applying.run();
+        let (Some(first), Some(last)) =
+            (run.blocks_of(note).next(), run.blocks_of(note).next_back())
+        else {
+            return Ok(false);
+        };
+        self.set_selection(Selection {
+            anchor: TextPosition::start_of(first.block.id()),
+            head: TextPosition::end_of(&last.block),
+        });
+        applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        Ok(true)
+    }
+
+    fn split_block(
+        &mut self,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(selection) = self.selection() else {
+            return Ok(false);
+        };
+        if !selection.is_caret() {
+            self.type_over_selection(selection, "", applying)?;
+        }
+        if !self.split_at_caret(applying)? {
+            return Ok(false);
+        }
+        if let Some(after) = self.selection() {
+            applying.show_selection(after, TextInputChange::TextAndSelection);
+        }
+        Ok(true)
+    }
+
+    fn delete(
+        &mut self,
+        movement: CaretMovement,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(selection) = self.selection() else {
+            return Ok(false);
+        };
+        if selection.anchor.block == selection.head.block {
+            let edit = applying
+                .run()
+                .block(selection.head.block)
+                .and_then(|note_block| {
+                    deletion(
+                        &applying.caret_blocks(),
+                        selection,
+                        movement,
+                        note_block.block.kind(),
+                    )
+                });
+            let Some(edit) = edit else {
+                return Ok(movement == CaretMovement::LineStart);
+            };
+            let joining = if movement == CaretMovement::LineStart {
+                StepJoining::Alone
+            } else {
+                StepJoining::Typing
+            };
+            let Some(after) = applying.edit_reading_notes(&edit, selection, joining)? else {
+                return Ok(false);
+            };
+            self.set_selection(after);
+        } else if !self.type_over_selection(selection, "", applying)? {
+            return Ok(false);
+        }
+        if let Some(after) = self.selection() {
+            applying.show_selection(after, TextInputChange::TextAndSelection);
+        }
+        Ok(true)
+    }
+
+    fn copy(&self, action: NamedAction, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+        let Some(selection) = self.selection() else {
+            return false;
+        };
+        let Ok(fragment) = lift_fragment(applying.run(), selection) else {
+            return false;
+        };
+        let content = ClipboardContent {
+            representations: vec![
+                ClipboardRepresentation {
+                    format: FRAGMENT_FORMAT.to_owned(),
+                    bytes: fragment_bytes(&fragment),
+                },
+                ClipboardRepresentation::plain_text(&fragment_plain_text(&fragment)),
+            ],
+        };
+        applying.ask(Ask::WriteClipboard {
+            content,
+            cut: (action == NamedAction::Cut).then_some(selection),
+        });
+        true
+    }
+
+    fn ask_to_paste(&self, applying: &mut Applying<'_, impl LoadedNotebook>) -> bool {
+        if self.selection.is_none() {
+            return false;
+        }
+        applying.ask(Ask::ReadClipboard);
+        true
+    }
+
+    fn step_through_undo(
+        &mut self,
+        undo_or_redo: UndoOrRedo,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let selection = match applying.step(undo_or_redo) {
+            StepPatch::NoStep => return Ok(false),
+            StepPatch::NotLoaded => {
+                applying.read(match undo_or_redo {
+                    UndoOrRedo::Undo => ReadFirst::UndoStep,
+                    UndoOrRedo::Redo => ReadFirst::RedoStep,
+                })?;
+                return Ok(false);
+            }
+            StepPatch::Ready(patch) => patch.selection,
+        };
+        applying.change(match undo_or_redo {
+            UndoOrRedo::Undo => ContentChange::Undo,
+            UndoOrRedo::Redo => ContentChange::Redo,
+        });
+        self.set_selection(selection);
+        applying.show_selection(selection, TextInputChange::TextAndSelection);
+        Ok(true)
+    }
+
+    fn toggle_format(
+        &mut self,
+        format: Formats,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        let Some(selection) = self.selection() else {
+            return false;
+        };
+        if let Some(caret) = selection.caret_position() {
+            let Some(block) = applying.run().block(caret.block) else {
+                return false;
+            };
+            let formats = self.typing_formats_at(selection, &block.block, caret.text_offset);
+            let toggled = if formats.contains(format) {
+                formats.without(format)
+            } else {
+                formats.with(format)
+            };
+            self.typing_format = Some(TypingFormat {
+                caret: selection,
+                formats: toggled,
+            });
+            return true;
+        }
+        let Some(after) = format_toggled(applying.run().blocks, selection, format)
+            .and_then(|edit| applying.edit(&edit, selection, StepJoining::Alone))
+        else {
+            return false;
+        };
+        self.set_selection(after);
+        applying.show_selection(after, TextInputChange::TextAndSelection);
+        true
+    }
+
+    fn change_blocks(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        let Some(selection) = self.selection() else {
+            return Ok(false);
+        };
+        let touched = blocks_touched_by(applying.run(), selection);
+        let edit = kind_edit(action, &touched)
+            .or_else(|| indent_edit(action, &touched))
+            .or_else(|| move_edit(action, &touched));
+        let Some(edit) = edit else {
+            return Ok(true);
+        };
+        if let Some(after) = applying.edit_reading_notes(&edit, selection, StepJoining::Alone)? {
+            self.set_selection(after);
+            applying.show_selection(after, TextInputChange::TextAndSelection);
+        }
+        Ok(true)
+    }
+
+    fn change_text_size(&mut self, change: TextSizeChange) -> bool {
+        let text_size = self.text_size_steps.stepped(self.text_size, change);
+        if text_size != self.text_size {
+            self.text_size = text_size;
+            self.selection = self
+                .selection
+                .map(|selection| SelectionWithCaretGoal::new(selection.selection()));
+        }
+        true
+    }
+}
+
+fn blocks_touched_by(run: LoadedRun<'_>, selection: Selection) -> Vec<NoteBlock> {
+    let place = |block: BlockId| NoteBlock::place_in(run.blocks, block);
+    match (place(selection.anchor.block), place(selection.head.block)) {
+        (Some(anchor), Some(head)) => run.blocks[anchor.min(head)..=anchor.max(head)].to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+pub(super) const fn reads_beside_selection(action: NamedAction) -> bool {
+    matches!(
+        action,
+        NamedAction::Move(_)
+            | NamedAction::Extend(_)
+            | NamedAction::SplitBlock
+            | NamedAction::Delete(_)
+            | NamedAction::SetKind(_)
+            | NamedAction::ToggleListKind(_)
+            | NamedAction::ToggleChecked
+            | NamedAction::Indent
+            | NamedAction::Outdent
+            | NamedAction::MoveBlocks(_)
+    )
+}

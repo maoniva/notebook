@@ -42,8 +42,6 @@ pub struct SelectionOnScreen<'a> {
     pub selection: Selection,
     /// The rectangle around the selection's text, in the app area.
     pub rect: Rect,
-    /// The top of the line over the selection's first line, in the app area, when that line is laid out.
-    pub line_above_top: Option<f32>,
     /// Where a laid out block's top is, in the app area, or `None` for a block that is not laid out.
     pub block_top: &'a dyn Fn(BlockId) -> Option<f32>,
     /// Whether the first text position comes before the second in notebook order.
@@ -125,9 +123,9 @@ impl ToolbarPlacement {
     /// room, outside the covered parts and off the keyboard.
     ///
     /// With a mouse it floats 8 pixels above the selection when that fits, and below it otherwise, centred on it and
-    /// kept 12 from the room's sides. With a finger it spans the room 16 in from its sides, and floats 8 above the
-    /// line over the selection, or above the selection, when that fits below the covered top; otherwise 8 below the
-    /// selection when the room below holds it or the room above is too short; otherwise 8 above the selection.
+    /// kept 12 from the room's sides. With a finger it spans the room 16 in from its sides, and floats 15 above the
+    /// selection when that fits below the covered top, and 15 below it otherwise, as the edit menu of iOS keeps 15
+    /// from the selection (`docs/research/ios-edit-menu-placement.md`).
     pub fn place(&mut self, input: &PlacementInput<'_>) -> Option<Point> {
         let room = Room::of(input);
         let rect = input.selection.rect;
@@ -179,6 +177,14 @@ impl ToolbarPlacement {
         self.kept = None;
     }
 
+    /// Keeps the place the toolbar has for `selection` as well, as when the keyboard moves the caret while it floats it
+    /// and the toolbar stays where it is, as iOS's edit menu does.
+    pub const fn carry_to(&mut self, selection: Selection) {
+        if let Some(kept) = self.kept.as_mut() {
+            kept.selection = selection;
+        }
+    }
+
     fn kept_place(&self, input: &PlacementInput<'_>) -> Option<(KeptPlace, f32)> {
         let kept = self.kept?;
         let selection = input.selection;
@@ -226,7 +232,7 @@ pub fn selection_keeps_toolbar_place(
 /// the caret, in pixels: a gap and its height.
 #[must_use]
 pub fn toolbar_reach_below_caret(toolbar: Size, pointer: PointerKind) -> f32 {
-    f32::from(ControlSizes::for_pointer(pointer).bar_gap) + toolbar.height
+    f32::from(ControlSizes::for_pointer(pointer).selection_gap) + toolbar.height
 }
 
 /// How wide a toolbar pressed with `pointer` may be in `room`: the part not covered, less the room kept at each side.
@@ -239,7 +245,6 @@ pub fn width_for_toolbar(room: &ToolbarRoom, pointer: PointerKind) -> f32 {
 struct Room {
     gap: f32,
     rect: Rect,
-    line_above_top: Option<f32>,
     toolbar: Size,
     top: f32,
     floor: f32,
@@ -256,9 +261,8 @@ impl Room {
         let sizes = ControlSizes::for_pointer(input.pointer);
         let edge = f32::from(sizes.bar_edge_room);
         Self {
-            gap: f32::from(sizes.bar_gap),
+            gap: f32::from(sizes.selection_gap),
             rect: input.selection.rect,
-            line_above_top: input.selection.line_above_top,
             toolbar: input.toolbar,
             top: room.covered.top,
             floor: (room.area.height - room.covered.bottom).min(keyboard_top),
@@ -306,24 +310,15 @@ impl Room {
     fn for_finger(&self) -> Spot {
         let reach = self.toolbar.height + self.gap;
         let selection_top = self.rect.origin.y;
-        let kept_clear = self
-            .line_above_top
-            .filter(|&line_top| line_top > self.top)
-            .map_or(selection_top, |line_top| line_top.min(selection_top));
-        let spot = if kept_clear - self.top >= reach {
-            Spot {
-                top: kept_clear - reach,
-                side: Side::Above,
-            }
-        } else if self.floor - self.rect_bottom() >= reach || selection_top - self.top < reach {
-            Spot {
-                top: self.rect_bottom() + self.gap,
-                side: Side::Below,
-            }
-        } else {
+        let spot = if selection_top - self.top >= reach {
             Spot {
                 top: selection_top - reach,
                 side: Side::Above,
+            }
+        } else {
+            Spot {
+                top: self.rect_bottom() + self.gap,
+                side: Side::Below,
             }
         };
         Spot {
@@ -339,4 +334,24 @@ impl Room {
         };
         Spot { top, ..spot }
     }
+}
+
+/// The point a toolbar placed at `toolbar` beside the selection at `selection` grows in from and shrinks back into.
+///
+/// As the edit menu of iOS grows from the point of its edge nearest the selection
+/// (`docs/research/ios-edit-menu-animation.md`), it lies on the edge that faces the selection, the bottom edge of a
+/// toolbar above it and the top edge of one below it, across from the selection's middle, kept within the toolbar's
+/// ends.
+#[must_use]
+pub fn toolbar_grows_from(toolbar: Rect, selection: Rect) -> Point {
+    let toolbar_middle = toolbar.origin.y + toolbar.size.height / 2.0;
+    let selection_middle = selection.origin.y + selection.size.height / 2.0;
+    let y = if toolbar_middle < selection_middle {
+        toolbar.origin.y + toolbar.size.height
+    } else {
+        toolbar.origin.y
+    };
+    let x = (selection.origin.x + selection.size.width / 2.0)
+        .clamp(toolbar.origin.x, toolbar.origin.x + toolbar.size.width);
+    Point::new(x, y)
 }

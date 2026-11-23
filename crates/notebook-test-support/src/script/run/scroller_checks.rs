@@ -1,54 +1,79 @@
-use host_contract::{EventOutcome, HostRequest, ScrollerMotion, Scrolling};
-
-use host_test::ScrollerPlace;
+use host_contract::{EventOutcome, HostRequest, Scroller, Scrolling};
 
 use super::ScriptRun;
-use crate::script::steps::ScrollerMove;
+use crate::script::scroller_steps::{AskedMove, ScrollerStep, ScrollerTarget};
 
 impl ScriptRun {
-    pub(super) fn move_scroller(
+    pub(super) fn take_scroller_step(&mut self, step: &ScrollerStep) -> Result<(), String> {
+        match step {
+            ScrollerStep::Move { name, to, motion } => {
+                let outcome = self.move_scroller(name, *to, *motion)?;
+                self.last_outcome = Some(outcome);
+                Ok(())
+            }
+            ScrollerStep::ExpectAt {
+                name,
+                offset,
+                extent,
+            } => self.check_scroller_at(name, *offset, *extent),
+            ScrollerStep::ExpectMoves { name, moves } => self.check_scroller_moves(name, moves),
+            ScrollerStep::ExpectRegion { name, region } => {
+                let scroller = self.live_scroller(name)?;
+                if scroller.region == *region {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the scroller {name:?} over {region:?}, but it is over {:?}",
+                    scroller.region
+                ))
+            }
+            ScrollerStep::ExpectNone(name) => self.live_scroller(name).map_or(Ok(()), |scroller| {
+                Err(format!(
+                    "expected no scroller {name:?}, but one lives over {:?}",
+                    scroller.region
+                ))
+            }),
+        }
+    }
+
+    fn live_scroller(&self, name: &str) -> Result<Scroller, String> {
+        self.host
+            .scrollers()
+            .into_iter()
+            .find(|scroller| scroller.name.0 == name)
+            .ok_or_else(|| format!("no scroller named {name:?} lives on the host"))
+    }
+
+    fn move_scroller(
         &mut self,
-        scroller_offset: f64,
-        motion: ScrollerMotion,
+        name: &str,
+        to: ScrollerTarget,
+        motion: host_contract::ScrollerMotion,
     ) -> Result<EventOutcome, String> {
         if self.host.state().abilities.scrolling != Scrolling::HostScroller {
-            return Err("only a host that owns its scroller has one to move".to_owned());
+            return Err("only a host that owns its scrollers has one to move".to_owned());
         }
-        Ok(self.host.move_scroller(scroller_offset, motion))
+        let scroller = self.live_scroller(name)?;
+        let offset = match to {
+            ScrollerTarget::To(offset) => offset,
+            ScrollerTarget::By(distance) => scroller.scroller_offset + distance,
+        };
+        Ok(self.host.move_scroller(scroller.name, offset, motion))
     }
 
-    pub(super) fn move_scroller_by(
-        &mut self,
-        distance: f64,
-        motion: ScrollerMotion,
-    ) -> Result<EventOutcome, String> {
-        let place = self
-            .host
-            .scroller()
-            .ok_or("only a host that owns its scroller and tells where it is has one to move by a distance")?;
-        self.move_scroller(place.scroller_offset + distance, motion)
-    }
-
-    pub(super) fn check_scroller_at(
+    fn check_scroller_at(
         &self,
+        name: &str,
         scroller_offset: f64,
         extent: f64,
     ) -> Result<(), String> {
-        let expected = format!("the scroller at {scroller_offset} of {extent}");
-        let place = self.host.scroller().ok_or_else(|| {
-            format!("expected {expected}, but the host owns no scroller it can tell of")
-        })?;
-        if place
-            == (ScrollerPlace {
-                scroller_offset,
-                extent,
-            })
-        {
+        let scroller = self.live_scroller(name)?;
+        if (scroller.scroller_offset, scroller.extent) == (scroller_offset, extent) {
             return Ok(());
         }
         Err(format!(
-            "expected {expected}, but it is at {} of {}",
-            place.scroller_offset, place.extent
+            "expected the scroller {name:?} at {scroller_offset} of {extent}, but it is at {} of {}",
+            scroller.scroller_offset, scroller.extent
         ))
     }
 
@@ -62,18 +87,14 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_scroller_moves(&mut self, expected: &[ScrollerMove]) -> Result<(), String> {
+    fn check_scroller_moves(&mut self, name: &str, expected: &[AskedMove]) -> Result<(), String> {
         let mut asked = Vec::new();
-        self.requests.retain(|request| match *request {
-            HostRequest::SetScroller {
-                extent,
-                scroller_offset,
-                reason,
-            } => {
-                asked.push(ScrollerMove {
-                    scroller_offset,
-                    extent,
-                    reason,
+        self.requests.retain(|request| match request {
+            HostRequest::SetScroller(scroller) if scroller.name.0 == name => {
+                asked.push(AskedMove {
+                    scroller_offset: scroller.scroller_offset,
+                    extent: scroller.extent,
+                    moved: scroller.moved,
                 });
                 false
             }
@@ -82,19 +103,19 @@ impl ScriptRun {
         if asked == expected {
             return Ok(());
         }
-        let said = |moves: &[ScrollerMove]| {
+        let said = |moves: &[AskedMove]| {
             if moves.is_empty() {
                 "none".to_owned()
             } else {
                 moves
                     .iter()
-                    .map(ScrollerMove::to_string)
+                    .map(AskedMove::to_string)
                     .collect::<Vec<_>>()
                     .join(", ")
             }
         };
         Err(format!(
-            "expected the scroller moves {}, but the app asked for {}",
+            "expected the moves of the scroller {name:?} {}, but the app asked for {}",
             said(expected),
             said(&asked)
         ))

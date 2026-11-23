@@ -3,8 +3,8 @@
 # screenshots: the first screen, the screen after ten clicks of the wheel, the screen after a click on the text,
 # which puts the caret where it was clicked, the screen after the arrow keys move the caret, the screen after typing
 # text with a Return in it, the screen after a drag across the text, which selects it, the screen after a click on
-# the toolbar's bold control, which makes the selection bold (the toolbar stays where the drag's press placed it,
-# above the line the press put the caret on), and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
+# the toolbar's bold control, which makes the selection bold (the toolbar shows when the drag's button is released,
+# centred on the selection, above the line the press put the caret on), and the screen after the window is closed and the program opened again on the same library, which shows the typed text where the notebook
 # was left, and then the screens before, during and after a drag of a list item in a new note of three bullets, which
 # moves it to the end of its list. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
@@ -25,7 +25,7 @@ typed_text="Typed here"
 typed_after_return="on a line of its own"
 drag_start="300 250"
 drag_end="900 650"
-bold_control_place="327 219"
+bold_control_place="543 219"
 list_marker_place="292 372"
 list_drag_middle="292 402"
 list_drag_end="292 432"
@@ -38,6 +38,23 @@ large_library=$(target/release/generate-library large --if-missing)
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log
 cp "$large_library" "$output_folder/library.sqlite"
+
+# How many bytes of text the library file holds in bold, from the spans of its blocks: nine bytes a span, its start
+# and end as little-endian u32 and its formats, of which bold is the lowest bit.
+bold_bytes() {
+    python3 -I - "$1" <<'PY'
+import sqlite3, sys
+connection = sqlite3.connect(sys.argv[1])
+total = 0
+for (spans,) in connection.execute("SELECT spans FROM blocks"):
+    for start in range(0, len(spans), 9):
+        record = spans[start : start + 9]
+        if record[8] & 1:
+            total += int.from_bytes(record[4:8], "little") - int.from_bytes(record[0:4], "little")
+print(total)
+PY
+}
+bold_bytes_before=$(bold_bytes "$output_folder/library.sqlite")
 
 display_number_file="$output_folder/display-number"
 xvfb_pid=""
@@ -141,6 +158,7 @@ while kill -0 "$app_pid" 2>/dev/null; do
 done
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
+bold_bytes_after=$(bold_bytes "$output_folder/library.sqlite")
 
 env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
     target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames-reopened.log" &
@@ -189,6 +207,7 @@ echo "Frames presented while typing \"$typed_text\", Return and \"$typed_after_r
 echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
 $frames_after_drag"
 echo "Frames presented in 0.2 s after a click on the toolbar's bold control at $bold_control_place: $frames_after_bold"
+echo "Bytes of text in bold in the library before and after the click on bold: $bold_bytes_before, $bold_bytes_after"
 echo "Frames presented while a list item was dragged from $list_marker_place and in 0.4 s after its drop: \
 $frames_after_list_drag"
 echo "First frame: $(grep -m 1 "frame 1 presented" "$output_folder/frames.log")"
@@ -222,8 +241,8 @@ if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-typing.png" "$
     echo "The drag did not select" >&2
     exit 1
 fi
-if [ "$frames_after_bold" -eq 0 ] || cmp -s "$output_folder/after-drag.png" "$output_folder/after-toolbar-bold.png"; then
-    echo "The toolbar's bold control did not format the selection" >&2
+if [ "$bold_bytes_after" -le "$bold_bytes_before" ]; then
+    echo "The toolbar's bold control did not make the selection bold: the library holds $bold_bytes_after bytes in bold, $bold_bytes_before before" >&2
     exit 1
 fi
 if [ "$saved_text_found" -eq 0 ]; then

@@ -1,23 +1,22 @@
-use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
 use super::{PointerLook, Row, RowItem};
 use crate::button::Face;
+use crate::plus::{ControlPlace, draw_plus};
 use crate::{Button, ButtonShape, Theme};
 
 impl Row {
     pub(super) fn draw_in(&self, theme: &Theme, display_list: &mut DisplayList) {
         let rect = self.rect();
         let radius = rect.size.height / 2.0;
-        let spread = f32::from(theme.sizes.row_shadow_spread);
-        let shadow = Rect::new(
-            Point::new(rect.origin.x - spread, rect.origin.y + spread),
-            Size::new(
-                spread.mul_add(2.0, rect.size.width),
-                spread.mul_add(2.0, rect.size.height),
-            ),
-        );
-        rounded(display_list, shadow, radius + spread, theme.row_shadow);
+        display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+            rect,
+            corner_radius: radius,
+            drop: f32::from(theme.sizes.row_shadow_drop),
+            blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
+            colour: theme.row_shadow,
+        }));
         rounded(display_list, rect, radius, theme.row_fill);
         let edge_width = f32::from(theme.sizes.row_edge_width);
         display_list.push(DisplayItem::StrokePath {
@@ -27,6 +26,14 @@ impl Row {
         });
         let mut inside = DisplayList::new();
         self.draw_segment_tracks(theme, &mut inside);
+        for rect in self.segment_choice_rects() {
+            rounded(
+                &mut inside,
+                rect,
+                rect.size.width.min(rect.size.height) / 2.0,
+                theme.segment_on_fill,
+            );
+        }
         for (index, item) in self.items.iter().enumerate() {
             if *item == RowItem::Divider {
                 self.draw_divider(theme, index, &mut inside);
@@ -90,7 +97,7 @@ impl Row {
         }
     }
 
-    fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
+    pub(super) fn segment_rect(&self, theme: &Theme, index: usize) -> Option<Rect> {
         let rect = self.control_rect(index)?;
         let height = f32::from(theme.sizes.segment_track_height);
         Some(Rect::new(
@@ -120,14 +127,10 @@ impl Row {
         let radius = fill_rect.size.width.min(fill_rect.size.height) / 2.0;
         let fill = match (look.pointer, look.on, button.shape) {
             (PointerLook::Held, _, _) => Some(theme.held_fill),
-            (_, true, ButtonShape::Segment) => Some(theme.segment_on_fill),
-            (_, true, _) => Some(theme.on_fill),
+            (_, true, ButtonShape::Square | ButtonShape::Worded) => Some(theme.on_fill),
             (PointerLook::Hovered, false, _) => Some(theme.hovered_fill),
-            (PointerLook::Away, false, _) => None,
+            (_, true, ButtonShape::Segment) | (PointerLook::Away, false, _) => None,
         };
-        if look.on && look.pointer == PointerLook::Held && button.shape == ButtonShape::Segment {
-            rounded(display_list, fill_rect, radius, theme.segment_on_fill);
-        }
         if let Some(fill) = fill {
             rounded(display_list, fill_rect, radius, fill);
         }
@@ -139,11 +142,16 @@ impl Row {
                 colour: theme.focus_ring,
             });
         }
-        draw_face(theme, button, rect, display_list);
+        let place = ControlPlace {
+            rect,
+            device_scale: self.device_scale,
+        };
+        draw_face(theme, button, place, display_list);
     }
 }
 
-fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut DisplayList) {
+fn draw_face(theme: &Theme, button: &Button, place: ControlPlace, display_list: &mut DisplayList) {
+    let rect = place.rect;
     match &button.face {
         Face::Text(label) => {
             let left = ((rect.size.width - label.width()) / 2.0).round();
@@ -156,6 +164,12 @@ fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut Disp
             );
         }
         Face::Room(_) => {}
+        Face::Plus => draw_plus(
+            place,
+            theme.sizes.plus_length,
+            theme.ink_for(button.enabled),
+            display_list,
+        ),
         Face::Picture(picture) => {
             let size = f32::from(theme.sizes.picture_size);
             let picture_rect = Rect::new(
@@ -170,7 +184,7 @@ fn draw_face(theme: &Theme, button: &Button, rect: Rect, display_list: &mut Disp
     }
 }
 
-fn inset(rect: Rect, by: f32) -> Rect {
+pub(super) fn inset(rect: Rect, by: f32) -> Rect {
     Rect::new(
         Point::new(rect.origin.x + by, rect.origin.y + by),
         Size::new(

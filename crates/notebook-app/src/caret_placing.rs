@@ -2,17 +2,41 @@ use std::collections::HashMap;
 
 use geometry::{Point, pixels_from_whole_i64, whole_pixels_at_most};
 use notebook_drawing::BlockLayout;
+use notebook_drawing::ViewportPicture;
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, NoteId, TextOffset, TextPosition};
 use notebook_store::NoteBlock;
 use notebook_view::{NotebookView, PlacedBlock};
+
+/// How far the notes are drawn from where the viewport offset puts them while a host's scroller moves them: the
+/// bounce past an end, in whole pixels, and the scroller's fraction of a pixel past that, as a
+/// [`ViewportPicture`] draws them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NotesShift {
+    pub bounce: i32,
+    pub scroller_fraction: f32,
+}
+
+impl NotesShift {
+    pub const fn of(picture: ViewportPicture) -> Self {
+        Self {
+            bounce: picture.bounce,
+            scroller_fraction: picture.scroller_fraction,
+        }
+    }
+
+    /// How far below the top of the app area a place `below_viewport_top` pixels below the viewport's top is drawn.
+    pub fn on_screen(self, below_viewport_top: i64) -> f32 {
+        pixels_from_whole_i64(below_viewport_top - i64::from(self.bounce)) - self.scroller_fraction
+    }
+}
 
 pub struct PlacingCaret<'a> {
     pub view: &'a NotebookView,
     pub layouts: &'a HashMap<BlockId, BlockLayout>,
     pub library: &'a OpenLibrary,
     pub text_left: u16,
-    pub bounce: i32,
+    pub shift: NotesShift,
 }
 
 impl PlacingCaret<'_> {
@@ -25,7 +49,9 @@ impl PlacingCaret<'_> {
     }
 
     pub fn notebook_y(&self, point: Point) -> u64 {
-        let below_viewport_top = i64::from(whole_pixels_at_most(point.y)) + i64::from(self.bounce);
+        let below_viewport_top =
+            i64::from(whole_pixels_at_most(point.y + self.shift.scroller_fraction))
+                + i64::from(self.shift.bounce);
         u64::try_from(self.viewport_top() + below_viewport_top).unwrap_or(0)
     }
 
@@ -56,9 +82,9 @@ impl PlacingCaret<'_> {
     }
 
     pub fn point_in_block(&self, placed: &PlacedBlock, point: Point) -> Point {
-        let block_top_y = pixels_from_whole_i64(
-            self.view.distance_below_viewport_top(placed.block_top) - i64::from(self.bounce),
-        );
+        let block_top_y = self
+            .shift
+            .on_screen(self.view.distance_below_viewport_top(placed.block_top));
         Point::new(point.x - f32::from(self.text_left), point.y - block_top_y)
     }
 
@@ -67,10 +93,10 @@ impl PlacingCaret<'_> {
         let layout = self.layouts.get(&placed.block)?;
         let in_block = self.point_in_block(placed, point);
         let text = note_block.block.text();
-        let offset = TextOffset::new(text, layout.text_offset_at(in_block)).ok()?;
+        let (byte, affinity) = layout.text_offset_at(in_block);
         Some(TextPosition {
-            block: placed.block,
-            text_offset: offset,
+            affinity,
+            ..TextPosition::new(placed.block, TextOffset::new(text, byte).ok()?)
         })
     }
 

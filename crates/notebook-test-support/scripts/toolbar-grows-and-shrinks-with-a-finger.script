@@ -1,0 +1,150 @@
+# With a finger the toolbar grows in and shrinks away as the edit menu of iOS does, with every time 30% shorter
+# (`docs/research/ios-edit-menu-animation.md`). It grows from a fifth of its size about the point of its edge that
+# faces the selection, across from the selection's middle, and its opacity rises with its size, on a spring that
+# swings one undamped swing in 192 ms, damped to 85% of what would stop it overshooting, so that it overshoots by
+# half a percent and is cut off whole 266 ms after it shows. It shrinks back into the same point on a spring of
+# 228 ms and the same damping, and draws nothing 175 ms or so after it hides. With p the share of the way grown, it
+# is drawn at 255 × p of 255 and at 0.2 + 0.8 × p of its size: 60 ms into the grow p is 0.6423, so 164 and 0.7139.
+# Its shadow, fill, edge and controls grow as one picture. The app asks for frames only while it grows or shrinks.
+#
+# "Lunch" is selected, and the toolbar floats above it at 16 299 358 by 50, so it grows from its bottom edge, 349,
+# across from the middle of "Lunch", 48.5.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect frame
+expect toolbar at 16 299 358 by 50
+expect toolbar opacity 0
+expect toolbar scale 0.2 about 48.5 349
+wait 30 ms
+refresh
+expect toolbar opacity 70
+expect toolbar scale 0.4211 about 48.5 349
+wait 30 ms
+refresh
+expect toolbar opacity 164
+expect toolbar scale 0.7139 about 48.5 349
+expect frame like toolbar-growing-with-a-finger
+wait 140 ms
+refresh
+expect toolbar opacity 255
+expect toolbar scale 1.0044 about 48.5 349
+wait 66 ms
+refresh
+expect toolbar opacity 255
+expect toolbar scale 1 about 48.5 349
+refresh
+expect no frame
+
+# A press while it grows is taken where the toolbar will be whole, as on iOS a tap reaches the menu while it grows:
+# bold, 30 ms in.
+platform selects 6 to 6
+refresh
+wait 300 ms
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+wait 30 ms
+refresh
+expect toolbar scale 0.4211 about 48.5 349
+click control for bold
+expect handled
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
+
+# Bold "Lunch" is wider, with its middle at 49.5. Hidden, the toolbar shrinks: 30 ms in 200 and 0.8289, 60 ms in 117 and 0.5686, and drawn at no opacity by 200 ms, when the
+# app asks for no more frames. While it shrinks it takes no press.
+wait 300 ms
+refresh
+platform selects 6 to 6
+refresh
+expect no toolbar
+expect toolbar opacity 255
+expect toolbar scale 1 about 49.5 349
+wait 30 ms
+refresh
+expect toolbar opacity 200
+expect toolbar scale 0.8289 about 49.5 349
+wait 30 ms
+refresh
+expect toolbar opacity 117
+expect toolbar scale 0.5686 about 49.5 349
+expect frame like toolbar-shrinking-with-a-finger
+wait 140 ms
+refresh
+expect toolbar opacity 0
+refresh
+expect no frame
+
+# Hidden 60 ms into its grow, it shrinks from where it was, 0.6423 of the way grown: 60 ms later p is 0.2934, so
+# 75 and 0.4367. Shown again then, it grows from there: 60 ms later 191 and 0.7985, and it is whole 266 ms after.
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+wait 60 ms
+refresh
+expect toolbar opacity 164
+platform selects 6 to 6
+refresh
+expect toolbar opacity 164
+expect toolbar scale 0.7139 about 49.5 349
+wait 60 ms
+refresh
+expect toolbar opacity 75
+expect toolbar scale 0.4367 about 49.5 349
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect toolbar opacity 75
+expect toolbar scale 0.4367 about 49.5 349
+wait 60 ms
+refresh
+expect toolbar opacity 191
+expect toolbar scale 0.7985 about 49.5 349
+wait 206 ms
+refresh
+expect toolbar opacity 255
+expect toolbar scale 1 about 49.5 349
+refresh
+expect no frame
+
+# The platform's paste control grows and fades with the toolbar, scaled about the same point, here across from the
+# middle of "Sam", 136.5, and takes presses only once the toolbar is whole; while the toolbar shrinks it takes none.
+# Selecting "Sam" while the toolbar shows hides it and shows it again before the next frame, which places it afresh
+# and grows it from nothing, as iOS grows its menu afresh at a new selection.
+clipboard holds plain text "Lunch"
+platform selects 11 to 14
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+wait 60 ms
+refresh
+expect toolbar opacity 164
+expect paste control at 148 305 60 by 38 clipped to 16 299 358 by 50 rounded 25
+expect paste control opacity 164 taking no presses
+expect paste control scale 0.7139 about 136.5 349
+wait 206 ms
+refresh
+expect paste control opacity 255 taking presses
+expect paste control scale 1 about 136.5 349
+platform selects 6 to 6
+refresh
+expect paste control opacity 255 taking no presses
+wait 60 ms
+refresh
+expect paste control opacity 117 taking no presses
+expect paste control scale 0.5686 about 136.5 349
+wait 140 ms
+refresh
+expect no paste control
+refresh
+expect no frame

@@ -1,0 +1,33 @@
+# A selection across paragraphs is drawn over each paragraph's lines only: the space between blocks stays unfilled,
+# and so does the blank paper after a paragraph's last line. A line the selection runs on from within a paragraph is
+# filled to the right edge of the text, so that the paragraph reads as one stretch; a paragraph's last line is filled
+# past its text only by the width of the line break, 5 pixels at a text size of 17, and an empty paragraph shows a mark
+# that wide. The iPhone, which draws the selection itself, is given the same rectangles
+# (host-selection-rects-across-paragraphs).
+#
+# The app area is 480 wide, so the text starts 24 from the left and is 432 wide. Each body line is 26 tall, with 8
+# below each block: the first block's two lines are at 200 and 226, the empty block at 260, the third at 294.
+
+note
+  body "First paragraph, which runs long enough to wrap onto a second line here."
+  body ""
+  body "Third paragraph."
+note
+  body "Next note."
+host linux desktop, macos desktop
+app area 480 by 360
+launched at 2026-11-19 09:00:00
+
+refresh
+scroll 80 lines up
+refresh
+expect viewport offset 0
+expect block tops 200 260 294
+
+# From the space after "First" to the end of "Third".
+press at 60 208
+move pointer to 100 303
+release at 100 303
+refresh
+expect selection from note 1 block 1 offset 5 to note 1 block 3 offset 9
+expect selection drawn 59.087402 200 396.9126 by 26, 24 226 157.21143 by 26, 24 260 5 by 26, 24 294 72.97217 by 26

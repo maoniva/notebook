@@ -76,9 +76,7 @@ pub enum Edit {
         on: bool,
     },
     /// Gives every block from `first` to `last`, in notebook order and across notes, another kind, keeping its text,
-    /// formats and indent. A checkbox list item given the kind checkbox keeps whether it is checked. A block that
-    /// becomes a list item deeper than the block before it allows is lowered, with the list items after it that would
-    /// break the rule.
+    /// formats and indent. A checkbox list item given the kind checkbox keeps whether it is checked.
     SetKind {
         /// The first block.
         first: BlockId,
@@ -99,10 +97,11 @@ pub enum Edit {
     },
     /// Makes every block from `first` to `last`, in notebook order and across notes, one deeper or one shallower,
     /// keeping its text, kind and formats and the selection. A list item takes its child blocks with it, and moves only
-    /// when every one of them can: none goes past 0 or 8, and, going deeper, the list item stays within one of the
-    /// block before it, or at 0 as the first block of its note. A list item that stays keeps its child blocks where
-    /// they are, unless they are from `first` to `last` themselves. Any other block moves alone, unless it would go
-    /// past 0 or 8. A list item after the blocks moved that would break the rule is lowered.
+    /// when every one of them can, none going past 0 or 8. The list items of a note move as one: going deeper, when
+    /// the first of them would be more than one deeper than the block before it, or above 0 as the first block of its
+    /// note, none of them moves. A list item that stays keeps its child blocks where they are, unless they are from
+    /// `first` to `last` themselves. Any other block moves alone, unless it would go past 0 or 8. No other block
+    /// changes.
     ChangeIndent {
         /// The first block.
         first: BlockId,
@@ -118,9 +117,8 @@ pub enum Edit {
     /// What moves steps over the block beside it together with that block's child blocks: going down, the block after
     /// and its child blocks; going up, the block before with every list item it is the last child block of, up to the
     /// one at the indent of the first block moved, or the block before alone when it is the parent block of the
-    /// first block moved. The blocks moved take new order keys between their new neighbours', and a list item that
-    /// would break the rule where it lands is lowered. In a note where the blocks moved are already at its start or
-    /// end that way, nothing moves.
+    /// first block moved. The blocks moved take new order keys between their new neighbours' and keep their
+    /// indents. In a note where the blocks moved are already at its start or end that way, nothing moves.
     MoveBlocks {
         /// The first block.
         first: BlockId,
@@ -135,7 +133,7 @@ pub enum Edit {
     /// The block and its child blocks land just before or just after `landing`, or stay where they are. The block
     /// takes `indent`, lowered as far as the list item rule needs where it lands and as far as keeps its deepest child
     /// block at 8 or shallower, and its child blocks keep their depth below it. The blocks moved take new order keys
-    /// between their new neighbours', and a list item after them that would break the rule is lowered.
+    /// between their new neighbours'. No other block changes.
     MoveListItem {
         /// The block moved, a list item with its child blocks or any other block alone.
         item: BlockId,
@@ -162,7 +160,7 @@ pub enum Edit {
 /// fragment's first block, and keeps its id, kind and indent, unless no text was before the caret, when it takes
 /// the kind and indent of the fragment's first block. Each later block of the fragment is a new block, with its
 /// kind, indent, text and formats, and the last of them is followed by the text after the caret, with the caret
-/// between the two. A list item that would break the rule is lowered.
+/// between the two. No other block changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FragmentPut {
     /// Where the replaced text starts.
@@ -226,6 +224,29 @@ pub struct LoadedRun<'a> {
     pub reaches_start: bool,
     /// Whether the last block is the last of the notebook.
     pub reaches_end: bool,
+}
+
+impl<'a> LoadedRun<'a> {
+    /// The loaded block with the id, with its note.
+    #[must_use]
+    pub fn block(self, block: BlockId) -> Option<&'a NoteBlock> {
+        self.blocks
+            .iter()
+            .find(|note_block| note_block.block.id() == block)
+    }
+
+    /// The note of the loaded block with the id.
+    #[must_use]
+    pub fn note_of(self, block: BlockId) -> Option<NoteId> {
+        self.block(block).map(|note_block| note_block.note)
+    }
+
+    /// The loaded blocks of the note, in order.
+    pub fn blocks_of(self, note: NoteId) -> impl DoubleEndedIterator<Item = &'a NoteBlock> {
+        self.blocks
+            .iter()
+            .filter(move |note_block| note_block.note == note)
+    }
 }
 
 /// The change an edit produces: blocks to put, blocks to remove and the selection afterwards.

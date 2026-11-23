@@ -1,5 +1,5 @@
-use drawing::DisplayList;
-use geometry::{Point, Scale, Size};
+use drawing::{Colour, DisplayList};
+use geometry::{Point, Rect, Scale, Scaling, Size};
 
 use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
 
@@ -96,7 +96,8 @@ pub enum HitKind {
     Text,
     /// A control of the app, such as a list marker, which takes a press and a hold but lets a swipe scroll.
     Control,
-    /// The toolbar, whose row the person drags sideways, so no scroll gesture of the platform begins over it.
+    /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
+    /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.
     Toolbar,
     /// Nothing that takes a gesture.
     Background,
@@ -118,8 +119,45 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area.
     pub display_list: DisplayList,
-    /// Where a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
-    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, in the app
-    /// area, or `None` when there is none to lay. Other hosts ignore it.
-    pub paste_control: Option<geometry::Rect>,
+    /// Where and how a host whose [`HostAbilities::paste_control`](crate::HostAbilities) is
+    /// [`PasteControl::Platform`](crate::PasteControl::Platform) lays the platform's own paste control, or `None`
+    /// when there is none to lay or none of it would show. Other hosts ignore it.
+    pub paste_control: Option<PlatformPasteControl>,
+    /// What to draw over the selection, for a host whose [`HostAbilities::draws_selection`](crate::HostAbilities)
+    /// draws the selection in views of its own laid over the frame: the toolbar and what is drawn after it, which the
+    /// host draws over those views, clear everywhere else, and under the platform's paste control. Empty on any
+    /// other host, whose selection the app draws in the display list.
+    pub over_selection: DisplayList,
+}
+
+/// The platform's own paste control as a frame lays it: where, and in the colours the app draws its own words with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlatformPasteControl {
+    /// Where it goes, and what clips it.
+    pub place: ClippedPlace,
+    /// The colour of its word.
+    pub ink: Colour,
+    /// The colour behind its word, opaque, since a platform may draw a see-through one as black.
+    pub fill: Colour,
+    /// How much of it shows, as the toolbar it lies on fades: from 0 for none of it to 255 for all of it.
+    pub opacity: u8,
+    /// How it is drawn smaller or larger, about a point of the app area, as the toolbar it lies on grows in or
+    /// shrinks away, so that it stays in its place on the toolbar: its place and its clip are where they are at its
+    /// whole size, and the scaling moves them, with the control, as the app draws the toolbar.
+    pub scaling: Scaling,
+    /// It takes a press. Until the toolbar it lies on has come wholly, and while it goes, it takes none, and a press
+    /// there goes where it would without the control.
+    pub takes_presses: bool,
+}
+
+/// Where a view of the platform's goes over the app's drawing, in the app area: the whole rectangle it takes, and
+/// the rounded rectangle that clips it, outside which none of it shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClippedPlace {
+    /// The whole rectangle the view takes, perhaps partly outside the clip.
+    pub rect: Rect,
+    /// The rectangle the view is clipped to.
+    pub clip: Rect,
+    /// The radius of the clip's corners.
+    pub clip_corner_radius: f32,
 }

@@ -1,0 +1,81 @@
+# A press on the toolbar's Cut, Copy or Paste, the platform's own paste control among them, does its action and then
+# hides the toolbar, which goes as on any hiding (`toolbar-grows-and-shrinks-with-a-finger`). The selection is what
+# the action leaves: Copy keeps it, Cut leaves a caret where the cut text was, and Paste a caret after what it put
+# in. The toolbar comes back as it shows anywhere: when the platform would show its edit menu, as on a tap on the
+# selection or on the caret in place. The keys for cut, copy and paste are not presses on the toolbar, and leave a
+# shown toolbar shown.
+#
+# The toolbar floats at 16 299 358 by 50 (`toolbar-shows-and-hides-with-a-finger`), and the platform's paste control
+# takes presses once the toolbar has grown whole, 266 ms after it shows.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+expect toolbar at 16 299 358 by 50
+click control for copy
+expect handled
+clipboard answers
+expect clipboard plain text "Lunch"
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+refresh
+expect no toolbar
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+
+# The platform's paste control puts "Lunch" in place of "with", and leaves the caret after it.
+platform selects 6 to 10
+platform asks for edit menu
+refresh
+clipboard answers
+refresh
+wait 300 ms
+refresh
+platform paste control pressed
+expect handled
+clipboard answers
+expect note 1 blocks body "Lunch Lunch Sam on March 14 at noon."
+expect caret at note 1 block 1 offset 11
+refresh
+expect no toolbar
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+
+# Cut takes "Sam" out and leaves the caret where it was; a tap on the caret in place shows the toolbar again.
+platform selects 12 to 15
+platform asks for edit menu
+refresh
+clipboard answers
+click control for cut
+expect handled
+clipboard answers
+expect note 1 blocks body "Lunch Lunch  on March 14 at noon."
+expect caret at note 1 block 1 offset 12
+refresh
+expect no toolbar
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 299 358 by 50
+
+# Copying by its keys leaves the toolbar shown.
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+expect toolbar at 16 299 358 by 50
+press keys for copy
+clipboard answers
+expect clipboard plain text "Lunch"
+refresh
+expect toolbar at 16 299 358 by 50

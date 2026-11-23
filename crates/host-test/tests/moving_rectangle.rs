@@ -62,6 +62,7 @@ impl App for MovingRectangle {
             scale: area.scale,
             display_list,
             paste_control: None,
+            over_selection: DisplayList::new(),
         }
     }
 

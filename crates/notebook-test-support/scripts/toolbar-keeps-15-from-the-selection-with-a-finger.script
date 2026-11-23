@@ -1,0 +1,45 @@
+# With a finger the toolbar keeps 15 from the selection, above it or below it, as the edit menu of iOS keeps 15 from
+# the selection's edge, its caret's included (`docs/research/ios-edit-menu-placement.md`). It floats over the line
+# above the selection, as iOS's menu does, rather than above that line. A mouse's toolbar keeps 8, which the
+# placement tests of `notebook-toolbar` hold.
+#
+# The note's two blocks are lines 26 tall, 34 apart: the first line is from 350 to 376 and the second from 384 to
+# 410. The toolbar is 50 tall.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+  body "Bring the plan for the spring."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+covered insets 47 0 34 0
+refresh
+expect block tops 350 384
+refresh
+
+# Above a selection over both lines, 15 above the first's top: 350 - 15 - 50 = 285.
+platform selects 6 to 45
+platform asks for edit menu
+refresh
+expect toolbar at 16 285 358 by 50
+
+# Above a selection of the second line alone, over the first line: 384 - 15 - 50 = 319.
+platform selects 36 to 41
+platform asks for edit menu
+refresh
+expect toolbar at 16 319 358 by 50
+
+# Above a caret on the second line, from its line's top: 319 too.
+platform selects 38 to 38
+platform asks for edit menu after a tap in place
+refresh
+expect toolbar at 16 319 358 by 50
+
+# Once the covered top leaves too little room above, 15 below the selection: 410 + 15 = 425.
+platform selects 36 to 41
+covered insets 330 0 34 0
+platform asks for edit menu
+refresh
+expect toolbar at 16 425 358 by 50

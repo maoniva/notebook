@@ -1,0 +1,60 @@
+# A caret revealed above the viewport is shown clear of the status bar, below the band the platform covers at the
+# top of the app area, as `UITextView` keeps its caret inside its adjusted content inset.
+#
+# The note is 24 blocks of 26 + 8 pixels, and the viewport opens at the end, at 616. Line 5 is at 336 to 362 in the
+# notebook view. Scrolled to 316, it is at 20 to 46 on screen, under the status bar, and the input text starts at
+# Line 4, so Line 5 starts at 7 in it.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+host ios
+app area 390 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+covered insets 47 0 34 0
+refresh
+expect viewport offset 616
+expect scroller moves notebook 616 of 1216 for jump
+move scroller notebook to 316 settled
+refresh
+platform selects 7 to 7
+expect caret at note 1 block 5 offset 0
+
+# Typing reveals the caret's line below the status bar: 336 - 47 = 289.
+type "x"
+refresh
+expect caret at note 1 block 5 offset 1
+expect viewport offset 289
+expect scroller moves notebook 289 of 1216 for animate
+
+# A caret below the covered band, at 20 + 47 = 67 on screen, needs no reveal.
+move scroller notebook to 269 settled
+refresh
+type "y"
+refresh
+expect viewport offset 269
+expect scroller moves notebook none

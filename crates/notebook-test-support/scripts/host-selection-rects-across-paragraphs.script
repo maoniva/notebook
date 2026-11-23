@@ -1,0 +1,26 @@
+# On the iPhone, which draws the selection itself, the rectangles the app answers for a selection across paragraphs
+# are those a desktop draws (selection-leaves-paragraph-gaps-unfilled): one for each line, as tall as the line, none
+# over the space between blocks, and the line break as wide as a desktop fills it, 5 pixels at a text size of 17, so
+# that an empty paragraph shows that it is selected. The app fills nothing itself.
+#
+# The app area is 480 wide, so the text starts 24 from the left; the platform's rectangles start a pixel left of
+# the caret's.
+
+note
+  body "First paragraph, which runs long enough to wrap onto a second line here."
+  body ""
+  body "Third paragraph."
+note
+  body "Next note."
+host ios
+app area 480 by 360
+launched at 2026-11-19 09:00:00
+
+refresh
+move scroller notebook to 0 settled
+refresh
+expect block tops 200 260 294
+platform selects 5 to 83
+expect selection from note 1 block 1 offset 5 to note 1 block 3 offset 9
+expect no selection drawn
+expect selection rects answered 58 200 397 by 26, 23 226 157 by 26, 23 260 5 by 26, 23 294 73 by 26

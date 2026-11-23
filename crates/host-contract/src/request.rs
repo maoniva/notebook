@@ -1,4 +1,4 @@
-use crate::HostTime;
+use crate::{HostTime, Scroller, ScrollerName};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -11,15 +11,12 @@ pub enum HostRequest {
     PointerShape(PointerShape),
     /// A change to text input.
     TextInput(TextInputRequest),
-    /// A move of the scroller the host owns, with the full length that scrolls.
-    SetScroller {
-        /// The full length that scrolls.
-        extent: f64,
-        /// How far the scroller is moved from its start.
-        scroller_offset: f64,
-        /// Why the app moves it, which says how the host applies the move.
-        reason: ScrollReason,
-    },
+    /// A scroller of the host's, described whole: made with the first that names it, and changed where it differs
+    /// after that. Sent only to a host whose [`HostAbilities::scrolling`](crate::HostAbilities) is
+    /// [`Scrolling::HostScroller`](crate::Scrolling::HostScroller).
+    SetScroller(Scroller),
+    /// The scroller of this name goes, until a `SetScroller` names it again.
+    RemoveScroller(ScrollerName),
     /// Show the platform's edit menu at the selection, without cut, copy, paste and select all, which the toolbar
     /// holds. Sent only to a host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
     /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest).
@@ -51,30 +48,26 @@ pub enum PointerShape {
     Grabbing,
 }
 
-/// Why the app moves the scroller, which says how the host applies the move.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ScrollReason {
-    /// The extent or the offset changed while the viewport anchor stayed where it was, as when heights above or
-    /// below the viewport changed or the app area changed size. Applied at once, without stopping a drag or
-    /// momentum in progress.
-    KeepAnchor,
-    /// The caret or a selection must come into view. Animated, in the platform's own way.
-    Reveal,
-    /// Opening at a saved place, or going to a place. Applied at once, stopping any motion.
-    Jump,
-}
-
 /// A change to text input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextInputRequest {
-    /// Text input is wanted, for this kind of text. Sent again while started, it changes the kind.
-    Start(InputContentType),
+    /// Text input is wanted. Sent again while started, it changes the kind of text or the scroller.
+    Start {
+        /// The kind of text.
+        content_type: InputContentType,
+        /// The scroller the text scrolls with, so that a host whose platform draws the caret keeps it moving with
+        /// the text, or `None` for text that does not scroll.
+        scroller: Option<ScrollerName>,
+    },
     /// Nothing takes text any more.
     Stop,
     /// The app changed the text, the selection or where they sit on screen, other than through the document.
     Changed(InputChanges),
     /// The app needs the composition to end, keeping its text.
     EndComposing,
+    /// The person is to type now, as in a note just made or one whose paper they tapped above or below: a host whose platform raises an on-screen keyboard only
+    /// when the person taps the text raises it, as that tap would. Sent only while text input is started.
+    RaiseKeyboard,
 }
 
 /// The kind of text being typed, which the platform's input system adapts to.
@@ -156,6 +149,10 @@ pub enum Haptic {
     Armed,
     /// The gesture came back inside that distance, so letting go will do nothing.
     Disarmed,
+    /// A drag picked something up, such as a list item by its list marker.
+    Lifted,
+    /// Where the dragged thing would land changed by one step: another place among the others, or another depth.
+    PlaceChanged,
 }
 
 /// What a host service did.

@@ -7,8 +7,8 @@ launched at 2026-09-21 14:13:20
 
 refresh
 expect frame
-expect viewport offset 4761
-expect block tops 4703 4763
+expect viewport offset 5849
+expect block tops 5715
 expect frame like small-library-first-frame
 
 # The viewport is at the end already, so scrolling down asks for no frame.

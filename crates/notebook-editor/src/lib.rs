@@ -1,9 +1,15 @@
-//! What input means: the table of actions, typing, selection gestures, caret movement and blink, scrolling, list drag
-//! and the new note pull.
+//! What input means and what it changes: the interface model and applying an action, the table of actions, typing,
+//! selection gestures, caret movement and blink, scrolling, list drag and the new note pull.
 //!
 //! [`ACTIONS`] is the table of actions: every action's name and the keys that name it under each key convention,
 //! which [`action_for_key`] looks up, and which the platform's text commands name through
-//! [`action_for_text_command`]. [`move_selection`] moves the caret or the selection head over the loaded blocks.
+//! [`action_for_text_command`]. [`SelectionWithCaretGoal::moved`] moves the caret or the selection head over the
+//! loaded blocks.
+//!
+//! [`InterfaceModel`] is the interface model: the selection with its caret goal, the typing format, whether the
+//! toolbar shows, the text size, window focus and an input method's [`Composition`]. [`InterfaceModel::apply`] is
+//! the one way to change it: it applies an [`Action`] over a [`LoadedNotebook`], planning the edits the action makes,
+//! and gives back the changes to the content and what to ask of the host, or the blocks to read first.
 //!
 //! Typing has its meaning here too: [`InputText`] is the input text the platform's text input queries, the blocks
 //! joined by `"\n"`, and maps its offsets to text positions and back; [`typed_pieces`] turns replaced text into text
@@ -13,8 +19,6 @@
 //! kind action makes on the blocks the selection touches, [`indent_edit`] the edit indent and outdent make on them,
 //! and [`move_edit`] the edit moving them up or down makes.
 //!
-//! It gives scrolling its meaning: [`ViewportScrolling`] turns scrolling input into movement of a notebook
-//! view's viewport, with momentum after a trackpad gesture when the host leaves the momentum to the app. And
 //! [`CaretBlink`] says when the caret is shown as it blinks, and [`ClickCounting`] counts presses into the double and
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
 //! viewport, and [`ListDragging`] drags a list item with its child blocks to another place in its list.
@@ -28,46 +32,54 @@ mod click_counting;
 mod drag_scrolling;
 mod formatting;
 mod input_text;
+mod interface_model;
 mod key_chords;
 mod kinds;
 mod list_drag_lift;
+mod list_drag_outcomes;
 mod list_drag_place;
+mod list_drag_scene;
 mod list_drag_slides;
 mod list_dragging;
 mod list_marker_reach;
 mod new_note_pull;
+mod notebook_and_note_ends;
 mod pointer_selecting;
 mod text_commands;
+mod text_size;
 mod typing;
 mod unit_boundaries;
-mod viewport_scrolling;
 
 pub use actions::{
-    ACTIONS, Action, ActionRow, CaretMovement, NotebookEnd, TextSizeChange, action_for_key,
-    action_named,
+    ACTIONS, ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, TextSizeChange,
+    action_for_key, action_named,
 };
 pub use caret_blink::CaretBlink;
-pub use caret_movement::{CaretBlock, SelectionMove, move_selection};
+pub use caret_movement::{CaretBlock, SelectionWithCaretGoal};
 pub use click_counting::{CLICK_DISTANCE, ClickCounting, SelectingBy};
-pub use drag_scrolling::{DRAG_SCROLL_SPEED_PER_PIXEL, DRAG_SCROLL_TOP_SPEED, DragScrolling};
+pub use drag_scrolling::{
+    DragScrollSpeed, DragScrolling, LIST_DRAG_SCROLL_SPEED, SELECTION_DRAG_SCROLL_SPEED,
+};
 pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
+pub use interface_model::{
+    Action, Applied, Ask, Composition, ContentChange, InterfaceModel, LoadedNotebook,
+    NamedActionReads, NoteBlockCount, ReadFirst, StepPatch, TextInputChange, TextRange,
+    ToolbarShowing, TypingFormat, WindowFocus,
+};
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
 pub use list_drag_lift::{LIST_DRAG_HOLD, LIST_DRAG_HOLD_SLOP, ListDragLift, ListDragPress};
+pub use list_drag_outcomes::{ListDragFrame, ListDragMove, ListDragRelease, MovedBlock};
 pub use list_drag_place::{BlockExtent, DragPointer, ListDragPlace, list_drag_place};
+pub use list_drag_scene::ListDragScene;
 pub use list_dragging::{
-    LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragFrame,
-    ListDragRelease, ListDragScene, ListDragging, MovedBlock,
+    LIST_DRAG_SCROLL_EDGE, LIST_DRAG_SLIDE, LIST_DRAG_THRESHOLD, LIST_MARKER_REACH, ListDragging,
 };
 pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use new_note_pull::{NewNotePull, PullChange};
-pub use pointer_selecting::PointerSelecting;
+pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
+pub use text_size::TextSizeSteps;
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};
 pub use unit_boundaries::UnitBoundaries;
-
-pub use viewport_scrolling::{
-    FINGERS_STILL_BEFORE_LIFT, MOMENTUM_KEPT_PER_MILLISECOND, MOMENTUM_REFRESH_INTERVAL,
-    MOMENTUM_STOP_SPEED, SCROLL_LINE_IN_TEXT_LINES, ViewportScrolling,
-};

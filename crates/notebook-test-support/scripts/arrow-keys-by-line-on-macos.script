@@ -1,0 +1,66 @@
+# Up and down move the caret one line as laid out, across blocks and notes, keeping the caret goal: the place across
+# that the last click or move along a line left the caret at. A short line puts the caret at its end, and the
+# next long line finds the goal again. When the caret leaves the viewport, the viewport moves just far enough to
+# show it.
+#
+# Each note view is at least as tall as the viewport, so the second note starts at 601, and the viewport opens
+# there, at the end of the notebook. The body block wraps after offset 75.
+#
+# This is `arrow-keys-by-line` on macOS, whose title bar covers a band 32 pixels tall at the top of the app area: a
+# caret revealed at the viewport's top shows below the band, so the viewport offsets after such a move are 32 less.
+
+note
+  large heading "Groceries"
+  body "Eggs, milk and a loaf of bread from the market on the corner, and something sweet for after dinner on Sunday."
+  bullet "Café au lait"
+note
+  body "Call the bank"
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+expect viewport offset 601
+expect caret at note 2 block 1 offset 13
+
+press keys for move up
+expect handled
+expect caret at note 1 block 3 offset 11
+expect viewport offset 305
+refresh
+expect block tops 277 337 867
+
+press keys for move up
+expect caret at note 1 block 2 offset 89
+expect viewport offset 271
+press keys for move up
+expect caret at note 1 block 2 offset 13
+expect viewport offset 245
+press keys for move up
+expect caret at note 1 block 1 offset 8
+expect viewport offset 205
+press keys for move up
+expect caret at note 1 block 1 offset 0
+expect viewport offset 205
+press keys for move down
+expect caret at note 1 block 2 offset 13
+
+# The end of the body block's first line sets the caret goal far right, past the end of every line below it.
+press keys for move to line end
+expect caret at note 1 block 2 offset 75
+press keys for move down
+expect caret at note 1 block 2 offset 109
+press keys for move down
+expect caret at note 1 block 3 offset 13
+press keys for move down
+expect caret at note 2 block 1 offset 13
+expect viewport offset 293
+press keys for move up
+expect caret at note 1 block 3 offset 13
+press keys for move up
+expect caret at note 1 block 2 offset 109
+press keys for move up
+expect caret at note 1 block 2 offset 75
+refresh
+expect caret drawn at 691 32

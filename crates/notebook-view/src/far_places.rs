@@ -17,6 +17,9 @@ pub struct EstimatedPlace {
     pub order: u64,
     /// How far the block's top is from the top of the note's first block, in whole pixels.
     pub top_in_note: u64,
+    /// How far the block's top is from the top of the notebook view, in whole pixels: below the place asked for when
+    /// that place is in the note view's top margin.
+    pub block_top: u64,
 }
 
 /// Where a block that is no longer laid out last sat in its note.
@@ -55,6 +58,7 @@ impl NotebookView {
             });
         self.run = run;
         self.place_again(Anchoring::KeepViewportOffset);
+        self.notes_changed_since_run.clear();
     }
 
     /// The place `notebook_y` pixels from the top of the notebook view, as the note heights estimate it: in the
@@ -79,10 +83,12 @@ impl NotebookView {
         let order = (u128::from(y_in_note) * u128::from(block_count) / u128::from(note_height))
             .min(u128::from(block_count - 1));
         let top_in_note = order * u128::from(note_height) / u128::from(block_count);
+        let top_in_note = u64::try_from(top_in_note).unwrap_or(u64::MAX);
         Some(EstimatedPlace {
             note: entry.id,
             order: u64::try_from(order).unwrap_or(u64::MAX),
-            top_in_note: u64::try_from(top_in_note).unwrap_or(u64::MAX),
+            top_in_note,
+            block_top: content.top + top_in_note,
         })
     }
 

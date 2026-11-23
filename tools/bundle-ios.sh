@@ -6,19 +6,22 @@
 # CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
 # update of an installed one. With --identifier the bundle takes another identifier, such as
 # com.avinoam.notebook-rust.scenarios for the text input scenarios, so that it is installed beside the app and never
-# over it.
+# over it; that bundle is made from a notebook-ios-scenarios binary, which holds the hooks the scenarios drive, and
+# the binary goes into the bundle under the name notebook-ios either way. With --starter-library, the bundle carries that library file as starter-library.sqlite, which the app
+# copies into its data folder when it starts with no library there.
 #
-# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] [--identifier <identifier>] <notebook-ios binary>
-#        <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios.sh [--device] [--build-number <n>] [--identifier <identifier>]
+#        [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.avinoam.notebook-rust
 profiles_folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 
-usage="usage: $0 [--device] [--build-number <n>] [--identifier <identifier>] <notebook-ios binary> <app bundle to make, ending in .app>"
+usage="usage: $0 [--device] [--build-number <n>] [--identifier <identifier>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
 platform=simulator
 build_number=0
+starter_library=""
 if [ "${1:-}" = "--device" ]; then
     platform=device
     shift
@@ -30,6 +33,11 @@ fi
 if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
     app_identifier=$2
     shift 2
+fi
+if [ "${1:-}" = "--starter-library" ] && [ $# -ge 2 ]; then
+    starter_library=$2
+    shift 2
+    [ -f "$starter_library" ] || { echo "$starter_library is not a file" >&2; exit 2; }
 fi
 case "$build_number" in
     '' | *[!0-9]*) echo "$usage" >&2; echo "The build number must be a whole number" >&2; exit 2 ;;
@@ -59,69 +67,12 @@ fi
 rm -rf "$bundle"
 mkdir -p "$bundle"
 cp "$binary" "$bundle/notebook-ios"
-cat > "$bundle/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleIdentifier</key>
-    <string>$app_identifier</string>
-    <key>CFBundleName</key>
-    <string>Notebook Rust</string>
-    <key>CFBundleDisplayName</key>
-    <string>Notebook Rust</string>
-    <key>CFBundleExecutable</key>
-    <string>notebook-ios</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleVersion</key>
-    <string>$build_number</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.0.0</string>
-    <key>CFBundleSupportedPlatforms</key>
-    <array>
-        <string>$supported_platform</string>
-    </array>
-    <key>LSRequiresIPhoneOS</key>
-    <true/>
-    <key>MinimumOSVersion</key>
-    <string>17.0</string>
-    <key>UIDeviceFamily</key>
-    <array>
-        <integer>1</integer>
-        <integer>2</integer>
-    </array>
-    <key>UIRequiredDeviceCapabilities</key>
-    <array>
-        <string>arm64</string>
-    </array>
-    <key>UILaunchScreen</key>
-    <dict/>
-    <key>UIApplicationSceneManifest</key>
-    <dict>
-        <key>UIApplicationSupportsMultipleScenes</key>
-        <false/>
-        <key>UISceneConfigurations</key>
-        <dict>
-            <key>UIWindowSceneSessionRoleApplication</key>
-            <array>
-                <dict>
-                    <key>UISceneConfigurationName</key>
-                    <string>Default</string>
-                    <key>UISceneDelegateClassName</key>
-                    <string>HostSceneDelegate</string>
-                </dict>
-            </array>
-        </dict>
-    </dict>
-</dict>
-</plist>
-PLIST
-
+[ -z "$starter_library" ] || cp "$starter_library" "$bundle/starter-library.sqlite"
 xcrun actool "$repository_root/assets/icon/AppIcon.icon" --compile "$bundle" --platform "$actool_platform" \
     --minimum-deployment-target 17.0 --target-device iphone --target-device ipad --app-icon AppIcon \
     --output-partial-info-plist "$scratch/icon.plist" >/dev/null
-/usr/libexec/PlistBuddy -c "Merge $scratch/icon.plist" "$bundle/Info.plist" >/dev/null
+python3 "$repository_root/tools/ios-info-plist.py" "$bundle/Info.plist" "$app_identifier" "$build_number" \
+    "$supported_platform" "$scratch/icon.plist"
 
 if [ "$platform" = simulator ]; then
     codesign --force --sign - "$bundle"

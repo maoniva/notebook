@@ -47,9 +47,10 @@ Whether a checkbox list item has been ticked. It is checked or unchecked, and on
 _Avoid_: Done, completed
 
 **Indent**:
-How deeply a block is nested: a whole number from 0 to 8, on a block of any kind. A list item is never more than one
-deeper than the block before it, and is at 0 when it is the first block of its note. Other blocks can take any
-indent.
+How deeply a block is nested: a whole number from 0 to 8, on a block of any kind. Indenting a list item, or dropping
+one after a list drag, never puts it more than one deeper than the block before it, or above 0 when it is the first
+block of its note. No edit changes the indent of a block it does not touch, other than the child blocks that move
+with a list item.
 _Avoid_: Level, depth
 
 **Parent block**:
@@ -91,18 +92,36 @@ A note whose blocks hold nothing but whitespace.
 _Avoid_: Empty note
 
 **Created**:
-When a person began a note. Notes appear in a notebook in the order they were created.
+When a person began a note.
 _Avoid_: Started
 
 **Modified**:
-When a person last changed a note.
-_Avoid_: Edited, updated
+When a person last changed a note. On screen it reads "Edited".
+_Avoid_: Updated; edited, except as the word shown on screen
+
+**Written**:
+The day a person says a note was written, which can be long before it was created. A note has one only when a
+person sets it.
+_Avoid_: Written date for anything worked out from the note's text
+
+**Note order**:
+The order of a notebook's notes, earliest first, by written, created or modified as the person chooses. The
+notebook view and the note list always show the same note order. A note with no written day is placed by the day
+it was created.
+_Avoid_: Sort, sort field, sorting
 
 ### Editing
 
 **Text position**:
-A place in a notebook's text: a block and a text offset in it.
+A place in a notebook's text: a block, a text offset in it, and an affinity.
 _Avoid_: Position on its own, notebook position, location, point, cursor
+
+**Affinity**:
+Which side of its text offset a text position keeps to, the character before or the one after. It matters only where
+a line breaks inside a word, where one text offset is both the end of a line and the start of the next: a press past
+the end of such a line, or the line end key, puts the caret there keeping to the character before, at the end of the
+line. Every other text position keeps to the character after.
+_Avoid_: Side, gravity, bias
 
 **Selection**:
 A stretch of a notebook's text between two text positions, the selection anchor and the selection head. It can
@@ -125,6 +144,11 @@ The horizontal place that moving the caret up or down tries to keep, set by the 
 click.
 _Avoid_: Goal column, sticky x
 
+**Floating caret**:
+The caret that follows the finger while the person holds the on-screen keyboard's space bar and drags, drawn where
+the finger has taken it, between characters, while the caret itself moves from character to character beneath it.
+_Avoid_: Floating cursor, trackpad cursor
+
 **Edit**:
 One change to a notebook's content, stated as data. The same edit on the same blocks always gives the same result.
 _Avoid_: Command, operation, mutation
@@ -135,9 +159,10 @@ afterwards. Every patch has an inverse.
 _Avoid_: Diff, delta, transaction
 
 **Undo step**:
-What one Undo reverses: one edit, or a burst of typing joined into one. Typing, Return, Backspace and Delete join
-the open undo step while they stay in one note, whatever moves the caret between them and however long they pause.
-Undo, Redo, a press, another kind of edit and typing in another note end it. Undoing it also restores the selection
+What one Undo reverses: one edit, or a burst of typing joined into one. Typing, Return, and Backspace and Delete
+by a character or a word join the open undo step while they stay in one note, whatever moves the caret between them
+and however long they pause. Undo, Redo, a press, another kind of edit, deleting to the line start and typing in
+another note end it. Undoing it also restores the selection
 from before the step.
 _Avoid_: History entry, undo group
 
@@ -147,10 +172,17 @@ indents and formats but not the boundaries between notes. What cut, copy and pas
 _Avoid_: Clip, snippet
 
 **Action**:
-Something a person can ask the app to do by name, such as bold, undo, new note, paste or move the caret left. Keys,
-toolbar buttons, menus and scripts all name actions. Typed text and pointer gestures are input, not actions. An
-action may produce an edit or none.
+Something the app is asked to do, stated as data, such as bold, undo, new note, move the caret left, insert this
+text or put the selection here. Applying an action changes the interface model, produces an edit, or both. Some
+actions have a name, and keys, toolbar buttons, menus and scripts name those. Typed text and pointer gestures are
+input; the interface turns input into actions.
 _Avoid_: Command, shortcut
+
+**Interface model**:
+What the app holds about what the person is doing that is not content: the selection, the typing format, composing
+text, whether the toolbar shows, a list item being dragged, the text size and whether the window has the keyboard's
+focus. It changes only when an action is applied.
+_Avoid_: UI model, view model, session
 
 ### On screen
 
@@ -161,7 +193,8 @@ _Avoid_: Scroll (as a name for this), scroll view, canvas, document
 
 **Note view**:
 A note as laid out in a notebook view: its blocks, with a top margin above them and a bottom margin below. A note
-shorter than the viewport gets margins large enough for it to be seen alone.
+shorter than the viewport gets margins large enough for it to be seen alone. Neither margin is ever less than the
+minimum the theme sets.
 _Avoid_: Note page, slot
 
 **Top margin**:
@@ -187,8 +220,8 @@ A note height worked out from the note's block count and text bytes, used until 
 _Avoid_: Guess
 
 **Notebook height**:
-The height of a whole notebook view: every note view and note separator, and any room kept at its end for the new
-note control.
+The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
+note, and any room kept below the last note for an on-screen keyboard.
 _Avoid_: Spine, height map
 
 **Viewport offset**:
@@ -231,6 +264,94 @@ the person asks for it from the toolbar.
 _Avoid_: Callout, context menu (for this menu)
 
 **New note control**:
-The control at the end of a notebook view, below the last note, that makes a new note. It shows under a mouse; with a
-finger it appears only when the person pulls past the end.
+The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
+bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
+height.
 _Avoid_: Plus button, add button
+
+### Beside the notebook view
+
+**Sidebar**:
+A panel beside the notebook view that a person opens and closes. There are two, the notes sidebar and the info
+sidebar.
+_Avoid_: Pane (for a sidebar), drawer, panel
+
+**Notes sidebar**:
+The sidebar on the left, holding the notebook switcher, search and the note list.
+_Avoid_: Left sidebar, note list pane
+
+**Info sidebar**:
+The sidebar on the right, showing the dates of each note beside it.
+_Avoid_: Right sidebar, info pane, inspector
+
+**Note list**:
+The list of the current notebook's notes in the notes sidebar, one row for each note.
+_Avoid_: Notes list, table of contents
+
+**Notebook switcher**:
+The control in the notes sidebar that shows the current notebook and changes it. It also makes, renames and deletes
+notebooks.
+_Avoid_: Notebook picker, notebook menu
+
+**Note preview**:
+The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note
+has no title, so nothing but its own text is shown.
+_Avoid_: Title, note title, first line
+
+### Settings
+
+**Setting**:
+One choice a person makes about how the app looks or behaves, such as the font or the text width. A setting's value
+belongs to the library or to one notebook, and a notebook's value is used in place of the library's. Each setting
+has a reach.
+_Avoid_: Preference, option, global setting
+
+**Reach**:
+How far a setting's value travels: to every device, to the devices of each platform with a value for each, or
+nowhere beyond this device. The app gives each setting a reach, and a device can narrow a setting's reach to this
+device.
+_Avoid_: Scope, sync flag
+
+**Settings pane**:
+The surface that shows the settings and changes them, opened over the app.
+_Avoid_: Settings sheet, settings window, preferences
+
+**Theme**:
+Every design value the app draws with: fonts, sizes, spacing and the colours for both appearance modes. A person
+chooses some of them through settings, and the rest are fixed.
+_Avoid_: Appearance (for this), style, skin
+
+**Appearance mode**:
+Light or Dark. The appearance mode setting is System, Light or Dark, where System follows the platform.
+_Avoid_: Theme (for this), colour scheme, dark mode
+
+**Text width**:
+The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on
+screen its setting is labelled "Note width".
+_Avoid_: Note width (in code), line width, column width
+
+### Sync
+
+**Library key**:
+The secret that encrypts a library. The device that starts the library makes it, and iCloud Keychain carries it to
+the person's other devices. The server never sees it.
+_Avoid_: Password, seed, master key
+
+**Record**:
+The encrypted copy of one notebook, note or block that the server stores. The server can read a record's name,
+kind, size, when it changed and which device wrote it, and nothing else.
+_Avoid_: Document, row, object
+
+**Device**:
+One install of the app that syncs a library, known to the server by an id the device makes itself.
+_Avoid_: Client, member, peer
+
+**Sync status**:
+What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, sync unavailable, or
+some changes not read.
+_Avoid_: Sync state, connection
+
+**Joining**:
+A device bringing the notes it holds into a library: the first time it syncs, and when it moves from a younger
+library into the oldest one its keychain holds. Both sets of notes are kept.
+_Avoid_: Linking, merging libraries, restoring

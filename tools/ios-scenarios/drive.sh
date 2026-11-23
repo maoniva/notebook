@@ -1,6 +1,8 @@
 #!/bin/bash
 # Runs one scenario's steps against the app (mode "app") or the platform's own UITextView (mode "ref"), saving each
-# dump and screenshot to <out>/<mode>-<name>.
+# dump and screenshot to <out>/<mode>-<name>. After launching, it taps the top of the screen, which focuses the text,
+# and dismisses the keyboard's first-use sheet if one shows; with SCENARIO_KEYBOARD_DOWN set it leaves out the tap, so
+# the scenario starts with the keyboard down, as a person finds it at launch.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -11,13 +13,41 @@ mkdir -p "$out"
 scenario="$here/scenario.sh"
 bash "$scenario" keyboards ${SCENARIO_KEYBOARDS:-"en_US@sw=QWERTY;hw=Automatic"} "emoji@sw=Emoji"
 bash "$scenario" launch "$mode"
-bash "$here/hid.sh" tap:330,100 wait:1.5 maybe:Continue
+if [ -n "${SCENARIO_KEYBOARD_DOWN:-}" ]; then
+  bash "$here/hid.sh" maybe:Continue
+else
+  bash "$here/hid.sh" tap:330,100 wait:1.5 maybe:Continue
+fi
 sleep 1.5
 data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
 point() {
   bash "$scenario" notify locate "$1"
   sleep 0.4
+  echo "$1: $(cat "$data/Documents/point.txt")" >> "$out/$mode-points.txt"
   cut -d, -f1,2 "$data/Documents/point.txt"
+}
+placed() {
+  bash "$scenario" notify place "$1"
+  sleep 0.4
+  echo "$1: $(cat "$data/Documents/point.txt")" >> "$out/$mode-points.txt"
+  cut -d, -f1,2 "$data/Documents/point.txt"
+}
+place_of_kind() {
+  if [ "$1" = Middle ]; then
+    cut -d, -f1,2 "$data/Documents/point.txt"
+    return
+  fi
+  bash "$scenario" notify kinds
+  sleep 0.6
+  cat "$data/Documents/kinds.txt" >> "$out/$mode-kinds.txt"
+  python3 -I -c '
+import sys
+runs = [line.split(",") for line in open(sys.argv[1]).read().split()]
+chosen = [run for run in runs if run[0] == sys.argv[2]]
+if not chosen:
+    raise SystemExit(f"nothing of kind {sys.argv[2]} down the middle: {runs}")
+_, x, top, bottom = chosen[int(sys.argv[3])]
+print(f"{float(x):.1f},{(float(top) + float(bottom)) / 2:.1f}")' "$data/Documents/kinds.txt" "$1" "$2"
 }
 shifted() {
   python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x:.1f},{y + float(sys.argv[2]):.1f}')" "$1" "${2:-0}"
@@ -44,11 +74,82 @@ for step in "$@"; do
       flush
       IFS=: read -r from to timing dy <<<"$argument"
       pending+=("drag:$timing,$(shifted "$(point "$from")" "${dy:-0}"),$(shifted "$(point "$to")" "${dy:-0}")") ;;
+    tapbeside)
+      flush
+      bash "$scenario" notify caret; sleep 0.4
+      bash "$here/hid.sh" "tap:$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')[:2]); print(f'{x + float(sys.argv[2]):.1f},{y:.1f}')" "$(cat "$data/Documents/point.txt")" "$argument")" ;;
+    caretdrag)
+      flush
+      IFS=: read -r name timing moves <<<"$argument"
+      bash "$scenario" notify caret; sleep 0.4; start="$(cut -d, -f1,2 "$data/Documents/point.txt")"
+      path="$(python3 -I -c "
+import sys
+x, y = map(float, sys.argv[1].split(','))
+moves = [float(value) for value in sys.argv[2].split(',')]
+print(','.join(f'{x + dx:.1f},{y + dy:.1f}' for dx, dy in zip(moves[::2], moves[1::2])))" "$start" "$moves")"
+      bash "$here/hid.sh" "drag:$timing,$start,$path"
+      sleep 1.5
+      lift="$(echo "$path" | awk -F, '{print $(NF-1)","$NF}')"
+      bash "$scenario" notify caret; sleep 0.4; ended="$(cut -d, -f1,2 "$data/Documents/point.txt")"
+      bash "$scenario" notify nearest "$lift"; sleep 0.4; nearest="$(cut -d, -f1,2 "$data/Documents/point.txt")"
+      echo "$name start=$start lift=$lift caret=$ended nearest=$nearest" >> "$out/$mode-drags.txt" ;;
+    dragtoy)
+      flush
+      IFS=: read -r from y timing <<<"$argument"
+      start="$(point "$from")"
+      pending+=("drag:$timing,$start,${start%%,*},$y") ;;
+    holdaty)
+      flush
+      IFS=: read -r from y approach hold jitter period <<<"$argument"
+      start="$(placed "$from")"
+      pending+=("glide:0.3,$approach,$hold,${jitter:-0},${period:-0},$start,${start%%,*},$y") ;;
+    near)
+      flush
+      IFS=: read -r offset dx dy gesture extra <<<"$argument"
+      pending+=("$gesture:$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y + float(sys.argv[3]):.1f}')" "$(point "$offset")" "$dx" "$dy")${extra:+,$extra}") ;;
+    placeat)
+      flush
+      IFS=: read -r offset gesture <<<"$argument"
+      pending+=("$gesture:$(placed "$offset")") ;;
+    refshowat) flush; [ "$mode" = ref ] && { bash "$scenario" notify showat "$argument"; sleep 0.6; } ;;
+    showat) flush; bash "$scenario" notify showat "$argument"; sleep 0.6 ;;
+    pan)
+      flush
+      IFS=: read -r from dy timing <<<"$argument"
+      start="$(point "$from")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    on)
+      flush
+      IFS=: read -r kind index gesture extra <<<"$argument"
+      pending+=("$gesture:$(place_of_kind "$kind" "$index")${extra:+,$extra}") ;;
+    panon)
+      flush
+      IFS=: read -r kind index dy timing <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      pending+=("drag:$timing,$start,$(shifted "$start" "$dy")") ;;
+    sidewayson)
+      flush
+      IFS=: read -r kind index dx timing <<<"$argument"
+      start="$(place_of_kind "$kind" "$index")"
+      end="$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y:.1f}')" "$start" "$dx")"
+      pending+=("drag:$timing,$start,$end") ;;
+    show) flush; bash "$scenario" notify show "$argument"; sleep 0.6 ;;
+    scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
+    record) flush; bash "$scenario" notify record "$argument" ;;
+    bgscrolled)
+      flush
+      IFS=, read -r delay name <<<"$argument"
+      (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
+    kinds) flush; bash "$scenario" notify kinds; sleep 0.6; cp "$data/Documents/kinds.txt" "$out/$mode-kinds-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;
-    *) pending+=("$step") ;;
+    *) pending+=("${step//\{mode\}/$mode}") ;;
   esac
 done
 flush
+wait
 bash "$scenario" dump "$out/$mode-final"
+for reading in "$data/Documents/"scrolled-*.txt; do
+  [ -e "$reading" ] && cp "$reading" "$out/$mode-$(basename "$reading")"
+done
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true

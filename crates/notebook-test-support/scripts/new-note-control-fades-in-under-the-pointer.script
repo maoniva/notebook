@@ -1,5 +1,5 @@
-# The new note control fades in over 150 ms while the mouse is over its place, the room at the end of the notebook
-# view, and fades out over 200 ms once the mouse leaves it. It moves no block as it shows or hides.
+# The new note control fades in over 150 ms while the mouse is over its place, the end of the last note view's
+# bottom margin, and fades out over 200 ms once the mouse leaves it. It moves no block as it shows or hides.
 #
 # The place is 536 to 600 on screen at the end, as in `new-note-control-press`; 600, 570 is in it but beside the
 # control, so the control is drawn without the mouse's hover. Halfway through a fade the control's colours are
@@ -16,33 +16,33 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect frame
-expect block tops 826 860
+expect block tops 853 887
 expect no control for new note
 
-move pointer to 400 300
+move pointer to 400 307
 refresh
 expect no frame
 
-move pointer to 600 570
+move pointer to 600 577
 refresh
 expect frame
 expect no control for new note
-expect block tops 826 860
+expect block tops 853 887
 wait 75 ms
 refresh
 expect frame
 expect frame like new-note-control-half-faded-in
 expect control for new note at 387 555, 26 by 26
-expect block tops 826 860
+expect block tops 853 887
 wait 75 ms
 refresh
 expect frame
 expect frame like new-note-control-shown
-expect block tops 826 860
+expect block tops 853 887
 refresh
 expect no frame
 
-move pointer to 400 300
+move pointer to 400 307
 refresh
 expect frame
 wait 100 ms
@@ -54,6 +54,6 @@ wait 100 ms
 refresh
 expect frame
 expect no control for new note
-expect block tops 826 860
+expect block tops 853 887
 refresh
 expect no frame

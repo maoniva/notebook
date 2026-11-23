@@ -1,0 +1,61 @@
+# A press past the end of a line that breaks inside a word puts the caret after the line's last letter, drawn at the
+# end of that line, though its text offset is also where the next line starts. The line start and end keys and the
+# arrow keys agree with where the caret is drawn: the line end key reaches the same place, moving up and down keeps
+# the line, and moving left from just after the break puts the caret at the start of the next line.
+#
+# The app area is 800 pixels wide, so the text is 640 wide and starts 80 from the left. The body block's long word
+# does not fit on one line, so its first line breaks inside it, after offset 75.
+
+note
+  large heading "Words"
+  body "Pneumonoultramicroscopicsilicovolcanoconiosisandantidisestablishmentarianismtogether is a long word."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+expect block tops 232 290
+
+click at 790 297
+expect caret at note 1 block 2 offset 75
+refresh
+expect caret drawn at 718 290
+
+# The line start and end keys keep to the first line.
+press keys for move to line start
+expect caret at note 1 block 2 offset 0
+press keys for move to line end
+expect caret at note 1 block 2 offset 75
+refresh
+expect caret drawn at 718 290
+press keys for move to line end
+expect caret at note 1 block 2 offset 75
+
+# Down and up come back to the end of the first line.
+press keys for move down
+expect caret at note 1 block 2 offset 100
+press keys for move up
+expect caret at note 1 block 2 offset 75
+refresh
+expect caret drawn at 718 290
+
+# Right goes on to the second line, and left from there puts the caret at its start.
+press keys for move right
+expect caret at note 1 block 2 offset 76
+press keys for move left
+expect caret at note 1 block 2 offset 75
+refresh
+expect caret drawn at 79 316
+press keys for move to line start
+expect caret at note 1 block 2 offset 75
+press keys for move to line end
+expect caret at note 1 block 2 offset 100
+press keys for move to line start
+expect caret at note 1 block 2 offset 75
+refresh
+expect caret drawn at 79 316
+press keys for move left
+expect caret at note 1 block 2 offset 74
+refresh
+expect caret drawn at 709 290

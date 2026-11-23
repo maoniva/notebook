@@ -11,6 +11,10 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
+- A `git push` to `main` or a phase branch runs `livetree task verify` first (`.githooks/pre-push`). When verify
+  queues for long, the idle `ssh` connection to GitHub drops, and the push fails with exit code 141 after verify
+  passed. Keep the connection alive:
+  `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
@@ -26,7 +30,6 @@ when written; check it still holds before relying on it, and fix this file when 
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
   `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
   tasks do this already.
-- Each worktree has its own `target` folder of several GB, so the first build in a new worktree is slow.
 - `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
   worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
   run only your scripts with `livetree task drive -- <script-name> ...`.
@@ -51,6 +54,60 @@ when written; check it still holds before relying on it, and fix this file when 
   - A window too large for the virtual monitor is maximised: give the monitor room for the window and the top bar.
 - Generated libraries are kept in a folder per library file version,
   `/var/tmp/notebook-rust/generated-libraries/version-<n>/`, so a branch that raises the version makes its own.
+- systemd-tmpfiles deletes a file under `/var/tmp` 30 days after it was last used, file by file. What must last, such
+  as the iOS SDK copied from the Mac, lives in the home folder instead (`~/.local/share/notebook-rust-apple/`).
+
+### Build folders
+
+- Each worktree has its own `target` folder. Built cold, the test programs take about five minutes (294 s, 278 crates,
+  6.7 GB). Run `tools/warm-worktree.sh` first in a new worktree: it makes a reflink copy of each build folder of the
+  primary checkout's `target`, `debug`, `release` and each other target's, such as `aarch64-apple-ios/debug`, in about
+  5 s, which owns no disk of its own until it builds, then trims from the copies every build the latest builds of the
+  workspace's crates do not reach, in about 6 s more. Its first build then compiles only the workspace's own 22
+  crates, whose paths differ from the primary checkout's: about 20 to 50 s, and about 5 GB of its own after a
+  `verify`. Every crate from the registry stays fresh. A branch whose `Cargo.lock` differs from the primary checkout's
+  compiles what changed on top. Run again, it keeps each folder that is there and copies the others; it holds cargo's
+  locks in each source folder while it copies that folder, so a build there waits a few seconds; and where no reflink
+  copy can be made it refuses rather than copy for real.
+- Measured on 21 November 2026 in new worktrees at load averages of 8 to 12 on 12 cores: `livetree task verify`
+  took 343 s with only `target/debug` copied, 232 s of it the architecture's checks compiling for iOS, macOS, the
+  web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
+  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy.
+- `.ltconf` runs it as `livetree init`'s script, which T3 Code runs for each new worktree of this project.
+- The disk is btrfs, mounted `noatime`, so a file's access time says nothing about its use, and tools that trim by
+  it, such as `cargo sweep`, would remove builds still in use. Cargo keeps every build of a crate it ever made, one
+  for each set of dependencies, so a `target` grows without end: the primary checkout's reached 42 GB in two days,
+  32 GB of it builds nothing reaches. `tools/trim-build-folders.py` removes those, from cargo's fingerprints, and
+  the systemd user timer `notebook-rust-trim-build-folders.timer` runs it every day at 04:00 on every worktree.
+  `systemctl --user list-timers` shows it, and `journalctl --user -u notebook-rust-trim-build-folders` its reports.
+  `tools/trim-build-folders.py --dry-run` reports what it would remove now. Files a reflink copy shares with another
+  `target` free no space until the other copy lets them go too.
+- There is no shared compile cache: sccache was measured and left off (`docs/open-questions/0002-shared-compile-cache.md`).
+
+### Building the iPhone app and the Mac app on Linux
+
+- `tools/mac-app-linux.sh build` builds and bundles the Mac app here, with no Mac, after
+  `tools/setup-apple-linux.sh macos`; `tools/mac-app-linux.sh install <library>` then copies it to the Mac over
+  `ssh` and installs it (`docs/installing.md`). The macOS SDK is beside the iOS one, under the same permission.
+- `tools/share-iphone.sh` builds, signs and shares the iPhone app here, with no Mac, after
+  `tools/setup-apple-linux.sh ios` (`docs/installing.md`). Apple's SDK and the owner's signing key are on this
+  machine with the owner's permission; keep both, and the link, out of the repository, commits, issues and logs.
+- `cc-rs` refuses an `SDKROOT` with `..` in it and then fails looking for `xcrun`: give it a plain absolute path.
+- Built without `-platform_version`, `rust-lld` records SDK 17.0 for iOS and 13.0 for macOS in the binary in place of
+  the SDK's own version, and iOS and AppKit then give the app older behaviours. `tools/build-apple-linux.sh` passes
+  it, with the lowest system version a build on the Mac records: 17.0 for iOS, and Rust's default, 11.0, for macOS.
+- `rcodesign verify` reports a CMS error on every ad hoc signature, also a valid one: only the Mac's `codesign`
+  checks the Mac app's signature in full.
+- The Mac's `tar` writes `SCHILY.fflags` headers, and GNU `tar` warns once for each unless given
+  `--warning=no-unknown-keyword`.
+
+### Tailscale on Linux
+
+- `tailscale` is on the `PATH`, and this user is Tailscale's operator, so `tailscale serve` needs no `sudo`. The
+  machine's name on the tailnet is the first of `CertDomains` in `tailscale status --json`.
+- The owner's Serve entries are on ports 443, 4443, 8443 and 10443: leave them exactly as they are. Foreground
+  sessions (`Foreground` in `serve status --json`) come and go as other agents' previews start and stop.
+  `tools/share-iphone.sh` uses 47443 to `127.0.0.1:47480`, as on the Mac. Never use Funnel.
 
 ## The Mac
 
@@ -82,6 +139,8 @@ none of which is on an `ssh` command's `PATH`.
   `livetree task --medium -- cargo ... -j 2` (about 70 s for a release build of the desktop program).
 - Signing for the iPhone needs the login keychain, which an `ssh` shell cannot use: run it through
   `tools/in-login-session.sh`. `docs/installing.md` has the whole install sequence.
+- The Mac app the owner opens is built on Linux and installed over `ssh` (`tools/mac-app-linux.sh`), so a busy Mac
+  does not hold it up. What it keeps there is in `/var/tmp/notebook-rust/mac-app-from-linux/`.
 
 ### What an agent cannot do there
 
@@ -102,8 +161,11 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
   (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
   the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
-  `expect frame like` compares there, allowing 2 in a channel for the graphics card (`docs/design/scripts.md`). A
+  `expect frame like` compares there, allowing 4 in a channel for the graphics card (`docs/design/scripts.md`). A
   script whose app area is taller than the display's 900 points fails there.
+- From a batch started with `nohup`, `livetree task drive` fails before running any script: it refuses to nest the
+  display lease `tools/drive-mac.sh` takes inside its own task. Run `tools/drive-mac.sh [script-name ...]` directly
+  there, which leases the display itself.
 - `tools/compare-scrolling-mac.sh [scroll ...]` runs a scroll on the program and on `NSTextView` and prints where
   their traces differ (`docs/design/driving-a-host.md`, "Scroll traces on macOS"). It plays trackpad drags, wheel
   clicks, drags past either end and a drag of the scroll bar's knob inside the program, with no permission, on the

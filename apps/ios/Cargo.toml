@@ -16,6 +16,6 @@ test = false
 workspace = true
 
 [dependencies]
-host = { path = "../../crates/host" }
+host-ios = { path = "../../crates/host-ios" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }

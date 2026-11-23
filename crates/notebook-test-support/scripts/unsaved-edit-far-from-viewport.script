@@ -140,14 +140,14 @@ type "!"
 refresh
 expect note 14 blocks body "Note 14 block 1", body "Note 14 block 2", body "Note 14 block 3", body "Note 14 block 4", body "Note 14 block 5", body "Note 14 block 6", body "Note 14 block 7", body "Note 14 block 8!"
 
-move scroller to 0 dragging
+move scroller notebook to 0 dragging
 refresh
 expect frame
 expect block reads around a place
 expect saves refused
-expect blocks loaded from note 1 block 1 to note 4 block 6 and no others
+expect blocks loaded from note 1 block 1 to note 2 block 8 and no others
 
-move scroller to 9999 dragging
+move scroller notebook to 9999 dragging
 refresh
 expect frame
 expect block reads around a place

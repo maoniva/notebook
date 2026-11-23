@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 
-use geometry::{Point, Vector};
+use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, Modifiers, PointerShape, ScrollDelta,
     ScrollEvent, ScrollPhase, Scrolling,
@@ -11,6 +10,7 @@ use notebook_model::{NoteId, Time};
 use notebook_store::{Save, ViewportAnchorToSave};
 
 use crate::generated_library::{make_library_file, write_library_file};
+use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::haptic_steps::ScriptHaptics;
@@ -40,11 +40,9 @@ mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
 
-const LIBRARIES_FOLDER: &str = "/var/tmp/notebook-rust/scripts";
+const LIBRARIES_AREA: &str = "scripts";
 
 const MOST_REPEATS: u32 = 100_000;
-
-static NEXT_LIBRARY: AtomicU32 = AtomicU32::new(0);
 
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
@@ -55,6 +53,7 @@ pub struct ScriptRun {
     requests: Vec<HostRequest>,
     drawn_frames: DrawnFrames,
     names: LibraryNames,
+    library_folder: ScratchFolder,
     library_path: PathBuf,
     launched_at: Time,
     app_settings: AppSettings,
@@ -63,6 +62,7 @@ pub struct ScriptRun {
     haptics: ScriptHaptics,
     clipboard: ScriptClipboard,
     text_input_requests: Vec<String>,
+    fingers_at: Option<Point>,
 }
 
 impl ScriptRun {
@@ -82,12 +82,9 @@ impl ScriptRun {
             SceneLibrary::Written(notes) => written_library(notes)?,
             SceneLibrary::Empty => Save::default(),
         };
-        let folder = PathBuf::from(LIBRARIES_FOLDER).join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT_LIBRARY.fetch_add(1, Ordering::Relaxed)
-        ));
-        let path = folder.join("library.sqlite");
+        let library_folder = ScratchFolder::new(LIBRARIES_AREA)
+            .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
+        let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
         make_library_file(save, &path)
             .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
@@ -98,8 +95,12 @@ impl ScriptRun {
         };
         let app =
             launched_app(&path, scene.launched_at, app_settings, &storage).map_err(failure)?;
-        let Some(host) =
-            open_host(app, host.state(scene.app_area), host.words()).map_err(failure)?
+        let Some(host) = open_host(
+            app,
+            host.state_at(scene.app_area, scene.scale),
+            host.words(),
+        )
+        .map_err(failure)?
         else {
             return Ok(None);
         };
@@ -111,6 +112,7 @@ impl ScriptRun {
             requests: Vec::new(),
             drawn_frames: DrawnFrames::default(),
             names,
+            library_folder,
             library_path: path,
             launched_at: scene.launched_at,
             app_settings,
@@ -119,6 +121,7 @@ impl ScriptRun {
             haptics: ScriptHaptics::default(),
             clipboard: ScriptClipboard::default(),
             text_input_requests: Vec::new(),
+            fingers_at: None,
         };
         run.take_requests();
         Ok(Some(run))
@@ -140,6 +143,7 @@ impl ScriptRun {
                 self.take_clipboard_input(clipboard)
             }
             Step::Clipboard(clipboard) => self.check_clipboard(clipboard),
+            Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
         };
         self.take_requests();
@@ -200,17 +204,20 @@ impl ScriptRun {
                 self.haptics.wait(duration);
                 return Ok(());
             }
-            InputStep::Scroll(delta) => self.scroll(delta, ScrollPhase::Wheel),
-            InputStep::Fingers { phase, pixels } => {
-                self.scroll(ScrollDelta::Pixels(Vector::new(0.0, pixels)), phase)
+            InputStep::Scroll { delta, at } => {
+                self.fingers_at = None;
+                self.scroll(delta, ScrollPhase::Wheel, at)
             }
-            InputStep::MoveScroller { offset, motion } => self.move_scroller(offset, motion),
-            InputStep::MoveScrollerBy { distance, motion } => {
-                self.move_scroller_by(distance, motion)
+            InputStep::Fingers { phase, pixels, at } => {
+                if phase == ScrollPhase::FingerStart {
+                    self.fingers_at = at;
+                }
+                self.scroll(ScrollDelta::Pixels(pixels), phase, self.fingers_at)
             }
             InputStep::AppArea(size) => self.host.resize_app_area(size),
             InputStep::Pointer(pointer_step, place) => self.use_mouse(pointer_step, place),
             InputStep::WindowFocus(focused) => Ok(self.host.set_window_focus(focused)),
+            InputStep::Appearance(appearance) => self.host.change_appearance(appearance),
             InputStep::LaunchAgain(anchor) => return self.launch_again(anchor),
             InputStep::PressKeysFor(row) => self.press_keys_for(row),
             InputStep::Type(ref text) => Ok(self.type_text(text)),
@@ -279,21 +286,35 @@ impl ScriptRun {
         self.host.launch_again(app)
     }
 
-    fn scroll(&mut self, delta: ScrollDelta, phase: ScrollPhase) -> Result<EventOutcome, String> {
+    fn scroll(
+        &mut self,
+        delta: ScrollDelta,
+        phase: ScrollPhase,
+        at: Option<Point>,
+    ) -> Result<EventOutcome, String> {
         let state = self.host.state();
-        if state.abilities.scrolling == Scrolling::HostScroller {
-            return Err(
-                "a host that owns its scroller sends no scrolling input; move the scroller instead"
-                    .to_owned(),
-            );
-        }
         let middle = Point::new(state.area.size.width / 2.0, state.area.size.height / 2.0);
-        Ok(self.host.send_scroll(ScrollEvent {
+        let scroll = ScrollEvent {
             delta,
             phase,
-            position: middle,
+            position: at.unwrap_or(middle),
             modifiers: Modifiers::NONE,
-        }))
+        };
+        if state.abilities.scrolling == Scrolling::HostScroller {
+            if phase != ScrollPhase::Wheel {
+                return Err(
+                    "a host that owns its scrollers sends no trackpad input; move the scroller instead"
+                        .to_owned(),
+                );
+            }
+            return self.host.turn_platform_wheel(scroll);
+        }
+        Ok(self.host.send_scroll(scroll))
+    }
+
+    /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.
+    pub fn keep_library(self) -> PathBuf {
+        self.library_folder.keep().join("library.sqlite")
     }
 
     /// Ends the run once every step has passed.
@@ -314,8 +335,7 @@ impl ScriptRun {
             Expectation::TextSize(expected) => self.check_text_size(*expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
-            Expectation::ScrollerMoves(expected) => self.check_scroller_moves(expected),
-            Expectation::ScrollerAt { offset, extent } => self.check_scroller_at(*offset, *extent),
+            Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
             Expectation::Caret(position) => self.check_caret(*position),
@@ -328,8 +348,16 @@ impl ScriptRun {
             Expectation::NoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),
             Expectation::ComposingRange(expected) => self.check_composing_range(*expected),
             Expectation::InputText(expected) => self.check_input_text(expected),
+            Expectation::CaretRectAnswered { offset, rect } => {
+                self.check_caret_rect_answered(*offset, *rect)
+            }
+            Expectation::SelectionRectsAnswered(expected) => {
+                self.check_selection_rects_answered(expected)
+            }
+            Expectation::SelectionDrawn(expected) => self.check_selection_drawn(expected),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
+            Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::Saving(saving) => self.check_saving(saving),

@@ -5,19 +5,219 @@ which the owner asked to match on 20 November 2026 ("as similar to the swift ver
 toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built is ours: our own controls, drawn by
 our own code, the same on every platform (ADR 0009). The Swift sources are listed in issue #82.
 
-When the toolbar shows and hides is not part of this note: it floats beside the selection while a selection made with
-the pointer or a finger is shown, as `notebook-app` decides.
+Whether the toolbar shows is a field of the interface model, which only applying an action changes
+(`docs/design/interface-model.md`); the rules below are written there and in the input that sends the actions.
+
+## When it shows with a finger
+
+The owner's rule (spec #87, ticket #98): the toolbar shows at the moments iOS would show its own edit menu.
+
+- It shows when the person selects text, or taps the caret where it already is.
+- A tap counts as on the caret when it lands close to it and the finger barely moves, held for any time: a little
+  more forgiving than iOS's own edit menu, as the owner asked on 22 November 2026 ("A first tap should not show the
+  toolbar unless the tap is close to the caret"; "more-or-less the native behavior, maybe just a slight bit more
+  forgiving"). Such a tap leaves the caret where it was. The numbers are under "A tap on the caret", below.
+- A first tap that only places the caret shows nothing.
+- Tapping the caret in place again while the toolbar shows hides it.
+- A tap anywhere outside the toolbar hides it: on the text, where the platform moves the selection, and on the paper
+  or a control, where the touch comes to the app. Starting to type or compose hides it, and so does a scroll by the
+  person, as before.
+- A tap on the paper above a note's first block or below its last puts the caret at the note's start or end, and
+  counts as a tap on the text there, as the owner asked on 22 November 2026 ("tapping above or below should actually
+  just count as a normal tap, so it shows the toolbar only if the caret was already at the beginning or end
+  respectively"). While the keyboard is up, a tap that finds the caret already where it puts it is a tap on the caret
+  in place: it shows the toolbar, or hides it when it showed as the finger touched down. A tap that moves the caret
+  shows nothing, and hides a shown toolbar, as any tap elsewhere does. With the keyboard down the tap only places the
+  caret and raises the keyboard, wherever the caret was, as a first tap on the text does: the note is not being
+  edited, so there is no caret of the person's to tap in place. This replaces the rule of 21 November 2026, under
+  which the tap always showed the toolbar while the keyboard was up.
+
+A host whose `edit_menu` is `OnRequest` never shows the platform's edit menu by itself, and sends
+`HostEventKind::EditMenuWanted` in its place, which the app applies as `Action::EditMenuWanted`. It says whether a
+short tap that left the selection as it was came just before (`after_tap_in_place`). Applying it shows the toolbar,
+except that it hides the toolbar when it came after a tap in place, the selection is a caret and the toolbar shows.
+The platform moving the selection somewhere new hides the toolbar, and a finger touching down anywhere but the
+toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
+shows it again.
+
+**While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
+drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
+hide, then reappear on drag end"), and as iOS hides its edit menu while a handle or the loupe moves. A host whose
+platform runs the selection gestures sends `HostEventKind::PlatformSelectionDragStarted` and
+`PlatformSelectionDragEnded`, which the app applies as `Action::StartPlatformSelectionDrag` and
+`EndPlatformSelectionDrag`.
+
+- The drags are a selection handle's, the loupe's of a long press on the caret or the text, and any other gesture of
+  UIKit's over the text that moves the selection with the finger, edge scrolling included, since the host's own
+  edge scrolling moves the selection only while such a gesture lasts.
+- The drag starts when UIKit's gesture begins, which for a handle is its first movement: a touch on a handle that
+  does not move hides nothing. How soon iOS's own menu hides was not measured (`docs/not-yet.md`).
+- Starting it hides a shown toolbar, which shrinks away where it was. Until the drag ends nothing shows the toolbar:
+  the platform moving the selection hides it anyway, and the platform wanting its edit menu is noted and not shown.
+- The drag ends when its finger lifts, or when the platform takes the finger away, which ends it the same way. The
+  toolbar then shows, placed afresh for the selection as it now is and growing in, when it showed as the drag started
+  and the selection holds characters, or when the platform wanted its edit menu during the drag. A caret, as after
+  a drag of the loupe, keeps today's rule and shows nothing unless the platform asks after the drag.
+- A drag that starts with no toolbar shown, such as a handle's after Copy, shows nothing at its end by itself; the
+  toolbar shows when the platform asks for its edit menu after the drag, as it does after it selects.
+- A drag that ends while the toolbar still shrinks shows it again from where it was drawn, at the place for the new
+  selection, as a toolbar shown while it shrinks does.
+- The platform's paste control hides and shows with the toolbar, as on any hiding and showing.
+- With a mouse nothing changes: the app runs the selection gestures there and the host sends neither event, which
+  the app ignores on such a host.
+
+**While the keyboard floats the caret**, as the person holds its space bar and drags, the toolbar stays as it was:
+shown where it was, or hidden. iOS leaves its edit menu so, shown at the place it had, through the drag and after the
+finger lifts (`docs/research/ios-space-bar-caret.md`). It is not a drag of the selection by the rules above, though
+a finger moves the selection, since iOS does not hide its menu for it. The host sends
+`HostEventKind::KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, which the app applies as
+`Action::StartKeyboardCaretFloat` and `EndKeyboardCaretFloat`.
+
+- Until the float ends, the platform moving the selection does not hide the toolbar, and the toolbar keeps the place
+  it had (`ToolbarPlacement::carry_to`).
+- After it, the toolbar keeps that place over the caret the float left, until the selection moves again, which hides
+  it as any move by the platform does.
+
+On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActions:`, and the host answers an empty
+menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
+did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place
+when no touch is down, the last ended less than 0.5 s before the ask, it was held under 0.35 s, and the platform has
+not changed the selection since it began. A touch on the paper, which UIKit's gestures do not take, is passed to the
+app as a finger going down, and on to UIKit as before.
+
+### A tap on the caret
+
+UIKit asks for its edit menu after a tap on the caret only when the finger neither held nor moved. A finger that
+rests on the caret for about a tenth of a second, or moves a point, starts UIKit's drag of the caret
+(`UIVariableDelayLoupeGesture`): the caret follows the finger, which looks like the start of a drag, UIKit puts it
+back when the finger lifts, and asks for nothing, so the toolbar did not show. That was the tap that did nothing,
+measured in the simulator on 22 November 2026 on builds before and after the toolbar hid during a drag. The iOS host
+therefore tells a tap on the caret itself (`host_ios::CaretTap`):
+
+- The finger touches down on the text while the selection is a caret, within the distances below of it, and lifts
+  having moved no further than the movement below from where it touched down. It may be held for any time. A touch
+  that starts less than 0.35 s after the last finger lifted is the second tap of UIKit's double tap, which selects a
+  word, and is no tap on the caret.
+- While it lasts the host refuses the selection UIKit sets, so the caret stays still under the finger, and tells the
+  app of no drag of the selection. Once the finger moves further, the touch is UIKit's drag, which moves the caret
+  and hides the toolbar as before.
+- When it lifts the host asks the app for the toolbar as after a tap in place, which shows it or, when it shows, hides
+  it, and for 0.5 s refuses the selection UIKit sets for the touch and drops UIKit's own ask.
+- A tap further away is UIKit's as before: it moves the caret, or, when UIKit puts the caret where it already is,
+  UIKit asks and the toolbar shows. UIKit remembers where it last put the caret, also when the host refused it, so it
+  can take a tap that moves the caret for a tap on it and ask; the host drops an ask that comes within 0.5 s of a
+  tap held under 0.35 s that moved the selection to a caret, since a tap that only places the caret shows nothing.
+
+| | `UITextView`, measured | The app |
+|---|---|---|
+| Sideways from the caret | wherever UIKit puts the caret where it is: 5 to the right and 6 to the left of a caret at the start of a word, not 6 and 8 | 8 to either side, and further where UIKit puts the caret where it is |
+| Above and below | the caret's line | the caret's line and 2 more |
+| Movement before lifting | 1 shows the menu; 2 or 3 drags the caret and shows none | 4; 5 drags |
+| How long it is held | any: still holds of 0.2, 0.4, 0.7 and 1.2 s showed the menu | any |
+
+The measurements are of `UITextView` in the iOS 26.5 simulator at its 17-point text, with taps of `idb` that touch
+down, move in steps of a sixtieth of a second and lift, in points; the app's text was at 13 points. A real finger
+moves more than a simulated one, which is why the app allows a few points of movement. The owner can ask for more or
+less of any of them: they are `CARET_TAP_SIDEWAYS`, `CARET_TAP_ABOVE_AND_BELOW` and `CARET_TAP_MOVEMENT` in
+`host-ios`.
+
+### A drag of the caret
+
+A touch on the caret that moves further than a tap on the caret may is UIKit's drag of the caret: the caret
+follows the finger and the toolbar hides while it goes, as above. After a slow drag the caret stays where the finger
+left it, as in `UITextView`. After a quick one, of about 5 to 40 points in a tenth of a second, it goes back to where
+the finger touched down: UIKit's tap recognizer of the text takes the lift for a tap and places the caret at the
+touch's start (`docs/research/ios-caret-drag.md`). That is not fixed yet (issue #165), and
+`tools/ios-scenarios/s21-caret-drag.sh` fails until it is.
+
+## When it shows with a mouse
+
+The owner's rule (spec #87, ticket #99):
+
+- A click that only places the caret shows nothing, and hides a toolbar that showed.
+- A right-click shows it. Outside the selection it first puts the caret where it was clicked; inside a selection that
+  holds characters it keeps the selection.
+- It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
+  double or triple click, and on the next move of the mouse after selecting with keys. A press with Shift that grows
+  the selection keeps a shown toolbar where it is.
+- It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
+  hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other
+  way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
+  item back first, and hides the toolbar only when no list item is lifted.
+
+## How it comes and goes
+
+How the toolbar comes and goes depends on the pointer, through the theme the host's pointer picks
+(`Theme::for_pointer`, `Theme::bar_motion`), not on the platform.
+
+**With a mouse or a pen**, as the owner asked on 21 November 2026, it appears and fades as the context menus of macOS
+do (`docs/research/macos-context-menu-fade.md`): it **shows whole at once**, and **fades out over 240 ms, easing out
+as a cubic**, so t ms after it hides it is drawn at (1 - t / 240)³ of its opacity.
+
+**With a finger**, as the owner asked on 22 November 2026 ("copy the default menu animation in for the toolbar. It
+grows in, but make ours 30% faster"; "on iphone it also shrinks out"), it grows in and shrinks away as the edit menu
+of iOS does (`docs/research/ios-edit-menu-animation.md`), with every time 0.7 as long:
+
+- It **grows from a fifth of its size** about the point of its edge that faces the selection, the bottom edge of a
+  toolbar above the selection and the top edge of one below it, across from the selection's middle and kept within
+  the toolbar's ends (`toolbar_grows_from`). Its opacity rises with its size: with p the share of the way grown, it
+  is drawn at p of its opacity and at 0.2 + 0.8 × p of its size.
+- p follows a **spring** of mass 1 that starts still: one undamped swing in 192 ms, damped to 85% of what would stop
+  it overshooting, so that it overshoots by half a percent, cut off whole 266 ms after it shows.
+- It **shrinks back into the same point** on a softer spring, one swing in 228 ms, damped the same, and draws
+  nothing about 175 ms after it hides; the spring would be cut off at 315 ms, but once the toolbar draws at no
+  opacity it never shows again, and the app asks for no more frames.
+- **Shown while it shrinks, or hidden while it grows,** it starts the other spring, still, from where it was drawn.
+  Hidden and shown again between two frames, as when the platform moves the selection while it shows, it is placed
+  afresh and grows from nothing, as iOS grows its menu afresh at a new selection.
+- **While it grows it takes presses** where it will be whole, so that a quick tap is not lost. The platform's paste
+  control is the exception: it takes none until the toolbar is whole (`PlatformPasteControl::takes_presses`), and a
+  tap on it before then reaches the drawn Paste control under it. iOS's own menu was not measured taking a tap while
+  it grows.
+
+Either way:
+
+- All of it comes and goes as one picture: its shadow, fill and edge, its controls, its open menu, and on a host whose
+  paste control is the platform's, that control, at the opacity and the scaling each frame names
+  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is one `DisplayItem::Faded` around
+  one `DisplayItem::Scaled`, which scales what it holds about a point, shadows and clips included, on the processor
+  and on the graphics card alike: the renderer draws its items with the scaling added to its transform, so no other
+  display item changes. The iOS host gives the platform's paste control the same scaling as its view's transform.
+- A motion starts with the first frame after the toolbar shows or hides.
+- While it goes it stays where it was, showing what it showed, and **takes no press**: the pointer and a finger reach
+  what is under it, the platform's paste control takes no touch, and `HitKind::Toolbar` is not answered over it. Its
+  row and menu go back to their start when it is shown again after it has gone wholly.
+- The app asks for frames only while it comes or goes, and draws nothing more once it is still.
+
+## What a press on Cut, Copy or Paste does to it
+
+A press on the toolbar's Cut, Copy or Paste, the platform's own paste control among them, does its action and then
+hides the toolbar, as the owner asked on 22 November 2026 ("after tapping cut copy or paste the toolbar should
+hide"), and it goes as on any hiding. The selection is what the action leaves: Copy keeps it, Cut leaves a caret
+where the cut text was, and Paste a caret after what it put in. The toolbar comes back as it shows anywhere: at the
+next moment the platform would show its edit menu, such as a tap on the selection or on the caret in place. The keys
+for cut, copy and paste are not presses on the toolbar, and leave a shown toolbar shown. So that the app can tell the
+platform's paste control from the platform's paste command, the host sends a press on the control as
+`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
 
 ## One bar, one row
 
 The toolbar is **one bar with fully rounded ends, holding one row of controls**. It never wraps onto a second row.
 When the row is wider than the bar, the row **scrolls sideways inside the bar**, clipped to the bar's rounded inside,
-and it starts at its leading end each time the toolbar is placed afresh.
+and it starts at its leading end each time the toolbar is placed afresh. Ticket #103 makes the row the interface
+kit's first scroll view, with the platform's momentum and bounce and no scroll bar (`docs/design/scroll-view.md`).
 
 The bar is see-through glass as near as our renderer draws it: the paper's colour at 92% over what is behind it, a
-hairline of the ink at 12% drawn over its edge, and a shadow of one rounded fill behind it, a pixel wider on each
-side and a pixel lower. Few layers overlap at its curved ends, so the graphics card draws them within the stored
-images' tolerance. A blur of what is behind it is not drawn (`docs/not-yet.md`, "A blur behind the toolbar").
+hairline of the ink at 12% drawn over its edge, and a soft shadow that floats it over the note, as the platforms'
+own menus and toolbars float. The shadow is the bar's capsule moved 6 down and blurred by a Gaussian whose standard
+deviation is 16, so it is a faint, wide dimming with no dark band at the bar's edge: it fades to nothing about 48 out,
+reaches around the bar on every side and lies somewhat more below it. It is black at 13% where deepest in the light
+appearance and at 36% in the dark one, whose darker paper shows less of it. These values are fitted to iOS's own edit
+menu on white paper, read from a screenshot: its paper is dimmed by about 6% just below the menu, 3% just above and
+4% at its ends, and still by 2% 20 below; a single Gaussian matches that to within about 1% everywhere. It is drawn only
+outside the bar (`DisplayItem::RoundedRectShadow`), so the bar's see-through fill shows the paper with no shadow in
+it, and the hairline, not the shadow, draws the bar's outline. A blur of what is behind it is not drawn
+(`docs/not-yet.md`, "A blur behind the toolbar").
 
 ## What it holds
 
@@ -25,16 +225,16 @@ From the leading end, with dividers (`|`) between groups:
 
 | Pointer | Controls |
 |---|---|
-| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough, highlight \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
-| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough, highlight \| headings \| more |
+| Finger | Cut \| Copy \| Paste \| bold, italic, underline, strikethrough \| list \| outdent, indent \| headings \| Select All \| undo, redo \| more |
+| Mouse or pen | list \| outdent, indent \| bold, italic, underline, strikethrough \| headings \| more |
 
 - **Cut, Copy, Paste and Select All** are words, and each is in the row only while it applies, as the Swift app's
   were: Cut and Copy while the selection holds characters, Paste while the clipboard holds something the app can
   paste (a host says so through the service `CheckClipboard`, below), and Select All while the selection holds
   characters and is not the whole note. Each runs the action of the same name, as its keys do. A word's divider comes
   and goes with it. A mouse's toolbar has none of them: the keys and the platform's menus do that work there.
-- **Highlight** sits with the formats, though the Swift toolbar had none: Phase 1 has no other way to highlight with a
-  finger.
+- **Highlight** has no control, as on the Swift toolbar: the owner took it off on 21 November 2026, for now
+  (`docs/not-yet.md`). Its keys still highlight.
 - **The list control** is one control that shows the list kind a press gives next, in the order bullet, numbered,
   checkbox, none: bullet when the blocks the selection touches are not all one list kind, numbered when they are all
   bullets, checkbox when they are all numbered, and none when they are all checkboxes. A press runs `bullet`,
@@ -42,6 +242,13 @@ From the leading end, with dividers (`|`) between groups:
 - **The headings** are one segmented control of three segments, large heading, small heading and body, on a shared
   track. The segment of the kind every block the selection touches has is drawn raised; none is when they differ. A
   press on a segment runs its action.
+- **The headings' raised fill slides** from the segment chosen before to the one chosen now, over 220 ms, easing out
+  as a cubic, as the platforms' own segmented controls move theirs, whether the choice changed by a press on a
+  segment, by a key or by the selection changing while the toolbar shows; changed again while it slides, it slides
+  on from where it is drawn. It does not slide as the toolbar shows, but starts at the chosen segment, nor when no
+  segment was chosen before or none is now. It is drawn under every segment's label, and the interface kit slides
+  any segmented control's this way (`Row::slide_segment_choices`, `Theme::segment_slide_millis`), by the time of the
+  frame, so the app asks for frames only while it slides.
 - **Undo and redo** are on a finger's toolbar only, since a phone has no keys for them, and are disabled while there is
   no step to undo or redo.
 - **More** opens a small menu by the toolbar: its items as worded controls on the same glass, 8 below the bar with
@@ -63,14 +270,15 @@ In pixels, which are points on Apple platforms.
 | Room: the app area less the covered parts and, on each side, | 12 | 16 |
 | Control, square | 26 | 38 |
 | Picture on a control | 12 | 15 |
+| Plus on a control, each bar's length and thickness | 8 and 1.4 | 10 and 1.75 |
 | Room between items | 2 | 2 |
 | Padding inside the bar, at the ends and above and below | 5 | 6 |
 | Divider: a line 1 wide with 3 on each side, this high | 16 | 20 |
-| Letters (B, I, U, S, the highlighted A), size and line | 14 / 18 | 17 / 22 |
+| Letters (B, I, U, S), size and line | 14 / 18 | 17 / 22 |
 | Words (Cut, the menu's items), size and line, with 10 on each side | 13 / 18 | 15 / 20 |
 | Segment of the headings, wide; the track's height | 30; 24 | 44; 32 |
 | Room before the headings' track | 3 | 3 |
-| Gap between the bar and the selection | 8 | 8 |
+| Gap between the bar and the selection | 8 | 15 |
 
 A control's background is the ink mixed into the paper at 7% under a mouse, 13% while it is on and 16% while it is
 held, in a fully rounded shape, and opaque, so that its picture or letters lie over one fill and the graphics card
@@ -78,21 +286,41 @@ draws them within the stored images' tolerance. A disabled control's picture and
 
 ## Pictures
 
-The controls for the list kinds, outdent, indent, undo, redo and more are **drawn pictures**: lines, curves and dots
-on a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75 units. They are drawn by us,
-since Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and
-`FillRoundedRect`, and the bar's clip with `DisplayItem::Clip`; both renderer targets draw these, and the test in
-`drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are letters drawn in their
-own formats, the highlighted A in highlight, and the headings' segments read T1, T2 and Aa.
+The controls for the list kinds, outdent, indent, undo, redo and more are **drawn pictures**: lines, curves and dots on
+a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75 units. They are drawn by us, since
+Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and `FillRoundedRect`,
+the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
+these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
+letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
+
+## The plus
+
+The new note control shows a **plus**, which the interface kit draws as filled bars on whole device pixels
+(`Button::plus`), not as a picture or as the letter +. The letter was centred by its line, and a font puts + on its
+mathematical axis, below the line's middle: it sat a pixel low and up to half a pixel left, and its strokes fell
+between device pixels at scales 1 and 2. A picture is stroked where its grid falls, so it is not on the device pixels
+either.
+
+- Each bar is 8 long and 1.4 thick under a mouse, 10 and 1.75 with a finger, about 15% longer than the letter, which
+  was 7 long and 1.3 thick. A thicker bar would look heavier than its share of the length, so the thickness grows by
+  about half as much as the length.
+- At the screen's scale, which the row is told (`Row::set_device_scale`), the thickness is rounded to whole device
+  pixels, at least one, and the length to whole device pixels, made one longer where needed so that length and
+  thickness are both even or both odd. The bars then share their middle: the control's middle when the thickness is
+  even, and half a device pixel right of and below it when it is odd, the nearest a plus with odd bars can come.
+- The new note control is 26 wide under a mouse and with a finger, so its plus is 9 by 1 device pixels at a scale of
+  1, 17 by 3 at 2, and 24 by 4 at 3, which is exactly in the middle. The scripts `new-note-plus-centred-*` hold its
+  ink to those device pixels.
 
 ## Scrolling sideways
 
-- A press on a control holds it, as before. Once the pointer moves 10 pixels along the bar from where it pressed, the
-  press becomes a **drag of the row**: the held control lets go without acting, and the row follows the pointer, kept
-  between its leading end and its trailing end. The release ends the drag. A press and release that move less than
-  that act on the control and leave the row where it is.
-- A finger, a mouse and a pen drag it alike. The row does not move on after a finger lifts, and a wheel or a trackpad
-  does not scroll it (`docs/not-yet.md`).
+- The row is the interface kit's scroll view along the bar, with no scroll bar (`docs/design/scroll-view.md`). Where
+  the host has scrollers, the platform's scroller takes a finger's drag, a trackpad and a wheel, with its momentum
+  and bounce. Where it has none, the scroll view makes the scrolling: a wheel's lines at one control's size each, a
+  trackpad's pixels, and a finger's drag, with momentum after the finger lifts and a stop at either end.
+- A press on a control holds it, as before. Once a finger moves 10 pixels along the bar from where it pressed, the
+  touch becomes a **drag of the row**: the held control lets go without acting. A press and release that move less
+  than that act on the control and leave the row where it is. A mouse's or a pen's drag never scrolls the row.
 - A finger's press takes the control whose column it is in, the room between items included, as before.
 - The row keeps where it was scrolled while the toolbar shows, kept within its ends when its controls change, such as
   Paste appearing.
@@ -104,18 +332,48 @@ own formats, the highlighted A in highlight, and the headings' segments read T1,
 With a mouse or a pen, as before: centred on the selection, kept 12 from the room's sides, 8 above the selection when
 that fits and 8 below it otherwise.
 
-With a finger, as the Swift app's did, across the whole room 16 in from its sides:
+With a finger, across the whole room 16 in from its sides, as the Swift app's did, and **15 from the selection**, as
+the owner asked on 22 November 2026 ("I want the distance to match the distance of the built in copy paste
+toolbar"): iOS keeps its edit menu 15 points from the selection's edge, above it or below it, over one line, several
+or a caret (`docs/research/ios-edit-menu-placement.md`).
 
-1. Above the selection, 8 above the line over it when that line is laid out and on screen (so the line over the
-   selection stays readable), or 8 above the selection, when that fits below the covered top.
-2. Otherwise below the selection, 8 below it, when the room below holds the bar, or when the room above is shorter
-   than the bar and its gap.
-3. Otherwise above the selection, 8 above it.
+1. Above the selection, 15 above its top, when that fits below the covered top. Like iOS's menu, it floats over the
+   line above the selection; the Swift app's toolbar, and ours before, kept 8 above that line instead.
+2. Otherwise below the selection, 15 below its bottom.
+
+The theme the pointer picks holds the gap (`ControlSizes::selection_gap`): 15 for a finger and 8 for a mouse or a
+pen. Which side iOS takes was not matched: its menu goes to whichever side of the selection has more room between
+the status bar and the keyboard, where ours goes above whenever it fits.
 
 It never sits under the keyboard or in the covered parts: it is clamped between them, and not shown when they leave
 less than its height, or when the selection is off screen. While the selection is kept, the bar keeps its side and
 its distance from its block's top as before (ticket #44), and a format that reflows the block leaves it still. The
-room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 58.
+room the app keeps between the caret and the keyboard is the bar's reach below a caret: the gap and the bar, 65.
+
+## What a host does about the platform's selection
+
+The toolbar floats over the note, and with a finger it can lie over selected text, as over a selection taller than
+the room, which pushes it between the covered parts. Wherever it lies, the selection shows **beneath** it, as the
+owner asked on 22 November 2026 ("the selection highlight paints above the toolbar ... it should really paint
+beneath the toolbar"): its highlight, its handles and the caret are covered by the bar's glass and dimmed by its
+shadow as the paper is, while it grows, shrinks and scrolls its row, and the platform's paste control stays over the
+bar and pressable.
+
+- Where the app draws the selection, with a mouse on the Mac and on Linux, the frame draws it before the toolbar,
+  so it is beneath it already (`selection-beneath-the-toolbar-with-a-mouse`).
+- Where the host draws it (`HostAbilities::draws_selection`), it draws it in views of its own laid over the frame,
+  so the frame gives what goes over the selection apart, `Frame::over_selection`: the toolbar, and the paper's fade
+  under the covered top, which is drawn after it. The rest of the frame, in its display list, lies beneath the
+  host's selection views, and `over_selection` over them (`selection-beneath-the-toolbar-with-a-finger`). The fade
+  goes over the selection too, so the highlight fades out under the status bar as the notes do.
+- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
+  input view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws
+  `over_selection` onto a second Metal layer, see-through, in a view laid over the scroll view and under the
+  platform's paste control, which takes no touch (`LayerDrawing::add_layer_over_selection`). Both layers are drawn by
+  the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
+  different frames. While a frame gives nothing to go over the selection, as while the person types or scrolls, the
+  second layer is hidden and nothing is drawn onto it, so a frame then costs what it did; while the toolbar shows, a
+  frame is two renders, the second of the toolbar alone.
 
 ## What a host does about the platform's edit menu
 
@@ -125,25 +383,32 @@ room the app keeps between the caret and the keyboard is the bar's reach below a
   tap: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
 - `HostRequest::ShowEditMenu` asks the host to show the platform's edit menu at the selection, **without cut, copy,
   paste and select all**, which the toolbar holds. The app hides its toolbar as it sends it; the toolbar shows again
-  with the next selection the person makes.
+  at the next moment the platform would show its edit menu.
 - `ServiceRequest::CheckClipboard { formats }` asks whether the clipboard holds any of the formats, without reading
   it, so that the platform does not ask the person to allow a paste; it is answered with
   `ServiceResult::ClipboardChecked(bool)`. The app asks it when a finger's toolbar is offered and when the app comes
   back to the foreground with the toolbar offered, and counts its own cut and copy as filling the clipboard. A host
   that cannot tell answers `Failed(Unavailable)`, and Paste then stays out of the row.
-- **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an
-  app that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ...";
-  a paste the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a
-  `UIPasteControl`) asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and
-  `Drawn` elsewhere. With `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word,
-  and each frame names that place in `Frame::paste_control` while the control lies wholly inside the bar (`None`
-  otherwise). The host lays the platform's paste control over it, and a press on that control reaches the app as
-  `TextCommand::Paste`, as the edit menu's Paste does, so the app's `ReadClipboard` follows the platform's own
-  paste. A press on the drawn Paste control, which only a control partly scrolled out of the bar takes, scrolls the
-  row back to its leading end, where the platform's control shows over it.
-- A drag along the bar must reach the app, not the platform's scroll gesture. The app answers `HitKind::Toolbar` over
-  the bar and its menu. On iOS the host delivers touches to its content at once (`delaysContentTouches` off), keeps
-  the scroll view from cancelling a touch that began on the toolbar (`touchesShouldCancelInContentView:`), and
-  reports no drag of the scroller while such a touch is down.
+- **Paste must be the platform's own paste where the platform asks before an app reads the clipboard.** On iOS an app
+  that reads the pasteboard for a paste of its own makes iOS ask "Notebook Rust would like to paste from ..."; a paste
+  the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
+  asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere. With
+  `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame names that
+  place in `Frame::paste_control`, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
+  the colour the bar shows over the paper, which its shadow leaves clear, opaque (`UIPasteControl` draws a see-through
+  fill as black), while any of it lies inside the bar (`None` otherwise). The host lays the platform's paste control
+  over it, showing only its part inside the clip, and a press on that control reaches the app as
+  `HostEventKind::PlatformPasteControlPressed`, which the app applies as the Paste control's own action, so the app's
+  `ReadClipboard` follows the platform's own paste. A tap on the part that
+  shows of a partly clipped control is the platform's paste too, and iOS asks nothing (checked in the simulator, iOS
+  26.5, on 21 November 2026). A press on the drawn Paste control, which only a finger's tap beside the platform's
+  control takes, scrolls the row back to its leading end, where the platform's control lies wholly in the bar.
+- A finger's pan that starts on the toolbar scrolls the notebook nothing, whatever its direction, which the owner
+  set on 21 November 2026: a sideways one on the row scrolls the row, and the toolbar stays shown. The app answers
+  `HitKind::Toolbar` over the bar and its menu. On iOS the host delivers touches to its content at once
+  (`delaysContentTouches` off), the notebook's scroll view lets its pan begin nowhere over `Toolbar`, on the row's
+  scroll view as elsewhere on the bar, and the host reports no drag of the notebook's scroller while a touch on the
+  toolbar is down. A wheel or a trackpad over the bar scrolls the notebook when it moves mostly up and down, on the
+  Mac as on Linux (`docs/design/scroll-view.md`).
 - `CheckClipboard` must not read the clipboard either: on iOS the host answers it from the pasteboard's types
   (`containsPasteboardTypes:` and `hasStrings`), which iOS answers without asking or showing a banner.

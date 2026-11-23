@@ -1,5 +1,5 @@
 # A click of the wheel stops the momentum: the click moves the viewport three text lines, and nothing moves after it.
-# The fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 3942.
+# The fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 5588.
 
 library small
 host linux desktop
@@ -21,16 +21,16 @@ fingers up
 refresh
 wait 100 ms
 refresh
-expect viewport offset 4500
+expect viewport offset 5588
 
 scroll 1 lines up
 expect handled
 refresh
 expect frame
-expect viewport offset 4422
+expect viewport offset 5510
 
 wait 100 ms
 refresh
 expect no frame
 force frame
-expect viewport offset 4422
+expect viewport offset 5510

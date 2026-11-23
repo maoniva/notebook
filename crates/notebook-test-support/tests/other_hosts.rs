@@ -7,12 +7,14 @@ use drawing_vello::{Image, ImageSize};
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
-    ScrollerMotion, ServiceResult, WindowPlace,
+    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
 use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost, run_script_on};
+
+use crate::support::remove_kept_library;
 
 const SCRIPT: &str = "library small
 host linux desktop
@@ -20,7 +22,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4761
+expect viewport offset 5849
 ";
 
 pub struct WatchedHost {
@@ -75,8 +77,13 @@ impl ScriptHost for WatchedHost {
         self.host.send_scroll(scroll)
     }
 
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        self.host.move_scroller(scroller_offset, motion)
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome {
+        self.host.move_scroller(name, scroller_offset, motion)
     }
 
     fn resize_app_area(&mut self, _size: Size) -> Result<EventOutcome, String> {
@@ -149,6 +156,10 @@ impl ScriptHost for WatchedHost {
             .map(|frame| nudged(&draw_image(frame), drawn.nudge)))
     }
 
+    fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
+        Err("this host keeps no images at its scale".to_owned())
+    }
+
     fn frame_channel_tolerance(&self) -> u8 {
         self.drawn_image.map_or(0, |drawn| drawn.channel_tolerance)
     }
@@ -202,7 +213,10 @@ fn run_on_watched_host_drawing(
     });
     let steps = steps.borrow().clone();
     (
-        result.map_err(|failure| failure.to_string()),
+        result.map_err(|failure| {
+            remove_kept_library(&failure);
+            failure.to_string()
+        }),
         hosts_opened,
         steps,
     )
@@ -214,7 +228,7 @@ fn another_host_is_opened_with_the_scene_s_host_and_told_each_step_before_it_is_
 
     assert_eq!(result, Ok(()));
     assert_eq!(hosts_opened, ["linux desktop"]);
-    assert_eq!(steps, ["6: refresh", "7: expect viewport offset 4761"]);
+    assert_eq!(steps, ["6: refresh", "7: expect viewport offset 5849"]);
 }
 
 #[test]

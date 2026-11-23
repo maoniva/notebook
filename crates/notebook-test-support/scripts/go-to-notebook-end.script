@@ -1,5 +1,6 @@
-# The keys for the end of the notebook put the caret at the end of its last block, with the viewport at the end,
-# from the middle of the 8,200-block note of the large generated library and without reading every block between.
+# The keys for the end of the notebook, Ctrl+End and Cmd+End, put the caret at the end of its last block, with the
+# viewport at the end, from the middle of the 8,200-block note of the large generated library and without reading every
+# block between.
 
 library large
 host linux desktop, macos desktop
@@ -7,6 +8,7 @@ app area 480 by 720
 launched at 2026-09-21 14:13:20
 
 launch again with the viewport anchor saved at note 121 block 4000, 0 pixels below the viewport top
+window gains focus
 refresh
 expect caret at note 121 block 4000 offset 0
 expect blocks loaded from note 121 block 3993 to note 121 block 4016 and no others
@@ -16,7 +18,7 @@ expect handled
 refresh
 expect frame
 expect caret at note 240 block 32 offset 90
-expect caret drawn at 435 622
-expect viewport offset 2707009
+expect caret drawn at 435 486
+expect viewport offset 2769323
 expect blocks loaded from note 240 block 21 to note 240 block 32 and no others
 refresh

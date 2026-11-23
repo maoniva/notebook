@@ -1,0 +1,50 @@
+# On the iPhone a new note is ready to type in at once: the caret is in its empty block and the app asks the host to
+# raise the keyboard, also when nothing was being edited before, since the keyboard otherwise rises only when the
+# person taps the text. A pull past the end makes the note here; the key for a new note on a hardware keyboard does
+# the same. Once the keyboard is up, the caret is shown above it, and what is typed goes into the new note.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-19 09:00:00
+
+refresh
+covered insets 47 0 34 0
+refresh
+expect text input requests start, changed geometry
+
+move scroller notebook by 140 dragging
+refresh
+move scroller notebook by -10 decelerating
+expect note count 3
+expect caret at note 3 block 1 offset 0
+expect text input requests changed geometry, changed text and selection, raise keyboard
+refresh
+expect frame
+
+keyboard shows 336 pixels tall
+refresh
+expect caret rect at 0 answered at 23 346 2 by 26
+type "Eggs"
+expect note 3 blocks body "Eggs"
+expect note 2 blocks body "Milk"
+expect caret at note 3 block 1 offset 4
+
+# With the keyboard up and a word of the new note selected, the key for a new note makes another note, which takes
+# the selection's place and asks for the keyboard again, which a host whose keyboard is up already keeps up.
+platform selects 0 to 4
+expect selection from note 3 block 1 offset 0 to note 3 block 1 offset 4
+press keys for new note
+expect handled
+expect note count 4
+expect caret at note 4 block 1 offset 0
+expect text input requests changed text and selection and geometry, changed text and selection, raise keyboard
+refresh
+expect caret rect at 0 answered at 23 346 2 by 26
+type "Jam"
+expect note 4 blocks body "Jam"
+expect note 3 blocks body "Eggs"
+refresh

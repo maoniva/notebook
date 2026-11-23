@@ -1,7 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use text_layout::{
-    Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours, TextStyle,
+    CaretOffset, Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours,
+    TextStyle,
 };
 
 use crate::paragraph::BODY;
@@ -57,9 +58,12 @@ fn filled_rects(items: &[DisplayItem]) -> Vec<(Rect, Colour)> {
             DisplayItem::FillRect { rect, colour } => Some((*rect, *colour)),
             DisplayItem::GlyphRun(_)
             | DisplayItem::FillRoundedRect { .. }
+            | DisplayItem::RoundedRectShadow(_)
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
-            | DisplayItem::Faded { .. } => None,
+            | DisplayItem::FillRectFadingDown { .. }
+            | DisplayItem::Faded { .. }
+            | DisplayItem::Scaled { .. } => None,
         })
         .collect()
 }
@@ -100,9 +104,12 @@ fn italic_text_comes_from_the_italic_files() {
         DisplayItem::GlyphRun(glyph_run) => glyph_run.font.clone(),
         DisplayItem::FillRect { .. }
         | DisplayItem::FillRoundedRect { .. }
+        | DisplayItem::RoundedRectShadow(_)
         | DisplayItem::StrokePath { .. }
         | DisplayItem::Clip { .. }
-        | DisplayItem::Faded { .. } => {
+        | DisplayItem::FillRectFadingDown { .. }
+        | DisplayItem::Faded { .. }
+        | DisplayItem::Scaled { .. } => {
             panic!("text draws glyphs")
         }
     };
@@ -166,9 +173,12 @@ fn a_styled_range_starts_and_ends_a_run_of_glyphs_inside_a_line() {
             }
             DisplayItem::FillRect { .. }
             | DisplayItem::FillRoundedRect { .. }
+            | DisplayItem::RoundedRectShadow(_)
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
-            | DisplayItem::Faded { .. } => None,
+            | DisplayItem::FillRectFadingDown { .. }
+            | DisplayItem::Faded { .. }
+            | DisplayItem::Scaled { .. } => None,
         })
         .collect();
     assert_eq!(runs, [(6, vec![]), (4, vec![0, 8848]), (6, vec![])]);
@@ -284,7 +294,7 @@ fn a_selection_drawn_between_the_highlights_and_the_glyphs_covers_the_line_it_se
     }];
     let paragraph = lay_out(text, &ranges, BODY);
     let selection_colour = Colour::opaque(200, 220, 250);
-    let rects = paragraph.selection_rects(0..15, false, 360.0);
+    let rects = paragraph.selection_rects(0..15, None, 360.0);
 
     let mut display_list = DisplayList::new();
     let origin = Point::new(10.0, 20.0);
@@ -331,11 +341,17 @@ fn the_caret_on_a_line_split_by_a_format_sits_where_the_format_starts_and_ends()
 
     let highlight_left = 43.014_65;
     let highlight_right = 56.810_547;
-    assert_eq!(paragraph.caret_place(0).x, 0.0);
-    assert_eq!(paragraph.caret_place(6).x, highlight_left);
-    assert_eq!(paragraph.caret_place(9).x, highlight_right);
+    assert_eq!(paragraph.caret_place(CaretOffset::after(0)).x, 0.0);
+    assert_eq!(
+        paragraph.caret_place(CaretOffset::after(6)).x,
+        highlight_left
+    );
+    assert_eq!(
+        paragraph.caret_place(CaretOffset::after(9)).x,
+        highlight_right
+    );
     assert_eq!(
         paragraph.text_offset_at(Point::new(highlight_right, 10.0)),
-        9
+        CaretOffset::after(9)
     );
 }

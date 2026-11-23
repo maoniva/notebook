@@ -76,7 +76,7 @@ storage holds replies back
 scroll 4 lines up
 refresh
 expect block reads backward of 9 blocks
-expect paper in place of blocks 108 pixels
+expect paper in place of blocks 0 pixels
 
 type " Typed."
 expect caret at note 1 block 60 offset 33

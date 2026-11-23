@@ -6,7 +6,7 @@ use notebook_store::{
 };
 
 use crate::support::{
-    Asker, CREATED, ENVIRONMENT, block_id, formatted_block, new_library_path, note_blocks, note_id,
+    Asker, CREATED, ENVIRONMENT, block_id, formatted_block, new_library, note_blocks, note_id,
     note_to_put, notebook_id, notebook_save,
 };
 
@@ -65,7 +65,7 @@ fn note_summaries(notebook: &LaunchedNotebook) -> Vec<SummaryValues> {
 
 #[test]
 fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
-    let path = new_library_path();
+    let path = new_library();
     let mut written = notebook_save(3, 2);
     let after_note_1 = OrderKey::between(written.blocks[3].block.order_key().into(), None);
     written
@@ -118,7 +118,7 @@ fn a_notebook_written_to_a_new_library_file_reads_back_the_same() {
 
 #[test]
 fn a_library_with_no_notebook_says_so_at_launch() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     let request = LaunchRequest {
         environment: ENVIRONMENT,
         blocks_before: 5,
@@ -133,7 +133,7 @@ fn a_library_with_no_notebook_says_so_at_launch() {
 
 #[test]
 fn with_no_saved_anchor_a_notebook_opens_at_the_last_block_of_its_newest_note() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(40, 5));
     let notebook = launch(&mut asker, 3, 4);
     assert_eq!(
@@ -154,7 +154,7 @@ fn with_no_saved_anchor_a_notebook_opens_at_the_last_block_of_its_newest_note() 
 
 #[test]
 fn launch_reads_one_screen_of_blocks_around_the_saved_anchor_across_notes() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     let mut written = notebook_save(40, 5);
     written.viewport_anchor = Some(ViewportAnchorToSave {
         notebook: notebook_id(),
@@ -184,7 +184,7 @@ fn launch_reads_one_screen_of_blocks_around_the_saved_anchor_across_notes() {
 
 #[test]
 fn blocks_are_read_forward_and_backward_from_a_block_without_it() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(4, 3));
     let read = |asker: &mut Asker, direction, count| match asker.ask(StorageRequest::ReadBlocks(
         BlocksRequest {
@@ -193,7 +193,7 @@ fn blocks_are_read_forward_and_backward_from_a_block_without_it() {
             count,
         },
     )) {
-        Ok(StorageAnswer::Blocks(blocks)) => block_numbers(&blocks),
+        Ok(StorageAnswer::Blocks(read)) => block_numbers(&read.blocks),
         other => panic!("blocks are read, not {other:?}"),
     };
     assert_eq!(
@@ -213,7 +213,7 @@ fn blocks_are_read_forward_and_backward_from_a_block_without_it() {
 
 #[test]
 fn reading_beside_a_block_that_is_not_there_is_refused() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     let request = BlocksRequest {
         from: block_id(4),
         direction: Direction::Forward,
@@ -227,7 +227,7 @@ fn reading_beside_a_block_that_is_not_there_is_refused() {
 
 #[test]
 fn a_save_changes_moves_and_removes_blocks_and_notes() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(3, 2));
     let mut moved = note_blocks(2, &["moved to note 2"], 0).remove(0);
     moved.block = notebook_model::Block::new(notebook_model::BlockParts {
@@ -259,7 +259,7 @@ fn a_save_changes_moves_and_removes_blocks_and_notes() {
 
 #[test]
 fn a_save_can_put_a_block_where_another_block_it_puts_was() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     let written = notebook_save(1, 3);
     save(&mut asker, written.clone());
     let with_order_key = |index: usize, key_of: usize| {
@@ -288,7 +288,7 @@ fn a_save_can_put_a_block_where_another_block_it_puts_was() {
 
 #[test]
 fn a_save_that_fails_writes_nothing() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(1, 1));
     let mut failing = notebook_save(2, 1);
     failing.notes.remove(1);
@@ -364,7 +364,7 @@ fn launch_in(
 
 #[test]
 fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(0, 0));
     launch(&mut asker, 0, 0);
     save(&mut asker, measured_save());
@@ -409,7 +409,7 @@ fn saved_heights_come_back_in_their_environment_until_a_block_changes() {
 
 #[test]
 fn a_save_adds_its_environment_when_the_library_file_lacks_it() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, measured_save());
     let notebook = launch(&mut asker, 0, 1);
     assert_eq!(note_heights(&notebook), [Some(44), Some(66)]);
@@ -423,7 +423,7 @@ fn a_save_adds_its_environment_when_the_library_file_lacks_it() {
 
 #[test]
 fn a_save_that_adds_a_fifth_environment_drops_the_one_used_longest_ago() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(0, 0));
     launch_in(&mut asker, ENVIRONMENT, CREATED);
     save(&mut asker, measured_save());
@@ -452,7 +452,7 @@ fn a_save_that_adds_a_fifth_environment_drops_the_one_used_longest_ago() {
 
 #[test]
 fn only_the_four_environments_used_last_are_kept_with_their_heights() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(0, 0));
     launch_in(&mut asker, ENVIRONMENT, CREATED);
     save(&mut asker, measured_save());

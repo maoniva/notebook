@@ -28,8 +28,11 @@ gestures, is new.
 | s5 Japanese Romaji | 6 of 6 |
 | s5 Japanese Kana | 3 of 3 |
 | s6 Chinese Pinyin, with a segment chosen at a time | 7 of 7 |
-| s7 hardware keys, with Shift, Option and Command chords | 12 of 16 |
-| s8 double tap, tap, triple tap and long press, then typing over the selection | 4 of 6 |
+| s7 hardware keys, with Shift, Option and Command chords | 13 of 16 |
+| s8 double tap, tap, triple tap and long press, then typing over the selection | 6 of 6 |
+
+Every scenario was run again on 20 November 2026, after the fixes of tickets #55 and #86, which brought `shift-left`
+in s7 and the last two steps of s8 into agreement; the other counts did not change.
 
 Undo in s4 went through the app's own undo command, as the platform's undo manager is not wired (`docs/not-yet.md`).
 Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, including undoing an autocorrection.
@@ -38,9 +41,10 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
 
 1. **Backspace over a family emoji and over flags (s1: `family`, `flags`, `emoji-tail` and `final`, which follow
    from them).** Backspace after 👨‍👩‍👧‍👦 deletes only 👦, and after a flag one regional indicator, where `UITextView`
-   deletes the whole sequence. The app deletes one caret stop, a cluster of its layout, and with no emoji font
-   (`docs/not-yet.md`, font fallback) the layout makes a cluster of each code point. The emoji are drawn as missing
-   glyphs for the same reason.
+   deletes the whole sequence. It was put down to the missing emoji font, with which the layout made a cluster of each
+   code point; since 22 November 2026 the app draws Apple Color Emoji and its layout keeps each sequence as one
+   character, yet the simulator still shows the same deletion, so the keyboard deletes there by another route than
+   `deleteBackward` (issue #117, `docs/research/emoji.md`).
 2. **Moving down a line and to a line's end (s7: `down`, `line-end`, `shift-down`).** The app moves by its own lines,
    laid out in its own font and width, which break in other places than `UITextView`'s 17 point system font. The
    caret lands 3 or 4 characters from where `UITextView` puts it. The moves themselves agree: the same keys move
@@ -53,23 +57,72 @@ Every dump of s4 is the same, so the app's typing bursts match `UITextView`'s, i
    Ticket #55 traced it: UIKit sets the caret about 10 ms after the host's `selectionDidChange:` for the first ⇧←,
    while ⇧ is held. It now hands an arrow with ⇧ and no other modifier to UIKit, which extends the selection itself
    through the text input view, and s7's `shift-left` agrees with `UITextView` (20 November 2026).
-4. **Typing over a selected paragraph (s8: `typed-over-held` and `final`).** After a triple tap selects a paragraph,
-   the on-screen keyboard types a lowercase letter over it where `UITextView` types a capital: the keyboard's
-   automatic capital at the start of a sentence is not offered there. It is issue #86.
 
 Everything else agreed: typing with autocorrection, double space to a full stop, capitals after a full stop, smart
 quotes, the suggestion bar and its revert offer, undo and redo, Return and joins, composing in Japanese and Chinese
 with their composing ranges at every step, the hardware arrow keys with Option and Command, Backspace, Return, ⌘Z
-and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press.
+and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press, then typing a capital over the selected paragraph.
 
 ## What the run showed of the contract
 
 - Telling UIKit of the app's own changes after them, `textWillChange:` and `textDidChange:` sent together, was
   enough in every scenario: undo, the app's arrow keys and its edits all reached the keyboard's state, as the
   suggestion bar and the capitals show.
+- A selection UIKit sets itself, through `setSelectedTextRange:`, must still be told to the input delegate, as
+  `selectionWillChange:` and `selectionDidChange:` around it. The keyboard works out whether to offer a capital
+  only when told: without it, a paragraph selected by a triple tap was typed over in lowercase, as the keyboard
+  kept the state of the word selected before (issue #86). With the calls, s7's Shift selections still agree.
+- `textInRange:` must answer exactly the code units asked for, even when an end falls between the two halves of an
+  emoji. UIKit's sentence tokenizer reads a window of 600 units around the selection and counts in the string it is
+  given: one unit more, from moving the end onto the character's start, put every sentence boundary it found one
+  unit late. The capital in s8 did not depend on it, but the sentence boundaries did.
 - Positions that hold UTF-16 counts from the start of the input text held while the stretch moved between steps;
   no scenario drives a handle drag that scrolls the stretch, so that case is unshown.
 - The keyboard rises on the tap that the scenarios start with, not at launch.
+
+## Every scenario, 21 November 2026
+
+Every scenario in `tools/ios-scenarios/` was run once at `76f7489` on `phase-1-fixes`, with a bundle made from
+`notebook-ios-scenarios`, each on the library its header names: `note.txt` for s1 to s8 and s12, `short-note.txt` for
+s9 and s11, the two short notes for s10, s16 and s17, and `long-note.txt` for s13 to s15. "Same" counts the steps
+whose dump is the same as `UITextView`'s; a check scenario's line is its own last line.
+
+| Scenario | Result |
+|---|---|
+| s1 typing, Return, joins, emoji and flag deletion | 5 of 9 the same; difference 1 below, issue #117 |
+| s2 autocorrect, double space, capitals, smart quotes | 6 of 6 |
+| s3 suggestion bar and the revert offer | 5 of 5 |
+| s4 undo and redo | 10 of 10 |
+| s5 Japanese Romaji and Kana | 6 of 6 and 3 of 3 |
+| s6 Chinese Pinyin | 7 of 7 |
+| s7 hardware keys | 14 of 16 the same; `down` and `shift-down` differ, difference 2 below |
+| s8 UIKit's own selection gestures | 6 of 6 |
+| s9 scrolling with a caret and a selection | all the same (the shots are for looking at) |
+| s10 pans that start on blank paper | as expected |
+| s11 the toolbar with a finger | as expected |
+| s12 a pan on the toolbar's row | as expected |
+| s13 a handle held at the edge | neither `UITextView` nor the app moved |
+| s14 edge scrolling | 9.6 lines a second against `UITextView`'s 120.6 (`docs/research/edge-scrolling.md`) |
+| s15 momentum's tail | moved 1,078.0 points against `UITextView`'s 1,106.0 |
+| s16 a new note raises the keyboard | as expected |
+| s17 a tap beside a note raises the keyboard | as expected |
+
+What the run before it found, and what changed:
+
+- **s10 and s11 failed, from the scenarios.** s10's pan on the paper below the last note found that paper down the
+  middle of the screen, where the keyboard lay over it: the launch's tap on the top of the screen and the scenario's
+  double tap on the margin are taps beside a note, which raise the keyboard since #87. The pan fell on the keyboard,
+  so the notebook did not scroll and the pull made no note. s10 now runs as two launches with the keyboard down
+  (`SCENARIO_KEYBOARD_DOWN`): the hold and the double tap, then the pans. s11 checked that a tap on the paper above
+  the note keeps the selection and hides the toolbar; since #87 that tap puts the caret at the note's start and,
+  with the keyboard up, shows the toolbar (`docs/design/toolbar.md`), and s11 now checks that. The launch's tap
+  stays for every other scenario: it focuses the text, of `UITextView` as of the app, and raises the keyboard.
+- **s1's differences are difference 1**, the same four steps, now issue #117.
+- **s7's one new difference was the driver's.** In the run before, every step after `typed` differed, as the app
+  typed "Hello" and `UITextView` "hello"; in this run both typed "hello", and on 20 November both typed "Hello". The
+  Shift of the first capital `hid.sh` sends after `select` is sometimes lost, on either side, so a `typed` that
+  differs only in that letter's case says nothing of the app. `line-end` was the same in this run; `down` and
+  `shift-down` still differ as difference 2 says.
 
 ## Versions
 
@@ -85,8 +138,9 @@ and ⇧⌘Z, and UIKit's double tap, tap, triple tap and long press.
 1. On Linux: `cargo run -p notebook-test-support --bin generate-library -- --text tools/ios-scenarios/note.txt
    --path <library>`, and copy the library to the Mac.
 2. On the Mac: `IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked --release -p
-   notebook-ios --target aarch64-apple-ios-sim -j 2`, then `tools/bundle-ios.sh --identifier
-   com.avinoam.notebook-rust.scenarios target/aarch64-apple-ios-sim/release/notebook-ios <bundle.app>`.
+   notebook-ios-scenarios --target aarch64-apple-ios-sim -j 2`, then `tools/bundle-ios.sh --identifier
+   com.avinoam.notebook-rust.scenarios target/aarch64-apple-ios-sim/release/notebook-ios-scenarios <bundle.app>`.
+   The scenarios need `notebook-ios-scenarios`, which holds the hooks they drive; `notebook-ios` holds none.
 3. `livetree simulator run --wait -- bash tools/ios-scenarios/run-all.sh <bundle.app> <library>`. Each scenario's
    dumps, screenshots and `compare.txt` go to `/var/tmp/notebook-rust/ios-scenarios/<scenario>/`, and a line each to
    `summary.txt` there.

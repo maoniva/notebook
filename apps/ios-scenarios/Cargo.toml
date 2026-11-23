@@ -1,0 +1,22 @@
+[package]
+name = "notebook-ios-scenarios"
+description = "The Notebook Rust program for iOS with the hooks the text input scenarios drive it through."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[[bin]]
+name = "notebook-ios-scenarios"
+path = "src/main.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+host-ios = { path = "../../crates/host-ios" }
+host-ios-scenarios = { path = "../../crates/host-ios-scenarios" }
+notebook-app = { path = "../../crates/notebook-app" }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }

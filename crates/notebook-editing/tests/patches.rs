@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use notebook_editing::apply_patch;
 use notebook_editing::{
     Edit, FragmentPut, IndentStep, Landing, LoadedRun, MoveDirection, lift_fragment, plan_edit,
@@ -52,14 +54,9 @@ pub fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
         })
 }
 
-fn built_block(generated: &GeneratedBlock, number: usize, deepest: u8) -> Block {
+fn built_block(generated: &GeneratedBlock, number: usize) -> Block {
     let kind = KINDS[generated.kind];
-    let is_list_item = kind.is_list_item();
-    let depth = if is_list_item {
-        generated.depth.min(deepest)
-    } else {
-        generated.depth
-    };
+    let depth = generated.depth;
     let mut text = String::new();
     let mut runs: Vec<(usize, usize, Formats)> = Vec::new();
     for &(character, formats) in &generated.characters {
@@ -95,10 +92,8 @@ pub fn notebook_blocks(notes: &[Vec<GeneratedBlock>]) -> Vec<NoteBlock> {
     let mut blocks = Vec::new();
     for (note_number, note_blocks) in notes.iter().enumerate() {
         let note = NoteId::new(id(1_600_000_000_000, note_number));
-        let mut deepest = 0;
         for generated in note_blocks {
-            let block = built_block(generated, blocks.len(), deepest);
-            deepest = block.indent().get() + 1;
+            let block = built_block(generated, blocks.len());
             blocks.push(NoteBlock { note, block });
         }
     }
@@ -177,10 +172,7 @@ pub fn edit_on(
     let text = block.text();
     let start = boundary_at_or_before(text, generated.start % (text.len() + 1));
     let end = boundary_at_or_before(text, start.get() + generated.length % 4);
-    let selection = Selection::caret(TextPosition {
-        block: block.id(),
-        text_offset: start,
-    });
+    let selection = Selection::caret(TextPosition::new(block.id(), start));
     let edit = match generated.which {
         0 => Edit::ReplaceText {
             block: block.id(),
@@ -265,10 +257,10 @@ pub fn dropped(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Select
         landing,
         indent: Indent::new(indent.min(Indent::DEEPEST)).expect("an indent"),
     };
-    let selection = Selection::caret(TextPosition {
-        block: item,
-        text_offset: TextOffset::new(item_block.text(), 0).expect("the start of a text"),
-    });
+    let selection = Selection::caret(TextPosition::new(
+        item,
+        TextOffset::new(item_block.text(), 0).expect("the start of a text"),
+    ));
     (edit, selection)
 }
 
@@ -285,10 +277,10 @@ fn replaced_across(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Se
     let last = first + generated.end_block % (blocks.len() - first);
     let position = |place: usize, byte: usize| {
         let block = &blocks[place].block;
-        TextPosition {
-            block: block.id(),
-            text_offset: boundary_at_or_before(block.text(), byte % (block.text().len() + 1)),
-        }
+        TextPosition::new(
+            block.id(),
+            boundary_at_or_before(block.text(), byte % (block.text().len() + 1)),
+        )
     };
     let (start, end) = (
         position(first, generated.start),
@@ -318,14 +310,14 @@ fn fragment_put(
     let first = generated.kind % blocks.len();
     let last = first + generated.length % (blocks.len() - first);
     let lifted_selection = Selection {
-        anchor: TextPosition {
-            block: blocks[first].block.id(),
-            text_offset: boundary_at_or_before(blocks[first].block.text(), generated.end),
-        },
-        head: TextPosition {
-            block: blocks[last].block.id(),
-            text_offset: TextOffset::end_of(blocks[last].block.text()),
-        },
+        anchor: TextPosition::new(
+            blocks[first].block.id(),
+            boundary_at_or_before(blocks[first].block.text(), generated.end),
+        ),
+        head: TextPosition::new(
+            blocks[last].block.id(),
+            TextOffset::end_of(blocks[last].block.text()),
+        ),
     };
     let run = LoadedRun {
         blocks,
@@ -385,22 +377,56 @@ fn notes_holding_blocks(blocks: &[NoteBlock]) -> Vec<NoteId> {
     notes
 }
 
-pub fn keeps_list_item_rule(blocks: &[NoteBlock]) -> bool {
-    blocks.iter().enumerate().all(|(index, note_block)| {
-        let kind = note_block.block.kind();
-        let is_list_item = kind.is_list_item();
-        let deepest = index
-            .checked_sub(1)
-            .map(|before| &blocks[before])
-            .filter(|before| before.note == note_block.note)
-            .map_or(0, |before| before.block.indent().get() + 1);
-        !is_list_item || note_block.block.indent().get() <= deepest
+fn blocks_whose_indent_may_change(blocks: &[NoteBlock], edit: &Edit) -> HashSet<BlockId> {
+    let place = |block: BlockId| NoteBlock::place_in(blocks, block);
+    let named = match *edit {
+        Edit::ChangeIndent { first, last, .. } => place(first).zip(place(last)),
+        Edit::MoveListItem { item, .. } => place(item).map(|item| (item, item)),
+        _ => None,
+    };
+    let mut may_change = HashSet::new();
+    if let Edit::PutFragment(ref putting) = *edit {
+        may_change.extend([putting.start.block, putting.end.block]);
+    }
+    let Some((first, last)) = named else {
+        return may_change;
+    };
+    for index in first..=last {
+        may_change.insert(blocks[index].block.id());
+        if blocks[index].block.kind().is_list_item() {
+            let item = &blocks[index];
+            may_change.extend(
+                blocks[index + 1..]
+                    .iter()
+                    .take_while(|after| {
+                        after.note == item.note && after.block.indent() > item.block.indent()
+                    })
+                    .map(|child| child.block.id()),
+            );
+        }
+    }
+    may_change
+}
+
+/// Whether `edit`, planned on `before` and applied to give `after`, changed the indent of no block but those it
+/// names and the child blocks of each list item it moves.
+pub fn changes_only_the_indents_it_names(
+    before: &[NoteBlock],
+    after: &[NoteBlock],
+    edit: &Edit,
+) -> bool {
+    let may_change = blocks_whose_indent_may_change(before, edit);
+    after.iter().all(|now| {
+        may_change.contains(&now.block.id())
+            || before.iter().all(|was| {
+                was.block.id() != now.block.id() || was.block.indent() == now.block.indent()
+            })
     })
 }
 
 proptest! {
     #[test]
-    fn applying_the_inverse_of_any_planned_edit_restores_the_blocks_exactly(
+    fn any_planned_edit_changes_only_the_indents_it_names_and_its_inverse_restores_the_blocks_exactly(
         notes in prop::collection::vec(prop::collection::vec(generated_block(), 1..5), 1..4),
         generated in generated_edit(),
     ) {
@@ -410,7 +436,7 @@ proptest! {
         if let Ok(planned) = plan_edit(&edit, run, selection) {
             let mut edited = blocks.clone();
             apply_patch(&mut edited, &planned.patch);
-            prop_assert!(keeps_list_item_rule(&edited), "{edited:#?}");
+            prop_assert!(changes_only_the_indents_it_names(&blocks, &edited, &edit), "{edit:#?} {edited:#?}");
             let kept_notes: Vec<NoteId> = notes_holding_blocks(&blocks)
                 .into_iter()
                 .filter(|note| !planned.patch.remove_notes.contains(note))
@@ -442,10 +468,10 @@ fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
     let blocks = notebook_blocks(&notes);
     let first = blocks[0].block.id();
     let split = Edit::SplitBlock {
-        at: TextPosition {
-            block: first,
-            text_offset: TextOffset::new("ab", 1).expect("a character boundary"),
-        },
+        at: TextPosition::new(
+            first,
+            TextOffset::new("ab", 1).expect("a character boundary"),
+        ),
         new_block: BlockId::new(id(1_800_000_000_000, 0)),
     };
     let run = LoadedRun {
@@ -467,10 +493,7 @@ fn a_block_put_by_a_split_goes_after_the_split_block_in_its_note() {
 }
 
 const fn split_position(block: BlockId) -> TextPosition {
-    TextPosition {
-        block,
-        text_offset: TextOffset::START,
-    }
+    TextPosition::new(block, TextOffset::START)
 }
 
 #[test]
@@ -490,10 +513,7 @@ fn a_patch_that_replaces_every_block_of_a_note_puts_the_new_blocks_in_that_note(
     };
     let (old, first, second) = (block(1, "", 0x08), block(2, "a", 0x10), block(3, "", 0x20));
     let mut blocks = vec![old.clone()];
-    let caret = Selection::caret(TextPosition {
-        block: first.block.id(),
-        text_offset: TextOffset::START,
-    });
+    let caret = Selection::caret(TextPosition::new(first.block.id(), TextOffset::START));
 
     apply_patch(
         &mut blocks,

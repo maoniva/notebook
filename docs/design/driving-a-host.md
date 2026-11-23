@@ -47,11 +47,13 @@ replaces, and shares everything else with it.
 
 ## Where each host provides it
 
-- **The Linux host (`host::desktop`).** winit can turn its event loop from outside (`pump_app_events`). The driven window opens the window from inside one turn, asks for
+- **The Linux host (`host-linux`).** winit can turn its event loop from outside (`pump_app_events`). The driven window opens the window from inside one turn, asks for
   a redraw with `request_redraw` and turns the loop until `RedrawRequested` arrives. Its input goes to
-  `WindowHost`, which the event loop also feeds. It draws on the graphics card, or on the software driver under
+  `WindowHost`, which the event loop also feeds. It lives in `host-driving`, built from `host_linux::parts`, the
+  pieces the real window is made of, so the program that ships holds none of it. It draws on the graphics card, or on the software driver under
   Xvfb, keeps each frame readable, and hands the driver the frame presented, read back.
-- **The native macOS host (ADR 0011).** `host::macos::DrivenWindow` makes the host's own views, the drawing layer
+- **The native macOS host (ADR 0011).** The macOS host's driven window, in `host-driving` and built from
+  `host_macos::parts`, makes the host's own views, the drawing layer
   under a transparent `NSScrollView`, in a window that ignores the mouse and is shown without becoming the key
   window, so none of the person's input reaches it. It opens on the display leased for agents, in the region
   `HOST_WINDOW_REGION` names, and joins the active Space there, as a scroll trace's window does: a window that
@@ -60,9 +62,9 @@ replaces, and shares everything else with it.
   the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer, a
   `CAMetalLayer` drawn on the graphics card. The driven window keeps each frame readable, so the image it hands the
   driver is the frame presented, read back from the graphics card (ADR 0010).
-  Since the host owns its scroller, a move of the scroller puts the scroll view where the step says, with the motion
-  it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes one and
-  given to the scroll view's `scrollWheel:`. Keys, the mouse and text input go to the host's own handling, the
+  Since the host owns its scrollers, a move of a scroller puts the scroll view of that name where the step says, with
+  the motion it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes
+  one, in both axes, and given to the `scrollWheel:` of the scroll view under the mouse. Keys, the mouse and text input go to the host's own handling, the
   functions the content view's `keyDown:`, `mouseDown:` and `NSTextInputClient` calls run, with the app area's point
   for the mouse. A key the text input system takes is turned into text or a command by `AppKit`'s standard key
   bindings for a keyboard layout that composes nothing, not by the input source the person chose, and an input
@@ -71,7 +73,7 @@ replaces, and shares everything else with it.
   mode and its frames compare with the stored images drawn at a scale of 1. It asks the app where to open before it
   makes the window, and reports a `window placed` step's place to the app, keeping the window in its region. It
   waits for the window server to show the window before drawing, since a window not yet shown gets no drawable.
-- **Both desktop hosts offer the same calls**, through `host::driven`, so the driver never asks which platform it
+- **Both desktop hosts offer the same calls**, through `host_driving::driven`, so the driver never asks which platform it
   runs on: a call one host cannot take, such as a move of a scroller on Linux, which owns none, is answered as that
   host would answer it.
 - **iOS.** `UIApplicationMain` never returns, so the driver cannot turn its loop from outside: the driver would run
@@ -84,7 +86,7 @@ The steps of a script mean one thing on every host. The script runner in `notebo
 a **script host**, a trait with the few things a step needs: the app to read, the state the host reports, a
 refresh and a forced frame, the clock, scrolling input at the middle of the app area, a move of the host's
 scroller, a new app area, the mouse moved, pressed or released at a point, a key pressed or released, the window's focus, a new app in place of
-the old, the requests the app made, the answer to a service request and an image of the last frame. The test host is one script
+the old, the requests the app made, the answer to a service request, and an image of the last frame at one image pixel per pixel and another as a screen of its scale shows it. The test host is one script
 host, built in `notebook-test-support`. The driven window is the other, built in the driver program,
 `notebook-script-driver` in `apps/script-driver`, so that `notebook-test-support` never reaches the host's
 windowing libraries and `notebook-desktop` never reaches the runner.
@@ -121,18 +123,21 @@ where the two traces differ. `docs/research/macos-scrolling.md` holds the first 
 | `refresh` | At each refresh of the display, from a `CADisplayLink` of the window, with the time the platform gives for it and the time between refreshes |
 | `scroll-event` | When a scroll event reaches the scroll view's `scrollWheel:`, at the time the event was made, with its gesture and momentum phases and its distance in points |
 | `knob-dragged` | When the trace drags the scroll bar's knob, with the pointer's place along the track |
+| `selection-dragged` | When the trace drags a selection past an end of the scroll view, with how far past the bottom the pointer is, negative above the top |
 | `scroller-moved`, `scroller-extent` | When the clip view's bounds change, and when the length that scrolls or the height shown changes |
 | `frame-drawn` | When the app finishes drawing and presenting a frame, with how long it took |
 | `committed` | At the end of the event loop's turn, after Core Animation's commit, when the scroll view is somewhere new, with the knob's place |
 
 The scroll a trace plays is given inside the program, one input at each refresh: trackpad events made as the
 system makes them and given to `scrollWheel:`, wheel clicks the same way, and mouse events posted to the program's
-own queue for a drag of the knob. None needs a permission from macOS. `NSScrollView` ignores momentum it did not
-make, so momentum is traced only from a person's own scroll, the scroll `by-hand`, which plays nothing and ends when
-the window is closed.
+own queue for a drag of the knob. A selection drag presses the view under the middle of the scroll view, then moves
+the pressed mouse past an end and holds it there: `NSTextView`'s own tracking loop takes drags posted to the queue,
+and the app's view is given them. None needs a permission from macOS. `NSScrollView` ignores momentum it did not make,
+so momentum is traced only from a person's own scroll, the scroll `by-hand`, which plays nothing and ends when the
+window is closed.
 
 A comparison counts a frame as late when it reached the screen at a later refresh than the first refresh after the
 earliest input it showed, and it compares where the scroll view was after each input, how far it went past each end,
-how often the length that scrolls changed, and how far the knob was from the pointer while it was dragged. The parts
-that need no AppKit, the trace's text, the scrolls and the comparison, are in `host::macos` on every platform and
-tested on Linux.
+how often the length that scrolls changed, how far the knob was from the pointer while it was dragged, and how far
+the scroll view moved while a selection drag was held past an end. The parts that need no AppKit, the trace's text,
+the scrolls and the comparison, are in `host_driving::scroll_trace` on every platform and tested on Linux.

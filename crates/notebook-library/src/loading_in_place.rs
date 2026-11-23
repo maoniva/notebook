@@ -1,5 +1,7 @@
 use notebook_model::{BlockId, NoteBlock, NoteId};
-use notebook_store::{BlocksAround, NotePart, NoteRequest, PlaceRequest, StorageRequest};
+use notebook_store::{
+    BlocksAround, BlocksRead, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
+};
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary, count_as_usize};
 
@@ -25,6 +27,72 @@ impl OpenLibrary {
         );
     }
 
+    /// Asks for the blocks of `notes` not loaded beyond either end of the loaded blocks, so that the loaded blocks
+    /// hold the whole of each of `notes` they hold any of, with the block of the next note beside them, and says at
+    /// which ends it asked. The loaded blocks grow at that end, as [`Self::read_more`] grows them. Each end asks for
+    /// at most the note's blocks not loaded and one more, since where the note's other blocks lie is not known
+    /// before they come; [`Self::let_go_beyond_rest_of_notes`] then lets go of what came beyond the block beside it.
+    pub fn read_rest_of_notes(&mut self, notes: &[NoteId]) -> Vec<Direction> {
+        let mut asked = Vec::new();
+        for direction in [Direction::Backward, Direction::Forward] {
+            let edge = match direction {
+                Direction::Backward => self.loaded_blocks.first(),
+                Direction::Forward => self.loaded_blocks.last(),
+            };
+            let Some(note) = edge.map(|note_block| note_block.note) else {
+                return asked;
+            };
+            let block_count = self
+                .notebook
+                .as_ref()
+                .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
+                .map(|summary| summary.block_count);
+            let (true, Some(block_count)) = (notes.contains(&note), block_count) else {
+                continue;
+            };
+            let reaches_there = match direction {
+                Direction::Backward => self.reaches_start,
+                Direction::Forward => self.reaches_end,
+            };
+            if !reaches_there && !self.is_reading_more(direction) {
+                let loaded_of_note = self
+                    .loaded_blocks
+                    .iter()
+                    .filter(|note_block| note_block.note == note)
+                    .count();
+                let not_loaded =
+                    block_count.saturating_sub(u64::try_from(loaded_of_note).unwrap_or(u64::MAX));
+                self.read_more(direction, count_with_next_block(not_loaded));
+                asked.push(direction);
+            }
+        }
+        asked
+    }
+
+    /// Once the reads [`Self::read_rest_of_notes`] asked for at the ends `read` are taken in, lets go of the blocks
+    /// they brought beyond the block beside `notes`, keeping `kept` loaded, as [`Self::unload`] does.
+    pub fn let_go_beyond_rest_of_notes(
+        &mut self,
+        notes: &[NoteId],
+        read: &[Direction],
+        kept: &[BlockId],
+    ) {
+        let in_notes = |note_block: &NoteBlock| notes.contains(&note_block.note);
+        let (Some(first), Some(last)) = (
+            self.loaded_blocks.iter().position(in_notes),
+            self.loaded_blocks.iter().rposition(in_notes),
+        ) else {
+            return;
+        };
+        let beyond_after = self.loaded_blocks.len().saturating_sub(last + 2);
+        if read.contains(&Direction::Backward) {
+            self.unload(Direction::Backward, first.saturating_sub(1), kept);
+        }
+        if read.contains(&Direction::Forward) {
+            self.unload(Direction::Forward, beyond_after, kept);
+        }
+    }
+
     /// The block at the place of the last read around a place, once its blocks are taken in and while nothing else
     /// has taken the place of the loaded blocks.
     #[must_use]
@@ -46,7 +114,11 @@ impl OpenLibrary {
         self.send(request, awaited);
     }
 
-    pub(crate) fn take_in_loaded_note(&mut self, request: NoteRequest, mut blocks: Vec<NoteBlock>) {
+    pub(crate) fn take_in_loaded_note(&mut self, request: NoteRequest, read: BlocksRead) {
+        let BlocksRead {
+            mut blocks,
+            list_numbering,
+        } = read;
         self.saving.put_over_stored(&mut blocks);
         let notes = self
             .notebook
@@ -62,6 +134,7 @@ impl OpenLibrary {
         self.reaches_start = is_first && from_start;
         self.reaches_end = is_last && to_end;
         self.loaded_blocks = blocks;
+        self.list_numbering_before_loaded = list_numbering.unwrap_or_default();
         self.block_at_place = None;
     }
 
@@ -69,6 +142,7 @@ impl OpenLibrary {
         let BlocksAround {
             mut blocks,
             place_index,
+            list_numbering,
         } = around;
         self.block_at_place = blocks
             .get(place_index)
@@ -78,5 +152,10 @@ impl OpenLibrary {
         self.reaches_end = read_after < count_as_usize(request.blocks_after);
         self.saving.put_over_stored(&mut blocks);
         self.loaded_blocks = blocks;
+        self.list_numbering_before_loaded = list_numbering;
     }
+}
+
+fn count_with_next_block(block_count: u64) -> u32 {
+    u32::try_from(block_count.saturating_add(1)).unwrap_or(u32::MAX)
 }

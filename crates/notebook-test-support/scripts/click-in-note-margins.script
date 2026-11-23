@@ -4,8 +4,8 @@
 #
 # Both notes are shorter than the viewport, so each note view is as tall as the viewport, 600 pixels, with a note
 # separator of 1 pixel between them. The notebook opens at its end, on the second note, whose note view starts at
-# 601. Its blocks are 44 and 34 tall, so 157 of the 394 pixels of room left go above them: they start at
-# 601 + 64 + 157.
+# 601. Its blocks are 44 and 34 tall, so 48 of the 122 pixels of room over the two least margins go above them:
+# they start at 601 + 200 + 48.
 
 note
   body "The first note ends here."
@@ -16,10 +16,11 @@ host linux desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
+window gains focus
 refresh
 expect frame
 expect viewport offset 601
-expect block tops 822 866
+expect block tops 849 893
 
 click at 400 20
 expect handled
@@ -28,7 +29,7 @@ click at 400 580
 expect handled
 expect caret at note 2 block 2 offset 43
 refresh
-expect caret drawn at 443 265
+expect caret drawn at 443 292
 
 # Scrolled up 300 pixels, the viewport shows the bottom margin of the first note above the note separator at 600,
 # and the top margin of the second below it.
@@ -45,4 +46,18 @@ click at 400 400
 expect caret at note 2 block 1 offset 0
 refresh
 expect frame
-expect caret drawn at 79 533
+expect caret drawn at 79 560
+
+# A click there while the window has no focus puts the caret there too, as one on text does, and the caret is drawn
+# once the window gains the focus. Whether the platform passes that click on to the app is the platform's: macOS
+# only brings the window forward with the first click.
+window loses focus
+click at 400 100
+expect handled
+expect caret at note 1 block 1 offset 25
+click at 400 400
+expect caret at note 2 block 1 offset 0
+window gains focus
+refresh
+expect frame
+expect caret drawn at 79 560

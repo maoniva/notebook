@@ -14,7 +14,7 @@ default text size of the app
 refresh
 expect text size 13
 expect viewport offset 0
-expect block tops 214 259 285
+expect block tops 241 286 312
 
 press keys for larger text size
 expect text size 14
@@ -23,7 +23,7 @@ expect handled
 expect text size 13
 refresh
 expect frame
-expect block tops 214 259 285
+expect block tops 241 286 312
 
 # A saved text size wins over the app's default at the next launch.
 press keys for larger text size

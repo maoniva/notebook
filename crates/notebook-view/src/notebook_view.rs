@@ -4,21 +4,22 @@ use geometry::whole_pixels_difference;
 use notebook_model::{BlockId, NoteId};
 
 use crate::far_places::PlaceLeftBehind;
-use crate::placing::{HeldMargins, Placed, Placing, RunPlace};
+use crate::placing::{HeldMargins, NoteContent, Placed, Placing, RunPlace};
 use crate::view_places::Anchoring;
 pub use crate::view_places::{PlacedBlock, ViewportAnchor};
 
 /// The margins of a note view and the note separator between two note views, in whole pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NoteViewMargins {
-    /// The top margin of a note view at least as tall as the viewport.
+    /// The least top margin of any note view, which a note whose blocks leave no room over the two least margins has.
     pub top_margin: u32,
-    /// The bottom margin of a note view at least as tall as the viewport.
+    /// The least bottom margin of any note view, which a note whose blocks leave no room over the two least margins
+    /// has.
     pub bottom_margin: u32,
     /// The height of the note separator between two note views.
     pub separator_height: u32,
-    /// The share of the room a note view shorter than the viewport has left, in percent, that goes into its top
-    /// margin. The rest goes into its bottom margin.
+    /// The share of the room a note's blocks and the two least margins leave in the viewport, in percent, that goes
+    /// into its top margin. The rest goes into its bottom margin.
     pub room_above_short_note_percent: u32,
 }
 
@@ -68,10 +69,10 @@ pub struct LaidOutRun {
 /// and the viewport offset is 0. The paper is put right as scrolling takes it off screen, and scrolling never moves the
 /// viewport above it.
 ///
-/// The margins of a note view can be held while the person writes in its note, so that a short note's text stays
-/// where it is as the note grows or shrinks. Held margins are given up as soon as giving them up moves nothing on
-/// screen, when the viewport moves or the person goes on to write somewhere else, and all of them when the viewport's
-/// height changes.
+/// A short note's margins follow its size: when an edit changes them, its note view's top keeps its place on screen
+/// in place of the viewport anchor's block, if that block is in the note, so the note's text moves by as much as its
+/// top margin changes. While margins are held, as while an on-screen keyboard is up, each note an edit changes keeps the
+/// margins it had before its first change.
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
@@ -81,6 +82,8 @@ pub struct NotebookView {
     pub(crate) run: LaidOutRun,
     pub(crate) run_place: Option<RunPlace>,
     pub(crate) places_left_behind: HashMap<BlockId, PlaceLeftBehind>,
+    margins_held: bool,
+    pub(crate) notes_changed_since_run: Vec<NoteId>,
     held_margins: Vec<HeldMargins>,
     pub(crate) placed_without_paper: Placed,
     pub(crate) placed: Placed,
@@ -103,6 +106,8 @@ impl NotebookView {
             run: LaidOutRun::default(),
             run_place: None,
             places_left_behind: HashMap::new(),
+            margins_held: false,
+            notes_changed_since_run: Vec::new(),
             held_margins: Vec::new(),
             placed_without_paper: Placed::default(),
             placed: Placed::default(),
@@ -116,7 +121,8 @@ impl NotebookView {
     }
 
     /// Replaces the laid out blocks. The viewport anchor keeps its block where it was on screen, if that block is
-    /// still laid out.
+    /// still laid out, unless an edit changed its note since the last run and its margins followed, as the notebook
+    /// view's description says.
     ///
     /// A note whose every block is in the run has its exact note height from then on, even after its blocks leave
     /// the run. When the run starts inside a note, blocks laid out or let go of above a block that stays leave that
@@ -128,48 +134,29 @@ impl NotebookView {
         self.run_place = self.run_place_kept(&run);
         self.run = run;
         self.place_again(Anchoring::KeepWhatIsOnScreen);
+        self.notes_changed_since_run.clear();
     }
 
-    /// Holds the margins of `note`'s note view at their size now, while the note grows or shrinks, until giving
-    /// them up would move nothing on screen. Margins already held stay as they were held, and a note put back
-    /// that holds no block yet is not held, since it has no margins on screen to keep.
-    ///
-    /// Every move of the viewport gives up the held margins it can, and so does
-    /// [`Self::give_up_margins_that_move_nothing`].
-    pub fn hold_note_view_margins(&mut self, note: NoteId) {
-        let holds_no_block = self
-            .notes
-            .iter()
-            .any(|entry| entry.id == note && entry.block_count == 0);
-        if holds_no_block || self.held_margins.iter().any(|held| held.note == note) {
-            return;
-        }
-        if let Some(held) = self.placing().margins_now(note) {
-            self.held_margins.push(held);
-        }
-    }
-
-    /// Gives up every held margin whose giving up moves nothing on screen, as when the person goes on to write
-    /// somewhere else.
-    pub fn give_up_margins_that_move_nothing(&mut self) {
-        let mut index = 0;
-        while index < self.held_margins.len() {
-            let mut given_up = self.clone();
-            given_up.held_margins.remove(index);
-            given_up.place_again(Anchoring::KeepWhatIsOnScreen);
-            if given_up.shows_the_same_as(self) {
-                *self = given_up;
-            } else {
-                index += 1;
-            }
+    /// Holds margins when `held` is true: from then on, each note that [`Self::change_note`] changes keeps the
+    /// margins it had before its first change. When `held` is false, every held margin is given up and each note
+    /// view's margins follow its size again.
+    pub fn set_margins_held(&mut self, held: bool) {
+        self.margins_held = held;
+        if !held && !self.held_margins.is_empty() {
+            self.held_margins.clear();
+            self.place_again(Anchoring::KeepEditedNoteView);
         }
     }
 
     /// Tells the view an edit changed a note: it now holds `block_count` blocks, and its blocks grew by
     /// `height_change` pixels, or shrank when it is negative. Its exact note height, or its estimate when none is
-    /// known, changes by as much, so the parts of the note that are not laid out keep their heights. The viewport
-    /// anchor keeps its block where it was on screen.
+    /// known, changes by as much, so the parts of the note that are not laid out keep their heights. What is on
+    /// screen keeps its place, as the notebook view's description says.
     pub fn change_note(&mut self, note: NoteId, block_count: u64, height_change: i64) {
+        self.hold_margins_of(note);
+        if !self.notes_changed_since_run.contains(&note) {
+            self.notes_changed_since_run.push(note);
+        }
         let Some(entry) = self.notes.iter_mut().find(|entry| entry.id == note) else {
             return;
         };
@@ -208,7 +195,8 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
-    /// Changes the height of the viewport, keeping the viewport anchor, and gives up every held margin.
+    /// Changes the height of the viewport, keeping the viewport anchor, and gives up every held margin, which the
+    /// notes hold again on their next change while margins are held.
     pub fn set_viewport_height(&mut self, viewport_height: u32) {
         self.viewport_height = viewport_height;
         self.held_margins.clear();
@@ -224,18 +212,11 @@ impl NotebookView {
         self.place_again(Anchoring::KeepWhatIsOnScreen);
     }
 
-    /// The room kept at the end of the notebook view, below the last note, in whole pixels.
-    #[must_use]
-    pub const fn room_below_last_note(&self) -> u32 {
-        self.room_below_last_note
-    }
-
     /// Moves the viewport so that the anchor's block sits where the anchor says, as far as the notebook view's ends
     /// allow. Any blank paper above the first note goes.
     pub fn set_viewport_anchor(&mut self, anchor: ViewportAnchor) {
         self.anchor = Some(anchor);
         self.place_again(Anchoring::MoveToAnchor);
-        self.give_up_margins_that_move_nothing();
     }
 
     /// Moves the viewport offset by `pixels`, towards the end when positive, and stops at either end.
@@ -254,7 +235,6 @@ impl NotebookView {
         let before = self.viewport_position();
         self.scrolled_distance -= before;
         self.set_viewport_position(0);
-        self.give_up_margins_that_move_nothing();
     }
 
     /// Moves the viewport to the end of the notebook view.
@@ -303,6 +283,13 @@ impl NotebookView {
     #[must_use]
     pub const fn notebook_height(&self) -> u64 {
         self.placed.notebook_height
+    }
+
+    /// How far the bottom of the last note view is from the top of the notebook view: the notebook height less any
+    /// room the notebook view goes on by below it.
+    #[must_use]
+    pub const fn last_note_view_bottom(&self) -> u64 {
+        self.placed.last_note_view_bottom
     }
 
     /// The notes, in notebook order, with every exact note height known so far.
@@ -403,30 +390,20 @@ impl NotebookView {
         }
     }
 
-    fn shows_the_same_as(&self, other: &Self) -> bool {
-        let blocks_still = |shown: &Self, compared: &Self| {
-            shown.blocks_in_viewport().iter().all(|placed| {
-                compared.placed.block(placed.block).is_some_and(|there| {
-                    shown.distance_below_viewport_top(placed.block_top)
-                        == compared.distance_below_viewport_top(there.block_top)
-                })
-            })
-        };
-        let separator_height = u64::from(self.margins.separator_height);
-        let separators_still = self
-            .placed
-            .separator_tops
+    fn hold_margins_of(&mut self, note: NoteId) {
+        let holds_no_block = self
+            .notes
             .iter()
-            .zip(&other.placed.separator_tops)
-            .all(|(here, there)| {
-                let shown = |view: &Self, top: u64| {
-                    top + separator_height > view.viewport_offset && top < view.viewport_bottom()
-                };
-                !(shown(self, *here) || shown(other, *there))
-                    || self.distance_below_viewport_top(*here)
-                        == other.distance_below_viewport_top(*there)
-            });
-        blocks_still(self, other) && blocks_still(other, self) && separators_still
+            .any(|entry| entry.id == note && entry.block_count == 0);
+        if !self.margins_held
+            || holds_no_block
+            || self.held_margins.iter().any(|held| held.note == note)
+        {
+            return;
+        }
+        if let Some(held) = self.placing().margins_now(note) {
+            self.held_margins.push(held);
+        }
     }
 
     /// How far the notebook y `notebook_y` is below the viewport top, in whole pixels: negative above it.
@@ -436,6 +413,13 @@ impl NotebookView {
     }
 
     pub(crate) fn place_again(&mut self, anchoring: Anchoring) {
+        let anchor_note_before = self
+            .anchor
+            .and_then(|anchor| self.placed.note_content_of(anchor.block))
+            .filter(|before| {
+                anchoring == Anchoring::KeepEditedNoteView
+                    || self.notes_changed_since_run.contains(&before.note)
+            });
         self.placed_without_paper = self.placing().place();
         for (index, height) in &self.placed_without_paper.exact_heights {
             self.notes[*index].exact_height = Some(*height);
@@ -446,10 +430,18 @@ impl NotebookView {
             let distance = anchor.distance_below_viewport_top;
             let on_screen = distance < i64::from(self.viewport_height)
                 && distance + i64::from(placed.height) > 0;
-            let anchored = whole_pixels_difference(placed.block_top, 0) - distance;
+            let anchored = anchor_note_before
+                .and_then(|before| {
+                    self.viewport_position_keeping_note_view_whose_top_margin_changed(before)
+                })
+                .unwrap_or_else(|| whole_pixels_difference(placed.block_top, 0) - distance);
             match anchoring {
-                Anchoring::KeepWhatIsOnScreen if on_screen => Some(anchored),
-                Anchoring::KeepWhatIsOnScreen | Anchoring::KeepViewportOffset => None,
+                Anchoring::KeepWhatIsOnScreen | Anchoring::KeepEditedNoteView if on_screen => {
+                    Some(anchored)
+                }
+                Anchoring::KeepWhatIsOnScreen
+                | Anchoring::KeepEditedNoteView
+                | Anchoring::KeepViewportOffset => None,
                 Anchoring::MoveToAnchor => Some(anchored.max(0)),
             }
         });
@@ -463,13 +455,24 @@ impl NotebookView {
         self.set_viewport_position(lowest.min(largest));
     }
 
+    fn viewport_position_keeping_note_view_whose_top_margin_changed(
+        &self,
+        before: NoteContent,
+    ) -> Option<i64> {
+        let now = self.placed_without_paper.note_content(before.note)?;
+        if now.top_margin == before.top_margin {
+            return None;
+        }
+        let distance = self.distance_below_viewport_top(before.note_view_top());
+        Some(whole_pixels_difference(now.note_view_top(), 0) - distance)
+    }
+
     fn move_viewport_to(&mut self, viewport_offset: u64) {
         let before = self.viewport_position();
         let offset = viewport_offset.min(self.largest_viewport_offset());
         let position = whole_pixels_difference(offset, self.paper_above_first_note);
         self.scrolled_distance += position - before;
         self.set_viewport_position(position);
-        self.give_up_margins_that_move_nothing();
     }
 
     fn set_viewport_position(&mut self, position: i64) {

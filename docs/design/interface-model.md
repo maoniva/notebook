@@ -1,0 +1,619 @@
+# The interface model and applying an action
+
+What the interface model holds, the interface of applying an action, every action and the input that turns into it,
+what stays outside the model, and the stages of the move. ADR 0014 holds the five rules and why. Tickets #94 to #97
+build it, and the toolbar's rules (#98, #99), the keys for a note's ends (#100) and the hidden caret in an unfocused
+window (#101) are written on top of it.
+
+The shell, in this note, is `notebook-app` as it becomes: it routes input to the gestures and controls that turn it
+into actions, applies the actions, and carries out what they give back. The facts about today's code were read on
+20 November 2026 at `2aa8c96`.
+
+## The model
+
+`InterfaceModel`, in `notebook-editor`, holds what the app holds about what the person is doing that is not
+content. Its fields are private to the module that applies actions; it has readers for each, and
+`InterfaceModel::apply` is its only method that takes it mutably. It is made when the host starts the app, from the
+text size the library file holds; making it is not a change.
+
+| Field | Type | What it holds | Today |
+|---|---|---|---|
+| The selection | `Option<SelectionWithCaretGoal>` | The selection, with the caret goal private to it. `None` until the caret is placed at launch. | `selection`, `caret_goal` |
+| The typing format | `Option<Formats>` | The formats the next typed character takes, when a format action at a caret set them. `None` means the formats of the text before the caret. | `held_typing_format` |
+| Composing text | `Option<Composition>` | The input method's open composition (below). | `composition` |
+| The toolbar | `ToolbarShowing` | Whether the toolbar shows: `Hidden` or `Shown`. | `toolbar.offered` |
+| The dragged list item | `Option<BlockId>` | The list item lifted by a list drag, from its lift to its drop or until it is put back. | part of `list_drag` |
+| The platform's selection drag | `Option<PlatformSelectionDrag>` | From the start of a finger's drag of the selection by a gesture of the platform's until it ends: whether the toolbar showed as it started, and whether the platform wanted its edit menu during it. | new (#87) |
+| The keyboard's caret float | `bool` | From the keyboard beginning to float the caret, as the person holds its space bar and drags, until the finger lifts. | new (#87) |
+| The text size | `u16` | The text size, in whole pixels. | `text_size` |
+| Window focus | `bool` | Whether the window has the keyboard's focus. `false` until the host says so. | part of `caret_blink` |
+
+With every field written by one function, two checks that exist only because of back doors go: the held typing
+format no longer records the caret it was set at to notice that something else moved the caret, and the toolbar no
+longer has to be withdrawn from each handler that might move the selection. Applying an action lets go of the typing
+format whenever the action sets the selection by anything but typing, unless the platform sets it to the caret it
+already is.
+
+### The selection's own type
+
+```rust
+/// The selection, with the caret goal that moving up and down keeps.
+pub struct SelectionWithCaretGoal {
+    selection: Selection,
+    caret_goal: Option<f32>,
+}
+
+impl SelectionWithCaretGoal {
+    /// The selection, with no caret goal.
+    pub const fn new(selection: Selection) -> Self;
+    pub const fn selection(&self) -> Selection;
+    /// The selection after `movement` over `blocks`, extending it or making it a caret, as `move_selection` does
+    /// today: moving up or down keeps the caret goal, and any other movement sets none.
+    pub fn moved(&self, blocks: &[CaretBlock<'_>], movement: CaretMovement, extend: bool) -> Option<Self>;
+}
+```
+
+The caret goal is never read or set from outside: `moved` is the only way to a value with one, and every other way
+of setting the selection goes through `new`, so the goal clears itself whenever the selection is set by anything
+but a move up or down. A change of the text size makes a new value with `new`, since the goal is in pixels of the
+old size. `move_selection` and `SelectionMove` become `moved`.
+
+### Composing text
+
+```rust
+/// An input method's composing text: shown in a block as if it were typed there, and not in the block until the
+/// composition ends.
+pub struct Composition {
+    replaced: TextRange,
+    text: String,
+    clauses: Vec<ComposingClause>,
+    selection_before: Option<Selection>,
+    formats: Formats,
+    finishes_deletion: bool,
+}
+```
+
+`replaced` is the text the composing text replaces, as text positions in the block the library holds, so it is
+checked once, when the composition opens; its block is the composing block. The composition lives in the interface
+model. The library holds the block without it until the composition ends,
+when applying the action that ends it makes one edit, so a composition is one edit and one undo step however many
+times the input method changes it. The block drawn while composing, `shown_block` in today's `OpenComposition`, is
+not stored: the composing block is the loaded block with `replaced` taken out and `text` put in, worked out from the
+model by `Composition::shown_block(&self, block: &Block) -> Block`, which drawing, laying out and the text input
+document's questions all call. The shell lays the shown block out again when the composition changes, as a cache.
+
+Text positions that a text input call names in the composing block are in the shown text, as the input text the
+platform reads holds it. Applying an action moves them back to the stored block's text by the composition's growth.
+
+## Applying an action
+
+```rust
+impl InterfaceModel {
+    /// Applies `action` over `notebook`: changes the model, plans the edits it makes, and gives back the changes to
+    /// the content and what to ask of the host, in order. When the action needs blocks that are not loaded, it
+    /// changes nothing and says which to read.
+    pub fn apply(
+        &mut self,
+        action: Action,
+        notebook: &mut impl LoadedNotebook,
+    ) -> Result<Applied, ReadFirst>;
+}
+
+/// What applying an action reads, and the ids it is given for what it makes.
+pub trait LoadedNotebook {
+    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
+    fn run(&self) -> LoadedRun<'_>;
+    /// The loaded blocks that are laid out, as moving the caret sees them.
+    fn caret_blocks(&self) -> Vec<CaretBlock<'_>>;
+    /// The notebook's notes in order, each with its block count.
+    fn notes(&self) -> &[NoteBlockCount];
+    /// The patch Undo would apply, or why there is none.
+    fn step_to_undo(&self) -> StepPatch<'_>;
+    /// The patch Redo would apply, or why there is none.
+    fn step_to_redo(&self) -> StepPatch<'_>;
+    /// The reads already made for the action being applied.
+    fn reads_made(&self) -> &[ReadFirst];
+    /// An id for a block the action makes.
+    fn new_block_id(&mut self) -> BlockId;
+    /// An id for a note the action makes.
+    fn new_note_id(&mut self) -> NoteId;
+}
+
+pub enum StepPatch<'a> {
+    NoStep,
+    NotLoaded,
+    Ready(&'a Patch),
+}
+
+pub struct Applied {
+    /// Whether the action applies here at all, so that a key that named it is not passed on.
+    pub taken: bool,
+    /// The changes to the content, in order.
+    pub changes: Vec<ContentChange>,
+    /// What to ask of the host and of the notebook view, in order.
+    pub asks: Vec<Ask>,
+}
+
+pub enum ContentChange {
+    /// Apply the planned edit and record it as an undo step, joined to the open one as `joining` allows.
+    Edit { planned: PlannedEdit, joining: StepJoining },
+    /// Apply the planned edit without recording an undo step, as adding a note does today.
+    EditWithoutUndo(PlannedEdit),
+    /// End the open undo step.
+    EndUndoStep,
+    /// Join the latest undo step to the one before it.
+    JoinLatestUndoSteps,
+    /// Apply the patch that `step_to_undo` gave.
+    Undo,
+    /// Apply the patch that `step_to_redo` gave.
+    Redo,
+}
+
+pub enum Ask {
+    /// Move the viewport as little as it must to show the text position, above an on-screen keyboard.
+    Reveal(TextPosition),
+    /// Jump the viewport to the start or the end of the notebook.
+    JumpToNotebookEnd(NotebookEnd),
+    /// Jump the viewport so that the note's view starts at its top.
+    JumpToNoteView(NoteId),
+    /// Write the content to the clipboard, and for a cut, delete the selection once it is written.
+    WriteClipboard { content: ClipboardContent, cut: Option<Selection> },
+    /// Read the clipboard, to paste what it holds.
+    ReadClipboard,
+    /// Show the platform's edit menu.
+    ShowEditMenu,
+    /// Tell the platform the composition ended, when the app ended it.
+    EndPlatformComposing,
+    /// Tell the platform's text input that the selection changed, or the text and the selection.
+    TellTextInput(TextInputChange),
+    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
+    RaiseKeyboard,
+}
+
+pub enum ReadFirst {
+    /// The blocks the selection is in, which were let go of while the person scrolled away.
+    Selection,
+    /// A screen of blocks past the loaded ones, when the text position is in the first or last loaded block.
+    BlocksBeside(TextPosition),
+    /// The first screen of the notebook, in place of the loaded blocks.
+    NotebookStart,
+    /// The last screen of the notebook, in place of the loaded blocks.
+    NotebookEnd,
+    /// The whole of a note, in place of the loaded blocks.
+    WholeNote(NoteId),
+    /// The rest of the notes the selection is in, added to the loaded blocks.
+    RestOfNotes(Selection),
+    /// The notes of the step to undo, as `OpenLibrary::read_to_undo` and `read_on_to_undo` read them.
+    UndoStep,
+    /// The notes of the step to redo.
+    RedoStep,
+}
+```
+
+What a caller must know beyond the types:
+
+- **It is pure.** The same action on the same model over the same loaded blocks, ids and reads gives the same model,
+  changes and asks. It never reads a clock: an action that needs a time carries it.
+- **A refusal changes nothing.** When it gives `ReadFirst`, the model is as it was. It never gives a read that is in
+  `reads_made`, so the shell's loop of reading and applying again ends after at most one read of each kind.
+- **Edits are planned inside it**, by `notebook-editing`'s `plan_edit`, which is pure. The selection afterwards is
+  the last patch's selection, so it reaches the model in the same call that makes the edit, with no second action.
+  An action that makes more than one edit, such as typed text holding line breaks, plans each on the loaded blocks
+  as the edits before it leave them: at its second edit it copies the loaded blocks and applies each patch to the
+  copy with `apply_patch`, the one applier. One edit, as for every key, copies nothing. (#94's text has
+  `notebook-app` plan the edit; planning it here is what brings the selection afterwards into the model in the same
+  call.)
+- **The changes are in order** and are made in that order: an undo step that ends before an edit is before it.
+- **It ends the open composition first** for every named action, `Press`, `PasteArrived` and `CutWritten`, as one
+  `Alone` edit with `Ask::EndPlatformComposing`, where today's handlers call `end_composition_for_own_change`. The
+  other actions leave it open.
+- **It asks for no frame.** The shell asks for one whenever an action changed the model, made a change or asked
+  anything.
+
+The shell compares a few fields before and after, and follows them, so that no ask repeats what the model shows: a
+new text size is laid out anew, keeping the caret's block or the viewport anchor where it is, and saved; the toolbar
+shown on a finger's host has the clipboard checked for Paste; the toolbar hidden has its control forget its place;
+a changed selection or an edit restarts the caret's blink, and the first selection starts text input; a changed
+composition lays its block out again as shown.
+
+### How the shell uses it
+
+```rust
+fn apply_action_after(&mut self, action: Action, mut reads_made: Vec<ReadFirst>, time: HostTime) -> EventOutcome {
+    let before = Watched { action, model: self.model.clone(), place_to_keep };
+    loop {
+        match self.apply_over_loaded_notebook(before.action.clone(), &reads_made) {
+            Err(read) => {
+                self.read_first(read);
+                reads_made.push(read);
+            }
+            Ok(applied) => return self.carry_out(applied, &before, time),
+        }
+    }
+}
+```
+
+`Watched` keeps the action and the model from before it, which the shell compares with the model afterwards, and
+the viewport anchor to keep for a change of the text size. `apply_over_loaded_notebook` makes the app's adapter of
+`LoadedNotebook` and applies the action over it. `read_first` asks the library and waits for storage, as the handlers do today. `carry_out` makes each change through the
+open library (`apply_edit`, `apply`, `end_undo_step`, `join_latest_undo_steps`, `undo`, `redo`), lays the changed
+blocks out and updates the notebook view as `apply_with_layout` does today without its write to the selection,
+carries out each ask, follows the watched fields and asks for a frame. The app's adapter of `LoadedNotebook`,
+`AppNotebook`, borrows the open library, the layouts and the ids; the tests' fixed notebook, with literal blocks and
+layouts, is the other.
+
+### Why this shape
+
+One method and one trait stand in front of every rule about the interface: what a key does at a caret and over a
+selection, what ends an undo step, when the toolbar shows, what composing does to the selection. Deleting it would
+put that behaviour back into the handlers it came from, 14 writes to the selection and 7 ends of an undo step. The
+trait has two adapters, the app's and the tests', so it is a real seam: tests in `notebook-editor`'s test program give
+an action, a model and literal blocks, and compare the model afterwards, the changes and the asks with literals,
+with no host and no window.
+
+What it is given is what it decides from and nothing more. It is given no notebook view: an action that needs a
+place on screen, such as a press, arrives with the text positions the input side worked out, and an ask that moves
+the viewport names a text position or a note, not an offset.
+
+## Every action
+
+`Action` is widened. Today's `Action`, the one with names, becomes `NamedAction`, unchanged and still `Copy`: the
+action table, keys, text commands, toolbar controls, the new note control and scripts name a `NamedAction`.
+`Action` is `Named(NamedAction)`, `NamedByKey(NamedAction)` or one of the actions without a name, which carry data
+that input made. A key or a text command gives `NamedByKey`, which applies the named action as `Named` does and,
+when the action moves the caret (`NamedAction::moves_caret`), hides the toolbar first, whether or not the caret can
+move. A control, the new note control and the pull give `Named`, which leaves the toolbar as the action does, so
+the toolbar's own Select All keeps it shown.
+
+### Actions with a name
+
+| Action | Name | What applying it does |
+|---|---|---|
+| `Move(movement)`, `Extend(movement)` | "move left", "extend selection up" and so on | Reads `BlocksBeside` the head and the anchor. Sets the selection to `moved`; asks `Reveal` of the head and `TellTextInput`. From a key, hides the toolbar. |
+| `MoveToNotebookEnd(end)` | "move to notebook start", "move to notebook end" | Named by Cmd+Home and Cmd+End, Ctrl+Home and Ctrl+End on Linux. Reads `NotebookStart` or `NotebookEnd`. A caret at the first block's start or the last block's end; asks `JumpToNotebookEnd`, `TellTextInput`. From a key, hides the toolbar. |
+| `MoveToNoteEnd(end)`, `ExtendToNoteEnd(end)` | "move to note start", "move to note end", "extend selection to note start", "extend selection to note end" | Reads `RestOfNotes` of a caret at the head when that end of the head's note is not loaded, and so keeps the selection's blocks loaded as it grows. Sets the head to the start of the note's first block or the end of its last, or, when the head is already there, of the note before or after, reading `RestOfNotes` of a caret in that note's loaded block when its end is not loaded; at the first note's start and the last note's end it stays. `MoveToNoteEnd` makes the selection a caret there, `ExtendToNoteEnd` keeps the selection anchor. Asks `Reveal` of the head and `TellTextInput`. From a key, hides the toolbar. Its keys are Cmd+Up and Cmd+Down, Ctrl+Up and Ctrl+Down on Linux, with Shift to extend; the platform's moves to the document's ends name it too. |
+| `SelectAll` | "select all" | Reads `WholeNote` of the head's note. Selects all of it; asks `TellTextInput`. From a key, hides the toolbar. |
+| `SplitBlock` | "split block" | Types a line break over the selection, as `Type` does. |
+| `Delete(movement)` | "delete backward" and so on, and "delete to line start" | Reads `BlocksBeside`. A `Typing` edit of `deletion`, or of the selection's text across blocks; asks `Reveal`, `TellTextInput(TextAndSelection)`. From a key, hides the toolbar. Deleting to the line start (`LineStart`) deletes from the caret back to the start of the line as laid out that the caret is drawn on, as `NSTextView`'s `deleteToBeginningOfLine:` does, and is an `Alone` edit, an undo step of its own; at a line's start it deletes nothing, joins nothing and keeps a list item's kind, and still answers handled, so that no platform deletes by a rule of its own. Its keys are Cmd+Backspace, which is also an iPhone's with a hardware keyboard, and Shift+Ctrl+Backspace on Linux, the key GTK's text views give deleting to a paragraph's start; `deleteToBeginningOfLine:` names it too. |
+| `Cut`, `Copy` | "cut", "copy" | Lifts the selection's fragment and asks `WriteClipboard`, with `cut` holding the selection for Cut. Changes nothing until the clipboard answers. Carrying the ask out tells the toolbar's control that the clipboard holds a paste. |
+| `Paste` | "paste" | Asks `ReadClipboard`. |
+| `Undo`, `Redo` | "undo", "redo" | Reads `UndoStep` or `RedoStep` while the step is `NotLoaded`. `ContentChange::Undo` or `Redo`; the selection becomes the patch's; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
+| `ToggleFormat(format)` | "bold" and so on | At a caret, sets the typing format. Over characters, an `Alone` edit of `format_toggled`; asks `Reveal`, `TellTextInput(TextAndSelection)`. The toolbar stays. |
+| `SetKind`, `ToggleListKind`, `ToggleChecked`, `Indent`, `Outdent`, `MoveBlocks` | "large heading", "bullet", "check or uncheck", "indent", "move blocks up" and so on | Reads `BlocksBeside`. An `Alone` edit of `kind_edit`, `indent_edit` or `move_edit`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Taken even when it makes no edit. |
+| `NewNote` | "new note" | Reads `NotebookEnd`, then `WholeNote` of the newest note when its loaded part is blank. Goes to the newest note when it is blank, or makes an `EndUndoStep` and an `EditWithoutUndo` of `AddNote`; a caret in its first block, and hides the toolbar; asks `JumpToNoteView`, `Reveal` of the caret, `TellTextInput` and `RaiseKeyboard`, so that typing goes into the note at once. |
+| `Cancel` | "cancel" | Puts the dragged list item back. With no list item dragged, hides the toolbar and keeps the selection, and is taken only when the toolbar showed (#99). |
+| `ChangeTextSize(change)` | "larger text size" and so on | Steps the text size, and makes the selection's caret goal none; asks `TellTextInput`. |
+| `ShowEditMenu` | "show edit menu" | Hides the toolbar and asks `ShowEditMenu`. It is the toolbar's more menu item, named so that the toolbar names it like any control; today it is the toolbar's `edit_menu_asked`. |
+
+Every named action but the moves of the notebook's ends, new note, undo, redo, text size and cancel first reads
+`Selection` when the selection's blocks were let go of, as `acts_on_selection` says today.
+
+### Actions without a name
+
+| Action | Sent by | What applying it does |
+|---|---|---|
+| `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there. |
+| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). |
+| `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. |
+| `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
+| `Type { over, text }` | `replace_range`, with the range as text positions; `SplitBlock` too | Below. |
+| `Compose { over, text, selection_in_text, clauses }` | `set_composing` | Below. |
+| `EndComposing` | `end_composing` | Puts the composition in as one `Alone` edit, joined to the step before with `JoinLatestUndoSteps` when it finishes a deletion, and keeps the selection the input method left. |
+| `FinishComposing` | The shell, before a press on a list marker, leaving the screen and closing | As `EndComposing`, and asks `EndPlatformComposing`, since the app ended it. |
+| `ToggleCheckedAt(BlockId)` | A click or tap on a checkbox list item's list marker | An `Alone` edit of `SetChecked` on that item; asks `TellTextInput(TextAndSelection)`. The selection stays. The key's `ToggleChecked` and this make the same edit. |
+| `LiftListItem(BlockId)` | The list drag gesture, when the item lifts | Sets the dragged list item. The toolbar stays as it was, so that Escape, which puts the item back first, leaves it shown (#99). |
+| `DropListItem { gap, indent }` | The list drag gesture, on release | Lets go of the dragged list item, and makes an `Alone` edit of its landing at `gap` and `indent`, from `lift_list_item` over the run, when it lands somewhere new; asks `TellTextInput(TextAndSelection)`. |
+| `PutBackListItem` | The list drag gesture, when the platform cancels the touch or a second finger lands; `Cancel` too | Lets go of the dragged list item. |
+| `PasteArrived(Fragment)` | The shell, when the clipboard's reply holds a fragment or plain text | Reads `BlocksBeside`. An `Alone` edit of `PutFragment` over the selection, with ids from `new_block_id`; asks `Reveal`, `TellTextInput(TextAndSelection)`. Lets go of the typing format. |
+| `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
+| `FocusWindow(WindowFocus)` | The shell, on the host's `WindowFocus` | Sets window focus, `Gained` or `Lost`. Drawing leaves out the caret while it is lost (#101). |
+| `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
+| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar | Hides the toolbar. |
+| `EditMenuWanted { after_tap_in_place }` | The host's `EditMenuWanted`, at each moment the platform would show its own edit menu | Shows the toolbar, but hides it when `after_tap_in_place`, the selection is a caret and the toolbar shows (#98, `docs/design/toolbar.md`). During the platform's selection drag it shows nothing, and notes that it came. |
+| `StartPlatformSelectionDrag` | The host's `PlatformSelectionDragStarted`, on a host whose platform runs the selection gestures | Starts the platform's selection drag, noting whether the toolbar showed, and hides the toolbar. |
+| `EndPlatformSelectionDrag` | The host's `PlatformSelectionDragEnded`, when the finger lifts or the platform takes it | Ends the platform's selection drag, and shows the toolbar when it showed as the drag started and the selection holds characters, or when the platform wanted its edit menu during the drag; taken only during a drag (`docs/design/toolbar.md`). |
+| `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, on a host whose platform runs the selection gestures | Starts or ends the keyboard's caret float. While it lasts, `SelectFromPlatform` leaves the toolbar as it is, and the toolbar keeps its place (`docs/design/toolbar.md`). |
+
+**`Type { over, text }`** replaces `over` with `text`. With no composition open, it selects `over` first, the way
+`select_from_to` does today; a range that is exactly one line break between two blocks is a `Typing` edit of
+`JoinBlock`, and otherwise each piece of `typed_pieces` is a `Typing` edit, a line break splitting the block. With a
+composition open: when `over` covers it, the composition is let go of and the text goes in with `EndUndoStep`
+before and after it, and `JoinLatestUndoSteps` after when the composition finishes a deletion; when `over` lies
+beside it in its block, the text goes in and the composition opens again over the same text; otherwise the
+composition ends first. It asks `Reveal` of the head and hides the toolbar. The platform made the change, so it asks
+no `TellTextInput`.
+
+**`Compose { over, text, selection_in_text, clauses }`** opens or changes the composition. Line breaks are taken out
+of the text. Empty text over a range deletes the range; empty text with a composition open puts the caret at the
+range's start. Over a range across blocks, it first makes `EndUndoStep` and a `Typing` edit that deletes the range,
+and the composition opens at the caret it leaves, finishing that deletion. The selection becomes `selection_in_text`
+within the composing text, and the toolbar hides. It asks `Reveal` of the head.
+
+### What each input turns into
+
+The input side, the gestures in `notebook-editor` and the routing in `notebook-app`, reads the model, the notebook
+view and the layouts, and changes nothing but its own gestures' state. It hands each action to `apply`.
+
+| Input | Turns into |
+|---|---|
+| A key | `NamedByKey` of the named action `action_for_key` finds under the host's key conventions, or nothing, and the key goes on to the platform |
+| A text command | `NamedByKey` of the named action `action_for_text_command` finds, or nothing |
+| `replace_range(range, text)` | `Type { over, text }`, with the range turned into text positions through `InputText` |
+| `set_composing(composition)` | `Compose`, its range turned the same way |
+| `end_composing()` | `EndComposing` |
+| `set_selection(selection)` | `SelectFromPlatform`, turned the same way |
+| The text input document's questions (`text_in_range`, `selection`, `composing_range`, the rectangles, `offset_at_point`, `unit_boundary`) | Nothing: they read the model, the loaded blocks and the layouts |
+| A primary press of the mouse on text | `Press` with a caret, after `PointerSelecting` counts it as the first click |
+| A double click, a triple click | `Press` with the word or the block under the pointer |
+| A press with Shift | `Press` with the selection extended from its anchor |
+| A drag after a press | `DragSelection` at each move that changes it; at an edge, the step before drawing scrolls and sends the same |
+| A release, a cancelled press | Nothing to the model: the gesture ends |
+| A secondary press (#99) | `Press` with `button` secondary |
+| A tap or press on a toolbar control | The control's named action, on release; hover and the press are the control's own |
+| The toolbar's more menu item | `ShowEditMenu` |
+| A press on the new note control, a pull past the end let go of while armed | `NewNote` |
+| A click or tap on a checkbox list item's marker | `ToggleCheckedAt` |
+| A click on another list item's marker | `Press` with a caret there, as today |
+| A press on a marker and a move past the threshold, a hold of 400 ms with a finger | `LiftListItem` |
+| A release while a list item is lifted | `DropListItem` at the place the gesture shows |
+| A press on a list marker | `FinishComposing`, then the gesture waits for a move, a hold or a release |
+| Escape, the platform cancelling the touch, a second finger | `Cancel` for Escape, `PutBackListItem` otherwise |
+| The clipboard's reply to a paste | `PasteArrived`, or nothing when it holds nothing to paste |
+| The clipboard's reply to a cut's write | `CutWritten` with the selection the cut held |
+| The clipboard's reply to a check for Paste | Nothing to the model: the toolbar's control learns whether Paste shows |
+| A scroll event, a scroller dragged or decelerating | `HideToolbar`, and the scroll itself to the notebook view |
+| The host's `EditMenuWanted` | `EditMenuWanted` |
+| The host's `PlatformSelectionDragStarted` and `PlatformSelectionDragEnded`, where the platform runs the selection gestures | `StartPlatformSelectionDrag`, `EndPlatformSelectionDrag` |
+| The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, where the platform runs the selection gestures | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` |
+| A finger touching down anywhere but the toolbar | `HideToolbar`, and the touch goes on to whatever takes it |
+| Window focus gained or lost | `FocusWindow` |
+| The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds |
+| An empty notebook after the read at launch | `NewNote`, as `give_empty_library_its_first_note` adds a note today |
+| Leaving the screen, a request to close | `FinishComposing`, then the save |
+
+## Where today's writes go
+
+Every direct write of the selection, with the action that writes it once the move is done. Line numbers are at
+`2aa8c96`, under `crates/notebook-app/src/notebook_app/`.
+
+| Write | What it does today | Goes to |
+|---|---|---|
+| `keys.rs:106` | A move or an extension of the selection | `Move`, `Extend` |
+| `selecting.rs:34` | A press starts selecting | `Press` |
+| `selecting.rs:102` | The selection head follows the pointer, from a drag and from each frame during an edge scroll | `DragSelection`, sent by the gesture and by the step before drawing |
+| `text_input.rs:323` | Puts the selection back when a join of blocks is refused | Gone: a refused action changes nothing |
+| `text_input.rs:359` | The platform sets the selection | `SelectFromPlatform` |
+| `editing.rs:78` | `select_from_to`, which selects the range a replacement covers | Inside applying `Type` and `EndComposing` |
+| `editing.rs:216` | `apply_with_layout` takes the patch's selection after every edit, undo and redo | Inside applying each action that makes an edit: the planned patch's selection, or the undo step's |
+| `far_places.rs:49` | The caret at the notebook's start or end | `MoveToNotebookEnd` |
+| `far_places.rs:77` | Select All | `SelectAll` |
+| `new_note.rs:141` | The caret in the new or the blank newest note | `NewNote` |
+| `view_up_to_date.rs:57` | The caret at launch | `PlaceCaretAtLaunch` |
+| `text_input/composing.rs:182` | The selection inside the composing text | `Compose` |
+| `text_input/composing.rs:253` | Keeps the input method's selection after the composition goes in | `EndComposing`, and each action that ends the composition first |
+| `text_input/composing.rs:275` | Puts back the selection from before the composition when it is let go of | Inside applying `Type`, `Compose` and `EndComposing` |
+
+Every call of `library.end_undo_step()`, with the `ContentChange` that replaces it. After #96 the shell calls
+`end_undo_step` only when it carries out `ContentChange::EndUndoStep`.
+
+| Call | When | Goes to |
+|---|---|---|
+| `kinds.rs:30` | Before a checkbox click's edit | `ToggleCheckedAt`'s `Alone` edit, which ends the open step itself |
+| `selecting.rs:36` | A press | `Press`: `EndUndoStep` |
+| `list_dragging.rs:234` | Before a list drop's edit | `DropListItem`'s `Alone` edit |
+| `new_note.rs:119` | Before adding a note, which records no step | `NewNote`: `EndUndoStep`, then `EditWithoutUndo` |
+| `text_input.rs:278` | Before text replaces the whole composition | `Type` over the composition: `EndUndoStep` first |
+| `text_input.rs:282` | After it | `Type` over the composition: `EndUndoStep` last |
+| `text_input/composing.rs:140` | Before composing over a range across blocks deletes it | `Compose` across blocks: `EndUndoStep` first |
+
+## What stays outside
+
+| State | Owner | Why it is not in the model |
+|---|---|---|
+| Hover, a pressed control, the row's scroll offset, the more menu, where the toolbar was placed, whether the clipboard holds a paste | `Toolbar` in `notebook-toolbar`, held by the shell's `ShownToolbar` | Private to a control: no rule outside the toolbar reads it |
+| The new note control's fade | `NewNoteControl` | Private to a control |
+| A press being dragged, its first unit, the click count | `PointerSelecting`, which holds a `ClickCounting` | Raw gestures; what they mean reaches the model as `Press` and `DragSelection` |
+| A list marker pressed or held, the pointer, the slides and the settling | `ListDragging` | A gesture and its animation; the model holds only which item is lifted |
+| A pull past the end | `NewNotePull` | A gesture; letting go armed sends `NewNote` |
+| The viewport offset, the viewport anchor, held margins, the room below the last note | `NotebookView` | The scrolled place, which the notebook view and the kit's scroll view own (`docs/design/scroll-view.md`) |
+| Momentum, bounce, the host's scroller, why the viewport last moved, how fast it scrolls | The notebook's `ScrollView`, the shell's `NotebookViewScrolling` around it, `ScrollSpeed` | Animation state and what the scroller reported |
+| When the caret was last shown from | `CaretBlink` | Its phase is worked out when drawing from the time; the shell restarts it as the model's selection or focus changes |
+| Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
+| The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
+| The note the selection head was in | The shell | A cache, for reading the selection back after its blocks are let go of |
+| Wakes, a paste or cut waiting on the clipboard, service ids, requests for the host | The shell | Pending work |
+| The host state, fonts, the launch time, the ids' seed, the default text sizes | The shell | What the app is given |
+
+Saving is a separate matter from the model: the text size is saved when the model's changes, the viewport anchor
+from the notebook view, and the window's place from what the host reports.
+
+## The step before drawing
+
+`NotebookApp::draw_frame` becomes two steps. `advance_to(time)` advances what moves with time, in this order, and is
+the only step that writes:
+
+1. Momentum moves the viewport, on a host that leaves momentum to the app.
+2. While a press is dragged past the viewport's edge, the viewport scrolls toward the pointer, and the gesture sends
+   `DragSelection` for the text now under it, through `apply` like any action.
+3. A list drag scrolls near the viewport's edges and its slides advance.
+4. Blocks are read around the viewport, and a frame's amount of those that came is laid out.
+5. The host's scroller is told the notebook height and where the viewport is.
+6. Whether to keep the last frame while a far place is brought in is decided (ADR 0013).
+7. The new note control fades and the pull is followed.
+8. The toolbar is placed beside the selection, from the model and the viewport.
+9. The input stretch follows the blocks the viewport shows, and the platform hears of a move on screen.
+10. The next wake for the caret's blink is asked for.
+
+Then a drawing function that takes the models, the view, the layouts and the controls by shared reference gives back
+the frame and a record of what it drew: the blocks with their tops, the caret's rectangle, the bounce and the paper.
+The shell keeps the record as a cache, for hit testing and for scripts. #97 builds this.
+
+## The stages
+
+Each stage keeps every script passing unchanged, on the test host and through `livetree task drive`, and the speed
+budgets for a keystroke and a key press to its frame.
+
+1. **#94: the model, with keys, the toolbar and new note on it.** `InterfaceModel` in `notebook-editor` with the
+   selection and its caret goal, the typing format, the toolbar, the text size and window focus; `apply`, with every
+   named action, `PlaceCaretAtLaunch`, `FocusWindow`, `ShowToolbar` and `HideToolbar`; the actions from keys, text
+   commands, toolbar controls, the new note control and the pull go through it. The paths not moved yet reach the
+   model through one narrow door, `Action::Unmoved(UnmovedChange)`, whose variants each do what one of today's
+   helpers does: set the selection as `apply_with_layout` and the input paths do, move the typing format with the
+   caret as `keep_typing_format_at` does, let go of it as `let_go_of_typing_format_unless` does, and show or hide
+   the toolbar as `offer_toolbar` and `withdraw_toolbar` do. The door has a row in `docs/not-yet.md`, and each
+   variant goes with the stage that moves its last sender. Where today's code plans an edit in `notebook-app`, it
+   still does in this stage, and sends the selection afterwards through the door.
+2. **#95: typing, the text input calls and composing.** `Type`, `Compose`, `EndComposing`, `FinishComposing`,
+   `SelectFromPlatform`, `PasteArrived` and `CutWritten`; composing text moves into the model, and the shown block
+   is worked out from it. The ends of undo steps in `text_input.rs` and `composing.rs` become `ContentChange`s. The
+   text input document only turns calls into actions and answers questions.
+3. **#96: pointer gestures, checkbox clicks and list drag.** `Press`, `DragSelection`, `ToggleCheckedAt`,
+   `LiftListItem`, `DropListItem` and `PutBackListItem`; the dragged list item moves into the model. The door is
+   deleted, `apply` is the only writer of the selection in the workspace, and the shell calls `end_undo_step` only
+   to carry out `ContentChange::EndUndoStep`. Window focus already moved in #94.
+4. **#97: drawing a frame only reads.** `advance_to` and the drawing function above, with the edge scroll's
+   `DragSelection` sent from the step before drawing.
+
+### Where the first stage departs from this note
+
+#94 built the first stage with these differences, each kept so that no behaviour changes until a later stage moves
+what it depends on:
+
+- **The toolbar and keys.** A key or a text command whose named action moves the caret turns into `HideToolbar`
+  and then the action, and the actions themselves leave the toolbar as it is: a toolbar control's Select All keeps
+  the toolbar shown, as before. #98 and #99 write the toolbar's rules into `apply`, and since the review of spec
+  #87 a key's `NamedByKey` hides the toolbar inside `apply` (above).
+- **The door has four variants**: `SetSelection`, `KeepTypingFormatAt`, `LetGoOfTypingFormatUnless` and
+  `LetGoOfTypingFormat`. The toolbar is shown and hidden by `ShowToolbar` and `HideToolbar`, which need no door.
+- **The typing format** is `Option<TypingFormat>`, which keeps the caret it was set at, while typing and the
+  platform's selection still move the caret through the door.
+- **Composing text and the dragged list item** stay in the shell. The shell ends a composition before applying a
+  named action, and reads the selection back before that when its blocks were let go of, since ending the
+  composition needs its block; that read is passed to `apply` as made. `Cancel` changes nothing in the model and is
+  not taken; the shell puts the dragged list item back. `ShowEditMenu` ends no composition, reads nothing and keeps
+  the typing format, as the toolbar's more control did. `ContentChange::JoinLatestUndoSteps` and
+  `Ask::EndPlatformComposing` come with composing.
+- **The text size.** The model is made with the text size and `TextSizeSteps`, the sizes and the default, since the
+  theme's sizes live in `notebook-drawing`. `ChangeTextSize` asks nothing; the shell follows the new size, laying out
+  anew and telling text input then.
+- **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
+  the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
+  shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
+  which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
+  toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
+  applies `ShowToolbar` for it while a selection holds characters and is not the one Escape last hid the toolbar
+  over, which the shell keeps; a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
+  which hides the toolbar.
+- **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
+  `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
+  shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did. Since
+  the review of spec #87 the model says what a named action reads first, through
+  `InterfaceModel::reads_before_named`, which applying the action uses too, so the shell keeps no list of its own.
+
+### Where the second stage departs from this note
+
+#95 built the second stage with these differences:
+
+- **Ending the composition first.** The shell applies `FinishComposing` as an action of its own before a named
+  action, a press, a list marker press, `PasteArrived` and `CutWritten`, and before leaving the screen and closing,
+  rather than `apply` ending it inside those actions. The composing block's layout is of the shown block until the
+  edit that ends the composition is carried out, so a move or a deletion in the same call would read the wrong text
+  beside that layout. It has a row in `docs/not-yet.md`.
+- **Their data.** `Type` and `Compose` name the text they replace as a `TextRange`, a start and an end in notebook
+  order; `Compose` carries the selection in the composing text and the clauses as the host contract gives them.
+- **The shown block** is `Composition::shown_block`, which is `notebook-editing`'s `block_with_text_replaced`, the
+  block that `ReplaceText` leaves. The shell lays it out again whenever the composition changes, and lays a
+  composition's block out as the library holds it when the composition goes and no edit put that block.
+- **The shell's follow-ups.** After an action from the text input document or the clipboard
+  (`Action::comes_from_text_input`), the caret's blink
+  restarts when the selection moved, the platform set it or the action asks `Reveal`, and a frame is asked for when
+  the model changed or the action made or asked anything. The input stretch takes in the blocks `Type` and `Compose`
+  made. The shell waits for storage before `Type` and `PasteArrived`, and before `Compose` when it deletes, as
+  reading beside the text positions did.
+- **The toolbar.** `SelectFromPlatform` hides the toolbar when it changes the selection, which #98 did from the text
+  input document's `set_selection`.
+- **Reading the rest of the notes.** Every edit that typing, `SplitBlock`, `Delete`, `PasteArrived`, `CutWritten` and
+  ending a composition plan asks `ReadFirst::RestOfNotes` when it needs a block of the notes it is in that is not
+  loaded, as the app's own planning did before #94.
+- **The door** has two variants left, `SetSelection` and `LetGoOfTypingFormat`, for presses and drags, until #96
+  deletes it.
+
+#98 wrote the toolbar's rules with a finger: `EditMenuWanted` holds the toggle of a tap on the caret in place, and a
+text input document's `set_selection` that changes the selection hides the toolbar through `HideToolbar` until #95
+moves it into `SelectFromPlatform`.
+
+### Where the third stage departs from this note
+
+#96 built the third stage with these differences:
+
+- **The gestures.** `PointerSelecting` holds the click counting and the press being dragged. It reads the text under
+  the pointer through a `TextUnitsAt` trait, which the app's `PlacingCaret` implements, and gives back `Press` and
+  `DragSelection`. `ListDragging` gives back `LiftListItem` when an item lifts, `PutBackListItem` when a press is
+  cancelled, and on release `ToggleCheckedAt` for a checkbox list item's marker or `DropListItem`; a click on
+  another list item's marker is `ListDragRelease::ClickedMarker`, which the app turns into a press there. When a
+  lifted drag stops because its blocks are no longer laid out, the app sends `PutBackListItem`.
+- **The list drag's haptics** are the shell's, as the new note pull's are, since they are host requests and change
+  nothing in the model. As an item lifts, the shell asks the host for `Haptic::Lifted`, and each time the place the
+  lifted item would land at changes, its gap among the other blocks of its list or its indent, it asks for one
+  `Haptic::PlaceChanged`. `ListDragging` counts those changes wherever the place is worked out again, under a move of
+  the pointer and under the frame that scrolls the viewport near its edge, and the shell takes the count after each.
+  A change of both gap and indent in one step, or a jump of several gaps in one move, is one tap, since taps closer
+  together than a frame cannot be told apart. A move that keeps the place, a drop, and putting the item back ask for
+  none. Lifting taps because iOS lifts a long-pressed row or icon with a tap, which Apple does not document and the
+  owner can reverse by dropping the request; dropping does not, as no system list taps when a row lands. Only a host
+  whose `haptics` is `Played` gets any of them.
+- **`Press`** has a `button` and no `pointer`, which no rule reads; `by` went too, in the review of spec #87, for the same reason. The shell follows a shown toolbar after a
+  secondary press and after `ReleasePress` as after `ShowToolbar`, which `Action::shows_toolbar` says, and a cancelled press gives no action.
+- **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and
+  the edge scroll's `DragSelection` while drawing tells it nothing, as before, so that the caret's blink does not
+  restart as the selection is dragged.
+- **`ToggleCheckedAt`** plans the edit `kind_edit` makes for the key's `ToggleChecked` over that one item, and is not
+  taken for a block that is not a loaded checkbox list item. It and `DropListItem` ask `EndUndoStep` before their
+  `Alone` edit, as the handlers ended the step even when no edit was made; both read the rest of the notes when a
+  neighbouring block is not loaded. `DropListItem` is taken only when the item lands somewhere new, which tells the
+  shell to keep the viewport anchor the drag held.
+- **The door is gone.** #96 merged after #95 and deleted `Action::Unmoved`. Its last senders were presses, drags and
+  giving an empty library its first note, whose caret is now `PlaceCaretAtLaunch`, applied after the shell puts the
+  note in. Every write of the selection is an action's.
+
+The rules that come after are written into `apply`: when the toolbar shows and hides on the iPhone (#98) and with a
+mouse (#99), the keys for a note's ends (#100) and the hidden caret in an unfocused window (#101), which reads window
+focus when drawing.
+
+### Where the fourth stage departs from this note
+
+#97 built the fourth stage with these differences:
+
+- **The order of the step before drawing** is the order the frame took before, so that no script changes: momentum,
+  the edge scroll, reading and laying out around the viewport, the edge scroll's `DragSelection`, telling the host's
+  scroller, keeping the last frame, the list drag's scroll and slides, the input stretch, the new note control's
+  fade, the pull, the toolbar's place, and the caret's next wake. While the last frame is kept for a far place
+  (ADR 0013), the step stops after deciding to keep it, and drawing gives the kept frame back.
+- **The drawing function** is `NotebookApp::draw`, which takes the whole app by shared reference, so the models,
+  the view, the layouts and the controls with it. It gives back the frame and `LastFrame`: the blocks drawn with
+  their tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
+  in place of blocks and the scrolled distance. `App::draw_frame` advances, draws and keeps that record.
+- **Where the controls were placed** stays with each control: the toolbar's place and whether it shows, and the
+  rectangles of the new note control and the pull, are set in the step before drawing, which drawing then reads.
+- **The bounce.** `bounced_picture` gives the picture of the viewport with its bounce to drawing, to the rectangles
+  the platform asks for and to the step before drawing, which places the toolbar, the new note control and the
+  input stretch for the frame about to be drawn. Hit testing between frames reads the last frame's bounce.
+- **The edge scroll's `DragSelection`** still tells text input nothing, as #96 left it; the input stretch the step
+  follows tells the platform when the text on screen changed.
+
+## What the shell still decides about the toolbar
+
+Every rule for the toolbar that follows an action is in `apply`. Three inputs that are not actions keep theirs in the
+shell, each applying `ShowToolbar` or `HideToolbar` (`docs/not-yet.md`, "The interface model"):
+
+- **Scrolling.** A scroll by the person, and a move of the notebook's scroller while it is dragged or decelerating,
+  hide the toolbar. Raw scrolls and the scrolled place stay outside the model, so no action carries them.
+- **A finger touching down** anywhere but the toolbar hides it, before whatever takes the touch. A finger's press on
+  text is the platform's gesture on iOS, not a `Press`, and its outcome reaches the model later, as
+  `SelectFromPlatform` or `EditMenuWanted`.
+- **A mouse move** with no button held shows the toolbar while the selection holds characters, except over the
+  selection Escape last hid it over, which the shell keeps.
+
+Typing through the text input document whose range cannot be turned into text positions applies `HideToolbar` too,
+as `Type` would have, since there is nothing to type over.
+

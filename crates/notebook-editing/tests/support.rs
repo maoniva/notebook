@@ -104,10 +104,7 @@ pub const fn whole_run(blocks: &[NoteBlock]) -> LoadedRun<'_> {
 }
 
 pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
-    TextPosition {
-        block: id(block),
-        text_offset: offset(text, byte),
-    }
+    TextPosition::new(id(block), offset(text, byte))
 }
 
 pub fn caret(block: u8, text: &str, byte: usize) -> Selection {

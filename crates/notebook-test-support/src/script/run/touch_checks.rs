@@ -23,6 +23,7 @@ impl ScriptRun {
                 self.host.send_finger(FIRST_FINGER, PointerPhase::Up, at)?;
                 touched
             }
+            TouchStep::Pan { at, movement } => self.host.pan_platform_finger(at, movement)?,
             TouchStep::ExpectHitKind(at, expected) => {
                 let kind = self.host.app().hit_kind(at);
                 if kind == expected {

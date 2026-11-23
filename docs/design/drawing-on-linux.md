@@ -9,15 +9,15 @@ display list into pixels", holds the seam.
 
 - **One renderer, one surface.** The Linux host draws every frame with `drawing-vello`'s graphics card target,
   `GraphicsCardRenderer`, behind `drawing::FrameRenderer`, onto a `GraphicsCardSurface` made from its winit window.
-  `drawing-vello`'s feature `vulkan` builds wgpu with its Vulkan backend, and `host` turns it on for Linux, as it
-  turns on `metal` for Apple targets. Both features turn on the one feature `graphics-card`, which builds the
+  `drawing-vello`'s feature `vulkan` builds wgpu with its Vulkan backend, and `host-linux` turns it on for Linux, as the
+  Apple hosts turn on `metal` for Apple targets. Both features turn on the one feature `graphics-card`, which builds the
   graphics card target; only the surface constructors differ.
 - **X11 and Wayland the same way.** `GraphicsCardRenderer::surface_on_window` takes the window as a raw window and
   display handle, and wgpu makes the Vulkan surface of the kind the handles name: an Xlib or XCB surface on X11, a
   Wayland surface on Wayland. It needs no `unsafe`: wgpu's safe constructor keeps the window alive as long as the
   surface. winit picks Wayland when `WAYLAND_DISPLAY` is set, and X11 otherwise, as before.
 - **Made ready before the window.** On Vulkan the instance needs no display handle, so `RendererPreparation` makes
-  the device and compiles the shaders on a thread of its own from the first line of `desktop::run`, while winit
+  the device and compiles the shaders on a thread of its own from the first line of `host_linux::run`, while winit
   connects to the window system, opens the window and the storage thread reads the first screen. The host waits for
   it once the window is open, and asks the adapter whether it can present to the window.
 - **Colours and presenting.** The surface draws `Bgra8Unorm`, which the Vulkan drivers of this machine offer on X11
@@ -67,7 +67,7 @@ on the software driver, and none names a renderer of its own.
 
 | Task | Where | Renderer, and why |
 |---|---|---|
-| `test`, `verify` | No screen | The processor target, through the test host and the tests of `drawing-vello`. `host` builds the graphics card target on Linux, so the tests link wgpu, but no test makes a device. |
+| `test`, `verify` | No screen | The processor target, through the test host and the tests of `drawing-vello`. `host-linux` builds the graphics card target on Linux, so the tests link wgpu, but no test makes a device. |
 | `graphics-card-pixels` | No screen | The graphics card target off the screen, on the Intel card and on the software driver, each against the processor target: how far their pixels differ, which the other rows rely on |
 | `screenshot`, `drive`, `clipboard`, `window-place`, `end-to-end` | Xvfb, X11 | The software driver, which the host falls back to because the Intel card cannot present to Xvfb. They check behaviour and frames, not speed. They are the tasks that show the app opens with no usable graphics card. |
 | `input-method` | Headless GNOME Shell on the Intel card: X11 through Xwayland, and Wayland | The Intel card. Opening, scrolling, typing and composing on the graphics card on both window systems, and the check that the frame log names the card, not the software driver |

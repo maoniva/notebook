@@ -66,6 +66,26 @@ impl Rect {
         (self.origin.x..self.origin.x + self.size.width).contains(&point.x)
             && (self.origin.y..self.origin.y + self.size.height).contains(&point.y)
     }
+
+    /// Whether `other` lies wholly inside the rectangle, its edges on the rectangle's own included.
+    #[must_use]
+    pub fn holds(&self, other: Self) -> bool {
+        other.origin.x >= self.origin.x
+            && other.origin.y >= self.origin.y
+            && other.origin.x + other.size.width <= self.origin.x + self.size.width
+            && other.origin.y + other.size.height <= self.origin.y + self.size.height
+    }
+
+    /// The part of the rectangle that `other` shares, or `None` when they share none or only touch.
+    #[must_use]
+    pub fn overlap(&self, other: Self) -> Option<Self> {
+        let left = self.origin.x.max(other.origin.x);
+        let top = self.origin.y.max(other.origin.y);
+        let right = (self.origin.x + self.size.width).min(other.origin.x + other.size.width);
+        let bottom = (self.origin.y + self.size.height).min(other.origin.y + other.size.height);
+        (left < right && top < bottom)
+            .then(|| Self::new(Point::new(left, top), Size::new(right - left, bottom - top)))
+    }
 }
 
 /// A distance with a direction, such as how far to scroll: `x` to the right and `y` down.
@@ -119,3 +139,26 @@ impl Insets {
 /// Only a renderer multiplies by it: everything else is in pixels that do not depend on the screen's density.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scale(pub f32);
+
+/// A uniform scaling about a point, which stays where it is while everything else moves towards it or away from it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scaling {
+    /// The point that stays where it is.
+    pub about: Point,
+    /// How many times its size each thing is drawn: below 1 smaller, 1 as it is.
+    pub factor: f32,
+}
+
+impl Scaling {
+    /// A scaling about `about` by `factor`.
+    #[must_use]
+    pub const fn new(about: Point, factor: f32) -> Self {
+        Self { about, factor }
+    }
+
+    /// Whether it leaves everything as it is.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        (self.factor - 1.0).abs() < f32::EPSILON
+    }
+}

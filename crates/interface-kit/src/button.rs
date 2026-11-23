@@ -17,6 +17,7 @@ pub struct Button {
 pub enum Face {
     Text(ParagraphLayout),
     Picture(Picture),
+    Plus,
     Room(ParagraphLayout),
 }
 
@@ -83,6 +84,20 @@ impl Button {
         }
     }
 
+    /// An enabled square button, not on, that shows a plus: two bars [`ControlSizes::plus_length`] long crossing at
+    /// the button's middle, each with its edges on the device pixels.
+    ///
+    /// [`ControlSizes::plus_length`]: crate::ControlSizes::plus_length
+    #[must_use]
+    pub const fn plus() -> Self {
+        Self {
+            face: Face::Plus,
+            shape: ButtonShape::Square,
+            on: false,
+            enabled: true,
+        }
+    }
+
     /// How wide the button is and how it is drawn among its neighbours.
     #[must_use]
     pub const fn shape(&self) -> ButtonShape {
@@ -106,7 +121,7 @@ impl Button {
             (ButtonShape::Worded, Face::Text(label) | Face::Room(label)) => {
                 label.width().ceil() + f32::from(sizes.word_side_padding * 2)
             }
-            (ButtonShape::Worded, Face::Picture(_)) => {
+            (ButtonShape::Worded, Face::Picture(_) | Face::Plus) => {
                 f32::from(sizes.control_size + sizes.word_side_padding * 2)
             }
         }

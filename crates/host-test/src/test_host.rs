@@ -7,9 +7,13 @@ use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, ScrollerMotion, Scrolling, ServiceResult, TextCommand,
-    TextInputRequest, ThreadWaker, WindowPlace,
+    RequestId, ScrollEvent, Scroller, Scrolling, ServiceResult, TextCommand, TextInputRequest,
+    ThreadWaker, WindowPlace,
 };
+
+mod scrollers;
+
+pub use scrollers::PLATFORM_WHEEL_LINE;
 
 const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
@@ -41,22 +45,10 @@ pub struct TestHost<A: App> {
     used_request_ids: HashSet<RequestId>,
     unanswered_request_ids: Vec<RequestId>,
     window: WindowState,
-    scroller: ScrollerPlace,
+    scrollers: Vec<Scroller>,
     window_place_at_open: Option<WindowPlace>,
     woken_by_thread: Arc<AtomicBool>,
     edit_menus_shown: usize,
-}
-
-/// Where the scroller of a host that owns one is, as the platform's scroller holds it.
-///
-/// The app sets both with a `SetScroller`; the person and the platform's momentum move the offset, which may lie
-/// past either end while the platform bounces.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ScrollerPlace {
-    /// How far the scroller is moved from its start.
-    pub scroller_offset: f64,
-    /// The full length that scrolls.
-    pub extent: f64,
 }
 
 impl<A: App> TestHost<A> {
@@ -84,7 +76,7 @@ impl<A: App> TestHost<A> {
             used_request_ids: HashSet::new(),
             unanswered_request_ids: Vec::new(),
             window: WindowState::Open,
-            scroller: ScrollerPlace::default(),
+            scrollers: Vec::new(),
             window_place_at_open,
             woken_by_thread,
             edit_menus_shown: 0,
@@ -209,33 +201,39 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::Scroll(scroll))
     }
 
-    /// Where the scroller the host owns is, or `None` for a host that owns none.
-    pub fn scroller(&self) -> Option<ScrollerPlace> {
-        (self.state.abilities.scrolling == Scrolling::HostScroller).then_some(self.scroller)
-    }
-
-    /// Moves the scroller the host owns to `scroller_offset`, as the person or the platform's momentum does, and sends the
-    /// move.
-    ///
-    /// # Panics
-    ///
-    /// Panics unless the host owns its scroller.
-    pub fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        assert_eq!(
-            self.state.abilities.scrolling,
-            Scrolling::HostScroller,
-            "only a host that owns its scroller moves it"
-        );
-        self.scroller.scroller_offset = scroller_offset;
-        self.deliver(HostEventKind::ScrollerMoved {
-            scroller_offset,
-            motion,
-        })
-    }
-
     /// Sends a named editing command from the input system.
     pub fn send_text_command(&mut self, command: TextCommand) -> EventOutcome {
         self.deliver(HostEventKind::TextCommand(command))
+    }
+
+    /// Tells the app the person pressed the platform's own paste control.
+    pub fn send_platform_paste_control_press(&mut self) -> EventOutcome {
+        self.deliver(HostEventKind::PlatformPasteControlPressed)
+    }
+
+    /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
+    /// was when `after_tap_in_place`.
+    pub fn send_edit_menu_wanted(&mut self, after_tap_in_place: bool) -> EventOutcome {
+        self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
+    }
+
+    /// Tells the app a finger began dragging the selection by a gesture of the platform's (`true`), or ended it.
+    pub fn send_platform_selection_drag(&mut self, started: bool) -> EventOutcome {
+        self.deliver(if started {
+            HostEventKind::PlatformSelectionDragStarted
+        } else {
+            HostEventKind::PlatformSelectionDragEnded
+        })
+    }
+
+    /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
+    /// that the finger lifted.
+    pub fn send_keyboard_caret_float(&mut self, started: bool) -> EventOutcome {
+        self.deliver(if started {
+            HostEventKind::KeyboardCaretFloatStarted
+        } else {
+            HostEventKind::KeyboardCaretFloatEnded
+        })
     }
 
     /// The host service requests the app made that have no reply yet, oldest first.
@@ -356,6 +354,7 @@ impl<A: App> TestHost<A> {
                 self.apply(request);
             }
             self.requests.append(&mut drained);
+            self.check_scrollers_nest();
             if !std::mem::take(&mut self.end_composing_wanted) {
                 return;
             }
@@ -369,10 +368,14 @@ impl<A: App> TestHost<A> {
         match request {
             HostRequest::Frame => self.frame_wanted = true,
             HostRequest::WakeAt(time) => self.wake_at = Some(*time),
-            HostRequest::TextInput(TextInputRequest::Start(content_type)) => {
+            HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
                 self.text_input_content_type = Some(*content_type);
             }
             HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
+            HostRequest::TextInput(TextInputRequest::RaiseKeyboard) => assert!(
+                self.text_input_content_type.is_some(),
+                "the app asked to raise the keyboard while no text input was started"
+            ),
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
@@ -391,15 +394,9 @@ impl<A: App> TestHost<A> {
                 );
                 self.window = WindowState::Closed;
             }
-            HostRequest::SetScroller {
-                extent,
-                scroller_offset,
-                ..
-            } => {
-                self.scroller = ScrollerPlace {
-                    scroller_offset: *scroller_offset,
-                    extent: *extent,
-                };
+            HostRequest::SetScroller(scroller) => self.set_scroller(*scroller),
+            HostRequest::RemoveScroller(name) => {
+                self.scrollers.retain(|scroller| scroller.name != *name);
             }
             HostRequest::TextInput(TextInputRequest::Changed(changes)) => assert!(
                 !self.changing_document,

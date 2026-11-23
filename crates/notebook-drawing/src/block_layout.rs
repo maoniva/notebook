@@ -2,9 +2,10 @@ use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32};
-use notebook_model::{Block, Formats, Kind};
+use notebook_model::{Affinity, Block, Formats, Kind, TextPosition};
 use text_layout::{
-    Fonts, Paragraph, ParagraphLayout, StyledRange, TextLayoutEnvironment, TextStyle,
+    CaretOffset, Fonts, LineAffinity, Paragraph, ParagraphLayout, StyledRange,
+    TextLayoutEnvironment, TextStyle,
 };
 
 use crate::theme::{KindTypography, Theme, Typography};
@@ -65,6 +66,7 @@ pub struct BlockLayout {
     checkbox_size: u16,
     checkbox_border: f32,
     caret_width: u16,
+    line_break_width: u16,
 }
 
 impl BlockLayout {
@@ -131,11 +133,18 @@ impl BlockLayout {
         }
     }
 
-    /// The caret's rectangle at `text_offset`, a UTF-8 byte offset into the block's text, from the block's top left
-    /// corner: as tall as its line, as wide as the caret, and centred on a whole pixel.
+    /// The caret's rectangle at `caret`, a text position in the block, from the block's top left corner: as tall as
+    /// its line, as wide as the caret, and centred on a whole pixel. Where a line breaks inside a word, its
+    /// affinity says whether it sits at the end of that line or the start of the next.
     #[must_use]
-    pub fn caret_rect(&self, text_offset: usize) -> Rect {
-        let place = self.paragraph.caret_place(text_offset);
+    pub fn caret_rect(&self, caret: TextPosition) -> Rect {
+        let place = self.paragraph.caret_place(CaretOffset {
+            text_offset: caret.text_offset.get(),
+            affinity: match caret.affinity {
+                Affinity::Before => LineAffinity::Before,
+                Affinity::After => LineAffinity::After,
+            },
+        });
         let width = f32::from(self.caret_width);
         let left = f32::from(self.text_left) + place.x.round() - (width / 2.0).floor();
         let top = u32::from(self.text_top) + place.line_top;
@@ -146,13 +155,19 @@ impl BlockLayout {
     }
 
     /// The text offset nearest to `point`, given from the block's top left corner, as a UTF-8 byte offset into the
-    /// block's text. A point in the space above or below the text hits its first or last line.
+    /// block's text, with the affinity that keeps it on the line across from `point`. A point in the space above or
+    /// below the text hits its first or last line.
     #[must_use]
-    pub fn text_offset_at(&self, point: Point) -> usize {
-        self.paragraph.text_offset_at(Point::new(
+    pub fn text_offset_at(&self, point: Point) -> (usize, Affinity) {
+        let hit = self.paragraph.text_offset_at(Point::new(
             point.x - f32::from(self.text_left),
             point.y - f32::from(self.text_top),
-        ))
+        ));
+        let affinity = match hit.affinity {
+            LineAffinity::Before => Affinity::Before,
+            LineAffinity::After => Affinity::After,
+        };
+        (hit.text_offset, affinity)
     }
 
     /// The word under `point`, given from the block's top left corner, as a range of UTF-8 byte offsets into the
@@ -179,7 +194,7 @@ impl BlockLayout {
                 .map_or_else(Vec::new, |selected| {
                     self.paragraph.selection_rects(
                         selected.text,
-                        selected.runs_on,
+                        selected.runs_on.then_some(f32::from(self.line_break_width)),
                         f32::from(self.text_width),
                     )
                 });
@@ -317,6 +332,7 @@ pub fn lay_out_block(
         checkbox_size: typography.checkbox_size,
         checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
+        line_break_width: typography.line_break_width,
     }
 }
 

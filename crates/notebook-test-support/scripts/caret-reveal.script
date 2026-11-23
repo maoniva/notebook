@@ -10,25 +10,26 @@ host macos desktop
 app area 480 by 360
 launched at 2026-09-21 14:13:20
 
+window gains focus
 refresh
-expect scroller moves 4761 of 5121 for jump
+expect scroller moves notebook 5849 of 6209 for jump
 expect caret at note 4 block 12 offset 518
-move scroller to 4400 settled
+move scroller notebook to 5200 settled
 refresh
-expect viewport offset 4400
+expect viewport offset 5200
 expect no caret drawn
 
 press keys for move left
 expect handled
 expect caret at note 4 block 12 offset 517
-expect viewport offset 4689
+expect viewport offset 5641
 refresh
 expect frame
 expect caret drawn at 396 334
-expect scroller moves 4689 of 5121 for reveal
+expect scroller moves notebook 5641 of 6209 for animate
 
 press keys for move up
 expect handled
-expect viewport offset 4689
+expect viewport offset 5641
 refresh
-expect scroller moves none
+expect scroller moves notebook none

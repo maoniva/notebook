@@ -5,10 +5,11 @@
 //! change, with the selection afterwards, and the patch that reverses it, with the selection from before. The same
 //! edit on the same blocks always gives the same patches, since every id an edit needs is in the edit itself.
 //!
-//! Every patch leaves each note keeping the rule that a list item is at most one deeper than the block before it,
-//! and at 0 when it is the first block of its note: an edit that would break it lowers the indent of the list items
-//! that would, as part of its own patch. [`apply_patch`] applies a patch to blocks: `notebook-library` applies it to
-//! the loaded blocks with it, and planning a paste over a selection applies its deletion to a copy of them.
+//! No edit changes the indent of a block it does not name, other than the child blocks that move with a list item.
+//! The list item rule limits only indenting a list item and dropping one after a list drag: neither puts it more
+//! than one deeper than the block before it, or above 0 when it is the first block of its note. [`apply_patch`]
+//! applies a patch to blocks: `notebook-library` applies it to the loaded blocks with it, and planning a paste over
+//! a selection applies its deletion to a copy of them.
 //!
 //! [`lift_list_item`] finds a list item with its child blocks and the list it can be dropped in, as a list drag
 //! lifts it, and gives the [`Edit::MoveListItem`] that drops it.
@@ -49,5 +50,5 @@ pub use fragment_bytes::{
 pub use fragments::{lift_fragment, selection_in_order};
 pub use list_items::{LiftedListItem, lift_list_item};
 pub use plain_text::{fragment_from_plain_text, fragment_plain_text};
-pub use plan::plan_edit;
+pub use plan::{block_with_text_replaced, plan_edit};
 pub use undo_steps::{StepJoining, UndoStep, UndoSteps};

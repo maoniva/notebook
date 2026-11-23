@@ -1,0 +1,22 @@
+[package]
+name = "host-shared"
+description = "What every host shares: the frame log, the data folder and emoji font rules, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "host-shared"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+host-contract = { path = "../host-contract" }

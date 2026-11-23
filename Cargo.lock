@@ -506,6 +506,7 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+ "lzfse_rust",
  "png",
  "pollster",
  "text-layout",
@@ -818,19 +819,24 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "host"
 version = "0.0.0"
 dependencies = [
- "clipboard-rs",
+ "host-linux",
+ "host-macos",
+]
+
+[[package]]
+name = "host-apple"
+version = "0.0.0"
+dependencies = [
  "drawing",
  "drawing-vello",
  "geometry",
  "host-contract",
+ "host-shared",
+ "host-test-apps",
  "objc2",
- "objc2-app-kit",
  "objc2-core-foundation",
- "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
- "objc2-ui-kit",
- "winit",
 ]
 
 [[package]]
@@ -842,11 +848,113 @@ dependencies = [
 ]
 
 [[package]]
+name = "host-driving"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-linux",
+ "host-macos",
+ "host-shared",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "winit",
+]
+
+[[package]]
+name = "host-ios"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
+]
+
+[[package]]
+name = "host-ios-scenarios"
+version = "0.0.0"
+dependencies = [
+ "host-apple",
+ "host-ios",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
+]
+
+[[package]]
+name = "host-linux"
+version = "0.0.0"
+dependencies = [
+ "clipboard-rs",
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "winit",
+]
+
+[[package]]
+name = "host-macos"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-shared",
+ "host-test-apps",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+]
+
+[[package]]
+name = "host-shared"
+version = "0.0.0"
+dependencies = [
+ "host-contract",
+]
+
+[[package]]
 name = "host-test"
 version = "0.0.0"
 dependencies = [
  "drawing",
  "drawing-vello",
+ "geometry",
+ "host-contract",
+]
+
+[[package]]
+name = "host-test-apps"
+version = "0.0.0"
+dependencies = [
+ "drawing",
  "geometry",
  "host-contract",
 ]
@@ -1348,6 +1456,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "lzfse_rust"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5edeac3ec657925dececc672bdd58fa2212291886ddcb3e08aa46924c78340c6"
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1475,6 +1589,7 @@ dependencies = [
  "host",
  "notebook-app",
  "notebook-store-sqlite",
+ "notebook-test-support",
 ]
 
 [[package]]
@@ -1512,7 +1627,17 @@ dependencies = [
 name = "notebook-ios"
 version = "0.0.0"
 dependencies = [
- "host",
+ "host-ios",
+ "notebook-app",
+ "notebook-store-sqlite",
+]
+
+[[package]]
+name = "notebook-ios-scenarios"
+version = "0.0.0"
+dependencies = [
+ "host-ios",
+ "host-ios-scenarios",
  "notebook-app",
  "notebook-store-sqlite",
 ]
@@ -1539,9 +1664,8 @@ version = "0.0.0"
 dependencies = [
  "drawing-vello",
  "geometry",
- "host",
  "host-contract",
- "host-test",
+ "host-driving",
  "notebook-app",
  "notebook-model",
  "notebook-store-sqlite",
@@ -1561,6 +1685,7 @@ version = "0.0.0"
 dependencies = [
  "notebook-model",
  "notebook-store",
+ "notebook-test-support",
  "rusqlite",
 ]
 
@@ -1568,6 +1693,7 @@ dependencies = [
 name = "notebook-test-support"
 version = "0.0.0"
 dependencies = [
+ "drawing",
  "drawing-vello",
  "geometry",
  "host-contract",

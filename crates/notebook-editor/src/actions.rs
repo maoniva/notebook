@@ -2,24 +2,35 @@ use host_contract::{KeyConventions, KeyEvent, KeyState, ModifierKey, NamedKey};
 use notebook_editing::MoveDirection;
 use notebook_model::{Formats, Kind};
 
+pub use crate::caret_movement::CaretMovement;
 use crate::key_chords::KeyChord;
+pub use crate::notebook_and_note_ends::{NoteEnd, NotebookEnd};
+pub use crate::text_size::TextSizeChange;
 
 /// Something a person can ask the app to do by name. Keys, the toolbar, the platform's text commands and scripts
 /// all name actions from [`ACTIONS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Action {
+pub enum NamedAction {
     /// Moves the caret, making the selection a caret wherever it was.
     Move(CaretMovement),
     /// Moves the selection head, keeping the selection anchor where it is.
     Extend(CaretMovement),
     /// Moves the caret to the start or the end of the notebook, reading its blocks there when they are not loaded.
     MoveToNotebookEnd(NotebookEnd),
+    /// Moves the caret to the start or the end of the note the selection head is in, or of the note before or after
+    /// when the head is already there, reading the rest of the note when that end is not loaded.
+    MoveToNoteEnd(NoteEnd),
+    /// Moves the selection head as [`Self::MoveToNoteEnd`] moves the caret, keeping the selection anchor where it is.
+    ExtendToNoteEnd(NoteEnd),
     /// Selects the note the caret is in, from the start of its first block to the end of its last.
     SelectAll,
     /// Splits the block at the caret, as Return does, after deleting the selection if there is one.
     SplitBlock,
     /// Deletes the selection, or the text from the caret to where the movement would take it: a character or a
-    /// word, to the left or the right. At a block's start or end it joins the block to its neighbour in the note.
+    /// word, to the left or the right, or back to the start of the line as laid out. At a block's start or end,
+    /// deleting by a character or a word joins the block to its neighbour in the note; deleting to the line start
+    /// deletes nothing at a line's start, as `NSTextView`'s `deleteToBeginningOfLine:` does, and still takes the key,
+    /// so that the platform does not delete by a rule of its own.
     Delete(CaretMovement),
     /// Writes the selection to the clipboard as a fragment, with its plain text beside it, and deletes it.
     Cut,
@@ -56,9 +67,11 @@ pub enum Action {
     /// Steps the text size, keeping the caret's block where it is on screen when the caret is in view, and the
     /// viewport anchor otherwise.
     ChangeTextSize(TextSizeChange),
+    /// Hides the toolbar and shows the platform's edit menu, as the toolbar's more control does.
+    ShowEditMenu,
 }
 
-impl Action {
+impl NamedAction {
     /// Whether the action moves the caret or the selection to another place, as moving, extending, selecting all,
     /// splitting a block, deleting and making a new note do.
     #[must_use]
@@ -68,60 +81,38 @@ impl Action {
             Self::Move(_)
                 | Self::Extend(_)
                 | Self::MoveToNotebookEnd(_)
+                | Self::MoveToNoteEnd(_)
+                | Self::ExtendToNoteEnd(_)
                 | Self::SelectAll
                 | Self::SplitBlock
                 | Self::Delete(_)
                 | Self::NewNote
         )
     }
-}
 
-/// Which way a change of the text size steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TextSizeChange {
-    /// To the next larger size.
-    Larger,
-    /// To the next smaller size.
-    Smaller,
-    /// To the size the app starts at.
-    Default,
-}
-
-/// The start or the end of the notebook.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum NotebookEnd {
-    /// The start of the first block of the first note.
-    Start,
-    /// The end of the last block of the last note.
-    End,
-}
-
-/// Where a move of the caret or of the selection head goes, in left to right text.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CaretMovement {
-    /// One character towards the start.
-    Left,
-    /// One character towards the end.
-    Right,
-    /// To the start of the word before.
-    WordLeft,
-    /// To the end of the word after.
-    WordRight,
-    /// One line up, keeping the caret goal.
-    Up,
-    /// One line down, keeping the caret goal.
-    Down,
-    /// To the start of the line as laid out.
-    LineStart,
-    /// To the end of the line as laid out.
-    LineEnd,
+    /// Whether the action acts on the selection, so that the blocks the selection is in are read back first when they
+    /// were let go of. Moving to the notebook's ends, new note, undo, redo, the text size, cancel and showing the edit
+    /// menu do not.
+    #[must_use]
+    pub const fn acts_on_selection(self) -> bool {
+        !matches!(
+            self,
+            Self::ShowEditMenu
+                | Self::MoveToNotebookEnd(_)
+                | Self::NewNote
+                | Self::Undo
+                | Self::Redo
+                | Self::ChangeTextSize(_)
+                | Self::Cancel
+        )
+    }
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActionRow {
     /// The action.
-    pub action: Action,
+    pub action: NamedAction,
     /// Its name, in plain words, which scripts use.
     pub name: &'static str,
     /// The keys that name it under [`KeyConventions::ControlKey`].
@@ -142,7 +133,7 @@ impl ActionRow {
 }
 
 const fn row(
-    action: Action,
+    action: NamedAction,
     name: &'static str,
     control_key: &'static [KeyChord],
     command_key: &'static [KeyChord],
@@ -207,12 +198,12 @@ const PLUS: KeyChord = KeyChord::letter('+');
 const MINUS: KeyChord = KeyChord::letter('-');
 const UNDERSCORE: KeyChord = KeyChord::letter('_');
 
-use Action::{
-    Cancel, ChangeTextSize, Delete, Extend, Indent, Move, MoveBlocks, MoveToNotebookEnd, NewNote,
-    Outdent, Redo, SelectAll, SetKind, SplitBlock, ToggleChecked, ToggleFormat, ToggleListKind,
-    Undo,
-};
 use CaretMovement::{Down, Left, LineEnd, LineStart, Right, Up, WordLeft, WordRight};
+use NamedAction::{
+    Cancel, ChangeTextSize, Delete, Extend, ExtendToNoteEnd, Indent, Move, MoveBlocks,
+    MoveToNoteEnd, MoveToNotebookEnd, NewNote, Outdent, Redo, SelectAll, SetKind, SplitBlock,
+    ToggleChecked, ToggleFormat, ToggleListKind, Undo,
+};
 
 /// The action table: every action, its name, and the keys that name it under each [`KeyConventions`].
 pub const ACTIONS: &[ActionRow] = &[
@@ -291,13 +282,37 @@ pub const ACTIONS: &[ActionRow] = &[
         MoveToNotebookEnd(NotebookEnd::Start),
         "move to notebook start",
         &[control(HOME)],
-        &[command(UP), command(HOME)],
+        &[command(HOME)],
     ),
     row(
         MoveToNotebookEnd(NotebookEnd::End),
         "move to notebook end",
         &[control(END)],
-        &[command(DOWN), command(END)],
+        &[command(END)],
+    ),
+    row(
+        MoveToNoteEnd(NoteEnd::Start),
+        "move to note start",
+        &[control(UP)],
+        &[command(UP)],
+    ),
+    row(
+        MoveToNoteEnd(NoteEnd::End),
+        "move to note end",
+        &[control(DOWN)],
+        &[command(DOWN)],
+    ),
+    row(
+        ExtendToNoteEnd(NoteEnd::Start),
+        "extend selection to note start",
+        &[shift(control(UP))],
+        &[shift(command(UP))],
+    ),
+    row(
+        ExtendToNoteEnd(NoteEnd::End),
+        "extend selection to note end",
+        &[shift(control(DOWN))],
+        &[shift(command(DOWN))],
     ),
     row(SelectAll, "select all", &[control(A)], &[command(A)]),
     row(SplitBlock, "split block", &[ENTER], &[ENTER]),
@@ -315,9 +330,15 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(DELETE)],
         &[alt(DELETE)],
     ),
-    row(Action::Cut, "cut", &[control(X)], &[command(X)]),
-    row(Action::Copy, "copy", &[control(C)], &[command(C)]),
-    row(Action::Paste, "paste", &[control(V)], &[command(V)]),
+    row(
+        Delete(LineStart),
+        "delete to line start",
+        &[shift(control(BACKSPACE))],
+        &[command(BACKSPACE)],
+    ),
+    row(NamedAction::Cut, "cut", &[control(X)], &[command(X)]),
+    row(NamedAction::Copy, "copy", &[control(C)], &[command(C)]),
+    row(NamedAction::Paste, "paste", &[control(V)], &[command(V)]),
     row(Undo, "undo", &[control(Z)], &[command(Z)]),
     row(
         Redo,
@@ -412,13 +433,13 @@ pub const ACTIONS: &[ActionRow] = &[
     row(
         MoveBlocks(MoveDirection::Up),
         "move blocks up",
-        &[alt(control(UP))],
+        &[shift(alt(UP))],
         &[alt(command(UP))],
     ),
     row(
         MoveBlocks(MoveDirection::Down),
         "move blocks down",
-        &[alt(control(DOWN))],
+        &[shift(alt(DOWN))],
         &[alt(command(DOWN))],
     ),
     row(NewNote, "new note", &[control(N)], &[command(N)]),
@@ -441,6 +462,7 @@ pub const ACTIONS: &[ActionRow] = &[
         &[control(ZERO)],
         &[command(ZERO)],
     ),
+    row(NamedAction::ShowEditMenu, "show edit menu", &[], &[]),
 ];
 
 /// The row of the action named `name`, or `None` when the table has none by that name.
@@ -452,7 +474,7 @@ pub fn action_named(name: &str) -> Option<&'static ActionRow> {
 /// The action a pressed key names under `conventions`: the one whose chord is its key with exactly its modifiers
 /// held. A released key names none.
 #[must_use]
-pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Action> {
+pub fn action_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<NamedAction> {
     if key.state != KeyState::Pressed {
         return None;
     }

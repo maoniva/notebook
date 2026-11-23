@@ -2,8 +2,8 @@ use geometry::Point;
 use host_contract::{EventOutcome, ModifierKey, Modifiers};
 
 use super::ScriptRun;
+use crate::script::mouse_phase::MousePhase;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
-use crate::script::script_host::MousePhase;
 
 impl ScriptRun {
     pub(super) fn use_mouse(
@@ -26,6 +26,14 @@ impl ScriptRun {
                 };
                 let pressed = self.host.send_mouse(MousePhase::Press, point, held);
                 self.host.send_mouse(MousePhase::Release, point, held);
+                pressed
+            }
+            PointerStep::RightClick => {
+                let pressed = self
+                    .host
+                    .send_mouse(MousePhase::SecondaryPress, point, none);
+                self.host
+                    .send_mouse(MousePhase::SecondaryRelease, point, none);
                 pressed
             }
         })

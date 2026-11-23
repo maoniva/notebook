@@ -1,11 +1,15 @@
-use drawing::DisplayList;
-use geometry::{Point, Rect, Size};
-use host_contract::{EditMenu, HostAbilities, PasteControl, PointerEvent, PointerKind};
-use interface_kit::{Button, ControlLook, Row, RowItem, Theme};
-use notebook_editor::{Action, action_named};
+use drawing::Colour;
+use geometry::{Point, Rect, Scaling, Size};
+use host_contract::{
+    ClippedPlace, EditMenu, HostAbilities, HostTime, PasteControl, PlatformPasteControl,
+    PointerEvent, PointerKind, ScrollAxis, ScrollBar,
+};
+use interface_kit::{Button, ControlLook, Row, RowItem, ScrollView, Theme};
+use notebook_editor::{NamedAction, action_named};
 use notebook_model::{Formats, Kind};
 use text_layout::Fonts;
 
+use crate::TOOLBAR_ROW_SCROLLER;
 use crate::controls::{
     ControlFace, ControlGroup, FINGER_CONTROLS, MOUSE_CONTROLS, NextList, OPEN_EDIT_MENU,
     ToolbarControl,
@@ -43,23 +47,24 @@ pub enum SelectionHolds {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Press {
-    Run(Action),
+    Run(NamedAction),
     List,
     More,
     PlatformPaste,
 }
 
-/// The bar of controls that floats over a notebook view: one row, which scrolls sideways inside the bar when it is
-/// wider than the bar, and a menu the more control opens.
+/// The bar of controls that floats over a notebook view: one row, which scrolls sideways inside the bar in a scroll
+/// view when it is wider than the bar, and a menu the more control opens.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Toolbar {
     pointer: PointerKind,
-    theme: Theme,
+    pub(crate) theme: Theme,
     controls: Vec<ToolbarControl>,
     presses: Vec<Press>,
     in_row: Vec<usize>,
     state: ToolbarState,
-    row: Row,
+    pub(crate) row: Row,
+    pub(crate) row_scroll: ScrollView,
     room_width: f32,
     menu: Option<Row>,
     menu_open: bool,
@@ -72,7 +77,7 @@ pub struct ToolbarResponse {
     /// The event was the toolbar's, so the notebook view under it does not take it.
     pub taken: bool,
     /// The action of the control the event activated.
-    pub action: Option<Action>,
+    pub action: Option<NamedAction>,
     /// The event asked for the platform's edit menu.
     pub edit_menu_asked: bool,
     /// The toolbar looks different, so it needs drawing again.
@@ -93,7 +98,7 @@ impl Toolbar {
     pub fn new(fonts: &mut Fonts, theme: Theme, abilities: HostAbilities) -> Self {
         let pointer = abilities.primary_pointer;
         let edit_menu = abilities.edit_menu;
-        let theme = theme.sized_for(pointer);
+        let theme = theme.for_pointer(pointer);
         let all = match pointer {
             PointerKind::Finger => FINGER_CONTROLS,
             PointerKind::Mouse | PointerKind::Pen => MOUSE_CONTROLS,
@@ -121,6 +126,11 @@ impl Toolbar {
             in_row: Vec::new(),
             state: ToolbarState::default(),
             row: Row::of_items(Vec::new(), theme),
+            row_scroll: ScrollView::new(
+                TOOLBAR_ROW_SCROLLER,
+                ScrollAxis::Horizontal,
+                ScrollBar::Hidden,
+            ),
             room_width: f32::INFINITY,
             menu,
             menu_open: false,
@@ -129,6 +139,7 @@ impl Toolbar {
                 Size::new(f32::INFINITY, f32::INFINITY),
             ),
         };
+        toolbar.row_scroll.set_scrolling(abilities.scrolling);
         toolbar.fill_row(fonts);
         toolbar
     }
@@ -146,23 +157,27 @@ impl Toolbar {
         self.row.size()
     }
 
-    /// Puts the bar's top left corner at `top_left`, and its menu by the more control inside `room`: below the bar
-    /// when it fits there, and above it otherwise.
+    /// Puts the bar's top left corner at `top_left`, with the row's scroll view over it, and its menu by the more
+    /// control inside `room`: below the bar when it fits there, and above it otherwise.
     pub fn place_at(&mut self, top_left: Point, room: Rect) {
         self.row.place_at(top_left);
         self.room = room;
+        self.place_row_scroll();
         self.place_menu();
     }
 
-    /// Closes the menu and scrolls the row back to its leading end, as the toolbar hides.
-    pub const fn hide(&mut self) {
+    /// Closes the menu, scrolls the row back to its leading end, stops its scrolling and forgets which heading was
+    /// chosen, so that the toolbar shows afresh with its raised fill at the chosen heading, sliding from nowhere.
+    pub fn hide(&mut self) {
         self.menu_open = false;
-        self.row.scroll_to_leading_end();
+        self.row.forget_segment_choices();
+        self.scroll_row_to_leading_end();
+        self.stop_scrolling();
     }
 
-    /// Gives the toolbar another theme, such as on a change of appearance, sized for its pointer.
+    /// Gives the toolbar another theme, such as on a change of appearance, for its pointer.
     pub fn set_theme(&mut self, theme: Theme) {
-        let theme = theme.sized_for(self.pointer);
+        let theme = theme.for_pointer(self.pointer);
         if theme == self.theme {
             return;
         }
@@ -228,19 +243,32 @@ impl Toolbar {
             .collect()
     }
 
-    /// Where the platform's paste control goes over the Paste control, when the platform draws it and the control
-    /// lies wholly inside the bar; `None` otherwise.
+    /// Where and how the platform's paste control goes over the Paste control, when the platform draws it, with the
+    /// toolbar over `paper`: the control's whole place, clipped to the bar as the toolbar's own controls are, in the
+    /// toolbar's ink on the bar's fill as it shows over the paper, which the bar's shadow leaves clear, opaque, since
+    /// the platform draws a see-through fill as black; `None` when none of it lies inside the bar. It is drawn whole,
+    /// unscaled, and takes presses, as the toolbar does once it has come wholly.
     #[must_use]
-    pub fn platform_paste_rect(&self) -> Option<Rect> {
+    pub fn platform_paste_control(&self, paper: Colour) -> Option<PlatformPasteControl> {
         let index = self
             .in_row
             .iter()
             .position(|&control| self.presses[control] == Press::PlatformPaste)?;
         let rect = self.row.control_rect(index)?;
         let bar = self.row.rect();
-        let inside = rect.origin.x >= bar.origin.x
-            && rect.origin.x + rect.size.width <= bar.origin.x + bar.size.width;
-        inside.then_some(rect)
+        bar.overlap(rect)?;
+        Some(PlatformPasteControl {
+            place: ClippedPlace {
+                rect,
+                clip: bar,
+                clip_corner_radius: bar.size.height / 2.0,
+            },
+            ink: self.theme.ink,
+            fill: self.theme.row_fill.over(paper),
+            opacity: u8::MAX,
+            scaling: Scaling::new(rect.origin, 1.0),
+            takes_presses: true,
+        })
     }
 
     /// Shows the state of the selection on the controls and in which of them the row holds, keeping how far the row
@@ -254,10 +282,16 @@ impl Toolbar {
         true
     }
 
-    /// Follows a pointer event over the toolbar and its menu, names the action of a control it activates, and opens
-    /// or closes the menu.
-    pub fn handle_pointer(&mut self, event: &PointerEvent) -> ToolbarResponse {
+    /// Follows a pointer event at `time` over the toolbar and its menu, names the action of a control it activates,
+    /// and opens or closes the menu. A finger's drag along the row that its scroll view takes for a scroll lets go of
+    /// the control it pressed.
+    pub fn handle_pointer(&mut self, event: &PointerEvent, time: HostTime) -> ToolbarResponse {
         let mut response = ToolbarResponse::default();
+        if !self.menu_open && self.take_pointer_for_row_scroll(event, time) {
+            response.taken = true;
+            response.redraw = true;
+            return response;
+        }
         if let Some(menu) = self.menu.as_mut().filter(|_| self.menu_open) {
             let menu_response = menu.handle_pointer(event);
             response.taken = menu_response.taken;
@@ -287,7 +321,7 @@ impl Toolbar {
             Some(Press::Run(action)) => response.action = Some(action),
             Some(Press::List) => response.action = Some(NextList::after(self.state.kind).action()),
             Some(Press::PlatformPaste) => {
-                self.row.scroll_to_leading_end();
+                self.scroll_row_to_leading_end();
                 response.redraw = true;
             }
             Some(Press::More) => {
@@ -300,15 +334,7 @@ impl Toolbar {
         response
     }
 
-    /// Adds the toolbar to a display list, and its menu over it when it is open.
-    pub fn draw(&self, display_list: &mut DisplayList) {
-        self.row.draw(display_list);
-        if let Some(menu) = self.open_menu() {
-            menu.draw(display_list);
-        }
-    }
-
-    fn open_menu(&self) -> Option<&Row> {
+    pub(crate) fn open_menu(&self) -> Option<&Row> {
         self.menu.as_ref().filter(|_| self.menu_open)
     }
 
@@ -338,6 +364,7 @@ impl Toolbar {
             self.row.set_on(place, on);
             self.row.set_enabled(place, enabled);
         }
+        self.row.slide_segment_choices();
         self.fit_width();
     }
 
@@ -421,13 +448,13 @@ const fn shows_in_row(group: ControlGroup, state: ToolbarState) -> bool {
 
 fn look_for(press: Press, state: ToolbarState) -> (bool, bool) {
     match press {
-        Press::Run(Action::ToggleFormat(format)) => (state.formats.contains(format), true),
-        Press::Run(Action::SetKind(kind)) => (
+        Press::Run(NamedAction::ToggleFormat(format)) => (state.formats.contains(format), true),
+        Press::Run(NamedAction::SetKind(kind)) => (
             state.kind.map(Kind::unchecked) == Some(kind.unchecked()),
             true,
         ),
-        Press::Run(Action::Undo) => (false, state.can_undo),
-        Press::Run(Action::Redo) => (false, state.can_redo),
+        Press::Run(NamedAction::Undo) => (false, state.can_undo),
+        Press::Run(NamedAction::Redo) => (false, state.can_redo),
         Press::Run(_) | Press::List | Press::More | Press::PlatformPaste => (false, true),
     }
 }

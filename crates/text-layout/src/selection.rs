@@ -8,14 +8,16 @@ impl ParagraphLayout {
     /// The rectangles that show `selected`, a range of UTF-8 byte offsets into the paragraph's text, from the
     /// paragraph's top left corner: one for each line the range touches, as tall as the line.
     ///
-    /// A line the selection runs on from is filled to `right_edge`, and so is the last line when `runs_on` says the
-    /// selection goes on past the paragraph's end, so that a selection across lines and blocks reads as one stretch.
-    /// An empty range that does not run on gives no rectangle.
+    /// A line the selection runs on from within the paragraph is filled to `right_edge`, so that a selection across
+    /// the lines of a paragraph reads as one stretch. `line_break_when_run_on` is the width of the paragraph's line
+    /// break when the selection goes on past the paragraph's end, and `None` when it stops in it: the last line is then
+    /// filled that far past the end of its text and no further, so the blank space after a paragraph stays unfilled
+    /// and an empty paragraph shows a mark that wide. An empty range that does not run on gives no rectangle.
     #[must_use]
     pub fn selection_rects(
         &self,
         selected: Range<usize>,
-        runs_on: bool,
+        line_break_when_run_on: Option<f32>,
         right_edge: f32,
     ) -> Vec<Rect> {
         let lines = self.lines();
@@ -32,19 +34,19 @@ impl ParagraphLayout {
             if start > end || selected.end < line.text_range.start {
                 continue;
             }
-            let fills_to_edge = if is_last {
-                runs_on
+            let runs_on_from_line = if is_last {
+                line_break_when_run_on.is_some()
             } else {
                 selected.end > line_end
             };
-            if start == end && !fills_to_edge {
+            if start == end && !runs_on_from_line {
                 continue;
             }
             let left = self.x_on_line(index, start);
-            let right = if fills_to_edge {
-                right_edge.max(left)
-            } else {
-                self.x_on_line(index, end)
+            let right = match (runs_on_from_line, is_last) {
+                (false, _) => self.x_on_line(index, end),
+                (true, false) => right_edge.max(left),
+                (true, true) => self.x_on_line(index, end) + line_break_when_run_on.unwrap_or(0.0),
             };
             rects.push(Rect::new(
                 Point::new(left, pixels_from_whole_u32(line.top)),

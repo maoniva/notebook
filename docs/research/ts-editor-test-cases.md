@@ -127,7 +127,7 @@ before an offset (`typing_formats` in `notebook-editor` test `typing`). Formats 
 | a change made while a save is in flight is saved in the next round | `close-waits-for-save`, `save-after-delay` |
 | a failing save retries three times 5 s apart, then reports saveFailed and keeps the note pinned | `failed-save-tries-again` (tries again after `SAVE_RETRY_DELAY`; nothing is reported yet, `docs/not-yet.md`) |
 | a flush saves a note waiting out its retry backoff at once; a flush tries a failing note once | `save-on-background`, `failed-save-tries-again` |
-| closing with a failing port tries each dirty note once and ends with no timer left | `failed-save-tries-again` (the owner decides what closing does while saves are refused, review C2) |
+| closing with a failing port tries each dirty note once and ends with no timer left | `close-retries-refused-saves` (the owner chose to try again for up to 5 s before closing) |
 | flush saves every dirty note at once | `save-on-background` |
 | the title cases (four) | Not ported: notes have no stored title here |
 | a save carries the lines measured in its note; flushLayout; a failed layout write is retried; layout of evicted or reopened blocks; one layout row per keystroke | Not ported: the library file keeps note heights per text layout environment, not lines per block (`docs/design/storage.md`); `save-and-reopen` and `estimates-too-*` cover the heights |
@@ -139,10 +139,10 @@ before an offset (`typing_formats` in `notebook-editor` test `typing`). Formats 
 | File (ticket) | Cases | Covered by |
 |---|---|---|
 | `ListLayout.test.ts`, `Typography.test.ts` (#25) | 6, 9 | `notebook-drawing` tests `typography` and `drawing`, `numbered-list-numbers`, `small-library-every-kind` |
-| `Spine.test.ts`, `Window.test.ts`, `Pager.test.ts` (#26) | 9, 14, 2 | Not ported case by case: the height map, page windows and pager are TypeScript structures; `notebook-view` and its tests (`far_places`, `held_margins`, `paper_above_first_note`) and the scrolling scripts cover the notebook view's geometry |
+| `Spine.test.ts`, `Window.test.ts`, `Pager.test.ts` (#26) | 9, 14, 2 | Not ported case by case: the height map, page windows and pager are TypeScript structures; `notebook-view` and its tests (`far_places`, `note_view_margins`, `paper_above_first_note`) and the scrolling scripts cover the notebook view's geometry |
 | `Scroller.test.ts` (#27) | 6 | `notebook-editor` test `scrolling`, `trackpad-momentum-linux`, `wheel-stops-momentum`, `fingers-down-stop-momentum`, the `host-scroller-*` scripts |
 | `Classify.test.ts` (#29, #37) | 12 | `notebook-editor` test `actions` and `hit-kind-text-and-controls` |
-| `NotePage.test.ts`, `Spacing.test.ts` (#42) | 5, 5 | `note-views-and-separators`, `typing-in-short-note-holds-margins`, `click-in-note-margins`, `notebook-drawing` test `typography` |
+| `NotePage.test.ts`, `Spacing.test.ts` (#42) | 5, 5 | `note-views-and-separators`, `short-note-margins-follow-size`, `click-in-note-margins`, `notebook-drawing` test `typography` |
 | `Items.test.ts` (#43) | 8 | `toolbar-every-control`, `toolbar-every-control-with-a-finger`, `toolbar-shows-state`, `notebook-toolbar` test `controls` |
 | `Placement.test.ts` (#44) | 42 | `notebook-toolbar` test `placement` and the `toolbar-*` scripts; not mapped case by case |
 | `Reconcile.test.ts` (#48) | 5 | `compose-and-commit`, `compose-with-clauses`, `click-ends-composition`, `undo-composition`, `compose-over-blocks-undoes-in-one-step`, `delete-surrounding` |

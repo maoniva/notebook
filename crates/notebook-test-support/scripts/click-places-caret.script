@@ -5,7 +5,8 @@
 #
 # The app area is 800 pixels wide, so the text is 640 wide and starts 80 from the left. The note is 152 pixels tall
 # (a large heading of 18 + 34 + 6, a body block of two lines of 26 and 8 below, a bullet of 26 + 8), shorter than
-# the viewport, so 128 of the 320 pixels of room left go above it: its first block's top is 64 + 128.
+# the viewport, so 19 of the 48 pixels of room over the two least margins go above it: its first block's top is
+# 200 + 19.
 
 note
   large heading "Groceries"
@@ -15,56 +16,57 @@ host linux desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
+window gains focus
 refresh
 expect frame
 expect viewport offset 0
-expect block tops 192 250 310
+expect block tops 219 277 337
 
-move pointer to 400 100
+move pointer to 400 127
 expect handled
 expect pointer shape arrow
-move pointer to 100 260
+move pointer to 100 287
 expect pointer shape text
 
 # Between two letters of "Eggs", on the body block's first line.
-press at 100 260
+press at 100 287
 expect handled
 expect caret at note 1 block 2 offset 2
 refresh
 expect frame
-expect caret drawn at 100 250
-release at 100 260
+expect caret drawn at 100 277
+release at 100 287
 expect handled
 
 # Left of the text, on the second line: its start.
-click at 70 285
+click at 70 312
 expect caret at note 1 block 2 offset 76
 refresh
-expect caret drawn at 79 276
+expect caret drawn at 79 303
 
 # Past the end of the first line, which wraps: the place before its last space.
-click at 790 262
+click at 790 289
 expect caret at note 1 block 2 offset 75
 refresh
-expect caret drawn at 691 250
+expect caret drawn at 691 277
 
 # Past the end of the block, and in the space below its text: the block's end.
-click at 790 290
+click at 790 317
 expect caret at note 1 block 2 offset 109
-click at 400 306
+click at 400 333
 expect caret at note 1 block 2 offset 109
 refresh
-expect caret drawn at 346 276
+expect caret drawn at 346 303
 
 # In the heading, whose line is 34 pixels tall below 18 of space above.
-click at 120 220
+click at 120 247
 expect caret at note 1 block 1 offset 3
 refresh
-expect caret drawn at 124 210
+expect caret drawn at 124 237
 expect frame like click-places-caret
 
 # Left of the bullet's list marker: the start of its text, which sits one indent step of 28 further right.
-click at 30 320
+click at 30 347
 expect caret at note 1 block 3 offset 0
 refresh
-expect caret drawn at 107 310
+expect caret drawn at 107 337

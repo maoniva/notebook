@@ -70,10 +70,11 @@ pub const COMPOSING_UNDERLINES: ComposingUnderlineSizes = ComposingUnderlineSize
     gap_after: 2.0,
 };
 
-/// The margins of every note view and the height of the note separators between them.
+/// The least top margin and bottom margin of every note view, the share of a short note's room over them that goes
+/// above it, and the height of the note separators between note views.
 pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
-    top_margin: 64,
-    bottom_margin: 64,
+    top_margin: 200,
+    bottom_margin: 200,
     separator_height: 1,
     room_above_short_note_percent: 40,
 };
@@ -90,11 +91,11 @@ pub const LONGEST_TEXT_WIDTH: u16 = 640;
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
 
-/// The room the notebook view keeps at its end, below the last note, for the new note control, in whole pixels.
+/// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///
-/// It is kept unless the pointer is a finger. It is no taller than the bottom margin, so it lies in the last note
-/// view's bottom margin.
-pub const NEW_NOTE_CONTROL_ROOM: u32 = 64;
+/// It is no taller than any note view's bottom margin, so the control always fits there and adds nothing to the
+/// notebook height.
+pub const NEW_NOTE_CONTROL_HEIGHT: u32 = 64;
 
 /// How far a finger pulls the notebook view past its end to arm a new note, and how the new note control shows the
 /// pull in the room past the end.
@@ -153,6 +154,10 @@ pub struct Typography {
     pub section_break_thickness: u16,
     /// How wide the caret is, in pixels.
     pub caret_width: u16,
+    /// How wide a selection that runs on past a block's end is filled past the end of its text, for the line break,
+    /// in pixels: about a space, as the platforms' text views show a selected line break, so that an empty block in
+    /// a selection shows that it is selected.
+    pub line_break_width: u16,
 }
 
 const BASE_TEXT_SIZE: u16 = 17;
@@ -194,6 +199,7 @@ const BASE: Typography = Typography {
     section_break_width: 84,
     section_break_thickness: 1,
     caret_width: 2,
+    line_break_width: 5,
 };
 
 impl Typography {
@@ -221,6 +227,7 @@ impl Typography {
             section_break_width: scale(BASE.section_break_width),
             section_break_thickness: scale(BASE.section_break_thickness),
             caret_width: scale(BASE.caret_width),
+            line_break_width: scale(BASE.line_break_width),
         }
     }
 }

@@ -1,0 +1,131 @@
+use geometry::{Insets, pixels_from_f64};
+use host_contract::{Appearance, HostTime, Preferences};
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{DefinedClass, sel};
+
+use objc2_ui_kit::{
+    UIEdgeInsets, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle, UIView,
+};
+
+use super::HostScrollView;
+use crate::edge_scrolling::SeenSpan;
+use crate::keyboard_following::KeyboardMove;
+use crate::text_input_view::TextInputView;
+use host_apple::{ScrollerHost, ViewSize};
+use host_shared::fallback_preferences;
+
+impl HostScrollView {
+    /// Each child scroll view's scroller, with how far it is moved from its start, as a scenario reads it.
+    pub fn child_offsets(&self) -> Vec<(host_contract::ScrollerName, f64)> {
+        self.ivars().children.borrow().offsets()
+    }
+
+    pub(super) fn root(&self) -> Option<Retained<UIView>> {
+        self.superview()
+    }
+
+    /// Asks for the host's layout pass, which the root view runs.
+    pub fn need_layout(&self) {
+        if let Some(root) = self.root() {
+            root.setNeedsLayout();
+        }
+    }
+
+    /// The scroll view as its own children's delegate, which asks for a layout pass as they move.
+    pub fn as_delegate(&self) -> &ProtocolObject<dyn UIScrollViewDelegate> {
+        ProtocolObject::from_ref(self)
+    }
+
+    pub(super) fn toolbar_holds_finger(&self) -> bool {
+        self.text_input_view()
+            .is_some_and(TextInputView::holds_toolbar_touch)
+    }
+
+    /// The part of the scroll view `UITextView` would show text in: below the status bar, and above the home
+    /// indicator or the keyboard, whichever is higher.
+    pub fn seen_span(&self) -> SeenSpan {
+        let insets = self.safeAreaInsets();
+        let above_home_indicator = self.bounds().size.height - insets.bottom;
+        SeenSpan {
+            top: insets.top,
+            bottom: above_home_indicator.min(self.ivars().keyboard.top_on_screen()),
+        }
+    }
+
+    pub(super) fn start_following_keyboard(&self) {
+        let target: &AnyObject = self.as_ref();
+        self.ivars().keyboard.start(target, sel!(followKeyboard:));
+    }
+
+    pub(super) fn report_keyboard(&self) {
+        let keyboard = &self.ivars().keyboard;
+        if let Some(KeyboardMove { covered }) = keyboard.moved(self.isTracking()) {
+            self.note_happening("keyboard moved", &format!("covered={covered:?}"));
+            if self
+                .with_host(|host, now| host.set_keyboard(covered, now))
+                .is_none()
+            {
+                keyboard.forget_last_move();
+            }
+        }
+    }
+
+    pub(super) fn set_wake_timer(&self, wake_at: Option<HostTime>, now: HostTime) {
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: the scroll view answers `wakeTimerFired:` with the timer as its one argument, on the main thread.
+        unsafe {
+            self.ivars()
+                .wake_timer
+                .borrow_mut()
+                .set(wake_at, now, target);
+        }
+    }
+
+    pub(super) fn wake_app(&self) {
+        self.ivars().wake_timer.borrow_mut().fired();
+        let _ = self.with_host(ScrollerHost::wake_if_due);
+    }
+}
+
+pub const fn ios_preferences(appearance: Appearance) -> Preferences {
+    Preferences {
+        body_text_size: crate::IOS_BODY_TEXT_SIZE,
+        ..fallback_preferences(appearance)
+    }
+}
+
+impl HostScrollView {
+    pub(super) fn view_size(&self) -> ViewSize {
+        let bounds = self.bounds();
+        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
+        // a valid view, and returns a valid trait collection whose `displayScale` is a plain number.
+        let scale = unsafe { self.traitCollection().displayScale() };
+        ViewSize {
+            width: bounds.size.width,
+            height: bounds.size.height,
+            scale: if scale > 0.0 { scale } else { 1.0 },
+            covered: insets(self.safeAreaInsets()),
+        }
+    }
+
+    pub(super) fn appearance(&self) -> Appearance {
+        // SAFETY: `traitCollection` is read on the main thread, which `MainThreadOnly` guarantees for `self`, from
+        // a valid view, and returns a valid trait collection whose `userInterfaceStyle` is a plain enumeration.
+        let style = unsafe { self.traitCollection().userInterfaceStyle() };
+        if style == UIUserInterfaceStyle::Dark {
+            Appearance::Dark
+        } else {
+            Appearance::Light
+        }
+    }
+}
+
+fn insets(edges: UIEdgeInsets) -> Insets {
+    Insets {
+        top: pixels_from_f64(edges.top),
+        right: pixels_from_f64(edges.right),
+        bottom: pixels_from_f64(edges.bottom),
+        left: pixels_from_f64(edges.left),
+    }
+}

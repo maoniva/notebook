@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crate::{
-    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
-    WindowPlace,
+    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName, ServiceResult,
+    TextCommand, WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -40,8 +40,10 @@ pub enum HostEventKind {
     Key(KeyEvent),
     /// Scrolling input, from a host that does not own a scroller.
     Scroll(ScrollEvent),
-    /// The person or the platform's momentum moved the scroller the host owns.
+    /// The person or the platform's momentum moved a scroller of the host's.
     ScrollerMoved {
+        /// Which scroller, one that lives.
+        scroller: ScrollerName,
         /// How far the scroller is moved from its start. It may lie outside the extent while the platform bounces.
         scroller_offset: f64,
         /// What is moving the scroller.
@@ -49,6 +51,34 @@ pub enum HostEventKind {
     },
     /// A named editing command from the platform's input system.
     TextCommand(TextCommand),
+    /// The platform would show its own edit menu now, as it does when the person selects text or taps the caret
+    /// where it already is. A host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
+    /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest) sends this in place of showing it.
+    EditMenuWanted {
+        /// It follows a short tap that left the selection as it was, such as a tap on the caret in place.
+        after_tap_in_place: bool,
+    },
+    /// A finger began dragging the selection by a gesture of the platform's, on a host whose
+    /// [`HostAbilities::handles_selection_gestures`](crate::HostAbilities) is set: a selection handle at its first
+    /// movement, or the loupe of a long press. The platform moves the selection through the text input document while
+    /// it lasts, edge scrolling included, until [`HostEventKind::PlatformSelectionDragEnded`].
+    PlatformSelectionDragStarted,
+    /// The finger that dragged the selection lifted, or the platform took it away.
+    PlatformSelectionDragEnded,
+    /// The keyboard began floating the caret, as the person holds its space bar and drags, on a host whose
+    /// [`HostAbilities::handles_selection_gestures`](crate::HostAbilities) is set. The platform moves the selection a
+    /// character at a time through the text input document while it lasts, until
+    /// [`HostEventKind::KeyboardCaretFloatEnded`]; it is not a drag of the selection, and the platform's edit menu
+    /// stays as it was.
+    KeyboardCaretFloatStarted,
+    /// The finger on the keyboard lifted, and the caret no longer floats.
+    KeyboardCaretFloatEnded,
+    /// The person pressed the platform's own paste control, laid where the last frame's
+    /// [`Frame::paste_control`](crate::Frame) named it, on a host whose
+    /// [`HostAbilities::paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl). The
+    /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
+    /// command.
+    PlatformPasteControlPressed,
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

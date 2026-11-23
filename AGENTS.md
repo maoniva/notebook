@@ -1,7 +1,7 @@
 # Notebook
 
-An app for writing notes that read as one continuous scroll, being rebuilt in Rust. Phases 0 and 1 of
-`docs/roadmap.md` are the whole of the current work.
+An app for writing notes that read as one continuous scroll, being rebuilt in Rust. Phase 2 of `docs/roadmap.md`,
+the sidebars, is the current work, and Phase 3, sync, follows it.
 
 ## Read before you act
 
@@ -26,6 +26,8 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   allows.
 - **Platform differences** go through a host ability (ADR 0006).
 - **Deferrals.** A change that skips, stubs or simplifies something adds a row to `docs/not-yet.md`.
+- **Open questions.** A design question that is weighed and put off is written as its own file in
+  `docs/open-questions/`, with what would bring it up again, and listed in that folder's `README.md`.
 - **Exceptions to a check** are one line in `exceptions.txt`, with the reason. Leave the code free of markers
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
@@ -47,9 +49,13 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 | `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
 | `livetree task large-library` | Make the large generated library |
 | `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |
+| `tools/warm-worktree.sh` | On Linux, run first in a new worktree: copy the primary checkout's compiled `target` folders by reflink, debug, release and each other target's, so the first build of any of them compiles only the workspace's own crates |
+| `tools/trim-build-folders.py --dry-run` | Report what the daily trim of every checkout's `target` would remove; without `--dry-run`, remove it |
 | `tools/sync-mac.sh <folder>` | Check the current branch out on the Mac |
 | `tools/bundle-*.sh`, `tools/install-*.sh`, `tools/in-login-session.sh` | Bundle and install the app on the Mac and the iPhone (`docs/installing.md`) |
-| `tools/share-iphone.sh` | Share an iPhone build of the current branch by a link that only the tailnet reaches, for a phone not connected to the Mac (`docs/installing.md`) |
+| `tools/share-iphone.sh` | Build, sign and share an iPhone build of the current branch by a link that only the tailnet reaches, for a phone not connected to the Mac; on Linux or on the Mac (`docs/installing.md`) |
+| `tools/mac-app-linux.sh build`, `install <library>` | Build and bundle the Mac app of the current branch on Linux, then copy it to the Mac over `ssh` and install it there (`docs/installing.md`) |
+| `tools/setup-apple-linux.sh ios`, `macos` | Copy from the Mac, once, what building the iPhone app or the Mac app on Linux needs: the SDK and the compiled icon |
 
 - The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
   and the limits on function length, parameters and branching are in `clippy.toml`.
@@ -66,6 +72,8 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 - The app's data folder is named `com.avinoam.notebook-rust`. The folders of `com.avinoam.notebook` and
   `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes: never read or write them.
 - The Mac is only sometimes free. Queue what needs it and carry on with Linux work.
+- The owner tests on the Mac and the iPhone only. Develop and check every change on Linux first, and build polish
+  that also applies to the Mac on Linux first. Polish that only improves Linux waits.
 
 ## How work moves
 
@@ -76,7 +84,7 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 - The process runs on the mattpocock skills: `grilling` and `domain-modeling` for decisions, `prototype` for
   experiments, `research`, `codebase-design` for a crate's interface, `tdd`, `code-review` and `pr`.
 - A ticket says what to build and leaves the choice of model to whoever picks it up.
-- The owner approves Phase 1's tickets before they start, and work pauses after Phase 1.
+- The owner has approved Phase 2's tickets. Phase 3 starts from the spec that a ticket of Phase 2 writes.
 
 ## Agent skills
 

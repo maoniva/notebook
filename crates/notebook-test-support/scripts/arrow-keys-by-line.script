@@ -12,10 +12,11 @@ note
   bullet "Café au lait"
 note
   body "Call the bank"
-host linux desktop, macos desktop
+host linux desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
+window gains focus
 refresh
 expect viewport offset 601
 expect caret at note 2 block 1 offset 13
@@ -23,22 +24,22 @@ expect caret at note 2 block 1 offset 13
 press keys for move up
 expect handled
 expect caret at note 1 block 3 offset 11
-expect viewport offset 310
+expect viewport offset 337
 refresh
-expect block tops 310 840
+expect block tops 337 867
 
 press keys for move up
 expect caret at note 1 block 2 offset 89
-expect viewport offset 276
+expect viewport offset 303
 press keys for move up
 expect caret at note 1 block 2 offset 13
-expect viewport offset 250
+expect viewport offset 277
 press keys for move up
 expect caret at note 1 block 1 offset 8
-expect viewport offset 210
+expect viewport offset 237
 press keys for move up
 expect caret at note 1 block 1 offset 0
-expect viewport offset 210
+expect viewport offset 237
 press keys for move down
 expect caret at note 1 block 2 offset 13
 
@@ -51,7 +52,7 @@ press keys for move down
 expect caret at note 1 block 3 offset 13
 press keys for move down
 expect caret at note 2 block 1 offset 13
-expect viewport offset 266
+expect viewport offset 293
 press keys for move up
 expect caret at note 1 block 3 offset 13
 press keys for move up

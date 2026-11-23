@@ -5,6 +5,8 @@ use crate::checks::{self, Check};
 use crate::exceptions::{self, EXCEPTIONS_FILE, Exception};
 use crate::workspace::Workspace;
 
+const DOCS_FLAG: &str = "--docs";
+
 pub fn run(root: &Path, check_names: &[String]) -> ExitCode {
     let Some(selected) = select_checks(check_names) else {
         return ExitCode::FAILURE;
@@ -31,6 +33,18 @@ pub fn run(root: &Path, check_names: &[String]) -> ExitCode {
 fn select_checks(check_names: &[String]) -> Option<Vec<&'static Check>> {
     if check_names.is_empty() {
         return Some(checks::ALL.iter().collect());
+    }
+    if check_names.iter().any(|name| name == DOCS_FLAG) {
+        if check_names.len() > 1 {
+            println!("cargo xtask check takes either {DOCS_FLAG} or the names of checks, not both");
+            return None;
+        }
+        return Some(
+            checks::ALL
+                .iter()
+                .filter(|check| check.reads_docs)
+                .collect(),
+        );
     }
     let mut selected = Vec::new();
     for name in check_names {

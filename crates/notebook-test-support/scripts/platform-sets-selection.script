@@ -17,16 +17,19 @@ expect text input requests start, changed geometry
 
 platform selects 6 to 9
 expect handled
+platform asks for edit menu
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
 expect text input requests none
+refresh
+wait 266 ms
 refresh
 expect no caret drawn
 expect frame like platform-sets-selection
 
-press at 40 349
+press at 40 369
 expect ignored
-release at 40 349
-tap at 40 349
+release at 40 369
+tap at 40 369
 expect ignored
 expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 9
 expect text input requests none
@@ -35,6 +38,10 @@ platform selects 12 to 12
 expect caret at note 1 block 1 offset 12
 refresh
 expect no caret drawn
+# The toolbar, hidden as the platform moved the selection, fades out over 240 ms (`toolbar-fades`).
+wait 240 ms
+refresh
+expect frame
 wait 2000 ms
 refresh
 expect no frame

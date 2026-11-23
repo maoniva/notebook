@@ -1,0 +1,187 @@
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use host_contract::{CoveredTop, Frame, FrameRequest, HostState, HostTime};
+use notebook_drawing::{
+    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
+    draw_viewport_with_moved_blocks,
+};
+use notebook_editor::InterfaceModel;
+use notebook_model::BlockId;
+use notebook_view::{NotebookView, PlacedBlock};
+
+use super::NotebookApp;
+use super::list_dragging::block_moves;
+use crate::caret_placing::NotesShift;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct LastFrame {
+    pub(super) blocks: Vec<PlacedBlock>,
+    pub(super) paper_in_place_of_blocks: u32,
+    pub(super) scrolled_distance: i64,
+    pub(super) shift: NotesShift,
+    pub(super) caret: Option<Rect>,
+    pub(super) selection_rects: Vec<Rect>,
+    pub(super) blocks_at: Vec<(BlockId, Point)>,
+    pub(super) lifted_item: Option<Point>,
+}
+
+pub(super) enum Drawing {
+    Kept(Frame),
+    Drawn { frame: Frame, last_frame: LastFrame },
+}
+
+impl NotebookApp {
+    /// The frame for `request` drawn from the app as it is, which changes nothing; the host's `draw_frame` first
+    /// advances what moves with time, such as momentum, to the request's time.
+    ///
+    /// A host only ever draws after advancing, so this is how a test sees that drawing only reads.
+    #[must_use]
+    pub fn draw(&self, request: FrameRequest) -> Frame {
+        match self.drawing(request.time) {
+            Drawing::Kept(frame) | Drawing::Drawn { frame, .. } => frame,
+        }
+    }
+
+    /// The interface model: the selection, the typing format, composing text, whether the toolbar shows, the
+    /// dragged list item, the text size and window focus.
+    ///
+    /// The model is drawn but not shown whole, so this is how a test sees that drawing leaves it as it was.
+    #[must_use]
+    pub const fn interface_model(&self) -> &InterfaceModel {
+        &self.model
+    }
+
+    pub(super) fn draw_frame_for(&mut self, request: FrameRequest) -> Frame {
+        self.advance_to(request.time);
+        match self.drawing(request.time) {
+            Drawing::Kept(frame) => frame,
+            Drawing::Drawn { frame, last_frame } => {
+                self.last_frame = last_frame;
+                self.kept_frame.drawn(frame)
+            }
+        }
+    }
+
+    fn drawing(&self, time: HostTime) -> Drawing {
+        let state = self.started_state();
+        if let Some(kept) = self.kept_frame.kept() {
+            return Drawing::Kept(kept.clone());
+        }
+        let picture = self.bounced_picture(state);
+        let list_drag = &self.list_drag.frame;
+        let moved = block_moves(list_drag);
+        let contents = ViewportContents {
+            selection: self.drawn_selection(),
+            moved: &moved,
+        };
+        let (mut display_list, places, blocks) = self.view.as_ref().map_or_else(
+            || (draw_paper(picture), Vec::new(), Vec::new()),
+            |view| {
+                let (display_list, places) =
+                    draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);
+                (display_list, places, view.blocks_in_viewport())
+            },
+        );
+        let selection_rects = filled_with(&display_list, picture.theme.selection);
+        let lifted_item = list_drag.lifted_item.and_then(|item| {
+            places
+                .iter()
+                .find(|(block, _)| *block == item)
+                .map(|(_, at)| *at)
+        });
+        let underlines = self.composing_underlines(picture);
+        draw_composing_underlines(&underlines, picture, &mut display_list);
+        let caret = self
+            .caret_to_draw()
+            .filter(|_| self.caret_blink.is_shown(time));
+        if let Some(rect) = caret {
+            draw_caret(rect, picture, &mut display_list);
+        }
+        self.draw_new_note_control(state, time, &mut display_list);
+        self.draw_new_note_pull(&mut display_list);
+        let over_selection = self.draw_over_notes(state, picture, &mut display_list);
+        Drawing::Drawn {
+            frame: Frame {
+                size: state.area.size,
+                scale: state.area.scale,
+                display_list,
+                paste_control: self.drawn_paste_control(picture.theme.paper),
+                over_selection,
+            },
+            last_frame: LastFrame {
+                blocks,
+                paper_in_place_of_blocks: self.paper_in_place_of_blocks(),
+                scrolled_distance: self
+                    .view
+                    .as_ref()
+                    .map_or(0, NotebookView::scrolled_distance),
+                shift: NotesShift::of(picture),
+                caret,
+                selection_rects,
+                blocks_at: places,
+                lifted_item,
+            },
+        }
+    }
+
+    fn draw_over_notes(
+        &self,
+        state: HostState,
+        picture: ViewportPicture,
+        display_list: &mut DisplayList,
+    ) -> DisplayList {
+        let mut over_selection = DisplayList::new();
+        let over_notes = if state.abilities.draws_selection {
+            &mut over_selection
+        } else {
+            display_list
+        };
+        self.draw_toolbar(over_notes);
+        draw_fade_under_covered_top(state, picture, over_notes);
+        over_selection
+    }
+
+    pub(super) fn caret_to_draw(&self) -> Option<Rect> {
+        self.caret_in_viewport()
+            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks())
+    }
+
+    pub(super) const fn started_state(&self) -> HostState {
+        self.host_state
+            .expect("a host draws a frame only after it has started the app")
+    }
+}
+
+fn filled_with(display_list: &DisplayList, colour: Colour) -> Vec<Rect> {
+    display_list
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::FillRect {
+                rect,
+                colour: filled,
+            } if *filled == colour => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+const FADE_DEPTH_IN_COVERED_TOPS: f32 = 1.5;
+
+fn draw_fade_under_covered_top(
+    state: HostState,
+    picture: ViewportPicture,
+    display_list: &mut DisplayList,
+) {
+    let covered_top = state.area.covered.top;
+    if state.abilities.covered_top != CoveredTop::TextOnly || covered_top <= 0.0 {
+        return;
+    }
+    display_list.push(DisplayItem::FillRectFadingDown {
+        rect: Rect::new(
+            Point::default(),
+            Size::new(picture.area.width, covered_top * FADE_DEPTH_IN_COVERED_TOPS),
+        ),
+        colour: picture.theme.paper,
+    });
+}

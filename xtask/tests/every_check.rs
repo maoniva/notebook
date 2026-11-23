@@ -13,10 +13,10 @@ fn check_with_no_names_runs_every_check_in_order() {
          (docs/not-yet.md)\nplatform-checks: ok\n  not checked: platform checks made at run time other than \
          std::env::consts (docs/not-yet.md)\nunsafe: ok\nplatforms: ok\n  \
          not checked: linking a program, the targets x86_64-apple-darwin and aarch64-apple-ios-sim, the \
-         programs, the tools and the test-only crates, Objective-C method names in defined classes, which \
-         system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
+         programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
+         defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
          source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
-         (docs/not-yet.md)\ncomments: ok\n"
+         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\n"
     );
     assert!(outcome.succeeded);
 }
@@ -29,7 +29,28 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
-         source-size, lint-markers, comments\n"
+         source-size, lint-markers, comments, scroller-requests\n"
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn check_docs_runs_only_the_checks_that_read_docs() {
+    let outcome = small_workspace("docs_checks")
+        .file("docs/architecture.md", SMALL_PICTURE)
+        .check(&["--docs"]);
+
+    assert_eq!(outcome.output, "layer-picture: ok\n");
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn check_docs_with_check_names_fails() {
+    let outcome = small_workspace("docs_and_names").check(&["--docs", "layer-order"]);
+
+    assert_eq!(
+        outcome.output,
+        "cargo xtask check takes either --docs or the names of checks, not both\n"
     );
     assert!(!outcome.succeeded);
 }

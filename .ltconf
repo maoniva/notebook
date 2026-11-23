@@ -1,17 +1,26 @@
 name: notebook-rust
 
+init:
+  script: tools/warm-worktree.sh --skip-without-reflink
+
 tasks:
   build: cargo build --locked --workspace --all-targets
-  test: cargo nextest run --locked --workspace
+  test:
+    cmd: cargo nextest run --locked --workspace
+    testThreads: share
   check: cargo xtask check
   platforms: cargo xtask check platforms
-  verify: tools/verify.sh
+  verify:
+    cmd: tools/verify.sh
+    testThreads: share
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
   large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
   format:
     cmd: cargo fmt --all
     class: light
-  graphics-card-pixels: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello -p host
+  graphics-card-pixels:
+    cmd: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello --features vulkan --no-tests=fail
+    testThreads: share
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive.sh
   input-method: tools/input-method-linux.sh

@@ -1,0 +1,92 @@
+use host_contract::{
+    App, EventOutcome, HostEventKind, HostTime, PointerShape, RequestId, ServiceRequest,
+    WindowPlace,
+};
+
+use super::ScrollerHost;
+use host_contract::ServiceResult;
+
+use host_shared::{PlatformClipboard, PlatformHaptics, service_result};
+
+#[derive(Debug, Default)]
+pub(super) struct PlatformRequests {
+    pub(super) services_to_answer: Vec<(RequestId, ServiceRequest)>,
+    clipboard: Option<Box<dyn PlatformClipboard>>,
+    haptics: Option<Box<dyn PlatformHaptics>>,
+    pub(super) wake_at: Option<HostTime>,
+    pub(super) pointer_shape: Option<PointerShape>,
+    pub(super) edit_menu_wanted: bool,
+    pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
+    pub(super) pasted_formats: Option<Vec<String>>,
+    window_place: Option<WindowPlace>,
+}
+
+impl<A: App> ScrollerHost<A> {
+    /// Answers the app's clipboard requests from `clipboard` from now on, in place of answering them unavailable.
+    /// Haptics are played only on the haptics given to [`Self::use_haptics`].
+    pub fn use_clipboard(&mut self, clipboard: Box<dyn PlatformClipboard>) {
+        self.platform.clipboard = Some(clipboard);
+    }
+
+    /// Plays the app's haptics on `haptics` from now on, and answers each `HapticPlayed`, in place of answering
+    /// them unavailable.
+    pub fn use_haptics(&mut self, haptics: Box<dyn PlatformHaptics>) {
+        self.platform.haptics = Some(haptics);
+    }
+
+    /// The time the app last asked to be woken at, if it is waiting for one.
+    pub const fn wake_at(&self) -> Option<HostTime> {
+        self.platform.wake_at
+    }
+
+    /// Wakes the app if the time it asked to be woken at has come by `now`.
+    pub fn wake_if_due(&mut self, now: HostTime) {
+        if self.platform.wake_at.is_some_and(|wake_at| wake_at <= now) {
+            self.platform.wake_at = None;
+            self.deliver(now, HostEventKind::Wake);
+        }
+    }
+
+    /// The pointer shape the app asked for since the last call, the last of several, which the caller shows.
+    pub const fn take_pointer_shape(&mut self) -> Option<PointerShape> {
+        self.platform.pointer_shape.take()
+    }
+
+    /// Whether the app asked to show the platform's edit menu since the last call, which the caller shows.
+    pub const fn take_edit_menu_wanted(&mut self) -> bool {
+        std::mem::replace(&mut self.platform.edit_menu_wanted, false)
+    }
+
+    /// The formats the app last asked to read from or check the clipboard for, since the last call: those it pastes,
+    /// which the platform's paste control accepts.
+    pub const fn take_pasted_formats(&mut self) -> Option<Vec<String>> {
+        self.platform.pasted_formats.take()
+    }
+
+    /// Where and how the last frame asked for the platform's paste control, or `None`.
+    pub const fn paste_control(&self) -> Option<host_contract::PlatformPasteControl> {
+        self.platform.paste_control
+    }
+
+    /// Tells the app where the window is, unless that is where it was last reported.
+    pub fn report_window_place(&mut self, place: WindowPlace, now: HostTime) -> EventOutcome {
+        if self.platform.window_place == Some(place) {
+            return EventOutcome::Ignored;
+        }
+        self.platform.window_place = Some(place);
+        self.deliver(now, HostEventKind::WindowPlaced(place))
+    }
+
+    pub(super) fn answer_services(&mut self, now: HostTime) {
+        for (id, service) in std::mem::take(&mut self.platform.services_to_answer) {
+            let result = match (service, self.platform.haptics.as_deref_mut()) {
+                (ServiceRequest::PlayHaptic(haptic), Some(haptics)) => {
+                    haptics.play(haptic);
+                    ServiceResult::HapticPlayed
+                }
+                (service, _) => service_result(self.platform.clipboard.as_deref_mut(), service),
+            };
+            self.deliver(now, HostEventKind::ServiceReply { id, result });
+        }
+    }
+}

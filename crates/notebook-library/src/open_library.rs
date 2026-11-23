@@ -4,7 +4,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{BlockId, NoteBlock, NotebookId, Selection, Time};
+use notebook_model::{BlockId, ListNumbering, NoteBlock, NotebookId, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -87,6 +87,7 @@ pub struct OpenLibrary {
     pub(crate) awaited: Vec<(RequestNumber, AwaitedAnswer)>,
     pub(crate) notebook: Option<OpenNotebook>,
     pub(crate) loaded_blocks: Vec<NoteBlock>,
+    pub(crate) list_numbering_before_loaded: ListNumbering,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
     removed_notes: Vec<NoteSummary>,
@@ -108,6 +109,7 @@ impl OpenLibrary {
             awaited: Vec::new(),
             notebook: None,
             loaded_blocks: Vec::new(),
+            list_numbering_before_loaded: ListNumbering::default(),
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
@@ -160,26 +162,13 @@ impl OpenLibrary {
 
     /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
     ///
-    /// It keeps every block between the selection anchor and the selection head of `selection` loaded, unless the
-    /// selection is a caret: it stops before the first block it meets that holds either end. It also stops before an
-    /// unsaved block, so that an edit is never let go of and read back as it was stored. Since the loaded blocks
-    /// are next to each other, the blocks between the two stay loaded too, and so do those between the selection and
-    /// the other end. A caret's block is let go of like any other, so that the loaded blocks do not stretch from a
-    /// caret to wherever the viewport goes; the app reads its note back when it next acts on the caret.
-    pub fn unload(
-        &mut self,
-        direction: Direction,
-        count: usize,
-        selection: Option<Selection>,
-    ) -> usize {
-        let kept = selection.filter(|selection| !selection.is_caret());
+    /// It stops before the first block it meets that is one of `kept`, and before an unsaved block, so that an edit
+    /// is never let go of and read back as it was stored. Since the loaded blocks are next to each other, the blocks
+    /// between the two stay loaded too, and so do those between a kept block and the other end.
+    pub fn unload(&mut self, direction: Direction, count: usize, kept: &[BlockId]) -> usize {
         let saving = &self.saving;
         let holds_an_end = |note_block: &NoteBlock| {
-            saving.holds(note_block.block.id())
-                || kept.is_some_and(|selection| {
-                    note_block.block.id() == selection.anchor.block
-                        || note_block.block.id() == selection.head.block
-                })
+            saving.holds(note_block.block.id()) || kept.contains(&note_block.block.id())
         };
         let droppable = match direction {
             Direction::Forward => self
@@ -205,7 +194,10 @@ impl OpenLibrary {
                 self.reaches_end = false;
             }
             Direction::Backward => {
-                self.loaded_blocks.drain(..count);
+                for let_go in self.loaded_blocks.drain(..count) {
+                    self.list_numbering_before_loaded
+                        .number(let_go.note, &let_go.block);
+                }
                 self.reaches_start = false;
             }
         }
@@ -285,6 +277,14 @@ impl OpenLibrary {
     #[must_use]
     pub fn loaded_blocks(&self) -> &[NoteBlock] {
         &self.loaded_blocks
+    }
+
+    /// The list numbering in force before the first loaded block, counted from the blocks above it in its note
+    /// whether or not they are loaded, so that numbering the loaded blocks from it gives each numbered item its
+    /// number in its list.
+    #[must_use]
+    pub const fn list_numbering_before_loaded(&self) -> &ListNumbering {
+        &self.list_numbering_before_loaded
     }
 
     /// Where the loaded block `block` is among the loaded blocks, or `None` when it is not loaded.

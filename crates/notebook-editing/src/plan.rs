@@ -109,34 +109,51 @@ pub fn plan_replace_text(
         formats,
         ..
     } = *replacing;
-    let range = replacing;
     let note = NoteBlocks::around(run, block)?;
-    let old = note.block();
-    let text = old.text();
+    let changed = block_with_text_replaced(
+        note.block(),
+        replacing.start..replacing.end,
+        inserted,
+        formats,
+    )?;
+    let caret = caret_in(block, changed.text(), replacing.start + inserted.len());
+    Ok(note.finish(&replaced(&note, changed), selection, caret))
+}
+
+/// `block` with `replaced` of its text replaced by `inserted` in `formats`, as [`Edit::ReplaceText`] leaves it.
+///
+/// # Errors
+///
+/// Returns why it cannot: the range is not on the block's text, or `inserted` holds a line break or a NUL character.
+pub fn block_with_text_replaced(
+    block: &Block,
+    replaced: std::ops::Range<usize>,
+    inserted: &str,
+    formats: Formats,
+) -> Result<Block, Refusal> {
+    let text = block.text();
     let on_text = |byte: usize| text.is_char_boundary(byte);
-    if range.start > range.end || !on_text(range.start) || !on_text(range.end) {
+    if replaced.start > replaced.end || !on_text(replaced.start) || !on_text(replaced.end) {
         return Err(Refusal::OffTheText);
     }
     if inserted.contains(['\n', '\r', '\0']) {
         return Err(Refusal::TextNotAllowed);
     }
-    let new_text = [&text[..range.start], inserted, &text[range.end..]].concat();
+    let new_text = [&text[..replaced.start], inserted, &text[replaced.end..]].concat();
     let spans = spans_after_replacing(
-        old.spans(),
+        block.spans(),
         &Replacement {
-            start: range.start,
-            end: range.end,
+            start: replaced.start,
+            end: replaced.end,
             inserted_len: inserted.len(),
             formats,
         },
         &new_text,
     );
-    let caret = caret_in(block, &new_text, range.start + inserted.len());
-    let changed = rebuilt(old, |parts| {
-        parts.text.clone_from(&new_text);
+    Ok(rebuilt(block, |parts| {
+        parts.text = new_text;
         parts.spans = spans;
-    });
-    note.finish(replaced(&note, changed), selection, caret)
+    }))
 }
 
 fn plan_split(
@@ -154,7 +171,7 @@ fn plan_split(
     }
     if text.is_empty() && old.kind().is_list_item() {
         let body = rebuilt(old, |parts| parts.kind = Kind::Body);
-        return note.finish(replaced(&note, body), selection, Selection::caret(at));
+        return Ok(note.finish(&replaced(&note, body), selection, Selection::caret(at)));
     }
     let new_kind = kind_after_split(old.kind());
     let mut edited = note.blocks.to_vec();
@@ -176,7 +193,7 @@ fn plan_split(
                 block: empty,
             },
         );
-        return note.finish(edited, selection, Selection::caret(at));
+        return Ok(note.finish(&edited, selection, Selection::caret(at)));
     }
     let order_key = OrderKey::between(Some(old.order_key()), note.key_after()?);
     let (head_text, tail_text) = text.split_at(split_at);
@@ -197,7 +214,7 @@ fn plan_split(
             block: tail,
         },
     );
-    note.finish(edited, selection, caret_in(new_block, "", 0))
+    Ok(note.finish(&edited, selection, caret_in(new_block, "", 0)))
 }
 
 fn plan_join(
@@ -211,7 +228,7 @@ fn plan_join(
     let mut edited = note.blocks.to_vec();
     if before.text().is_empty() {
         edited.remove(note.index - 1);
-        return note.finish(edited, selection, caret_in(block, "", 0));
+        return Ok(note.finish(&edited, selection, caret_in(block, "", 0)));
     }
     let text = [before.text(), joined.text()].concat();
     let spans = spans_joined(before.spans(), before.text().len(), joined.spans(), &text);
@@ -221,7 +238,7 @@ fn plan_join(
         parts.spans = spans;
     });
     edited.remove(note.index);
-    note.finish(edited, selection, caret)
+    Ok(note.finish(&edited, selection, caret))
 }
 
 const fn kind_after_split(kind: Kind) -> Kind {
@@ -248,8 +265,5 @@ pub fn caret_in(block: BlockId, text: &str, byte: usize) -> Selection {
     } else {
         TextOffset::new(text, byte).expect("an edit puts the caret on a character boundary")
     };
-    Selection::caret(TextPosition {
-        block,
-        text_offset: offset,
-    })
+    Selection::caret(TextPosition::new(block, offset))
 }

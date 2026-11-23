@@ -20,6 +20,7 @@ const PICTURE: ViewportPicture = ViewportPicture {
     text_width: 360,
     theme: Theme::LIGHT,
     bounce: 0,
+    scroller_fraction: 0.0,
 };
 
 enum Drawn {
@@ -108,9 +109,12 @@ fn drawn_block_with(
                 count: glyph_run.glyphs.len(),
             },
             DisplayItem::FillRoundedRect { .. }
+            | DisplayItem::RoundedRectShadow(_)
             | DisplayItem::StrokePath { .. }
             | DisplayItem::Clip { .. }
-            | DisplayItem::Faded { .. } => {
+            | DisplayItem::FillRectFadingDown { .. }
+            | DisplayItem::Faded { .. }
+            | DisplayItem::Scaled { .. } => {
                 panic!("a block draws no rounded shape, line, clip or fade")
             }
         })
@@ -194,9 +198,11 @@ fn a_section_break_draws_a_centred_divider_and_no_text() {
 }
 
 fn selected(block: &Block, from: usize, to: usize, filled: bool) -> ViewportSelection {
-    let position = |byte| TextPosition {
-        block: block.id(),
-        text_offset: TextOffset::new(block.text(), byte).expect("a character boundary"),
+    let position = |byte| {
+        TextPosition::new(
+            block.id(),
+            TextOffset::new(block.text(), byte).expect("a character boundary"),
+        )
     };
     ViewportSelection {
         selection: Selection {

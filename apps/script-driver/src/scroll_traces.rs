@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use geometry::Size;
-use host::macos::{
+use host_driving::scroll_trace::{
     RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare,
     named_scroll, trace_native_scrolling, trace_scrolling,
 };
@@ -36,7 +36,7 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
     } else {
         eprintln!(
             "notebook-script-driver: no scroll is called {scroll}; the scrolls are {} and {BY_HAND}",
-            host::macos::SCROLL_NAMES.join(", ")
+            host_driving::scroll_trace::SCROLL_NAMES.join(", ")
         );
         return ExitCode::from(2);
     };

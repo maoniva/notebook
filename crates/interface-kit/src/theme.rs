@@ -2,20 +2,30 @@ use drawing::Colour;
 use host_contract::PointerKind;
 use text_layout::{ParagraphStyle, TextColours};
 
+use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring};
+
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Theme {
     /// The sizes, for the pointer the controls are pressed with.
     pub sizes: ControlSizes,
-    /// How long a control takes to fade in, in milliseconds.
-    pub fade_in_millis: u16,
-    /// How long a control takes to fade out, in milliseconds.
-    pub fade_out_millis: u16,
+    /// How a control fades in and out on its own, such as one shown while the mouse is over its place.
+    pub control_fade: FadeTimes,
+    /// How a bar of controls floating over the content, such as a toolbar, comes and goes. For a mouse or a pen it
+    /// shows whole at once and fades out over 240 ms easing out as a cubic, as the context menus of macOS do
+    /// (`docs/research/macos-context-menu-fade.md`). For a finger it grows in and shrinks away as the edit menu of
+    /// iOS does, on its springs with every time 30% shorter (`docs/research/ios-edit-menu-animation.md`).
+    pub bar_motion: BarMotion,
+    /// How long the raised fill of a segmented control takes to slide from one segment to the next, in milliseconds,
+    /// easing out as a cubic.
+    pub segment_slide_millis: u16,
     /// A row's hairline edge, drawn over its fill.
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
-    /// The shadow behind a row, [`ControlSizes::row_shadow_spread`] wider on each side and lower.
+    /// The colour of a row's soft shadow where it is deepest. The shadow falls
+    /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
+    /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
     /// label is drawn over one fill.
@@ -47,6 +57,8 @@ pub struct ControlSizes {
     pub control_size: u16,
     /// The width and height of a picture on a control.
     pub picture_size: u16,
+    /// How long each bar of a plus on a control is, end to end.
+    pub plus_length: u16,
     /// The room between two items of a row side by side.
     pub control_gap: u16,
     /// The room between a row's ends and its items.
@@ -69,19 +81,21 @@ pub struct ControlSizes {
     pub focus_ring_width: u16,
     /// How thick a row's hairline edge is.
     pub row_edge_width: u16,
-    /// How much wider on each side and lower than its row a row's shadow is.
-    pub row_shadow_spread: u16,
+    /// How far below its row a row's shadow falls.
+    pub row_shadow_drop: u16,
+    /// The standard deviation of the blur of a row's shadow: the shadow is all but clear three times this far out
+    /// from where it falls.
+    pub row_shadow_blur_deviation: u16,
     /// How wide the line between two groups of controls is.
     pub divider_width: u16,
     /// How far inside its segment's place the raised fill of the segment that is on is drawn.
     pub segment_on_inset: u16,
-    /// The room between a bar of controls and what it is placed beside: the selection it floats over, or the bar a
-    /// menu opens from.
+    /// The room between a bar of controls and a menu that opens from it.
     pub bar_gap: u16,
+    /// The room between a bar of controls and the selection it floats beside, above it or below it.
+    pub selection_gap: u16,
     /// The least room between a bar of controls and the sides of the area it is placed in.
     pub bar_edge_room: u16,
-    /// How far a pointer moves along a row from where it pressed before the press becomes a drag of the row.
-    pub drag_distance: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
@@ -95,6 +109,7 @@ impl ControlSizes {
     pub const MOUSE: Self = Self {
         control_size: 26,
         picture_size: 12,
+        plus_length: 8,
         control_gap: 2,
         row_side_padding: 5,
         row_end_padding: 5,
@@ -106,12 +121,13 @@ impl ControlSizes {
         segment_lead: 3,
         focus_ring_width: 2,
         row_edge_width: 1,
-        row_shadow_spread: 1,
+        row_shadow_drop: 6,
+        row_shadow_blur_deviation: 16,
         divider_width: 1,
         segment_on_inset: 2,
         bar_gap: 8,
+        selection_gap: 8,
         bar_edge_room: 12,
-        drag_distance: 10,
         label: ParagraphStyle {
             font_size: 14,
             line_height: 18,
@@ -136,6 +152,7 @@ impl ControlSizes {
     pub const FINGER: Self = Self {
         control_size: 38,
         picture_size: 15,
+        plus_length: 10,
         control_gap: 2,
         row_side_padding: 6,
         row_end_padding: 6,
@@ -147,12 +164,13 @@ impl ControlSizes {
         segment_lead: 3,
         focus_ring_width: 2,
         row_edge_width: 1,
-        row_shadow_spread: 1,
+        row_shadow_drop: 6,
+        row_shadow_blur_deviation: 16,
         divider_width: 1,
         segment_on_inset: 2,
         bar_gap: 8,
+        selection_gap: 15,
         bar_edge_room: 16,
-        drag_distance: 10,
         label: ParagraphStyle {
             font_size: 17,
             line_height: 22,
@@ -187,15 +205,40 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
     Colour { alpha, ..colour }
 }
 
+const MOUSE_BAR_MOTION: BarMotion = BarMotion::Fade(FadeTimes {
+    in_millis: 0,
+    out_millis: 240,
+    out_easing: Easing::CubicOut,
+});
+
+const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
+    grow: Spring {
+        response_millis: 192,
+        damping_percent: 85,
+        settle_millis: 266,
+    },
+    shrink: Spring {
+        response_millis: 228,
+        damping_percent: 85,
+        settle_millis: 315,
+    },
+    smallest_percent: 20,
+});
+
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(237, 233, 223);
 
 impl Theme {
-    /// Dark ink on a light row, sized for a mouse.
+    /// Dark ink on a light row, for a mouse.
     pub const LIGHT: Self = Self {
         sizes: ControlSizes::MOUSE,
-        fade_in_millis: 150,
-        fade_out_millis: 200,
+        control_fade: FadeTimes {
+            in_millis: 150,
+            out_millis: 200,
+            out_easing: Easing::Linear,
+        },
+        bar_motion: MOUSE_BAR_MOTION,
+        segment_slide_millis: 220,
         row_edge: with_alpha(LIGHT_INK, 31),
         row_fill: Colour {
             red: 255,
@@ -207,7 +250,7 @@ impl Theme {
             red: 0,
             green: 0,
             blue: 0,
-            alpha: 20,
+            alpha: 33,
         },
         hovered_fill: Colour::opaque(241, 240, 237),
         on_fill: Colour::opaque(229, 228, 225),
@@ -221,7 +264,7 @@ impl Theme {
         label_highlight: Colour::opaque(255, 236, 153),
     };
 
-    /// Light ink on a dark row, sized for a mouse.
+    /// Light ink on a dark row, for a mouse.
     pub const DARK: Self = Self {
         row_edge: with_alpha(DARK_INK, 31),
         row_fill: Colour {
@@ -234,7 +277,7 @@ impl Theme {
             red: 0,
             green: 0,
             blue: 0,
-            alpha: 48,
+            alpha: 91,
         },
         hovered_fill: Colour::opaque(43, 41, 38),
         on_fill: Colour::opaque(55, 54, 50),
@@ -249,11 +292,15 @@ impl Theme {
         ..Self::LIGHT
     };
 
-    /// This theme sized for `pointer`.
+    /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
     #[must_use]
-    pub const fn sized_for(self, pointer: PointerKind) -> Self {
+    pub const fn for_pointer(self, pointer: PointerKind) -> Self {
         Self {
             sizes: ControlSizes::for_pointer(pointer),
+            bar_motion: match pointer {
+                PointerKind::Finger => FINGER_BAR_MOTION,
+                PointerKind::Mouse | PointerKind::Pen => MOUSE_BAR_MOTION,
+            },
             ..self
         }
     }

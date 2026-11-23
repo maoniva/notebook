@@ -7,25 +7,44 @@ that has to be signed and installed. There are two paths to doing that without t
 
 ## Path 1: build, sign and serve on Linux
 
-Linux does everything, using a copy of the iOS SDK from the Mac and the owner's development key.
+Linux does everything, using a copy of the iOS SDK from the Mac and the owner's development key. This is the path
+taken: `tools/share-iphone.sh` does it on Linux (ticket #88, `docs/installing.md`).
 
-- **Build: tried, works.** With the iOS SDK copied from Xcode on the Mac, `clang` for the bundled SQLite and the
-  `rust-lld` that ships with Rust, Linux built and linked the real `notebook-ios` for `aarch64-apple-ios`. That
-  took 40 s, and 5 s after a one-line change. It loads only the iPhone's system frameworks.
-- **Sign: not tried yet.** [`rcodesign`][rcodesign] signs iPhone apps on Linux. It needs the owner's development
-  certificate and key, exported once from the Mac's keychain. macOS asks the owner in person to approve that
-  export, so it waits until the owner is at the Mac. A password file for the export waits in the Mac's temporary
-  folder. It is to be deleted right after the export, or at once if the owner decides against exporting.
-- **Install: not tried yet.** Linux serves an install link over Tailscale, the same way `tools/share-iphone.sh`
-  does from the Mac.
-- **Per build:** an agent builds, signs and serves; the owner taps the link. About a minute.
-- **Until the key is on Linux:** a binary built on Linux can go through `tools/share-iphone.sh --binary` on the
-  Mac, which signs and serves it in seconds, with no build there.
+- **Build: works.** With the iOS SDK copied from Xcode on the Mac, `clang` for the bundled SQLite and the
+  `rust-lld` that ships with Rust, Linux builds and links the real `notebook-ios` for `aarch64-apple-ios`. It loads
+  only the iPhone's system frameworks. A release build takes 53 to 82 s in a fresh target folder and about 4 s
+  after a one-line change.
+  - Without `-platform_version` the binary records SDK 17.0, where the Mac's build records the SDK's own version,
+    26.5; iOS decides from it which older behaviours the app gets. `-C link-arg=-platform_version -C link-arg=ios
+    -C link-arg=17.0 -C link-arg=26.5` gives `minos 17.0, sdk 26.5`, as on the Mac.
+  - Two source trees must not share a target folder: Cargo records workspace paths relative to the workspace and
+    took one tree's build as fresh for the other.
+- **The icon: no Linux equivalent.** `actool` compiles `AppIcon.icon`, Icon Composer's format, into `Assets.car`,
+  and nothing on Linux does. `tools/setup-apple-linux.sh` runs `actool` on the Mac once for each hash of
+  `assets/icon` and keeps its output and its partial `Info.plist`.
+- **Sign: works.** [`rcodesign`][rcodesign] 0.29.0 signs with the key and certificate the owner exported from the
+  Mac's keychain as a `.p12`, in 0.2 s, with `--timestamp-url none` as `codesign --timestamp=none` does. It adds
+  Apple's intermediate and root certificates itself. On the Mac, `codesign --verify --strict` accepts the bundle,
+  and its entitlements, embedded profile and designated requirement are the same as the Mac-made bundle's. The one
+  difference is the page size of the code hashes, 4 KB where `codesign` uses 16 KB; both are valid.
+  - The Mac's tools each have a Linux stand-in: `openssl smime -verify -noverify -inform der` for `security cms -D`,
+    `openssl pkcs12` for the keychain's identities, `zip -qry` for `ditto -c -k --keepParent`, `sha256sum` for
+    `shasum -a 256`, Python's `plistlib` for `PlistBuddy`.
+  - `rcodesign sign` names the certificate in its output, so the tool keeps that output in the signing folder.
+- **Serve: works.** The same server and checks as on the Mac, with `tailscale serve` on Linux, where this user is
+  Tailscale's operator. The server runs as a systemd user unit. A build shared from Linux came back through the
+  link byte for byte, a second share took the first link down, and `--stop` left the owner's Serve entries as they
+  were.
+- **Install: not tried yet.** Whether iOS accepts a signature made on Linux is seen only when the owner installs
+  from a link made on Linux.
+- **Per build:** an agent runs `tools/share-iphone.sh`; the owner taps the link. Bundling, signing, packaging and
+  the check through the link take a few seconds after the build; the build's time is mostly waiting for `livetree`.
 
 **Apple's terms.** The Apple Developer Program License Agreement, section 2.6: "You agree not to install, use or
 run the Apple SDKs on any non-Apple-branded computer" ([agreement][dpla]). The Xcode and Apple SDKs Agreement,
-section 2.7, says the same ([Xcode licence][xcode-sla]). The owner chose to go ahead anyway, as a proof of concept
-for personal use on their own machine. The key and the SDK are kept outside the repository.
+section 2.7, says the same ([Xcode licence][xcode-sla]). The owner chose to go ahead anyway, for personal use on their
+own machine, first as a proof of concept and since 20 November 2026 as standing permission. The key and the SDK are
+kept outside the repository.
 
 ## Path 2: compile on Linux, finish in Xcode Cloud
 

@@ -93,7 +93,7 @@ HostState
   `StateChanged` once for each frame in which the keyboard's rectangle changed, with the rectangle as it is in that
   frame. The app therefore follows the keyboard by ordinary state, frame by frame, as the prototype's caret did
   (it stayed exactly 76 points above the keyboard). Here the caret stays as far above the keyboard as the toolbar
-  reaches below a caret, 58 pixels on a phone, and the notebook view keeps that much room below the last note.
+  reaches below a caret, 65 pixels on a phone, and the notebook view keeps that much room below the last note.
   There is no animation curve in the contract.
 - **One app area per host.** A second window is a row in `docs/not-yet.md`.
 
@@ -133,7 +133,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(Background)` | The app is about to leave the screen: iOS moves it to the background, a desktop window is minimised | Saves what is unsaved. A host may be stopped after this without another event. |
 | `Lifecycle(Foreground)` | The app is back | Requests a frame |
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
-| `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus. | Blinks the caret only while focused, and shows it steadily while unfocused |
+| `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus, also when the platform reports that focus before the app has started, as AppKit can. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 
@@ -172,7 +172,7 @@ Each host builds the waker from its platform's own way of waking the main thread
 | Host | `wake` | `WokenByThread` is delivered from |
 |---|---|---|
 | Linux desktop | sets a flag and calls winit's `EventLoopProxy::wake_up`, which merges its own calls | `ApplicationHandler::proxy_wake_up`, when the flag is set |
-| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at the end of that turn of the run loop. AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
+| macOS, iOS | sets a flag, signals a `CFRunLoopSource` added to the main run loop, and wakes the main run loop, both of which Core Foundation allows from any thread | the source's `perform` callback, on the main thread, when the flag is set; the host then asks for its layout pass if the app asked for a frame or a move of the scroller. UIKit lays out at its next update, which the iOS 26.5 simulator ran about a refresh after a key (`docs/research/key-to-glass.md`). AppKit lays out only at its next display cycle, which is also when the next input of a drag arrives, so the macOS host runs the layout pass at once (`layoutSubtreeIfNeeded`): a reply that comes between two refreshes reaches the screen at the next one |
 | Test host | sets a flag | right after the call to the app during which the flag was set, and whenever the test passes the wakes made outside a call (`TestHost::pass_thread_wakes`), so a test sees every wake at a point of its own choosing |
 
 A host that also checks the flag after each call it makes to the app, as the test host does, delivers a wake made
@@ -250,11 +250,33 @@ and scale it was drawn for:
 App::draw_frame(&mut self, request: FrameRequest) -> Frame
 
 FrameRequest { time: HostTime }
-Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<Rect> }
+Frame        { size: Size, scale: Scale, display_list: DisplayList, paste_control: Option<PlatformPasteControl>,
+               over_selection: DisplayList }
+PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, scaling: Scaling, takes_presses: bool }
+ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 ```
 
-- `Frame::paste_control` is where a host whose `paste_control` is `Platform` lays the platform's own paste control
-  over the toolbar's Paste control, in the app area, or `None` when there is none to lay; other hosts ignore it.
+- `Frame::paste_control` is where and how a host whose `paste_control` is `Platform` lays the platform's own paste
+  control over the toolbar's Paste control, or `None` when there is none to lay or none of it would show; other
+  hosts ignore it. Its `ClippedPlace` is the control's whole rectangle in the app area and the rounded rectangle
+  that clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as
+  the toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the
+  platform's control follows the app's appearance rather than resolving the platform's colours itself. `opacity`,
+  from 0 to 255, is how much of the toolbar under it shows as it fades, and the host shows that much of the
+  platform's control, so that it fades with the bar. `scaling` is how the toolbar is scaled about a point of the app
+  area as it grows in or shrinks away, with a finger (`docs/design/toolbar.md`); the place and the clip are at the
+  toolbar's whole size, and the host scales the platform's control, clip and all, about that point, so that it stays
+  on the bar. `takes_presses` is `false` until the toolbar has come wholly and while it goes, when it takes no press
+  on its own control: the host's control then takes no touch, which goes where it would without the control. A press
+  on the control comes back as `HostEventKind::PlatformPasteControlPressed`.
+  `ClippedPlace` says nothing about paste, so that another view of the platform's laid over the app's drawing could
+  take one; there is no general ability for such views while this is the only one.
+- `Frame::over_selection` is what to draw over the selection, for a host whose `draws_selection` is `true` and which
+  draws the selection in views of its own laid over the frame: the toolbar and what is drawn after it. The host draws
+  the display list beneath its selection views and `over_selection` over them, clear everywhere else, and under the
+  platform's paste control, so the selection shows beneath the toolbar as it would beneath the app's drawing
+  (`docs/design/toolbar.md`). It is empty on any other host, whose selection the app draws in the display list, and a
+  host with no views of its own draws it straight over the display list.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -303,8 +325,12 @@ pixels exist only inside the host, between the renderer and its target.
 ### When frames are drawn
 
 - **On demand.** The app sends `HostRequest::Frame` when something it draws has changed. The host calls `draw_frame`
-  once, at the next screen refresh: winit's `request_redraw` and the redraw it delivers on the desktop, the display
-  link or the layout pass on iOS. Many `Frame` requests before one refresh make one frame. An animation sends
+  once, in the platform's next pass: winit's `request_redraw` and the redraw it delivers, which on Wayland comes at
+  once unless a frame callback is pending; AppKit's layout pass, which runs before the turn of the run loop ends; and
+  on iOS the display link or UIKit's layout pass at its next update, about a refresh later. A turn in which the person
+  typed on iOS runs the layout pass before Core Animation commits instead (`host_ios::TypingTurn`), so that a key's
+  frame is presented with the commit of the turn that handled it (`docs/research/key-to-glass.md`). Many `Frame`
+  requests before one pass make one frame. An animation sends
   `Frame` again from each `draw_frame` until it ends. Nothing redraws while nothing changes.
 - **The host may also draw unasked** when the platform needs the window's content again: the first time it shows, a
   resize, a window that was covered. The app can always draw.
@@ -376,7 +402,7 @@ each into a `TextCommand` event:
 | `TextCommand` | Examples |
 |---|---|
 | `InsertLineBreak` | macOS `insertNewline:`, Android `KEYCODE_ENTER` and `performEditorAction`, web `insertParagraph` |
-| `Delete { direction, unit }` | macOS `deleteBackward:`, `deleteWordBackward:`; iOS `deleteBackward`; Android `KEYCODE_DEL`; web `deleteContentBackward`, `deleteWordForward` |
+| `Delete { direction, unit }` | macOS `deleteBackward:`, `deleteWordBackward:`, `deleteToBeginningOfLine:` (a line backward, to the line's start); iOS `deleteBackward`; Android `KEYCODE_DEL`; web `deleteContentBackward`, `deleteWordForward` |
 | `Move { direction, unit, extend }` | macOS `moveLeft:`, `moveWordRightAndModifySelection:`, `moveToEndOfParagraph:` |
 | `SelectAll`, `Cut`, `Copy`, `Paste`, `Undo`, `Redo` | iOS and Android menus, macOS selectors, web `historyUndo` and clipboard events |
 | `ToggleBold`, `ToggleItalic`, `ToggleUnderline` | iOS `toggleBoldface:`, macOS font panel, web `formatBold` |
@@ -419,38 +445,70 @@ it and its three momentum phases. Since macOS has a host of its own (ADR 0011), 
 that nothing sends cannot be tested against a real platform. A platform that delivers its momentum as events, if
 one comes, gets a way designed for it then.
 
-For a host with its own scroller:
+For a host with its own scrollers, since ticket #103 (`docs/design/scroll-view.md` holds the design and its
+reasons). Until then the code had one unnamed scroller, moved by `SetScroller { extent, scroller_offset, reason }`
+with the reasons `KeepAnchor`, `Reveal` and `Jump`, which became `KeepMotion`, `Animate` and `Jump`; the sections
+below that were settled before it keep the old names.
 
 ```
-HostRequest::SetScroller { extent: f64, scroller_offset: f64, reason: ScrollReason }
-HostEventKind::ScrollerMoved { scroller_offset: f64, motion: ScrollerMotion }   // Dragging, Decelerating, Animating, Settled
+HostRequest::SetScroller(Scroller)
+HostRequest::RemoveScroller(ScrollerName)
+HostEventKind::ScrollerMoved { scroller: ScrollerName, scroller_offset: f64, motion: ScrollerMotion }
+                                                    // Dragging, Decelerating, Animating, Settled
+
+Scroller { name: ScrollerName, axis: ScrollAxis, region: Rect, extent: f64, scroller_offset: f64,
+           scroll_bar: ScrollBar, moved: ScrollerMove }
+ScrollerName(&'static str)                          // chosen by the app, such as "notebook" or "toolbar row"
+ScrollAxis   { Vertical, Horizontal }
+ScrollBar    { Shown, Hidden }                      // Shown: the platform's own bar, following the person's setting
+ScrollerMove { KeepMotion, Animate, Jump }
 ```
 
-- **The extent** is the full length that scrolls, which `notebook-app` works out from the notebook height and the
-  margins. **The offset** is how far the scroller is moved from its start; `notebook-app` turns it into the viewport
-  offset. The two come in one request, so the platform scroller never shows an extent from one layout with an offset
-  from another.
-- **One writer.** Only the app moves the offset on its own initiative, and each move states its reason. The person
-  moves it through the platform scroller. The host applies a `SetScroller` and does not report it back as a
-  `ScrollerMoved`; it reports only the moves the person and the platform's momentum make, with the motion they are
-  in. The offset reported may lie outside `0..extent` while the platform bounces at an end, and the app draws there
-  too.
-- **`ScrollReason`** tells the host how to apply the move:
+- **A scroller is a region of the app area that scrolls along one axis**, and the host keeps one platform scroller,
+  such as an `NSScrollView` or a `UIScrollView`, for each name. It lives from the first `SetScroller` that names it to
+  the `RemoveScroller` that names it, and while it lives it takes the gestures that start in its region. The host
+  never invents a name, and reports moves only of a scroller that lives.
+- **Every `SetScroller` describes the scroller whole**, so the platform scroller never shows a region, an extent or
+  an offset from one layout beside another from the next. The app sends one whenever anything in it changed, which
+  for a scroller that floats beside the selection is every frame, and the host changes only what differs.
+- **The extent** is the full length that scrolls along the axis; for the notebook's scroller, `notebook-app` works it
+  out from the notebook height and the margins. **The offset** is how far the scroller is moved from its start;
+  `notebook-app` turns the notebook scroller's offset into the viewport offset.
+- **One writer, per scroller.** Only the app moves an offset on its own initiative, and each move says how it is
+  applied. The person moves it through the platform scroller. The host applies a `SetScroller` and does not report
+  it back as a `ScrollerMoved`; it reports only the moves the person and the platform's momentum make, with the
+  motion they are in. The offset reported may lie outside `0..extent` while the platform bounces at an end, and
+  the app draws there too.
+- **`ScrollerMove`** tells the host how to apply a change of the offset. Why the app moved it is the app's business:
+  the notebook view's reasons (keep the anchor, reveal, jump) map onto these. A change of the region, the extent or
+  the bar alone moves nothing.
 
-| Reason | When | How the host applies it |
+| `ScrollerMove` | How the host applies it | The notebook view sends it |
 |---|---|---|
-| `KeepAnchor` | The extent or the offset changed while the viewport anchor stays where it was: heights above or below the viewport changed, or the app area changed size. The scroller must learn a new extent whatever caused it, and only heights above move the offset. | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset |
-| `Reveal` | The caret or a selection must come into view | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled` |
-| `Jump` | Opening at the saved viewport anchor, or going to a place | At once, stopping any motion |
+| `KeepMotion` | At once, without stopping a drag or momentum in progress: the platform scroller's motion carries on from the new offset. The scroller must learn a new extent whatever caused it. | When heights above or below the viewport changed, or the app area changed size, while the viewport anchor stays where it was; only heights above move the offset |
+| `Animate` | Animated, in the platform's own way; `ScrollerMoved` with `Animating`, then `Settled`. Both Apple hosts apply it as a `Jump` for now (under "Settled by the iOS editor"). | When the caret or a selection must come into view |
+| `Jump` | At once, stopping any motion | When it opens at the saved viewport anchor, or goes to a place |
 
-- With `AppMomentum` the app owns the offset outright, and no scroller request is sent. The same
-  three reasons still apply inside the app, so a test can tell every move the app made apart.
-- **Pulling past the end.** The host reports `Dragging` while the person's finger moves the scroller and another
+- **Scrollers nest by region.** A scroller whose region lies wholly inside the region of one set before it, which
+  still lives, is that one's child: the host lays it over its parent, and a gesture that starts on the child across
+  the child's axis goes to the parent, as nested scroll views behave on iOS, except a finger's pan that starts where
+  `hit_kind` answers `Toolbar`, which goes to no parent (under "`hit_kind`"). Any other two scrollers do not overlap.
+  On iOS a child is a subview of its parent's `UIScrollView`, put at its region plus the parent's offset in each
+  layout pass, and UIKit passes the parent a pan across the child's axis by itself. On macOS a sideways
+  `NSScrollView` swallows up-and-down scrolls, so the child's scroll view hands the parent's every event of a
+  gesture whose first move is mostly across its axis, deciding once per gesture, and each wheel click that is
+  (`docs/research/scroll-view-prototype.md`).
+- **The layout pass draws every scroller's moves.** On iOS the host's root view, which does not scroll, runs the
+  layout pass, and each scroller's `scrollViewDidScroll:` marks it as needing layout, so a move of any scroller is
+  drawn in the commit that shows it. On macOS the content view's pass is marked by a move of any clip view.
+- **Touches and presses on a scroller reach the app** as pointer events of the app area, as on the notebook's. On
+  iOS a scroller's pan, once it begins, cancels the touch, which reaches the app as `Cancel`.
+- With `AppMomentum` the app owns every offset outright, and no scroller request is sent. The same three ways of
+  applying a move still apply inside the app, so a test can tell every move the app made apart.
+- **Pulling past the end.** The host reports `Dragging` while the person's finger moves a scroller and another
   motion from the moment it lifts, so the offsets reported past the extent while `Dragging` are how far the person
   pulls the notebook past its end, and the first move in another motion is letting go. The app makes a new note
   from that pull, so the host needs nothing more for it than these moves.
-- **One scroller per host.** A second scrolled region in a host that owns its scroller is a row in
-  `docs/not-yet.md`.
 
 ## Text input
 
@@ -528,10 +586,12 @@ through `ScrollerHost::with_text_input_at`.
 ```
 HostRequest::TextInput(TextInputRequest)
 
-TextInputRequest::Start(InputContentType)   // text input is wanted, by this kind of text
+TextInputRequest::Start { content_type: InputContentType, scroller: Option<ScrollerName> }
+                                            // text input is wanted, by this kind of text
 TextInputRequest::Stop                      // nothing takes text any more
 TextInputRequest::Changed(InputChanges)     // the app changed the text, the selection or where they sit on screen
 TextInputRequest::EndComposing              // the app needs the composition to end, keeping its text
+TextInputRequest::RaiseKeyboard             // the person is to type now: raise an on-screen keyboard
 
 InputContentType { multiline: bool, autocorrect: bool, spellcheck: bool, capitalize: Capitalize, return_key: ReturnKey }
     Capitalize: None, Words, Sentences
@@ -546,6 +606,15 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
+- **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
+  note just made, the first note an empty library gets, or the start or end of a note the person tapped the paper
+  above or below. It comes only while text input is started. A host whose
+  platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
+  already takes the keys once text input is started, and does nothing.
+- **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
+  host whose platform draws the caret keeps its text input view inside that scroller, so the caret and the selection
+  move with the text in the platform's own commit (under "Settled by the iOS text input"). Until ticket #103 lands,
+  `Start` takes the content type alone, and the iOS host's text input view lies in its one scroller.
 
 ### Rules for the host
 
@@ -592,10 +661,14 @@ missing. The last column is the gap, and how it is resolved.
 | `set_selection` | `setSelectedTextRange:` | Not asked | `setSelection` | Not asked: text-input-v3 cannot move the selection | after `textupdate`, as above | None |
 | `Start` | Lets the view become first responder, which it does when the person taps the text (under "Settled by the iOS text input"), with `UITextInputTraits`: `keyboardType`, `autocorrectionType`, `spellCheckingType`, `autocapitalizationType`, `returnKeyType` | `makeFirstResponder:`; no content type | `showSoftInput`, `onCreateInputConnection` with `EditorInfo.inputType` and `imeOptions` | `ImeRequest::Enable` with `ImeHint` and `ImePurpose`; X11 drops the content type | attach the `EditContext` and focus, with `inputmode` and `enterkeyhint` | X11 drops the content type: the IBus row |
 | `Stop` | `resignFirstResponder` | The host stops passing keys to the input context, and `discardMarkedText` | `hideSoftInputFromWindow` | `ImeRequest::Disable` | detach the `EditContext` | None |
+| `RaiseKeyboard` | `becomeFirstResponder` unless the view is first responder already | Nothing: `Start` made the view first responder | `showSoftInput` | Nothing: the window takes the keys once input is enabled | Nothing: `Start` focused the `EditContext` | None |
 | `Changed { text, selection }` | `inputDelegate` `textWillChange:` and `textDidChange:`, `selectionWillChange:` and `selectionDidChange:`, each pair sent together after the change | `NSTextInputContext.invalidateCharacterCoordinates` | `InputMethodManager.updateSelection`; `restartInput` when the text changed | `ImeRequest::Update` with surrounding text and caret rectangle. winit cannot state the cause, which text-input-v3 asks for (`set_text_change_cause`). | `updateText`, `updateSelection` | Wayland's missing cause: a row. iOS's pairs: under "Settled by the iOS text input". |
 | `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host has `UITextSelectionDisplayInteraction` draw the caret and selection again | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
 | `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText`, then the host calls `end_composing` itself | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
 | `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:`; a selector the contract has no command for, such as `insertTab:` or `moveToBeginningOfLine:`, is dropped | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
+| `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
+| `PlatformSelectionDragStarted`, `PlatformSelectionDragEnded` events | The same watching gesture recognizer: started once one finger's touch drives a gesture of UIKit's over the text that has begun or changed, such as a selection handle's drag or the loupe, and ended when that finger lifts or is cancelled | Not sent: the app runs the selection gestures | Not sent | Not sent | Not sent | None |
+| `KeyboardCaretFloatStarted`, `KeyboardCaretFloatEnded` events | `beginFloatingCursorAtPoint:` and `endFloatingCursor`, while the keyboard's space bar is held and dragged | Not sent: no keyboard floats the caret | Not sent | Not sent | Not sent | None |
 | No call: batches | `inputDelegate` brackets | Not applicable | `beginBatchEdit`, `endBatchEdit` | text-input-v3 `done`, which winit delivers as consecutive events | Not applicable | Resolved by the rule that a host never draws inside a batch |
 | Not in the contract | `insertTextPlaceholderWithSize:`, `removeTextPlaceholder:` (dictation placeholders), `textStylingAtPosition:inDirection:` (optional; the default is used) | `validAttributesForMarkedText` (the host answers the underline and the marked clause segment), `fractionOfDistanceThroughGlyphForPoint:`, `baselineDeltaForCharacterAtIndex:`, `windowLevel` (optional; defaults) | `commitContent` (images and stickers), `commitCorrection`, `performPrivateCommand`, `reportFullscreenMode` (ignored) | None | `EditContext` exists in Chromium-based browsers only | Dictation placeholders, content from the keyboard, and the web's other browsers: rows. The rest are optional calls whose defaults are right for a plain text editor. |
 
@@ -655,10 +728,22 @@ the clipboard has, in that order, and no others. A clipboard holding none of the
 A haptic is named for what the person's gesture did, not for how a platform plays it, so each host chooses the feel
 its platform gives that moment:
 
-| `Haptic` | When | iOS | Android |
-|---|---|---|---|
-| `Armed` | A gesture went past the distance from which letting go acts, such as the pull past the end that makes a note | `UIImpactFeedbackGenerator`, medium | `GESTURE_THRESHOLD_ACTIVATE` |
-| `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | `GESTURE_THRESHOLD_DEACTIVATE` |
+| `Haptic` | When | iOS | macOS | Android |
+|---|---|---|---|---|
+| `Armed` | A gesture went past the distance from which letting go acts, such as the pull past the end that makes a note | `UIImpactFeedbackGenerator`, medium | none | `GESTURE_THRESHOLD_ACTIVATE` |
+| `Disarmed` | The gesture came back inside that distance, so letting go will do nothing | `UIImpactFeedbackGenerator`, light | none | `GESTURE_THRESHOLD_DEACTIVATE` |
+| `Lifted` | A drag picked something up, such as a list item lifted by its list marker | `UIImpactFeedbackGenerator`, light, and the selection generator below is prepared | none | `DRAG_START` |
+| `PlaceChanged` | Where the dragged thing would land changed by one step: another place among the others, or another depth, such as a list item's gap or indent | `UISelectionFeedbackGenerator`, prepared again after each | `NSHapticFeedbackManager`'s `alignment`, now | `SEGMENT_TICK` |
+
+- **Why these feels.** Apple's guidance names selection feedback for "movement through a series of discrete values"
+  (`UISelectionFeedbackGenerator`) and impact feedback for "a view snaps into place"; a drag through a list's places
+  and depths is the first. On the Mac, the trackpad's `alignment` pattern is the one Apple gives for "an object the
+  user is dragging around" coming into line, and it plays only while a finger is on a Force Touch trackpad, so a
+  mouse feels nothing. AppKit gives no pattern for picking something up, nor for a threshold, so the Mac plays
+  none for the other three.
+- **Prepared before the first step.** A feedback generator that is not prepared can play late, so the iOS host
+  prepares the selection generator as it plays `Lifted`, which comes before the first `PlaceChanged` of a drag, and
+  again after each `PlaceChanged`.
 
 - **Only a host that says it can play them gets one.** `HostAbilities::haptics` is `Played` on such a host, and
   the app sends any other host no `PlayHaptic`, so no host answers `Unavailable` many times a second.
@@ -677,7 +762,7 @@ and the primary selection on Linux, each a row.
 | `WakeAt(HostTime)` | One `Wake` event at or after that time |
 | `PointerShape(PointerShape)` | `Arrow`, `Text`, `Hand`, `Grab` or `Grabbing`. Hosts without a pointer to shape ignore it. |
 | `TextInput(TextInputRequest)` | As under "Text input" |
-| `SetScroller { … }` | As under "Scrolling" |
+| `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
 
@@ -693,8 +778,12 @@ A host whose platform runs its own gestures over the text (`handles_selection_ge
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `Toolbar` over the toolbar and its menu, where the person drags the row sideways, so a host lets
-no scroll gesture of the platform begin there (on iOS the scroll view's pan does not begin over it), and `Control`
+The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there,
+and a finger's pan that starts there scrolls the notebook nothing, whatever its direction (the owner's rule, 21
+November 2026). Over the toolbar's row, a scroller of its own, the row takes a pan along its axis and none goes on to
+its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
+begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
+trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling". It answers `Control`
 over the new note control and over a list marker, which a finger holds for 400 ms to drag its list
 item, and `Text` over any other part of a block, both where the last frame drew them, a bounce included. A finger
 the app takes reaches it as `PointerEvent`s with a pointer of its own; a second finger that touches down while the
@@ -709,19 +798,47 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 |---|---|---|---|---|---|
 | `primary_pointer: PointerKind` | `Mouse`, `Finger`, `Pen` | `Mouse` | `Mouse` | `Finger` | Sizes controls to be hit, chooses touch behaviour such as handles over a selection, and whether a hover shows anything |
 | `draws_caret: bool` | | `false` | `false` | `true`, through `UITextInteraction` | When `true`, the display list leaves out the caret and the app runs no blink |
-| `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles |
+| `draws_selection: bool` | | `false` | `false` | `true`: the highlight, the handles and the loupe | When `true`, the display list leaves out the selection highlight and handles, which the host draws over the frame, and the frame gives what goes over them apart in `Frame::over_selection` |
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
-| `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `NotPlayed` | `Played`: `UIImpactFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms (under "Haptics") |
-| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `TextCommand::Paste` (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
-| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself |
+| `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame names in `Frame::paste_control`, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
+| `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
 - The values in the iOS column are what the prototype did, and what the iOS host reports; ticket #54 settled them
   (below).
-- `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55.
+- `haptics` is `Played` in the iOS column, and the iOS host plays them since ticket #55. The macOS host reports
+  `Played` since the list drag's haptics (#87), and plays only `PlaceChanged`.
+
+## The platform's emoji font
+
+Emoji are drawn from the platform's own colour emoji font, which the app's bundled fonts leave out. Which file that
+is, and how the platform's text system sizes its glyphs beside text, differ by platform, so the host says
+(ADR 0006). It is not part of `HostState`: the font is part of the layout fingerprint the app reads saved note heights
+by, so the program hands it to the app when it makes it, beside the data folder (`ProgramPlaces::emoji_font`,
+`NotebookApp::with_emoji_font`), before the host starts the app.
+
+```
+EmojiFont
+  file:   PathBuf
+  sizing: EmojiFontSizing   TextSize | CoreText
+```
+
+| | Linux desktop | macOS | iOS |
+|---|---|---|---|
+| `file` | Noto Color Emoji at the first of the paths Debian, Ubuntu and Arch install it at | `/System/Library/Fonts/Apple Color Emoji.ttc` | `/System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc`, under `SIMULATOR_ROOT` in the simulator |
+| `sizing` | `TextSize`: at the text's size, as wide as the font says | `CoreText`: as Core Text sizes Apple Color Emoji | `CoreText` |
+
+- The host opens the file by its path and never scans the system's fonts; `None` when the file is not there leaves
+  emoji drawn as boxes. `text-layout` maps the file into memory, so the 192 MB Apple font costs nothing at launch.
+- `CoreText` is the rule measured in `docs/research/emoji.md`: below 24 points the glyph is drawn larger than the
+  text, spaced by the font's `trak` table, each emoji a whole number of points wide.
+- The test host's scripts draw emoji from a subset of Noto Color Emoji in `assets/fonts/test/`, at `TextSize`, so a
+  script's frames do not depend on the machine.
 
 ## What the iOS experiment could change
 
@@ -755,7 +872,7 @@ contract (`docs/research/apple-skeleton.md` has the run):
 
 Ticket #54 built the iOS host's text input to this contract: a view that answers `UITextInput` from the app's
 `TextInputDocument`, with `UITextInteraction` on it. It settled these points, with no change to the contract's
-types. What the iOS and macOS hosts share of it is in `host::apple`: `Utf16Document`, the document counted in UTF-16
+types. What the iOS and macOS hosts share of it is in `host-apple`: `Utf16Document`, the document counted in UTF-16
 code units with the platforms' way of placing inserted and marked text, and the text input part of `ScrollerHost`.
 
 - **Where the text input view lies.** The view is a subview of the scroll view, from the top of its content, as
@@ -764,7 +881,12 @@ code units with the platforms' way of placing inserted and marked text, and the 
   host turns a rectangle of the app area into the view's coordinates by adding the offset the app's viewport has
   the scroll view at (the `SetScroller` it asked for when one is not yet applied, else the place last reported),
   and a point of the view into the app area by taking it away. While the scroll view bounces, the offset lies
-  outside `0..extent` and the app draws the notes moved by the bounce, so the two agree.
+  outside `0..extent` and the app draws the notes moved by the bounce, and answers the rectangles from the same
+  picture, so the two agree. A caret or a selection the viewport does not show is answered where its laid out
+  block lies, above or below the app area. The app draws the notes at the scroller's offset floored to a device
+  pixel while the host adds the offset with its fraction, so the app asks for `Changed { geometry }` on every move of
+  the scroller, including one within a device pixel that draws no frame: the platform's caret then steps with the
+  drawn text and does not slide against it by the fraction.
 - **Telling UIKit about the app's own changes.** The host tells UIKit after the change, never before:
   `Changed { text }` becomes `textWillChange:` and `textDidChange:` sent together around `selectionWillChange:` and
   `selectionDidChange:` sent together; `Changed { selection }` becomes the selection pair alone; and every `Changed`
@@ -773,7 +895,10 @@ code units with the platforms' way of placing inserted and marked text, and the 
   requests at the end of the scroll view's layout pass, once the app is free to be asked again. A command that
   UIKit's typing sends, `deleteBackward`, reaches the app as a `TextCommand`, and the `Changed` the app reports for
   it is not passed on: UIKit made the change and reads the document again itself. A command from a menu, such as
-  `selectAll:`, is passed on as usual. No scenario in the simulator showed UIKit needing the "will" earlier
+  `selectAll:`, is passed on as usual. A selection UIKit sets itself through `setSelectedTextRange:` is the one
+  change of UIKit's own that is told back, with `selectionWillChange:` and `selectionDidChange:` around it: the
+  keyboard works out whether to offer a capital only when told, and without them typed over a paragraph that a
+  triple tap selected in lowercase. No scenario in the simulator showed UIKit needing the "will" earlier
   (`docs/research/ios-text-input.md`).
 - **`UITextPosition` over a moving stretch.** A position holds a count of UTF-16 code units from the start of the
   input text and nothing else. The app moves the stretch only between compositions, and reports each move as a
@@ -783,17 +908,27 @@ code units with the platforms' way of placing inserted and marked text, and the 
 - **The iOS abilities.** `UITextInteraction` stays, so `draws_caret`, `draws_selection` and
   `handles_selection_gestures` are all `true` on iOS and stay three abilities: a platform could draw the caret and
   leave the gestures to the app.
-- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any of its
-  text gestures begins, and the host lets one begin only where `hit_kind` answers `Text`. A touch that starts where
-  it answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a `PointerId` per touch;
-  when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take from the view
-  arrives as `touchesCancelled:` and reaches the app as `Cancel`. A lifted list item holds the scroll view still
-  with nothing more from the host: the touch the app took never begins the scroll view's pan (under "Settled by the
-  iOS editor").
+- **`hit_kind` and `Cancel`.** UIKit asks the text input view's `gestureRecognizerShouldBegin:` before any gesture over
+  it begins: its own text gestures, which `UITextInteraction` adds to it, and the gestures of the views it lies in, such
+  as the scroll view's pan. The gate covers the text gestures only: the host lets one begin only where `hit_kind`
+  answers `Text`. The scroll view's pan begins anywhere, on text as on a note's margin, a note separator or the paper
+  below the last note, except where `hit_kind` answers `Toolbar` at the place the finger went down and while the app
+  holds a touch it took. UIKit asks about a pan once the finger has moved, so the host looks where it started. A touch
+  that starts where `hit_kind` answers `Control` goes to the app as `PointerEvent`s with `PointerKind::Finger` and a
+  `PointerId` per touch; when the app ignores its `Down`, the touch goes on to UIKit. A touch that UIKit's gestures take
+  from the view arrives as `touchesCancelled:` and reaches the app as `Cancel`. A touch that starts where `hit_kind`
+  answers `Background` goes on to UIKit and also reaches the app, as its `Down` and then its `Up`, or its `Cancel` when
+  the scroll view's pan takes it: the app takes the tap as a click in a note view's margin, which puts the caret at
+  the note's start or end and so removes the selection (`tap-beside-notes-removes-the-selection`), and sends
+  `RaiseKeyboard`, since UIKit's text gestures, which would raise the keyboard, do not begin there
+  (`tap-beside-a-note-raises-the-keyboard-on-ios`). A lifted list
+  item holds the scroll view still with nothing more from the host: the touch the app took never begins the scroll
+  view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
   type, but does not make it first responder: the keyboard rises when the person taps the text and
-  `UITextInteraction` makes the view first responder, as the old app did. The app may start text input at launch
-  without the keyboard covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
+  `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,
+  which makes it first responder unless it is already. The app may start text input at launch without the keyboard
+  covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
   deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
@@ -806,6 +941,35 @@ code units with the platforms' way of placing inserted and marked text, and the 
   the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept. ⌘V
   is the other: it goes to UIKit, which sends `paste:`, so that reading the pasteboard asks the person nothing
   (under "Settled by the iOS editor").
+- **The caret under a space bar drag.** The keyboard moves the selection itself while its space bar is held and
+  dragged, by `closestPositionToPoint:` and `setSelectedTextRange:`, one character at a time, as for `UITextView`
+  (`docs/research/ios-space-bar-caret.md`). A text input that answers `beginFloatingCursorAtPoint:`,
+  `updateFloatingCursorAtPoint:` and `endFloatingCursor` is also told where the finger has taken the caret, and must
+  draw that itself: UIKit draws no floating caret for a text input other than its own views. The host draws it, as
+  it draws the platform's caret through `UITextInteraction` and the app knows nothing of it: a
+  `UIStandardTextCursorView`, the platform's own caret view, in the text input view, centred on each point and as
+  tall as the caret in the text, while the caret in the text is faded within 15 points of it and grey further away,
+  as in `UITextView` on the caret's line (`host_ios::FloatingCaret`); `UITextView` keeps it faded with the floating
+  caret on another line, and keeps the floating caret from going below the text's last line, where the host goes by
+  distance alone and where the keyboard's point is, as the owner judged right on the phone. When the finger lifts, the floating caret settles onto the caret in
+  the text over 0.06 s and goes. While it floats, the platform's own caret is hidden by switching its
+  `UITextSelectionDisplayInteraction` off, and the host draws the caret in the text too, as a plain view in
+  `UITextView`'s grey, the label colour at 30% opacity: UIKit puts back the look of its own cursor view whenever it
+  lays it out, and a `UIStandardTextCursorView` keeps its own blue whatever tint it is given. The ghost fades in over
+  0.13 s. The host tells
+  the app with `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, not as a drag of the selection, since iOS
+  leaves its edit menu as it was (`docs/design/toolbar.md`), and does not tell the keyboard's input delegate of the
+  selection moves the float makes. The keyboard's points are in the text input view, which scrolls with the text, so
+  the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown,
+  it scrolls the scroll view as `UITextView` does, from where and at the speeds it does
+  (`host_ios::FLOATING_CARET_EDGE_RULES`), which differ from a selection handle's; whether it is held there is
+  decided at each point the keyboard sends, so a finger that is never still stops the scroll once the text has
+  carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
+  inside the text shown. It departs from `UITextView` in one way: after the text scrolled, a hit test the keyboard asks
+  for outside the text shown leaves the caret in the text where it is, so that lifting the finger leaves the caret on
+  screen where the person took it, where `UITextView` puts it back near where the hold began. Across notes nothing
+  changes:
+  the input text holds every block on screen, so the keyboard's hit tests reach the notes around the selection.
 
 ### Settled by the iOS editor
 
@@ -837,6 +1001,19 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   as a key and read the pasteboard for its own paste action, iOS asked "would like to paste from …" first, so that
   path is closed. Whether a phone asks is the owner's check.
 - **Haptics** are played with `UIImpactFeedbackGenerator`s made for the scroll view, and written to the frame log.
+- **The status bar.** The host draws nothing behind the status bar, and says so with `HostAbilities::covered_top`,
+  `TextOnly`: the app fades the notes out into the paper over the band `covered.top` reports, evenly from fully shown
+  half its depth below it to the paper alone at the top of the app area, as Apple's apps fade theirs, so that the clock
+  and icons stay readable. A `UIVisualEffectView` of the system's material there showed a flat band: UIKit's materials
+  do not sample the app's Metal layer, in the simulator with `framebufferOnly` on or off, while a UIKit view under one
+  showed through blurred (the screenshots are under `/var/tmp/notebook-rust/implement-spec/status-bar-blur/`).
+- **Frame rate.** The bundle sets `CADisableMinimumFrameDurationOnPhone`, and from the start of a drag of the scroll
+  view until its momentum ends, as while the keyboard moves or a selection handle scrolls the view at an edge, a
+  display link asks for `MOVING_REFRESH_RATES`, 80 to 120 refreshes a second, so that UIKit runs the layout pass that
+  draws each frame at the display's own rate on an iPhone with a display of 120 hertz.
+- **Edge scrolling under the status bar and over the keyboard.** While a finger drags a selection handle, the host
+  scrolls where `UITextView` would: from the status bar's bottom down, and from 23 points past the top of the home
+  indicator or of the keyboard, whichever is higher (`EdgeScrolling`, `docs/research/edge-scrolling.md`).
 - **Wakes.** `ScrollerHost::wake_at` is followed with an `NSTimer` on the main run loop in its common modes
   (`apple::WakeTimer`, shared with the macOS host), set after every call into the host and every layout pass.
 
@@ -867,7 +1044,9 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   buttons sit over it. The band they sit in is reported as `covered.top`, and its height comes from AppKit (the
   content view's height less that of `contentLayoutRect`), not from a number in the host.
 - **The scroll view.** The window's content view holds a view the frames are drawn into, a layer the host owns, and
-  over it a transparent `NSScrollView` that takes the person's scrolling. The scroll view bounces at either end of
+  over it a transparent `NSScrollView` that takes the person's scrolling. This is the notebook's scroller; with named
+  scrollers each scroller is such a scroll view, with its bar and its elasticity on its own axis, and a child hands
+  its parent the gestures across its axis (under "Scrolling"). The scroll view bounces at either end of
   the vertical axis and never horizontally, and shows the platform's own scroll bar, which follows the person's
   setting for when it appears. Its document view is an empty flipped view, as wide as the scroll view and as tall as
   the extent. The scroll view's place is its clip view's bounds origin, which lies outside `0..extent` while it
@@ -938,7 +1117,7 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   as `HOST_WINDOW_REGION` counts. `maximised` is `AppKit`'s zoomed. `WindowPlaced` is sent after `Started`,
   whenever the window moves, resizes or zooms, and before `Background` and `CloseRequested`.
 
-What the two Apple hosts share lives in `crates/host/src/apple/`. It is built on every platform, so its logic is
+What the two Apple hosts share lives in `crates/host-apple`. It is built on every platform, so its logic is
 tested on Linux:
 
 - `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host
@@ -1010,8 +1189,14 @@ pub enum HostEventKind {
     Pointer(PointerEvent),
     Key(KeyEvent),
     Scroll(ScrollEvent),
-    ScrollerMoved { scroller_offset: f64, motion: ScrollerMotion },
+    ScrollerMoved { scroller: ScrollerName, scroller_offset: f64, motion: ScrollerMotion },
     TextCommand(TextCommand),
+    EditMenuWanted { after_tap_in_place: bool },
+    PlatformSelectionDragStarted,
+    PlatformSelectionDragEnded,
+    KeyboardCaretFloatStarted,
+    KeyboardCaretFloatEnded,
+    PlatformPasteControlPressed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
 }
@@ -1027,6 +1212,7 @@ pub struct HostAbilities {
     pub scrolling: Scrolling,                   // AppMomentum, HostScroller
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
+    pub covered_top: CoveredTop,                // Backed, TextOnly
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark
@@ -1046,7 +1232,8 @@ pub enum HostRequest {
     WakeAt(HostTime),
     PointerShape(PointerShape),
     TextInput(TextInputRequest),
-    SetScroller { extent: f64, scroller_offset: f64, reason: ScrollReason },
+    SetScroller(Scroller),                      // under "Scrolling"
+    RemoveScroller(ScrollerName),
     Service { id: RequestId, service: ServiceRequest },
     Close,
 }
@@ -1072,10 +1259,13 @@ against the same promises a real host keeps:
 - **Time moves only when the test says.** Advancing the clock delivers `Wake` when a requested time is reached.
 - **Wakes from another thread** are delivered right after the call to the app in which they were made, and those made
   between calls when the test passes them, so they come at the same point on every run.
+- **Scrollers:** it plays the platform's scrollers, one per name: it keeps each `SetScroller`, nests them by region,
+  forgets one at `RemoveScroller`, and moves one when the test says, or as a wheel or a finger's pan that the test
+  sends would move it, by the nesting rule and the toolbar's. A move of a name that does not live panics.
 - **Input in:** pointer events, key presses and releases (dropping a release whose press it did not send), scroll
-  events, scroller moves, text commands, and the input system's side of text input: typing text as
-  `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret, moving
-  the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
+  events at a point, moves of a named scroller, text commands, and the input system's side of text input: typing
+  text as `replace_range` over the selection, composing with `set_composing`, committing, deleting around the caret,
+  moving the selection. A pressed key the app ignores, with text, is typed through the document, as on a real host.
 - **The window's place:** the test can send `WindowPlaced` with any place.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.

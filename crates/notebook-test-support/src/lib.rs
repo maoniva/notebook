@@ -18,15 +18,17 @@ mod random;
 mod reading_times;
 mod recipe;
 mod saving_times;
+mod scratch_folder;
 mod script;
 mod text;
 
-pub use content::note_of_lines;
+pub use content::notes_of_lines;
 pub use generate_command::generate_library;
 pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
 pub use reading_times::time_reads;
 pub use recipe::{LongNote, Recipe};
 pub use saving_times::time_saves;
+pub use scratch_folder::ScratchFolder;
 pub use script::{
     InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure, ScriptHost,
     assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,

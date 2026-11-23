@@ -1,6 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList, PathStep};
+use std::time::Duration;
+
+use drawing::{Colour, DisplayItem, DisplayList, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
-use host_contract::PointerPhase;
+use host_contract::{HostTime, PointerPhase};
 use interface_kit::{Button, Picture, PictureStep, Row, RowItem, Theme};
 use text_layout::Fonts;
 
@@ -9,6 +11,7 @@ use crate::support::{mouse, row_of};
 #[derive(Debug, PartialEq)]
 enum Drawn {
     Rounded(Rect, f32, Colour),
+    Shadow(RoundedRectShadow),
     Line(Rect, Colour),
     Stroke(Vec<PathStep>, f32, Colour),
     Glyphs {
@@ -32,7 +35,7 @@ const SHADOW: Colour = Colour {
     red: 0,
     green: 0,
     blue: 0,
-    alpha: 20,
+    alpha: 33,
 };
 const ROW_FILL: Colour = Colour {
     red: 255,
@@ -62,6 +65,7 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 colour,
             } => Drawn::Rounded(*rect, *corner_radius, *colour),
             DisplayItem::FillRect { rect, colour } => Drawn::Line(*rect, *colour),
+            DisplayItem::RoundedRectShadow(shadow) => Drawn::Shadow(*shadow),
             DisplayItem::StrokePath {
                 path,
                 width,
@@ -84,6 +88,10 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
             DisplayItem::Faded { opacity, items } => {
                 Drawn::Faded(*opacity, drawn_items(items.items(), controls))
             }
+            DisplayItem::FillRectFadingDown { .. } => {
+                panic!("a row of controls draws no fade into the paper")
+            }
+            DisplayItem::Scaled { .. } => panic!("a row of controls draws nothing scaled"),
         })
         .collect()
 }
@@ -109,18 +117,20 @@ fn placed_row() -> Row {
 }
 
 #[test]
-fn a_row_draws_its_shadow_glass_and_edge_then_its_controls_clipped_to_the_bar() {
+fn a_row_draws_its_soft_shadow_glass_and_edge_then_its_controls_clipped_to_the_bar() {
     let mut row = placed_row();
     row.set_on(0, true);
     row.handle_pointer(&mouse(PointerPhase::Move, 140.0, 60.0));
     assert_eq!(
         drawn(&row)[..2],
         [
-            Drawn::Rounded(
-                Rect::new(Point::new(99.0, 51.0), Size::new(94.0, 38.0)),
-                19.0,
-                SHADOW
-            ),
+            Drawn::Shadow(RoundedRectShadow {
+                rect: Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
+                corner_radius: 18.0,
+                drop: 6.0,
+                blur_deviation: 16.0,
+                colour: SHADOW,
+            }),
             Drawn::Rounded(
                 Rect::new(Point::new(100.0, 50.0), Size::new(92.0, 36.0)),
                 18.0,
@@ -259,12 +269,17 @@ fn segments_share_a_track_and_the_one_on_is_raised() {
     row.set_on(1, true);
     let inside = inside_the_bar(&row);
     assert_eq!(
-        inside[..3],
+        inside[..4],
         [
             Drawn::Rounded(
                 Rect::new(Point::new(108.0, 56.0), Size::new(60.0, 24.0)),
                 12.0,
                 HOVERED
+            ),
+            Drawn::Rounded(
+                Rect::new(Point::new(140.0, 58.0), Size::new(26.0, 20.0)),
+                10.0,
+                Colour::opaque(255, 254, 252)
             ),
             Drawn::Line(
                 Rect::new(Point::new(173.0, 60.0), Size::new(1.0, 16.0)),
@@ -276,14 +291,49 @@ fn segments_share_a_track_and_the_one_on_is_raised() {
             },
         ]
     );
-    assert_eq!(
-        inside[3],
-        Drawn::Rounded(
-            Rect::new(Point::new(140.0, 58.0), Size::new(26.0, 20.0)),
-            10.0,
-            Colour::opaque(255, 254, 252)
-        )
+}
+
+#[test]
+fn the_raised_fill_slides_to_a_newly_chosen_segment_easing_out_from_where_it_is_drawn() {
+    let mut fonts = Fonts::bundled();
+    let theme = Theme::LIGHT;
+    let mut row = Row::new(
+        ["T1", "T2", "Aa"]
+            .iter()
+            .map(|text| Button::segment(&mut fonts, text, &theme))
+            .collect(),
+        theme,
     );
+    row.place_at(Point::new(100.0, 50.0));
+    let at = |millis| HostTime(Duration::from_millis(millis));
+    let raised_left = |row: &Row| row.segment_choice_rects()[0].origin.x;
+    row.advance(at(0));
+    row.set_on(0, true);
+    row.slide_segment_choices();
+    assert_eq!(raised_left(&row), 110.0);
+    assert!(row.is_still());
+    row.advance(at(1000));
+    row.set_on(0, false);
+    row.set_on(2, true);
+    row.slide_segment_choices();
+    assert_eq!(raised_left(&row), 110.0);
+    assert!(!row.is_still());
+    row.advance(at(1110));
+    assert_eq!(raised_left(&row), 162.5);
+    row.set_on(2, false);
+    row.set_on(1, true);
+    row.slide_segment_choices();
+    row.advance(at(1220));
+    assert_eq!(raised_left(&row), 142.8125);
+    row.advance(at(1330));
+    assert_eq!(raised_left(&row), 140.0);
+    assert!(row.is_still());
+    row.forget_segment_choices();
+    row.set_on(1, false);
+    row.set_on(2, true);
+    row.slide_segment_choices();
+    assert_eq!(raised_left(&row), 170.0);
+    assert!(row.is_still());
 }
 
 #[test]

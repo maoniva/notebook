@@ -1,0 +1,203 @@
+use notebook_editing::{
+    Edit, LoadedRun, PlannedEdit, Refusal, StepJoining, apply_patch, plan_edit,
+};
+use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition};
+
+use super::TextInputChange;
+use super::{Applied, Ask, ContentChange, LoadedNotebook, NoteBlockCount, ReadFirst, StepPatch};
+use crate::caret_movement::CaretBlock;
+
+/// An action being applied over a notebook: the changes and the asks it has made so far, and a copy of the loaded
+/// blocks as its edits leave them once it makes a second edit.
+pub struct Applying<'n, N> {
+    notebook: &'n mut N,
+    changes: Vec<ContentChange>,
+    asks: Vec<Ask>,
+    edited_blocks: Option<Vec<NoteBlock>>,
+}
+
+/// Whether an action undoes the latest undo step or redoes the one undone last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndoOrRedo {
+    Undo,
+    Redo,
+}
+
+impl<'n, N: LoadedNotebook> Applying<'n, N> {
+    pub const fn new(notebook: &'n mut N) -> Self {
+        Self {
+            notebook,
+            changes: Vec::new(),
+            asks: Vec::new(),
+            edited_blocks: None,
+        }
+    }
+
+    pub fn finish(self, taken: bool) -> Applied {
+        Applied {
+            taken,
+            changes: self.changes,
+            asks: self.asks,
+        }
+    }
+
+    /// Asks for `read` first, unless it was made.
+    pub fn read(&self, read: ReadFirst) -> Result<(), ReadFirst> {
+        if self.notebook.reads_made().contains(&read) {
+            Ok(())
+        } else {
+            Err(read)
+        }
+    }
+
+    /// Asks for a screen of blocks past the loaded ones beside the selection head and then its anchor, where either
+    /// is in the first or the last loaded block and the loaded blocks do not reach that end of the notebook.
+    pub fn read_beside(&self, selection: Selection) -> Result<(), ReadFirst> {
+        self.read_beside_text_positions(&[selection.head, selection.anchor])
+    }
+
+    /// Asks for a screen of blocks past the loaded ones beside each of `text_positions` in turn, as
+    /// [`Applying::read_beside`] does.
+    pub fn read_beside_text_positions(
+        &self,
+        text_positions: &[TextPosition],
+    ) -> Result<(), ReadFirst> {
+        for &text_position in text_positions {
+            if self.needs_blocks_beside(text_position) {
+                self.read(ReadFirst::BlocksBeside(text_position))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn needs_blocks_beside(&self, text_position: TextPosition) -> bool {
+        let run = self.notebook.run();
+        let is = |note_block: Option<&NoteBlock>| {
+            note_block.is_some_and(|note_block| note_block.block.id() == text_position.block)
+        };
+        (is(run.blocks.first()) && !run.reaches_start)
+            || (is(run.blocks.last()) && !run.reaches_end)
+    }
+
+    /// The loaded blocks as the edits made so far leave them.
+    pub fn run(&self) -> LoadedRun<'_> {
+        let run = self.notebook.run();
+        self.edited_blocks
+            .as_deref()
+            .map_or(run, |blocks| LoadedRun { blocks, ..run })
+    }
+
+    pub fn caret_blocks(&self) -> Vec<CaretBlock<'_>> {
+        self.notebook.caret_blocks()
+    }
+
+    pub fn notes(&self) -> &[NoteBlockCount] {
+        self.notebook.notes()
+    }
+
+    pub fn step(&self, undo_or_redo: UndoOrRedo) -> StepPatch<'_> {
+        match undo_or_redo {
+            UndoOrRedo::Undo => self.notebook.step_to_undo(),
+            UndoOrRedo::Redo => self.notebook.step_to_redo(),
+        }
+    }
+
+    /// An id for a block the action makes.
+    pub fn new_block_id(&mut self) -> BlockId {
+        self.notebook.new_block_id()
+    }
+
+    /// An id for a note the action makes.
+    pub fn new_note_id(&mut self) -> NoteId {
+        self.notebook.new_note_id()
+    }
+
+    /// Plans `edit` over the blocks as the edits made so far leave them, with `selection` the selection before it.
+    pub fn plan(&mut self, edit: &Edit, selection: Selection) -> Option<PlannedEdit> {
+        self.copy_blocks_once_edited();
+        plan_edit(edit, self.run(), selection).ok()
+    }
+
+    /// Records the planned edit, as an undo step joined as `joining` allows, or as no undo step when it is `None`,
+    /// and gives back the selection after it.
+    pub fn make_edit(&mut self, planned: PlannedEdit, joining: Option<StepJoining>) -> Selection {
+        if let Some(blocks) = self.edited_blocks.as_mut() {
+            apply_patch(blocks, &planned.patch);
+        }
+        let selection = planned.patch.selection;
+        self.changes.push(match joining {
+            Some(joining) => ContentChange::Edit { planned, joining },
+            None => ContentChange::EditWithoutUndo(planned),
+        });
+        selection
+    }
+
+    /// Plans `edit` and records it as an undo step joined as `joining` allows, giving back the selection after it,
+    /// or `None` when it cannot be planned.
+    pub fn edit(
+        &mut self,
+        edit: &Edit,
+        selection: Selection,
+        joining: StepJoining,
+    ) -> Option<Selection> {
+        let planned = self.plan(edit, selection)?;
+        Some(self.make_edit(planned, Some(joining)))
+    }
+
+    /// Plans `edit` and records it as `edit` does, asking first for the rest of the notes `selection` is in when
+    /// the edit needs blocks of them that are not loaded.
+    pub fn edit_reading_notes(
+        &mut self,
+        edit: &Edit,
+        selection: Selection,
+        joining: StepJoining,
+    ) -> Result<Option<Selection>, ReadFirst> {
+        self.copy_blocks_once_edited();
+        match plan_edit(edit, self.run(), selection) {
+            Ok(planned) => Ok(Some(self.make_edit(planned, Some(joining)))),
+            Err(Refusal::NeighbourNotLoaded) => {
+                self.read(ReadFirst::RestOfNotes(selection))?;
+                Ok(None)
+            }
+            Err(_) => Ok(None),
+        }
+    }
+
+    pub fn change(&mut self, change: ContentChange) {
+        self.changes.push(change);
+    }
+
+    pub fn ask(&mut self, ask: Ask) {
+        self.asks.push(ask);
+    }
+
+    /// Asks to reveal `selection`'s head and to tell the platform's text input of the change, of the text too when
+    /// `text` is true.
+    pub fn show_selection(&mut self, selection: Selection, change: TextInputChange) {
+        self.ask(Ask::Reveal(selection.head));
+        self.ask(Ask::TellTextInput(change));
+    }
+
+    fn copy_blocks_once_edited(&mut self) {
+        if self.edited_blocks.is_some() {
+            return;
+        }
+        let patches: Vec<_> =
+            self.changes
+                .iter()
+                .filter_map(|change| match change {
+                    ContentChange::Edit { planned, .. }
+                    | ContentChange::EditWithoutUndo(planned) => Some(&planned.patch),
+                    _ => None,
+                })
+                .collect();
+        if patches.is_empty() {
+            return;
+        }
+        let mut blocks = self.notebook.run().blocks.to_vec();
+        for patch in patches {
+            apply_patch(&mut blocks, patch);
+        }
+        self.edited_blocks = Some(blocks);
+    }
+}

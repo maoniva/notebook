@@ -1,16 +1,16 @@
 use drawing::DisplayList;
-use geometry::{Point, Rect, Size, pixels_from_whole, pixels_from_whole_i64};
+use geometry::{Point, Rect, Size, pixels_from_whole};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
 use interface_kit::{Button, Fade, Row};
-use notebook_drawing::NEW_NOTE_CONTROL_ROOM;
-use notebook_editor::{Action, action_named};
+use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
+use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
-use text_layout::TextStyle;
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
+use crate::caret_placing::NotesShift;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 
@@ -22,7 +22,7 @@ pub struct NewNoteControl {
 #[derive(Debug)]
 struct ShownControl {
     row: Row,
-    action: Action,
+    action: NamedAction,
     fade: Fade,
     mouse_at: Option<Point>,
     drawn: Option<Rect>,
@@ -30,10 +30,10 @@ struct ShownControl {
 
 impl NotebookApp {
     /// The height of the notebook view, or `None` until it is open: every note view and note separator, and the
-    /// room kept below the last note for the new note control.
+    /// room kept below the last note for an on-screen keyboard. The new note control adds nothing to it.
     ///
-    /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees whether room is
-    /// kept for the control.
+    /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees what room is
+    /// kept.
     #[must_use]
     pub fn notebook_height(&self) -> Option<u64> {
         self.view.as_ref().map(NotebookView::notebook_height)
@@ -44,7 +44,7 @@ impl NotebookApp {
             return;
         }
         self.new_note_control.shown = Some(ShownControl {
-            row: self.new_note_row(state),
+            row: Self::new_note_row(state),
             action: new_note_action(),
             fade: Fade::default(),
             mouse_at: None,
@@ -52,19 +52,10 @@ impl NotebookApp {
         });
     }
 
-    pub(super) fn new_note_row(&mut self, state: HostState) -> Row {
-        let theme = theme_for(state);
-        let button = Button::labelled(&mut self.fonts, "+", TextStyle::default(), &theme);
-        Row::new(vec![button], theme)
-    }
-
-    pub(super) fn room_below_last_note(&self) -> u32 {
-        let control_room = if self.new_note_control.shown.is_some() {
-            NEW_NOTE_CONTROL_ROOM
-        } else {
-            0
-        };
-        control_room.max(self.keyboard_room)
+    pub(super) fn new_note_row(state: HostState) -> Row {
+        let mut row = Row::new(vec![Button::plus()], theme_for(state));
+        row.set_device_scale(state.area.scale);
+        row
     }
 
     pub(super) fn new_note_control_takes_pointer(
@@ -76,7 +67,7 @@ impl NotebookApp {
             let mouse_at = (pointer.phase != PointerPhase::Leave).then_some(pointer.position);
             self.new_note_control.shown.as_mut()?.mouse_at = mouse_at;
         }
-        let faded = self.fade_new_note_control(time);
+        let faded = self.fade_new_note_control(time, self.last_frame.shift);
         let control = self.new_note_control.shown.as_mut()?;
         if pointer.phase == PointerPhase::Down && control.drawn.is_none() {
             return None;
@@ -100,25 +91,38 @@ impl NotebookApp {
             .is_some_and(|rect| rect.contains(point))
     }
 
-    pub(super) fn draw_new_note_control(
+    pub(super) fn advance_new_note_control(
         &mut self,
         state: HostState,
         time: HostTime,
-        display_list: &mut DisplayList,
+        shift: NotesShift,
     ) {
-        self.fade_new_note_control(time);
+        self.fade_new_note_control(time, shift);
         let Some(control) = self.new_note_control.shown.as_mut() else {
             return;
         };
         let theme = theme_for(state);
         control.row.set_theme(theme);
-        let opacity = control.fade.opacity(time, &theme);
+        control.row.set_device_scale(state.area.scale);
+        let opacity = control.fade.opacity(time, theme.control_fade);
         control.drawn = (opacity > 0).then(|| control.row.control_rect(0)).flatten();
+        if !control.fade.is_still(time, theme.control_fade) {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    pub(super) fn draw_new_note_control(
+        &self,
+        state: HostState,
+        time: HostTime,
+        display_list: &mut DisplayList,
+    ) {
+        let Some(control) = self.new_note_control.shown.as_ref() else {
+            return;
+        };
+        let opacity = control.fade.opacity(time, theme_for(state).control_fade);
         if opacity > 0 {
             control.row.draw_faded(opacity, display_list);
-        }
-        if !control.fade.is_still(time, &theme) {
-            self.requests.push(HostRequest::Frame);
         }
     }
 
@@ -132,45 +136,55 @@ impl NotebookApp {
         Some((NEW_NOTE_ACTION_NAME, rect))
     }
 
-    fn fade_new_note_control(&mut self, time: HostTime) -> bool {
-        let room = self.room_on_screen().filter(|_| !self.toolbar_shown());
+    fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
+        let place = self
+            .control_place_on_screen(shift)
+            .filter(|_| !self.toolbar_shown());
         let Some(state) = self.host_state else {
             return false;
         };
         let Some(control) = self.new_note_control.shown.as_mut() else {
             return false;
         };
-        let Some(room) = room else {
-            return control.fade.show(false, time, &theme_for(state));
+        let Some(place) = place else {
+            return control
+                .fade
+                .show(false, time, theme_for(state).control_fade);
         };
         let row_size = control.row.size();
         control.row.place_at(Point::new(
-            ((room.size.width - row_size.width) / 2.0).floor(),
-            room.origin.y + ((room.size.height - row_size.height) / 2.0).floor(),
+            ((place.size.width - row_size.width) / 2.0).floor(),
+            place.origin.y + ((place.size.height - row_size.height) / 2.0).floor(),
         ));
-        let over_place = control.mouse_at.is_some_and(|point| room.contains(point));
-        control.fade.show(over_place, time, &theme_for(state))
+        let over_place = control.mouse_at.is_some_and(|point| place.contains(point));
+        control
+            .fade
+            .show(over_place, time, theme_for(state).control_fade)
     }
 
-    fn room_on_screen(&self) -> Option<Rect> {
+    fn control_place_on_screen(&self, shift: NotesShift) -> Option<Rect> {
         let view = self.view.as_ref()?;
         let state = self.host_state?;
-        let room = view.room_below_last_note();
-        let room_top = view.notebook_height().checked_sub(u64::from(room))?;
-        let screen_top = view.distance_below_viewport_top(room_top) - i64::from(self.drawn_bounce);
-        let height = i32::try_from(room).ok()?;
+        let place_top = view
+            .last_note_view_bottom()
+            .checked_sub(u64::from(NEW_NOTE_CONTROL_HEIGHT))?;
+        let screen_top = view.distance_below_viewport_top(place_top) - i64::from(shift.bounce);
+        let height = i32::try_from(NEW_NOTE_CONTROL_HEIGHT).ok()?;
         let viewport_height = i64::from(view.viewport_height());
-        if room == 0 || screen_top >= viewport_height || screen_top + i64::from(height) <= 0 {
+        if screen_top >= viewport_height || screen_top + i64::from(height) <= 0 {
             return None;
         }
         Some(Rect::new(
-            Point::new(0.0, pixels_from_whole_i64(screen_top)),
+            Point::new(
+                0.0,
+                shift.on_screen(view.distance_below_viewport_top(place_top)),
+            ),
             Size::new(state.area.size.width, pixels_from_whole(height)),
         ))
     }
 }
 
-pub(super) fn new_note_action() -> Action {
+pub(super) fn new_note_action() -> NamedAction {
     action_named(NEW_NOTE_ACTION_NAME)
         .expect("the action table names the new note action")
         .action

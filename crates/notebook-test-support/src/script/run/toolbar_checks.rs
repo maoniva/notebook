@@ -1,6 +1,7 @@
-use geometry::Rect;
+use geometry::{Rect, Scaling};
 
 use super::ScriptRun;
+use crate::script::stored_image::compare_with_stored_image;
 use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
 impl ScriptRun {
@@ -22,20 +23,30 @@ impl ScriptRun {
                 self.host.cover_app_area(state.area.covered, keyboard)?
             }
             ToolbarStep::PlatformSelects(selection) => self.host.select_by_platform(selection)?,
+            ToolbarStep::PlatformAsksForEditMenu { after_tap_in_place } => {
+                self.host.ask_for_edit_menu(after_tap_in_place)?
+            }
+            ToolbarStep::PlatformDragsSelection { started } => {
+                self.host.drag_selection_by_platform(started)?
+            }
+            ToolbarStep::KeyboardFloatsCaret { started } => {
+                self.host.float_caret_by_keyboard(started)?
+            }
             ToolbarStep::ExpectToolbar(expected) => return self.check_toolbar(expected),
+            ToolbarStep::ExpectChosenHeading(_)
+            | ToolbarStep::ExpectToolbarOpacity(_)
+            | ToolbarStep::ExpectToolbarScaling(_) => {
+                return self.check_toolbar_animation(step);
+            }
             ToolbarStep::ExpectControls(ref expected) => {
                 return self.check_toolbar_controls(expected);
             }
             ToolbarStep::PressPlatformPasteControl => self.host.press_platform_paste_control()?,
-            ToolbarStep::ExpectPasteControl(expected) => {
-                let named = self.host.last_paste_control()?;
-                return if named == expected {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the paste control at {expected:?}, but the last frame named {named:?}"
-                    ))
-                };
+            ToolbarStep::ExpectPasteControl(_)
+            | ToolbarStep::ExpectPasteControlColours { .. }
+            | ToolbarStep::ExpectPasteControlOpacity { .. }
+            | ToolbarStep::ExpectPasteControlScaling(_) => {
+                return self.check_paste_control(step);
             }
             ToolbarStep::ExpectEditMenusShown(expected) => {
                 return match self.host.edit_menus_shown() {
@@ -52,6 +63,115 @@ impl ScriptRun {
         };
         self.last_outcome = Some(outcome);
         Ok(())
+    }
+
+    fn check_toolbar_animation(&self, step: &ToolbarStep) -> Result<(), String> {
+        let app = self.host.app();
+        match *step {
+            ToolbarStep::ExpectChosenHeading(expected) => {
+                let drawn = app.drawn_chosen_heading();
+                if drawn == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the chosen heading's raised fill at {expected:?}, but the last frame drew it at {drawn:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectToolbarOpacity(expected) => {
+                let drawn = app.drawn_toolbar_opacity();
+                if drawn == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the toolbar drawn at an opacity of {expected}, but the last frame drew it at {drawn}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectToolbarScaling(expected) => {
+                let drawn = app.drawn_toolbar_scaling();
+                if scalings_match(drawn, expected) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the toolbar drawn at {}, but the last frame drew it at {}",
+                        said_scaling(expected),
+                        said_scaling(drawn)
+                    ))
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn check_paste_control(&self, step: &ToolbarStep) -> Result<(), String> {
+        let named = self.host.last_paste_control()?;
+        match *step {
+            ToolbarStep::ExpectPasteControl(expected) => {
+                let place = named.map(|control| control.place);
+                if place == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control at {expected:?}, but the last frame named {place:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectPasteControlColours { ink, fill } => {
+                let colours = named.map(|control| (control.ink, control.fill));
+                if colours == Some((ink, fill)) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control's word in {ink:?} on {fill:?}, but the last frame named {colours:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectPasteControlOpacity {
+                opacity,
+                takes_presses,
+            } => {
+                let named = named.map(|control| (control.opacity, control.takes_presses));
+                if named == Some((opacity, takes_presses)) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control at an opacity of {opacity}, taking presses {takes_presses}, but the last frame named {named:?}"
+                    ))
+                }
+            }
+            ToolbarStep::ExpectPasteControlScaling(expected) => {
+                let scaling = named.map(|control| control.scaling);
+                if scaling.is_some_and(|scaling| scalings_match(scaling, expected)) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the paste control at {}, but the last frame named {}",
+                        said_scaling(expected),
+                        scaling.map_or_else(|| "none".to_owned(), said_scaling)
+                    ))
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub(super) fn check_over_selection_like(&self, name: &str) -> Result<(), String> {
+        let image = self
+            .host
+            .last_over_selection_image()
+            .map_err(|why| format!("expected what goes over the selection like {name}, but {why}"))?
+            .ok_or_else(|| {
+                format!(
+                    "expected what goes over the selection like {name}, but no frame has been drawn"
+                )
+            })?;
+        compare_with_stored_image(
+            image,
+            &self.stored_images,
+            name,
+            self.host.frame_channel_tolerance(),
+        )
     }
 
     fn check_toolbar(&self, expected: Option<Rect>) -> Result<(), String> {
@@ -124,3 +244,17 @@ impl ScriptRun {
         ))
     }
 }
+
+fn scalings_match(drawn: Scaling, expected: Scaling) -> bool {
+    (drawn.factor - expected.factor).abs() <= SCALE_WRITTEN_TO_FOUR_PLACES
+        && drawn.about == expected.about
+}
+
+fn said_scaling(scaling: Scaling) -> String {
+    format!(
+        "a scale of {:.4} about {} {}",
+        scaling.factor, scaling.about.x, scaling.about.y
+    )
+}
+
+const SCALE_WRITTEN_TO_FOUR_PLACES: f32 = 0.000_05;

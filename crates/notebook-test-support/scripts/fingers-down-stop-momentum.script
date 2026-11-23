@@ -1,5 +1,5 @@
 # Fingers put down on the trackpad stop the momentum where it is, and nothing moves while they rest there. The
-# fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 3942.
+# fingers lift as in trackpad-momentum-linux, so 100 ms later the momentum has moved the viewport to 5588.
 
 library small
 host linux desktop
@@ -21,19 +21,19 @@ fingers up
 refresh
 wait 100 ms
 refresh
-expect viewport offset 4500
+expect viewport offset 5588
 
 # The frame the momentum asked for before the fingers came is still drawn, but nothing moves in it or after it.
 fingers down
 expect handled
 refresh
 expect frame
-expect viewport offset 4500
+expect viewport offset 5588
 wait 100 ms
 refresh
 expect no frame
 force frame
-expect viewport offset 4500
+expect viewport offset 5588
 
 # Fingers that rest longer than 50 ms before they lift start no momentum.
 fingers move 20 pixels down
@@ -41,7 +41,7 @@ wait 60 ms
 fingers up
 refresh
 expect frame
-expect viewport offset 4520
+expect viewport offset 5608
 wait 100 ms
 refresh
 expect no frame

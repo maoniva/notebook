@@ -1,6 +1,6 @@
-use geometry::{Point, pixels_from_whole_u32};
-use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollReason};
-use notebook_editor::{DragScrolling, PointerSelecting, SelectingBy};
+use geometry::Point;
+use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollerMove};
+use notebook_editor::SelectingPress;
 
 use notebook_view::NotebookView;
 
@@ -16,41 +16,53 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return EventOutcome::Ignored;
         };
-        let extended = PointerSelecting::extended(self.selection, modifiers);
-        let by = if extended.is_some() {
-            self.click_counting.forget();
-            SelectingBy::Character
-        } else {
-            self.click_counting
-                .press(point, time, state.preferences.double_click_interval)
+        let press = SelectingPress {
+            point,
+            modifiers,
+            time,
+            double_click_interval: state.preferences.double_click_interval,
         };
-        let Some(unit) = self
+        let selection = self.model.selection();
+        let mut selecting = std::mem::take(&mut self.pointer_selecting);
+        let action = self
             .placing_caret()
-            .and_then(|placing| placing.text_unit_at(point, by))
-        else {
+            .and_then(|placing| selecting.press(press, selection, &placing));
+        self.pointer_selecting = selecting;
+        let Some(action) = action else {
             return EventOutcome::Ignored;
         };
-        let (selecting, selection) = PointerSelecting::start(point, unit, by, extended);
-        self.selection = Some(selection);
-        self.held_typing_format = None;
-        self.library.end_undo_step();
-        self.caret_goal = None;
-        self.pointer_selecting = Some(selecting);
-        self.caret_blink.restart(time);
-        self.offer_toolbar();
-        self.report_own_change(false);
+        self.apply_action(action, time);
+        EventOutcome::Handled
+    }
+
+    pub(super) fn show_toolbar_on_right_click(
+        &mut self,
+        point: Point,
+        time: HostTime,
+    ) -> EventOutcome {
+        let selection = self.model.selection();
+        let mut selecting = std::mem::take(&mut self.pointer_selecting);
+        let action = self
+            .placing_caret()
+            .and_then(|placing| selecting.press_secondary(point, selection, &placing));
+        self.pointer_selecting = selecting;
+        let Some(action) = action else {
+            return EventOutcome::Ignored;
+        };
+        self.end_composition_for_own_change();
+        self.apply_action(action, time);
         EventOutcome::Handled
     }
 
     pub(super) fn drag_selection(&mut self, point: Point, time: HostTime) -> bool {
-        let Some(selecting) = self.pointer_selecting.as_mut() else {
+        if !self.pointer_selecting.is_pressed() {
             return false;
-        };
-        selecting.follow(point);
+        }
+        self.pointer_selecting.follow(point);
         let viewport_offset_before = self.view.as_ref().map(NotebookView::viewport_offset);
         self.scroll_while_selecting(time);
         let viewport_offset = self.view.as_ref().map(NotebookView::viewport_offset);
-        let selection_moved = self.follow_pointer_with_selection_head();
+        let selection_moved = self.follow_pointer_with_selection_head(time);
         if selection_moved {
             self.report_own_change(false);
         }
@@ -62,47 +74,46 @@ impl NotebookApp {
     }
 
     pub(super) fn scroll_while_selecting(&mut self, time: HostTime) {
-        let (Some(selecting), Some(view)) = (self.pointer_selecting.as_mut(), self.view.as_mut())
-        else {
+        let Some(view) = self.view.as_mut() else {
             return;
         };
         let viewport_offset_before = view.viewport_offset();
-        let distance_past = selecting.distance_past_viewport(view.viewport_height());
-        selecting.scrolling().follow(view, distance_past, time);
+        self.pointer_selecting.scroll_past_edge(view, time);
         if view.viewport_offset() != viewport_offset_before {
-            self.scroller_move_reason = Some(ScrollReason::Reveal);
+            self.scroller_move = Some(ScrollerMove::Animate);
         }
     }
 
     pub(super) fn keep_scrolling_while_selecting(&mut self) {
-        let (Some(selecting), Some(view)) = (self.pointer_selecting.as_ref(), self.view.as_ref())
-        else {
-            return;
-        };
-        let distance_past = selecting.distance_past_viewport(view.viewport_height());
-        if DragScrolling::goes_on(view, distance_past) {
+        if self
+            .view
+            .as_ref()
+            .is_some_and(|view| self.pointer_selecting.scrolls_past_edge(view))
+        {
             self.requests.push(HostRequest::Frame);
         }
     }
 
-    pub(super) fn follow_pointer_with_selection_head(&mut self) -> bool {
-        let Some(selecting) = self.pointer_selecting.clone() else {
-            return false;
-        };
-        let bottom = pixels_from_whole_u32(self.viewport_height().saturating_sub(1));
-        let pointer = selecting.pointer();
-        let point = Point::new(pointer.x, pointer.y.clamp(0.0, bottom));
-        let Some(selection) = self.placing_caret().and_then(|placing| {
-            let unit = placing.text_unit_at(point, selecting.by())?;
-            let before_first = placing.comes_before(unit.start, selecting.first_unit_start());
-            Some(selecting.selection_to(unit, before_first))
+    pub(super) fn follow_pointer_with_selection_head(&mut self, time: HostTime) -> bool {
+        let selection = self.model.selection();
+        let viewport_height = self.viewport_height();
+        let Some(action) = self.placing_caret().and_then(|placing| {
+            self.pointer_selecting
+                .selection_under_pointer(selection, &placing, viewport_height)
         }) else {
             return false;
         };
-        self.selection.replace(selection) != Some(selection)
+        self.apply_action(action, time);
+        true
     }
 
-    pub(super) const fn stop_selecting(&mut self) {
-        self.pointer_selecting = None;
+    pub(super) fn stop_selecting(&mut self, time: HostTime) {
+        if let Some(released) = self.pointer_selecting.release() {
+            self.apply_action(released, time);
+        }
+    }
+
+    pub(super) const fn cancel_selecting(&mut self) {
+        self.pointer_selecting.cancel();
     }
 }

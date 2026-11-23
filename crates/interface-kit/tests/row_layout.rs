@@ -119,7 +119,7 @@ fn a_worded_control_is_as_wide_as_its_word_and_ten_on_each_side() {
     let row = row_of_items(vec![RowItem::Control(Button::worded(
         &mut fonts,
         "Select All",
-        &Theme::LIGHT.sized_for(host_contract::PointerKind::Finger),
+        &Theme::LIGHT.for_pointer(host_contract::PointerKind::Finger),
     ))]);
     assert_eq!(row.control_rect(0).map(|rect| rect.size.width), Some(88.0));
 }
@@ -127,7 +127,7 @@ fn a_worded_control_is_as_wide_as_its_word_and_ten_on_each_side() {
 #[test]
 fn a_finger_s_row_is_fifty_tall_with_controls_of_thirty_eight() {
     let mut fonts = text_layout::Fonts::bundled();
-    let theme = interface_kit::Theme::LIGHT.sized_for(host_contract::PointerKind::Finger);
+    let theme = interface_kit::Theme::LIGHT.for_pointer(host_contract::PointerKind::Finger);
     let buttons = ["B", "I"]
         .iter()
         .map(|label| {

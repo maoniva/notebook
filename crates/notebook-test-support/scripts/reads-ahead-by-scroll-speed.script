@@ -91,6 +91,12 @@ refresh
 scroll 1 lines up
 wait 50 ms
 refresh
+scroll 1 lines up
+wait 50 ms
+refresh
+scroll 1 lines up
+wait 50 ms
+refresh
 expect block reads backward of 29 blocks
 
 # A fast scroll up, a click every 10 ms: 7,800 pixels a second, which reads 780 pixels ahead in 100 ms, more than

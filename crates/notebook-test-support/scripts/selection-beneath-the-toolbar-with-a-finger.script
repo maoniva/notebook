@@ -1,0 +1,46 @@
+# On iOS the platform draws the selection's highlight, its handles and the caret in views of its own, laid over the
+# app's frame, so a toolbar drawn in the frame lies beneath them where it floats over selected text, as it does over a
+# selection too long for it to float above or below. So that the selection shows beneath the toolbar instead, a frame
+# on such a host gives the toolbar, and the paper's fade under the covered top drawn after it, apart from the rest
+# (`Frame::over_selection`), and the host draws them on a layer of their own over its selection
+# (`docs/design/toolbar.md`, "What a host does about the platform's selection"). The frame as a whole looks as before.
+#
+# The platform selects the whole note, which runs from above the covered top to below the keyboard's top, so the
+# toolbar can float neither above nor below it, and lies over selected text, kept clear of the keyboard.
+
+note
+  body "Lunch with Sam on March 14 at noon, then the walk along the river to the old mill, and back by the bridge before the light goes, with a stop for tea at the corner and a look at the boats on the water."
+  body "On the way back, the market by the station for bread, apples and the good cheese, and flowers for the table if the stall is still open after five."
+  body "In the evening, the letters that have waited all week, the plan for the garden, and an early night before the train on Saturday morning."
+host ios
+app area 390 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+covered insets 47 0 34 0
+keyboard shows 300 pixels tall
+refresh
+platform selects 0 to 474
+platform asks for edit menu
+refresh
+wait 300 ms
+refresh
+expect frame like selection-beneath-the-toolbar-with-a-finger
+expect over the selection like toolbar-over-the-selection-with-a-finger
+
+# While it grows in, what goes over the selection grows with it.
+platform selects 0 to 473
+refresh
+wait 300 ms
+refresh
+platform selects 0 to 474
+platform asks for edit menu
+refresh
+wait 60 ms
+refresh
+expect over the selection like toolbar-growing-over-the-selection-with-a-finger
+
+appearance changes to dark
+wait 300 ms
+refresh
+expect over the selection like toolbar-over-the-selection-with-a-finger-dark

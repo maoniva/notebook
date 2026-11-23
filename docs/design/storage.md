@@ -140,7 +140,7 @@ own (`GLOSSARY.md`), so a row holds the whole block and nothing about any other 
 | `order_key` | The block's place among the blocks of its note. See "Order keys". |
 | `kind` | See "How a block is stored". |
 | `checkbox_checked` | Whether a checkbox list item is checked. It can be 1 only on a checkbox list item, so a block that stops being one cannot carry a stale state. |
-| `indent` | From 0 to 8, as `GLOSSARY.md` defines. The rule that a list item is at most one deeper than the block before it belongs to the edits (ADR 0002) and is not checked here. |
+| `indent` | From 0 to 8, as `GLOSSARY.md` defines. The list item rule, which limits how deep indenting a list item can put it, belongs to the edits (ADR 0002) and is not checked here: a stored list item can be any number deeper than the block before it. |
 | `text` | The block's text, UTF-8. |
 | `spans` | The block's formats. See "How a block is stored". |
 
@@ -559,6 +559,54 @@ it reads no block row; in the middle of the 8,200-block note that is about 4,000
 millisecond. The answer is the blocks in notebook order, each tagged with its note's id, and which of them is the block
 at the place, so that the caller knows whether either walk stopped at an end of the notebook.
 
+## Counting the list numbers above a read
+
+A numbered item's number counts the numbered items at its indent back to the nearest block that is shallower, or
+that is at its indent and is not a list item, or to the start of its note (`GLOSSARY.md`, "List"; `notebook-model`'s `ListNumbering`).
+When the loaded blocks start inside a list, the items it counts are partly above them, so a read whose first block
+becomes the first loaded block also gives the list numbering in force there: for each indent, how many numbered
+items count at it just before the read's first block, and that block's note. Those reads are the launch read, a read
+around a place, a read of a note's last blocks and a read backward from a block. A read forward joins the loaded
+blocks at their end and leaves their first block as it was, so it gives none, and a read of a note's first blocks or
+of the whole note starts at the note's start, where every count is 0.
+
+The app numbers the loaded blocks from that numbering instead of from nothing, so an item shows its number in the
+first frame that draws it and keeps it as the blocks above load. Neither the blocks above nor their layouts are
+needed, and the library file does not change: the count is worked out from each row's `kind` and `indent`, inside
+the read's own transaction, so it agrees with the blocks read.
+
+It walks back through the note from the read's first block, a page of rows at a time: 16 rows, then each page
+four times the one before, up to 4,096:
+
+```sql
+SELECT order_key, kind, checkbox_checked, indent FROM blocks
+WHERE note_row = (SELECT note_row FROM notes WHERE id = :note_id) AND order_key < :order_key
+ORDER BY order_key DESC LIMIT :page;
+```
+
+Every indent starts open. Going back, a block at indent `i` closes every indent deeper than `i`; at `i` itself, a
+numbered item adds one to the count while `i` is open, a bullet or checkbox list item leaves it, and any other block
+closes it. The walk stops as soon as every indent is closed, or at the note's start, and the next page starts at
+the last order key of the one before. A body block or a heading at indent 0 closes them all, so in most notes the
+walk reads a handful of rows; it reads back to the list's start only through a list, and only as far as the start
+of the outermost list the read's first block is in.
+
+Each page is one seek in `blocks_in_order` and reads the rows it returns. The first page is small because most walks
+stop within it, and a page costs the rows it returns whether or not the walk needs them all; pages of 256 rows from
+the start made the count cost 0.33 ms a read, where 16 rows cost under 0.1 ms. A list of a few thousand items costs
+a few thousand rows of three small values.
+
+Measured on 20 November 2026 on the Linux machine, in the middle of the 8,200-block note of the large generated
+library (block 4,100, whose walk back reads 33 rows to a body block at indent 0), 200 reads of 46 blocks each, with
+other builds running: a read around the place took 0.65 ms at the median with the count and 0.47 ms without it; a
+read backward 0.37 ms with it and 0.30 ms without. At blocks 2,000 and 6,000 the count added 0.06 to 0.08 ms. The
+budget for reading one screen of blocks, 95 in 100 within 4 ms (`docs/architecture.md`), holds.
+
+The app keeps the numbering in force before its first loaded block. A read that takes the place of the loaded
+blocks, or a read backward, brings a new one. When blocks are let go of at the start, the app runs the numbering on
+over the blocks it lets go of, so it needs nothing from storage. An edit touches only loaded blocks, so it never
+changes the numbering above them.
+
 ## Knowing the notebook height
 
 The notebook height is every note view and note separator (`GLOSSARY.md`). Step 3 of the launch read gives
@@ -702,7 +750,11 @@ note heights put them, and the viewport offset moves by the whole scroll all the
 2. **Replies that have come are taken in.** Their blocks join the loaded blocks at once, laid out or not.
 3. **Far blocks are let go of**: laid out blocks more than three viewport heights from the viewport
    (`SCREENS_KEPT_AROUND_VIEWPORT`), as before, and at an end where some are let go of, every block beyond them that
-   is not laid out yet.
+   is not laid out yet. A far block is kept while the block nearer the viewport than it lies less than two viewport
+   heights past the viewport's edge, the most that step 4 reads ahead: letting go of it would have step 4 read it
+   again in the same frame, and the two would take turns for ever. That happens where the margins between two notes'
+   blocks, 200 + 1 + 200 pixels, are taller than a viewport or two, as in an iPhone held sideways with the keyboard
+   up (`short-viewport-keeps-the-block-across-the-margins`).
 4. **Reads are sent ahead.** The app keeps the scroll speed: the scrolled distance between this frame and the oldest
    frame of the last 100 ms, over the host time between them, and 0 when no host time passed between them, as at
    rest or in a script that does not move the clock. In the direction the viewport moves, it wants laid out blocks
@@ -725,7 +777,9 @@ note heights put them, and the viewport offset moves by the whole scroll all the
    laid out in one frame, nearest the viewport first: each in turn is the next block above or below the laid out
    blocks, on the side where they reach less far past the viewport's edge, and the first after a read around a place
    is the block at the place. The frame that places a read around a place lays out more when that amount does not
-   reach from the place to the viewport's bottom, as many as do, so that a far place is shown whole in one frame.
+   reach from the viewport's top to its bottom, as many as do, so that a far place is shown whole in one frame. The
+   block at the place can start above the viewport's top, or below it when the place is in a top margin, so the
+   blocks are counted from where the estimate puts that block's top, not from the viewport's top.
    What is left is laid out in the frames after, each asked for at once.
 7. **Steps 2 to 6 repeat** while a step 2 took in a reply, so that storage that has answered by then, as the test
    host's always has unless a script holds replies back, gives the frame everything the old waiting gave it.

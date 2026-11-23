@@ -1,46 +1,9 @@
-use host_contract::{EventOutcome, HostRequest, HostTime};
-use notebook_editing::{Edit, StepJoining};
-use notebook_editor::{Action, indent_edit, kind_edit, move_edit};
-use notebook_model::{Block, BlockId, Kind, Selection};
+use notebook_model::{BlockId, Selection};
 use notebook_store::NoteBlock;
 
 use super::NotebookApp;
 
 impl NotebookApp {
-    pub(super) fn run_kind_action(&mut self, action: Action, time: HostTime) -> EventOutcome {
-        let Some(selection) = self.selection else {
-            return EventOutcome::Ignored;
-        };
-        self.load_blocks_beside(selection.head);
-        self.load_blocks_beside(selection.anchor);
-        let touched = self.blocks_touched_by(selection);
-        let edit = kind_edit(action, &touched)
-            .or_else(|| indent_edit(action, &touched))
-            .or_else(|| move_edit(action, &touched));
-        if edit.is_some_and(|edit| self.apply_edit_joining(&edit, StepJoining::Alone)) {
-            self.show_selection_moved(time, true);
-        }
-        EventOutcome::Handled
-    }
-
-    pub(super) fn check_by_press(&mut self, block: BlockId, time: HostTime) -> EventOutcome {
-        let Some(Kind::Checkbox { checked }) = self.loaded_block(block).map(Block::kind) else {
-            return EventOutcome::Ignored;
-        };
-        self.library.end_undo_step();
-        let edit = Edit::SetChecked {
-            first: block,
-            last: block,
-            checked: !checked,
-        };
-        if self.apply_edit_joining(&edit, StepJoining::Alone) {
-            self.caret_blink.restart(time);
-            self.requests.push(HostRequest::Frame);
-            self.report_own_change(true);
-        }
-        EventOutcome::Handled
-    }
-
     pub(super) fn blocks_touched_by(&self, selection: Selection) -> Vec<NoteBlock> {
         let loaded = self.library.loaded_blocks();
         let place = |block: BlockId| self.library.place_of(block);

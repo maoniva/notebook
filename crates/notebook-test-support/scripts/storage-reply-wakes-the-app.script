@@ -8,7 +8,7 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect viewport offset 4761
+expect viewport offset 5849
 expect paper in place of blocks 0 pixels
 expect block reads at launch
 
@@ -17,9 +17,9 @@ storage holds replies back
 app area 480 by 1600
 refresh
 expect frame
-expect viewport offset 5051
-expect paper in place of blocks 100 pixels
-expect block tops 5151 5419 5479 5513 5573 5633 5667 5727 5955 5989 6179 6239
+expect viewport offset 5505
+expect paper in place of blocks 18 pixels
+expect block tops 5523 5791 5851 5885 5945 6005 6039 6099 6327 6361 6551 6611
 expect block reads backward of 63 blocks
 refresh
 expect no frame
@@ -31,5 +31,5 @@ refresh
 expect frame
 expect paper in place of blocks 0 pixels
 expect no drift
-expect viewport offset 5159
-expect block tops 5259 5527 5587 5621 5681 5741 5775 5835 6063 6097 6287 6347
+expect viewport offset 5613
+expect block tops 5631 5899 5959 5993 6053 6113 6147 6207 6435 6469 6659 6719

@@ -32,7 +32,7 @@ impl NotebookApp {
             })
             .collect();
         let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
-        view.set_room_below_last_note(self.room_below_last_note());
+        view.set_room_below_last_note(self.keyboard_room);
         view.set_laid_out_run(run);
         match notebook
             .viewport_anchor

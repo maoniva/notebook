@@ -4,7 +4,7 @@
 # interval, 500 ms on the Linux desktop's fallback, or further apart in space than 4 pixels, are each a single click and put a caret.
 #
 # The note is that of click-places-caret: the body block's first line starts "Eggs, milk and a loaf of bread", 80
-# pixels from the left, with its top at 250.
+# pixels from the left, with its top at 277.
 
 note
   large heading "Groceries"
@@ -15,13 +15,13 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-expect block tops 192 250 310
+expect block tops 219 277 337
 
 # Two clicks on "milk", 200 ms apart.
-click at 150 260
+click at 150 287
 expect caret at note 1 block 2 offset 8
 wait 200 ms
-click at 150 260
+click at 150 287
 expect handled
 expect selection from note 1 block 2 offset 6 to note 1 block 2 offset 10
 refresh
@@ -30,24 +30,24 @@ expect no caret drawn
 
 # 501 ms after that click, the next is a single click again.
 wait 501 ms
-click at 150 260
+click at 150 287
 expect caret at note 1 block 2 offset 8
 
 # A second press within the interval but far from the first is a single click too.
 wait 100 ms
-click at 250 260
+click at 250 287
 expect caret at note 1 block 2 offset 22
 
 # Double clicking on "milk" and dragging right to "loaf" selects whole words up to the end of "loaf".
 wait 600 ms
-click at 150 260
+click at 150 287
 wait 100 ms
-press at 150 260
-move pointer to 232 260
+press at 150 287
+move pointer to 232 287
 expect selection from note 1 block 2 offset 6 to note 1 block 2 offset 21
 
 # Dragging left to "Eggs" keeps "milk" and selects back to the start of "Eggs".
-move pointer to 85 260
+move pointer to 85 287
 expect selection from note 1 block 2 offset 10 to note 1 block 2 offset 0
-release at 85 260
+release at 85 287
 refresh

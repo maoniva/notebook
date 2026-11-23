@@ -1,40 +1,31 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
-
 use geometry::{Point, Size, Vector};
 use host_contract::{Frame, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
-use notebook_test_support::{Recipe, make_generated_library, start_storage_that_answers_at_once};
+use notebook_test_support::{
+    Recipe, ScratchFolder, make_generated_library, start_storage_that_answers_at_once,
+};
 
 pub const LAUNCH_TIME: Time = Time::from_unix_millis(1_790_000_000_000);
 pub const WINDOW: Size = Size::new(480.0, 360.0);
 pub const TESTS_WRITTEN_AT_TEXT_SIZE: u16 = 17;
 
-static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
-
-pub fn new_test_folder() -> PathBuf {
-    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-app").join(format!(
-        "{}-{}",
-        std::process::id(),
-        NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
-    ));
-    if folder.exists() {
-        std::fs::remove_dir_all(&folder).expect("the old test folder is removed");
-    }
-    std::fs::create_dir_all(&folder).expect("the test folder is made");
-    folder
+/// A new, empty folder for one test's files, removed when the test passes.
+pub fn new_test_folder() -> ScratchFolder {
+    ScratchFolder::new("tests/notebook-app").expect("the test folder is made")
 }
 
-/// The app on the test host, opening a new copy of the small generated library in a window of `size`.
-pub fn open_small_library(size: Size) -> TestHost<NotebookApp> {
-    let path = new_test_folder().join("library.sqlite");
+/// The app on the test host, opening a new copy of the small generated library in a window of `size`, and the
+/// library's folder, which goes when the test passes.
+pub fn open_small_library(size: Size) -> (TestHost<NotebookApp>, ScratchFolder) {
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
     let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
     let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
         .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
-    TestHost::new(app, linux_desktop_state(size))
+    (TestHost::new(app, linux_desktop_state(size)), test_folder)
 }
 
 /// The place of a block of the small library in notebook order, counted from 0.
@@ -70,9 +61,12 @@ pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
             drawing::DisplayItem::GlyphRun(run) => Some(run.origin.y),
             drawing::DisplayItem::FillRect { .. }
             | drawing::DisplayItem::FillRoundedRect { .. }
+            | drawing::DisplayItem::RoundedRectShadow(_)
             | drawing::DisplayItem::StrokePath { .. }
             | drawing::DisplayItem::Clip { .. }
-            | drawing::DisplayItem::Faded { .. } => None,
+            | drawing::DisplayItem::FillRectFadingDown { .. }
+            | drawing::DisplayItem::Faded { .. }
+            | drawing::DisplayItem::Scaled { .. } => None,
         })
         .collect();
     tops.dedup();

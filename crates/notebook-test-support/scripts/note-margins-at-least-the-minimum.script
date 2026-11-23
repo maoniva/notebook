@@ -1,0 +1,72 @@
+# Every note view has a top margin and a bottom margin of at least 200 pixels. A note whose blocks leave the
+# viewport more room than the two minimums shares what is over them, 40 parts in 100 above its blocks and the rest
+# below; a note that leaves less, or is longer than the viewport, has exactly the minimums.
+#
+# The long note's 20 blocks are 34 tall: they start at 200 and end at 880, and its note view ends 200 below, at
+# 1080, where the note separator is. The note that almost fills the viewport has 12 blocks, 408 pixels, which leave
+# 192 of the 600, less than the two minimums: its note view starts at 1081, its blocks at 1281, they end at 1689,
+# and the note view ends at 1889. The short note's view starts at 1890; its one block leaves 600 - 400 - 34 = 166
+# pixels over the minimums, of which 66 go above: it starts at 1890 + 200 + 66 = 2156, with 200 + 100 = 300
+# below it. Each block holds only its number, so that the notes' estimated heights are their note heights.
+note
+  body "1"
+  body "2"
+  body "3"
+  body "4"
+  body "5"
+  body "6"
+  body "7"
+  body "8"
+  body "9"
+  body "10"
+  body "11"
+  body "12"
+  body "13"
+  body "14"
+  body "15"
+  body "16"
+  body "17"
+  body "18"
+  body "19"
+  body "20"
+note
+  body "1"
+  body "2"
+  body "3"
+  body "4"
+  body "5"
+  body "6"
+  body "7"
+  body "8"
+  body "9"
+  body "10"
+  body "11"
+  body "12"
+note
+  body "A short note."
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect viewport offset 1890
+expect block tops 2156
+
+scroll 1890 pixels up
+refresh
+expect frame
+expect viewport offset 0
+expect block tops 200 234 268 302 336 370 404 438 472 506 540 574
+
+scroll 800 pixels down
+refresh
+expect frame
+expect viewport offset 800
+expect block tops 778 812 846 1281 1315 1349 1383
+
+scroll 800 pixels down
+refresh
+expect frame
+expect viewport offset 1600
+expect block tops 1587 1621 1655 2156

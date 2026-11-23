@@ -8,6 +8,7 @@ host linux desktop, macos desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
+window gains focus
 refresh
 expect caret at note 1 block 2 offset 7
 
@@ -51,4 +52,4 @@ expect caret at note 1 block 1 offset 0
 press keys for move left
 expect caret at note 1 block 1 offset 0
 refresh
-expect caret drawn at 79 225
+expect caret drawn at 79 252

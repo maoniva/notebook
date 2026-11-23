@@ -1,0 +1,107 @@
+# The keys for a note's start and end move the caret to the start of the note's first block and the end of its last,
+# and pressed again there, on to the start of the note before or the end of the note after. With Shift they move the
+# selection head the same way and keep the selection anchor. At the first note's start and the last note's end they
+# leave the selection where it is. Each note view is at least as tall as the viewport, so each move to another note
+# moves the viewport to show the caret.
+
+note
+  large heading "Groceries"
+  body "Eggs and milk"
+  body "Bread"
+note
+  body "Call the bank"
+  body "Ask about the letter"
+  body "Before Friday"
+note
+  body "Book the train"
+  body "Pack the bag"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+launch again with the viewport anchor saved at note 2 block 2, 0 pixels below the viewport top
+refresh
+expect caret at note 2 block 2 offset 0
+expect viewport offset 874
+press keys for move right
+press keys for move right
+press keys for move right
+expect caret at note 2 block 2 offset 3
+
+# From the middle of the second note to its start, then on to the first note's start, where it stays.
+press keys for move to note start
+expect handled
+expect caret at note 2 block 1 offset 0
+expect viewport offset 840
+press keys for move to note start
+expect caret at note 1 block 1 offset 0
+expect viewport offset 247
+press keys for move to note start
+expect handled
+expect caret at note 1 block 1 offset 0
+expect viewport offset 247
+refresh
+expect frame
+
+# From the first note's start to its end, then on to the end of each note after, and staying at the last note's end.
+press keys for move to note end
+expect caret at note 1 block 3 offset 5
+expect viewport offset 247
+press keys for move to note end
+expect caret at note 2 block 3 offset 13
+expect viewport offset 334
+press keys for move to note end
+expect caret at note 3 block 2 offset 12
+expect viewport offset 914
+press keys for move to note end
+expect handled
+expect caret at note 3 block 2 offset 12
+expect viewport offset 914
+refresh
+expect frame
+
+# With Shift, from the middle of the last note, to its start and on to the start of the note before.
+press keys for move up
+press keys for move to line start
+press keys for move right
+press keys for move right
+press keys for move right
+press keys for move right
+expect caret at note 3 block 1 offset 4
+press keys for extend selection to note start
+expect handled
+expect selection from note 3 block 1 offset 4 to note 3 block 1 offset 0
+expect viewport offset 914
+press keys for extend selection to note start
+expect selection from note 3 block 1 offset 4 to note 2 block 1 offset 0
+expect viewport offset 840
+
+# Then to the end of that note, and on to the end of the last note, where it stays.
+press keys for extend selection to note end
+expect selection from note 3 block 1 offset 4 to note 2 block 3 offset 13
+expect viewport offset 840
+press keys for extend selection to note end
+expect selection from note 3 block 1 offset 4 to note 3 block 2 offset 12
+expect viewport offset 914
+press keys for extend selection to note end
+expect handled
+expect selection from note 3 block 1 offset 4 to note 3 block 2 offset 12
+expect viewport offset 914
+refresh
+expect frame
+
+# With Shift at the first note's start the selection stays a caret there, and goes on to the note's end.
+press keys for move to notebook start
+expect caret at note 1 block 1 offset 0
+press keys for extend selection to note start
+expect handled
+expect caret at note 1 block 1 offset 0
+expect viewport offset 0
+press keys for extend selection to note end
+expect selection from note 1 block 1 offset 0 to note 1 block 3 offset 5
+expect viewport offset 0
+press keys for extend selection to note end
+expect selection from note 1 block 1 offset 0 to note 2 block 3 offset 13
+expect viewport offset 334
+refresh
+expect frame

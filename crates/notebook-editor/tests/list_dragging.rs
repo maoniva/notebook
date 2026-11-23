@@ -4,13 +4,13 @@ use geometry::{Point, Vector};
 use host_contract::HostTime;
 use notebook_editing::LoadedRun;
 use notebook_editor::{
-    ListDragFrame, ListDragLift, ListDragPress, ListDragRelease, ListDragScene, ListDragging,
-    MovedBlock,
+    Action, ListDragFrame, ListDragLift, ListDragMove, ListDragPress, ListDragRelease,
+    ListDragScene, ListDragging, MovedBlock,
 };
-use notebook_model::{BlockId, NoteBlock};
+use notebook_model::{BlockId, Indent, Kind, NoteBlock};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NoteViewMargins, NotebookView};
 
-use crate::list_drag_place::{bullets, id};
+use crate::list_drag_place::{bullets, id, list_items};
 
 const BLOCK_HEIGHT: u32 = 34;
 
@@ -57,9 +57,14 @@ const fn moved(block: BlockId, y: f32) -> MovedBlock {
     }
 }
 
-fn drag_first_item_down(reduces_motion: bool) -> (Vec<ListDragFrame>, ListDragRelease) {
-    let blocks = bullets(&[0, 0, 0]);
-    let mut view = view_of(&blocks);
+struct ListDragOutcome {
+    frames: Vec<ListDragFrame>,
+    moves: Vec<ListDragMove>,
+    release: ListDragRelease,
+}
+
+fn drag_first_item(blocks: &[NoteBlock], down: f32, reduces_motion: bool) -> ListDragOutcome {
+    let mut view = view_of(blocks);
     let top = view.laid_out_blocks()[0].block_top;
     let press_y = f32::from(u16::try_from(top).expect("a small block top")) + 13.0;
     let mut dragging = ListDragging::default();
@@ -73,7 +78,7 @@ fn drag_first_item_down(reduces_motion: bool) -> (Vec<ListDragFrame>, ListDragRe
         &view,
     );
     let run = LoadedRun {
-        blocks: &blocks,
+        blocks,
         reaches_start: true,
         reaches_end: true,
     };
@@ -82,11 +87,24 @@ fn drag_first_item_down(reduces_motion: bool) -> (Vec<ListDragFrame>, ListDragRe
         view: &mut view,
         indent_step: 28,
     };
-    dragging.move_pointer(Point::new(16.0, press_y + 48.0), &mut scene, at(0));
+    let mut moves = Vec::new();
+    if down > 0.0 {
+        moves.push(dragging.move_pointer(Point::new(16.0, press_y + down), &mut scene, at(0)));
+        moves.push(dragging.move_pointer(Point::new(16.0, press_y + down), &mut scene, at(0)));
+    }
     let lifted = dragging.frame(&mut view, at(0));
-    let release = dragging.release(&view, at(0));
+    let release = dragging.release(&view, run, at(0));
     let settling = dragging.frame(&mut view, at(0));
-    (vec![lifted, settling], release)
+    ListDragOutcome {
+        frames: vec![lifted, settling],
+        moves,
+        release,
+    }
+}
+
+fn drag_first_item_down(reduces_motion: bool) -> (Vec<ListDragFrame>, ListDragRelease) {
+    let outcome = drag_first_item(&bullets(&[0, 0, 0]), 48.0, reduces_motion);
+    (outcome.frames, outcome.release)
 }
 
 #[test]
@@ -102,6 +120,41 @@ fn with_reduced_motion_the_blocks_go_to_their_places_at_once() {
     let (frames, release) = drag_first_item_down(true);
     assert_eq!(frames[0].moved, [moved(id(2), -34.0), moved(id(1), 48.0)]);
     assert!(!frames[0].goes_on);
-    assert!(matches!(release, ListDragRelease::Dropped(Some(_))));
+    assert_eq!(
+        release,
+        ListDragRelease::Acts(Action::DropListItem {
+            gap: 1,
+            indent: Indent::new(0).expect("an indent"),
+        })
+    );
     assert_eq!(frames[1], ListDragFrame::default());
+}
+
+#[test]
+fn moving_past_the_threshold_lifts_the_item_once() {
+    let outcome = drag_first_item(&bullets(&[0, 0, 0]), 48.0, false);
+
+    assert_eq!(
+        outcome.moves,
+        [
+            ListDragMove::Lifted(Action::LiftListItem(id(1))),
+            ListDragMove::Taken
+        ]
+    );
+}
+
+#[test]
+fn a_click_on_a_checkbox_list_marker_checks_it_and_on_another_list_marker_places_the_caret() {
+    let checkboxes = list_items(Kind::Checkbox { checked: false }, &[0, 0, 0]);
+
+    let on_checkbox = drag_first_item(&checkboxes, 0.0, false).release;
+    let on_bullet = drag_first_item(&bullets(&[0, 0, 0]), 0.0, false).release;
+
+    assert_eq!(
+        [on_checkbox, on_bullet],
+        [
+            ListDragRelease::Acts(Action::ToggleCheckedAt(id(1))),
+            ListDragRelease::ClickedMarker(id(1)),
+        ]
+    );
 }

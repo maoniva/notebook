@@ -8,6 +8,7 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod scroller_requests;
 mod source_size;
 mod unsafe_folders;
 
@@ -25,6 +26,8 @@ pub struct Check {
     pub summary: &'static str,
     /// What the check leaves out, printed after its result, if it leaves out anything a reader could expect.
     pub limits: Option<&'static str>,
+    /// Whether the check reads a Markdown file, so that `cargo xtask check --docs` runs it.
+    pub reads_docs: bool,
     /// Finds every place that breaks the rule, or says why the check could not run.
     pub run: fn(&Workspace) -> Result<Vec<Violation>, String>,
 }
@@ -52,6 +55,7 @@ pub const ALL: &[Check] = &[
     source_size::CHECK,
     lint_markers::CHECK,
     comments::CHECK,
+    scroller_requests::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

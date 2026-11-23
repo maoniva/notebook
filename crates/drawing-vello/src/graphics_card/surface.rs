@@ -107,6 +107,15 @@ impl GraphicsCardSurface {
         }
     }
 
+    /// The same surface, presenting its frames over what lies behind its layer: where a frame draws nothing, or draws
+    /// see-through, what is behind shows, as on a layer laid over another's.
+    #[must_use]
+    pub const fn see_through(mut self) -> Self {
+        self.config.alpha_mode = wgpu::CompositeAlphaMode::PostMultiplied;
+        self.needs_configuring = true;
+        self
+    }
+
     /// The size frames are drawn at, in device pixels.
     #[must_use]
     pub fn size(&self) -> FrameSize {
@@ -246,9 +255,20 @@ fn off_screen_texture(device: &wgpu::Device, config: &wgpu::SurfaceConfiguration
 fn rgba_rows(bgra: &[u8], copy: &FrameCopy) -> Vec<u8> {
     let row_length = usize::from(copy.size.width) * 4;
     let bytes_per_row = usize::try_from(copy.bytes_per_row).unwrap_or(usize::MAX);
-    bgra.chunks(bytes_per_row)
-        .take(usize::from(copy.size.height))
-        .flat_map(|row| row[..row_length].as_chunks::<4>().0)
-        .flat_map(|[blue, green, red, alpha]| [*red, *green, *blue, *alpha])
-        .collect()
+    let height = usize::from(copy.size.height);
+    let mut rgba = Vec::with_capacity(row_length * height);
+    for row in bgra.chunks(bytes_per_row).take(height) {
+        rgba.extend_from_slice(&row[..row_length]);
+    }
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        *pixel = rgba_from_bgra(u32::from_le_bytes(*pixel)).to_le_bytes();
+    }
+    rgba
+}
+
+const fn rgba_from_bgra(bgra: u32) -> u32 {
+    let green_and_alpha = bgra & 0xFF00_FF00;
+    let red = (bgra >> 16) & 0xFF;
+    let blue = (bgra & 0xFF) << 16;
+    green_and_alpha | red | blue
 }

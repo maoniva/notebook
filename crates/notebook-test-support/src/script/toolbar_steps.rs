@@ -1,5 +1,6 @@
-use geometry::{Insets, Point, Rect, Size};
-use host_contract::{InputOffset, InputSelection};
+use drawing::Colour;
+use geometry::{Insets, Point, Rect, Scaling, Size};
+use host_contract::{ClippedPlace, InputOffset, InputSelection};
 
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -11,10 +12,19 @@ pub enum ToolbarStep {
     Covered(Insets),
     Keyboard(Option<f32>),
     PlatformSelects(InputSelection),
+    PlatformAsksForEditMenu { after_tap_in_place: bool },
+    PlatformDragsSelection { started: bool },
+    KeyboardFloatsCaret { started: bool },
     ExpectToolbar(Option<Rect>),
+    ExpectToolbarOpacity(u8),
+    ExpectToolbarScaling(Scaling),
+    ExpectChosenHeading(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
-    ExpectPasteControl(Option<Rect>),
+    ExpectPasteControl(Option<ClippedPlace>),
+    ExpectPasteControlColours { ink: Colour, fill: Colour },
+    ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
+    ExpectPasteControlScaling(Scaling),
     PressPlatformPasteControl,
 }
 
@@ -51,6 +61,37 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
             InputSelection { anchor, head },
         )))
     }),
+    ("platform asks for edit menu", |values| {
+        let after_tap_in_place = values.next_is("after");
+        if after_tap_in_place {
+            for word in ["after", "a", "tap", "in", "place"] {
+                values.exactly(word)?;
+            }
+        }
+        Ok(Step::Toolbar(ToolbarStep::PlatformAsksForEditMenu {
+            after_tap_in_place,
+        }))
+    }),
+    ("platform starts dragging the selection", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
+            started: true,
+        }))
+    }),
+    ("platform stops dragging the selection", |_| {
+        Ok(Step::Toolbar(ToolbarStep::PlatformDragsSelection {
+            started: false,
+        }))
+    }),
+    ("keyboard starts floating the caret", |_| {
+        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret {
+            started: true,
+        }))
+    }),
+    ("keyboard stops floating the caret", |_| {
+        Ok(Step::Toolbar(ToolbarStep::KeyboardFloatsCaret {
+            started: false,
+        }))
+    }),
     ("expect toolbar at", |values| {
         let x = values.number("an x in pixels")?;
         let y = values.number("a y in pixels")?;
@@ -63,14 +104,69 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
     ("expect no toolbar", |_| {
         Ok(Step::Toolbar(ToolbarStep::ExpectToolbar(None)))
     }),
-    ("expect toolbar controls", read_expect_controls),
-    ("expect paste control at", |values| {
+    ("expect toolbar opacity", |values| {
+        let opacity = values.number("an opacity from 0 to 255")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectToolbarOpacity(opacity)))
+    }),
+    ("expect toolbar scale", |values| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectToolbarScaling(
+            read_scaling(values)?,
+        )))
+    }),
+    ("expect chosen heading at", |values| {
         let x = values.number("an x in pixels")?;
         let y = values.number("a y in pixels")?;
         let size: Size = app_area_size(values)?;
-        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(Some(
+        Ok(Step::Toolbar(ToolbarStep::ExpectChosenHeading(Some(
             Rect::new(Point::new(x, y), size),
         ))))
+    }),
+    ("expect no chosen heading", |_| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectChosenHeading(None)))
+    }),
+    ("expect toolbar controls", read_expect_controls),
+    ("expect paste control at", |values| {
+        let rect = read_rect(values)?;
+        for word in ["clipped", "to"] {
+            values.exactly(word)?;
+        }
+        let clip = read_rect(values)?;
+        values.exactly("rounded")?;
+        let clip_corner_radius = values.number("a corner radius in pixels")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(Some(
+            ClippedPlace {
+                rect,
+                clip,
+                clip_corner_radius,
+            },
+        ))))
+    }),
+    ("expect paste control ink", |values| {
+        let ink = read_colour(values)?;
+        values.exactly("on")?;
+        let fill = read_colour(values)?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlColours {
+            ink,
+            fill,
+        }))
+    }),
+    ("expect paste control opacity", |values| {
+        let opacity = values.number("an opacity from 0 to 255")?;
+        values.exactly("taking")?;
+        let takes_presses = !values.next_is("no");
+        if !takes_presses {
+            values.exactly("no")?;
+        }
+        values.exactly("presses")?;
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlOpacity {
+            opacity,
+            takes_presses,
+        }))
+    }),
+    ("expect paste control scale", |values| {
+        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlScaling(
+            read_scaling(values)?,
+        )))
     }),
     ("expect no paste control", |_| {
         Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(None)))
@@ -83,6 +179,31 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::ExpectEditMenusShown(count)))
     }),
 ];
+
+fn read_rect(values: &mut Values) -> Result<Rect, String> {
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    let size: Size = app_area_size(values)?;
+    Ok(Rect::new(Point::new(x, y), size))
+}
+
+fn read_scaling(values: &mut Values) -> Result<Scaling, String> {
+    let factor = values.number("a scale, 1 for the whole size")?;
+    values.exactly("about")?;
+    let x = values.number("an x in pixels")?;
+    let y = values.number("a y in pixels")?;
+    Ok(Scaling::new(Point::new(x, y), factor))
+}
+
+fn read_colour(values: &mut Values) -> Result<Colour, String> {
+    let mut channel = || values.number("a channel from 0 to 255");
+    Ok(Colour {
+        red: channel()?,
+        green: channel()?,
+        blue: channel()?,
+        alpha: channel()?,
+    })
+}
 
 fn read_expect_controls(values: &mut Values) -> Result<Step, String> {
     let mut controls = Vec::new();

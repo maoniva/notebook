@@ -17,12 +17,13 @@ pub struct PulledNewNoteControl {
     row: Option<Row>,
     pull: NewNotePull,
     drawn: Option<Rect>,
+    opacity: u8,
 }
 
 impl NotebookApp {
     pub(super) fn open_new_note_pull(&mut self, state: HostState) {
         if state.abilities.primary_pointer == PointerKind::Finger {
-            self.new_note_pull.row = Some(self.new_note_row(state));
+            self.new_note_pull.row = Some(Self::new_note_row(state));
         }
     }
 
@@ -52,7 +53,7 @@ impl NotebookApp {
         EventOutcome::Handled
     }
 
-    pub(super) fn draw_new_note_pull(&mut self, state: HostState, display_list: &mut DisplayList) {
+    pub(super) fn place_new_note_pull(&mut self, state: HostState) {
         let toolbar_shown = self.toolbar_shown();
         let viewport_height = i32::try_from(self.viewport_height()).unwrap_or(i32::MAX);
         let control = &mut self.new_note_pull;
@@ -63,6 +64,7 @@ impl NotebookApp {
         let distance = control.pull.distance();
         let room_height = pixels_from_whole(i32::try_from(distance).unwrap_or(i32::MAX));
         row.set_theme(theme_for(state));
+        row.set_device_scale(state.area.scale);
         let row_size = row.size();
         if toolbar_shown || room_height < row_size.height {
             return;
@@ -81,24 +83,22 @@ impl NotebookApp {
                 / NEW_NOTE_PULL.arming_distance.max(1);
             u8::try_from(faint).unwrap_or(NEW_NOTE_PULL.opacity_before_armed)
         };
-        row.draw_faded(opacity, display_list);
+        control.opacity = opacity;
         control.drawn = row.control_rect(0);
+    }
+
+    pub(super) fn draw_new_note_pull(&self, display_list: &mut DisplayList) {
+        let control = &self.new_note_pull;
+        if let (Some(row), Some(_)) = (control.row.as_ref(), control.drawn) {
+            row.draw_faded(control.opacity, display_list);
+        }
     }
 
     pub(super) const fn drawn_new_note_pull(&self) -> Option<Rect> {
         self.new_note_pull.drawn
     }
 
-    fn distance_past_end(&self) -> u32 {
-        self.view
-            .as_ref()
-            .zip(self.scroller)
-            .map_or(0, |(view, scroller)| {
-                u32::try_from(scroller.bounce(view)).unwrap_or(0)
-            })
-    }
-
-    fn play_haptic(&mut self, haptic: Haptic) {
+    pub(super) fn play_haptic(&mut self, haptic: Haptic) {
         if self
             .host_state
             .is_some_and(|state| state.abilities.haptics == Haptics::Played)

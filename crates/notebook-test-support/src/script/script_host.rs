@@ -1,27 +1,18 @@
 use std::time::Duration;
 
 use drawing_vello::Image;
-use geometry::{Insets, Point, Rect, Size};
+use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle, Modifiers,
-    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ScrollEvent,
-    ScrollerMotion, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
+    Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion,
+    ScrollerName, ServiceResult, WindowPlace,
 };
-use host_test::{ScrollerPlace, TestHost, draw_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
+use crate::script::mouse_phase::MousePhase;
 
-/// What a script's mouse does: moves, or presses or releases its primary button.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MousePhase {
-    /// The mouse moves.
-    Move,
-    /// The primary button goes down.
-    Press,
-    /// The primary button goes up.
-    Release,
-}
+mod test_host;
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
 ///
@@ -57,12 +48,45 @@ pub trait ScriptHost {
     /// Sends scrolling input to a host that does not own its scroller.
     fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome;
 
-    /// Sends a move of the scroller a host owns.
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome;
+    /// Turns a wheel with no gesture around it, on a host that owns its scrollers, as the platform's scrollers take
+    /// it: the scroller under it moves, or its parent when the wheel turns across the scroller's axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that cannot play the platform's scrollers.
+    fn turn_platform_wheel(&mut self, scroll: ScrollEvent) -> Result<EventOutcome, String> {
+        let _ = scroll;
+        Err("this host turns no wheel of the platform's".to_owned())
+    }
 
-    /// Where the scroller a host owns is, or `None` for a host that owns none or cannot tell.
-    fn scroller(&self) -> Option<ScrollerPlace> {
-        None
+    /// Pans a finger from `start` by `movement`, on a host that owns its scrollers, as the platform's scrollers take
+    /// the pan: the scroller under it moves, or its parent when the pan is across the scroller's axis, and none for a
+    /// pan that starts on the toolbar but the row's along its axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that cannot play the platform's scrollers.
+    fn pan_platform_finger(
+        &mut self,
+        start: Point,
+        movement: Vector,
+    ) -> Result<EventOutcome, String> {
+        let _ = (start, movement);
+        Err("this host pans no finger of the platform's".to_owned())
+    }
+
+    /// Sends a move of the scroller named `name`, one of [`Self::scrollers`], of a host that owns its scrollers.
+    fn move_scroller(
+        &mut self,
+        name: ScrollerName,
+        scroller_offset: f64,
+        motion: ScrollerMotion,
+    ) -> EventOutcome;
+
+    /// The scrollers that live on a host that owns its scrollers, each as the platform holds it, or none for a host
+    /// that owns none.
+    fn scrollers(&self) -> Vec<Scroller> {
+        Vec::new()
     }
 
     /// Gives the app area a new size, as when the window is resized.
@@ -157,6 +181,24 @@ pub trait ScriptHost {
     /// Returns why the host has no such image, such as frames presented at another scale.
     fn last_frame_image(&self) -> Result<Option<Image>, String>;
 
+    /// An image of what the last frame gave to go over the selection, clear everywhere else, at one image pixel per
+    /// pixel, to compare with a stored image.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host has no such image, such as a host that draws its frames on one layer.
+    fn last_over_selection_image(&self) -> Result<Option<Image>, String> {
+        Err("this host draws its frames on one layer".to_owned())
+    }
+
+    /// An image of the last frame as a screen of the frame's scale shows it, at one image pixel per device pixel,
+    /// to measure what it drew.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host has no such image.
+    fn last_frame_device_image(&self) -> Result<Option<Image>, String>;
+
     /// How far each channel of each pixel of the host's frames may differ from the processor renderer the stored
     /// images were drawn with: none for a host that draws on the processor, and 2 for one that draws on the graphics
     /// card (`docs/design/scripts.md`).
@@ -178,6 +220,17 @@ pub trait ScriptHost {
         Err("this host's platform reports no covered parts and no on-screen keyboard".to_owned())
     }
 
+    /// Changes the platform's appearance to `appearance`, as the person does in the platform's settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a real window whose appearance is the platform's.
+    fn change_appearance(&mut self, appearance: Appearance) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host cannot change the platform's appearance to {appearance:?}"
+        ))
+    }
+
     /// Moves the selection through the text input document, as the platform's selection gestures do.
     ///
     /// # Errors
@@ -188,12 +241,44 @@ pub trait ScriptHost {
         Err("this host's platform moves no selection through the text input document".to_owned())
     }
 
+    /// The platform asks for its own edit menu, as it does when the person selects text or taps the caret where it
+    /// already is; `after_tap_in_place` says a short tap left the selection as it was.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a host whose platform shows no edit menu of its own.
+    fn ask_for_edit_menu(&mut self, after_tap_in_place: bool) -> Result<EventOutcome, String> {
+        let _ = after_tap_in_place;
+        Err("this host's platform asks for no edit menu of its own".to_owned())
+    }
+
+    /// A finger begins dragging the selection by a gesture of the platform's when `started`, or ends it.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose selection gestures the app runs itself.
+    fn drag_selection_by_platform(&mut self, started: bool) -> Result<EventOutcome, String> {
+        let _ = started;
+        Err("this host's platform runs no selection gestures of its own".to_owned())
+    }
+
+    /// The keyboard begins floating the caret when `started`, as the person holds its space bar and drags, or the
+    /// finger lifts.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as a platform whose selection gestures the app runs itself.
+    fn float_caret_by_keyboard(&mut self, started: bool) -> Result<EventOutcome, String> {
+        let _ = started;
+        Err("this host's keyboard floats no caret".to_owned())
+    }
+
     /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
     ///
     /// # Errors
     ///
     /// Returns why the host cannot tell.
-    fn last_paste_control(&self) -> Result<Option<Rect>, String> {
+    fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
@@ -228,201 +313,5 @@ pub trait ScriptHost {
     /// Returns what went wrong after the last step, such as a frame presented while nothing happened.
     fn finish(&mut self) -> Result<(), String> {
         Ok(())
-    }
-}
-
-impl ScriptHost for TestHost<NotebookApp> {
-    fn app(&self) -> &NotebookApp {
-        Self::app(self)
-    }
-
-    fn state(&self) -> HostState {
-        Self::state(self)
-    }
-
-    fn refresh(&mut self) -> Result<bool, String> {
-        Ok(Self::refresh(self).is_some())
-    }
-
-    fn force_frame(&mut self) -> Result<(), String> {
-        Self::force_frame(self);
-        Ok(())
-    }
-
-    fn pass_thread_wakes(&mut self) {
-        Self::pass_thread_wakes(self);
-    }
-
-    fn advance_time(&mut self, duration: Duration) {
-        Self::advance_time(self, duration);
-    }
-
-    fn send_scroll(&mut self, scroll: ScrollEvent) -> EventOutcome {
-        Self::send_scroll(self, scroll)
-    }
-
-    fn move_scroller(&mut self, scroller_offset: f64, motion: ScrollerMotion) -> EventOutcome {
-        Self::move_scroller(self, scroller_offset, motion)
-    }
-
-    fn scroller(&self) -> Option<ScrollerPlace> {
-        Self::scroller(self)
-    }
-
-    fn resize_app_area(&mut self, size: Size) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
-        state.area.size = size;
-        Ok(self.set_state(state))
-    }
-
-    fn place_window(&mut self, place: WindowPlace) -> Result<EventOutcome, String> {
-        if !place.maximised && Self::state(self).area.size != place.size {
-            self.resize_app_area(place.size)?;
-        }
-        Ok(Self::place_window(self, place))
-    }
-
-    fn window_place_at_open(&self) -> Option<WindowPlace> {
-        Self::window_place_at_open(self)
-    }
-
-    fn send_mouse(
-        &mut self,
-        phase: MousePhase,
-        position: Point,
-        modifiers: Modifiers,
-    ) -> EventOutcome {
-        let (phase, button) = match phase {
-            MousePhase::Move => (PointerPhase::Move, None),
-            MousePhase::Press => (PointerPhase::Down, Some(PointerButton::Primary)),
-            MousePhase::Release => (PointerPhase::Up, Some(PointerButton::Primary)),
-        };
-        self.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position,
-            button,
-            modifiers,
-        })
-    }
-
-    fn send_finger(
-        &mut self,
-        pointer: PointerId,
-        phase: PointerPhase,
-        position: Point,
-    ) -> Result<EventOutcome, String> {
-        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary);
-        Ok(self.send_pointer(PointerEvent {
-            pointer,
-            kind: PointerKind::Finger,
-            phase,
-            position,
-            button,
-            modifiers: Modifiers::NONE,
-        }))
-    }
-
-    fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
-        Self::send_key(self, key).unwrap_or(EventOutcome::Ignored)
-    }
-
-    fn set_window_focus(&mut self, focused: bool) -> EventOutcome {
-        Self::set_window_focus(self, focused)
-    }
-
-    fn send_lifecycle(&mut self, lifecycle: Lifecycle) {
-        Self::send_lifecycle(self, lifecycle);
-    }
-
-    fn commit_text(&mut self, text: &str) -> EventOutcome {
-        Self::commit_text(self, text);
-        EventOutcome::Handled
-    }
-
-    fn use_input_method(&mut self, input: &InputMethodInput) -> Result<EventOutcome, String> {
-        match input {
-            InputMethodInput::Composes {
-                text,
-                selection_in_text,
-                clauses,
-            } => self.compose(text, *selection_in_text, clauses.clone()),
-            InputMethodInput::EndsComposing => self.end_composing(),
-            InputMethodInput::DeletesAroundSelection {
-                before_bytes,
-                after_bytes,
-            } => self.delete_surrounding(*before_bytes, *after_bytes),
-            InputMethodInput::Replaces { range, text } => self.replace_text(*range, text),
-        }
-        Ok(EventOutcome::Handled)
-    }
-
-    fn cover_app_area(
-        &mut self,
-        covered: Insets,
-        keyboard: Option<Rect>,
-    ) -> Result<EventOutcome, String> {
-        let mut state = Self::state(self);
-        state.area.covered = covered;
-        state.area.keyboard = keyboard;
-        Ok(self.set_state(state))
-    }
-
-    fn select_by_platform(&mut self, selection: InputSelection) -> Result<EventOutcome, String> {
-        self.set_selection(selection);
-        Ok(EventOutcome::Handled)
-    }
-
-    fn edit_menus_shown(&self) -> Option<usize> {
-        Some(Self::edit_menus_shown(self))
-    }
-
-    fn last_paste_control(&self) -> Result<Option<Rect>, String> {
-        Ok(self.last_frame().and_then(|frame| frame.paste_control))
-    }
-
-    fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
-        if Self::state(self).abilities.paste_control != host_contract::PasteControl::Platform {
-            return Err("this host lays no paste control of the platform's".to_owned());
-        }
-        if self
-            .last_frame()
-            .and_then(|frame| frame.paste_control)
-            .is_none()
-        {
-            return Err(
-                "expected the last frame to name the platform's paste control, but it names none"
-                    .to_owned(),
-            );
-        }
-        Ok(self.send_text_command(host_contract::TextCommand::Paste))
-    }
-
-    fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
-        let state = Self::state(self);
-        *self = Self::new(app, state);
-        Ok(())
-    }
-
-    fn take_requests(&mut self) -> Vec<HostRequest> {
-        Self::take_requests(self)
-    }
-
-    fn answer_service(
-        &mut self,
-        id: RequestId,
-        result: ServiceResult,
-    ) -> Result<EventOutcome, String> {
-        Ok(Self::answer_service(self, id, result))
-    }
-
-    fn has_drawn_frame(&self) -> bool {
-        self.last_frame().is_some()
-    }
-
-    fn last_frame_image(&self) -> Result<Option<Image>, String> {
-        Ok(self.last_frame().map(draw_image))
     }
 }

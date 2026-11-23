@@ -1,0 +1,30 @@
+# On the Mac's Retina display, at a scale of 2, the scroll view's offset moves by half points, and the notes are drawn
+# at each half pixel it reaches, as `NSTextView` draws its text. A move of a quarter point stays on the half pixel, as
+# AppKit keeps the scroll view's offset there, so it draws nothing new.
+
+library small
+host macos desktop
+app area 480 by 360 at scale 2
+launched at 2026-09-21 14:13:20
+
+refresh
+move scroller notebook by -156 dragging
+refresh
+expect viewport offset 5693
+expect blocks drawn at -38 22
+
+move scroller notebook by -0.5 decelerating
+refresh
+expect frame
+expect viewport offset 5692
+expect blocks drawn at -37.5 22.5
+
+move scroller notebook by 0.25 decelerating
+refresh
+expect no frame
+
+move scroller notebook to 4893 decelerating
+refresh
+expect frame
+expect viewport offset 4833
+expect blocks drawn at -266 2 62 96 156 216 250 310

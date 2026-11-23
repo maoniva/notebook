@@ -24,6 +24,8 @@ fn indented_note(
     let blocks = note.blocks;
     let mut edited = blocks.to_vec();
     let mut moved_with_parent_until = 0;
+    let mut first_list_item = None;
+    let mut every_list_item_moves = true;
     for index in changed.clone() {
         if index < moved_with_parent_until {
             continue;
@@ -36,18 +38,45 @@ fn indented_note(
             continue;
         }
         let with_child_blocks = index..note.child_blocks_end(index)?;
-        let Some(moved) = moved_indents(blocks, with_child_blocks.clone(), step) else {
+        let moved = moved_indents(blocks, with_child_blocks.clone(), step);
+        if first_list_item.is_none() {
+            first_list_item = Some((index, moved.clone()));
+        }
+        let Some(moved) = moved else {
+            every_list_item_moves = false;
             continue;
         };
-        if step == IndentStep::Deeper && moved[0].get() > deepest_list_item(note, &edited, index)? {
-            continue;
-        }
-        for (place, indent) in with_child_blocks.clone().zip(moved) {
+        moved_with_parent_until = with_child_blocks.end;
+        for (place, indent) in with_child_blocks.zip(moved) {
             set_indent(&mut edited[place], indent);
         }
-        moved_with_parent_until = with_child_blocks.end;
     }
-    Ok(edited)
+    let Some((first, first_moved)) = first_list_item else {
+        return Ok(edited);
+    };
+    let list_items_move = match step {
+        IndentStep::Shallower => true,
+        IndentStep::Deeper => {
+            every_list_item_moves && may_go_deeper(note, &edited, first, first_moved.as_deref())?
+        }
+    };
+    Ok(if list_items_move {
+        edited
+    } else {
+        blocks.to_vec()
+    })
+}
+
+fn may_go_deeper(
+    note: &NoteBlocks<'_>,
+    edited: &[NoteBlock],
+    index: usize,
+    moved: Option<&[Indent]>,
+) -> Result<bool, Refusal> {
+    let Some(moved) = moved else {
+        return Ok(false);
+    };
+    Ok(moved[0].get() <= deepest_list_item(note, edited, index)?)
 }
 
 fn moved_indents(

@@ -9,25 +9,25 @@ launched at 2026-09-21 14:13:20
 
 refresh
 expect block reads at launch
-expect block tops 2706973 2707099 2707341 2707505 2707539 2707639
+expect block tops 2769277 2769519 2769683 2769717 2769817
 
 storage holds replies back
-move scroller to 1353000 dragging
+move scroller notebook to 1353000 dragging
 expect handled
 refresh
 expect frame
 expect block reads around a place
 expect viewport offset 1353000
 expect paper in place of blocks 0 pixels
-expect block tops 2706973 2707099 2707341 2707505 2707539 2707639
+expect block tops 2769277 2769519 2769683 2769717 2769817
 
 # No other read is sent while one is awaited, and the frame is still the one kept.
-move scroller to 1300000 dragging
+move scroller notebook to 1300000 dragging
 refresh
 expect frame
 expect block reads none
 expect viewport offset 1300000
-expect block tops 2706973 2707099 2707341 2707505 2707539 2707639
+expect block tops 2769277 2769519 2769683 2769717 2769817
 
 # The read comes in for a place the viewport has left, so the app reads around the place it is at now, and storage,
 # letting replies through, answers that too: the frame shows the blocks there.
@@ -36,4 +36,4 @@ refresh
 expect frame
 expect viewport offset 1300000
 expect paper in place of blocks 0 pixels
-expect block tops 1299991 1300051 1300137 1300197 1300387 1300473 1300533 1300645
+expect block tops 1299948 1300034 1300120 1300180 1300240 1300352 1300542 1300576 1300636

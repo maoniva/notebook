@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use notebook_test_support::run_script;
 
+use crate::support::remove_kept_library;
+
 const SCENE: &str = "library small
 host linux desktop
 app area 480 by 360
@@ -15,6 +17,7 @@ fn script_path(name: &str) -> PathBuf {
 fn failure_of(name: &str, text: &str) -> String {
     let path = script_path(name);
     let failure = run_script(&path, text).expect_err("the script fails");
+    remove_kept_library(&failure);
     let message = failure.to_string();
     let prefix = format!("{}:", path.display());
     message
@@ -25,7 +28,7 @@ fn failure_of(name: &str, text: &str) -> String {
 
 #[test]
 fn a_script_whose_expectations_hold_passes() {
-    let text = format!("{SCENE}refresh\nexpect viewport offset 4761\n");
+    let text = format!("{SCENE}refresh\nexpect viewport offset 5849\n");
 
     assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
 }
@@ -36,7 +39,7 @@ fn a_wrong_expectation_names_the_file_the_line_and_what_differed() {
 
     assert_eq!(
         failure_of("wrong-offset", &text),
-        "7: expected the viewport offset 4180, but it is 4761"
+        "7: expected the viewport offset 4180, but it is 5849"
     );
 }
 
@@ -46,7 +49,7 @@ fn wrong_block_tops_are_shown_beside_the_drawn_ones() {
 
     assert_eq!(
         failure_of("wrong-block-tops", &text),
-        "6: expected the block tops 4147 4207, but the last frame drew 4703 4763"
+        "6: expected the block tops 4147 4207, but the last frame drew 5715"
     );
 }
 
@@ -77,6 +80,27 @@ fn a_frame_that_was_not_drawn_fails_the_expectation_of_one() {
     assert_eq!(
         failure_of("no-frame", &text),
         "8: expected a frame, but the app asked for none"
+    );
+}
+
+#[test]
+fn a_last_step_that_changes_the_frame_without_a_refresh_fails() {
+    let text = format!("{SCENE}window gains focus\nrefresh\npress keys for move left\n");
+
+    assert_eq!(
+        failure_of("unrefreshed-last-step", &text),
+        "7: after the last step, the app asked for a frame that differs from the one on screen, which a driven host \
+         presents while nothing happens"
+    );
+}
+
+#[test]
+fn a_last_step_that_asks_for_the_frame_on_screen_passes_without_a_refresh() {
+    let text = format!("{SCENE}refresh\npress keys for move left\n");
+
+    assert_eq!(
+        run_script(&script_path("unchanged-last-step"), &text),
+        Ok(())
     );
 }
 
@@ -145,12 +169,12 @@ fn a_scene_line_after_the_first_step_is_refused() {
 }
 
 #[test]
-fn scrolling_input_on_a_host_that_owns_its_scroller_is_refused() {
-    let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nscroll 1 lines up\n";
+fn trackpad_input_on_a_host_that_owns_its_scrollers_is_refused() {
+    let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nfingers down\n";
 
     assert_eq!(
-        failure_of("scroll-on-ios", text),
-        "6: a host that owns its scroller sends no scrolling input; move the scroller instead"
+        failure_of("fingers-on-ios", text),
+        "6: a host that owns its scrollers sends no trackpad input; move the scroller instead"
     );
 }
 
@@ -167,11 +191,11 @@ app area 480 by 360
 launched at 2026-09-21 14:13:20
 
 refresh
-expect block tops 504
+expect block tops 727
 scroll 20 lines up
 refresh
 expect viewport offset 0
-expect block tops 106 164 198
+expect block tops 200 258 292
 ";
 
     assert_eq!(run_script(&script_path("written-library"), text), Ok(()));
@@ -209,12 +233,12 @@ fn a_repeat_ends_at_the_first_refresh_that_draws_no_frame() {
 #[test]
 fn a_step_that_fails_in_a_repeat_names_its_round() {
     let text = format!(
-        "{SCENE}refresh\nrepeat until no frame, scroll 78 pixels up, refresh, expect viewport offset 4683\n"
+        "{SCENE}refresh\nrepeat until no frame, scroll 78 pixels up, refresh, expect viewport offset 5771\n"
     );
 
     assert_eq!(
         failure_of("repeat-round", &text),
-        "6: in round 2, expected the viewport offset 4683, but it is 4605"
+        "6: in round 2, expected the viewport offset 5771, but it is 5693"
     );
 }
 
@@ -237,11 +261,11 @@ launched at 2026-09-21 14:13:20
 
 #[test]
 fn a_script_under_two_hosts_names_the_host_it_failed_under() {
-    let text = format!("{TWO_HOSTS}refresh\nexpect scroller moves none\n");
+    let text = format!("{TWO_HOSTS}refresh\nexpect scroller moves notebook none\n");
 
     assert_eq!(
         failure_of("two-hosts", &text),
-        "7: on macos desktop: expected the scroller moves none, but the app asked for 0 of 360 for jump"
+        "7: on macos desktop: expected the moves of the scroller \"notebook\" none, but the app asked for 74 of 434 for jump"
     );
 }
 
@@ -267,4 +291,46 @@ fn a_wrong_selection_is_shown_beside_the_selection_there_is() {
         "7: on linux desktop: expected the selection from note 1 block 1 offset 13 to note 1 block 1 offset 11, \
          but it is a selection from note 1 block 1 offset 13 to note 1 block 1 offset 12"
     );
+}
+
+fn script_libraries_of_this_process() -> Vec<PathBuf> {
+    let prefix = format!("{}-", std::process::id());
+    std::fs::read_dir("/var/tmp/notebook-rust/scripts")
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.file_name().to_string_lossy().starts_with(&prefix))
+                .map(|entry| entry.path())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_script_that_passes_leaves_no_library_on_disk() {
+    let text = format!("{SCENE}refresh\nexpect viewport offset 5849\n");
+
+    assert_eq!(run_script(&script_path("passing"), &text), Ok(()));
+    assert_eq!(script_libraries_of_this_process(), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn a_script_that_fails_keeps_its_library_and_says_where() {
+    let path = script_path("wrong-offset");
+    let text = format!("{SCENE}refresh\nexpect viewport offset 4180\n");
+
+    let failure = run_script(&path, &text).expect_err("the script fails");
+
+    let library = failure.kept_library.clone().expect("the library is kept");
+    assert!(library.starts_with("/var/tmp/notebook-rust/scripts"));
+    assert!(library.is_file());
+    assert_eq!(
+        failure.report(),
+        format!(
+            "{}:6: expected the viewport offset 4180, but it is 5849\nthe script's library is kept at {}",
+            path.display(),
+            library.display()
+        )
+    );
+    remove_kept_library(&failure);
 }

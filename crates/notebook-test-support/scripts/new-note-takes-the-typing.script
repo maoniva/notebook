@@ -1,0 +1,62 @@
+# A new note takes what is typed next, however it was made: the caret goes to its empty block, a selection held
+# before is gone, and the toolbar that selection showed is hidden. Making a note is not an undo step of its own
+# (docs/design/interface-model.md): undo takes back what was typed in it and leaves the empty note with the caret
+# in it, where the typing started, as undo puts back the selection from before any step; redo types it again.
+
+note
+  body "The oldest note."
+note
+  body "Milk"
+  body "Bread"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+window gains focus
+press keys for select all
+expect selection from note 2 block 1 offset 0 to note 2 block 2 offset 5
+move pointer to 400 300
+refresh
+expect toolbar controls list next bullet, outdent, indent, bold, italic, underline, strikethrough, large heading, small heading, body on
+
+press keys for new note
+expect handled
+expect note count 3
+expect caret at note 3 block 1 offset 0
+refresh
+expect no toolbar
+type "Eggs"
+expect note 3 blocks body "Eggs"
+expect note 2 blocks body "Milk", body "Bread"
+
+press keys for undo
+expect note 3 blocks body ""
+expect caret at note 3 block 1 offset 0
+press keys for undo
+expect ignored
+expect note count 3
+expect caret at note 3 block 1 offset 0
+press keys for redo
+expect note 3 blocks body "Eggs"
+expect caret at note 3 block 1 offset 4
+press keys for undo
+type "Jam"
+expect note 3 blocks body "Jam"
+refresh
+
+# The new note control at the end makes a note the same way, and the click on it is not a click on the paper.
+move pointer to 400 575
+refresh
+wait 150 ms
+refresh
+press control for new note
+expect handled
+release at 400 575
+expect handled
+expect note count 4
+expect caret at note 4 block 1 offset 0
+type "Tea"
+expect note 4 blocks body "Tea"
+expect note 3 blocks body "Jam"
+refresh

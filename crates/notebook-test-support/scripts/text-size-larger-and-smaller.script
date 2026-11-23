@@ -13,14 +13,14 @@ launched at 2026-11-19 09:00:00
 refresh
 expect text size 17
 expect viewport offset 0
-expect block tops 202 260 294
+expect block tops 229 287 321
 
 press keys for larger text size
 expect handled
 expect text size 18
 refresh
 expect frame
-expect block tops 199 260 296
+expect block tops 226 287 323
 
 press keys for larger text size
 press keys for larger text size
@@ -30,7 +30,7 @@ press keys for larger text size
 expect handled
 expect text size 24
 refresh
-expect block tops 182 263 311
+expect block tops 209 290 338
 
 press keys for smaller text size
 expect text size 22
@@ -48,10 +48,10 @@ press keys for smaller text size
 expect handled
 expect text size 11
 refresh
-expect block tops 220 258 280
+expect block tops 247 285 307
 
 press keys for default text size
 expect handled
 expect text size 17
 refresh
-expect block tops 202 260 294
+expect block tops 229 287 321

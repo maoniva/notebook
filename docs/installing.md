@@ -42,27 +42,64 @@ tools/install-iphone.sh /var/tmp/notebook-rust/bundles/NotebookRust-device.app \
 |---|---|---|
 | The app | `/Applications/Notebook Rust.app`, or `~/Applications` when `/Applications` is not writable | installed by `xcrun devicectl device install app` |
 | The library | `~/Library/Application Support/com.avinoam.notebook-rust/library.sqlite` | `Library/Application Support/com.avinoam.notebook-rust/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.avinoam.notebook-rust` |
-| Signing | ad hoc | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
+| Signing | ad hoc, by `codesign` on the Mac or `rcodesign` on Linux | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
 | The icon | `assets/icon/AppIcon.icon`, compiled by `actool` | the same |
 
 Each script keeps a library already in place, so a later install keeps what the app wrote there. `--replace-library`
 copies the library in again; on the iPhone it does so by removing `com.avinoam.notebook-rust` and its container
 first, since `devicectl` cannot delete a file in a container.
 
+## The Mac app, built on Linux
+
+Linux builds the Mac app and installs it on the Mac over `ssh`; the Mac builds nothing for it. On Linux, from the
+checkout of the branch to install:
+
+```sh
+tools/mac-app-linux.sh build
+tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/version-<n>/large.sqlite
+```
+
+- **`build`** needs no connection to the Mac. It builds `notebook-desktop` for `aarch64-apple-darwin` with
+  `tools/build-apple-linux.sh macos`, as a heavy `livetree` task, into this checkout's `target` folder, recording the
+  SDK's version in the binary as a build on the Mac does. `tools/bundle-mac-linux.sh` then makes
+  `target/aarch64-apple-darwin/release/Notebook Rust.app` as `tools/bundle-mac.sh` does, with the same `Info.plist`
+  (both write it with `tools/mac-info-plist.py`) and the icon compiled on the Mac, and signs it ad hoc with
+  `rcodesign`. Linux checks that the signature is ad hoc, names `com.avinoam.notebook-rust` and seals the
+  `Info.plist` and the resources; `rcodesign verify` itself fails on any ad hoc signature, so the full check is the
+  Mac's. A first build takes a few minutes, and one after a small change a few seconds.
+- **`install <library>`** copies the bundle, with the library file and the tools it runs there, into
+  `/var/tmp/notebook-rust/mac-app-from-linux/` on the Mac, replacing an earlier copy, and runs `tools/install-mac.sh`
+  on it. That refuses while the installed app is running and keeps a library already in place; `--replace-library`
+  replaces it. Then the Mac's `codesign --verify --strict` must accept the installed bundle, and its binary's
+  checksum must be the one Linux built.
+- **`copy`** only copies the bundle into that folder and checks it there, and **`first-frame <library>`** copies it
+  and opens its program once on a copy of the library on the display marked for agents, queueing for the lease. It
+  fails unless the window is on that display and the frame log, kept in that folder, says a frame was presented.
+- **Once, and again when Xcode's SDK or the icon changes:** `tools/setup-apple-linux.sh macos` copies the macOS SDK
+  (673 MB) and the icon as `actool` compiles it for the Mac, as for the iPhone below.
+- Tests that run on the Mac are still built there, in a checkout made by `tools/sync-mac.sh`.
+
 ## From a link, when the iPhone is not connected
 
 `tools/install-iphone.sh` needs the phone reachable by `devicectl`. When it is not, `tools/share-iphone.sh` puts a
-build on it from a link that only the tailnet reaches. Run it on the Mac from a checkout of the branch to share, or
-from Linux over `ssh`:
+build on it from a link that only the tailnet reaches. It runs on Linux, which needs the Mac only for a setup done
+once, or on the Mac. On Linux, from the checkout of the branch to share:
+
+```sh
+tools/share-iphone.sh
+```
+
+On the Mac, from a checkout of the branch made from Linux:
 
 ```sh
 tools/sync-mac.sh /var/tmp/notebook-rust/share-iphone-checkout
 ssh avinoam.local 'cd /var/tmp/notebook-rust/share-iphone-checkout && . tools/mac-env.sh && tools/share-iphone.sh'
 ```
 
-It builds `notebook-ios` for a device (`--binary <file>` takes one already built), signs it in the owner's session
-as `tools/bundle-ios.sh --device` does, with the build number set to the minutes since the Unix epoch, packages it,
-and serves the install page, the manifest and the package under a new random token of 256 bits. It then fetches all
+It builds `notebook-ios` for a device (`--binary <file>` takes one already built) and signs it with the build number
+set to the minutes since the Unix epoch: on Linux with `tools/build-apple-linux.sh` and `tools/bundle-ios-linux.sh`,
+on the Mac in the owner's session as `tools/bundle-ios.sh --device` does. It packages it, and serves the install
+page, the manifest and the package under a new random token of 256 bits. It then fetches all
 three through the link and prints the link: open it in Safari on the iPhone and tap Install on iPhone. The page names
 the branch, the commit, any files with changes not committed, the build number and the library file version the
 build reads.
@@ -76,13 +113,40 @@ build reads.
   issues, commits and notes. The server's log writes `<token>` in its place.
 - **Only the tailnet.** The command adds one Tailscale Serve entry of its own, HTTPS port 47443 to
   `127.0.0.1:47480`, never Funnel. It compares every other Serve entry before and after each change and stops when
-  one differs. It refuses to start when something else holds port 47443.
-- **The Mac must be awake** and on the tailnet while the phone downloads. The server does not come back after the
-  Mac restarts; run the command again, or `--stop` to remove the Serve entry left behind.
+  one differs. It refuses to start when something else holds port 47443, or when Funnel is on for that port, and
+  takes the share down if Funnel is on for it after serving. It fetches the page, the manifest and the package back
+  through the link and compares each with the one it built, byte for byte.
+- **The machine must be awake** and on the tailnet while the phone downloads. The server does not come back after
+  the machine restarts; run the command again, or `--stop` to remove the Serve entry left behind. On Linux the
+  server runs as the systemd user unit `notebook-rust-share-iphone`, which outlives the shell and a logout, since
+  linger is on; on the Mac it runs under `nohup`.
+- **Each machine shares its own build**, under its own name on the tailnet: a share from Linux leaves the Mac's
+  alone, and the other way round.
 - **An update.** Each build has a higher build number than the one before and is signed by the same team for
   `com.avinoam.notebook-rust`, so iOS installs it over the app already there and keeps the app's data container.
-- What it keeps on the Mac is in `/var/tmp/notebook-rust/share-iphone/`: the package, the token, the server's log
-  and its process id.
+- What it keeps is in `/var/tmp/notebook-rust/share-iphone/` on the machine that shares, readable only by its owner:
+  the package, the token, the server's log and its process id. Both machines run the same server,
+  `tools/share-iphone-server.py`.
+
+### Building and signing on Linux
+
+Linux builds, bundles and signs the same app as the Mac. The owner allowed Apple's SDK and the signing key on the
+Linux machine, outside the repository (`docs/research/iphone-builds-without-the-mac.md`).
+
+- **Once, and again when Xcode's SDK or the icon changes:** `tools/setup-linux.sh` installs `clang`, `llvm`, `zip`
+  and `rcodesign`, and `tools/setup-apple-linux.sh ios` copies the iOS SDK and the icon compiled by `actool` from the
+  Mac into `~/.local/share/notebook-rust-apple/`. Nothing on Linux compiles the icon, so it is kept for each hash of
+  `assets/icon`; a bundle made with a changed icon fails and names the setup to run again.
+- **The signing folder** is `~/.config/notebook-rust-signing/`, at mode 700: the key and certificate exported from
+  the Mac's keychain as `signing.p12`, its password in `p12-password`, and the team's provisioning profiles as
+  `*.mobileprovision`. The profile is chosen by `tools/bundle-ios.sh`'s rules: for iOS, in date, listing the
+  certificate in `signing.p12`, and covering `com.avinoam.notebook-rust` exactly, or else by the team's wildcard.
+  When the profile expires, Xcode on the Mac makes a new one (below): copy it from
+  `~/Library/Developer/Xcode/UserData/Provisioning Profiles` into the signing folder.
+- **Nothing secret leaves it.** `rcodesign` names the certificate in its output, so its output goes only to
+  `signing.log` in the signing folder. The password is read only from its file.
+- **Each checkout builds into its own `target` folder**: two source trees sharing one can give a binary of the wrong
+  tree.
 
 ### Why the command serves the package itself
 
@@ -94,16 +158,36 @@ which on the Mac waits without end while the owner's apps hold its memory (`docs
 needs one small server and one Serve entry, and the signing and the profile stay where `tools/install-iphone.sh`
 already has them.
 
+### A starter library, such as the large generated library
+
+`--library <file>` puts that library file in the bundle as `starter-library.sqlite`, and `--library large` puts the
+large generated library there (240 notes, 20,152 blocks, one note of 8,200), made by this checkout's
+`generate-library`, so it is always of the version the build reads:
+
+```sh
+tools/share-iphone.sh --library large
+```
+
+It takes the option on Linux and on the Mac alike; on the Mac, `generate-library` is built there for the Mac.
+
+When the app starts and its data folder holds no library, it copies the starter library there and opens it. A
+library already in place is never touched, so **the phone gets the starter only when Notebook Rust is not installed
+yet**: to try it on a phone that has the app, touch and hold the app on the Home Screen, Remove App, Delete App
+(which deletes its library), and then install from the link. The install page says so, and names the starter library
+with its counts of notes and blocks. The command refuses a file that is not a library or is of another version than
+the build reads. A build made without `--library` carries no starter, and a fresh install opens a new library with a
+first note. `tools/bundle-ios.sh` and `tools/bundle-ios-linux.sh` take the same file as `--starter-library <file>`.
+
 ### What the phone shows, by the library on it
 
-An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does. What
-the app opens is the file already in its own data folder, `Library/Application Support/com.avinoam.notebook-rust/
-library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
+An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does, but
+it can carry a starter library (above). What the app opens is the file already in its own data folder,
+`Library/Application Support/com.avinoam.notebook-rust/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
 version table). The three cases, as the code behaves on every host and as tried with the Linux program:
 
 | On the phone before installing | What the app shows | What the owner does |
 |---|---|---|
-| No Notebook Rust | A new library is made in the app's data folder, with a notebook and one empty note to write in | Nothing: write |
+| No Notebook Rust | The build's starter library, copied into the app's data folder; without one, a new library is made there, with a notebook and one empty note to write in | Nothing: read and write |
 | Notebook Rust with a library of the version the build reads | That library, as it was | Nothing: read and write |
 | Notebook Rust with a library of another version, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
 

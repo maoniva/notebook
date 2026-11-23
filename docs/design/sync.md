@@ -1,0 +1,1077 @@
+# Sync
+
+How a library's copies on the person's devices are kept the same: the records the server stores, how the device
+encrypts them, the tables that remember what was sent and agreed, pushing and pulling, the merge rules, deleting,
+joining a library, the sync thread and the crates, the sync status, what changes in the server, and the tests. It is
+the design note Phase 3's spec rests on (ticket #146), written before any of its code.
+
+The owner's decisions of 22 November 2026 govern it (`docs/research/README.md` lists the research behind them):
+sync is always on; a device gets the library key only through iCloud Keychain; a device holding the key is admitted
+by a proof derived from it; a device that finds no key starts a library of its own at once, and every device settles
+on the oldest library; an edit that meets a permanent delete brings the record back under the same ids; the server is
+the Solid rewrite's Worker, copied in TypeScript (ADR 0018), with the changes listed under "The server".
+
+The design is fresh (ADR 0001). The Worker and Solid's client (`~/code/notebook`, `origin/rewrite/solid`) were read
+for every byte the Rust client must match; where this note agrees with Solid, the reason given here is the reason.
+
+ADR 0017 says a device gets the key in three ways; for now there is one, iCloud Keychain, and the other two are rows
+in `docs/not-yet.md`. ADR 0012 gains one named wait ("Applying a slice"). ADR 0008 holds: sync adds two plain
+threads and no runtime. `docs/architecture.md` gains the crates, layers and threads below when their code lands.
+
+**What this note assumes of Phase 2's tables.** Phase 2's storage note (#124) is not written yet. Sync assumes that
+after Phase 2:
+
+- a note has a **deleted** state, absent or the time in milliseconds it was moved to Recently Deleted, and moving a
+  note there or back changes no block and not its modified time;
+- a note has an optional **written** day, set by hand, which changes no block and not its modified time;
+- a permanent delete removes the note's row, and its blocks with it;
+- notebook names are unique without regard to case, by one comparison that `notebook-store` owns;
+- moving a note to another notebook changes the note's notebook and nothing else of it; copying and duplicating make
+  new ids;
+- the chosen note order, the current notebook, the sidebars and whether dates read as relative are in tables of their
+  own, which sync leaves alone, as are the text size, the viewport anchor and the window's place.
+
+This note is to be checked against `docs/design/storage.md` once #124 lands, and corrected where they differ.
+
+## What syncs
+
+| Syncs | Stays on the device |
+|---|---|
+| Notebooks: name, created | The chosen note order, the current notebook |
+| Notes: notebook, created, modified, written, deleted | The sidebars' widths and whether each is open, relative dates |
+| Blocks: note, order key, kind, checked, indent, text, formats | The text size, the viewport anchor, the window's place |
+| | Saved note heights, layout environments and every other rebuildable value |
+
+What stays is the person's own state on one device, or worked out from blocks. Sending it would make one device's
+window or scroll fight another's.
+
+## Records
+
+### Names
+
+Each notebook, note and block is one record, named after its kind and its id:
+
+| Kind | Record name | Server's `kind` |
+|---|---|---|
+| Notebook | `notebook.<id>` | `notebook` |
+| Note | `note.<id>` | `note` |
+| Block | `block.<id>` | `block` |
+
+`<id>` is the 16-byte id (`docs/design/storage.md`, "Ids and row numbers") written as a UUID in lowercase
+hexadecimal with hyphens, 8-4-4-4-12, such as `block.0190a4b2-6c00-7000-8000-000000000001`. The Worker allows names of
+up to 160 characters of `A-Za-z0-9._:-` and kinds of up to 16 of `a-z0-9`; the longest name here is 45.
+
+- **Glossary words, not abbreviations.** `nb.` and `blk.` save five bytes a record; the name is in every request and
+  log, and a reader should not need a key to it.
+- **The id's usual text form**, so a record name and an id in a test or a log read alike.
+- **One record per notebook, note and block, and no other kind.** A block names its note and a note its notebook, in
+  the payload. Nothing else links them, so a record changes only when its own content does.
+- **No parent.** The Worker carries an optional sealed `parent`; the client always sends `null`. The payload already
+  names the note or notebook, and a second copy would be a second thing to keep equal.
+- **The writer is the device id** (below). The client reads it for nothing: echoes are told by version.
+
+### Payloads
+
+A payload is the plaintext of a record, before sealing. It is binary, with a fixed order of fields, so that the same
+content gives the same bytes on every device and every time it is rebuilt. That matters because the last agreed
+payload is kept as bytes (`sync_records.base`, below): a record whose payload rebuilt from its row equals its base
+has nothing to send, and comparing bytes needs no decoding.
+
+The rules for every payload:
+
+- **Byte 0 is the payload format, `0x01`.** A reader that finds a higher number holds the record as written in a
+  newer format ("Records that cannot be read"); one that finds `0x00` or a payload that breaks any rule below holds it
+  as unreadable.
+- **Numbers are little-endian**, as the spans in storage are. Times are signed 64-bit whole milliseconds since the
+  Unix epoch in UTC, as storage keeps them. A day is a signed 32-bit count of days since 1970-01-01.
+- **Ids are their 16 bytes.**
+- **Text is UTF-8** with a 32-bit length in bytes before it (ADR 0004). A text offset is in UTF-8 bytes.
+- **An optional field has a bit in a flags byte** and follows only when its bit is set. Bits not named are 0.
+- **Nothing follows the last field.** A payload with bytes left over is unreadable.
+
+A payload is decoded into `notebook-model`'s values, so it must also pass every rule a model value checks, such as a
+kind from 0 to 5, an indent from 0 to 8, text with no NUL, and spans in their canonical form.
+
+**Notebook**:
+
+| Bytes | Field |
+|---|---|
+| 0 | format, `01` |
+| 1–8 | created |
+| 9–12 | name length `n` |
+| 13 … 12+`n` | name, UTF-8 |
+
+The notebook "Journal", created at 1,795,392,000,000 (23 November 2026, 00:00 UTC), is 20 bytes:
+`01 00d0b305a2010000 07000000 4a6f75726e616c`.
+
+**Note**:
+
+| Bytes | Field |
+|---|---|
+| 0 | format, `01` |
+| 1–16 | notebook id |
+| 17–24 | created |
+| 25–32 | modified |
+| 33 | flags: 1 written is set, 2 deleted |
+| next 4, if flag 1 | written, a day |
+| next 8, if flag 2 | deleted, the time it was moved to Recently Deleted |
+
+The note of notebook `0190a4b2-6c00-7000-8000-000000000003`, created at 1,795,392,000,000, modified a minute later,
+written on 22 November 2026 (day 20,779) and not deleted, is 38 bytes:
+`01 0190a4b26c0070008000000000000003 00d0b305a2010000 60bab405a2010000 01 2b510000`.
+
+**Block**:
+
+| Bytes | Field |
+|---|---|
+| 0 | format, `01` |
+| 1–16 | note id |
+| 17 | kind, the numbers of `docs/design/storage.md` ("How a block is stored") |
+| 18 | flags: 1 checked |
+| 19 | indent |
+| 20–21 | order key length `k`, 16-bit |
+| 22 … 21+`k` | order key |
+| next 4 | text length `t` |
+| next `t` | text, UTF-8 |
+| next 4 | spans length in bytes, a multiple of 9 |
+| next | spans: the 9-byte records of `docs/design/storage.md`, in their canonical form |
+
+The block in note `0190a4b2-6c00-7000-8000-000000000002`, a body block at indent 0 with the order key `80` and the
+text `Hello world`, bold on `Hello`, is 51 bytes:
+`01 0190a4b26c0070008000000000000002 00 00 00 0100 80 0b000000 48656c6c6f20776f726c64 09000000 000000000500000001`.
+
+- **Spans keep storage's bytes,** so a block's spans go from row to payload with no conversion, and the canonical form
+  storage already demands makes the payload canonical too.
+- **A block carries no times.** Its note's modified time says when the note changed; nothing reads a block's own.
+- **A checked flag on a block that is not a checkbox list item is unreadable**, as storage's `CHECK` refuses it.
+- **Binary, not JSON.** JSON would need sorted keys, one way of writing each number and each escape, and a parser
+  that refuses the rest, to be canonical. A fixed layout is canonical by construction, about half the size, and
+  readable in a test as a literal. The server never reads a payload, so nothing outside this client depends on its form.
+
+`notebook-sync` owns the encoding: one function from a row's values to bytes and one back, tested with every literal
+above and with generated values that round-trip byte for byte.
+
+### Records that cannot be read
+
+A pulled record is **held** instead of applied when it fails to open (its envelope does not authenticate), when its
+payload breaks a rule above, when its format is newer, or when it names a note or notebook this device does not have.
+Holding means a row in `sync_held` (below); everything else keeps syncing, and the pull's cursor moves on.
+
+- **Cannot be read** (failed to open, or broke a rule): retried by name (`POST /lib/:id/records`, 64 names at a time)
+  at the end of every round, oldest attempt first, so one bad record cannot starve the others.
+- **Newer format**: kept on the server as it is and never overwritten. This device sends no save for that name, and a
+  local edit to it stays waiting. Retried once the app's payload format changes, which a new version of the app does.
+- **Waits for its note or notebook**: retried when that record arrives or is pulled again.
+
+A held record leaves `sync_held` when it is applied, or when the server says it is deleted or not found.
+
+## The library key and the device
+
+Every value below was checked byte for byte against the Worker (`services/sync/src`) and Solid's client
+(`packages/sync-client/src/Crypto`, `Protocol`, `Account/Admission.ts`, `Transport/Session.ts`) at the tip of
+`origin/rewrite/solid`. The vectors in "Test vectors" were computed with Node's own `crypto` from these rules, and
+the two that Solid's tests hold as literals agree with them.
+
+### The library key
+
+**The library key is 16 random bytes** made by the device that starts the library, with the library's id: a UUID of
+version 7 made from the time and random bytes, as every other id is. The server knows the id and never the key.
+
+It is kept in the host's key store (below) as one item per library: the account is the library id written in
+unpadded base64url, 22 characters (the Worker's form), and the value is 17 bytes, `01` followed by the key. The
+version byte lets a later form of the item, such as one that names a server, be told apart.
+
+### Derived keys
+
+All are HKDF with SHA-256 (RFC 5869), 32 bytes long. Strings are their UTF-8 bytes.
+
+| Key | Input key | Salt | Info |
+|---|---|---|---|
+| Sealing root | the library key (16 bytes) | `notebook/root/v1` followed by the library id's 16 bytes | `library` |
+| Payload subkey | the sealing root | `notebook/v1` | `payload` |
+| Device subkey | the sealing root | `notebook/v1` | `device` |
+| Admission proof `P_n` | the library key | `notebook/root/v1` followed by the library id's 16 bytes | `recovery` followed by `n` as 4 bytes, big-endian (12 bytes) |
+
+- **The library id is in the salt,** so two libraries never share a key even if two keys were ever equal, and a
+  record sealed in one library does not open in another.
+- **One subkey per use.** A payload and a device's name are sealed under different keys, so neither can be passed
+  off as the other. Solid also derived `parent`, `photo`, `pref` and `secret`; nothing here uses them, and their
+  names stay reserved.
+- **`recovery` stays the info string** of the admission proof, though the recovery key is not built, because the
+  Worker's verifier for a library is made from it at the claim (below). Changing it would change no security and
+  would break the vectors.
+
+### The envelope
+
+Every sealed value is `01 ‖ nonce (12 bytes) ‖ AES-256-GCM ciphertext ‖ tag (16 bytes)`: 29 bytes longer than its
+plaintext.
+
+| Sealed value | Subkey | Associated data |
+|---|---|---|
+| A record's payload | payload | the record name, UTF-8 |
+| The device's label | device | the device id, UTF-8 (43 characters) |
+
+- **The record name is the associated data,** so the server cannot move a payload from one record to another: it
+  fails to open under any other name.
+- **The nonce is 12 random bytes,** passed in by the caller, so a test seals with a fixed nonce. Random nonces stay
+  within AES-GCM's limit of 2^32 seals per key far past any library's life.
+- **A first byte other than `01`, or fewer than 29 bytes,** fails to open, as does any tampering.
+
+### The device key and the session
+
+- **Each device has its own key**, an ECDSA P-256 key pair it makes once. It is kept in the host's key store as an
+  item that stays on the device. It is not in the library file, so a library file copied to another device (as
+  `tools/install-mac.sh` does) does not carry this device's identity with it.
+- **The device id** is the SHA-256 of the public key's SPKI encoding (91 bytes: the fixed prefix
+  `3059301306072a8648ce3d020106082a8648ce3d030107034200` and the 65-byte uncompressed point), in unpadded base64url:
+  43 characters. The Worker checks that the id is that hash.
+- **The label** is a device name sealed under the device subkey. The Worker requires one of 1 to 256 bytes; device
+  names are not built, so the label is the empty name sealed, 29 bytes. It tells the server nothing.
+- **Signing in** is two requests. `POST /lib/:id/auth/challenge {deviceID}` answers 32 random bytes `nonce`, single
+  use and good for 60 seconds. The device signs `notebook/auth/v1 ‖ the library id's 22 characters ‖ nonce` (70
+  bytes) with ECDSA P-256 and SHA-256 and sends the signature as `r ‖ s`, 64 bytes, to `POST /lib/:id/auth/session
+  {deviceID, nonce, signature}`, which answers a token good for 7 days.
+- **The token is kept in the library file** with its expiry (`sync_library`), and used until a day before it expires
+  or until a request is refused `unauthorized`, when the device signs in again once. Keeping it, rather than signing
+  in at every launch as Solid did, means a launch costs no rows written on the server. The token gives no more than
+  the device key, which the same device holds.
+
+### Admission
+
+A device that holds a library's key and is not yet one of its devices admits itself, with no approval anywhere:
+
+1. `GET /lib/:id/recovery` answers `{counter: n}`.
+2. `POST /lib/:id/recover {device: {deviceID, label, signPub}, proof: P_n, nextVerifier: SHA-256(P_(n+1))}`. The
+   server admits the device when `SHA-256(proof)` equals the verifier it holds, compared in constant time, then
+   stores `nextVerifier` and answers `{counter: n + 1}`.
+3. A refusal `notFound` with the counter moved since step 1 means another device was admitted at the same moment:
+   read the counter again and try once more. `notFound` with the counter unchanged means the proof is wrong, or the
+   library does not exist.
+
+The device that starts a library claims it with `POST /lib/:id/claim {device, verifier: SHA-256(P_0)}`, which
+answers `{libraryID, generation: 1}`, and answers the same to the same device again, so a lost reply is retried.
+
+**Each proof works once.** Every device with the key can work out every `P_n`, so a device is never shut out; but a
+proof that crosses the network, or lands in a log, cannot admit anyone after it is used. This is the Worker's
+recovery route unchanged, and it costs one request and one row a device.
+
+Admission happens when a device first joins a library, and again whenever signing in answers `notLinked`, such as
+after its device key was lost and remade.
+
+### Test vectors
+
+The library id `00 01 … 0f` (`AAECAwQFBgcICQoLDA0ODw`) and the library key `10 11 … 1f`:
+
+| Value | Bytes |
+|---|---|
+| Sealing root | `f5db0e37c59f5065949de6a54352153ce774aa52c886699ca076e73e6e686e07` (Solid's literal) |
+| `P_0` | `0782756a194a9b058fe664d084a3d8d4235ba3d52d55c728ad78471b73d4f236` (Solid's literal) |
+| SHA-256(`P_0`), the claim's verifier | `692d089e184ffdbd1dca58047d7a75b2e968eec9821e4cf4cc41aed444f5bb0e` |
+| `P_1` | `aaaad4a4e568b165b86f31b25f855ac636988b27e527f48c562e856ce584aeb4` |
+| SHA-256(`P_1`) | `d3fd21126e10415274efdff1a7b153ed3ef3bb90ed298d9c07356fc95314b737` |
+| Payload subkey | `c424686a75604d5fa4f50e50c19759589d3ac5ac8e7ee20511f86475c1c351e7` |
+| Device subkey | `739dda5340ee2e6116069117df01e31a3225a65976fd2e7bfb34968e75feeab9` |
+| The block payload above, sealed with the nonce `07` × 12 under the name `block.0190a4b2-6c00-7000-8000-000000000001` (80 bytes) | `01070707070707070707070707092d78d17bf09cee5086ce429a6b320536d54bac32ee35e0dec8feec6da699acfa4c17141f9c2bb29d310232ee780a2eac93469402d9f88b4779a12a3d1f2c0761bd7a` |
+
+The library key `10 11 … 1f` with the library id `20 21 … 2f` gives the sealing root
+`48f73b76d892c7bb2f55339be70d3b69e20381256d917ab31ad6f41c56bc345e` (Solid's literal).
+
+The device key whose private scalar is `c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721` (RFC 6979's
+P-256 example):
+
+| Value | Bytes |
+|---|---|
+| SPKI | `3059301306072a8648ce3d020106082a8648ce3d0301070342000460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299` |
+| Device id | `Wnp4zKSg9CDZvGK7Zpw8J1njn3I9OuENy-DwgVoH7NQ` |
+| Its label, the empty name sealed with the nonce `07` × 12 | `01070707070707070707070707b8eebfc12942157e2d84001a6f2f62f8` |
+| The message signed for the library above and the nonce `00 01 … 1f` | `6e6f7465626f6f6b2f617574682f763141414543417751464267634943516f4c4441304f4477000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` |
+| A signature of it that WebCrypto's verify accepts (ECDSA signatures are random, so the test checks this one verifies, and that one the Rust code makes verifies) | `50ec60bd8bf6e948b7a9d86f2275499183b21718da1c37ee4fe870b238f8e0e2037a5fc12d04004ee71a6c066c47e1540b6da0674c65d499d3513e86ddee019d` |
+
+The Solid tests to port beside these:
+
+| File | What it holds |
+|---|---|
+| `packages/sync-client/test/Crypto/LibraryKeys.test.ts` | The three literals above; a record sealed in one library does not open in another with the same key |
+| `packages/sync-client/test/Crypto/Envelope.test.ts` | `hello` sealed is 34 bytes starting `01`; a flipped byte, another name, another subkey, another library, version byte `02` and an envelope cut to 28 bytes all fail; each subkey checked against an HKDF and AES-GCM worked out apart |
+| `packages/sync-client/test/Protocol/Base64Url.test.ts` | `[] ""`, `[0] "AA"`, `[0,1] "AAE"`, `[0,1,2] "AAEC"`, `[251,255,191] "-_-_"`; `AA==`, `AA+/`, `A`, `AB`, `AAF` refused |
+| `packages/sync-client/test/Protocol/Messages.test.ts`, `Routes.test.ts` | JSON bodies with bytes as base64url, unknown fields and tags refused, every route and its path |
+| `services/sync/test/Auth.test.ts`, lines 43–128 | The claim and its retry; a key whose hash is not the device id refused; a challenge single use and bound to its device; a signature over another library's message refused; an unknown device `notLinked` |
+| `services/sync/test/AuthExpiry.test.ts` | A challenge lives 60 s and a session 7 days, to the millisecond |
+| `services/sync/test/Recovery.test.ts`, `packages/sync-client/test/Account/Recovery.test.ts` (first two tests) | A proof admits a device and moves the counter; a used proof is refused and the next works; a wrong proof leaves the counter |
+
+## Talking to the server
+
+Every body is JSON; bytes travel as unpadded base64url. The Worker refuses a body with a field it does not know, so
+the client sends exactly these fields (after the changes in "The server"):
+
+| Request | Body | Reply |
+|---|---|---|
+| `POST /lib/:id/claim` | `{device, verifier}` | `{libraryID, generation}` |
+| `GET /lib/:id/recovery` | | `{counter}` |
+| `POST /lib/:id/recover` | `{device, proof, nextVerifier}` | `{counter}` |
+| `POST /lib/:id/auth/challenge`, `…/auth/session` | as above | `{nonce, expiresAt}`, `{token, expiresAt}` |
+| `GET /lib/:id/prepare` | | `{libraryID, generation, deviceID}` |
+| `POST /lib/:id/pull` | `{cursor: {generation, seq, floor}}` | `{records, deletions, cursor, moreComing}` |
+| `POST /lib/:id/records` | `{generation, names}` | `{results}` |
+| `POST /lib/:id/push` | `{generation, saves: [{name, kind, parent, writer, expectedVersion, payload}], deletions: [{name, expectedVersion}]}` | `{results}` |
+| `DELETE /lib/:id` | | `{ok}` |
+| `GET /lib/:id/socket` | first frame `{"type":"hello","token":…}` | `ready`, `changesAvailable`, `libraryDeleted`, `unauthorized` |
+
+- **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`
+  creates; with a version it updates and conflicts with any other live version.
+- **Limits the client keeps**: at most 400 records and 2,000,000 bytes of sealed payloads in one push, below the
+  Worker's 400 and 2,097,152, as Solid kept them; a sealed payload of at most 1,048,576 bytes.
+- **Every request** carries `User-Agent: NotebookRust/<version> (sync)`. `workers.dev` refuses some libraries'
+  default agents with error 1010 before the Worker runs (`docs/research/cloudflare-free-plan.md`, section 5).
+- **Timeouts**: 10 s to connect and 30 s for a request.
+- **The socket** sends `{"type":"ping"}` every 30 s, which the Worker answers without waking, so Cloudflare does
+  not close a quiet socket.
+- **The server's address** is built into the program, from `config/sync-server` that the setup script writes, and a
+  developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the local Worker. A program
+  built with no address syncs nothing and shows no sync status. The bundle and install scripts build with no address
+  unless they are asked for one, so the owner's real library on the Mac is first synced only when the owner says so.
+
+## The tables sync adds
+
+Four tables, created by the library file version that brings sync, through Phase 2's upgrade step:
+
+```sql
+CREATE TABLE sync_library (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    library_id BLOB CHECK (library_id IS NULL OR length(library_id) = 16),
+    device_id TEXT,
+    generation INTEGER,
+    cursor_seq INTEGER NOT NULL DEFAULT 0,
+    cursor_floor INTEGER NOT NULL DEFAULT 0,
+    session_token TEXT,
+    session_expires INTEGER,
+    next_outbox_seq INTEGER NOT NULL DEFAULT 1,
+    left_library_id BLOB CHECK (left_library_id IS NULL OR length(left_library_id) = 16)
+) STRICT;
+INSERT INTO sync_library (only_row) VALUES (1);
+
+CREATE TABLE sync_records (
+    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 2),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    version INTEGER,
+    base BLOB NOT NULL,
+    unconfirmed INTEGER NOT NULL DEFAULT 0 CHECK (unconfirmed IN (0, 1)),
+    PRIMARY KEY (record_kind, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE sync_outbox (
+    record_kind INTEGER NOT NULL CHECK (record_kind BETWEEN 0 AND 2),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    seq INTEGER NOT NULL,
+    PRIMARY KEY (record_kind, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE sync_held (
+    name TEXT PRIMARY KEY,
+    version INTEGER NOT NULL,
+    reason INTEGER NOT NULL CHECK (reason BETWEEN 1 AND 3),
+    tried INTEGER NOT NULL
+) STRICT;
+```
+
+`record_kind` is 0 for a notebook, 1 for a note and 2 for a block, fixed forever as storage's kinds are.
+
+| Table, column | Why |
+|---|---|
+| `sync_library` | One row: which library this file syncs with, and where it is in it. Null until the device has a library. |
+| `library_id` | The library this file belongs to. Its key is not here: it is in the host's key store. |
+| `device_id` | The device id this file last synced as. A device that finds another id here is holding a copy of another device's file, and forgets every version (below, "A copied library file"). |
+| `generation`, `cursor_seq`, `cursor_floor` | The pull cursor, `{generation, seq, floor}`, written in the same transaction as the last records of the page it ends. |
+| `session_token`, `session_expires` | The session ("Signing in"). |
+| `next_outbox_seq` | The counter the outbox rule needs. |
+| `left_library_id` | A younger library this device left while joining the oldest, until the server has deleted it and its key is gone from the key store. |
+| `sync_records` | One row for each record the server and this device have agreed on. |
+| `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
+| `base` | The payload last agreed, as bytes: the base of every three-way merge. |
+| `unconfirmed` | Set on every row when a pull starts from 0, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
+| `sync_outbox` | One row for each record changed on this device since it was last agreed. It holds no payload: the payload is rebuilt from the row when it is pushed, so an outbox row never goes stale. |
+| `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
+
+The library key, the device key and the server's address are not in the file. Everything here but the outbox is
+rebuildable from the server by pulling from 0, though not cheaply.
+
+### Every write queues what it changed
+
+Triggers on `notebooks`, `notes` and `blocks` put a row in `sync_outbox` for every insert, update and delete, in
+the transaction that made the change, so no write path can forget, as storage's other triggers keep its rebuildable
+values:
+
+```sql
+CREATE TRIGGER block_queued_on_insert AFTER INSERT ON blocks BEGIN
+    INSERT INTO sync_outbox (record_kind, id, seq)
+        VALUES (2, NEW.id, (SELECT next_outbox_seq FROM sync_library))
+        ON CONFLICT (record_kind, id) DO UPDATE SET seq = excluded.seq;
+    UPDATE sync_library SET next_outbox_seq = next_outbox_seq + 1;
+END;
+```
+
+and the same `AFTER UPDATE` and `AFTER DELETE` (with `OLD.id`) on `blocks`, and on `notebooks` (kind 0) and `notes`
+(kind 1). The note's triggers name their columns, `AFTER UPDATE OF notebook_row, created, modified, written,
+deleted ON notes`, so the rebuildable counts that block triggers keep on a note do not queue it.
+
+**The outbox rule.** A row's `seq` is raised by every change to its record. A push reads a row's `seq` with the
+record, and when the server has saved it, removes the row only if its `seq` is still the one it read:
+
+```sql
+DELETE FROM sync_outbox WHERE record_kind = :kind AND id = :id AND seq = :seq;
+```
+
+So a change made while its push was on the network stays queued, and goes in the next push, against the version that
+push just made. The same rule guards applying a pulled change ("Applying a slice").
+
+Triggers queue too much rather than too little: an applied remote change queues its record as well. The transaction
+that applies it then removes that row when the record now equals what the server holds, so only a merge that
+differs from the server's copy stays queued.
+
+## Rounds
+
+A **round** pulls everything new, then pushes everything queued. A round starts when the app opens, when the app
+comes to the front, when a save has queued records, when the socket says `changesAvailable`, and after a failure, on
+its backoff. One round runs at a time; a reason that comes during a round starts another after it.
+
+- **Push at once after a save.** A save already comes 800 ms after the last edit (`docs/design/storage.md`, "When the
+  app waits"), so a second delay would only add to the time a note takes to reach another device.
+- **Pull before push,** so a push meets as few conflicts as possible and merges happen against the newest copy.
+- **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
+  `retryAfter` the server gave; `internal` doubles from 30 s to 15 minutes. Coming to the front retries at once.
+- **At `Background`** the round under way finishes its request, a push starts if the outbox holds rows, and the socket
+  closes. A device syncs only while the app is open.
+
+### Pulling
+
+`POST /lib/:id/pull` from the stored cursor answers a page of at most 400 records or 2,000,000 bytes, in the order
+the server numbered them. The sync thread opens and decodes each record, then applies the page in slices. The cursor
+is written with the page's last slice, so a crash part way through a page pulls the page again, and every record
+already applied is skipped because its version equals the stored one.
+
+- **A record whose version equals `sync_records.version`** is this device's own push coming back, or one already
+  applied: skipped.
+- **`cursorExpired`** (the device was away longer than the 90 days tombstones are kept): pull from 0, with every
+  `sync_records` row set `unconfirmed`. When the pull ends, each row still unconfirmed is a record deleted on the
+  server and is treated as a pulled deletion.
+- **`generationMismatch`**: nothing in this client resets a library, so it means the server was reset by hand; pull
+  from 0 as for an expired cursor, after forgetting every version and keeping the bases.
+- **`notFound` on the library** means the library is gone ("When a device's library is gone").
+
+### Applying a slice
+
+A slice is at most 32 records. It is applied in five steps, so that a remote change reaches the open library through
+step 4 of the change path as a patch (`docs/architecture.md`, "How a change flows"), and storage's tables never hold
+a merge the open library has not taken in.
+
+1. **The sync thread reads** the slice's records from storage: each one's row, its `sync_records` row and its
+   outbox `seq`, and for a block, any other block of its note holding its order key.
+2. **The sync thread merges** each record with the rules below: the base, the row as stored, and the server's copy.
+   The outcome of each is a value to store, the server's payload and version as the new base, and whether the record
+   stays queued (when the merge differs from the server's copy). Merging off the storage thread keeps storage's
+   transactions short.
+3. **It sends the slice to the interface thread** as a remote patch, and wakes it.
+4. **The interface thread takes it in**, at the next `WokenByThread`, one slice a turn:
+   - a block or note in the patch that has unsaved edits in the open library is merged again, the stored value as
+     base, the unsaved one as local and the patch's as remote, and the result stays unsaved, to go out with the next
+     ordinary save;
+   - order keys are repaired against the loaded blocks, unsaved ones too ("Order keys");
+   - it sends storage one `ApplyRemote` request and **waits for its answer**. In one transaction, for each record
+     whose outbox `seq` is still what step 1 read, it writes the stored value, the base and the version, and removes
+     the outbox row unless the record stays queued; it writes the cursor if the slice ends a page; it refuses the
+     other records;
+   - it applies what storage wrote to the open library through `notebook-library`'s one applier, as a patch that is
+     not an undo step; cuts the undo history ("Undo"); moves the selection by an action when the patch moved its
+     text; lays out the changed blocks that are loaded; and updates the note heights it estimates;
+   - it tells the sync thread which records were refused.
+5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
+   steps 1 and 4.
+
+Why the wait in step 4. Every save of the open library is sent by the interface thread to the one storage thread, in
+order. If the interface sent `ApplyRemote` and carried on, a save sent after it could write a block from before the
+remote change over the merge. Waiting means nothing else is sent between writing a remote change and taking it into
+the open library. A slice of 32 rows is a write like a save of a few blocks; the budget below holds it under 1 ms.
+This is a named wait to add to ADR 0012's list, for the same reason as the wait for a save.
+
+**A slice never keeps a save waiting longer than one slice.** The storage thread does one request at a time, so a
+save sent while a slice is written waits for it. A slice is 32 records so that it costs under 1 ms on the Linux
+machine; the sync thread's own reads are at most 64 rows for the same reason. Budgets to add to
+`docs/architecture.md`, measured by `livetree task speed` while 20,000 records of the large generated library are
+pulled and applied:
+
+| What | Budget |
+|---|---|
+| Saving 3 unsaved blocks while a pull is applied | 95 in 100 within 3 ms, as now |
+| The work for one keystroke while a pull is applied | 95 in 100 within 3 ms, as now |
+| Taking in one slice on the interface thread, from the wake to its patch applied, laying out what is loaded | 95 in 100 within 2 ms |
+| Writing one slice on the storage thread (`ApplyRemote`) | 95 in 100 within 1 ms |
+
+The slice size is a count, not a time, so a test with a fixed clock applies the same slices every run. If the budget
+fails, the count shrinks.
+
+**A note never holds no block.** Records arrive in the order the other device pushed them, which is notebooks, then
+notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a
+page ends with a live note holding no block, as when its blocks were removed on one device and its new ones are still
+on another, the sync thread gives it one empty body block, as an ordinary patch that is pushed like an edit.
+
+### Pushing
+
+1. **Read the outbox**, 64 rows at a time, oldest `seq` first, with each record's row, base and version.
+2. **Rebuild each payload** from its row. A payload equal to its base has nothing to send: its outbox row is removed
+   by the outbox rule. A record with no row and no base never reached the server: removed the same way.
+3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of notebooks, then notes, then blocks,
+   so the other device meets each before what names it; then deletions, in the order of "Deleting". A record held
+   as a newer format is left out.
+4. **Seal and send.** Each save's `expectedVersion` is its base version, or null when it has none.
+5. **Each result:**
+
+| Result | What the device does |
+|---|---|
+| `saved(version)` | Base := the payload sent, version := `version`, and remove the outbox row by the outbox rule, in one storage request |
+| `deleted` | Remove the `sync_records` row, and the outbox row by the outbox rule |
+| `conflict(server record)` | Apply the server's copy as a pulled record, in a slice; the merge, if it differs, stays queued and goes in the next pass |
+| `tombstone(version)` | The record was deleted on the server: an edit meets a delete ("Deleting") |
+| `notFound` | The server has no record and no tombstone of it, such as one pruned after 90 days: send it again as a create |
+
+A round makes at most 8 passes, so two devices that keep conflicting cannot loop for ever; what is left waits for the
+next round.
+
+**A lost reply** leaves the outbox row and the old version. The next push sends the same save against the old
+version and gets `conflict` with the record it already wrote; the merge finds local and remote equal and adopts the
+server's version. The Worker carries no request ids, and needs none.
+
+**Limits and failures.** A push refused `quotaExceeded`, a request refused by any of the free plan's daily limits,
+and any failure of the server keep everything queued. The device retries with its backoff and shows "Sync
+unavailable" until a request succeeds. Phase 3 does not tell these apart, and does not sync a library larger than a
+day's rows written, about 33,000 records (`docs/not-yet.md`).
+
+### Crash and relaunch
+
+| Interrupted | What survives, and what the next round does |
+|---|---|
+| A pull, part way through a page | The cursor from before the page; the page is pulled again, and what was applied is skipped by version |
+| Applying a slice | Nothing of the slice, or all of it: `ApplyRemote` is one transaction |
+| A push, before its reply | The outbox rows and old versions; replayed, as for a lost reply |
+| A push, after its reply and before the bases were written | The same |
+| Joining, at any step | `sync_library` says which library the file is on and which it left; each step is checked again from the start |
+
+## Merge rules
+
+Each rule is a pure function in `notebook-merge`, from the base, this device's copy and the server's copy to one
+result, the same on every device and every run. A record with no base is merged as if each field had no base:
+equal values are kept, and otherwise the server's wins, except where a rule below says more. Each rule's reason is
+its own, and each is guarded by generated-input tests (`proptest`, a seeded run of 256 cases on every test run, and
+a stored file of the cases that once failed), listed with it.
+
+### A plain field: the server's copy wins
+
+A field changed on one side only takes that side's value. A field changed on both sides to different values takes the
+server's. Plain fields are a notebook's name, a note's notebook and written day, a block's kind, checked and indent,
+and a block's place.
+
+- **Why the server's.** Either choice loses one person's change, and the server's copy is already on the other
+  devices: taking it changes nothing there, where taking ours would change it everywhere and could flip back if the
+  other device also merged. The device that merges sees both values and could show the loss; nothing shows it now.
+- **A block's place is its note and its order key together,** one plain field, so a merge never puts a block in one
+  side's note at the other side's key.
+- **Checked** is cleared when the merged kind is not checkbox, by `notebook-model`'s rule.
+- Generated: for any base, `merge(b, x, x) = x`, `merge(b, b, r) = r` and `merge(b, l, b) = l`, for every field.
+
+### A block's text: three-way, keeping both on overlap
+
+1. Each side's change against the base is reduced to one edit: the longest common start, then the longest common end
+   of what remains, measured in characters; the edit replaces the base's middle with the side's middle.
+2. If either edit is empty, the other side's text is the result.
+3. If the edits do not overlap, both apply to the base. Two edits overlap when one starts before the other ends, or
+   when both start at the same text offset, even if both insert: nothing says whose text goes first.
+4. If they overlap, **both are kept**: the server's copy keeps the block's id and its text, and this device's text
+   becomes a new block with a new id right after it, with its kind, indent and checked. Its order key is
+   `between(server block's key, the next block's key)`.
+
+- **Why keep both.** No merge rule may lose text the person typed. Overlapping edits have no merge that keeps both
+  meanings, and two blocks show each version whole, for the person to choose.
+- **Characters, not bytes,** so an edit never splits a character and the result is UTF-8; offsets are counted in
+  bytes as everywhere else (ADR 0004). **Not grapheme clusters,** because which characters form a cluster depends on
+  the Unicode version each build carries, and a merge must not depend on which build ran it. Two edits can meet
+  inside a cluster, such as an accent added beside a letter changed; the text stays valid (`docs/not-yet.md`).
+- **The server's copy keeps the id** because it is already on the other devices: only the new block is new
+  anywhere.
+- Generated: no text lost (every character either side inserted is in the result, in the merged block or the new
+  one, and every base character neither side removed); disjoint edits give the same text in either order of local and
+  remote; the result is valid UTF-8 with canonical spans; identical inputs give identical results.
+
+### Formats: three-way for each character and each format
+
+Each character of the result keeps the formats of where it came from: a character either side inserted keeps that
+side's; a character of the base that neither side removed takes, for each of the five formats, the three-way merge
+of that format's bit at that character. Then the spans are put in canonical form.
+
+- **Why each format apart.** The five formats are independent: bold on one device and italic on the other, over the
+  same word, is both. A single bit changed on both sides from the same base can only change to the same value, so
+  this merge never has a clash to give to either side.
+- Generated: a format added or removed on one side over text the other did not touch is in the result; the result's
+  spans are canonical.
+
+### A note's created and modified
+
+**Created** is a plain field. A note's created never changes after it is made, so the rule is only there for a copy
+that is wrong.
+
+**Modified** is the later of the two copies, always. It says when a person last changed the note on any device, and
+that is the later one; it means the merged note sorts where the latest edit puts it, under the Edited order, on
+every device. A merge is not a person's change, so it never sets modified to now.
+
+- Generated: modified of the result is the largest of local and remote; merging twice gives the same note.
+
+### A note's deleted state: un-delete wins against an edit
+
+The deleted state is a plain field, with two exceptions:
+
+1. If one side moved the note to Recently Deleted and the other side edited it (its modified changed from the base),
+   the note is not deleted. Every save of a block changes its note's modified, so an edit to any block shows here.
+2. If one side deleted it and the other restored it, it is not deleted.
+
+- **Why.** A move to Recently Deleted is a step a person can undo, an edit made elsewhere is work they meant to
+  keep, and a note left in Recently Deleted would hide that work. Restoring is the one wrong outcome that is cheap:
+  the person can delete it again.
+- Generated: over every combination of base, local and remote of {not deleted, deleted at t1, deleted at t2} and
+  modified {unchanged, changed}, the table above.
+
+### Notebook names: the later notebook is numbered
+
+When a notebook arriving or merged has a name another notebook already has, by Phase 2's comparison without regard
+to case, the notebook created later (by created, then by id) takes the name followed by a space and the smallest
+whole number from 2 that makes it unique: `Journal 2`, then `Journal 3`. The rename is an ordinary patch, pushed like
+an edit.
+
+- **Why the later one.** Every device works out the same answer from the two notebooks alone, so two devices that
+  both rename make the same name, and their merge finds them equal. The older notebook is the one the person has had
+  longer.
+- Generated: after any set of notebooks arrives in any order, every name is unique, each oldest holder keeps its name,
+  and the result is the same for every order.
+
+### Order keys: the smaller id keeps the key
+
+Two devices can make the same order key in one note, such as both pressing Return at the end of the same block. When
+an arriving or merged block's place is held by another block of the same note, the block with the smaller id keeps
+the key, and the other gets `between(the key, the next key in the note)`, as an ordinary patch, pushed like an edit
+(`docs/not-yet.md`'s row on it is removed by this).
+
+- **Why the smaller id.** Any rule both devices can work out alone would do; ids are unique, so it always decides,
+  and both devices repairing make the same key, which their merge finds equal. The moved block lands right after the
+  one that kept the key, next to where both devices put it.
+- The interface thread runs the same rule against the loaded blocks, unsaved ones too, when it takes a slice in, so a
+  save never meets `blocks_in_order`'s uniqueness.
+- Generated: after any arrivals, keys in a note are unique, the smaller id of each collision keeps its key, and the
+  new key lies between its neighbours.
+
+### What the merge does not repair
+
+The list item rule, that a list item is at most one deeper than the block before it, belongs to the edits (ADR 0002)
+and is not checked by storage; a merge of indents from two devices can break it, and the blocks are drawn as they
+are (`docs/not-yet.md`).
+
+## Deleting
+
+| On one device | Meets on another | Result |
+|---|---|---|
+| Move a note to Recently Deleted | An edit to it | The note is not deleted ("A note's deleted state") |
+| Restore a note | Its deletion | Restored |
+| Delete a note for good | An edit to it or any of its blocks | It comes back, under the same ids |
+| Delete a notebook for good | An edit to a note in it | That note comes back, in the notebook, which comes back too; the notebook's other notes stay deleted |
+| Remove a block by an edit, such as joining two blocks | An edit to that block | The block comes back |
+| Delete a note or a block for good | No edit | Deleted |
+
+**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the
+edited record against its base version and is answered `tombstone(version)`, the deletion's own version; it pushes the
+record again against that version, and the Worker brings it back under its name ("The server"). It does the same, in
+the same pass, for every record the edited one needs that it holds: the note's other blocks, the note, and the note's
+notebook. Other devices pull them as new records. No id changes, so no undo step, selection or saved anchor needs
+mapping, and no alias table exists.
+
+- **Why bring it back.** The edit is work the person meant to keep. Giving the note new ids, as Solid did, would also
+  keep the work, at the cost of remapping every id the device holds; the same ids need no remap.
+- **Why the whole note.** A block alone, in a note that is gone, cannot be shown; the device holds the note's other
+  blocks, and they come back with it as the note was.
+- **Why a block removed by an edit comes back too.** The edit removing it may have moved its text into the block
+  before, so the text can appear twice; but no rule may lose text, and duplicated text is the person's to tidy.
+
+**On the deleting device.** A permanent delete is pushed note first: the note's deletion with its base version, and
+the deletions of its blocks only once the note's has been answered `deleted`. A notebook's deletion is sent once
+every note in it has been. Every edit to a block changes its note's modified, so a note edited elsewhere answers
+`conflict`, and the edit wins: the device puts the note back from the server's copy, puts back its blocks from their
+bases, drops the queued deletions of them and of its notebook, and the next pull brings the remote edits. Pushing
+the note first means the server never holds a block whose note it has deleted.
+
+**A pulled deletion** of a record that this device has queued (its row or any record it needs has an outbox row) is
+not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its blocks, and
+its `sync_records` row with it.
+
+## Undo
+
+Changes from other devices are never undo steps. When one touches a block that an undo step names, the history is
+cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
+step that names the block, and every one after it, are dropped.
+
+**Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
+device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep
+more history, but its rules would be a second merge to get right, for a case that needs two people at once on one
+block. Steps that name only untouched blocks stay valid, since a patch names blocks by id (ADR 0003).
+
+## Joining
+
+**Joining** is a device bringing the notes it holds into a library (`GLOSSARY.md`). It happens on a device's first
+contact with a library and when it moves from a younger library into the oldest. Both are the same steps:
+
+1. **Admit** this device to the library ("Admission"), sign in and `prepare`, for the generation.
+2. **Point the file at the library**: `library_id`, the generation and a cursor of 0; forget every version and keep
+   every base; queue every notebook, note and block in the outbox.
+3. **Pull everything** and apply it, merging as above. Records with ids both sides hold merge against the kept bases,
+   which is why the bases stay: a device moving between two libraries that hold the same notes finds the same
+   records and merges them as edits, instead of keeping both copies of every block.
+4. **Drop an untouched starter notebook**, when the library pulled holds a notebook: the only notebook of this
+   device's library, named `Notebook`, every note in it blank. It holds nothing the person wrote. One the person
+   renamed or wrote in stays, and is numbered if its name is taken.
+5. **Push everything queued.**
+6. **Leave the younger library**, when there was one: once its outbox is empty, `DELETE /lib/<younger>` with a
+   session there, then delete its key from the key store, which removes it from every device. `left_library_id`
+   holds it until both are done, so a crash finishes the job at the next launch.
+
+Both sets of notes are kept, and duplicate notebook names are numbered by the merge's rule.
+
+### Starting a library, and the oldest wins
+
+At launch, at each return to the front, and every 10 minutes while in front, the device reads every library key in
+the key store. The key store has no notice of an item arriving, so it is read again; a read costs little.
+
+- **No key and no library**: start one at once. Make the library id and key; write the key to the key store (a
+  duplicate means it is already there: read it, never overwrite); claim the library on the server; join it, which
+  for a new library is steps 2, 4 and 5. Writing the key before the claim means a crash never leaves a claimed
+  library whose key is nowhere. The device needs the server for the claim; offline, it waits, and reads the key
+  store again first when it is back, so it starts no library when another device's key arrived meanwhile.
+- **Keys present**: the **oldest library** is the one whose id is smallest. A UUID of version 7 starts with its time
+  in milliseconds, so the smallest id is the earliest made, and ids made in the same millisecond still compare by
+  their random bytes, so every device makes the same choice. A device on any other library joins the oldest.
+- **A key whose library the server does not know** (`notFound` at admission) is skipped and tried at the next read:
+  its device may have written the key and not yet claimed it.
+
+Two devices that start at once each make a library and upload to it; when the keys reach each other, the younger
+joins the older and deletes its own. Nothing is lost on either.
+
+### When a device's library is gone
+
+A library route answering `notFound`, or the socket closing with `libraryDeleted`, means the library this device is
+on has been deleted: the device that joined the oldest library deleted it, or the server was emptied by hand. A
+library this device has used cannot be "not yet claimed". The device:
+
+1. deletes that library's key from the key store, which is safe because the Worker never lets a deleted library's id
+   be claimed again;
+2. reads the key store, and joins the oldest library there; or, when there is none, starts a library of its own.
+
+Its notes are all on the device, and joining brings them in, so nothing is lost.
+
+### A copied library file
+
+When `sync_library.device_id` is not this device's id, the file was made on another device and copied here. The
+device forgets every version and the session, keeps the bases, and joins the library its key store holds, as above.
+A copy then merges into the library like any device's notes, instead of replaying another device's pushes.
+
+## Threads and crates
+
+### The sync thread
+
+Two threads of their own, and no async runtime (ADR 0008):
+
+- **The sync thread** runs the rounds: HTTP requests, which block it, sealing and opening, merging, and the messages
+  below. It waits on its channel with a timeout set to its next deadline (a backoff or the next key store read).
+- **The socket thread** owns the WebSocket. It blocks reading with a 30 s timeout, sends the ping when the timeout
+  passes, and passes every frame to the sync thread's channel. The sync thread stops it by shutting the connection
+  down from its side. One thread cannot wait on both a socket and a channel without polling, and polling would keep an
+  iPhone awake.
+
+The sync thread talks to the storage thread with requests of its own, and storage answers each caller on its own
+channel (a change to `notebook-store-sqlite`, which today has one caller). It never writes a notebook, note or block:
+those go through the interface thread ("Applying a slice"). Its requests:
+
+| Request | Reply |
+|---|---|
+| `ReadSyncLibrary` | The row of `sync_library` |
+| `WriteSyncLibrary { … }` | Done |
+| `ReadForMerge { names }` | Each record's row, base, version and outbox `seq`, and any block holding its order key |
+| `ReadOutbox { after_seq, count }` | Up to `count` rows, oldest first, with rows, bases and versions |
+| `RecordsPushed { results }` | Bases and versions written, outbox rows removed by the rule |
+| `QueueEverything` | Every notebook, note and block queued; versions forgotten |
+| `MarkUnconfirmed`, `RecordsGone { names }` | For a pull from 0 |
+| `Hold { … }`, `ReadHeld`, `Release { names }` | `sync_held` |
+
+Messages between the sync thread and the interface thread, each sent with the host's `ThreadWaker`
+(`docs/design/host-contract.md`, "Wakes from another thread"):
+
+| To the sync thread | When |
+|---|---|
+| `KeyStore(KeyStoreAnswer)` | The host answered a key store request the sync thread asked for |
+| `Saved` | A save that queued records was answered |
+| `SliceApplied { slice, refused }` | Step 4 of "Applying a slice" is done |
+| `Foreground`, `Background`, `Close` | The lifecycle |
+
+| To the interface thread | What the app does |
+|---|---|
+| `Status(SyncStatus)` | Shows the sync status |
+| `RemotePatch { slice, patch, writes }` | Takes it in ("Applying a slice") |
+| `AskKeyStore(KeyStoreRequest)` | Sends the host service, and passes its reply back |
+
+The key store is reached through the host, which answers on the interface thread, so its requests pass through the
+app, as every host service does.
+
+### Crates
+
+| Crate | Owns | Must not contain |
+|---|---|---|
+| `sync-protocol` | The Worker's protocol, as plain data: routes, request and reply bodies, base64url, cursors and results; and the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the signed message. Nonces and keys are passed in. A kit crate: record names are text to it. | Input or output, time, randomness, Notebook types |
+| `notebook-merge` | The merge rules: a notebook, a note and a block merged three ways against the last agreed copy, keeping both, the deleted state, numbered names and repaired order keys. Pure values. | Storage, the network, payloads |
+| `notebook-sync` | Records and payloads, their canonical encoding, rounds as a state machine with inputs (replies, frames, storage answers, the lifecycle) and outputs (requests), joining, the sync status, the remote patch it hands the interface, and the trait `SyncServer` the network stands behind | Input or output, threads, a TLS library |
+| `notebook-sync-net` | The sync thread and the socket thread: HTTPS through ureq, the WebSocket through tungstenite, TLS through rustls with ring and rustls-platform-verifier, behind `SyncServer`; drives `notebook-sync`'s state machine | Merge rules, queries |
+| `sync-test-server` | The in-memory server: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, behind `SyncServer`, with knobs a test turns; the contract scenarios | Shipped code |
+
+Layers, as `layers.toml` would hold them:
+
+```
+2  notebook-library    notebook-view    notebook-sync    text-layout    host-contract
+1  notebook-editing    notebook-store   notebook-merge   drawing
+0  notebook-model      geometry         sync-protocol
+
+adapters:   … notebook-store-sqlite    notebook-sync-net
+test-only:  … sync-test-server
+```
+
+- `sync-protocol` depends on nothing of ours, so it is a kit crate at layer 0.
+- `notebook-merge` depends on `notebook-model`. It sits at layer 1 so that both `notebook-sync`, which merges a
+  slice, and `notebook-library`, which merges a slice with unsaved blocks, can use it.
+- `notebook-sync` depends on `notebook-model`, `notebook-merge`, `notebook-store` (its requests and `Storage`) and
+  `sync-protocol`. `notebook-app` depends on it, for the messages and the status.
+- `notebook-sync-net` is an adapter, like `notebook-store-sqlite`: heavy libraries and threads, used only by the
+  programs and tests.
+- `sync-test-server` depends only on `sync-protocol`, and is used by the tests of `notebook-sync` and of
+  `notebook-test-support`, whose multi-device harness runs on it.
+
+Heavy libraries, each seen only by the crates beside it:
+
+| Kind | Libraries | Crates |
+|---|---|---|
+| Cryptography | `p256` 0.14.0 (with `ecdsa`), `aes-gcm` 0.11.1, `hkdf` 0.13.0, `sha2` 0.11.1 | `sync-protocol` |
+| JSON | `serde` 1.0.229, `serde_json` 1.0.154 | `sync-protocol` |
+| Network | `ureq` 3.5.2, `tungstenite` 0.30.0, `rustls` 0.23.46 (no default features, `ring`), `rustls-platform-verifier` 0.7.1, `ring` | `notebook-sync-net` |
+
+Versions were read from crates.io on 22 November 2026; those below 1.0 are pinned exactly (`docs/architecture.md`,
+"Libraries").
+
+- **RustCrypto in the protocol, ring only under TLS.** `sync-protocol` must compile for the web and Android (rule 7).
+  The RustCrypto crates are Rust alone; ring builds C and assembly for its target, which the check for Android cannot
+  do on Linux. ring stays inside the adapter, where rustls needs a provider and adapters are exempt.
+- **Base64url is written in `sync-protocol`,** a few dozen lines, because the Worker refuses padding and a tail with
+  bits left over, and the client must refuse the same strings it does; Solid's tests above pin it.
+- Unchecked: that ring cross-compiles for `aarch64-apple-ios` with the SDK `tools/setup-apple-linux.sh` copies
+  (`docs/research/cloudflare-free-plan.md`). The ticket that adds `notebook-sync-net` checks it first.
+
+### The host's key store
+
+A host service, since it answers later (`docs/design/host-contract.md`, "Host services"):
+
+| `ServiceRequest` | Reply | Notes |
+|---|---|---|
+| `ReadSecrets { store }` | `SecretsRead(Vec<Secret { account, bytes }>)` | Every item of the store |
+| `WriteSecret { store, account, bytes }` | `SecretWritten` or `SecretAlreadyThere(bytes)` | Never overwrites |
+| `DeleteSecret { store, account }` | `SecretDeleted` | |
+
+`SecretStore { service, shared }` names the items: `shared` true for library keys, which reach the person's other
+devices, and false for the device key, which stays on this one. A host answers `Failed(Unavailable)` when it cannot
+keep secrets.
+
+| | iPhone, and the Mac once signed with a profile | Linux | The Mac signed ad hoc |
+|---|---|---|---|
+| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.avinoam.notebook-rust.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and renamed | `Failed(Unavailable)` |
+| The device key | The same calls with the service `com.avinoam.notebook-rust.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-key` in the data folder, 0600 | `Failed(Unavailable)` |
+
+The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Mac once signed), `DeviceOnly`
+(Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
+the same way for `Shared` and `DeviceOnly`; on Linux only a test or a developer tool puts another device's key in
+place (`tools/sync-library-key.py`), and joining from the app on Linux is a row in `docs/not-yet.md`. With
+`Unavailable` the app starts no sync and shows no sync status: until the Mac is signed with a profile it cannot sync.
+
+On Linux the service names the folder or file: `library-keys` for `…library-key`, `device-key` for `…device-key`.
+The app passes the service names, and every test that runs on the Mac or the iPhone passes
+`com.avinoam.notebook-rust.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
+real library key.
+
+- **No device name.** The label is the empty name sealed ("The device key and the session"), so no host service
+  for the device's name is needed now.
+- **No network reachability ability.** A request that fails is the only reliable answer to whether the server can be
+  reached; the platform's reachability only says when to try again sooner, and the backoff is at most 60 s while the
+  app is in front, and none at a return to the front. Reconnecting the moment the network returns is a row in
+  `docs/not-yet.md`.
+
+## The sync status
+
+A short line at the foot of the notes sidebar, in the secondary text colour, never a dialog. `notebook-sync` reports
+the state as `SyncStatus`, and the notes sidebar holds the words. When more than one state holds, the first in this
+table is shown:
+
+| State | Shown when | Words |
+|---|---|---|
+| Offline | The last request could not reach the server: no connection, the name not found, TLS failed, or a timeout. Until a request succeeds | Offline – changes will sync when you’re connected |
+| Unavailable | The server answered but refused or failed: down, over the quota, over a daily limit of the free plan, or any failure the app cannot act on. Until a request succeeds | Sync unavailable |
+| Syncing | A round has had records to send or receive for a second or more, and until it ends; and all through joining | Syncing… |
+| Not read | `sync_held` holds a record that cannot be read or that waits | Some changes couldn’t be read |
+| Not read, newer | `sync_held` holds a record in a newer format | Some changes couldn’t be read. Update the app to see them. |
+| Up to date | Nothing above: the outbox is empty, and the last pull reached the end of the library | Up to date |
+
+- **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the line flicker.
+  While it waits, the line keeps what it showed.
+- **The punctuation is typographic**: the dash is U+2013 with a space each side, the ellipsis U+2026, the
+  apostrophe U+2019.
+- The status is part of what a script reads: `expect sync status "Up to date"`.
+- A device with no key store or no server address shows no line.
+
+## The server
+
+The Worker is copied from `services/sync` on `origin/rewrite/solid` to `services/sync` here, with the protocol it
+imports from `packages/sync-client/src/Protocol` copied into `services/sync/src/Protocol`, so it builds on its own.
+Paths below are in `services/sync`. Its tests run with `pnpm` under `vitest` and Miniflare, as before, outside
+`cargo xtask check` (ADR 0018).
+
+### Kept
+
+| What | Files | Why |
+|---|---|---|
+| One SQLite Durable Object per library, with `meta`, `records`, `devices`, `sessions`, `challenges` and `recovery` | `src/Library.ts`, `src/Schema.ts` | A library is one object, so one library's writes are serial and no lock is needed |
+| Records with versions from one sequence, compare-and-swap on push, one transaction per push, results per record | `src/Records.ts`, `src/RecordRoutes.ts` | The base of the merge: the server refuses a write made against a stale copy and does nothing else with it |
+| Pull pages of 400 records or 2,000,000 bytes, the cursor with the tombstone floor, `cursorExpired` | `src/Records.ts` | A page fits one request's CPU and memory; the floor says when a deletion may have been missed |
+| `POST /records` by name, 64 at a time | `src/Records.ts` | Retrying held records |
+| Tombstones kept 90 days, then pruned | `src/Records.ts`, `TOMBSTONE_RETENTION_MS` | A deletion must reach a device away for weeks; a device away longer pulls everything |
+| The claim, admission by proof, sessions from a signed challenge | `src/DeviceRoutes.ts`, `src/Devices.ts`, `src/Recovery.ts`, `src/Crypto.ts` | As "The library key and the device" |
+| `DELETE /lib/:id`, which leaves the id refused for ever | `src/DeviceRoutes.ts`, `src/Schema.ts` | Leaving a younger library; a deleted id can never be claimed again, which makes deleting its key safe |
+| 1,200 requests a device a minute | `src/Throttle.ts`, `RATE_LIMIT_*` | A device in a loop cannot use up the free plan's day for every device |
+| The hibernating WebSocket with `hello`, the hello deadline, `changesAvailable`, `libraryDeleted`, `unauthorized`, and pings answered without waking | `src/Sockets.ts`, `src/Alarm.ts`, `src/Library.ts` | Changes reach another device within a second while costing nothing when quiet |
+| `commit`, which checks the library and the session again in the same synchronous transaction as the work | `src/Context.ts` | A request that awaited through a deletion or an expiry stores nothing |
+| `/health`, and the test build's clock and request gates | `src/index.ts`, `test/Worker/Entry.ts`, `test/Worker/Hooks.ts` | The setup script checks the deploy; the tests pause a request midway to force races |
+
+### Cut
+
+| What | Files | Why |
+|---|---|---|
+| R2 and photos: `PUT` and `GET /lib/:id/blob/:key`, the `blobs` table, `collectBlobs`, the alarm's collection, `blob` on saves and records, `failed(missingBlob)`, `BLOBS`, `BLOB_GRACE_MS`, `[[r2_buckets]]` | `src/Blobs.ts`; `src/RecordRoutes.ts`, `src/Records.ts`, `src/Alarm.ts`, `src/Env.ts`, `src/Schema.ts`, `wrangler.toml`; `test/Blobs.test.ts`, `test/Worker/HeldBucket.ts`, the blob test of `test/Limits.test.ts`; `Protocol/Records.ts`, `Protocol/Routes.ts` | ADR 0018: photos return with transcription. As it stands the alarm after a deletion throws without the bucket |
+| Link offers and the `Directory` | `src/Linking.ts`, `src/OfferRoutes.ts`, `src/Directory.ts`, their routes in `src/index.ts`, `src/Dispatch.ts`, `src/Context.ts`, the `link_offers` table, `linkClaimed`, the `DIRECTORY` binding and its class in the migration; `test/Linking.test.ts`, `test/Support/Linking.ts`; `Protocol/Linking.ts` | No link code. The `Directory` only maps offers to libraries |
+| The device list and removing a device: `GET /lib/:id/devices`, `DELETE /lib/:id/devices/:deviceID`, `listDevices`, `revokeDevice`, `closeDevice`, the `revoked` frame | `src/DeviceRoutes.ts`, `src/Devices.ts`, `src/Sockets.ts`; the device list and revocation tests of `test/Auth.test.ts` (from line 130) and `test/Sockets.test.ts` | Not built: a removed device would admit itself again from the key store |
+| `POST /lib/:id/reset` | `src/RecordRoutes.ts`, `resetRecords`; the reset tests of `test/Records.test.ts` (from line 265) and `test/Sockets.test.ts` | Nothing resets a library; `DELETE` and joining the oldest do that job. Generations stay in the cursor, at 1 |
+| Departure | client only | There is no Stop Syncing |
+| CORS: `withCors` and the `OPTIONS` answer | `src/index.ts`, `src/Http.ts` | No browser calls the server |
+
+The Durable Object migration `v1` lists only `Library`. Nothing was ever deployed, so the first migration can
+change.
+
+### Changed
+
+| Change | Files | Why |
+|---|---|---|
+| `workers_dev = true` | `wrangler.toml` | Otherwise the Worker has no public address |
+| `QUOTA_BYTES = "500000000"` | `wrangler.toml` | The free plan stores 1 GB per object; 5 GiB would fail as `SQLITE_FULL` before `quotaExceeded` |
+| `prepare` writes no row | `src/RecordRoutes.ts`: the `prepare` case no longer calls `touchDevice`, which is removed from `src/Devices.ts`; `last_seen_at` is still set when a session opens | Once the free plan's rows written are used up for the day, a write fails; a `prepare` that writes would then stop pulls too, and only pushes should stop. Nothing reads `last_seen_at` now that the device list is cut |
+| A save against a tombstone | `src/Records.ts`, `Protocol/Records.ts` | Below |
+
+**A save against a tombstone.** Today `Batch.save` reads only live rows: a save with a version against a deleted
+record answers `notFound`, and a save with `expectedVersion: null` against one recreates it, without its writer ever
+learning of the deletion. After the change it reads the row whether deleted or not:
+
+| Row | `expectedVersion` | Result |
+|---|---|---|
+| Live, version `v` | `v` | `saved(new)` |
+| Live | anything else, null too | `conflict(server record)` |
+| Tombstone, version `t` | `t` | `saved(new)`: the record comes back under its name, `deleted = 0` |
+| Tombstone, version `t` | anything else, null too | `tombstone(t)`, a new result `{status: "tombstone", name, version}` |
+| None, or pruned | null | `saved(new)` |
+| None, or pruned | a version | `notFound` |
+
+So a record comes back only when its writer has seen the deletion and chose to bring it back, and two devices that
+both bring it back meet as an ordinary conflict. The `pushResult` codec in `Protocol/Records.ts` gains the
+`tombstone` case.
+
+The Worker's tests that change, and the ones added:
+
+| Test | File |
+|---|---|
+| "updating a deleted record is notFound and deleting a missing one is deleted" becomes "updating a deleted record answers its tombstone's version, and deleting a missing one is deleted": `[{status: "tombstone", name, version: 2}, {status: "deleted", name: second}]` | `test/Records.test.ts` |
+| "a recreated record after a deletion starts a new version" becomes "a save against a tombstone's version brings the record back with a new version": saved at 3, and a pull from 0 shows it live at 3 with no deletion | `test/Records.test.ts` |
+| New: "creating over a tombstone answers the tombstone's version and changes nothing" | `test/Records.test.ts` |
+| New: "two saves against one tombstone's version: the first brings it back and the second conflicts with it", from two devices | `test/Records.test.ts` |
+| New: "a save against a pruned tombstone is notFound, and a create succeeds", with the frozen clock past 90 days | `test/Tombstones.test.ts` |
+| New: "prepare writes no row", through a test build hook that reports the rows the last request wrote | `test/Records.test.ts`, `test/Worker/Hooks.ts` |
+| Every test of a cut route is removed with it | as under "Cut" |
+
+## Testing
+
+Tests check behaviour through the highest seam that shows it, against literal values, with a fixed clock and ids made
+from a seeded source.
+
+- **Encoding and cryptography**, in `sync-protocol` and `notebook-sync`: every literal and vector of this note, the
+  Solid tests listed under "Test vectors", and generated payloads that round-trip byte for byte.
+- **Merge rules**, in `notebook-merge`: the generated-input tests under each rule, and literal cases ported from
+  Solid's `packages/engine/test/Sync/SyncMerge.test.ts` (the cases of lines 92–147 and 270–346 that do not involve
+  transcription), with times and formats as this note's rules give them.
+- **Storage**, in `notebook-store-sqlite` on real files: every write queues its record; the outbox rule keeps a row
+  changed during a push; `ApplyRemote` refuses a record whose `seq` moved and writes the rest; the version guard of
+  `docs/design/storage.md` covers the new tables.
+- **The in-memory server**, `sync-test-server`. **The contract scenarios** run against it and against the real Worker
+  under `wrangler dev` (Miniflare) with state under `/var/tmp/notebook-rust/sync-worker/<run>/`, so the two never
+  differ. Ported from `packages/engine/test/Sync/SyncProviderContract.ts`:
+
+| Scenario | |
+|---|---|
+| 01 prepare names the library, its generation and the device | ported |
+| 02 an unknown device is `notLinked`, and is admitted by its proof | changed: admission in place of linking |
+| 03 an empty library pulls an empty last page | ported |
+| 04 a full pull returns every live record; 05 a cursor returns only later changes; 06 every record once across pages | ported |
+| 07 a created record is pulled back; 08 an update at the current version saves; 09 at a stale version conflicts; 10 creating over a live record conflicts; 11 deleting at a stale version conflicts | ported |
+| 12 updating a missing record is `notFound`; and updating a deleted one answers `tombstone` with its version | changed |
+| 13 deleting a missing record is `deleted`; 14 a deletion reaches an incremental pull | ported |
+| 16 the writer round-trips; 17 a push replayed after a lost reply conflicts with what it wrote; 18 a batch at the limits round-trips | ported |
+| 19 an expired cursor fails and a pull from 0 recovers | ported |
+| 20 a deleted library answers `notFound` on every route and its socket closes with `libraryDeleted` | changed: deletion in place of reset |
+| 21 a push by another device sends `changesAvailable` | ported |
+| 24 throttling refuses pull and push with a delay; 25 the quota refuses only pushes; 26 a cancelled pull gives no part of a page | ported |
+| 28 a save against the tombstone's version brings the record back under its name | new |
+| 29 two admissions at once both succeed, one after reading the counter again | new |
+| 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
+
+- **The multi-device harness**, in `notebook-test-support`: two to four apps on test hosts, each with its own library
+  file under `/var/tmp/notebook-rust/sync/<test>/`, its own key store and device key, on one in-memory server. Each
+  device's sync state machine is stepped by the harness rather than by a thread, so a test decides when each request
+  is answered, lost, or answered twice, and when a device crashes and relaunches. Scripts gain a scene line
+  `devices A B` and steps `on A: <step>`, `sync A`, `sync all` and `expect sync status`, and a test asserts what each
+  device shows and holds in its rows. The cases to start from, as behaviour, from Solid's `SyncConvergence`,
+  `LibrarySync`, `NoteStructureSync`, `WrittenDateSync`, `SyncDeletion`, `SyncRestore`, `SyncNeverEmpty`, `SyncUndo`,
+  `SyncPushBatches` and `SyncRelaunch` tests: disjoint edits on two devices; overlapping edits keep both blocks; an
+  edit meets Recently Deleted, and the note comes back; an edit meets a permanent delete, and the note comes back under
+  its ids; a note moved to another notebook while edited elsewhere; a split on one device and a join on another; a
+  written day set and cleared; a rename on both devices; two notebooks of one name; an untouched starter notebook
+  dropped at joining; a library joining the oldest and deleting itself; a device finding its library gone; the same
+  order key on two devices; an undo cut by a remote change; an unavailable server; an expired cursor; a crash between push and
+  bases; a newer-format record held and never overwritten.
+- **Generated multi-device runs**: a seeded schedule of edits on each device (typing, deleting, Return, Backspace,
+  moving a block, a new note, Recently Deleted, restoring, deleting for good, renaming and making notebooks) mixed with
+  sync steps, lost replies and crashes. After every device syncs twice with nothing new, every library holds the same
+  rows; every live note holds a block; order keys and notebook names are unique; and an edit that met a delete is
+  present. A failure prints its seed, and the schedule is shrunk to the shortest that fails.
+- **Against the real Worker**: the contract scenarios, and one two-device run of the generated schedule, through
+  `notebook-sync-net` to `wrangler dev` on the Linux machine, as `livetree task sync-worker`.
+- **Speed**: the budgets under "Applying a slice", in `livetree task speed`.
+- **The owner's real library is never synced in a test.** Tests use generated libraries under `/var/tmp`, a server on
+  this machine and the test key store names; the shipped program has no server address until the owner asks for one.
+
+## Deferred
+
+What this note leaves out is in `docs/not-yet.md`, under "Left out of the sync phase".
+
+## Questions that stay open
+
+None. A parent pointer on each list item was weighed again for sync and set aside: blocks keep their indent (ADR
+0002), and a merge does not repair the list item rule.

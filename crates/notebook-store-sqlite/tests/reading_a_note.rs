@@ -1,7 +1,7 @@
 use notebook_model::BlockId;
 use notebook_store::{NotePart, NoteRequest, Save, StorageAnswer, StorageRequest, StoreError};
 
-use crate::support::{Asker, block_id, new_library_path, note_id, notebook_save};
+use crate::support::{Asker, block_id, note_id, notebook_save};
 
 fn save(asker: &mut Asker, save: Save) {
     assert_eq!(
@@ -16,7 +16,8 @@ fn read_note(asker: &mut Asker, note: u32, part: NotePart) -> Vec<BlockId> {
         part,
     };
     match asker.ask(StorageRequest::ReadNote(request)) {
-        Ok(StorageAnswer::Blocks(blocks)) => {
+        Ok(StorageAnswer::Blocks(read)) => {
+            let blocks = read.blocks;
             assert!(
                 blocks
                     .iter()
@@ -33,7 +34,7 @@ fn read_note(asker: &mut Asker, note: u32, part: NotePart) -> Vec<BlockId> {
 
 #[test]
 fn the_first_blocks_of_a_note_are_read_without_crossing_into_the_next() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(3, 5));
     assert_eq!(
         read_note(&mut asker, 1, NotePart::First(2)),
@@ -47,7 +48,7 @@ fn the_first_blocks_of_a_note_are_read_without_crossing_into_the_next() {
 
 #[test]
 fn the_last_blocks_of_a_note_come_back_in_notebook_order() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(3, 5));
     assert_eq!(
         read_note(&mut asker, 2, NotePart::Last(3)),
@@ -61,7 +62,7 @@ fn the_last_blocks_of_a_note_come_back_in_notebook_order() {
 
 #[test]
 fn a_whole_note_is_read_in_notebook_order() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(3, 5));
     assert_eq!(
         read_note(&mut asker, 1, NotePart::Whole),
@@ -71,7 +72,7 @@ fn a_whole_note_is_read_in_notebook_order() {
 
 #[test]
 fn reading_a_note_that_is_not_there_is_refused() {
-    let mut asker = Asker::open(&new_library_path());
+    let mut asker = Asker::open_new();
     let request = NoteRequest {
         note: note_id(4),
         part: NotePart::First(1),

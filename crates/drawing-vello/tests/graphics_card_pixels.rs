@@ -1,16 +1,18 @@
-use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep};
+use drawing::{
+    Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep, RoundedRectShadow,
+};
 use drawing_vello::{
     GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image, ImageSize, PreparationSettings, ProcessorRenderer,
     RendererPreparation,
 };
-use geometry::{Point, Rect, Scale, Size};
+use geometry::{Point, Rect, Scale, Scaling, Size};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
                       from top to bottom without opening anything.";
 const SIZE: FrameSize = FrameSize {
     width: 800,
-    height: 256,
+    height: 296,
 };
 const NOTICEABLE_DIFFERENCE: u8 = 32;
 
@@ -43,6 +45,18 @@ fn page_with_a_paragraph() -> DisplayList {
         corner_radius: 8.0,
         colour: Colour::opaque(200, 40, 40),
     });
+    display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+        rect: Rect::new(Point::new(160.0, 150.0), Size::new(180.0, 36.0)),
+        corner_radius: 18.0,
+        drop: 3.0,
+        blur_deviation: 6.0,
+        colour: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 40,
+        },
+    }));
     paragraph.draw(
         Point::new(20.0, 12.0),
         TextColours {
@@ -51,8 +65,60 @@ fn page_with_a_paragraph() -> DisplayList {
         },
         &mut display_list,
     );
+    for item in crate::emoji::emoji_lines(192.0, Colour::opaque(30, 30, 40), Colour::WHITE).items()
+    {
+        display_list.push(item.clone());
+    }
+    for item in crate::emoji::sbix_line(256.0).items() {
+        display_list.push(item.clone());
+    }
     display_list.push(toolbar_picture_in_a_clip());
+    display_list.push(growing_bar());
     display_list
+}
+
+fn growing_bar() -> DisplayItem {
+    let bar = Rect::new(Point::new(440.0, 150.0), Size::new(300.0, 50.0));
+    let mut items = DisplayList::new();
+    items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
+        rect: bar,
+        corner_radius: 25.0,
+        drop: 3.0,
+        blur_deviation: 6.0,
+        colour: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 40,
+        },
+    }));
+    items.push(DisplayItem::FillRoundedRect {
+        rect: bar,
+        corner_radius: 25.0,
+        colour: Colour {
+            red: 255,
+            green: 254,
+            blue: 252,
+            alpha: 235,
+        },
+    });
+    items.push(DisplayItem::StrokePath {
+        path: Path::new(vec![
+            PathStep::MoveTo(Point::new(460.0, 175.5)),
+            PathStep::LineTo(Point::new(500.5, 175.5)),
+        ]),
+        width: 1.75,
+        colour: Colour::opaque(55, 52, 44),
+    });
+    let mut scaled = DisplayList::new();
+    scaled.push(DisplayItem::Scaled {
+        scaling: Scaling::new(Point::new(600.0, 200.0), 0.7139),
+        items,
+    });
+    DisplayItem::Faded {
+        opacity: 164,
+        items: scaled,
+    }
 }
 
 fn toolbar_picture_in_a_clip() -> DisplayItem {
@@ -135,7 +201,6 @@ fn check_within_the_recorded_difference(settings: &PreparationSettings) {
         let graphics_card_image = surface.read_last_frame().unwrap();
 
         let difference = difference(&processor_image, &graphics_card_image);
-
         assert!(
             difference.largest <= GRAPHICS_CARD_CHANNEL_DIFFERENCE,
             "at scale {}, a channel differs by {}",

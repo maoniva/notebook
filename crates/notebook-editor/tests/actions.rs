@@ -3,7 +3,7 @@ use host_contract::{
     TextDirection, TextUnit,
 };
 use notebook_editor::{
-    ACTIONS, Action, CaretMovement, NotebookEnd, action_for_key, action_for_text_command,
+    ACTIONS, CaretMovement, NamedAction, NoteEnd, action_for_key, action_for_text_command,
 };
 use notebook_model::{Formats, Kind};
 
@@ -47,12 +47,17 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("extend selection to line end", &["Shift+End"]),
     ("move to notebook start", &["Control+Home"]),
     ("move to notebook end", &["Control+End"]),
+    ("move to note start", &["Control+ArrowUp"]),
+    ("move to note end", &["Control+ArrowDown"]),
+    ("extend selection to note start", &["Shift+Control+ArrowUp"]),
+    ("extend selection to note end", &["Shift+Control+ArrowDown"]),
     ("select all", &["Control+A"]),
     ("split block", &["Enter"]),
     ("delete backward", &["Backspace"]),
     ("delete forward", &["Delete"]),
     ("delete word backward", &["Control+Backspace"]),
     ("delete word forward", &["Control+Delete"]),
+    ("delete to line start", &["Shift+Control+Backspace"]),
     ("cut", &["Control+X"]),
     ("copy", &["Control+C"]),
     ("paste", &["Control+V"]),
@@ -72,8 +77,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("check or uncheck", &["Control+Enter"]),
     ("indent", &["Tab", "Control+]"]),
     ("outdent", &["Shift+Tab", "Control+["]),
-    ("move blocks up", &["Control+Alt+ArrowUp"]),
-    ("move blocks down", &["Control+Alt+ArrowDown"]),
+    ("move blocks up", &["Shift+Alt+ArrowUp"]),
+    ("move blocks down", &["Shift+Alt+ArrowDown"]),
     ("new note", &["Control+N"]),
     ("cancel", &["Escape"]),
     (
@@ -82,6 +87,7 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ),
     ("smaller text size", &["Control+-", "Shift+Control+_"]),
     ("default text size", &["Control+0"]),
+    ("show edit menu", &[]),
 ];
 
 #[test]
@@ -115,20 +121,19 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
         "extend selection to line end",
         &["Shift+Command+ArrowRight"],
     ),
-    (
-        "move to notebook start",
-        &["Command+ArrowUp", "Command+Home"],
-    ),
-    (
-        "move to notebook end",
-        &["Command+ArrowDown", "Command+End"],
-    ),
+    ("move to notebook start", &["Command+Home"]),
+    ("move to notebook end", &["Command+End"]),
+    ("move to note start", &["Command+ArrowUp"]),
+    ("move to note end", &["Command+ArrowDown"]),
+    ("extend selection to note start", &["Shift+Command+ArrowUp"]),
+    ("extend selection to note end", &["Shift+Command+ArrowDown"]),
     ("select all", &["Command+A"]),
     ("split block", &["Enter"]),
     ("delete backward", &["Backspace"]),
     ("delete forward", &["Delete"]),
     ("delete word backward", &["Alt+Backspace"]),
     ("delete word forward", &["Alt+Delete"]),
+    ("delete to line start", &["Command+Backspace"]),
     ("cut", &["Command+X"]),
     ("copy", &["Command+C"]),
     ("paste", &["Command+V"]),
@@ -158,6 +163,7 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ),
     ("smaller text size", &["Command+-", "Shift+Command+_"]),
     ("default text size", &["Command+0"]),
+    ("show edit menu", &[]),
 ];
 
 #[test]
@@ -184,7 +190,7 @@ fn pressed(key: NamedKey, held: &[ModifierKey]) -> KeyEvent {
 fn a_key_names_the_action_its_chord_names_under_the_key_conventions() {
     use ModifierKey::{Alt, Command, Control, Shift};
     use NamedKey::{ArrowLeft, ArrowRight, End};
-    let word_left = Some(Action::Move(CaretMovement::WordLeft));
+    let word_left = Some(NamedAction::Move(CaretMovement::WordLeft));
     assert_eq!(
         [
             action_for_key(&pressed(ArrowLeft, &[Control]), KeyConventions::ControlKey),
@@ -195,8 +201,8 @@ fn a_key_names_the_action_its_chord_names_under_the_key_conventions() {
         [
             word_left,
             word_left,
-            Some(Action::Extend(CaretMovement::LineEnd)),
-            Some(Action::Move(CaretMovement::LineEnd)),
+            Some(NamedAction::Extend(CaretMovement::LineEnd)),
+            Some(NamedAction::Move(CaretMovement::LineEnd)),
         ]
     );
 }
@@ -220,15 +226,15 @@ fn the_other_conventions_modifier_cancels_the_chord() {
 }
 
 #[test]
-fn control_with_alt_away_from_macos_runs_no_move_since_it_may_be_alt_gr() {
-    let alt_gr_arrow = pressed(
-        NamedKey::ArrowRight,
-        &[ModifierKey::Control, ModifierKey::Alt],
-    );
-    assert_eq!(
-        action_for_key(&alt_gr_arrow, KeyConventions::ControlKey),
-        None
-    );
+fn control_with_alt_and_an_arrow_away_from_macos_runs_nothing_as_alt_gr_or_gnome_may_mean_it() {
+    use NamedKey::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp};
+    let actions = [ArrowLeft, ArrowRight, ArrowUp, ArrowDown].map(|arrow| {
+        action_for_key(
+            &pressed(arrow, &[ModifierKey::Control, ModifierKey::Alt]),
+            KeyConventions::ControlKey,
+        )
+    });
+    assert_eq!(actions, [None, None, None, None]);
 }
 
 #[test]
@@ -253,7 +259,12 @@ fn a_letter_names_its_action_in_either_case_and_only_with_its_modifier_keys() {
                 KeyConventions::ControlKey
             ),
         ],
-        [Some(Action::SelectAll), Some(Action::SelectAll), None, None]
+        [
+            Some(NamedAction::SelectAll),
+            Some(NamedAction::SelectAll),
+            None,
+            None
+        ]
     );
 }
 
@@ -281,15 +292,17 @@ fn a_digit_names_its_action_as_the_digit_or_as_what_shift_types_with_it_on_a_us_
             action_for_key(&character("L", &[Shift, Control]), control),
         ],
         [
-            Some(Action::SetKind(Kind::LargeHeading)),
-            Some(Action::SetKind(Kind::LargeHeading)),
-            Some(Action::SetKind(Kind::SmallHeading)),
-            Some(Action::SetKind(Kind::Body)),
-            Some(Action::ToggleListKind(Kind::Bullet)),
-            Some(Action::ToggleListKind(Kind::Numbered)),
+            Some(NamedAction::SetKind(Kind::LargeHeading)),
+            Some(NamedAction::SetKind(Kind::LargeHeading)),
+            Some(NamedAction::SetKind(Kind::SmallHeading)),
+            Some(NamedAction::SetKind(Kind::Body)),
+            Some(NamedAction::ToggleListKind(Kind::Bullet)),
+            Some(NamedAction::ToggleListKind(Kind::Numbered)),
             None,
             None,
-            Some(Action::ToggleListKind(Kind::Checkbox { checked: false })),
+            Some(NamedAction::ToggleListKind(Kind::Checkbox {
+                checked: false
+            })),
         ]
     );
 }
@@ -309,9 +322,9 @@ fn mod_enter_checks_or_unchecks_and_enter_alone_splits() {
             action_for_key(&pressed(NamedKey::Enter, &[]), KeyConventions::CommandKey),
         ],
         [
-            Some(Action::ToggleChecked),
-            Some(Action::ToggleChecked),
-            Some(Action::SplitBlock),
+            Some(NamedAction::ToggleChecked),
+            Some(NamedAction::ToggleChecked),
+            Some(NamedAction::SplitBlock),
         ]
     );
 }
@@ -335,10 +348,10 @@ fn tab_and_shift_tab_indent_and_outdent_as_do_the_bracket_chords_but_not_control
             action_for_key(&character("]", &[Control]), command),
         ],
         [
-            Some(Action::Indent),
-            Some(Action::Outdent),
-            Some(Action::Indent),
-            Some(Action::Outdent),
+            Some(NamedAction::Indent),
+            Some(NamedAction::Outdent),
+            Some(NamedAction::Indent),
+            Some(NamedAction::Outdent),
             None,
             None,
             None,
@@ -371,6 +384,7 @@ fn a_move_from_the_platform_names_the_same_actions() {
             action_for_text_command(command(Forward, TextUnit::Line, true)),
             action_for_text_command(command(Backward, TextUnit::Document, false)),
             action_for_text_command(command(Forward, TextUnit::Document, false)),
+            action_for_text_command(command(Backward, TextUnit::Document, true)),
             action_for_text_command(command(Forward, TextUnit::Document, true)),
             action_for_text_command(TextCommand::SelectAll),
             action_for_text_command(TextCommand::Cut),
@@ -378,17 +392,18 @@ fn a_move_from_the_platform_names_the_same_actions() {
             action_for_text_command(TextCommand::Paste),
         ],
         [
-            Some(Action::Move(CaretMovement::Left)),
-            Some(Action::Extend(CaretMovement::WordRight)),
-            Some(Action::Move(CaretMovement::Up)),
-            Some(Action::Extend(CaretMovement::Down)),
-            Some(Action::MoveToNotebookEnd(NotebookEnd::Start)),
-            Some(Action::MoveToNotebookEnd(NotebookEnd::End)),
-            None,
-            Some(Action::SelectAll),
-            Some(Action::Cut),
-            Some(Action::Copy),
-            Some(Action::Paste),
+            Some(NamedAction::Move(CaretMovement::Left)),
+            Some(NamedAction::Extend(CaretMovement::WordRight)),
+            Some(NamedAction::Move(CaretMovement::Up)),
+            Some(NamedAction::Extend(CaretMovement::Down)),
+            Some(NamedAction::MoveToNoteEnd(NoteEnd::Start)),
+            Some(NamedAction::MoveToNoteEnd(NoteEnd::End)),
+            Some(NamedAction::ExtendToNoteEnd(NoteEnd::Start)),
+            Some(NamedAction::ExtendToNoteEnd(NoteEnd::End)),
+            Some(NamedAction::SelectAll),
+            Some(NamedAction::Cut),
+            Some(NamedAction::Copy),
+            Some(NamedAction::Paste),
         ]
     );
 }
@@ -404,14 +419,16 @@ fn a_line_break_and_a_deletion_from_the_platform_name_the_typing_actions() {
             action_for_text_command(delete(Forward, TextUnit::Character)),
             action_for_text_command(delete(Backward, TextUnit::Word)),
             action_for_text_command(delete(Forward, TextUnit::Word)),
+            action_for_text_command(delete(Backward, TextUnit::Line)),
             action_for_text_command(delete(Forward, TextUnit::Paragraph)),
         ],
         [
-            Some(Action::SplitBlock),
-            Some(Action::Delete(CaretMovement::Left)),
-            Some(Action::Delete(CaretMovement::Right)),
-            Some(Action::Delete(CaretMovement::WordLeft)),
-            Some(Action::Delete(CaretMovement::WordRight)),
+            Some(NamedAction::SplitBlock),
+            Some(NamedAction::Delete(CaretMovement::Left)),
+            Some(NamedAction::Delete(CaretMovement::Right)),
+            Some(NamedAction::Delete(CaretMovement::WordLeft)),
+            Some(NamedAction::Delete(CaretMovement::WordRight)),
+            Some(NamedAction::Delete(CaretMovement::LineStart)),
             None,
         ]
     );
@@ -424,7 +441,7 @@ fn undo_and_redo_from_the_platform_name_undo_and_redo() {
             action_for_text_command(TextCommand::Undo),
             action_for_text_command(TextCommand::Redo),
         ],
-        [Some(Action::Undo), Some(Action::Redo)]
+        [Some(NamedAction::Undo), Some(NamedAction::Redo)]
     );
 }
 
@@ -437,9 +454,9 @@ fn bold_italic_and_underline_from_the_platform_name_the_format_actions() {
             action_for_text_command(TextCommand::ToggleUnderline),
         ],
         [
-            Some(Action::ToggleFormat(Formats::BOLD)),
-            Some(Action::ToggleFormat(Formats::ITALIC)),
-            Some(Action::ToggleFormat(Formats::UNDERLINE)),
+            Some(NamedAction::ToggleFormat(Formats::BOLD)),
+            Some(NamedAction::ToggleFormat(Formats::ITALIC)),
+            Some(NamedAction::ToggleFormat(Formats::UNDERLINE)),
         ]
     );
 }
@@ -452,6 +469,6 @@ fn a_shifted_letter_names_its_format_action_as_the_platform_reports_it_in_capita
     };
     assert_eq!(
         action_for_key(&letter, KeyConventions::ControlKey),
-        Some(Action::ToggleFormat(Formats::STRIKETHROUGH))
+        Some(NamedAction::ToggleFormat(Formats::STRIKETHROUGH))
     );
 }
