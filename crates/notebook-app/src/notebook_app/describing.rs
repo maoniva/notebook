@@ -37,6 +37,7 @@ impl DescribesControls for NotebookApp {
         {
             toolbar.describe(&mut descriptions);
         }
+        self.describe_notebook_dialog(&mut descriptions);
         self.mark_focused(descriptions)
     }
 }

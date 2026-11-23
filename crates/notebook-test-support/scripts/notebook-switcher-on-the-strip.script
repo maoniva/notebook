@@ -23,8 +23,8 @@ expect menu button "Journal" reads "1 note"
 tap menu button "Journal"
 expect handled
 refresh
-expect menu "Journal" in menu button "Journal" at 12 658, 220 by 100
-expect menu "Journal" holds menu item "Journal" on, menu item "Work"
+expect menu "Journal" in menu button "Journal" at 12 515, 225 by 243
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 
 tap menu item "Work"
 expect handled

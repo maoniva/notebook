@@ -69,7 +69,26 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
             SavingExpectation::NotebookName(quoted(values)?),
         )))
     }),
+    ("expect library notebooks", read_expect_library_notebooks),
 ];
+
+fn read_expect_library_notebooks(values: &mut Values) -> Result<Step, String> {
+    let mut notebooks = Vec::new();
+    loop {
+        let name = quoted(values)?;
+        values.exactly("with")?;
+        let count: u64 = values.number("how many notes")?;
+        values.one_of("notes or note", &[("notes", ()), ("note", ())])?;
+        notebooks.push((name, count));
+        if values.rest_is_empty() {
+            break;
+        }
+        values.exactly(",")?;
+    }
+    Ok(Step::Expect(Expectation::Saving(
+        SavingExpectation::LibraryNotebooks(notebooks),
+    )))
+}
 
 fn read_storage_takes(values: &mut Values) -> Result<Step, String> {
     let millis = values.number("a whole number of milliseconds")?;

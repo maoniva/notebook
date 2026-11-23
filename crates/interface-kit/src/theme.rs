@@ -67,6 +67,16 @@ pub struct Theme {
     pub submenu_rest_millis: u16,
     /// How long after a letter typed in a menu the next one adds to it, in milliseconds.
     pub type_to_find_millis: u16,
+    /// The word on a destructive button.
+    pub on_destructive: Colour,
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque.
+    pub field_fill: Colour,
+    /// The fill behind selected text in a text field.
+    pub text_selection: Colour,
+    /// What dims the app area behind a dialog.
+    pub scrim: Colour,
+    /// A dialog's shadow where it is deepest.
+    pub panel_shadow: Colour,
 }
 
 /// The sizes controls are laid out with, in pixels, for one kind of pointer.
@@ -192,6 +202,60 @@ pub struct ControlSizes {
     pub menu_item: ParagraphStyle,
     /// The type of a menu item's second line.
     pub menu_second_line: ParagraphStyle,
+    /// The height of a text field.
+    pub text_field_height: u16,
+    /// The room between a text field's sides and what it holds.
+    pub text_field_inset: u16,
+    /// The width of a text field's leading picture.
+    pub text_field_picture_size: u16,
+    /// The room between a text field's leading picture and its text.
+    pub text_field_picture_gap: u16,
+    /// The width and height of a text field's clear button.
+    pub text_field_clear_size: u16,
+    /// The width of the filled circle a text field's clear button draws its cross in.
+    pub text_field_clear_circle: u16,
+    /// The room between a text field's clear button and its trailing side.
+    pub text_field_clear_room: u16,
+    /// The radius of the corners of a rounded text field.
+    pub text_field_corner_radius: u16,
+    /// The width of the caret a text field draws.
+    pub text_field_caret_width: u16,
+    /// The type of a text field's text and placeholder.
+    pub text_field: ParagraphStyle,
+    /// The width of a dialog's panel.
+    pub dialog_width: u16,
+    /// The least room between a dialog's panel and the sides of the room it is centred in.
+    pub dialog_side_room: u16,
+    /// The radius of the corners of a dialog's panel.
+    pub dialog_corner_radius: u16,
+    /// The room between a dialog's edge and what it holds.
+    pub dialog_padding: u16,
+    /// How far a dialog's shadow is blurred, as the deviation of a Gaussian blur.
+    pub dialog_shadow_blur_deviation: u16,
+    /// The room between a dialog's title and its message.
+    pub dialog_title_gap: u16,
+    /// The room between a dialog's message and its body.
+    pub dialog_message_gap: u16,
+    /// The room between a dialog's body and its buttons.
+    pub dialog_buttons_gap: u16,
+    /// The room between a dialog's text field and its problem line.
+    pub dialog_problem_gap: u16,
+    /// The height of a dialog's button.
+    pub dialog_button_height: u16,
+    /// The room on each side of a dialog button's word.
+    pub dialog_button_side_padding: u16,
+    /// The radius of the corners of a dialog's button.
+    pub dialog_button_corner_radius: u16,
+    /// The room between two of a dialog's buttons.
+    pub dialog_button_gap: u16,
+    /// The type of a dialog's title.
+    pub dialog_title: ParagraphStyle,
+    /// The type of a dialog's message.
+    pub dialog_message: ParagraphStyle,
+    /// The type of a dialog button's word.
+    pub dialog_button: ParagraphStyle,
+    /// The type of the line that says what is wrong with what is typed in a text field.
+    pub problem_line: ParagraphStyle,
 }
 
 const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
@@ -271,6 +335,21 @@ impl Theme {
         destructive: Colour::opaque(201, 52, 37),
         submenu_rest_millis: 200,
         type_to_find_millis: 700,
+        on_destructive: Colour::opaque(255, 255, 255),
+        field_fill: Colour::opaque(241, 240, 237),
+        text_selection: Colour::opaque(199, 220, 250),
+        scrim: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 51,
+        },
+        panel_shadow: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 51,
+        },
     };
 
     /// Light ink on a dark row, for a mouse.
@@ -307,6 +386,15 @@ impl Theme {
         secondary_ink: with_alpha(DARK_INK, 128),
         panel_fill: Colour::opaque(28, 27, 24),
         destructive: Colour::opaque(255, 105, 97),
+        on_destructive: Colour::opaque(28, 27, 24),
+        field_fill: Colour::opaque(43, 41, 38),
+        text_selection: Colour::opaque(42, 70, 110),
+        panel_shadow: Colour {
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 92,
+        },
         ..Self::LIGHT
     };
 

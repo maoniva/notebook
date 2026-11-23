@@ -210,7 +210,7 @@ pub struct NotebookToPut {
     pub id: NotebookId,
     /// Its name.
     pub name: String,
-    /// When it was made.
+    /// When it was made. A put of a notebook the file holds keeps the time it was made with.
     pub created: Time,
 }
 
@@ -312,6 +312,8 @@ pub struct MeasuredEnvironment {
 pub struct Save {
     /// Notebooks to write.
     pub notebooks: Vec<NotebookToPut>,
+    /// Notebooks to remove, with their notes, deleted ones too, and their blocks.
+    pub notebooks_to_remove: Vec<NotebookId>,
     /// Notes to write.
     pub notes: Vec<NoteToPut>,
     /// Notes to remove, with their blocks.

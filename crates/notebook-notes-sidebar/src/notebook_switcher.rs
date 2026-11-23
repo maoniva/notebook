@@ -63,6 +63,19 @@ pub struct SwitcherPlace<'a> {
     pub note_count: usize,
 }
 
+/// What a choice in the notebook switcher's menu asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SwitcherChoice {
+    /// The action that opens another notebook.
+    Action(Action),
+    /// The dialog that makes a notebook.
+    NewNotebook,
+    /// The dialog that renames the current notebook.
+    RenameNotebook,
+    /// The dialog that deletes the current notebook.
+    DeleteNotebook,
+}
+
 /// What the notebook switcher did with an event.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SwitcherResponse {
@@ -70,9 +83,13 @@ pub struct SwitcherResponse {
     pub taken: bool,
     /// It looks different, so that a frame is wanted.
     pub redraw: bool,
-    /// The action its menu's choice names: opening another notebook.
-    pub action: Option<Action>,
+    /// What its menu's choice asks for.
+    pub choice: Option<SwitcherChoice>,
 }
+
+const NEW_NOTEBOOK_ITEM: u32 = u32::MAX - 2;
+const RENAME_NOTEBOOK_ITEM: u32 = u32::MAX - 1;
+const DELETE_NOTEBOOK_ITEM: u32 = u32::MAX;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
@@ -84,8 +101,10 @@ struct Shown {
     count: ParagraphLayout,
 }
 
-/// The capsule at the foot of the notes sidebar that shows the current notebook's name and how many notes it holds,
-/// and opens a menu of every notebook by name, with a check mark on the current one.
+/// The capsule at the foot of the notes sidebar that shows the current notebook's name and how many notes it holds.
+///
+/// It opens a menu of every notebook by name, with a check mark on the current one, then the items that make, rename
+/// and delete a notebook. Delete Notebook… is there only while there is more than one notebook.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotebookSwitcher {
     theme: Theme,
@@ -182,12 +201,18 @@ impl NotebookSwitcher {
         let Some(shown) = self.shown.as_ref() else {
             return;
         };
-        let items = (0_u32..)
+        let mut items: Vec<MenuItem> = (0_u32..)
             .zip(notebooks)
             .map(|(key, notebook)| {
                 MenuItem::item(key, &notebook.name).checked(Some(notebook.id) == current)
             })
             .collect();
+        items.push(MenuItem::Section);
+        items.push(MenuItem::item(NEW_NOTEBOOK_ITEM, "New Notebook…"));
+        items.push(MenuItem::item(RENAME_NOTEBOOK_ITEM, "Rename Notebook…"));
+        if notebooks.len() > 1 {
+            items.push(MenuItem::item(DELETE_NOTEBOOK_ITEM, "Delete Notebook…"));
+        }
         self.listed = notebooks.iter().map(|notebook| notebook.id).collect();
         let label = shown.words.0.clone();
         self.menu = Some(Menu::open(
@@ -208,19 +233,24 @@ impl NotebookSwitcher {
     }
 
     /// Takes an event while its menu is open, which is offered every event first, and turns a choice into the action
-    /// that opens that notebook.
+    /// that opens that notebook, or the dialog it asks for.
     pub fn menu_takes_event(&mut self, event: &HostEvent) -> Option<SwitcherResponse> {
         self.time = self.time.max(event.time);
         let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
         let response = menu.handle_event(event);
-        let action = response
-            .chosen
-            .and_then(|key| self.listed.get(usize::try_from(key).ok()?))
-            .map(|notebook| Action::SwitchNotebook(*notebook));
+        let choice = response.chosen.and_then(|key| match key {
+            NEW_NOTEBOOK_ITEM => Some(SwitcherChoice::NewNotebook),
+            RENAME_NOTEBOOK_ITEM => Some(SwitcherChoice::RenameNotebook),
+            DELETE_NOTEBOOK_ITEM => Some(SwitcherChoice::DeleteNotebook),
+            _ => self
+                .listed
+                .get(usize::try_from(key).ok()?)
+                .map(|notebook| SwitcherChoice::Action(Action::SwitchNotebook(*notebook))),
+        });
         Some(SwitcherResponse {
             taken: response.taken,
             redraw: response.redraw,
-            action,
+            choice,
         })
     }
 

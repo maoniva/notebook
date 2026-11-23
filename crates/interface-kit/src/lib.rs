@@ -16,6 +16,7 @@
 mod bar_motion;
 mod button;
 mod describing;
+mod dialog;
 mod eased;
 mod easing;
 mod fade;
@@ -30,6 +31,7 @@ mod scroll_view;
 mod sidebar_strip;
 mod sidebars;
 mod spring_value;
+mod text_field;
 mod theme;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
@@ -37,6 +39,9 @@ pub use button::{Button, ButtonShape, Letters};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribesControls, PlaceInSet, Role,
+};
+pub use dialog::{
+    Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogResponse,
 };
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
@@ -55,4 +60,8 @@ pub use sidebars::{
     Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
 };
 pub use spring_value::{SpringTimes, SpringValue};
+pub use text_field::{
+    FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldLook, TextFieldResponse,
+    TextFieldShape,
+};
 pub use theme::{ControlSizes, Theme};

@@ -1,0 +1,47 @@
+# New Notebook… in the notebook switcher's menu asks for a name in a dialog, with Create disabled until the name is
+# one a notebook may have. Create makes the notebook, saves what was unsaved, and opens the new notebook with the
+# caret in its blank note and the keyboard's focus on the notebook view, so typing goes into it. The switcher and the
+# note list show it at once, and the library file holds it once the note typed into it is saved.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+click menu item "New Notebook…"
+expect handled
+refresh
+expect dialog "New Notebook" is modal
+expect dialog "New Notebook" holds text field "Name" focused, button "Cancel", button "Create" disabled
+expect text field "Name" has no problem
+expect no menu button "Journal"
+wait 300 ms
+refresh
+expect frame like new-notebook-dialog
+
+type "Travel"
+expect button "Create" is plain
+press key return
+refresh
+expect no dialog "New Notebook"
+expect menu button "Travel" reads "1 note"
+expect list "Note List" holds list row "New Note" marked
+expect caret at note 1 block 1 offset 0
+expect focus on text area "Notebook"
+type "Day one"
+expect note 1 blocks body "Day one"
+wait 1000 ms
+refresh
+expect library notebooks "Journal" with 1 note, "Travel" with 1 note, "Work" with 1 note
+wait 400 ms
+refresh

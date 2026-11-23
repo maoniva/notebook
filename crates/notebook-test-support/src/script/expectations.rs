@@ -81,6 +81,7 @@ pub enum SavingExpectation {
     ViewportAnchor(SavedAnchor),
     NoteCreated { note: usize, time: Time },
     NotebookName(String),
+    LibraryNotebooks(Vec<(String, u64)>),
 }
 
 /// An expectation about the window's place.

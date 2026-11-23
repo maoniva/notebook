@@ -1,7 +1,7 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime};
-use notebook_notes_sidebar::{NotebookSwitcher, SwitcherPlace};
+use notebook_notes_sidebar::{NotebookDialogKind, NotebookSwitcher, SwitcherChoice, SwitcherPlace};
 
 use super::NotebookApp;
 
@@ -49,11 +49,23 @@ impl NotebookApp {
             .as_mut()
             .and_then(|switcher| switcher.menu_takes_event(event))
         {
-            return self.follow_menu_choice(
-                response.redraw,
-                response.action,
-                (response.taken, event.time),
-            );
+            let action = match response.choice {
+                Some(SwitcherChoice::Action(action)) => Some(action),
+                Some(SwitcherChoice::NewNotebook) => {
+                    self.open_notebook_dialog(NotebookDialogKind::New, event.time);
+                    None
+                }
+                Some(SwitcherChoice::RenameNotebook) => {
+                    self.open_notebook_dialog(NotebookDialogKind::Rename, event.time);
+                    None
+                }
+                Some(SwitcherChoice::DeleteNotebook) => {
+                    self.open_notebook_dialog(NotebookDialogKind::Delete, event.time);
+                    None
+                }
+                None => None,
+            };
+            return self.follow_menu_choice(response.redraw, action, (response.taken, event.time));
         }
         let response = self
             .sidebars

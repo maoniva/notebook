@@ -49,7 +49,7 @@ expect note 1 blocks body "Monday"
 press key return
 expect handled
 refresh
-expect menu "Journal" holds menu item "Journal" on focused, menu item "Work"
+expect menu "Journal" holds menu item "Journal" on focused, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 press key down
 press key return
 refresh

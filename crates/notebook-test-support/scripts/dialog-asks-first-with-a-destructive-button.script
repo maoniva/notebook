@@ -1,0 +1,31 @@
+# A dialog that asks before something that cannot be undone has a destructive button, and its focus starts on Cancel,
+# so that Return or Space there cancels. Return presses the destructive button wherever else the focus is. A press
+# on the scrim outside the panel is taken and does nothing; a press held on a button presses it when released there.
+controls dialog
+host linux desktop
+app area 400 by 300
+
+refresh
+click button "Throw Away…"
+refresh
+expect dialog "Throw Away Apples?" holds text "It cannot be brought back.", button "Cancel" focused, button "Throw Away" destructive
+click at 10 280
+expect handled
+refresh
+expect dialog "Throw Away Apples?" is modal
+press key return
+refresh
+expect no dialog "Throw Away Apples?"
+expect text "Fruit: Apples" is plain
+wait 300 ms
+refresh
+
+click button "Throw Away…"
+refresh
+press key tab
+expect button "Throw Away" is focused, destructive
+press key return
+refresh
+expect text "No Fruit" is plain
+wait 300 ms
+refresh

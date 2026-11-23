@@ -56,6 +56,12 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         if let Some(choices) = save.choices {
             save_choices(database, choices)?;
         }
+        for &notebook in &save.notebooks_to_remove {
+            database.run(
+                "DELETE FROM notebooks WHERE id = :id",
+                &[(":id", id_value(notebook.id()))],
+            )?;
+        }
         Ok(())
     })
 }
@@ -73,7 +79,7 @@ const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, chec
 fn put_notebook(database: &mut impl Database, notebook: &NotebookToPut) -> Result<(), StoreError> {
     database.run(
         "INSERT INTO notebooks (id, name, created) VALUES (:id, :name, :created) \
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name, created = excluded.created",
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name",
         &[
             (":id", id_value(notebook.id.id())),
             (":name", Value::Text(notebook.name.clone())),

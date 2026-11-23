@@ -49,6 +49,7 @@ pub enum DescribedStep {
     Tap(ControlName),
     FingerDown(ControlName),
     Expect(DescribedExpectation),
+    ExpectFieldSelection { anchor: usize, head: usize },
 }
 
 /// An expectation of how the app describes a control.
@@ -60,6 +61,8 @@ pub enum DescribedExpectation {
     Holds(ControlName, Vec<HeldControl>),
     Reads(ControlName, Option<String>),
     Counts(ControlName, usize),
+    Problem(ControlName, Option<String>),
+    FocusOn(ControlName),
 }
 
 /// The word for each role in a script.
@@ -111,6 +114,20 @@ pub const DESCRIBED_STEPS: &[(&str, ReadStep)] = &[
         )?)))
     }),
     ("expect", read_expect),
+    ("expect focus on", |values| {
+        Ok(Step::Described(DescribedStep::Expect(
+            DescribedExpectation::FocusOn(control_name(values)?),
+        )))
+    }),
+    ("expect field selection", |values| {
+        let anchor = values.number("the anchor, in bytes")?;
+        values.exactly("to")?;
+        let head = values.number("the head, in bytes")?;
+        Ok(Step::Described(DescribedStep::ExpectFieldSelection {
+            anchor,
+            head,
+        }))
+    }),
     ("expect no", |values| {
         Ok(Step::Described(DescribedStep::Expect(
             DescribedExpectation::None(control_name(values)?),
@@ -133,13 +150,14 @@ fn mouse(values: &mut Values, step: PointerStep) -> Result<Step, String> {
 fn read_expect(values: &mut Values) -> Result<Step, String> {
     let name = control_name(values)?;
     let what = values.one_of(
-        "at, is, holds, reads or counts",
+        "at, is, holds, reads, counts or has",
         &[
             ("at", 0),
             ("is", 1),
             ("holds", 2),
             ("reads", 3),
             ("counts", 4),
+            ("has", 5),
         ],
     )?;
     let expectation = match what {
@@ -147,6 +165,7 @@ fn read_expect(values: &mut Values) -> Result<Step, String> {
         1 => DescribedExpectation::States(name, states(values)?),
         2 => DescribedExpectation::Holds(name, held_controls(values)?),
         3 => DescribedExpectation::Reads(name, value(values)?),
+        5 => DescribedExpectation::Problem(name, problem(values)?),
         _ => {
             let count = values.number("a number of rows")?;
             values.exactly("rows")?;
@@ -154,6 +173,19 @@ fn read_expect(values: &mut Values) -> Result<Step, String> {
         }
     };
     Ok(Step::Described(DescribedStep::Expect(expectation)))
+}
+
+fn problem(values: &mut Values) -> Result<Option<String>, String> {
+    if values.next_is("no") {
+        values.exactly("no")?;
+        values.exactly("problem")?;
+        return Ok(None);
+    }
+    values.exactly("problem")?;
+    match values.peek() {
+        Some(word) if word.quoted => Ok(Some(values.word("a problem")?.text.clone())),
+        _ => Err(missing("a problem in quotes, or no problem", values)),
+    }
 }
 
 fn value(values: &mut Values) -> Result<Option<String>, String> {

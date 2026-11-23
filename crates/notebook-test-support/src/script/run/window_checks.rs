@@ -77,3 +77,68 @@ impl ScriptRun {
         }))
     }
 }
+
+impl ScriptRun {
+    pub(super) fn check_library_notebooks(&self, expected: &[(String, u64)]) -> Result<(), String> {
+        let read = self.read_library_notebooks()?;
+        if read == expected {
+            return Ok(());
+        }
+        let said = |notebooks: &[(String, u64)]| {
+            notebooks
+                .iter()
+                .map(|(name, count)| {
+                    let notes = if *count == 1 { "note" } else { "notes" };
+                    format!("\"{name}\" with {count} {notes}")
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        Err(format!(
+            "expected the library file to hold the notebooks {}, but it holds {}",
+            said(expected),
+            said(&read)
+        ))
+    }
+
+    fn read_library_notebooks(&self) -> Result<Vec<(String, u64)>, String> {
+        let storage = start_storage_thread()
+            .map_err(|error| format!("the storage thread cannot start: {error}"))?;
+        let launch = notebook_store::LaunchRequest {
+            notebook: None,
+            note_order: None,
+            environment: notebook_store::FingerprintedTextLayoutEnvironment {
+                text_width: 400,
+                text_size: 13,
+                layout_fingerprint: [0; 8],
+            },
+            blocks_before: 0,
+            blocks_after: 0,
+            now: notebook_model::Time::from_unix_millis(0),
+        };
+        let requests = [
+            StorageRequest::Open(self.library_path.clone()),
+            StorageRequest::ReadAtLaunch(launch),
+            StorageRequest::Close,
+        ];
+        let mut notebooks = Vec::new();
+        for (number, request) in (1..).zip(requests) {
+            storage
+                .send(RequestNumber(number), request)
+                .map_err(|_ended| "the storage thread ended".to_owned())?;
+            let reply = storage.wait_for_reply().ok_or("the storage thread ended")?;
+            match reply.answer {
+                Ok(StorageAnswer::ReadAtLaunch(Some(launched))) => {
+                    notebooks = launched
+                        .notebooks
+                        .into_iter()
+                        .map(|notebook| (notebook.name, notebook.note_count))
+                        .collect();
+                }
+                Ok(_) => {}
+                Err(error) => return Err(format!("the library file cannot be read: {error}")),
+            }
+        }
+        Ok(notebooks)
+    }
+}
