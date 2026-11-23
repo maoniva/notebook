@@ -357,20 +357,31 @@ Each is built once in the kit, shaped as `docs/design/controls.md`, "How a contr
 label, the theme's values and scripts on `ControlsApp`. Sizes are "mouse / finger".
 
 **`Panel`**: a surface over the app area that holds what its user lays on it, and takes every key and press while
-it shows. Phase 4.3's transcription dialog is one too (#187).
+it shows. Phase 4.3's transcription dialog and prompt editor are each one too (#187), and Phase 4.6's
+transcription viewer (#193). So three things are its user's to give, each with what the settings pane takes when
+nothing is given: the size under `Centred`, the items at the header's two ends, and the layout of the body.
 
-- **Two arrangements**, chosen by its user from `primary_pointer` as the sidebars' is. `Centred`: 560 by 500, or
-  the room less 24 on each side where that is smaller, centred in the room, with corners of radius 14 and the
-  dialog's hairline and shadow. `Sheet`: the whole app area below `covered.top`, with corners of radius 24 at its
-  top.
+- **Two arrangements**, chosen by its user from `primary_pointer` as the sidebars' is. `Centred`: a size its user
+  gives, 560 by 500 when none is given, or the room less 24 on each side where that is smaller, centred in the
+  room, with corners of radius 14 and the dialog's hairline and shadow. Its user may give another size whenever the
+  room changes. `Sheet`: the whole app area below `covered.top`, with corners of radius 24 at its top.
 - **No scrim under `Centred`.** The notebook view behind it is the preview, and a dimmed preview would show
   colours the person did not choose. The shadow sets it apart.
 - **A header**, 48 / 56 tall: its title, at the dialog's title type, centred, and a worded Done button at the
-  trailing end. Below it, a scroll view down the rest, which its user fills.
+  trailing end.
+  - **Its two ends are its user's.** A user may give one control of the kit's for the leading end, where none
+    stands otherwise, and may give the trailing button other words or disable it. The panel places both as it
+    places Done, passes them events, and puts them first and last in its Tab order. Done answers `closed`; a
+    leading item, and a trailing button with other words, answer to their user.
+  - The title is cut with an ellipsis where the two items leave it too little room.
+- **The body** is the rest, below the header. With nothing said it is one scroll view, which its user fills, as
+  the settings pane does. A user may lay the body out itself instead: the panel gives it the body's rectangle and
+  clips to it, and whatever scrolls there is a scroll view of its user's own.
 - **Closing.** Done, Escape when nothing inside took it, and under `Centred` a press outside the panel, which is
-  taken and reaches nothing under it. Under `Sheet`, a downward drag that starts on the header, or on the body
-  while it is scrolled to its top, moves the sheet with the finger and closes it when let go past a third of its
-  height or moving down faster than 600 pixels a second. Each answers `closed`, and its user closes it.
+  taken and reaches nothing under it. Under `Sheet`, a downward drag that starts on the header, or on the panel's
+  own scroll view while it is scrolled to its top, moves the sheet with the finger and closes it when let go past a
+  third of its height or moving down faster than 600 pixels a second. Each answers `closed`, and its user closes
+  it.
 - **How it comes and goes.** `Centred` fades as a dialog does. `Sheet` rises and falls on `Theme::panel_spring`.
 - **Keys.** Tab and Shift+Tab go round its controls and never leave it, as in a dialog, with the focus drawn from
   the start.
@@ -591,7 +602,9 @@ apply the action of the same name, and only the test host takes them.
 
 - A control of the pane is found by its role and label, with `stepper` and `switch` joining the roles' words, and
   `expect <control> is marked` reading a marked field.
-- `ControlsApp` gains the pages `panel` and `form`.
+- `ControlsApp` gains the pages `panel` and `form`. The page `panel` shows two panels: one with nothing given,
+  and one at a size of its own with a worded button at the header's leading end, a trailing button reading "Next"
+  that can be disabled, and a body of two scroll views side by side.
 - A change of colours is checked in the display list, by the paper's fill and a glyph run's colour, and by a
   stored image only where a mix matters.
 
@@ -659,7 +672,7 @@ phase" are rewritten to say settings pane, the one for the pane itself removed.
 |---|---|---|
 | #195 | The model of settings, with the text size as its first setting | "The settings", "The crate", "Looking a value up", "Tables", "How a change flows", the script steps that set and read a value |
 | #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host |
-| #197 | The kit's panel | `Panel`, the page `panel` |
+| #197 | The kit's panel | `Panel`, with the size, the header's ends and the body that its user may give; the page `panel` |
 | #198 | The kit's form and its controls | `Form`, `Choice`, `Stepper`, `Switch`, `Swatch`, the marked field, the page `form` |
 | #199 | The settings pane, with Appearance, Text size and Reset | "The settings pane", the first rows of "The Theme section", `SetAppearance`, the gear, the key and the Mac's menu |
 | #200 | Colours | "Colours", the hex fields |
