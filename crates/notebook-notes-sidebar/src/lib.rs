@@ -12,6 +12,7 @@
 mod header;
 mod note_dialogs;
 mod note_list;
+mod note_list_rows;
 mod notebook_dialogs;
 mod notebook_switcher;
 mod row_date;
@@ -26,9 +27,8 @@ pub use header::{
     NotesSidebarHeaderResponse,
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
-pub use note_list::{
-    NoteList, NoteListAsk, NoteListPlace, NoteListResponse, NoteListRows, SearchRow,
-};
+pub use note_list::{NoteList, NoteListAsk, NoteListPlace, NoteListResponse};
+pub use note_list_rows::{NoteListRows, SearchRow};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
     NotebookDialogResponse,

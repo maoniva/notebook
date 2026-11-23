@@ -7,9 +7,10 @@ use interface_kit::{
 };
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, Time};
-use notebook_store::{DeletedNote, NoteSummary};
+
 use text_layout::{Fonts, TextColours};
 
+use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
 use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
@@ -68,80 +69,6 @@ pub enum NoteListAsk {
         /// Where the menu opens.
         at: geometry::Point,
     },
-}
-
-/// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
-/// preview.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SearchRow {
-    /// Where the note is among the notebook's notes in order.
-    pub note: usize,
-    /// The words of the note around the match.
-    pub snippet: String,
-}
-
-/// The notes the note list has a row for.
-///
-/// They are the notebook's, in the note order, its notes in Recently Deleted, the one deleted longest ago first, or
-/// the search hits among the notebook's notes, in the note order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoteListRows<'a> {
-    /// The notebook's notes.
-    Notes(&'a [NoteSummary]),
-    /// Its notes in Recently Deleted.
-    Deleted(&'a [DeletedNote]),
-    /// The search hits among `notes`, the notebook's notes, each over the words around its match.
-    Searched {
-        /// The notebook's notes in order.
-        notes: &'a [NoteSummary],
-        /// The rows, in the notes' order.
-        rows: &'a [SearchRow],
-    },
-}
-
-impl NoteListRows<'_> {
-    /// How many rows there are.
-    #[must_use]
-    pub const fn len(&self) -> usize {
-        match self {
-            Self::Notes(notes) => notes.len(),
-            Self::Deleted(deleted) => deleted.len(),
-            Self::Searched { rows, .. } => rows.len(),
-        }
-    }
-
-    /// Whether there are none.
-    #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    fn summary(&self, row: usize) -> Option<&NoteSummary> {
-        match self {
-            Self::Notes(notes) => notes.get(row),
-            Self::Deleted(deleted) => deleted.get(row).map(|deleted| &deleted.summary),
-            Self::Searched { notes, rows } => notes.get(rows.get(row)?.note),
-        }
-    }
-
-    fn snippet(&self, row: usize) -> Option<&str> {
-        match self {
-            Self::Searched { rows, .. } => rows.get(row).map(|row| row.snippet.as_str()),
-            Self::Notes(_) | Self::Deleted(_) => None,
-        }
-    }
-
-    fn row_of_note(&self, note: usize) -> Option<usize> {
-        match self {
-            Self::Notes(_) => Some(note),
-            Self::Deleted(_) => None,
-            Self::Searched { rows, .. } => rows.iter().position(|row| row.note == note),
-        }
-    }
-
-    const fn are_deleted(&self) -> bool {
-        matches!(self, Self::Deleted(_))
-    }
 }
 
 /// The list of the current notebook's notes in the notes sidebar, above the notebook switcher.
