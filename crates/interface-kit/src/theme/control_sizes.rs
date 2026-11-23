@@ -152,6 +152,30 @@ impl ControlSizes {
             weight: 400,
             bold_weight: 600,
         },
+        calendar_day_size: 28,
+        calendar_header_height: 28,
+        calendar_weekday_height: 18,
+        calendar_circle_size: 24,
+        calendar_panel_padding: 12,
+        calendar_panel_corner_radius: 14,
+        calendar_header: ParagraphStyle {
+            font_size: 13,
+            line_height: 18,
+            weight: 600,
+            bold_weight: 750,
+        },
+        calendar_weekday: ParagraphStyle {
+            font_size: 11,
+            line_height: 14,
+            weight: 400,
+            bold_weight: 600,
+        },
+        calendar_day: ParagraphStyle {
+            font_size: 12,
+            line_height: 16,
+            weight: 400,
+            bold_weight: 600,
+        },
     };
 
     /// The sizes for a finger.
@@ -299,6 +323,30 @@ impl ControlSizes {
         problem_line: ParagraphStyle {
             font_size: 13,
             line_height: 16,
+            weight: 400,
+            bold_weight: 600,
+        },
+        calendar_day_size: 40,
+        calendar_header_height: 44,
+        calendar_weekday_height: 20,
+        calendar_circle_size: 36,
+        calendar_panel_padding: 12,
+        calendar_panel_corner_radius: 14,
+        calendar_header: ParagraphStyle {
+            font_size: 17,
+            line_height: 22,
+            weight: 600,
+            bold_weight: 750,
+        },
+        calendar_weekday: ParagraphStyle {
+            font_size: 11,
+            line_height: 14,
+            weight: 400,
+            bold_weight: 600,
+        },
+        calendar_day: ParagraphStyle {
+            font_size: 17,
+            line_height: 22,
             weight: 400,
             bold_weight: 600,
         },

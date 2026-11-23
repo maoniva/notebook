@@ -48,6 +48,7 @@ impl NotebookApp {
                     number: index + 1,
                     created: summary.created,
                     modified: summary.modified,
+                    written: summary.written,
                 })
             })
             .collect();
@@ -59,6 +60,7 @@ impl NotebookApp {
             pin_top: PIN_TOP_WITH_A_MOUSE,
             now: self.wall_time(time),
             dates_read: self.model.dates_read(),
+            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
         };
         self.sidebars
             .info
@@ -77,6 +79,9 @@ impl NotebookApp {
         pointer: &PointerEvent,
         time: HostTime,
     ) -> bool {
+        if self.note_actions_button_takes_pointer(pointer, time) {
+            return true;
+        }
         let on_date = self
             .sidebars
             .info
@@ -128,7 +133,16 @@ impl NotebookApp {
 
     pub(super) fn describe_info_sidebar(&self, descriptions: &mut ControlDescriptions) {
         if let Some(info) = self.sidebars.info.as_ref() {
-            info.describe(ControlId::new("info sidebar", 0), descriptions);
+            info.describe(
+                (
+                    ControlId::new("info sidebar", 0),
+                    self.sidebars.note_actions.open_for(),
+                ),
+                descriptions,
+            );
+            self.sidebars
+                .note_actions
+                .describe(|note| info.note_actions_button_id(note), descriptions);
         }
     }
 

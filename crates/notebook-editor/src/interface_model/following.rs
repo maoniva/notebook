@@ -41,7 +41,8 @@ impl Action {
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
-            | Self::Search(_) => false,
+            | Self::Search(_)
+            | Self::SetWrittenDay { .. } => false,
         }
     }
 
@@ -87,7 +88,8 @@ impl Action {
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
-            | Self::Search(_) => false,
+            | Self::Search(_)
+            | Self::SetWrittenDay { .. } => false,
         }
     }
 }

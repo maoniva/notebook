@@ -109,7 +109,10 @@ impl InterfaceModel {
     }
 
     pub(super) const fn hide_chrome_for_typing(&mut self, action: &super::Action) {
-        if matches!(action, super::Action::Type { .. } | super::Action::Compose { .. }) {
+        if matches!(
+            action,
+            super::Action::Type { .. } | super::Action::Compose { .. }
+        ) {
             self.chrome.hide();
         }
     }

@@ -5,19 +5,79 @@ use host_contract::{
     HostTime, InputSelection, PLAIN_TEXT_FORMAT, ServiceRequest, TextInputDocument,
     TextInputRequest,
 };
-use interface_kit::{ControlDescriptions, FieldClipboard, FieldHost, FocusCause};
+use interface_kit::{
+    ControlDescriptions, Dialog, DialogResponse, FieldClipboard, FieldHost, FocusCause,
+};
 use notebook_editor::Action;
+use notebook_model::NoteId;
 use notebook_notes_sidebar::{NotebookDialog, NotebookDialogAnswer, NotebookDialogKind};
 
 use super::NotebookApp;
 use super::keyboard_focus::NOTEBOOK_VIEW;
+
+/// The one dialog that shows, over everything: one that makes, renames or deletes a notebook, or the calendar that
+/// sets a note's written day as a finger shows it.
+#[derive(Debug)]
+pub enum OpenDialog {
+    /// A dialog of the notebook switcher's.
+    Notebook(NotebookDialog),
+    /// The calendar of a note's written day, in a dialog.
+    WrittenDate {
+        /// The note.
+        note: NoteId,
+        /// The dialog.
+        dialog: Dialog,
+    },
+}
+
+impl OpenDialog {
+    pub const fn dialog(&self) -> &Dialog {
+        match self {
+            Self::Notebook(shown) => shown.dialog(),
+            Self::WrittenDate { dialog, .. } => dialog,
+        }
+    }
+
+    pub const fn dialog_mut(&mut self) -> &mut Dialog {
+        match self {
+            Self::Notebook(shown) => shown.dialog_mut(),
+            Self::WrittenDate { dialog, .. } => dialog,
+        }
+    }
+}
+
+impl OpenDialog {
+    fn answer(
+        &mut self,
+        event: &HostEvent,
+        host: FieldHost,
+    ) -> (DialogResponse, Option<DialogAnswer>) {
+        match self {
+            Self::Notebook(shown) => {
+                let response = shown.handle_event(event, host);
+                (response.dialog, response.answer.map(DialogAnswer::Notebook))
+            }
+            Self::WrittenDate { note, dialog } => {
+                let response = dialog.handle_event(event, host);
+                let answer = response.pressed.map(|pressed| DialogAnswer::WrittenDate {
+                    note: *note,
+                    day: (pressed == super::note_actions::SET_BUTTON)
+                        .then(|| dialog.chosen_day())
+                        .flatten()
+                        .map(interface_kit::CalendarDay::days_since_epoch),
+                });
+                (response, answer)
+            }
+        }
+    }
+}
 
 impl NotebookApp {
     /// The selection of the open dialog's text field while it has the focus, in UTF-8 bytes of its text.
     #[must_use]
     pub fn dialog_field_selection(&self) -> Option<InputSelection> {
         self.sidebars
-            .notebook_dialog
+            .open_dialog
             .as_ref()
             .and_then(|shown| shown.dialog().field_selection())
     }
@@ -30,6 +90,10 @@ impl NotebookApp {
         let notebooks = self.library.notebooks();
         let current = self.model.current_notebook();
         let dialog = NotebookDialog::show(kind, (&notebooks, current), theme, time);
+        self.show_dialog(OpenDialog::Notebook(dialog));
+    }
+
+    pub(super) fn show_dialog(&mut self, dialog: OpenDialog) {
         if self.text_input_started {
             self.end_composition_for_own_change();
             self.text_input_started = false;
@@ -45,30 +109,27 @@ impl NotebookApp {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
         }
-        self.sidebars.notebook_dialog = Some(dialog);
-        self.place_notebook_dialog();
+        self.sidebars.open_dialog = Some(dialog);
+        self.place_dialog();
         self.requests.push(HostRequest::Frame);
     }
 
-    pub(super) fn notebook_dialog_shows(&self) -> bool {
+    pub(super) fn dialog_shows(&self) -> bool {
         self.sidebars
-            .notebook_dialog
+            .open_dialog
             .as_ref()
             .is_some_and(|shown| shown.dialog().is_open())
     }
 
-    pub(super) fn notebook_dialog_document(&mut self) -> Option<&mut dyn TextInputDocument> {
+    pub(super) fn dialog_document(&mut self) -> Option<&mut dyn TextInputDocument> {
         self.sidebars
-            .notebook_dialog
+            .open_dialog
             .as_mut()
             .and_then(|shown| shown.dialog_mut().text_input())
     }
 
-    pub(super) fn notebook_dialog_takes_event(
-        &mut self,
-        event: &HostEvent,
-    ) -> Option<EventOutcome> {
-        if !self.notebook_dialog_shows() {
+    pub(super) fn dialog_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        if !self.dialog_shows() {
             return None;
         }
         let offered = matches!(
@@ -84,15 +145,14 @@ impl NotebookApp {
             return None;
         }
         let host = self.field_host()?;
-        self.place_notebook_dialog();
-        let shown = self.sidebars.notebook_dialog.as_mut()?;
-        let response = shown.handle_event(event, host);
+        self.place_dialog();
+        let (response, answer) = self.sidebars.open_dialog.as_mut()?.answer(event, host);
         self.requests.push(HostRequest::Frame);
-        if let Some(changes) = response.dialog.tell_text_input {
+        if let Some(changes) = response.tell_text_input {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(changes)));
         }
-        match response.dialog.clipboard {
+        match response.clipboard {
             Some(FieldClipboard::Write(text)) => {
                 let content = ClipboardContent {
                     representations: vec![ClipboardRepresentation::plain_text(&text)],
@@ -107,20 +167,28 @@ impl NotebookApp {
             }
             None => {}
         }
-        if let Some(answer) = response.answer {
-            self.take_notebook_dialog_answer(answer, event.time);
+        match answer {
+            Some(DialogAnswer::Notebook(answer)) => {
+                self.take_notebook_dialog_answer(answer, event.time);
+            }
+            Some(DialogAnswer::WrittenDate { note, day }) => {
+                self.take_written_date_answer(note, day, event.time);
+            }
+            None => {}
         }
-        Some(if response.dialog.taken {
+        Some(if response.taken {
             EventOutcome::Handled
         } else {
             EventOutcome::Ignored
         })
     }
 
-    pub(super) fn paste_into_notebook_dialog(&mut self, text: &str) {
-        if let Some(shown) = self.sidebars.notebook_dialog.as_mut() {
+    pub(super) fn paste_into_dialog(&mut self, text: &str) {
+        if let Some(shown) = self.sidebars.open_dialog.as_mut() {
             let response = shown.dialog_mut().paste(text);
-            shown.check_name();
+            if let OpenDialog::Notebook(shown) = shown {
+                shown.check_name();
+            }
             if let Some(changes) = response.tell_text_input {
                 self.requests
                     .push(HostRequest::TextInput(TextInputRequest::Changed(changes)));
@@ -140,7 +208,7 @@ impl NotebookApp {
     }
 
     fn take_notebook_dialog_answer(&mut self, answer: NotebookDialogAnswer, time: HostTime) {
-        if let Some(shown) = self.sidebars.notebook_dialog.as_mut() {
+        if let Some(OpenDialog::Notebook(shown)) = self.sidebars.open_dialog.as_mut() {
             let had_field = shown.kind() != NotebookDialogKind::Delete;
             shown.dialog_mut().close(time);
             if had_field {
@@ -186,11 +254,11 @@ impl NotebookApp {
         self.apply_action(Action::SwitchNotebook(other.id), time);
     }
 
-    pub(super) fn place_notebook_dialog(&mut self) {
+    pub(super) fn place_dialog(&mut self) {
         let Some(state) = self.host_state else {
             return;
         };
-        let Some(shown) = self.sidebars.notebook_dialog.as_mut() else {
+        let Some(shown) = self.sidebars.open_dialog.as_mut() else {
             return;
         };
         let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
@@ -208,47 +276,54 @@ impl NotebookApp {
                 (bottom - covered.top).max(0.0),
             ),
         );
-        shown.check_name();
+        if let OpenDialog::Notebook(shown) = shown {
+            shown.check_name();
+        }
         shown.dialog_mut().place((area, room), &mut self.fonts);
     }
 
-    pub(super) fn advance_notebook_dialog(&mut self, time: HostTime) {
-        self.sidebars.notebook_dialog_time = self.sidebars.notebook_dialog_time.max(time);
-        self.place_notebook_dialog();
+    pub(super) fn advance_dialog(&mut self, time: HostTime) {
+        self.sidebars.dialog_time = self.sidebars.dialog_time.max(time);
+        self.place_dialog();
         if self
             .sidebars
-            .notebook_dialog
+            .open_dialog
             .as_ref()
             .is_some_and(|shown| shown.dialog().is_gone(time))
         {
-            self.sidebars.notebook_dialog = None;
+            self.sidebars.open_dialog = None;
         }
     }
 
-    pub(super) fn drain_notebook_dialog_requests(&mut self) {
-        if let Some(shown) = self.sidebars.notebook_dialog.as_ref() {
+    pub(super) fn drain_dialog_requests(&mut self) {
+        if let Some(shown) = self.sidebars.open_dialog.as_ref() {
             shown
                 .dialog()
-                .drain_requests(self.sidebars.notebook_dialog_time, &mut self.requests);
+                .drain_requests(self.sidebars.dialog_time, &mut self.requests);
         }
     }
 
-    pub(super) fn notebook_dialog_text_contains(&self, point: Point) -> bool {
+    pub(super) fn dialog_text_contains(&self, point: Point) -> bool {
         self.sidebars
-            .notebook_dialog
+            .open_dialog
             .as_ref()
             .is_some_and(|shown| shown.dialog().text_contains(point))
     }
 
-    pub(super) fn draw_notebook_dialog(&self, time: HostTime, display_list: &mut DisplayList) {
-        if let Some(shown) = self.sidebars.notebook_dialog.as_ref() {
+    pub(super) fn draw_dialog(&self, time: HostTime, display_list: &mut DisplayList) {
+        if let Some(shown) = self.sidebars.open_dialog.as_ref() {
             shown.dialog().draw(time, display_list);
         }
     }
 
-    pub(super) fn describe_notebook_dialog(&self, descriptions: &mut ControlDescriptions) {
-        if let Some(shown) = self.sidebars.notebook_dialog.as_ref() {
+    pub(super) fn describe_dialog(&self, descriptions: &mut ControlDescriptions) {
+        if let Some(shown) = self.sidebars.open_dialog.as_ref() {
             shown.dialog().describe(None, descriptions);
         }
     }
+}
+
+enum DialogAnswer {
+    Notebook(NotebookDialogAnswer),
+    WrittenDate { note: NoteId, day: Option<i32> },
 }

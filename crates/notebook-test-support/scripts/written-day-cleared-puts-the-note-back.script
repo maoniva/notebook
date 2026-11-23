@@ -1,0 +1,40 @@
+# Clear Written Date, offered only while a note has a written day, clears it: the header reads CREATED again, and
+# under the written order the note goes back where the day it was created puts it, in the note list and the notebook
+# view at once, with its modified time unchanged.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note written 2025-12-20
+  body "Charlie"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect list "Note List" holds list row "Charlie", list row "Alpha", list row "Bravo" marked
+click list row "Charlie"
+refresh
+expect button "Written" in group 1 "Note Dates" reads "Dec 20, 2025"
+click menu button "Note Actions" in group 1 "Note Dates"
+refresh
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Clear Written Date", menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+click menu item "Clear Written Date"
+expect handled
+refresh
+expect saves saved
+expect no menu "Note Actions"
+expect list "Note List" holds list row "Alpha", list row "Bravo", list row "Charlie" marked
+expect list row "Charlie" reads "Jan 1"
+expect note 1 blocks body "Alpha"
+expect note 3 blocks body "Charlie"
+expect note 3 modified at 2026-01-01 02:00:00.000
+expect button "Created" in group 3 "Note Dates" reads "Jan 1, 2:00 AM"
+expect group 3 "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+
+# The menu finishes fading and the chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

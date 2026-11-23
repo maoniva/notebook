@@ -10,6 +10,8 @@ mod keys;
 mod placing;
 mod pointer;
 
+pub use placing::room_inside;
+
 /// One entry of a menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuItem {

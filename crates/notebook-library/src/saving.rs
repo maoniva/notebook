@@ -245,6 +245,11 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
+    pub fn note_note_dates_change(&mut self, note: NoteId, time: Time) {
+        self.unsaved.change_note(note);
+        self.last_edit = Some(time);
+    }
+
     pub const fn take_in_saved_text_size(&mut self, text_size: Option<u32>) {
         self.saved_text_size = text_size;
     }

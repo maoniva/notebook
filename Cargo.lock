@@ -1633,6 +1633,7 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+ "host-contract",
  "interface-kit",
  "notebook-editor",
  "notebook-model",

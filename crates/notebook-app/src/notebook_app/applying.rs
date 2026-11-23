@@ -316,6 +316,16 @@ impl NotebookApp {
                     self.apply_with_layout(&patch, OpenLibrary::redo);
                 }
             }
+            ContentChange::SetWrittenDay { note, day } => {
+                let time = self.last_event_time;
+                if self
+                    .library
+                    .set_written_day(note, day, self.wall_time(time))
+                {
+                    self.save(time);
+                    self.requests.push(HostRequest::Frame);
+                }
+            }
         }
     }
 

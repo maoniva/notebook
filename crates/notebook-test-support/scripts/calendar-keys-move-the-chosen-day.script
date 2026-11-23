@@ -1,0 +1,98 @@
+# The calendar's panel opened by a key starts with the focus on the calendar, where the keys move the chosen day
+# itself and the month shown follows it: Left and Right by a day, Up and Down by a week, Home and End to the ends of
+# its week from Sunday, and Page Up and Page Down by a month, to that month's last day when it has no such day. Tab
+# and Shift+Tab go round the calendar, Cancel and Set. Return sets the chosen day, or cancels on Cancel; Space presses
+# the focused button; Escape cancels, and a cancelled panel leaves the day as it was.
+controls calendar
+host linux desktop
+app area 400 by 400
+
+refresh
+press key return
+expect handled
+refresh
+expect calendar "Day" is focused
+expect day "10 November 2026" is marked, focused
+press key right
+expect handled
+expect day "11 November 2026" is marked, focused
+press key down
+expect day "18 November 2026" is marked, focused
+press key home
+expect day "15 November 2026" is marked, focused
+press key end
+expect day "21 November 2026" is marked, focused
+press key page down
+expect calendar "Day" reads "December 2026"
+expect day "21 December 2026" is marked, focused
+press key down
+press key down
+expect calendar "Day" reads "January 2027"
+expect day "4 January 2027" is marked, focused
+press key left
+press key left
+press key left
+press key left
+expect calendar "Day" reads "December 2026"
+expect day "31 December 2026" is marked, focused
+press key page down
+expect day "31 January 2027" is marked, focused
+press key page down
+expect calendar "Day" reads "February 2027"
+expect day "28 February 2027" is marked, focused
+press key page up
+expect day "28 January 2027" is marked, focused
+press key up
+expect day "21 January 2027" is marked, focused
+
+press key tab
+expect handled
+expect calendar "Day" is plain
+expect button "Cancel" is focused
+expect day "21 January 2027" is marked
+press key right
+expect day "21 January 2027" is marked
+press key return
+expect handled
+refresh
+expect no calendar "Day"
+expect text "Day 10 November 2026" is plain
+wait 300 ms
+refresh
+
+press key " "
+expect handled
+refresh
+press key right
+press key escape
+expect handled
+refresh
+expect no calendar "Day"
+expect text "Day 10 November 2026" is plain
+wait 300 ms
+refresh
+
+press key " "
+refresh
+press key left
+press key shift tab
+expect button "Set" is focused
+press key " "
+expect handled
+refresh
+expect no calendar "Day"
+expect text "Day 9 November 2026" is plain
+wait 300 ms
+refresh
+
+press key return
+refresh
+expect day "9 November 2026" is marked, focused
+expect day "22 November 2026" is on
+press key right
+press key right
+press key return
+refresh
+expect text "Day 11 November 2026" is plain
+wait 300 ms
+refresh
