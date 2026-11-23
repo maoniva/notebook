@@ -816,6 +816,10 @@ The deleted state is a plain field, with two exceptions:
 
 1. If one side moved the note to Recently Deleted and the other side edited it (its modified changed from the base),
    the note is not deleted. Every save of a block changes its note's modified, so an edit to any block shows here.
+   A merge keeps the later modified and never sets it to now, so an edit merged with a later edit of the same note
+   elsewhere leaves the note as the server holds it, and only the block is pushed. So a device that moved the note
+   to Recently Deleted also counts as an edit a block of that note it pulls from another device whose payload
+   differs from what it agreed for the block: the note is not deleted (#161, "How a slice uses the rules").
 2. If one side deleted it and the other restored it, it is not deleted.
 
 - **Why.** A move to Recently Deleted is a step a person can undo, an edit made elsewhere is work they meant to
@@ -871,6 +875,11 @@ slice holds a notebook, every notebook with its change number.
 - **A clash with a record of the same slice is left to storage.** When the holder of a place or a name is itself in
   the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
   the slice as written.
+- **A block another device changed, in a note this device moved to Recently Deleted** and still has queued, is an
+  edit of the note ("A note's deleted state"). The merge reads the note beside each pulled block, and the note
+  becomes not deleted: in its own merge when the slice brings the note's record new, and otherwise as an item of its
+  own before the slice's records, staying queued only when it then differs from what was agreed, with nothing new
+  agreed. A block this device wrote itself, or whose payload is what it agreed, is no edit.
 - **With no base**, the deleted state is a plain field like the others: the server's copy wins a clash.
 - **Formats differ from Solid's.** Solid gave a clash of formats over one word to the server's copy; here each format
   merges apart, so bold on one device and italic on the other is both.
@@ -1542,7 +1551,10 @@ How the contract runs (#152):
   device's engine takes its time from a clock that stays at the server's time and its seed in milliseconds, and its
   random bytes from the seed (`sync_harness::HarnessSources`), so the first device's library is the oldest and every
   run makes the same ids. The engine's key store requests go through the app to the test host, and before the app
-  launches the harness answers them from the key store itself.
+  launches the harness answers them from the key store itself. A device launched again, as after a crash, takes the
+  scene's launch time again and the next random seed of its own, so the ids it makes from then on are new, as on a
+  device whose random bytes differ at each launch; with the same seed, a note made after the crash took the id of
+  the note made before it and replaced it (#161).
 - **Generated multi-device runs**: a seeded schedule of edits on each device (typing, deleting, Return, Backspace,
   moving a block, a new note, Recently Deleted, restoring, deleting for good, renaming and making notebooks) mixed with
   sync steps, lost replies and crashes. After every device syncs twice with nothing new, every library holds the same
