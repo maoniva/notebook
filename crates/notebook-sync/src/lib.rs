@@ -5,6 +5,7 @@
 //! [`SYNC_FILE_PART`], whose tables only this crate reads and writes. `docs/design/sync.md` holds the design.
 
 mod access;
+mod merging;
 mod part_work;
 mod payloads;
 mod pulling;
@@ -15,8 +16,8 @@ mod sync_tables;
 
 pub use access::SyncAccess;
 pub use part_work::{
-    PartWorkAnswer, PushedRecord, QueuedRecord, ReadRecord, ReceiptRecord, SyncPartWork,
-    SyncPartWorkJob, SyncReceipt,
+    MergeReading, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord, ReadRecord, ReceiptRecord,
+    RecordToRead, SyncPartWork, SyncPartWorkJob, SyncReceipt,
 };
 pub use payloads::{PAYLOAD_FORMAT, PayloadProblem, content_from_payload, payload};
 pub use record_names::{content_of_record_name, record_kind, record_name};

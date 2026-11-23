@@ -16,6 +16,7 @@ name = "notebook-sync"
 path = "tests/main.rs"
 
 [dependencies]
+notebook-merge = { path = "../notebook-merge" }
 notebook-model = { path = "../notebook-model" }
 notebook-store = { path = "../notebook-store" }
 notebook-sync-contract = { path = "../notebook-sync-contract" }

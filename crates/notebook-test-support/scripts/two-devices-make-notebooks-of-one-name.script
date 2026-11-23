@@ -1,0 +1,50 @@
+# Each device makes a notebook named "Travel" and writes in its blank note before either syncs. Names are unique
+# without regard to case, so the notebook made later, by created and then by id, is renamed "Travel 2", on the
+# device that found the clash and then on the other. Both libraries end with both notebooks and their notes.
+
+devices A B
+notebook "Journal"
+note
+  body "Monday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: window gains focus
+on A: click menu button "Journal"
+on A: refresh
+on A: click menu item "New Notebook…"
+on A: refresh
+on A: type "Travel"
+on A: press key return
+on A: refresh
+on A: type "Day one"
+on A: wait 1000 ms
+
+on B: refresh
+on B: window gains focus
+on B: click menu button "Journal"
+on B: refresh
+on B: click menu item "New Notebook…"
+on B: refresh
+on B: type "travel"
+on B: press key return
+on B: refresh
+on B: type "Day two"
+on B: wait 1000 ms
+
+on A: expect library notebooks "Journal" with 1 note, "Travel" with 1 note
+on B: expect library notebooks "Journal" with 1 note, "travel" with 1 note
+
+sync all
+on A: expect library notebooks "Journal" with 1 note, "Travel" with 1 note, "travel 2" with 1 note
+on B: expect library notebooks "Journal" with 1 note, "Travel" with 1 note, "travel 2" with 1 note
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

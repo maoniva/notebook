@@ -348,7 +348,9 @@ the client sends exactly these fields (after the changes in "The server"):
   not close a quiet socket.
 - **The server's address** is built into the program, from `config/sync-server` that the setup script writes, and a
   developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the local Worker. A program
-  built with no address syncs nothing and shows no sync status. The bundle and install scripts build with no address
+  built with no address syncs nothing and shows no sync status. `notebook-sync-net`'s `SyncServerAddress::for_program`
+  reads both: the address built in is `NOTEBOOK_BUILT_IN_SYNC_SERVER` as the build found it, which a build asked for
+  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build. The bundle and install scripts build with no address
   unless they are asked for one, so the owner's real library on the Mac is first synced only when the owner says so.
 
 ## The tables sync adds
@@ -671,10 +673,8 @@ shrinks.
 inputs are the contract's messages, the server's answers and the answers to part work, and whose outputs are
 `RoundStep`s: a pull, a push, a piece of `SyncPartWork`, a message to the app, a wait, or rest. Step 1's part work is
 `SyncPartWork::ReadForMerge`, step 4's receipt is `SyncReceipt`, and the library's operation is
-`OpenLibrary::write_remote_change`, then `OpenLibrary::apply_remote`. Until `notebook-merge` (#154), step 2 keeps
-only what one side changed, in `notebook-sync`'s `pulling.rs`: the server's copy when this device's row is not queued
-or equals the base, this device's row when it equals the server's, and otherwise this device's row, staying queued,
-so that it is pushed over the server's copy. A slice storage refuses is read and merged again at most
+`OpenLibrary::write_remote_change`, then `OpenLibrary::apply_remote`. Step 2 is `notebook-sync`'s `merging.rs`
+(#154), which calls `notebook-merge`'s rules ("Merge rules"). A slice storage refuses is read and merged again at most
 `SLICE_ATTEMPTS` (3) times in a round; after that its records wait for the next round and the round stores no
 cursor, so the page is pulled again. A record whose name, envelope or payload cannot be read is left out of its page,
 and `sync_held` is not used yet (`docs/not-yet.md`).
@@ -828,7 +828,7 @@ that stays queued, so it is pushed like an edit.
 Two devices can make the same order key in one note, such as both pressing Return at the end of the same block. When
 an arriving or merged block's place is held by another block of the same note, the block with the smaller id keeps
 the key, and the other gets `between(the key, the next key in the note)`, as an item of a remote change that stays
-queued, so it is pushed like an edit (`docs/not-yet.md`'s row on it is removed by this).
+queued, so it is pushed like an edit.
 
 - **Why the smaller id.** Any rule both devices can work out alone would do; ids are unique, so it always decides,
   and both devices repairing make the same key, which their merge finds equal. The moved block lands right after the
@@ -838,6 +838,28 @@ queued, so it is pushed like an edit (`docs/not-yet.md`'s row on it is removed b
   So neither a save nor a remote change meets `blocks_in_order`'s uniqueness, and the rule runs in one place.
 - Generated: after any arrivals, keys in a note are unique, the smaller id of each collision keeps its key, and the
   new key lies between its neighbours.
+
+### How a slice uses the rules
+
+`notebook-sync`'s `merging.rs` (#154) merges a slice in its order, from what `SyncPartWork::ReadForMerge` read in one
+visit to the storage thread: each record as stored with its change number and what was agreed; for a block, the
+block holding its place in the server's copy and in this device's, with the order key after each; and, when the
+slice holds a notebook, every notebook with its change number.
+
+- **A record this device did not change** takes the server's copy, and a record changed on both sides is merged by
+  its rule. Either is then checked against the names and places this device holds.
+- **A notebook or block of this device's that the merge renames or moves** is an item of its own in the remote
+  change, before the record that made it move, with the change number read for it, staying queued. Its receipt
+  stores nothing (`ReceiptRecord::Unchanged`): what was agreed for it does not change.
+- **The block that keeps this device's version** beside an overlapping edit is a new item, staying queued, before
+  the block. Its id takes the time of the block whose version it keeps and random bytes from the rounds' source.
+  Its key comes after the block's, and before a block this device moved away from that key.
+- **A clash with a record of the same slice is left to storage.** When the holder of a place or a name is itself in
+  the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
+  the slice as written.
+- **With no base**, the deleted state is a plain field like the others: the server's copy wins a clash.
+- **Formats differ from Solid's.** Solid gave a clash of formats over one word to the server's copy; here each format
+  merges apart, so bold on one device and italic on the other is both.
 
 ### What the merge does not repair
 
@@ -1027,6 +1049,28 @@ Two threads of the engine's own, and no async runtime (ADR 0008):
   down from its side. One thread cannot wait on both a socket and a channel without polling, and polling would keep an
   iPhone awake.
 
+What the sync thread does with each message and event (`notebook-sync-net`'s `sync_thread.rs`):
+
+| Arrives | The sync thread |
+|---|---|
+| `Foreground` | Starts the backoffs again, opens the socket if it is shut, and asks for a round |
+| `Background` | Shuts the socket and forgets any wait for a retry; the round under way finishes, and a later `Saved` still runs one |
+| `Saved` | Asks for a round |
+| `Close`, or the app's end dropped | Shuts the socket and ends |
+| `ready` on the socket | Starts the socket's backoff again and asks for a round, since a change may have come while it was shut |
+| `changesAvailable` | Asks for a round |
+| The socket closes or cannot open, while the app is in front | Opens it again after the socket's own backoff, from 2 s |
+| A round ends on a failure, while the app is in front | Asks for a round again after the backoff of "Rounds" |
+
+The socket thread holds a clone of the connection's TCP stream, which the sync thread shuts down to stop it; each
+socket has a number, so news from one the sync thread has given up is dropped, and one that opens after it was
+given up is shut at once.
+
+Until joining is built (#158), a program syncs as the device whose access is in the file `NOTEBOOK_SYNC_ACCESS`
+names: the library, the session's token, the library key and the writer. `make-sync-access` in
+`notebook-test-support` starts a scratch library on a server and writes one such file for each device
+(`docs/not-yet.md`).
+
 The sync thread reaches the library file by part work ("How the engine's tables live in the file and are reached").
 It never writes a notebook, note or block: those go through the interface thread ("Applying a slice").
 `notebook-sync`'s rounds give each piece of part work as plain data, and its module of statements runs it against a
@@ -1054,7 +1098,7 @@ app, as every host service does.
 | `sync-protocol` | The Worker's protocol, as plain data: routes, request and reply bodies, base64url, cursors and results; and the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the signed message. Nonces and keys are passed in. The trait `SyncServer`, each request and its reply, which the network client and the in-memory server stand behind. A kit crate: record names are text to it. | Input or output, time, randomness, Notebook types |
 | `notebook-merge` | The merge rules: a notebook, a note and a block merged three ways against the last agreed copy, keeping both, the deleted state, numbered names and repaired order keys. Pure values. Used by `notebook-sync` alone | Storage, the network, payloads |
 | `notebook-sync` | The engine: records and payloads, their canonical encoding, rounds as a state machine with inputs (replies, frames, answers to part work, the contract's messages) and outputs (requests, part work, the contract's messages), joining, the sync status, the remote change it hands the interface, and its file part: the three `sync_` tables and the statements on them | Input or output, threads, a TLS library, a statement that names a table of storage's |
-| `notebook-sync-net` | The sync thread and the socket thread: HTTPS through ureq, the WebSocket through tungstenite, TLS through rustls with ring and rustls-platform-verifier, behind `SyncServer`; drives `notebook-sync`'s state machine, and is the engine's end of the contract in the programs | Merge rules, queries |
+| `notebook-sync-net` | The sync thread and the socket thread: HTTPS through ureq, the WebSocket through tungstenite, TLS through rustls with ring and rustls-platform-verifier, behind `SyncServer` as `NetworkServer`; drives `notebook-sync`'s state machine with its backoff, finds the server's address, and is the engine's end of the contract in the programs | Merge rules, queries |
 | `sync-test-server` | The in-memory server: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, behind `SyncServer`, with knobs a test turns; the contract scenarios | Shipped code |
 
 Layers, as `layers.toml` would hold them:
@@ -1134,8 +1178,10 @@ Versions were read from crates.io on 22 November 2026; those below 1.0 are pinne
   do on Linux. ring stays inside the adapter, where rustls needs a provider and adapters are exempt.
 - **Base64url is written in `sync-protocol`,** a few dozen lines, because the Worker refuses padding and a tail with
   bits left over, and the client must refuse the same strings it does; Solid's tests above pin it.
-- Unchecked: that ring cross-compiles for `aarch64-apple-ios` with the SDK `tools/setup-apple-linux.sh` copies
-  (`docs/research/cloudflare-free-plan.md`). The ticket that adds `notebook-sync-net` checks it first.
+- ring cross-compiles for `aarch64-apple-ios` on Linux with the SDK `tools/setup-apple-linux.sh` copies, with
+  clang and `llvm-ar` as `tools/build-apple-linux.sh` sets them (checked on 23 November 2026 by #159, before
+  anything else of `notebook-sync-net` was written). `cargo xtask check platforms` cannot build it without the SDK,
+  as it cannot build rusqlite's SQLite, so `exceptions.txt` names it.
 
 ### The host's key store
 
@@ -1377,6 +1423,13 @@ How the contract runs (#152):
   `/__test/used-bytes/<library>`; a lost reply is read and thrown away by the client. The test build has one clock,
   so the scenarios run one at a time (the `sync-worker` profile of `.config/nextest.toml`), and the default profile
   leaves them out.
+- **The network client against the Worker**: the same task runs every scenario once more through `notebook-sync-net`'s
+  `NetworkServer`, by `sync-test-server`'s list `EVERY_SCENARIO`; then two sync threads, each on a library file of
+  its own, sync an edit through the socket within 5 s, and a device whose network a test cuts once the Worker has
+  answered its push, so that the reply is lost, shows Offline, then catches up when the network returns, pulling the
+  other device's edit and pushing one it made while away. Last, `tools/sync-two-programs-linux.sh` starts two real
+  desktop programs under Xvfb, types into a new note in one, and fails unless the other's library file holds the text
+  within 5 s.
 - **The throttle is the deployed one**, 1,200 requests a minute, so scenario 24 makes 1,200 requests, about 20 s
   against the Worker.
 - **The in-memory server's settings are the deployed ones** of `wrangler.toml`, which a test reads, so a change to a

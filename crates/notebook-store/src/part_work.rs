@@ -9,6 +9,7 @@ use crate::change_queue::{
 use crate::database::Database;
 use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
+use crate::requests::NotebookToPut;
 use crate::requests::StorageRequest;
 use crate::storage::{RequestNumber, StorageEnded};
 
@@ -82,6 +83,28 @@ impl<'a> PartTransaction<'a> {
         order_key: &OrderKey,
     ) -> Result<Option<Block>, StoreError> {
         change_queue::read_block_at_order_key(&mut self.database, note, order_key)
+    }
+
+    /// The order key of the block of `note` that comes right after `order_key`, if one does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure, or a row that cannot be read.
+    pub fn read_order_key_after(
+        &mut self,
+        note: NoteId,
+        order_key: &OrderKey,
+    ) -> Result<Option<OrderKey>, StoreError> {
+        change_queue::read_order_key_after(&mut self.database, note, order_key)
+    }
+
+    /// Every notebook, by id.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure, or a row that cannot be read.
+    pub fn read_notebooks(&mut self) -> Result<Vec<NotebookToPut>, StoreError> {
+        change_queue::read_notebooks(&mut self.database)
     }
 
     /// Up to `count` rows of the change queue whose number is after `after`, oldest first, each with what it names

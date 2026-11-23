@@ -1,4 +1,4 @@
-use host_contract::{HostRequest, HostTime, Lifecycle, ThreadWaker};
+use host_contract::{HostRequest, HostTime, Lifecycle, Secrets, ThreadWaker};
 use interface_kit::SidebarPlace;
 use notebook_notes_sidebar::{SyncStatusPlace, sync_status_words};
 use notebook_store::{RemoteChange, ReplyWake};
@@ -55,13 +55,25 @@ impl NotebookApp {
         match lifecycle {
             Lifecycle::Foreground => {
                 self.come_to_foreground();
-                self.tell_engine(ToEngine::Foreground);
+                self.tell_engine_in_front_or_close_where_no_secrets_are_kept();
             }
             Lifecycle::Background => {
                 self.save_on_leaving(time);
                 self.tell_engine(ToEngine::Background);
             }
             Lifecycle::CloseRequested => self.save_and_close(time),
+        }
+    }
+
+    pub(super) fn tell_engine_in_front_or_close_where_no_secrets_are_kept(&mut self) {
+        let keeps_no_secrets = self
+            .host_state
+            .is_some_and(|state| state.abilities.secrets == Secrets::Unavailable);
+        if keeps_no_secrets {
+            self.tell_engine(ToEngine::Close);
+            self.sync.engine = None;
+        } else {
+            self.tell_engine(ToEngine::Foreground);
         }
     }
 

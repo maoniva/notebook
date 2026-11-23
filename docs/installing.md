@@ -287,8 +287,13 @@ runs the wizard and asks for a build with it (`docs/design/sync.md`, the protoco
   owner says so.
 - A developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the Worker that
   `livetree task sync-worker-dev` starts.
-- Reading either is not built yet (`docs/not-yet.md`); the wizard writes the file now so that the build which reads
-  it finds it.
+- A build takes the address to build in from `NOTEBOOK_BUILT_IN_SYNC_SERVER`, set to the contents of
+  `config/sync-server`, such as `NOTEBOOK_BUILT_IN_SYNC_SERVER=$(cat config/sync-server)` before the build; the
+  bundle and install scripts do not set it yet (`docs/not-yet.md`). `NOTEBOOK_SYNC_SERVER` is read at launch, and
+  only by a debug build.
+- Until a device can join a library itself, a program with an address syncs only with the access file that
+  `NOTEBOOK_SYNC_ACCESS` names, which `cargo run -p notebook-test-support --bin make-sync-access -- <address>
+  <folder under /var/tmp> <devices>` writes for a new scratch library.
 
 `livetree task deploy-sync-worker-test` runs the wizard end to end with no account, against a stand-in wrangler that
 starts the real Worker locally, and checks every step but the three that are the owner's.

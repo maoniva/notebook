@@ -452,3 +452,30 @@ fn a_notes_blocks_are_read_in_order_and_by_order_key() {
         .expect("read");
     assert_eq!(at_key, None);
 }
+
+#[test]
+fn the_order_key_after_a_key_and_every_notebook_are_read_in_part_work() {
+    let mut asker = Asker::open_new();
+    saved(&mut asker, notebook_save(2, 3));
+    let blocks = note_blocks(
+        1,
+        &["note 1 block 0", "note 1 block 1", "note 1 block 2"],
+        3,
+    );
+    let key = blocks[0].block.order_key().clone();
+    let after = asker
+        .in_part_work(move |transaction| transaction.read_order_key_after(note_id(1), &key))
+        .expect("read");
+    assert_eq!(after, Some(blocks[1].block.order_key().clone()));
+    let key = blocks[2].block.order_key().clone();
+    let after = asker
+        .in_part_work(move |transaction| transaction.read_order_key_after(note_id(1), &key))
+        .expect("read");
+    assert_eq!(after, None);
+    let notebooks = asker.in_part_work(every_notebook).expect("read");
+    assert_eq!(notebooks, vec![notebook_to_put()]);
+}
+
+fn every_notebook(transaction: &mut PartTransaction<'_>) -> Result<Vec<NotebookToPut>, StoreError> {
+    transaction.read_notebooks()
+}

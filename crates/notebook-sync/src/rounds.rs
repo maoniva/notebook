@@ -9,8 +9,9 @@ use sync_protocol::{
 };
 
 use crate::access::SyncAccess;
-use crate::part_work::{PartWorkAnswer, QueuedRecord, ReadRecord, SyncPartWork, SyncReceipt};
-use crate::pulling::{PulledRecord, merged, opened_records};
+use crate::merging::{merged_slice, record_to_read};
+use crate::part_work::{MergeReading, PartWorkAnswer, QueuedRecord, SyncPartWork, SyncReceipt};
+use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::PushBatch;
 
 /// The most records a remote change holds, so that writing one keeps a save waiting no longer than a short write.
@@ -348,17 +349,17 @@ impl SyncRounds {
     }
 
     fn read_slice(&mut self, mut applying: Applying) {
-        let ids = applying.slice.iter().map(|pulled| pulled.id).collect();
+        let records = applying.slice.iter().map(record_to_read).collect();
         applying.awaited = Awaited::ReadForMerge;
         self.state = RoundState::Applying(applying);
         self.steps
-            .push_back(RoundStep::RunPartWork(SyncPartWork::ReadForMerge(ids)));
+            .push_back(RoundStep::RunPartWork(SyncPartWork::ReadForMerge(records)));
     }
 
     fn take_applying_answer(&mut self, mut applying: Applying, answer: PartWorkAnswer) {
         match (applying.awaited, answer) {
-            (Awaited::ReadForMerge, PartWorkAnswer::ForMerge(read)) => {
-                self.send_remote_change(applying, &read);
+            (Awaited::ReadForMerge, PartWorkAnswer::ForMerge(reading)) => {
+                self.send_remote_change(applying, &reading);
             }
             (Awaited::CursorWritten, PartWorkAnswer::Done) => {
                 applying.cursor_stored = true;
@@ -368,17 +369,12 @@ impl SyncRounds {
         }
     }
 
-    fn send_remote_change(&mut self, mut applying: Applying, read: &[ReadRecord]) {
+    fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
         let mut items = Vec::new();
         let mut records = Vec::new();
-        for pulled in &applying.slice {
-            let Some(read) = read.iter().find(|read| read.id == pulled.id) else {
-                continue;
-            };
-            if let Some((item, receipt)) = merged(pulled, read) {
-                records.push((item.id, receipt));
-                items.push(item);
-            }
+        for (item, receipt) in merged_slice(&applying.slice, reading, &mut *self.nonces) {
+            records.push((item.id, receipt));
+            items.push(item);
         }
         if items.is_empty() {
             self.next_slice(applying);

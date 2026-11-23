@@ -4,8 +4,8 @@ use crate::database::{Database, Row, Value};
 use crate::error::StoreError;
 use crate::requests::{NoteToPut, NotebookToPut};
 use crate::rows::{
-    BLOCK_COLUMNS, bad_row, block_from_row, id, id_value, integer, number_value, optional_integer,
-    text, time,
+    BLOCK_COLUMNS, bad_row, block_from_row, bytes, id, id_value, integer, number_value,
+    optional_integer, text, time,
 };
 
 /// The number the change queue gives each change, raised by every change to a notebook, note or block and never
@@ -232,6 +232,42 @@ pub fn read_block_at_order_key(
         ],
     )?;
     rows.first().map(|row| block_from_row(row, 0)).transpose()
+}
+
+/// The order key of the block of `note` that comes right after `order_key`, if one does.
+pub fn read_order_key_after(
+    database: &mut impl Database,
+    note: NoteId,
+    order_key: &OrderKey,
+) -> Result<Option<OrderKey>, StoreError> {
+    let rows = database.run(
+        "SELECT b.order_key FROM blocks AS b JOIN notes AS n ON n.note_row = b.note_row \
+         WHERE n.id = :note_id AND b.order_key > :order_key ORDER BY b.order_key LIMIT 1",
+        &[
+            (":note_id", id_value(note.id())),
+            (":order_key", Value::Bytes(order_key.as_bytes().to_vec())),
+        ],
+    )?;
+    rows.first()
+        .map(|row| {
+            OrderKey::from_bytes(bytes(row, 0)?.to_vec())
+                .map_err(|problem| bad_row(format!("an order key: {problem}")))
+        })
+        .transpose()
+}
+
+/// Every notebook, by id.
+pub fn read_notebooks(database: &mut impl Database) -> Result<Vec<NotebookToPut>, StoreError> {
+    let rows = database.run("SELECT id, name, created FROM notebooks ORDER BY id", &[])?;
+    rows.iter()
+        .map(|row| {
+            Ok(NotebookToPut {
+                id: NotebookId::new(id(row, 0)?),
+                name: text(row, 1)?.to_owned(),
+                created: time(row, 2)?,
+            })
+        })
+        .collect()
 }
 
 /// Up to `count` rows of the change queue whose number is after `after`, oldest first, each with what it names as

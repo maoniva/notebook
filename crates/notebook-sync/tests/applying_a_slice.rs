@@ -6,8 +6,8 @@ use notebook_store::{
     RemoteChangeReceipt, RemoteItem, Save, StorageAnswer, StorageRequest, StoreError,
 };
 use notebook_sync::{
-    Agreed, PartWorkAnswer, ReadRecord, ReceiptRecord, SYNC_FILE_PART, SyncPartWork, SyncReceipt,
-    payload,
+    Agreed, PartWorkAnswer, ReadRecord, ReceiptRecord, RecordToRead, SYNC_FILE_PART, SyncPartWork,
+    SyncReceipt, payload,
 };
 use sync_protocol::{Cursor, Generation, Sequence, Version};
 
@@ -78,10 +78,14 @@ fn library_of_one_block() -> (Asker, ScratchLibrary) {
 }
 
 fn read_block(asker: &Asker) -> ReadRecord {
+    let record = RecordToRead {
+        id: block_id(),
+        server_place: None,
+    };
     let read = asker
-        .in_part_work(|transaction| SyncPartWork::ReadForMerge(vec![block_id()]).run(transaction));
+        .in_part_work(move |transaction| SyncPartWork::ReadForMerge(vec![record]).run(transaction));
     match read {
-        Ok(PartWorkAnswer::ForMerge(mut records)) => records.remove(0),
+        Ok(PartWorkAnswer::ForMerge(mut reading)) => reading.records.remove(0),
         other => panic!("expected the block read for a merge, but got {other:?}"),
     }
 }
