@@ -574,7 +574,9 @@ ScrollerMove { KeepMotion, Animate, Jump }
   - **A finger's pan** is already the `PointerEvent`s of its touch. The scroller's own pan does not begin for it,
     so the touch is not cancelled and its moves keep coming. On iOS the scroll view's
     `gestureRecognizerShouldBegin:` refuses its pan when the finger's travel so far is further across the axis
-    than along it.
+    than along it, the notebook's as each child's, and the notebook's also where it starts outside the region the
+    app gave it. A touch on the text or the paper goes to the platform and to the app both; the first move the app
+    answers `Handled` makes it the app's, and the platform is told it was cancelled (#140).
   - The app answers `EventOutcome` as for any event, and an ignored one goes nowhere else.
   - The test host plays this rule with the nesting rule: scrolling input and a finger's pan that no scroller of
     its own takes are passed to the app.
