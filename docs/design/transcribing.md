@@ -565,7 +565,7 @@ or by Rerun (#193). Its words are `notebook-transcribing`'s, pure functions of w
 
 | Opened by | Subtitle |
 |---|---|
-| Rerun | "Makes a new run of this transcription's 180 pages. Your notes stay as they are until it finishes." |
+| Rerun | "Makes a new run of this transcription’s 180 pages. Your notes stay as they are until it finishes." |
 | Add Pages | "New pages continue “June 17th”, the last note of this transcription, with Claude Sonnet 5.5.": the note preview of the showing run's last note ("A request"), cut at 40 characters with an ellipsis, and the name of the model of the run's options as they stand ("The providers") |
 | Add Pages, when the showing run has no note left | "New pages start a new note, with Claude Sonnet 5.5." |
 
@@ -739,7 +739,7 @@ Every failure pauses the run (#187). `ProviderFailure` is one of these, and each
 | 5 | No key | The key store holds none for the provider | "Add a key for Anthropic", with "Add Key…" |
 | 6 | Key refused | 401, or 403 for the key | "Anthropic did not accept the key", with "Add Key…" |
 | 7 | Model gone | 404 for the model, or a 400 that names it | "The model is no longer offered", with "Choose…", which is Continue |
-| 8 | Rate limit | 429 for a rate | "Try again in 40 seconds", from `pause_until`, then "The provider's limit has passed" |
+| 8 | Rate limit | 429 for a rate | "Try again in 40 seconds", from `pause_until`, then "The provider’s limit has passed" |
 | 9 | No credit | 402, or 429 for spending or credit | "The provider account is out of credit" |
 | 10 | Cut short | The table above | "The reply was cut short" |
 | 11 | Refused | The table above | "The model declined these pages" |
@@ -747,11 +747,11 @@ Every failure pauses the run (#187). `ProviderFailure` is one of these, and each
 | 13 | Too large | 413, or a photo over a provider's limit | "The request was too large" |
 | 14 | No network | No reply, or the time limit | "Could not reach Anthropic" |
 | 15 | Provider failed | Any other status, or an error inside a 200 | "Anthropic failed" |
-| 16 | Photo missing | A page's photo file is not on this device | "A page's photo is not on this device" |
+| 16 | Photo missing | A page's photo file is not on this device | "A page’s photo is not on this device" |
 | 17 | More pages | A finished run that has unread pages | nothing: 4.6's menu offers Continue |
 
 - **`pause_until`** is the answer's `retry-after`, in seconds, added to the time the answer arrived; with no such
-  header it is null and the line reads "The provider's limit was reached".
+  header it is null and the line reads "The provider’s limit was reached".
 - **Nothing is retried by itself**, a rate limit included, and no request is split in two (#187).
 - **A failed request keeps nothing in `generations`.** A generation is a request whose pages were read; a row for
   a failure would make Continue skip its pages. The provider's words go to `pause_detail`, and the reply of a
@@ -1042,7 +1042,7 @@ Each is one storage request, written in one transaction, and answers with the ru
 | Request | What it writes |
 |---|---|
 | `StartRun { transcription, notebook, options, claim, time }` | The transcription's notebook; a run, active from `time` under `claim`; `showing_run_id`, that run's id; every waiting page of the transcription no longer waiting. Refused when the transcription has a run |
-| `AddPages { transcription, claim, time }` | Every waiting page no longer waiting, at the end of the order; the showing run active from `time` under `claim`. Refused when the showing run is not this device's to run, which until 4.4 never happens |
+| `AddPages { transcription, claim, time }` | Every waiting page no longer waiting, at the end of the order; the showing run active from `time` under `claim`. Refused when the showing run is not this device's to run, which until 4.4 never happens: every run is this device's. Which runs are not is 4.4's to say and not this note's (`docs/design/transcriptions-across-devices.md`, "The generation run claim"): it allows a run claimed on another device once that run has been quiet for ten minutes, so nothing stricter is built here |
 | `Rerun { transcription, options, claim, time }` | A run, active from `time` under `claim`. `showing_run_id` stays, so its notes are hidden as they are made (4.2) |
 
 - **`claim` is a `ClaimId`**, made by the sender of the request as an id is, and never used twice. `ContinueRun`
