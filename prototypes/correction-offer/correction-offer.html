@@ -30,6 +30,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; pa
 .block { font: 18px/1.65 Georgia, "Iowan Old Style", serif; margin: 0 0 10px; outline: none; white-space: pre-wrap; min-height: 1.65em; }
 .block .typed { background: var(--typed); border-radius: 2px; }
 .block .corr { border-bottom: 2px solid var(--accent); cursor: pointer; }
+.block .unres { border-bottom: 2px solid #4a9be0; background: #4a9be022; cursor: pointer; }
 .block .auto { border-bottom: 2px dotted var(--accent); cursor: pointer; }
 .block [data-m="offer"] { background: var(--accent-soft); border-radius: 2px; }
 .block [data-m="cand"] { border-bottom: 1.5px dashed var(--dim); cursor: pointer; }
@@ -48,6 +49,10 @@ button:disabled { opacity: .45; cursor: default; }
 #pop ul { margin: 6px 0; padding: 0; list-style: none; color: var(--dim); max-height: 130px; overflow: auto; }
 #pop li { padding: 2px 0; }
 #pop li b { color: var(--ink); }
+#pop.altbar { width: auto; max-width: 380px; border-radius: 999px; padding: 5px 8px; }
+#pop.altbar .row { margin: 0; align-items: center; flex-wrap: nowrap; }
+#pop.altbar .why { padding: 2px 8px 0; }
+#pop button.on { background: var(--accent-soft); border-color: var(--accent); }
 #pop .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 #bar { position: sticky; bottom: 0; display: none; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; padding: 8px 14px; font-size: 13px; }
 #bar .grow { flex: 1; min-width: 120px; }
@@ -83,7 +88,7 @@ select { font: inherit; color: inherit; background: var(--paper); border: 1px so
   <p><b>The question.</b> When a person types over generated text where the model put no alt, how does the app tell a
   correction (the model misread) from an ordinary edit, and how does it offer to carry the correction to the other
   instances in the generation run? The text below is a small photo transcription you can type in. The panel shows what
-  the app made of each edit, three interfaces for the offer, and the rules to try. Throwaway: nothing is saved.</p>
+  the app made of each edit, four interfaces for the offer, and the rules to try. Throwaway: nothing is saved.</p>
 </header>
 <main>
   <div class="window" id="window">
@@ -95,6 +100,7 @@ select { font: inherit; color: inherit; background: var(--paper); border: 1px so
   <aside>
     <section>
       <h2>Interface for the offer</h2>
+      <label class="opt"><input type="radio" name="variant" value="D"><span><b>D. Alts mode.</b> <small>While alts are showing, an edit of generated text is taken as an alt by itself. If the run has other instances, the alt bar opens on it, with Apply To All before the next arrow. With alts hidden, an edit is an ordinary edit.</small></span></label>
       <label class="opt"><input type="radio" name="variant" value="A"><span><b>A. Chip by the word.</b> <small>A small control appears under the edit, saying how many other instances there are. It goes away by itself.</small></span></label>
       <label class="opt"><input type="radio" name="variant" value="B"><span><b>B. Quiet underline.</b> <small>Nothing appears. Every edited stretch that could be a correction keeps a dashed underline; click it, now or next week, to see the original and replace the others.</small></span></label>
       <label class="opt"><input type="radio" name="variant" value="C"><span><b>C. Bar at the bottom.</b> <small>A bar like find and replace: what changed, how many more, step through them, replace all.</small></span></label>
@@ -102,7 +108,8 @@ select { font: inherit; color: inherit; background: var(--paper); border: 1px so
     </section>
     <section>
       <h2>Rules to try</h2>
-      <label>The offer appears (A and C)
+      <label class="opt"><input type="checkbox" id="kAlts" checked><span><b>Alts are showing</b> <small>(the view alts mode; in D it also decides whether an edit is taken as an alt)</small></span></label>
+      <label>The offer appears (A, C and D)
         <select id="kWhen"><option value="leave">when the caret leaves the edited words</option><option value="typing">while typing</option><option value="pause">after a pause of one second</option></select></label>
       <label>It goes away (A and C)
         <select id="kAway"><option value="edit">at the next edit elsewhere, or Esc</option><option value="timer">also after 8 seconds</option></select></label>
@@ -122,7 +129,8 @@ select { font: inherit; color: inherit; background: var(--paper); border: 1px so
       <div class="legend hint" style="margin-top:8px">
         <span><span class="block"><span class="corr">word</span></span> correction</span>
         <span><span class="block"><span class="auto">word</span></span> carried (auto-resolved)</span>
-        <span>click either to put it back</span>
+        <span><span class="block"><span class="unres">word</span></span> the model's own alt, unresolved</span>
+        <span>click one to open the alt bar</span>
       </div>
     </section>
     <section>
@@ -303,18 +311,52 @@ const Model = (() => {
 
   function carry(st, inst, C, G, of) {
     const id = st.nextAlt++;
-    st.alts[id] = { state: 'auto', G, C, g: inst.g, from: inst.o, to: inst.o + G.length, of };
+    st.alts[id] = { state: 'auto', G, g: inst.g, from: inst.o, to: inst.o + G.length, of };
     st.blocks[inst.bi].chars.splice(inst.i, inst.j - inst.i, ...C.split('').map(c => ({ c, g: -1, o: -1, a: id })));
   }
 
-  // Keep the stretch as a correction, a resolved alt, and carry it to the other instances.
-  function accept(st, s) {
-    const others = instancesOf(st, s.G);
+  function altRange(st, id) {
+    for (let bi = 0; bi < st.blocks.length; bi++) {
+      const ch = st.blocks[bi].chars, a = ch.findIndex(c => c.a === id);
+      if (a < 0) continue;
+      let b = a; while (b < ch.length && ch[b].a === id) b++;
+      return { bi, a, b, text: textOf(st.blocks[bi]).slice(a, b) };
+    }
+    return null;
+  }
+
+  // Keep the stretch as a correction: a resolved alt the model never offered.
+  function markCorrection(st, s) {
     const id = st.nextAlt++;
-    st.alts[id] = { state: 'resolved', correction: true, G: s.G, C: s.C, g: s.g, from: s.from, to: s.to };
+    st.alts[id] = { state: 'resolved', correction: true, G: s.G, g: s.g, from: s.from, to: s.to };
     st.blocks[s.bi].chars.slice(s.a, s.b).forEach(c => { c.a = id; });
-    others.sort((x, y) => y.bi - x.bi || y.i - x.i).forEach(inst => carry(st, inst, s.C, s.G, id));
+    return id;
+  }
+  // Carry a correction to the other instances in the run, with the text it reads now.
+  function applyToAll(st, id) {
+    const alt = st.alts[id], r = altRange(st, id);
+    if (!r) return 0;
+    const others = instancesOf(st, alt.G);
+    others.sort((x, y) => y.bi - x.bi || y.i - x.i).forEach(inst => carry(st, inst, r.text, alt.G, id));
     return others.length;
+  }
+  const accept = (st, s) => applyToAll(st, markCorrection(st, s));
+
+  // An alt the model put there itself, unresolved, for the prototype's sample.
+  function addModelAlt(st, bi, find, readings) {
+    const ch = st.blocks[bi].chars, i = textOf(st.blocks[bi]).indexOf(find), id = st.nextAlt++;
+    st.alts[id] = { state: 'unresolved', model: true, G: find, readings, g: ch[i].g, from: ch[i].o, to: ch[i].o + find.length };
+    for (let k = i; k < i + find.length; k++) ch[k].a = id;
+  }
+  function chooseReading(st, id, text) {
+    const alt = st.alts[id], r = altRange(st, id);
+    if (!r) return;
+    const t = st.gens[alt.g].text;
+    const chars = text === alt.G
+      ? t.slice(alt.from, alt.to).split('').map((c, i) => ({ c, g: alt.g, o: alt.from + i, a: id }))
+      : text.split('').map(c => ({ c, g: -1, o: -1, a: id }));
+    st.blocks[r.bi].chars.splice(r.a, r.b - r.a, ...chars);
+    alt.state = 'resolved'; alt.correction = text !== alt.G;
   }
 
   function putBack(st, id) {
@@ -338,12 +380,14 @@ const Model = (() => {
     Object.entries(st.alts).forEach(([id, alt]) => { if (alt.correction) latest.set(alt.G, { id: +id, alt }); });
     let reached = 0;
     for (let bi = st.blocks.length - 1; bi >= firstNew; bi--) latest.forEach(({ id, alt }) => {
-      instancesOf(st, alt.G, bi).sort((x, y) => y.i - x.i).forEach(inst => { carry(st, inst, alt.C, alt.G, id); reached++; });
+      const r = altRange(st, id);
+      if (r) instancesOf(st, alt.G, bi).sort((x, y) => y.i - x.i).forEach(inst => { carry(st, inst, r.text, alt.G, id); reached++; });
     });
     return reached;
   }
 
-  return { isWord, textOf, newRun, applyEdit, stretchAt, changedStretches, instancesOf, judge, accept, putBack, addLaterPage };
+  return { isWord, textOf, newRun, applyEdit, stretchAt, changedStretches, instancesOf, judge, accept, putBack, addLaterPage,
+    altRange, markCorrection, applyToAll, addModelAlt, chooseReading };
 })();
 if (typeof module !== 'undefined') module.exports = Model;
 </script>
@@ -365,8 +409,8 @@ const LATER = { title: '17 March', paragraphs: ['17 March. Jon sent the invoice 
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const q = s => `“${esc(s)}”`;
-let st, undoStack, variant = 'A', offer, pending, lastEdit, last, note, pop, chipHover = false, timers = {}, composing = false, laterAdded;
-try { variant = new URLSearchParams(location.search).get('variant') || 'A'; } catch (_) {}
+let st, undoStack, variant = 'D', offer, pending, lastEdit, last, note, pop, chipHover = false, timers = {}, composing = false, laterAdded;
+try { variant = new URLSearchParams(location.search).get('variant') || 'D'; } catch (_) {}
 
 const rules = () => ({ maxWords: +$('kWords').value, similar: $('kSimilar').checked, needOthers: $('kOthers').checked });
 
@@ -375,6 +419,8 @@ function reset() {
   // The person already fixed this one by hand, as an ordinary edit, before the prototype starts.
   const i = Model.textOf(st.blocks[3]).indexOf('He and Jon') + 9;
   Model.applyEdit(st, 3, i, 0, 'h');
+  Model.addModelAlt(st, 1, 'tide', ['tidal', 'time']);
+  Model.addModelAlt(st, 4, 'dinghy', ['dingy', 'dory']);
   undoStack = []; offer = pending = lastEdit = last = pop = null; note = ''; laterAdded = false;
   render();
 }
@@ -386,21 +432,32 @@ function undo() {
 
 // ---- editing
 function edit(bi, p, del, ins, how) {
+  if (variant === 'D' && pending && (pending.s.bi !== bi || p < pending.s.a || p > pending.s.b)) showOffer(pending.s, pending.j);
   pushUndo();
   Model.applyEdit(st, bi, p, del, ins);
   lastEdit = { bi, p0: p, p1: p + ins.length };
   pop = null; note = '';
-  const s = Model.stretchAt(st, bi, lastEdit.p0, lastEdit.p1), j = Model.judge(st, s, rules());
+  const d = variant === 'D';
+  const s = Model.stretchAt(st, bi, lastEdit.p0, lastEdit.p1), j = Model.judge(st, s, d ? { ...rules(), needOthers: false } : rules());
+  if (d) j.verdict = !j.offer ? 'An ordinary edit: no alt is made.' : $('kAlts').checked ? 'Taken as an alt.' : 'Alts are hidden: an ordinary edit.';
   last = { s, j };
   clearTimeout(timers.pause); clearTimeout(timers.away);
   offer = null; pending = null;
-  if (variant !== 'B' && j.offer) {
+  if (variant !== 'B' && j.offer && (!d || $('kAlts').checked)) {
     const when = how === 'now' ? 'typing' : $('kWhen').value;
     if (when === 'typing') showOffer(s, j);
     else { pending = { s, j }; if (when === 'pause') timers.pause = setTimeout(showPending, 1000); }
   }
 }
 function showOffer(s, j) {
+  if (variant === 'D') {
+    const id = Model.markCorrection(st, s), n = j.others.length;
+    pending = null; last = null;
+    note = `Taken as an alt: the model read ${q(s.G)}, it now reads ${q(s.C)}. ` +
+      (n ? `${n} other instance${n === 1 ? '' : 's'}, so the alt bar opened with Apply To All.` : 'No other instance, so nothing opened.');
+    pop = n ? { alt: id, bi: s.bi } : null;
+    return;
+  }
   offer = { s, j, step: 0 }; pending = null;
   clearTimeout(timers.away);
   if ($('kAway').value === 'timer') timers.away = setTimeout(() => { offer = null; render(); }, 8000);
@@ -411,6 +468,20 @@ function acceptStretch(s) {
   const n = Model.accept(st, s);
   note = `Kept ${q(s.G)} → ${q(s.C)} as a correction and carried it to ${n} other instance${n === 1 ? '' : 's'}. One undo step.`;
   offer = pending = pop = last = null; render();
+}
+function applyAll(id) {
+  pushUndo();
+  const n = Model.applyToAll(st, id);
+  note = `Carried to ${n} other instance${n === 1 ? '' : 's'}. One undo step.`; last = null; render();
+}
+function nextAlt(id) {
+  const order = [];
+  st.blocks.forEach((blk, bi) => { let prev; blk.chars.forEach(c => { if (c.a && c.a !== prev) order.push({ id: c.a, bi }); prev = c.a; }); });
+  const k = order.findIndex(o => o.id === id), rest = [...order.slice(k + 1), ...order.slice(0, k)];
+  const nx = rest.find(o => st.alts[o.id].state === 'unresolved') || rest[0];
+  if (!nx) return;
+  pop = { alt: nx.id, bi: nx.bi }; render();
+  const el = document.querySelector(`[data-alt="${nx.id}"]`); if (el) el.scrollIntoView({ block: 'center' });
 }
 function dismiss() { offer = pending = pop = null; render(); }
 
@@ -458,19 +529,24 @@ function render() {
     const j = Model.judge(st, s, rules());
     if (j.offer) { cands[bi].push({ s, j }); for (let i = s.a; i < s.b; i++) marks[bi][i] = 'cand:' + (cands[bi].length - 1); }
   }));
-  const shown = offer && (variant === 'C' || chipHover) ? offer : pop && pop.cand ? pop.cand : null;
+  const showAlts = $('kAlts').checked;
+  let shown = offer && (variant === 'C' || chipHover) ? offer : pop && pop.cand ? pop.cand : null;
+  if (pop && pop.alt && st.alts[pop.alt] && st.alts[pop.alt].correction) {
+    const r = Model.altRange(st, pop.alt);
+    if (r && r.text !== st.alts[pop.alt].G) shown = { j: { others: Model.instancesOf(st, st.alts[pop.alt].G) } };
+  }
   if (offer) put(offer.s.bi, offer.s.a, offer.s.b, 'offer');
   if (shown) shown.j.others.forEach((o, k) => put(o.bi, o.i, o.j, variant === 'C' && offer && k === offer.step ? 'cur' : 'inst'));
   render.cands = cands;
   st.blocks.forEach((blk, bi) => {
     const ch = blk.chars, txt = Model.textOf(blk), tint = $('kTint').checked;
-    const key = i => (ch[i].a ? 'alt' + ch[i].a : ch[i].g < 0 && tint ? 'typed' : '') + '|' + marks[bi][i];
+    const key = i => (ch[i].a && showAlts ? 'alt' + ch[i].a : ch[i].g < 0 && tint ? 'typed' : '') + '|' + marks[bi][i];
     let h = '', i = 0;
     while (i < ch.length) {
       let j = i; const k = key(i);
       while (j < ch.length && key(j) === k) j++;
-      const a = ch[i].a, m = marks[bi][i];
-      const cls = a ? (st.alts[a].state === 'auto' ? 'auto' : 'corr') : ch[i].g < 0 && tint ? 'typed' : '';
+      const a = showAlts ? ch[i].a : undefined, m = marks[bi][i];
+      const cls = a ? ({ auto: 'auto', unresolved: 'unres' }[st.alts[a].state] || 'corr') : ch[i].g < 0 && tint ? 'typed' : '';
       h += `<span class="${cls}"${a ? ` data-alt="${a}"` : ''}${m ? ` data-m="${m.split(':')[0]}"` : ''}${m.startsWith('cand') ? ` data-cand="${m.split(':')[1]}"` : ''}>${esc(txt.slice(i, j))}</span>`;
       i = j;
     }
@@ -498,7 +574,7 @@ function buildNotes() {
     p.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
     p.addEventListener('click', e => {
       const t = e.target.closest('[data-cand],[data-alt]');
-      if (!t) { if (pop) { pop = null; render(); } return; }
+      if (!t || (t.dataset.alt && !$('kAlts').checked)) { if (pop) { pop = null; render(); } return; }
       pop = t.dataset.cand !== undefined ? { cand: render.cands[bi][+t.dataset.cand], bi } : { alt: +t.dataset.alt, bi };
       render();
     });
@@ -518,6 +594,7 @@ function context(o) {
 function placeControls() {
   const chip = $('chip'), bar = $('bar'), popEl = $('pop');
   chip.style.display = bar.style.display = popEl.style.display = 'none';
+  popEl.className = pop && pop.alt ? 'altbar' : '';
   if (offer) {
     const n = offer.j.others.length, s = offer.s;
     if (variant === 'A') {
@@ -546,16 +623,32 @@ function placeControls() {
         ${n ? `<ul>${j.others.map(o => `<li>${context(o)}</li>`).join('')}</ul>` : '<div class="hint">No other instance in this transcription.</div>'}
         <div class="row"><button class="primary" id="pGo">${n ? `The model misread it: replace ${n} more` : 'The model misread it'}</button><button id="pX">Close</button></div>`;
     } else if (st.alts[pop.alt]) {
-      const alt = st.alts[pop.alt];
+      const alt = st.alts[pop.alt], r = Model.altRange(st, pop.alt);
       target = document.querySelector(`[data-alt="${pop.alt}"]`);
-      html = `${alt.state === 'auto' ? 'Carried here from your correction.' : 'Your correction.'} The model read <b>${q(alt.G)}</b>.
-        <div class="row"><button id="pBack">Put back ${q(alt.G)}</button><button id="pX">Close</button></div>`;
+      if (r) {
+        const n = alt.correction && r.text !== alt.G ? Model.instancesOf(st, alt.G).length : 0;
+        pop.readings = [...new Set([alt.G, ...(alt.readings || []), r.text])];
+        const why = alt.state === 'unresolved' ? 'The model was unsure here.' : alt.state === 'auto' ? 'Carried here from your correction.'
+          : alt.model ? 'You chose this reading.' : 'Taken from your edit.';
+        html = `<div class="row">${pop.readings.map((t, k) => `<button data-k="${k}" class="${t === r.text ? 'on' : ''}">${t === alt.G ? q(t) : esc(t)}</button>`).join('')}
+          ${n ? `<button class="primary" id="pAll">Apply To All ${n}</button>` : ''}<button id="pNext" title="Next alt">›</button><button class="x" id="pX" title="Close">×</button></div>
+          <div class="hint why">${why} In quotes: what the model read.</div>`;
+      }
     }
     if (target) {
       popEl.innerHTML = html; under(popEl, target);
       $('pX').onclick = dismiss;
       if ($('pGo')) $('pGo').onclick = () => acceptStretch(pop.cand.s);
-      if ($('pBack')) $('pBack').onclick = () => { pushUndo(); Model.putBack(st, pop.alt); pop = offer = null; note = 'Put back, here only.'; render(); };
+      if ($('pAll')) $('pAll').onclick = () => applyAll(pop.alt);
+      if ($('pNext')) $('pNext').onclick = () => nextAlt(pop.alt);
+      popEl.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => {
+        const id = pop.alt, alt = st.alts[id], t = pop.readings[+b.dataset.k];
+        pushUndo(); last = null;
+        if (alt.model) { Model.chooseReading(st, id, t); note = 'Reading chosen.'; }
+        else if (t === alt.G) { Model.putBack(st, id); pop = null; note = 'Put back, here only.'; }
+        render();
+      }; });
+      popEl.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
     }
   }
 }
@@ -571,7 +664,7 @@ function renderPanel() {
       <div class="verdict ${last.j.offer ? 'ok' : 'no'}">${esc(last.j.verdict)}${esc(waiting)}</div>`;
   } else { j.className = 'hint'; j.innerHTML = note || (last ? esc(last.j.verdict) : 'Edit some text.'); }
   const groups = Object.entries(st.alts).filter(([, a]) => a.correction).map(([id, a]) =>
-    `<div>${q(a.G)} → ${q(a.C)} <span class="hint">carried to ${Object.values(st.alts).filter(x => x.of === +id).length}</span></div>`);
+    `<div>${q(a.G)} → ${q((Model.altRange(st, +id) || { text: '' }).text)} <span class="hint">carried to ${Object.values(st.alts).filter(x => x.of === +id).length}</span></div>`);
   $('corrections').className = groups.length ? '' : 'hint';
   $('corrections').innerHTML = groups.join('') || 'None.';
   $('undo').disabled = !undoStack.length;
@@ -599,8 +692,9 @@ function setVariant(v) {
   render();
 }
 document.querySelectorAll('input[name=variant]').forEach(r => { r.onchange = () => setVariant(r.value); });
-['kWhen', 'kAway', 'kWords', 'kOthers', 'kSimilar', 'kTint'].forEach(id => { $(id).onchange = () => {
-  if (lastEdit && last) { last = { s: last.s, j: Model.judge(st, last.s, rules()) }; if (offer && !last.j.offer) offer = null; }
+['kAlts', 'kWhen', 'kAway', 'kWords', 'kOthers', 'kSimilar', 'kTint'].forEach(id => { $(id).onchange = () => {
+  if (lastEdit && last && variant !== 'D') { last = { s: last.s, j: Model.judge(st, last.s, rules()) }; if (offer && !last.j.offer) offer = null; }
+  if (!$('kAlts').checked) pop = null;
   render();
 }; });
 document.addEventListener('keydown', e => {
@@ -608,7 +702,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') dismiss();
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (!inText && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
-    setVariant('ABC'[('ABC'.indexOf(variant) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]);
+    setVariant('DABC'[('DABC'.indexOf(variant) + (e.key === 'ArrowRight' ? 1 : 3)) % 4]);
 });
 window.addEventListener('resize', placeControls);
 
@@ -623,6 +717,10 @@ function retype(bi, find, to, nth = 0) {
   render(); blockEl(bi).scrollIntoView({ block: 'center' });
 }
 function pressOffer() {
+  if (variant === 'D') {
+    if (pop && pop.alt && st.alts[pop.alt]) applyAll(pop.alt); else { note = 'The alt bar is not open with Apply To All.'; render(); }
+    return;
+  }
   if (last && last.s && last.j.offer) acceptStretch(last.s);
   else { note = 'There is no offer to press.'; render(); }
 }
@@ -634,12 +732,13 @@ function putBackOne(bi) {
 const SCENARIOS = [
   { name: 'A misread name', about: 'The model read John as “Jon” on every page. One was already fixed by hand, before this started.', steps: [
     ['Change “Jon” to “John” in the first note', () => retype(0, 'Jon', 'John'), 'The offer counts 4 more. It leaves out the one fixed by hand, “Jonathan” and the lower-case “jon’s”.'],
-    ['Press the offer', pressOffer, 'The edit becomes a correction (solid underline) and four places are carried (dotted). One undo step.'],
+    ['Press the offer, or Apply To All', pressOffer, 'The edit becomes a correction (solid underline) and four places are carried (dotted). One undo step.'],
     ['Put one back, in the last note', () => putBackOne(4), 'Only that place goes back to what the model read.'],
     ['Add a later page to the run', addLater, 'The new page takes the correction. The place put back by hand is left alone.'] ] },
   { name: 'Rewording', about: 'The person changes their own word. The model read “happy” correctly, three times.', steps: [
     ['Change “happy” to “glad” in the first note', () => retype(0, 'happy', 'glad'), 'A false alarm: the offer appears for 2 more. Is ignoring it cheap enough in each interface?'],
     ['Carry on: add “slowly” to the next paragraph', () => retype(1, 'walked down', 'walked slowly down'), 'The offer is gone and nothing was kept. In B the underline on “glad” stays.'],
+    ['Add a later page to the run', addLater, 'In D the rewording was taken as an alt, so by the 4.2 spec the later page\'s “happy” becomes “glad” too. In A, B and C nothing was kept, so it stays.'],
     ['Turn on “resembles what the model read” and try again', () => { $('kSimilar').checked = true; retype(3, 'happy', 'glad'); }, 'Now it is an ordinary edit. But a misreading that looks nothing like the word would be missed too.'] ] },
   { name: 'Adding a thought', about: 'Text typed between or after generated words changes no generated text.', steps: [
     ['Add a sentence at the end of the first paragraph', () => retype(0, 'so early.', 'so early. He had coffee with me.'), 'No offer: it only adds text.'],
@@ -647,16 +746,16 @@ const SCENARIOS = [
     ['Delete a word', () => retype(2, 'Rain all day', 'Rain all'), 'It reads as “all day” becoming “all”, and nothing else reads “all day”, so no offer. Should deleting a word the model made up be a correction?'] ] },
   { name: 'My own spelling', about: 'The model read the page faithfully; the person misspelt “receive” twice.', steps: [
     ['Change “recieve” to “receive”', () => retype(0, 'recieve', 'receive'), 'The offer appears, and it is welcome, though the model misread nothing.'],
-    ['Press the offer', pressOffer, 'It is kept as a correction of the model. Is that the right record, or does it not matter?'] ] },
+    ['Press the offer, or Apply To All', pressOffer, 'It is kept as a correction of the model. Is that the right record, or does it not matter?'] ] },
   { name: 'Two words, one at a time', about: 'A name of two words, both misread, fixed one after the other without pressing anything.', steps: [
     ['Change “Jon” to “John” in “Jon Smyth”', () => retype(1, 'Jon', 'John'), 'An offer for “Jon”.'],
     ['Straight on: change “Smyth” to “Smith”', () => retype(1, 'Smyth', 'Smith'), 'In A and C the offer for “Jon” is lost to the one for “Smyth”. In B both stay underlined.'] ] },
   { name: 'A phrase in one go', about: 'The person selects both words and retypes them.', steps: [
     ['Retype “Jon Smyth” as “John Smith”', () => retype(1, 'Jon Smyth', 'John Smith'), 'One offer for the phrase: 1 more “Jon Smyth”. The other four “Jon” are not offered. How should the control read?'],
-    ['Press the offer', pressOffer, 'Only the phrase is carried.'] ] },
+    ['Press the offer, or Apply To All', pressOffer, 'Only the phrase is carried.'] ] },
   { name: 'A common word', about: 'A small rewording of a word that is everywhere.', steps: [
     ['Change “the boat shed” to “a boat shed”', () => retype(0, 'the boat', 'a boat'), 'The offer counts every “the” in the run. Pressing it by mistake is one undo, but should it be offered at all?'],
-    ['Press the offer anyway', pressOffer, 'The damage, and what undoing it takes.'] ] },
+    ['Press the offer, or Apply To All, anyway', pressOffer, 'The damage, and what undoing it takes.'] ] },
   { name: 'A fix that grows', about: 'The person fixes the name and adds to the sentence in the same stretch.', steps: [
     ['Change “Jon” to “John and Mary” in the first note', () => retype(0, 'Jon', 'John and Mary'), 'Three words: offered at a limit of 3, though only the first word is the correction. Try a limit of 1 or 2.'] ] },
 ];
