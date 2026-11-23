@@ -440,7 +440,8 @@ _Avoid_: Applied, assumed, preselected
 
 **Correction**:
 A person's statement that a model misread generated text: what the generation says there should read otherwise. It
-is kept as a resolved alt, and can be carried to the other places in its generation run with the same text.
+is kept as a resolved alt, and is carried to the other places in its generation run with the same text only when
+the person asks.
 _Avoid_: Replacement, fix, manual alt
 
 **Written date annotation**:
@@ -451,3 +452,16 @@ _Avoid_: Written date, date mark
 **Guessed**:
 A part of a written date annotation that the text does not show and the model filled in.
 _Avoid_: Inferred
+
+**Alts mode**:
+The mode of a notebook view in which annotations are drawn and every edit of generated text is a correction. A
+person turns it on, and it ends when they turn it off or leave the notebook.
+_Avoid_: Showing alts, review mode, Show Alts as a setting
+
+**Alt popover**:
+The popover that opens on an alt with its readings.
+_Avoid_: Alt bar, suggestion bar
+
+**Date popover**:
+The popover that opens on a written date annotation with its three parts.
+_Avoid_: Date panel, date pill
