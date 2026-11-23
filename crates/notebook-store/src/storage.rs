@@ -275,10 +275,9 @@ fn answer<D: Database>(
             open(library)?,
             &place,
         )?)),
-        StorageRequest::Search(request) => Ok(StorageAnswer::SearchHits(search(
-            open(library)?,
-            &request,
-        )?)),
+        StorageRequest::Search(request) => {
+            Ok(StorageAnswer::SearchHits(search(open(library)?, &request)?))
+        }
         StorageRequest::Save(save) => {
             write_save(open(library)?, &save)?;
             Ok(StorageAnswer::Saved)

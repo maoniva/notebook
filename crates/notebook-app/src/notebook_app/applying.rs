@@ -346,6 +346,7 @@ impl NotebookApp {
         }
         self.follow_dates_read(before.model.dates_read());
         self.follow_note_order(before.model.note_order(), time);
+        self.follow_search_text(before.model.search_text());
         self.follow_chrome();
         self.start_text_input();
     }
@@ -375,6 +376,10 @@ impl NotebookApp {
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::RaiseKeyboard => self.raise_keyboard(),
+            Ask::FocusSearchField => {
+                self.keep_note_list_in_place(time);
+                self.focus_search_field(interface_kit::FocusCause::App, time);
+            }
             Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);

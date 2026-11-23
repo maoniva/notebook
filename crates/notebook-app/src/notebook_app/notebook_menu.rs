@@ -22,6 +22,7 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return;
         };
+        let search_results = self.search_rows().map(|rows| rows.len());
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
@@ -37,6 +38,7 @@ impl NotebookApp {
                 within: Rect::new(Point::new(0.0, 0.0), state.area.size),
                 name,
                 note_count,
+                search_results,
             },
             &mut self.fonts,
         );

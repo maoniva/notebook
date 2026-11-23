@@ -61,6 +61,8 @@ pub struct SwitcherPlace<'a> {
     pub name: &'a str,
     /// How many notes it holds.
     pub note_count: usize,
+    /// How many notes a search of it found, while it is searched and the search's answer is in.
+    pub search_results: Option<usize>,
 }
 
 /// What a choice in the notebook switcher's menu asks for.
@@ -137,9 +139,12 @@ impl NotebookSwitcher {
             ),
             Size::new(SIDE_ROOM.mul_add(-2.0, content.size.width).max(0.0), HEIGHT),
         );
-        let counted = match place.note_count {
-            1 => "1 note".to_owned(),
-            count => format!("{count} notes"),
+        let counted = match (place.search_results, place.note_count) {
+            (Some(0), _) => "No Matches".to_owned(),
+            (Some(1), _) => "1 result".to_owned(),
+            (Some(results), _) => format!("{results} results"),
+            (None, 1) => "1 note".to_owned(),
+            (None, count) => format!("{count} notes"),
         };
         let words = (place.name.to_owned(), counted);
         let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, COUNT), u16::MAX);

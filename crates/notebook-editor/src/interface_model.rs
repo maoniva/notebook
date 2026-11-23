@@ -25,6 +25,7 @@ mod note_ends;
 mod notebooks;
 mod platform_selection_drag;
 mod read_first;
+mod search;
 mod sidebars;
 mod typing;
 mod window_focus;
@@ -42,7 +43,8 @@ pub use window_focus::WindowFocus;
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
 /// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
-/// which sidebars are open, how the info sidebar's dates read and how the chrome shows.
+/// which sidebars are open, how the info sidebar's dates read, how the chrome shows and what the note list is
+/// searched for.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -63,6 +65,7 @@ pub struct InterfaceModel {
     dates_read: DatesRead,
     note_order: NoteOrder,
     chrome: ChromeShowing,
+    search_text: String,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -196,6 +199,8 @@ pub enum Action {
     RestChrome,
     /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
     KeepSidebarInFull(Sidebar),
+    /// Sets what the note list is searched for, as the search field's text changes; empty when it is not searched.
+    Search(String),
 }
 
 impl Action {
@@ -302,6 +307,7 @@ impl InterfaceModel {
             dates_read: DatesRead::Full,
             note_order: NoteOrder::Written,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
+            search_text: String::new(),
         }
     }
 
@@ -410,9 +416,7 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
-        if matches!(action, Action::Type { .. } | Action::Compose { .. }) {
-            changed.hide_chrome_for_typing();
-        }
+        changed.hide_chrome_for_typing(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
@@ -453,13 +457,14 @@ impl InterfaceModel {
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)
             }
-            Action::StartPlatformSelectionDrag => changed.start_platform_selection_drag(),
-            Action::EndPlatformSelectionDrag => changed.end_platform_selection_drag(),
-            Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
-            Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
+            Action::StartPlatformSelectionDrag
+            | Action::EndPlatformSelectionDrag
+            | Action::StartKeyboardCaretFloat
+            | Action::EndKeyboardCaretFloat => changed.apply_platform_gesture(&action),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
+            Action::Search(text) => changed.search(text),
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)

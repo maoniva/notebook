@@ -1,10 +1,11 @@
 # Ctrl+Tab takes the keyboard's focus out of the notebook view, where Tab indents, to the next stop among the
 # controls, and Tab goes on from stop to stop: the buttons that open the sidebars, the notes sidebar's note order
-# and New Note buttons, the note list, whose rows the arrow keys then move among without moving the caret, and the notebook
-# switcher. While the focus is off the notebook view, it is not focused and draws no caret, and text input
-# stops. Return on the notebook switcher opens its menu with its first item highlighted, and choosing in it leaves
-# the focus on the switcher. A key the focused control does not take, such as Delete, does nothing to the notes.
-# Escape gives the focus back to the notebook view, and text input starts again.
+# and New Note buttons, the search field, which text input follows in and out, the note list, whose rows the arrow
+# keys then move among without moving the caret, and the notebook switcher. While the focus is off the notebook
+# view, it is not focused and draws no caret, and text input stops. Return on the notebook switcher opens its menu
+# with its first item highlighted, and choosing in it leaves the focus on the switcher. A key the focused control
+# does not take, such as Delete, does nothing to the notes. Escape gives the focus back to the notebook view, and
+# text input starts again.
 notebook "Journal"
 note
   body "Monday"
@@ -37,7 +38,11 @@ expect menu button "Note Order" is focused
 press key tab
 expect button "New Note" in group "Notes Sidebar" is focused
 press key tab
+expect text field "Search" is focused
+expect text input requests start, raise keyboard
+press key tab
 expect list "Note List" is focused
+expect text input requests stop
 press key down
 expect list row "Monday" is marked, focused
 expect caret at note 1 block 1 offset 6

@@ -82,7 +82,7 @@ impl ChromeShowing {
         }
     }
 
-    const fn keep_in_full(&mut self, sidebar: Sidebar) {
+    pub(super) const fn keep_in_full(&mut self, sidebar: Sidebar) {
         match sidebar {
             Sidebar::Notes => self.in_full.notes = true,
             Sidebar::Info => self.in_full.info = true,
@@ -108,8 +108,10 @@ impl InterfaceModel {
         self.chrome
     }
 
-    pub(super) const fn hide_chrome_for_typing(&mut self) {
-        self.chrome.hide();
+    pub(super) const fn hide_chrome_for_typing(&mut self, action: &super::Action) {
+        if matches!(action, super::Action::Type { .. } | super::Action::Compose { .. }) {
+            self.chrome.hide();
+        }
     }
 
     pub(super) const fn apply_chrome_action(&mut self, action: &super::Action) -> bool {

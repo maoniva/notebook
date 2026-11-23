@@ -28,7 +28,13 @@ impl NotebookApp {
         self.layouts.clear();
         self.far_read_place = None;
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
-            note_list.follow_note_read(None, self.last_event_time);
+            note_list.follow_note_read(
+                (
+                    None,
+                    &notebook_notes_sidebar::NoteListRows::Notes(&[], self.model.note_order()),
+                ),
+                self.last_event_time,
+            );
         }
         self.library.keep_current_notebook(notebook);
     }
@@ -45,6 +51,7 @@ impl NotebookApp {
             );
         }
         self.bring_view_up_to_date();
+        self.search_again();
         self.scroller_move = Some(ScrollerMove::Jump);
         self.report_own_change(true);
         self.keep_note_list_in_place(self.last_event_time);

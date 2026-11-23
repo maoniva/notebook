@@ -55,7 +55,11 @@ impl NotebookApp {
             if let ServiceResult::ClipboardRead(content) = &result
                 && let Some(text) = content.plain_text()
             {
-                self.paste_into_notebook_dialog(text);
+                if self.notebook_dialog_shows() {
+                    self.paste_into_notebook_dialog(text);
+                } else {
+                    self.paste_into_search_field(text);
+                }
             }
             return EventOutcome::Handled;
         }

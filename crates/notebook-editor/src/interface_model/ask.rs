@@ -30,4 +30,6 @@ pub enum Ask {
     TellTextInput(TextInputChange),
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,
+    /// Give the keyboard's focus to the notes sidebar's search field.
+    FocusSearchField,
 }

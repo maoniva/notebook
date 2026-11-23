@@ -11,6 +11,7 @@ use text_layout::{Fonts, TextColours};
 
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
+use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
 const HEADER_BAND: f32 = 42.0;
@@ -29,6 +30,59 @@ pub struct NoteListPlace {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
+}
+
+/// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
+/// preview.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchRow {
+    /// Where the note is among the notebook's notes in order.
+    pub note: usize,
+    /// The words of the note around the match.
+    pub snippet: String,
+}
+
+/// What the note list's rows are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoteListRows<'a> {
+    /// The notebook's notes in the note order, each over its date in that order.
+    Notes(&'a [NoteSummary], NoteOrder),
+    /// The notes a search found among `notes`, the notebook's notes, in their order.
+    Searched {
+        /// The notebook's notes in order.
+        notes: &'a [NoteSummary],
+        /// The rows, in the notes' order.
+        rows: &'a [SearchRow],
+    },
+}
+
+impl NoteListRows<'_> {
+    /// How many rows there are.
+    #[must_use]
+    pub const fn count(&self) -> usize {
+        match self {
+            Self::Notes(notes, _) => notes.len(),
+            Self::Searched { rows, .. } => rows.len(),
+        }
+    }
+
+    fn note_of_row(&self, row: usize) -> Option<&NoteSummary> {
+        match self {
+            Self::Notes(notes, _) => notes.get(row),
+            Self::Searched { notes, rows } => notes.get(rows.get(row)?.note),
+        }
+    }
+
+    fn row_of_note(&self, note: usize) -> Option<usize> {
+        match self {
+            Self::Notes(..) => Some(note),
+            Self::Searched { rows, .. } => rows.iter().position(|row| row.note == note),
+        }
+    }
+
+    const fn is_searched(&self) -> bool {
+        matches!(self, Self::Searched { .. })
+    }
 }
 
 /// What the note list did with an event.
@@ -54,6 +108,7 @@ pub struct NoteList {
     hint: &'static str,
     place: Option<NoteListPlace>,
     count: usize,
+    searched: bool,
     empty_lines: Option<(SidebarWords, SidebarWords)>,
 }
 
@@ -75,26 +130,35 @@ impl NoteList {
             },
             place: None,
             count: 0,
+            searched: false,
             empty_lines: None,
         }
     }
 
-    /// Puts it in the notes sidebar where `place` says, with a row for each of `note_count` notes.
-    pub fn place(&mut self, place: NoteListPlace, note_count: usize) {
+    /// Where the search field goes: the top of the room below the notes sidebar's header, for `content`.
+    #[must_use]
+    pub const fn search_field_top(content: Rect) -> f32 {
+        content.origin.y + HEADER_BAND
+    }
+
+    /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `rows`.
+    pub fn place(&mut self, place: NoteListPlace, rows: &NoteListRows<'_>) {
         self.place = Some(place);
-        self.count = note_count;
+        self.count = rows.count();
+        self.searched = rows.is_searched();
         let content = place.content;
+        let above = HEADER_BAND + search_band(&self.theme);
         let region = Rect::new(
-            Point::new(content.origin.x, content.origin.y + HEADER_BAND),
+            Point::new(content.origin.x, content.origin.y + above),
             Size::new(
                 content.size.width,
-                (content.size.height - HEADER_BAND - NOTEBOOK_SWITCHER_BAND).max(0.0),
+                (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
             ),
         );
         self.list.place(ListPlace {
             region,
             shown: place.shown,
-            row_count: note_count,
+            row_count: self.count,
             room_above: ROOM_ABOVE_ROWS,
             room_below: ROOM_BELOW_ROWS,
         });
@@ -106,35 +170,41 @@ impl NoteList {
         self.list.hide();
     }
 
-    /// Gives the list the rows that show of `notes`, the notebook's notes in `note_order`, with the dates of that
-    /// order as they read at `now`, and lays out what an empty notebook says.
-    pub fn give_rows(
-        &mut self,
-        (notes, note_order): (&[NoteSummary], NoteOrder),
-        now: Time,
-        fonts: &mut Fonts,
-    ) {
+    /// Gives the list the rows that show of `rows`: notes over the dates of their order as they read at `now`, or
+    /// search hits over the words around their match. Lays out what an empty notebook says.
+    pub fn give_rows(&mut self, rows: &NoteListRows<'_>, now: Time, fonts: &mut Fonts) {
         let wanted = self.list.rows_wanted();
-        let rows = notes
-            .get(wanted.clone())
-            .unwrap_or_default()
-            .iter()
-            .map(|note| ListRow {
-                key: row_key(note.id),
-                first_line: note
-                    .preview
-                    .clone()
-                    .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
-                second_line: Some(row_date_in_order(note, note_order, now)),
+        let start = wanted.start;
+        let rows = wanted
+            .filter_map(|row| {
+                let note = rows.note_of_row(row)?;
+                let second_line = match rows {
+                    NoteListRows::Notes(_, note_order) => row_date_in_order(note, *note_order, now),
+                    NoteListRows::Searched { rows, .. } => rows.get(row)?.snippet.clone(),
+                };
+                Some(ListRow {
+                    key: row_key(note.id),
+                    first_line: note
+                        .preview
+                        .clone()
+                        .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
+                    second_line: Some(second_line),
+                })
             })
             .collect();
-        self.list.set_rows(wanted.start, rows, fonts);
+        self.list.set_rows(start, rows, fonts);
         self.lay_out_words(fonts);
     }
 
     /// Marks the row of the note being read, `note` among the notes in order, and reveals it when it changed: over
-    /// a short ease, or at once when no row was marked before, as when the sidebar opens.
-    pub fn follow_note_read(&mut self, note: Option<usize>, time: HostTime) -> bool {
+    /// a short ease, or at once when no row was marked before, as when the sidebar opens. While searched, the row is
+    /// the note's among `rows`, and none when the search did not find it.
+    pub fn follow_note_read(
+        &mut self,
+        (note, rows): (Option<usize>, &NoteListRows<'_>),
+        time: HostTime,
+    ) -> bool {
+        let note = note.and_then(|note| rows.row_of_note(note));
         let marked_before = self.list.marked();
         let changed = self.list.mark(note);
         match note.filter(|_| changed) {
@@ -151,12 +221,12 @@ impl NoteList {
     }
 
     /// Takes the events that are its own, and names the action a press on a row makes: going to its note among
-    /// `notes`, the notebook's notes in order.
-    pub fn handle_event(&mut self, event: &HostEvent, notes: &[NoteSummary]) -> NoteListResponse {
+    /// `rows`.
+    pub fn handle_event(&mut self, event: &HostEvent, rows: &NoteListRows<'_>) -> NoteListResponse {
         let response = self.list.handle_event(event);
         let action = response.activated.and_then(|activated| {
             let ListActivation::Row(row) = activated;
-            notes.get(row).map(|note| Action::GoToNote(note.id))
+            rows.note_of_row(row).map(|note| Action::GoToNote(note.id))
         });
         NoteListResponse {
             taken: response.taken,
@@ -211,7 +281,7 @@ impl NoteList {
             ink: self.theme.secondary_ink,
             highlight: self.theme.label_highlight,
         };
-        if let Some((no_notes, hint)) = self.empty_lines.as_ref().filter(|_| self.count == 0) {
+        if let Some((no_notes, hint)) = self.empty_lines.as_ref().filter(|_| self.says_no_notes()) {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             no_notes.draw(no_notes_at.origin, secondary, &mut words);
             hint.draw(hint_at.origin, secondary, &mut words);
@@ -234,11 +304,15 @@ impl NoteList {
             rect.overlap(place.shown)
                 .unwrap_or_else(|| Rect::new(rect.origin, Size::new(0.0, 0.0)))
         };
-        if let Some((no_notes, hint)) = self.empty_lines.as_ref().filter(|_| self.count == 0) {
+        if let Some((no_notes, hint)) = self.empty_lines.as_ref().filter(|_| self.says_no_notes()) {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             descriptions.push(no_notes.describe(parent, shown(no_notes_at)));
             descriptions.push(hint.describe(parent, shown(hint_at)));
         }
+    }
+
+    const fn says_no_notes(&self) -> bool {
+        self.count == 0 && !self.searched
     }
 
     fn lay_out_words(&mut self, fonts: &mut Fonts) {

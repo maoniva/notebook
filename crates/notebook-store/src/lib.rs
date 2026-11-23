@@ -32,9 +32,8 @@ pub use requests::{
     BlocksAround, BlocksRead, BlocksRequest, Direction, FingerprintedTextLayoutEnvironment,
     LaunchAnchor, LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight,
     NotePart, NoteRequest, NoteSummary, NoteToPut, NotebookSummary, NotebookToPut, PlaceRequest,
-    Save, SavedChoices,
-    SearchHit, SearchRequest, SavedSidebar, SavedSidebars, SavedWindowPlace, StorageAnswer,
-    StorageRequest, ViewportAnchorToSave,
+    Save, SavedChoices, SavedSidebar, SavedSidebars, SavedWindowPlace, SearchHit, SearchRequest,
+    StorageAnswer, StorageRequest, ViewportAnchorToSave,
 };
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,

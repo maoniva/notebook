@@ -12,6 +12,7 @@ use notebook_store::{
 };
 
 use crate::saving::{Saving, ViewToSave};
+use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 
 /// Why the open library stopped reading.
@@ -70,6 +71,7 @@ pub enum AwaitedAnswer {
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
     Around(PlaceRequest, NotesSinceSent),
+    Search(u64),
 }
 
 /// Whether notes moved in the note order since a read that crosses from note to note was sent, so that it walked an
@@ -88,6 +90,7 @@ impl AwaitedAnswer {
             | Self::TextSize
             | Self::Sidebars
             | Self::Choices
+            | Self::Search(_)
             | Self::Saved => false,
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
@@ -114,6 +117,7 @@ pub struct OpenLibrary {
     pub(crate) saving: Saving,
     pub(crate) note_order: NoteOrder,
     pub(crate) wanted_note_order: NoteOrder,
+    pub(crate) searching: Searching,
 }
 
 impl OpenLibrary {
@@ -139,6 +143,7 @@ impl OpenLibrary {
             saving: Saving::default(),
             note_order: NoteOrder::Written,
             wanted_note_order: NoteOrder::Written,
+            searching: Searching::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);

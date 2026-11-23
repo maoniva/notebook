@@ -51,6 +51,7 @@ mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
 mod saving;
+mod search;
 mod selecting;
 mod selection_reading;
 mod sidebar_strip;
@@ -421,6 +422,9 @@ impl NotebookApp {
         if let HostEventKind::Pointer(pointer) = &event.kind {
             self.focus_follows_pointer(pointer, event.time);
         }
+        if let Some(outcome) = self.search_field_takes_event(event) {
+            return Some(outcome);
+        }
         if !matches!(
             event.kind,
             HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
@@ -454,6 +458,9 @@ impl App for NotebookApp {
         if self.notebook_dialog_shows() {
             return self.notebook_dialog_document();
         }
+        if self.search_field_has_focus() {
+            return self.search_field_document();
+        }
         self.text_input_started
             .then_some(self as &mut dyn TextInputDocument)
     }
@@ -468,6 +475,7 @@ impl App for NotebookApp {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.follow_search_field(self.last_event_time);
         self.drain_scroll_requests();
         self.drain_sidebar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);

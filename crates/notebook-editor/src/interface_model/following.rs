@@ -40,7 +40,8 @@ impl Action {
             | Self::GoToNote(_)
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
-            | Self::SettleSidebars(_) => false,
+            | Self::SettleSidebars(_)
+            | Self::Search(_) => false,
         }
     }
 
@@ -85,7 +86,8 @@ impl Action {
             | Self::GoToNote(_)
             | Self::SwitchNotebook(_)
             | Self::FocusNotebookView(_)
-            | Self::SettleSidebars(_) => false,
+            | Self::SettleSidebars(_)
+            | Self::Search(_) => false,
         }
     }
 }

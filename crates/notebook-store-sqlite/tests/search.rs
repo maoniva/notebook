@@ -108,7 +108,10 @@ fn every_word_typed_must_be_in_the_note_and_the_hit_is_the_first_block_holding_a
     assert_eq!(hits[0].matches, [range("the morning walk", 4, 11)]);
     assert_eq!(
         hits[1].matches,
-        [range("Morning dentist", 0, 7), range("Morning dentist", 8, 15)]
+        [
+            range("Morning dentist", 0, 7),
+            range("Morning dentist", 8, 15)
+        ]
     );
 }
 
@@ -142,7 +145,12 @@ fn the_hits_come_in_the_note_order_asked_for() {
     save_notes.notes[0].modified = Time::from_unix_millis(CREATED + 9000);
     save(&mut asker, save_notes);
     assert_eq!(
-        found_notes(&search_in(&mut asker, "apple", notebook_id(), NoteOrder::Modified)),
+        found_notes(&search_in(
+            &mut asker,
+            "apple",
+            notebook_id(),
+            NoteOrder::Modified
+        )),
         [note_id(1), note_id(2), note_id(0)]
     );
 }
@@ -170,13 +178,19 @@ fn notes_of_other_notebooks_and_deleted_notes_are_left_out() {
         .expect("the note is marked deleted");
     assert_eq!(found_notes(&search(&mut asker, "plum")), [note_id(0)]);
     assert_eq!(
-        found_notes(&search_in(&mut asker, "plum", other_notebook, NoteOrder::Created)),
+        found_notes(&search_in(
+            &mut asker,
+            "plum",
+            other_notebook,
+            NoteOrder::Created
+        )),
         [note_id(2)]
     );
 }
 
 #[test]
-fn a_block_saved_with_new_text_is_found_by_it_and_no_longer_by_its_old_and_a_removed_one_not_at_all() {
+fn a_block_saved_with_new_text_is_found_by_it_and_no_longer_by_its_old_and_a_removed_one_not_at_all()
+ {
     let mut asker = Asker::open_new();
     save(&mut asker, notes(&[(0, &["old words", "gone soon"])]));
     let mut changes = notes(&[(0, &["new words"])]);

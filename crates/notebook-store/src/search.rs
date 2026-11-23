@@ -23,7 +23,20 @@ pub fn search(
         return Ok(Vec::new());
     }
     in_read_transaction(database, |database| {
-        let found = database.run(
+        let mut hits = find_hits(database, request, &terms)?;
+        if !hits.is_empty() {
+            mark_matches(database, &terms, &mut hits)?;
+        }
+        Ok(hits.into_iter().map(|(_, hit)| hit).collect())
+    })
+}
+
+fn find_hits(
+    database: &mut impl Database,
+    request: &SearchRequest,
+    terms: &[String],
+) -> Result<Vec<(i64, SearchHit)>, StoreError> {
+    let found = database.run(
             &format!(
                 "WITH terms (term) AS (SELECT value FROM json_each(:terms)), \
                  first_block_holding_term (term, note_row, order_key) AS ( \
@@ -43,57 +56,53 @@ pub fn search(
                 order_columns(request.note_order)
             ),
             &[
-                (":terms", Value::Text(json_array(&terms))),
+                (":terms", Value::Text(json_array(terms))),
                 (":notebook", id_value(request.notebook.id())),
             ],
         )?;
-        let mut hits = Vec::with_capacity(found.len());
-        let mut block_rows = Vec::with_capacity(found.len());
-        for row in &found {
-            block_rows.push(integer(row, 2)?);
-            hits.push(SearchHit {
-                note: NoteId::new(id(row, 0)?),
-                block: BlockId::new(id(row, 1)?),
-                text: text(row, 3)?.to_owned(),
-                matches: Vec::new(),
-            });
-        }
-        if hits.is_empty() {
-            return Ok(hits);
-        }
-        let marked = database.run(
-            "SELECT block_search.rowid, highlight(block_search, 0, char(64976), char(64977)) \
+    found
+        .iter()
+        .map(|row| {
+            Ok((
+                integer(row, 2)?,
+                SearchHit {
+                    note: NoteId::new(id(row, 0)?),
+                    block: BlockId::new(id(row, 1)?),
+                    text: text(row, 3)?.to_owned(),
+                    matches: Vec::new(),
+                },
+            ))
+        })
+        .collect()
+}
+
+fn mark_matches(
+    database: &mut impl Database,
+    terms: &[String],
+    hits: &mut [(i64, SearchHit)],
+) -> Result<(), StoreError> {
+    let block_rows: Vec<String> = hits.iter().map(|(row, _)| row.to_string()).collect();
+    let marked = database.run(
+        "SELECT block_search.rowid, highlight(block_search, 0, char(64976), char(64977)) \
              FROM block_search \
              WHERE block_search MATCH :any_term \
                  AND +block_search.rowid IN (SELECT value FROM json_each(:block_rows))",
-            &[
-                (":any_term", Value::Text(terms.join(" OR "))),
-                (
-                    ":block_rows",
-                    Value::Text(format!(
-                        "[{}]",
-                        block_rows
-                            .iter()
-                            .map(i64::to_string)
-                            .collect::<Vec<_>>()
-                            .join(",")
-                    )),
-                ),
-            ],
-        )?;
-        for row in &marked {
-            let block_row = integer(row, 0)?;
-            let marked_text = text(row, 1)?;
-            for (hit, _) in hits
-                .iter_mut()
-                .zip(&block_rows)
-                .filter(|(_, row)| **row == block_row)
-            {
-                hit.matches = match_ranges(&hit.text, marked_text);
-            }
+        &[
+            (":any_term", Value::Text(terms.join(" OR "))),
+            (
+                ":block_rows",
+                Value::Text(format!("[{}]", block_rows.join(","))),
+            ),
+        ],
+    )?;
+    for row in &marked {
+        let block_row = integer(row, 0)?;
+        let marked_text = text(row, 1)?;
+        for (_, hit) in hits.iter_mut().filter(|(row, _)| *row == block_row) {
+            hit.matches = match_ranges(&hit.text, marked_text);
         }
-        Ok(hits)
-    })
+    }
+    Ok(())
 }
 
 /// Each word of `typed` as an FTS5 term that matches the start of a word: split at every character that is not a

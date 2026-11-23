@@ -79,6 +79,8 @@ pub enum NamedAction {
     ToggleRelativeDates,
     /// Puts the notebook view's notes and the note list's rows in the note order, by written, created or modified.
     SetNoteOrder(NoteOrder),
+    /// Opens the notes sidebar, shown in full, and gives its search field the keyboard's focus.
+    StartSearch,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].
