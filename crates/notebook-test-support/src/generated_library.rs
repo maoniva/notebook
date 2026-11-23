@@ -14,7 +14,7 @@ use crate::recipe::Recipe;
 /// Why a generated library could not be made.
 #[derive(Debug)]
 pub enum GeneratedLibraryError {
-    /// The path is inside an app's data folder, such as `com.avinoam.notebook-rust`, by its name or through a link.
+    /// The path is inside an app's data folder, such as `com.maoniva.notebook`, by its name or through a link.
     InAppDataFolder(PathBuf),
     /// A file or folder could not be made, removed or renamed.
     Io(io::Error),

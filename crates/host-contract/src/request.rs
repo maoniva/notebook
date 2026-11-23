@@ -212,7 +212,7 @@ impl ClipboardContent {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClipboardRepresentation {
     /// The format's name: [`PLAIN_TEXT_FORMAT`], another MIME type, or an app's own name such as
-    /// `com.avinoam.notebook-rust.fragment`.
+    /// `com.maoniva.notebook.fragment`.
     pub format: String,
     /// The content in that format.
     pub bytes: Vec<u8>,

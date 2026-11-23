@@ -29,7 +29,7 @@
 #        tools/share-iphone.sh --status
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 share_folder=/var/tmp/notebook-rust/share-iphone
 serve_port=47443
 local_port=47480

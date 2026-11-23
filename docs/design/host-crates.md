@@ -65,7 +65,7 @@ And one program:
 
 | Program | Purpose | Depends on | In `layers.toml` |
 |---|---|---|---|
-| `apps/ios-scenarios` (`notebook-ios-scenarios`) | The iPhone program the scenario scripts install, as `com.avinoam.notebook-rust.scenarios`: the notebook with the scenario hooks | `host-ios`, `host-ios-scenarios`, `notebook-app`, `notebook-store-sqlite` | tool |
+| `apps/ios-scenarios` (`notebook-ios-scenarios`) | The iPhone program the scenario scripts install, as `com.maoniva.notebook.scenarios`: the notebook with the scenario hooks | `host-ios`, `host-ios-scenarios`, `notebook-app`, `notebook-store-sqlite` | tool |
 
 Every crate stays far under the limit: the largest, `host-ios`, holds about 4,560 lines of source and 1,050 of
 tests.

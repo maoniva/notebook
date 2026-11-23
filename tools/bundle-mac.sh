@@ -1,12 +1,12 @@
 #!/bin/sh
-# Makes the macOS app bundle "Notebook Rust" (com.avinoam.notebook-rust) from a notebook-desktop binary built for
+# Makes the macOS app bundle "Notebook Rust" (com.maoniva.notebook) from a notebook-desktop binary built for
 # macOS, with the icon from assets/icon, marked as able to draw at the screen's full resolution, and signed ad hoc.
 # tools/bundle-mac-linux.sh makes the same bundle on Linux.
 #
 # Usage: tools/bundle-mac.sh <notebook-desktop binary> <app bundle to make, ending in .app>
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 
 if [ $# -ne 2 ]; then

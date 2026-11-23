@@ -112,7 +112,7 @@ install_status=0
 ./install-mac.sh $replace_library "Notebook Rust.app" library.sqlite > install.log || install_status=\$?
 cat install.log
 [ "\$install_status" -eq 0 ] || exit "\$install_status"
-installed=\$(sed -n 's/^Installed \(.*\) (com\.avinoam\.notebook-rust)\$/\1/p' install.log)
+installed=\$(sed -n 's/^Installed \(.*\) (com\.maoniva\.notebook)\$/\1/p' install.log)
 [ -n "\$installed" ] || { echo "install-mac.sh named no installed bundle" >&2; exit 1; }
 codesign --verify --strict "\$installed"
 installed_checksum=\$(shasum -a 256 "\$installed/$binary_in_bundle" | cut -d ' ' -f 1)

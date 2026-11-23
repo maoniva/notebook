@@ -6,7 +6,7 @@
 #   livetree simulator run --light --wait -- bash run.sh <name> word-12 lines-11 caret-12 word-1 word-4 lines-1
 set -u
 work=/var/tmp/notebook-rust/ios-edit-menu-placement
-id=com.avinoam.notebook-rust.edit-menu-placement-probe
+id=com.maoniva.notebook.edit-menu-placement-probe
 out=$work/$1
 shift
 mkdir -p "$out"
