@@ -36,6 +36,7 @@ struct Changes {
     blocks: Vec<(BlockId, Option<NoteBlock>)>,
     block_places: HashMap<BlockId, usize>,
     notes: Vec<NoteId>,
+    notes_deleted: Vec<NoteToPut>,
     notes_to_remove: Vec<NoteId>,
 }
 
@@ -45,6 +46,7 @@ impl Changes {
             && self.notebooks_to_remove.is_empty()
             && self.blocks.is_empty()
             && self.notes.is_empty()
+            && self.notes_deleted.is_empty()
             && self.notes_to_remove.is_empty()
     }
 
@@ -73,6 +75,7 @@ impl Changes {
 
     fn change_note(&mut self, note: NoteId) {
         self.notes_to_remove.retain(|removed| *removed != note);
+        self.notes_deleted.retain(|deleted| deleted.id != note);
         if !self.notes.contains(&note) {
             self.notes.push(note);
         }
@@ -80,9 +83,17 @@ impl Changes {
 
     fn remove_note(&mut self, note: NoteId) {
         self.notes.retain(|changed| *changed != note);
+        self.notes_deleted.retain(|deleted| deleted.id != note);
         if !self.notes_to_remove.contains(&note) {
             self.notes_to_remove.push(note);
         }
+    }
+
+    fn delete_note(&mut self, put: NoteToPut) {
+        self.notes.retain(|changed| *changed != put.id);
+        self.notes_to_remove.retain(|removed| *removed != put.id);
+        self.notes_deleted.retain(|deleted| deleted.id != put.id);
+        self.notes_deleted.push(put);
     }
 
     fn put_under(&mut self, newer: Self) {
@@ -98,6 +109,9 @@ impl Changes {
         }
         for note in newer.notes {
             merged.change_note(note);
+        }
+        for put in newer.notes_deleted {
+            merged.delete_note(put);
         }
         for note in newer.notes_to_remove {
             merged.remove_note(note);
@@ -225,6 +239,23 @@ impl Saving {
 
     pub fn note_notebook_removed(&mut self, notebook: NotebookId, time: Time) {
         self.unsaved.remove_notebook(notebook);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_note_deleted(&mut self, put: NoteToPut, time: Time) {
+        self.unsaved.delete_note(put);
+        self.saved_heights.remove(&put.id);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_note_restored(&mut self, note: NoteId, time: Time) {
+        self.unsaved.change_note(note);
+        self.last_edit = Some(time);
+    }
+
+    pub fn note_note_removed(&mut self, note: NoteId, time: Time) {
+        self.unsaved.remove_note(note);
+        self.saved_heights.remove(&note);
         self.last_edit = Some(time);
     }
 
@@ -438,6 +469,7 @@ fn content_to_put(changes: &Changes, notebook: &OpenNotebook) -> Save {
             .notes
             .iter()
             .filter_map(|note| note_to_put(notebook, *note))
+            .chain(changes.notes_deleted.iter().copied())
             .collect(),
         blocks: changes
             .blocks

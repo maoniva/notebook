@@ -30,6 +30,7 @@ impl OpenLibrary {
         self.wait_for_replies();
         self.undo_steps = UndoSteps::default();
         self.removed_notes.clear();
+        self.deleted_notes = None;
         self.block_at_place = None;
         self.notebook.is_some()
     }

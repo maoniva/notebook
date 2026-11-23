@@ -42,6 +42,7 @@ impl InterfaceModel {
         }
         applying.read(ReadFirst::Notebook(notebook))?;
         self.current_notebook = Some(notebook);
+        self.note_list_shows = super::NoteListShows::Notes;
         self.selection = None;
         self.typing_format = None;
         self.composition = None;

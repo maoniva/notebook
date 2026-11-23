@@ -35,7 +35,7 @@ pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use read_first::ReadFirst;
-pub use sidebars::{DatesRead, OpenSidebars, SidebarArrangement};
+pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
 pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
@@ -62,6 +62,7 @@ pub struct InterfaceModel {
     sidebar_arrangement: SidebarArrangement,
     dates_read: DatesRead,
     note_order: NoteOrder,
+    note_list_shows: NoteListShows,
     chrome: ChromeShowing,
 }
 
@@ -301,6 +302,7 @@ impl InterfaceModel {
             sidebar_arrangement: SidebarArrangement::Beside,
             dates_read: DatesRead::Full,
             note_order: NoteOrder::Written,
+            note_list_shows: NoteListShows::Notes,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
         }
     }

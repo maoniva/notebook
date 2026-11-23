@@ -94,6 +94,8 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("order notes by written", &[]),
     ("order notes by created", &[]),
     ("order notes by edited", &[]),
+    ("show recently deleted", &[]),
+    ("show notes", &[]),
 ];
 
 #[test]
@@ -176,6 +178,8 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("order notes by written", &[]),
     ("order notes by created", &[]),
     ("order notes by edited", &[]),
+    ("show recently deleted", &[]),
+    ("show notes", &[]),
 ];
 
 #[test]
