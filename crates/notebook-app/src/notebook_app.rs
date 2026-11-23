@@ -341,7 +341,7 @@ impl NotebookApp {
             now: self.launch_time,
         });
         self.requests.push(HostRequest::Frame);
-        self.tell_engine_foreground();
+        self.tell_engine_in_front_or_close_where_no_secrets_are_kept();
     }
 
     fn change_state(&mut self, state: HostState, time: HostTime) {

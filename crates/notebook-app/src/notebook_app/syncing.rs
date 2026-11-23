@@ -35,7 +35,7 @@ impl NotebookApp {
         match lifecycle {
             Lifecycle::Foreground => {
                 self.come_to_foreground();
-                self.tell_engine_foreground();
+                self.tell_engine_in_front_or_close_where_no_secrets_are_kept();
             }
             Lifecycle::Background => {
                 self.save_on_leaving(time);
@@ -45,9 +45,7 @@ impl NotebookApp {
         }
     }
 
-    /// Tells the engine the app is in front, or closes it when the host keeps no secrets, since no engine can join a
-    /// library there.
-    pub(super) fn tell_engine_foreground(&mut self) {
+    pub(super) fn tell_engine_in_front_or_close_where_no_secrets_are_kept(&mut self) {
         let keeps_no_secrets = self
             .host_state
             .is_some_and(|state| state.abilities.secrets == Secrets::Unavailable);

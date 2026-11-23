@@ -6,8 +6,6 @@ use sync_protocol::{LibraryId, LibraryKey, sha256};
 
 use crate::sync_harness::join_library;
 
-/// The folders an access file may be written in, so that a scratch library's access never lands in an app's own data
-/// folder.
 const SCRATCH_ROOT: &str = "/var/tmp";
 
 /// Starts a new library on the server at `address` and writes an access file for each of `devices` devices.

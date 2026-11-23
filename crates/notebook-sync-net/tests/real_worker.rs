@@ -1,6 +1,3 @@
-//! Against the real Worker under `wrangler dev`, whose address `NOTEBOOK_SYNC_WORKER` gives: the contract scenarios
-//! through the network client, and two devices' sync threads syncing through it while one's network is cut.
-
 mod contract;
 mod devices;
 mod network;

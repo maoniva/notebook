@@ -55,8 +55,6 @@ impl Write for SocketStream {
     }
 }
 
-/// The socket's stream, which the handshake and the socket share, so that the rest of a refused upgrade's body can
-/// still be read once the handshake has given up.
 #[derive(Clone)]
 struct SharedStream(Arc<Mutex<SocketStream>>);
 
