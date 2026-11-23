@@ -85,3 +85,26 @@ fn lay_out(fonts: &mut Fonts, text: &str, line_type: LineType) -> ParagraphLayou
     };
     fonts.lay_out_paragraph(paragraph, ONE_LINE_WIDTH)
 }
+
+/// `text` laid out on one line in `style`, cut with an ellipsis where it is wider than `width`.
+pub fn cut_to_width(
+    fonts: &mut Fonts,
+    text: &str,
+    style: ParagraphStyle,
+    width: u16,
+) -> ParagraphLayout {
+    let line_type = LineType {
+        style,
+        weight: Weight::Plain,
+    };
+    one_line(fonts, text, line_type, width)
+}
+
+/// How wide `text` is laid out on one line in `style`.
+pub fn width_of(fonts: &mut Fonts, text: &str, style: ParagraphStyle) -> f32 {
+    let line_type = LineType {
+        style,
+        weight: Weight::Plain,
+    };
+    lay_out(fonts, text, line_type).width()
+}

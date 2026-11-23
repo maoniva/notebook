@@ -56,6 +56,15 @@ pub struct Theme {
     pub secondary_ink: Colour,
     /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
     pub list_reveal_millis: u16,
+    /// The fill of a menu's panel: the paper, opaque.
+    pub panel_fill: Colour,
+    /// A destructive item's label.
+    pub destructive: Colour,
+    /// How long the mouse rests on an item before its submenu opens, or on another item before an open submenu
+    /// closes, in milliseconds.
+    pub submenu_rest_millis: u16,
+    /// How long after a letter typed in a menu the next one adds to it, in milliseconds.
+    pub type_to_find_millis: u16,
 }
 
 /// The sizes controls are laid out with, in pixels, for one kind of pointer.
@@ -145,6 +154,40 @@ pub struct ControlSizes {
     pub list_first_line: ParagraphStyle,
     /// The type of a list row's second line.
     pub list_second_line: ParagraphStyle,
+    /// The height of a menu's item with one line.
+    pub menu_item_height: u16,
+    /// The height of a menu's item with a second line.
+    pub menu_item_with_second_line_height: u16,
+    /// The room between an item's sides and its words.
+    pub menu_item_inset: u16,
+    /// The width of the column for a check mark, kept in every item of a menu in which any item can be checked.
+    pub menu_check_width: u16,
+    /// The room between the check mark's column and the label.
+    pub menu_check_gap: u16,
+    /// The width of the chevron at the end of an item that opens a submenu.
+    pub menu_chevron_width: u16,
+    /// The room above and below the line between two sections of a menu.
+    pub menu_section_room: u16,
+    /// The radius of the corners of a menu's panel.
+    pub menu_corner_radius: u16,
+    /// The room between a menu's edge and its items.
+    pub menu_padding: u16,
+    /// The least width of a menu's panel.
+    pub menu_least_width: u16,
+    /// The most width of a menu's panel.
+    pub menu_most_width: u16,
+    /// The radius of the corners of a highlighted item's fill.
+    pub menu_highlight_corner_radius: u16,
+    /// The room between a control and the menu that opens from it.
+    pub menu_gap: u16,
+    /// The least room between a menu and the edges of the room it is placed in.
+    pub menu_edge_room: u16,
+    /// How far a submenu laps over the menu it opens from.
+    pub submenu_overlap: u16,
+    /// The type of a menu item's label.
+    pub menu_item: ParagraphStyle,
+    /// The type of a menu item's second line.
+    pub menu_second_line: ParagraphStyle,
 }
 
 impl ControlSizes {
@@ -216,6 +259,33 @@ impl ControlSizes {
             weight: 400,
             bold_weight: 600,
         },
+        menu_item_height: 26,
+        menu_item_with_second_line_height: 40,
+        menu_item_inset: 8,
+        menu_check_width: 16,
+        menu_check_gap: 4,
+        menu_chevron_width: 12,
+        menu_section_room: 5,
+        menu_corner_radius: 10,
+        menu_padding: 5,
+        menu_least_width: 180,
+        menu_most_width: 320,
+        menu_highlight_corner_radius: 5,
+        menu_gap: 4,
+        menu_edge_room: 8,
+        submenu_overlap: 4,
+        menu_item: ParagraphStyle {
+            font_size: 13,
+            line_height: 18,
+            weight: 400,
+            bold_weight: 600,
+        },
+        menu_second_line: ParagraphStyle {
+            font_size: 11,
+            line_height: 14,
+            weight: 400,
+            bold_weight: 600,
+        },
     };
 
     /// The sizes for a finger.
@@ -281,6 +351,33 @@ impl ControlSizes {
             bold_weight: 600,
         },
         list_second_line: ParagraphStyle {
+            font_size: 13,
+            line_height: 16,
+            weight: 400,
+            bold_weight: 600,
+        },
+        menu_item_height: 44,
+        menu_item_with_second_line_height: 58,
+        menu_item_inset: 12,
+        menu_check_width: 20,
+        menu_check_gap: 6,
+        menu_chevron_width: 14,
+        menu_section_room: 5,
+        menu_corner_radius: 14,
+        menu_padding: 6,
+        menu_least_width: 220,
+        menu_most_width: 320,
+        menu_highlight_corner_radius: 8,
+        menu_gap: 4,
+        menu_edge_room: 8,
+        submenu_overlap: 4,
+        menu_item: ParagraphStyle {
+            font_size: 17,
+            line_height: 22,
+            weight: 400,
+            bold_weight: 600,
+        },
+        menu_second_line: ParagraphStyle {
             font_size: 13,
             line_height: 16,
             weight: 400,
@@ -371,6 +468,10 @@ impl Theme {
         },
         secondary_ink: with_alpha(LIGHT_INK, 128),
         list_reveal_millis: 180,
+        panel_fill: Colour::opaque(255, 254, 252),
+        destructive: Colour::opaque(201, 52, 37),
+        submenu_rest_millis: 200,
+        type_to_find_millis: 700,
     };
 
     /// Light ink on a dark row, for a mouse.
@@ -405,6 +506,8 @@ impl Theme {
             alpha: 61,
         },
         secondary_ink: with_alpha(DARK_INK, 128),
+        panel_fill: Colour::opaque(28, 27, 24),
+        destructive: Colour::opaque(255, 105, 97),
         ..Self::LIGHT
     };
 

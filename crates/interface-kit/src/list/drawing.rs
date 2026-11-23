@@ -122,7 +122,7 @@ impl List {
     }
 }
 
-fn inset(rect: Rect, by: f32) -> Rect {
+pub fn inset(rect: Rect, by: f32) -> Rect {
     Rect::new(
         Point::new(rect.origin.x + by, rect.origin.y + by),
         Size::new(
@@ -132,7 +132,7 @@ fn inset(rect: Rect, by: f32) -> Rect {
     )
 }
 
-fn rounded_path(rect: Rect, radius: f32) -> Path {
+pub fn rounded_path(rect: Rect, radius: f32) -> Path {
     let (left, top) = (rect.origin.x, rect.origin.y);
     let (right, bottom) = (left + rect.size.width, top + rect.size.height);
     let pull = radius * (1.0 - QUARTER_CIRCLE_CONTROL);
