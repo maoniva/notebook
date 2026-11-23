@@ -608,9 +608,9 @@ not taken in.
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
      the tables, such as a block whose place another block holds or whose note is gone. Then it runs the receipt;
    - applies what storage wrote to the open library through its one applier, as a patch that is not an undo step,
-     and says which blocks changed.
+     cuts the undo history ("Undo"), and says which blocks changed.
 
-   `notebook-app` then cuts the undo history ("Undo"); moves the selection by an action when the change moved its
+   `notebook-app` then moves the selection by an action when the change moved its
    text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
    thread which items were refused.
 5. **The sync thread reads the refused records again** and merges them anew: a save of the person's landed between
@@ -884,6 +884,13 @@ blocks, and its `sync_records` row with it.
 Changes from other devices are never undo steps. When one touches a block that an undo step names, the history is
 cut at the newest step that names that block: it and every older step are dropped. The same goes for redo: the redo
 step that names the block, and every one after it, are dropped.
+
+A remote change touches each block storage wrote of it, put or removed, and each note it takes out of the open
+notebook, whose blocks go with it; an item storage refused touches nothing. The cut is the library's, made by
+`OpenLibrary::apply_remote` through `UndoSteps::cut_at_remote_change`, so it knows nothing of the engine and happens
+whatever sent the change. A cut also ends the open undo step, so typing after it starts a new one. The scripts
+`undo-cut-by-a-remote-change`, `redo-cut-by-a-remote-change` and `undo-steps-of-other-blocks-outlive-a-remote-change`
+show it with a scripted sync engine.
 
 **Why cut instead of rebase.** An undo step's inverse patch was planned against the blocks as they were. After another
 device changed one of them, applying it would write over that change. Rebasing each step through the merge would keep

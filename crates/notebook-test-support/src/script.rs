@@ -23,6 +23,7 @@ mod run;
 mod saving_steps;
 mod scene;
 mod script_host;
+mod scripted_sync;
 mod scroller_steps;
 mod sidebar_steps;
 mod steps;
@@ -47,6 +48,7 @@ use crate::script::library_names::LibraryNames;
 use crate::script::run::{RunPlace, ScriptRun};
 use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
 use crate::script::steps::{BlockName, Step, read_step};
+use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
 use host_test_apps::ControlsPage;
 
@@ -348,6 +350,12 @@ fn take_steps(
     scene.test_host_step = steps.iter().find_map(|(_, step)| match step {
         StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
         StepOrStart::Step(..) | StepOrStart::Start(_) => None,
+    });
+    scene.sync_engine_scripted = steps.iter().any(|(_, step)| {
+        matches!(
+            step,
+            StepOrStart::Step(Step::Sync(SyncStep::RemoteChangePutsText { .. }), _)
+        )
     });
     if !scene.devices.is_empty() {
         if pages == PagesOfControls::PassedOver {

@@ -74,6 +74,8 @@ pub struct Scene {
     pub devices: Vec<String>,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
+    /// Whether the app syncs through a scripted sync engine, as it does when a step sends a remote change.
+    pub sync_engine_scripted: bool,
 }
 
 /// Which sidebars open at a first launch, when the library file holds none the device kept.
@@ -305,6 +307,7 @@ impl SceneLines {
             first_step_line: line,
             devices: self.devices.unwrap_or_default(),
             test_host_step: None,
+            sync_engine_scripted: false,
         })
     }
 }

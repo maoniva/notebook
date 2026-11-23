@@ -68,11 +68,12 @@ pub enum Step {
 
 impl Step {
     /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, and how far its window can grow.
+    /// the platform's appearance, how far its window can grow, and a remote change from a scripted sync engine.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))
-            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_)) => true,
+            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
+            | Self::Sync(SyncStep::RemoteChangePutsText { .. }) => true,
             Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
             Self::On { step, .. } => step.only_the_test_host_takes(),
             _ => false,

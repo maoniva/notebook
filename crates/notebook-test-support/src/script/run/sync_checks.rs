@@ -11,7 +11,7 @@ use crate::script::sync_steps::SyncStep;
 use crate::sync_harness::{AppSide, RoundDone, RoundEnd};
 
 impl ScriptRun {
-    pub(super) fn take_sync_step(&self, step: &SyncStep) -> Result<(), String> {
+    pub(super) fn take_sync_step(&mut self, step: &SyncStep) -> Result<(), String> {
         match step {
             SyncStep::ExpectSyncStatus(expected) => {
                 let status = self.host.app().sync_status();
@@ -32,6 +32,16 @@ impl ScriptRun {
                         "expected the library writes {expected:?}, but they are {writes:?}"
                     ))
                 }
+            }
+            SyncStep::RemoteChangePutsText { block, text } => {
+                let block = self.names.block(*block)?;
+                self.scripted_sync
+                    .as_mut()
+                    .ok_or("the scene's app syncs through no scripted sync engine")?
+                    .put_block_text(block, text)?;
+                self.host.pass_thread_wakes();
+                self.take_requests();
+                Ok(())
             }
             SyncStep::Sync { .. } => {
                 Err("a round syncs a device, and the scene names no devices".to_owned())
