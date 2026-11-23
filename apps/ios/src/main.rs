@@ -1,4 +1,4 @@
-//! The Notebook Rust program for iOS.
+//! The Notebook program for iOS.
 //!
 //! `notebook-ios [library-file]` opens the library file named, or else the one in the app's own data folder inside
 //! its container, first copying the starter library from the app's bundle there when the bundle holds one and the

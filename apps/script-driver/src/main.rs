@@ -1,4 +1,4 @@
-//! Runs one script against the real Notebook Rust program, in a real window that it drives itself, and records
+//! Runs one script against the real Notebook program, in a real window that it drives itself, and records
 //! and compares traces of scrolling on macOS.
 //!
 //! `notebook-script-driver <script> <output-folder>` opens the script's library with the program's storage thread,

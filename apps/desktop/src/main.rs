@@ -1,4 +1,4 @@
-//! The Notebook Rust program for Linux and macOS.
+//! The Notebook program for Linux and macOS.
 //!
 //! `notebook-desktop [library-file]` opens the library file named, or else the one in the app's own data folder,
 //! and shows its notebook in a window, on the Linux host or the native macOS host. It never opens a file inside
@@ -15,7 +15,7 @@ use host::window::{WindowOptions, cache_folder, data_folder, emoji_font, run};
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread;
 
-const WINDOW_TITLE: &str = "Notebook Rust";
+const WINDOW_TITLE: &str = "Notebook";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 
 fn main() -> ExitCode {

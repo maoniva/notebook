@@ -4,7 +4,7 @@ An app for writing notes that read as one continuous scroll. This repository reb
 lays out, draws and edits a notebook itself, behind a thin host per platform.
 
 **Status:** the plan is written and nothing is built yet. Phase 0, the foundations, is next. While it is in
-development the app is called "Notebook Rust" and keeps its data apart from the earlier apps.
+development the app keeps its data apart from the earlier apps.
 
 ## Where things are
 

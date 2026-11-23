@@ -64,7 +64,7 @@ clipboard() {
     DISPLAY="$display" xclip -selection clipboard -o "$@"
 }
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
 keys ctrl+n
 DISPLAY="$display" xdotool type --delay 50 "$typed_text"
 keys ctrl+a ctrl+c
