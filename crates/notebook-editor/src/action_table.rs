@@ -55,6 +55,7 @@ const C: KeyChord = KeyChord::letter('c');
 const V: KeyChord = KeyChord::letter('v');
 const H: KeyChord = KeyChord::letter('h');
 const I: KeyChord = KeyChord::letter('i');
+const F: KeyChord = KeyChord::letter('f');
 const N: KeyChord = KeyChord::letter('n');
 const U: KeyChord = KeyChord::letter('u');
 const X: KeyChord = KeyChord::letter('x');
@@ -355,6 +356,12 @@ pub const ACTIONS: &[ActionRow] = &[
         "relative or full dates",
         &[],
         &[],
+    ),
+    row(
+        NamedAction::StartSearch,
+        "search",
+        &[control(F)],
+        &[command(F)],
     ),
     row(
         NamedAction::SetNoteOrder(NoteOrder::Written),

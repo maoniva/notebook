@@ -7,6 +7,16 @@ pub struct PlatformSelectionDrag {
 }
 
 impl InterfaceModel {
+    pub(super) fn apply_platform_gesture(&mut self, action: &super::Action) -> bool {
+        match action {
+            super::Action::StartPlatformSelectionDrag => self.start_platform_selection_drag(),
+            super::Action::EndPlatformSelectionDrag => self.end_platform_selection_drag(),
+            super::Action::StartKeyboardCaretFloat => self.float_caret_by_keyboard(true),
+            super::Action::EndKeyboardCaretFloat => self.float_caret_by_keyboard(false),
+            _ => false,
+        }
+    }
+
     pub(super) const fn start_platform_selection_drag(&mut self) -> bool {
         self.platform_selection_drag = Some(PlatformSelectionDrag {
             toolbar_shown_at_start: matches!(self.toolbar, ToolbarShowing::Shown),

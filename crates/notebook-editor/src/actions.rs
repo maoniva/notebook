@@ -79,6 +79,8 @@ pub enum NamedAction {
     ToggleRelativeDates,
     /// Puts the notebook view's notes and the note list's rows in the note order, by written, created or modified.
     SetNoteOrder(NoteOrder),
+    /// Opens the notes sidebar, shown in full, and gives its search field the keyboard's focus.
+    StartSearch,
     /// Shows the notebook's notes in Recently Deleted in the note list, in place of its notes.
     ShowRecentlyDeleted,
     /// Shows the notebook's notes in the note list again, in place of Recently Deleted.

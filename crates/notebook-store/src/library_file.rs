@@ -8,12 +8,12 @@ use crate::error::StoreError;
 ///
 /// A file of an older version is upgraded to it, one step at a time; a file of a newer one is refused, never misread.
 /// A test in `notebook-store-sqlite` fails when the tables change while this number does not.
-pub const LIBRARY_FILE_VERSION: i64 = 11;
+pub const LIBRARY_FILE_VERSION: i64 = 12;
 
 const APPLICATION_ID: i64 = 0x4E62_5273;
 const TABLES: &str = include_str!("schema.sql");
 
-const UPGRADE_STEPS: [(i64, &str); 7] = [
+const UPGRADE_STEPS: [(i64, &str); 8] = [
     (4, include_str!("upgrades/from_version_4.sql")),
     (5, include_str!("upgrades/from_version_5.sql")),
     (6, include_str!("upgrades/from_version_6.sql")),
@@ -21,6 +21,7 @@ const UPGRADE_STEPS: [(i64, &str); 7] = [
     (8, include_str!("upgrades/from_version_8.sql")),
     (9, include_str!("upgrades/from_version_9.sql")),
     (10, include_str!("upgrades/from_version_10.sql")),
+    (11, include_str!("upgrades/from_version_11.sql")),
 ];
 
 /// Checks that the file behind `database` is a library of [`LIBRARY_FILE_VERSION`], makes the tables in a new file,

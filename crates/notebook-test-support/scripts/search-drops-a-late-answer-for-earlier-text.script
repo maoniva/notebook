@@ -1,0 +1,40 @@
+# The search runs on the storage thread, and the app never waits for it. An answer to a search for text the person
+# has since changed is dropped when it comes: here the answer for "apple" comes after the field was cleared, and the
+# note list does not show its notes while the search for "b" is still out; it shows the notes found once that
+# answer comes.
+note
+  body "Apple pie"
+note
+  body "Banana bread"
+note
+  body "Cherries"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click text field "Search"
+storage holds replies back
+type "apple"
+expect saves saved
+refresh
+expect list "Note List" counts 3 rows
+click button "Clear"
+storage lets replies through
+refresh
+expect list "Note List" counts 3 rows
+
+storage holds replies back
+type "b"
+expect saves none
+refresh
+expect list "Note List" holds list row "Apple pie", list row "Banana bread", list row "Cherries" marked
+expect menu button "Notebook written in a script" reads "3 notes"
+storage answers at once
+refresh
+expect list "Note List" holds list row "Banana bread"
+expect menu button "Notebook written in a script" reads "1 result"
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

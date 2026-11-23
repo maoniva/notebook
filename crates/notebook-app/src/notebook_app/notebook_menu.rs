@@ -26,6 +26,7 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return;
         };
+        let search_results = self.search_rows().map(|rows| rows.len());
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
@@ -35,7 +36,10 @@ impl NotebookApp {
         };
         let name = notebook.name.as_str();
         let counted = match self.model.note_list_shows() {
-            NoteListShows::Notes => CountedNotes::Notes(notebook.notes.len()),
+            NoteListShows::Notes => search_results.map_or(
+                CountedNotes::Notes(notebook.notes.len()),
+                CountedNotes::SearchHits,
+            ),
             NoteListShows::RecentlyDeleted => {
                 CountedNotes::Deleted(self.library.deleted_notes().len())
             }

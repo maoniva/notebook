@@ -5,6 +5,7 @@ use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
     HeaderAsk, NoteList, NoteListPlace, NoteListRows, NotesSidebarHeader, NotesSidebarHeaderPlace,
+    SearchField, SearchRow,
 };
 
 use super::NotebookApp;
@@ -40,6 +41,7 @@ impl NotebookApp {
         );
         self.sidebars.note_list = Some(note_list);
         self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme_for(state)));
+        self.sidebars.search_field = Some(SearchField::new(theme_for(state)));
         self.keep_note_list_in_place(time);
     }
 
@@ -65,9 +67,26 @@ impl NotebookApp {
                 None => header.hide(time),
             }
         }
+        let opening = self.model.open_sidebars().notes;
+        if let Some(field) = self.sidebars.search_field.as_mut() {
+            if shows || opening {
+                field.place(
+                    (place.content, NoteList::search_field_top(place.content)),
+                    place.shown,
+                    &mut self.fonts,
+                );
+            } else {
+                field.hide();
+            }
+        }
         let now = self.launch_time.after(self.last_event_time.0);
         let note_read = self.note_read();
-        let rows = note_list_rows(&self.library, self.model.note_list_shows());
+        let search_rows = self.search_rows();
+        let rows = note_list_rows(
+            &self.library,
+            self.model.note_list_shows(),
+            search_rows.as_deref(),
+        );
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
             return;
         };
@@ -83,13 +102,18 @@ impl NotebookApp {
             rows.len(),
         );
         note_list.give_rows((rows, self.model.note_order()), now, &mut self.fonts);
-        if note_list.follow_note_read(note_read, time) {
+        if note_list.follow_note_read((note_read, rows), time) {
             self.requests.push(HostRequest::Frame);
         }
     }
 
     pub(super) fn note_list_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        let rows = note_list_rows(&self.library, self.model.note_list_shows());
+        let search_rows = self.search_rows();
+        let rows = note_list_rows(
+            &self.library,
+            self.model.note_list_shows(),
+            search_rows.as_deref(),
+        );
         let note_list = self.sidebars.note_list.as_mut()?;
         let response = note_list.handle_event(event, rows);
         if response.redraw {
@@ -177,6 +201,9 @@ impl NotebookApp {
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.draw(display_list);
         }
+        if let Some(field) = self.sidebars.search_field.as_ref() {
+            field.draw(display_list);
+        }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.draw(display_list);
         }
@@ -189,6 +216,9 @@ impl NotebookApp {
     ) {
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.describe(sidebar, descriptions);
+        }
+        if let Some(field) = self.sidebars.search_field.as_ref() {
+            field.describe(sidebar, descriptions);
         }
         if let Some(note_list) = self
             .sidebars
@@ -222,13 +252,17 @@ impl NotebookApp {
     }
 }
 
-fn note_list_rows(library: &OpenLibrary, shows: NoteListShows) -> NoteListRows<'_> {
-    match shows {
-        NoteListShows::Notes => NoteListRows::Notes(
-            library
-                .notebook()
-                .map_or(&[][..], |notebook| notebook.notes.as_slice()),
-        ),
-        NoteListShows::RecentlyDeleted => NoteListRows::Deleted(library.deleted_notes()),
+fn note_list_rows<'a>(
+    library: &'a OpenLibrary,
+    shows: NoteListShows,
+    search_rows: Option<&'a [SearchRow]>,
+) -> NoteListRows<'a> {
+    let notes = library
+        .notebook()
+        .map_or(&[][..], |notebook| notebook.notes.as_slice());
+    match (shows, search_rows) {
+        (NoteListShows::Notes, Some(rows)) => NoteListRows::Searched { notes, rows },
+        (NoteListShows::Notes, None) => NoteListRows::Notes(notes),
+        (NoteListShows::RecentlyDeleted, _) => NoteListRows::Deleted(library.deleted_notes()),
     }
 }

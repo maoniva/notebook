@@ -21,6 +21,7 @@ mod notebook_changes;
 mod open_library;
 mod patches;
 mod saving;
+mod search;
 mod sidebars;
 mod summaries;
 mod switching;
@@ -30,3 +31,4 @@ mod window_place;
 
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
 pub use saving::{SAVE_DELAY, SAVE_RETRY_DELAY, ViewToSave};
+pub use search::SearchResults;

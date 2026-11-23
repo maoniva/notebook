@@ -24,6 +24,7 @@ press key control tab
 press key control tab
 press key control tab
 press key control tab
+press key control tab
 expect focus on group "Note Dates"
 press key right
 expect focus on button "Created"

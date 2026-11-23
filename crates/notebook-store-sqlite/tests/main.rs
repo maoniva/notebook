@@ -13,6 +13,7 @@ mod reading_a_note;
 mod reading_and_writing;
 mod reading_around_a_place;
 mod rebuilding;
+mod search;
 mod sidebars;
 mod support;
 mod text_size;
