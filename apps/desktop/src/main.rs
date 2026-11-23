@@ -6,7 +6,9 @@
 //! opening, for each key pressed and for each frame it presents, with the times, and for each frame how far a block
 //! drifted, for measuring. With `NOTEBOOK_KEY_STORE_CHECK` set, it opens no library and no window: it writes a
 //! throwaway key through the host's key store, reads it back and deletes it, writes each call and its answer to
-//! standard error without the key's bytes, and exits with success when every answer was right.
+//! standard error without the key's bytes, and exits with success when every answer was right. With a sync server's
+//! address, `NOTEBOOK_SYNC_SERVER` in a developer build or the one built in, and the access file that
+//! `NOTEBOOK_SYNC_ACCESS` names, it syncs the library with the server on a sync thread of its own.
 
 use std::error::Error;
 use std::process::ExitCode;
@@ -15,7 +17,8 @@ use std::time::Instant;
 use geometry::Size;
 use host::window::{WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run};
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces};
-use notebook_store_sqlite::start_storage_thread;
+use notebook_store_sqlite::start_storage_thread_with_file_parts;
+use notebook_sync_net::{SYNC_FILE_PART, start_program_sync};
 
 const WINDOW_TITLE: &str = "Notebook Rust";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
@@ -51,8 +54,13 @@ fn check_the_key_store() -> ExitCode {
 fn open_notebook() -> Result<(), Box<dyn Error>> {
     let program_started = Instant::now();
     let data_folder = data_folder(APP_IDENTIFIER);
+    let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
+    let sync_engine = start_program_sync(part_work).unwrap_or_else(|refused| {
+        eprintln!("notebook-desktop: {refused}");
+        None
+    });
     let opened = ProgramApp::open(
-        start_storage_thread()?,
+        storage,
         std::env::args_os(),
         ProgramPlaces {
             data_folder: data_folder.as_deref(),
@@ -60,7 +68,8 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
             emoji_font: emoji_font().as_ref(),
         },
         program_started,
-    )?;
+    )?
+    .syncing_through(sync_engine);
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,

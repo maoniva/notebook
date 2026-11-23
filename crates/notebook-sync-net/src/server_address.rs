@@ -1,0 +1,132 @@
+use std::fmt;
+
+/// The environment variable a developer build reads the sync server's address from at launch.
+///
+/// It comes before the one built in, such as `http://127.0.0.1:8787` for the Worker that
+/// `livetree task sync-worker-dev` starts.
+pub const SERVER_ADDRESS_VARIABLE: &str = "NOTEBOOK_SYNC_SERVER";
+
+/// The environment variable a build reads the address to build in from, which the bundle and install scripts set
+/// from `config/sync-server` only when they are asked to build with it.
+pub const BUILT_IN_ADDRESS_VARIABLE: &str = "NOTEBOOK_BUILT_IN_SYNC_SERVER";
+
+const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVER");
+
+/// Where the sync server answers: `http://` or `https://`, a host and a port, with no path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncServerAddress {
+    secure: bool,
+    host: String,
+    port: u16,
+}
+
+/// Why a text is not a sync server's address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotAnAddress(pub String);
+
+impl fmt::Display for NotAnAddress {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?} is not a sync server's address", self.0)
+    }
+}
+
+impl std::error::Error for NotAnAddress {}
+
+impl SyncServerAddress {
+    /// The address `text` gives, such as `https://notebook-sync.example.workers.dev` or `http://127.0.0.1:8787`,
+    /// with or without a closing `/`, and with white space around it as a file holds it.
+    ///
+    /// # Errors
+    ///
+    /// Refuses a text with another scheme, a path, a query, a user, no host or a port that is not a number.
+    pub fn parse(text: &str) -> Result<Self, NotAnAddress> {
+        let refused = || NotAnAddress(text.to_owned());
+        let trimmed = text.trim();
+        let (secure, rest) = if let Some(rest) = trimmed.strip_prefix("https://") {
+            (true, rest)
+        } else if let Some(rest) = trimmed.strip_prefix("http://") {
+            (false, rest)
+        } else {
+            return Err(refused());
+        };
+        let authority = rest.strip_suffix('/').unwrap_or(rest);
+        if authority.is_empty() || authority.contains(['/', '?', '#', '@', ' ']) {
+            return Err(refused());
+        }
+        let (host, port) = match authority.rsplit_once(':') {
+            Some((host, port)) => (host, port.parse().map_err(|_not_a_port| refused())?),
+            None => (authority, if secure { 443 } else { 80 }),
+        };
+        if host.is_empty() {
+            return Err(refused());
+        }
+        Ok(Self {
+            secure,
+            host: host.to_owned(),
+            port,
+        })
+    }
+
+    /// The address a program syncs with: in a developer build, the one `developer_address` gives, which is
+    /// [`SERVER_ADDRESS_VARIABLE`] read at launch; otherwise, or when it gives none, the one built in from
+    /// [`BUILT_IN_ADDRESS_VARIABLE`]; or `None` when the program has neither, and syncs nothing.
+    ///
+    /// # Errors
+    ///
+    /// Refuses an address that does not parse, rather than syncing with another.
+    pub fn for_program(developer_address: Option<&str>) -> Result<Option<Self>, NotAnAddress> {
+        let developer_address = developer_address.filter(|_| cfg!(debug_assertions));
+        developer_address
+            .or(BUILT_IN_ADDRESS)
+            .filter(|address| !address.trim().is_empty())
+            .map(Self::parse)
+            .transpose()
+    }
+
+    /// Whether requests go over TLS.
+    #[must_use]
+    pub const fn is_secure(&self) -> bool {
+        self.secure
+    }
+
+    /// The server's host name or address.
+    #[must_use]
+    pub fn host(&self) -> &str {
+        &self.host
+    }
+
+    /// The server's port.
+    #[must_use]
+    pub const fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// The address of a request to `path`, which starts with `/`.
+    #[must_use]
+    pub fn request_url(&self, path: &str) -> String {
+        let scheme = if self.secure { "https" } else { "http" };
+        format!("{scheme}://{}{path}", self.authority())
+    }
+
+    /// The address of the socket at `path`, which starts with `/`.
+    #[must_use]
+    pub fn socket_url(&self, path: &str) -> String {
+        let scheme = if self.secure { "wss" } else { "ws" };
+        format!("{scheme}://{}{path}", self.authority())
+    }
+
+    fn authority(&self) -> String {
+        let usual_port = if self.secure { 443 } else { 80 };
+        if self.port == usual_port {
+            self.host.clone()
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
+    }
+}
+
+impl fmt::Display for SyncServerAddress {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.request_url(""))
+    }
+}

@@ -7,6 +7,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use host_contract::{App, EmojiFont};
 use notebook_model::Time;
 use notebook_store::Storage;
+use notebook_sync_contract::SyncEngine;
 
 use crate::{
     DriftLog, LibraryFileRefused, NotebookApp, named_library_file, place_starter_library,
@@ -75,6 +76,18 @@ impl ProgramApp {
             },
             frame_log: std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started),
         })
+    }
+
+    /// The app, syncing through `sync_engine` when the program made one ([`NotebookApp::with_sync_engine`]).
+    #[must_use]
+    pub fn syncing_through(self, sync_engine: Option<SyncEngine>) -> Self {
+        match sync_engine {
+            Some(engine) => Self {
+                app: self.app.with_sync_engine(engine),
+                ..self
+            },
+            None => self,
+        }
     }
 
     /// The app, which also writes how far a block drifted in each frame to standard error while the frame log is

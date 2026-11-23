@@ -66,6 +66,12 @@ path = "src/bin/measure_slice_writing.rs"
 test = false
 doctest = false
 
+[[bin]]
+name = "make-sync-access"
+path = "src/bin/make_sync_access.rs"
+test = false
+doctest = false
+
 [[test]]
 name = "notebook-test-support"
 path = "tests/main.rs"
@@ -87,6 +93,7 @@ notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-sync = { path = "../notebook-sync" }
 notebook-sync-contract = { path = "../notebook-sync-contract" }
+notebook-sync-net = { path = "../notebook-sync-net" }
 sync-protocol = { path = "../sync-protocol" }
 sync-test-server = { path = "../sync-test-server" }
 notebook-toolbar = { path = "../notebook-toolbar" }
