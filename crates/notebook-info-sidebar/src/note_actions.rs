@@ -16,10 +16,6 @@ const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
 const NOTE_ACTIONS_LABEL: &str = "Note Actions";
 const WRITTEN_DATE_LABEL: &str = "Written Date";
-const SET_WRITTEN_DATE: u32 = 1;
-const CLEAR_WRITTEN_DATE: u32 = 2;
-const DELETE_NOTE: u32 = 3;
-const DATE_ITEM: u32 = 10;
 const CALENDAR_WORDS: CalendarWords = CalendarWords {
     months: [
         "January",
@@ -90,6 +86,14 @@ pub struct NoteActionsResponse {
     pub choice: Option<(NoteId, NoteActionsChoice)>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteActionsItem {
+    SetWrittenDate,
+    ClearWrittenDate,
+    DeleteNote,
+    Date,
+}
+
 /// The menu that a note header's Note Actions button opens, and the calendar its Set Written Date opens, one at a
 /// time.
 ///
@@ -98,7 +102,7 @@ pub struct NoteActionsResponse {
 /// the written day or else the day the note was created, and gives the day chosen when Set is pressed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NoteActions {
-    menu: Option<(NoteId, Menu)>,
+    menu: Option<(NoteId, Menu<NoteActionsItem>)>,
     calendar: Option<(NoteId, CalendarPanel)>,
 }
 
@@ -114,23 +118,25 @@ impl NoteActions {
             || "None".to_owned(),
             |day| written_day_words(day, now, true),
         );
-        let mut items = vec![MenuItem::item(SET_WRITTEN_DATE, "Set Written Date")];
+        let mut items = vec![MenuItem::item(
+            NoteActionsItem::SetWrittenDate,
+            "Set Written Date",
+        )];
         if dates.written.is_some() {
-            items.push(MenuItem::item(CLEAR_WRITTEN_DATE, "Clear Written Date"));
+            items.push(MenuItem::item(
+                NoteActionsItem::ClearWrittenDate,
+                "Clear Written Date",
+            ));
         }
-        items.push(MenuItem::item(DELETE_NOTE, "Delete Note").destructive());
+        items.push(MenuItem::item(NoteActionsItem::DeleteNote, "Delete Note").destructive());
         items.push(MenuItem::Section);
-        for (offset, (label, words)) in [
+        for (label, words) in [
             ("Created", date_with_year_words(dates.created)),
             ("Written", written_words),
             ("Edited", date_with_year_words(dates.modified)),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let key = DATE_ITEM + u32::try_from(offset).unwrap_or(0);
+        ] {
             items.push(
-                MenuItem::item(key, label)
+                MenuItem::item(NoteActionsItem::Date, label)
                     .with_second_line(&words)
                     .enabled(false),
             );
@@ -199,10 +205,12 @@ impl NoteActions {
         if let Some((note, menu)) = self.menu.as_mut().filter(|(_, menu)| menu.is_open()) {
             let response = menu.handle_event(event);
             let choice = match response.chosen {
-                Some(SET_WRITTEN_DATE) => Some(NoteActionsChoice::SetWrittenDate),
-                Some(CLEAR_WRITTEN_DATE) => Some(NoteActionsChoice::ClearWrittenDate),
-                Some(DELETE_NOTE) => Some(NoteActionsChoice::DeleteNote),
-                _ => None,
+                Some(NoteActionsItem::SetWrittenDate) => Some(NoteActionsChoice::SetWrittenDate),
+                Some(NoteActionsItem::ClearWrittenDate) => {
+                    Some(NoteActionsChoice::ClearWrittenDate)
+                }
+                Some(NoteActionsItem::DeleteNote) => Some(NoteActionsChoice::DeleteNote),
+                Some(NoteActionsItem::Date) | None => None,
             };
             return Some(NoteActionsResponse {
                 taken: response.taken,

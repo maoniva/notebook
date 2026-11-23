@@ -12,13 +12,18 @@ mod pointer;
 
 pub use placing::room_inside;
 
+/// What a menu's user tells its items apart by, such as an enum of its own choices.
+pub trait MenuItemKey: Copy + Eq + std::fmt::Debug {}
+
+impl<K: Copy + Eq + std::fmt::Debug> MenuItemKey for K {}
+
 /// One entry of a menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MenuItem {
+pub enum MenuItem<K> {
     /// An item that is chosen, answering its key.
     Item {
         /// What choosing it answers, which its user turns into an action.
-        key: u32,
+        key: K,
         /// Its words, which are its label.
         label: String,
         /// A line under the label, in the secondary ink.
@@ -42,10 +47,10 @@ pub enum MenuItem {
     Section,
 }
 
-impl MenuItem {
+impl<K: MenuItemKey> MenuItem<K> {
     /// An item labelled `label` that answers `key`, enabled, with no check mark and no second line.
     #[must_use]
-    pub fn item(key: u32, label: &str) -> Self {
+    pub fn item(key: K, label: &str) -> Self {
         Self::Item {
             key,
             label: label.to_owned(),
@@ -113,13 +118,13 @@ impl MenuItem {
 
 /// What a menu holds: its id, its label, and its items.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MenuContent {
+pub struct MenuContent<K> {
     /// The id it is described with; its items are its parts.
     pub id: ControlId,
     /// What a person would call it, such as the name of the control it opens from.
     pub label: String,
     /// Its items, top to bottom.
-    pub items: Vec<MenuItem>,
+    pub items: Vec<MenuItem<K>>,
 }
 
 /// Where a menu opens from.
@@ -146,21 +151,32 @@ pub struct MenuOpening {
 }
 
 /// What a menu did with an event.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct MenuResponse {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuResponse<K> {
     /// The event was the menu's, so nothing under it takes it.
     pub taken: bool,
     /// It looks different, so that a frame is wanted.
     pub redraw: bool,
     /// The key of the item chosen, after which every menu closed.
-    pub chosen: Option<u32>,
+    pub chosen: Option<K>,
     /// The menu closed.
     pub closed: bool,
 }
 
+impl<K> Default for MenuResponse<K> {
+    fn default() -> Self {
+        Self {
+            taken: false,
+            redraw: false,
+            chosen: None,
+            closed: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
-struct LaidOutItem {
-    item: MenuItem,
+struct LaidOutItem<K> {
+    item: MenuItem<K>,
     top: f32,
     height: f32,
     label: Option<ParagraphLayout>,
@@ -168,8 +184,8 @@ struct LaidOutItem {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct Panel {
-    items: Vec<LaidOutItem>,
+struct Panel<K> {
+    items: Vec<LaidOutItem<K>>,
     rect: Rect,
     checks: bool,
     padding: f32,
@@ -202,13 +218,13 @@ struct TypedToFind {
 /// and by the arrow keys, Home, End and letters typed, chosen by a press and release, Return or Space, and closed by
 /// Escape, Tab, a press outside it or a choice. It takes no keyboard's focus: the focus stays where it was.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Menu {
+pub struct Menu<K> {
     id: ControlId,
     label: String,
     theme: Theme,
     room: Rect,
-    panels: Vec<Panel>,
-    submenus: Vec<Panel>,
+    panels: Vec<Panel<K>>,
+    submenus: Vec<Panel<K>>,
     held: Option<ItemPlace>,
     opening_press: bool,
     resting: Option<(Resting, HostTime)>,
@@ -217,11 +233,11 @@ pub struct Menu {
     grows_from: Point,
 }
 
-impl Menu {
+impl<K: MenuItemKey> Menu<K> {
     /// Opens a menu of `content` as `opening` says, laying out its words with `fonts`.
     #[must_use]
     pub fn open(
-        content: MenuContent,
+        content: MenuContent<K>,
         opening: MenuOpening,
         theme: Theme,
         fonts: &mut Fonts,
@@ -281,7 +297,7 @@ impl Menu {
 
     /// Takes the events that are its own while it is open: the pointer anywhere, since a press outside it closes it
     /// and is taken, and the keys it moves among its items with.
-    pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse {
+    pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse<K> {
         if !self.is_open() {
             return MenuResponse::default();
         }

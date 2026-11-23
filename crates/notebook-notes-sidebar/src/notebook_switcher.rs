@@ -103,9 +103,13 @@ pub struct SwitcherResponse {
     pub choice: Option<SwitcherChoice>,
 }
 
-const NEW_NOTEBOOK_ITEM: u32 = u32::MAX - 2;
-const RENAME_NOTEBOOK_ITEM: u32 = u32::MAX - 1;
-const DELETE_NOTEBOOK_ITEM: u32 = u32::MAX;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SwitcherMenuItem {
+    Notebook(NotebookId),
+    NewNotebook,
+    RenameNotebook,
+    DeleteNotebook,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
@@ -126,8 +130,7 @@ struct Shown {
 pub struct NotebookSwitcher {
     theme: Theme,
     shown: Option<Shown>,
-    menu: Option<Menu>,
-    listed: Vec<NotebookId>,
+    menu: Option<Menu<SwitcherMenuItem>>,
     time: HostTime,
 }
 
@@ -139,7 +142,6 @@ impl NotebookSwitcher {
             theme,
             shown: None,
             menu: None,
-            listed: Vec::new(),
             time: HostTime(std::time::Duration::ZERO),
         }
     }
@@ -215,19 +217,28 @@ impl NotebookSwitcher {
         let Some(shown) = self.shown.as_ref() else {
             return;
         };
-        let mut items: Vec<MenuItem> = (0_u32..)
-            .zip(notebooks)
-            .map(|(key, notebook)| {
-                MenuItem::item(key, &notebook.name).checked(Some(notebook.id) == current)
+        let mut items: Vec<MenuItem<SwitcherMenuItem>> = notebooks
+            .iter()
+            .map(|notebook| {
+                MenuItem::item(SwitcherMenuItem::Notebook(notebook.id), &notebook.name)
+                    .checked(Some(notebook.id) == current)
             })
             .collect();
         items.push(MenuItem::Section);
-        items.push(MenuItem::item(NEW_NOTEBOOK_ITEM, "New Notebook…"));
-        items.push(MenuItem::item(RENAME_NOTEBOOK_ITEM, "Rename Notebook…"));
+        items.push(MenuItem::item(
+            SwitcherMenuItem::NewNotebook,
+            "New Notebook…",
+        ));
+        items.push(MenuItem::item(
+            SwitcherMenuItem::RenameNotebook,
+            "Rename Notebook…",
+        ));
         if notebooks.len() > 1 {
-            items.push(MenuItem::item(DELETE_NOTEBOOK_ITEM, "Delete Notebook…"));
+            items.push(MenuItem::item(
+                SwitcherMenuItem::DeleteNotebook,
+                "Delete Notebook…",
+            ));
         }
-        self.listed = notebooks.iter().map(|notebook| notebook.id).collect();
         let label = shown.words.0.clone();
         self.menu = Some(Menu::open(
             MenuContent {
@@ -252,14 +263,13 @@ impl NotebookSwitcher {
         self.time = self.time.max(event.time);
         let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
         let response = menu.handle_event(event);
-        let choice = response.chosen.and_then(|key| match key {
-            NEW_NOTEBOOK_ITEM => Some(SwitcherChoice::NewNotebook),
-            RENAME_NOTEBOOK_ITEM => Some(SwitcherChoice::RenameNotebook),
-            DELETE_NOTEBOOK_ITEM => Some(SwitcherChoice::DeleteNotebook),
-            _ => self
-                .listed
-                .get(usize::try_from(key).ok()?)
-                .map(|notebook| SwitcherChoice::Action(Action::SwitchNotebook(*notebook))),
+        let choice = response.chosen.map(|item| match item {
+            SwitcherMenuItem::Notebook(notebook) => {
+                SwitcherChoice::Action(Action::SwitchNotebook(notebook))
+            }
+            SwitcherMenuItem::NewNotebook => SwitcherChoice::NewNotebook,
+            SwitcherMenuItem::RenameNotebook => SwitcherChoice::RenameNotebook,
+            SwitcherMenuItem::DeleteNotebook => SwitcherChoice::DeleteNotebook,
         });
         Some(SwitcherResponse {
             taken: response.taken,

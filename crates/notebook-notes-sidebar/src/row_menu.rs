@@ -11,12 +11,16 @@ use text_layout::Fonts;
 use crate::note_list::NoteListAsk;
 
 const ROW_MENU: ControlId = ControlId::new("note row menu", 0);
-const DELETE_ITEM: u32 = 0;
-const RESTORE_ITEM: u32 = 1;
-const DELETE_PERMANENTLY_ITEM: u32 = 2;
-const DUPLICATE_ITEM: u32 = 3;
-const FIRST_MOVE_ITEM: u32 = 1_000;
-const FIRST_COPY_ITEM: u32 = 2_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowMenuItem {
+    Delete,
+    Restore,
+    DeletePermanently,
+    Duplicate,
+    MoveTo(usize),
+    CopyTo(usize),
+}
 
 /// Which row a menu opens on, which decides its items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +54,7 @@ pub struct NoteRowMenuResponse {
 pub struct NoteRowMenu {
     note: NoteId,
     other_notebooks: Vec<NotebookId>,
-    menu: Menu,
+    menu: Menu<RowMenuItem>,
     time: HostTime,
 }
 
@@ -67,8 +71,8 @@ impl NoteRowMenu {
         let mut other_notebooks = Vec::new();
         let items = match offers {
             NoteRowMenuOffers::Deleted => vec![
-                MenuItem::item(RESTORE_ITEM, "Restore"),
-                MenuItem::item(DELETE_PERMANENTLY_ITEM, "Delete Permanently…").destructive(),
+                MenuItem::item(RowMenuItem::Restore, "Restore"),
+                MenuItem::item(RowMenuItem::DeletePermanently, "Delete Permanently…").destructive(),
             ],
             NoteRowMenuOffers::Note {
                 other_notebooks: others,
@@ -107,28 +111,26 @@ impl NoteRowMenu {
             return None;
         }
         let response = self.menu.handle_event(event);
-        let ask = response.chosen.and_then(|key| match key {
-            DELETE_ITEM => Some(NoteListAsk::Delete(self.note)),
-            RESTORE_ITEM => Some(NoteListAsk::Restore(self.note)),
-            DELETE_PERMANENTLY_ITEM => Some(NoteListAsk::DeletePermanently(self.note)),
-            DUPLICATE_ITEM => Some(NoteListAsk::Duplicate(self.note)),
-            _ => self.notebook_ask(key),
+        let note = self.note;
+        let ask = response.chosen.and_then(|item| match item {
+            RowMenuItem::Delete => Some(NoteListAsk::Delete(note)),
+            RowMenuItem::Restore => Some(NoteListAsk::Restore(note)),
+            RowMenuItem::DeletePermanently => Some(NoteListAsk::DeletePermanently(note)),
+            RowMenuItem::Duplicate => Some(NoteListAsk::Duplicate(note)),
+            RowMenuItem::MoveTo(place) => {
+                let to = *self.other_notebooks.get(place)?;
+                Some(NoteListAsk::Move { note, to })
+            }
+            RowMenuItem::CopyTo(place) => {
+                let to = *self.other_notebooks.get(place)?;
+                Some(NoteListAsk::Copy { note, to })
+            }
         });
         Some(NoteRowMenuResponse {
             taken: response.taken,
             redraw: response.redraw,
             ask,
         })
-    }
-
-    fn notebook_ask(&self, key: u32) -> Option<NoteListAsk> {
-        let (first, ask): (u32, fn(NoteId, NotebookId) -> NoteListAsk) = if key >= FIRST_COPY_ITEM {
-            (FIRST_COPY_ITEM, |note, to| NoteListAsk::Copy { note, to })
-        } else {
-            (FIRST_MOVE_ITEM, |note, to| NoteListAsk::Move { note, to })
-        };
-        let place = usize::try_from(key.checked_sub(first)?).ok()?;
-        Some(ask(self.note, *self.other_notebooks.get(place)?))
     }
 
     /// Whether it is open.
@@ -171,25 +173,26 @@ impl NoteRowMenu {
     }
 }
 
-fn note_items(other_notebooks: &[NotebookSummary]) -> Vec<MenuItem> {
-    let notebook_items = |first: u32| {
-        (first..)
-            .zip(other_notebooks)
-            .map(|(key, notebook)| MenuItem::item(key, &notebook.name))
+fn note_items(other_notebooks: &[NotebookSummary]) -> Vec<MenuItem<RowMenuItem>> {
+    let notebook_items = |item: fn(usize) -> RowMenuItem| {
+        other_notebooks
+            .iter()
+            .enumerate()
+            .map(|(place, notebook)| MenuItem::item(item(place), &notebook.name))
             .collect()
     };
     let mut items = Vec::new();
     if !other_notebooks.is_empty() {
         items.push(MenuItem::Submenu {
             label: "Move to Notebook".to_owned(),
-            items: notebook_items(FIRST_MOVE_ITEM),
+            items: notebook_items(RowMenuItem::MoveTo),
         });
         items.push(MenuItem::Submenu {
             label: "Copy to Notebook".to_owned(),
-            items: notebook_items(FIRST_COPY_ITEM),
+            items: notebook_items(RowMenuItem::CopyTo),
         });
     }
-    items.push(MenuItem::item(DUPLICATE_ITEM, "Duplicate"));
-    items.push(MenuItem::item(DELETE_ITEM, "Delete").destructive());
+    items.push(MenuItem::item(RowMenuItem::Duplicate, "Duplicate"));
+    items.push(MenuItem::item(RowMenuItem::Delete, "Delete").destructive());
     items
 }

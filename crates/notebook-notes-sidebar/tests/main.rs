@@ -2,3 +2,4 @@
 
 mod empty_notebook_hint;
 mod row_dates;
+mod row_menu;

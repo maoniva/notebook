@@ -60,7 +60,7 @@ pub use list::{
     List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
     RowSwipeAction, cut_to_width,
 };
-pub use menu::{Menu, MenuContent, MenuFrom, MenuItem, MenuOpening, MenuResponse};
+pub use menu::{Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpening, MenuResponse};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};

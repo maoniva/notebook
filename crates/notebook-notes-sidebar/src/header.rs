@@ -21,9 +21,14 @@ const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Created, "Created"),
     (NoteOrder::Modified, "Edited"),
 ];
-const RECENTLY_DELETED_ITEM: u32 = 10;
-const BACK_TO_NOTES_ITEM: u32 = 11;
-const DELETE_ALL_ITEM: u32 = 12;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteOrderMenuItem {
+    Order(NoteOrder),
+    RecentlyDeleted,
+    BackToNotes,
+    DeleteAll,
+}
 
 const SQUARE_AND_PENCIL: Picture = Picture {
     steps: &[
@@ -106,7 +111,7 @@ pub struct NoteOrderMenuOffers {
 pub struct NotesSidebarHeader {
     new_note: HeaderButton,
     note_order: HeaderButton,
-    menu: Option<Menu>,
+    menu: Option<Menu<NoteOrderMenuItem>>,
     theme: Theme,
     time: HostTime,
     new_note_circle: Option<Rect>,
@@ -215,21 +220,30 @@ impl NotesSidebarHeader {
         };
         let items = match offers.shows {
             NoteListShows::Notes => {
-                let mut items: Vec<MenuItem> = (0_u32..)
-                    .zip(NOTE_ORDERS)
-                    .map(|(key, (order, word))| {
-                        MenuItem::item(key, word).checked(order == offers.current)
+                let mut items: Vec<MenuItem<NoteOrderMenuItem>> = NOTE_ORDERS
+                    .into_iter()
+                    .map(|(order, word)| {
+                        MenuItem::item(NoteOrderMenuItem::Order(order), word)
+                            .checked(order == offers.current)
                     })
                     .collect();
                 items.push(MenuItem::Section);
-                items.push(MenuItem::item(RECENTLY_DELETED_ITEM, "Recently Deleted"));
+                items.push(MenuItem::item(
+                    NoteOrderMenuItem::RecentlyDeleted,
+                    "Recently Deleted",
+                ));
                 items
             }
             NoteListShows::RecentlyDeleted => {
-                let mut items = vec![MenuItem::item(BACK_TO_NOTES_ITEM, "Back to Notes")];
+                let mut items = vec![MenuItem::item(
+                    NoteOrderMenuItem::BackToNotes,
+                    "Back to Notes",
+                )];
                 if offers.any_deleted {
                     items.push(MenuItem::Section);
-                    items.push(MenuItem::item(DELETE_ALL_ITEM, "Delete All…").destructive());
+                    items.push(
+                        MenuItem::item(NoteOrderMenuItem::DeleteAll, "Delete All…").destructive(),
+                    );
                 }
                 items
             }
@@ -257,18 +271,18 @@ impl NotesSidebarHeader {
         self.time = self.time.max(event.time);
         let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
         let response = menu.handle_event(event);
-        let action = response.chosen.and_then(|key| match key {
-            RECENTLY_DELETED_ITEM => Some(NamedAction::ShowRecentlyDeleted),
-            BACK_TO_NOTES_ITEM => Some(NamedAction::ShowNotes),
-            key => NOTE_ORDERS
-                .get(usize::try_from(key).ok()?)
-                .map(|(order, _)| NamedAction::SetNoteOrder(*order)),
+        let action = response.chosen.and_then(|item| match item {
+            NoteOrderMenuItem::Order(order) => Some(NamedAction::SetNoteOrder(order)),
+            NoteOrderMenuItem::RecentlyDeleted => Some(NamedAction::ShowRecentlyDeleted),
+            NoteOrderMenuItem::BackToNotes => Some(NamedAction::ShowNotes),
+            NoteOrderMenuItem::DeleteAll => None,
         });
         Some(NotesSidebarHeaderResponse {
             taken: response.taken,
             redraw: response.redraw,
             action,
-            ask: (response.chosen == Some(DELETE_ALL_ITEM)).then_some(HeaderAsk::DeleteAll),
+            ask: (response.chosen == Some(NoteOrderMenuItem::DeleteAll))
+                .then_some(HeaderAsk::DeleteAll),
         })
     }
 
