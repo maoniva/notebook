@@ -240,7 +240,9 @@ saved height. A deleted note stays until a person restores it or deletes it for 
 Reading a note by its id ("Reading a note") reads a deleted note too. It is not a read of a notebook: it stays
 inside the note, and the app needs it to show or undo into a note it names.
 
-The note list's Recently Deleted is read by a request of its own, which names the notebook:
+The note list's Recently Deleted is read by a request of its own, which names the notebook,
+`StorageRequest::ReadDeletedNotes`, answered with each note's summary as a notebook's read gives it, with no saved
+height, and when it was deleted (`DeletedNote`, #133):
 
 ```sql
 SELECT id, deleted, created, modified, written, preview FROM notes
@@ -1455,6 +1457,16 @@ with the columns added by `ALTER TABLE`, 79 ms of it building the search index; 
 place took 30 ms (that one measured from Python, on SQLite 3.46.1). The copy doubles the library's size on disk,
 6.4 MB here.
 
+For Recently Deleted, the step is `from_version_10.sql`: ticket #133 built the read of a notebook's deleted notes
+with the index it reads, `deleted_notes`, as library file version 11, after #130's version 10. The column it indexes
+came with #127's version 7, and only the index is new:
+
+```sql
+CREATE INDEX deleted_notes ON notes (notebook_row, deleted, id) WHERE deleted IS NOT NULL;
+```
+
+Its saved file of version 10 is #130's file of version 9 upgraded, with its notebooks `Journal` and `journal 2`.
+
 For notebook names, the step makes the names unique before it makes the index, by sync's rule. It is
 `from_version_9.sql`: ticket #130 built the index with the dialogs that rename a notebook, as library file version
 10, after #131's version 9, and its saved file of version 9 holds a second notebook named `journal`, made after
@@ -1477,10 +1489,11 @@ would still fail at the index, and be refused with its file unchanged. No build 
 notebook, and the Swift app's names, which the import brought, were already unique by this comparison, so no file
 is known to hold two notebooks of one name.
 
-The search index is `from_version_10.sql`: ticket #136 built it with search, as library file version 11. The step is
+The search index is `from_version_11.sql`: ticket #136 built it with search, as library file version 12, after
+#133's 11. The step is
 `block_search` and its three triggers, written as `schema.sql` writes them, then FTS5's `'rebuild'`, which fills
-the index from every block the file holds. Its saved file of version 10 is searched once upgraded, and finds what
-its blocks hold.
+the index from every block the file holds. Its saved file of version 11 is searched once upgraded, and finds what
+its blocks hold, as is every older saved file.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:

@@ -63,6 +63,11 @@ impl OpenLibrary {
         notebook
             .notes
             .sort_by(|a, b| note_order.compare(&a.dates(), &b.dates()));
+        self.keep_run_after_notes_moved(kept);
+        true
+    }
+
+    pub(crate) fn keep_run_after_notes_moved(&mut self, kept: Option<BlockId>) {
         let kept = kept
             .filter(|kept| NoteBlock::place_in(&self.loaded_blocks, *kept).is_some())
             .or_else(|| self.loaded_blocks.first().map(|first| first.block.id()));
@@ -76,7 +81,6 @@ impl OpenLibrary {
                 *notes_since = NotesSinceSent::Moved;
             }
         }
-        true
     }
 
     pub(crate) fn keep_run_beside(&mut self, kept: BlockId) {

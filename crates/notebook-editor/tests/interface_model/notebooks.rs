@@ -1,4 +1,6 @@
-use notebook_editor::{Action, ReadFirst, ToolbarShowing};
+use notebook_editor::{
+    Action, InterfaceModel, NamedAction, NoteListShows, ReadFirst, ToolbarShowing,
+};
 use notebook_model::{Id, NotebookId, Time};
 
 use super::{FixedNotebook, caret, model_with};
@@ -56,4 +58,44 @@ fn the_notebook_view_has_the_keyboards_focus_until_the_shell_says_it_moved_off()
     assert!(applied.taken);
     assert!(!model.notebook_view_focused());
     assert_eq!(model.selection(), Some(caret(1, "ab", 1)));
+}
+
+fn showing_recently_deleted(fixed: &mut FixedNotebook) -> InterfaceModel {
+    let mut model = model_with(caret(1, "ab", 1)).with_current_notebook(notebook(1));
+    assert_eq!(model.note_list_shows(), NoteListShows::Notes);
+    let applied = model
+        .apply(Action::Named(NamedAction::ShowRecentlyDeleted), fixed)
+        .expect("nothing is read");
+    assert!(applied.taken);
+    assert_eq!(model.note_list_shows(), NoteListShows::RecentlyDeleted);
+    assert_eq!(model.selection(), Some(caret(1, "ab", 1)));
+    model
+}
+
+#[test]
+fn the_note_list_shows_recently_deleted_until_show_notes_goes_back() {
+    let mut fixed = FixedNotebook::of(&[(1, "ab")]);
+    let mut model = showing_recently_deleted(&mut fixed);
+    let applied = model
+        .apply(Action::Named(NamedAction::ShowNotes), &mut fixed)
+        .expect("nothing is read");
+    assert!(applied.taken);
+    assert_eq!(model.note_list_shows(), NoteListShows::Notes);
+}
+
+#[test]
+fn switching_notebooks_and_a_new_note_go_back_to_the_notes() {
+    let mut fixed = FixedNotebook::of(&[(1, "ab")]);
+    let mut model = showing_recently_deleted(&mut fixed);
+    fixed.reads_made.push(ReadFirst::Notebook(notebook(2)));
+    model
+        .apply(Action::SwitchNotebook(notebook(2)), &mut fixed)
+        .expect("the other notebook was read");
+    assert_eq!(model.note_list_shows(), NoteListShows::Notes);
+
+    let mut model = showing_recently_deleted(&mut fixed);
+    model
+        .apply(Action::Named(NamedAction::NewNote), &mut fixed)
+        .expect("a new note reads nothing here");
+    assert_eq!(model.note_list_shows(), NoteListShows::Notes);
 }

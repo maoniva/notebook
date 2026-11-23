@@ -65,6 +65,10 @@ impl NotebookApp {
             }
             NoteActionsChoice::ClearWrittenDate => None,
             NoteActionsChoice::WrittenDaySet(day) => Some(day),
+            NoteActionsChoice::DeleteNote => {
+                self.take_note_list_ask(notebook_notes_sidebar::NoteListAsk::Delete(note), time);
+                return;
+            }
         };
         self.end_composition_for_own_change();
         self.apply_action(Action::SetWrittenDay { note, day }, time);

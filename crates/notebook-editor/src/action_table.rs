@@ -381,4 +381,11 @@ pub const ACTIONS: &[ActionRow] = &[
         &[],
         &[],
     ),
+    row(
+        NamedAction::ShowRecentlyDeleted,
+        "show recently deleted",
+        &[],
+        &[],
+    ),
+    row(NamedAction::ShowNotes, "show notes", &[], &[]),
 ];

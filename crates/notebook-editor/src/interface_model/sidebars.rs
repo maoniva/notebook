@@ -71,6 +71,16 @@ pub enum DatesRead {
     Relative,
 }
 
+/// What the note list shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum NoteListShows {
+    /// The notebook's notes.
+    #[default]
+    Notes,
+    /// The notebook's notes in Recently Deleted.
+    RecentlyDeleted,
+}
+
 impl DatesRead {
     /// The other way of reading dates.
     #[must_use]
@@ -161,5 +171,11 @@ impl InterfaceModel {
     #[must_use]
     pub const fn note_order(&self) -> NoteOrder {
         self.note_order
+    }
+
+    /// Whether the note list shows the notebook's notes or Recently Deleted.
+    #[must_use]
+    pub const fn note_list_shows(&self) -> NoteListShows {
+        self.note_list_shows
     }
 }

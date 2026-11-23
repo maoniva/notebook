@@ -52,7 +52,7 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn block_kept_on_screen(&self) -> Option<BlockId> {
+    pub(super) fn block_kept_on_screen(&self) -> Option<BlockId> {
         let view = self.view.as_ref()?;
         let caret_block = self.model.selection().map(|selection| selection.head.block);
         let in_viewport = view.blocks_in_viewport();

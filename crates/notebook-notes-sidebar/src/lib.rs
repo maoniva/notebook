@@ -10,24 +10,34 @@
 //! kit's `Sidebars`.
 
 mod header;
+mod note_dialogs;
 mod note_list;
 mod notebook_dialogs;
 mod notebook_switcher;
 mod row_date;
+mod row_menu;
+mod row_pictures;
 mod search_field;
 mod search_snippet;
 mod sidebar_words;
 
-pub use header::{NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarHeaderResponse};
-pub use note_list::{NoteList, NoteListPlace, NoteListResponse, NoteListRows, SearchRow};
+pub use header::{
+    HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
+    NotesSidebarHeaderResponse,
+};
+pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
+pub use note_list::{
+    NoteList, NoteListAsk, NoteListPlace, NoteListResponse, NoteListRows, SearchRow,
+};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
     NotebookDialogResponse,
 };
 pub use notebook_switcher::{
-    NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice, SwitcherPlace,
-    SwitcherResponse, opens_menu,
+    CountedNotes, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice,
+    SwitcherPlace, SwitcherResponse, opens_menu,
 };
 pub use row_date::{row_date, row_date_in_order};
+pub use row_menu::{NoteRowMenu, NoteRowMenuResponse};
 pub use search_field::{SEARCH_FIELD, SearchField, search_band};
 pub use search_snippet::search_snippet;

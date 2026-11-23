@@ -1,7 +1,8 @@
 # Ctrl+F gives the search field the keyboard's focus, from the notebook view or with the notes sidebar closed, which
 # it opens. Switching notebooks keeps what the field holds and searches the notebook switched to. Escape in the
-# field empties it, and a second Escape gives the focus back to the notebook view. Making a note empties the field
-# and the note list comes back as it was.
+# field empties it, and a second Escape gives the focus back to the notebook view. Showing Recently Deleted empties
+# the field, and typing a search goes back to the notebook's notes. Making a note empties the field and the note list
+# comes back as it was.
 notebook "Journal"
 note
   body "Plum jam"
@@ -52,9 +53,20 @@ refresh
 expect text area "Notebook" is focused
 
 press key control "f"
+type "plum"
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect text field "Search" reads ""
+expect list "Note List" counts 0 rows
+expect menu button "Work" reads "0 deleted notes"
+press key control "f"
 type "invoice"
 refresh
 expect list "Note List" holds list row "Invoices"
+expect menu button "Work" reads "1 result"
 press key control "n"
 refresh
 expect text field "Search" reads ""

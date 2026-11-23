@@ -1,9 +1,32 @@
 use notebook_drawing::{NOTE_VIEW_MARGINS, NoteContents, estimated_note_height};
-use notebook_store::FingerprintedTextLayoutEnvironment;
+use notebook_store::{FingerprintedTextLayoutEnvironment, NoteSummary};
 use notebook_view::{LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, ViewportAnchor};
 use text_layout::TextLayoutEnvironment;
 
 use super::NotebookApp;
+
+/// What the notebook view knows of a note before its blocks are laid out: its saved note height when it holds in
+/// `environment`, and an estimate from its counts.
+pub fn note_entry(
+    summary: &NoteSummary,
+    environment: TextLayoutEnvironment,
+    saved_heights_hold: bool,
+) -> NoteEntry {
+    NoteEntry {
+        id: summary.id,
+        block_count: summary.block_count,
+        exact_height: summary.height.filter(|_| saved_heights_hold),
+        estimated_height: estimated_note_height(
+            NoteContents {
+                block_count: summary.block_count,
+                text_bytes: summary.text_bytes,
+                large_heading_count: summary.large_heading_count,
+                small_heading_count: summary.small_heading_count,
+            },
+            environment,
+        ),
+    }
+}
 
 impl NotebookApp {
     pub(super) fn open_view(
@@ -16,20 +39,7 @@ impl NotebookApp {
         let notes = notebook
             .notes
             .iter()
-            .map(|summary| NoteEntry {
-                id: summary.id,
-                block_count: summary.block_count,
-                exact_height: summary.height.filter(|_| saved_heights_hold),
-                estimated_height: estimated_note_height(
-                    NoteContents {
-                        block_count: summary.block_count,
-                        text_bytes: summary.text_bytes,
-                        large_heading_count: summary.large_heading_count,
-                        small_heading_count: summary.small_heading_count,
-                    },
-                    environment,
-                ),
-            })
+            .map(|summary| note_entry(summary, environment, saved_heights_hold))
             .collect();
         let mut view = NotebookView::new(notes, NOTE_VIEW_MARGINS, self.viewport_height());
         view.set_room_below_last_note(self.keyboard_room);

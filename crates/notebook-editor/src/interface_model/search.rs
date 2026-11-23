@@ -11,6 +11,9 @@ impl InterfaceModel {
 
     pub(super) fn search(&mut self, text: String) -> bool {
         let changed = self.search_text != text;
+        if !text.is_empty() {
+            self.note_list_shows = super::NoteListShows::Notes;
+        }
         self.search_text = text;
         changed
     }

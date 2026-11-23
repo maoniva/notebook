@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::choices::read_choices;
 use crate::database::{Database, DatabaseError};
+use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
 use crate::library_file::open_library_file;
 use crate::read::{read_at_launch, read_blocks, read_note};
@@ -275,6 +276,9 @@ fn answer<D: Database>(
             open(library)?,
             &place,
         )?)),
+        StorageRequest::ReadDeletedNotes(notebook) => Ok(StorageAnswer::DeletedNotes(
+            read_deleted_notes(open(library)?, notebook)?,
+        )),
         StorageRequest::Search(request) => {
             Ok(StorageAnswer::SearchHits(search(open(library)?, &request)?))
         }

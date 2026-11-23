@@ -81,6 +81,10 @@ pub enum NamedAction {
     SetNoteOrder(NoteOrder),
     /// Opens the notes sidebar, shown in full, and gives its search field the keyboard's focus.
     StartSearch,
+    /// Shows the notebook's notes in Recently Deleted in the note list, in place of its notes.
+    ShowRecentlyDeleted,
+    /// Shows the notebook's notes in the note list again, in place of Recently Deleted.
+    ShowNotes,
 }
 
 /// One row of the action table: an action, its name and the keys that name it under each [`KeyConventions`].

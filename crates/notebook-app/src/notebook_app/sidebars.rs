@@ -37,6 +37,7 @@ pub struct ShownSidebars {
     pub(super) date_pressed: bool,
     pub(super) chrome: super::chrome_fading::ChromeFading,
     pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
+    pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
     pub(super) dialog_time: host_contract::HostTime,
 }
 

@@ -56,7 +56,9 @@ pub use fade::{Fade, FadeTimes};
 pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
 pub use keyboard_focus::{FocusCause, KeyboardFocus};
 pub use list::drawing::rounded_path;
-pub use list::{List, ListActivation, ListPlace, ListResponse, ListRow, cut_to_width};
+pub use list::{
+    List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows, cut_to_width,
+};
 pub use menu::{Menu, MenuContent, MenuFrom, MenuItem, MenuOpening, MenuResponse};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};

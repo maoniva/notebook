@@ -36,8 +36,9 @@ impl List {
                     ControlState::Focused,
                     self.focused && self.keys_on == Some(row),
                 );
+            let row_id = ControlId::new(self.id.control, built.row.key);
             descriptions.push(ControlDescription {
-                id: ControlId::new(self.id.control, built.row.key),
+                id: row_id,
                 parent: Some(self.id),
                 role: Role::ListRow,
                 label: built.row.first_line.clone(),
@@ -50,11 +51,12 @@ impl List {
                 }),
                 problem: None,
             });
+            self.describe_actions((row, row_id, visible), descriptions);
         }
     }
 }
 
-fn clipped(rect: Rect, visible: Rect) -> Rect {
+pub fn clipped(rect: Rect, visible: Rect) -> Rect {
     rect.overlap(visible).unwrap_or_else(|| {
         let top = rect
             .origin

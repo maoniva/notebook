@@ -36,6 +36,7 @@ impl InterfaceModel {
         self.set_selection(Selection::caret(caret));
         self.toolbar = ToolbarShowing::Hidden;
         self.search_text.clear();
+        self.note_list_shows = super::NoteListShows::Notes;
         self.close_sidebars_on_the_strip();
         applying.ask(Ask::JumpToNoteView(note));
         applying.ask(Ask::Reveal(caret));

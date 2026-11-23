@@ -2,6 +2,7 @@
 //! SQLite.
 
 mod choices;
+mod deleted_notes;
 mod library_file;
 mod list_numbering_above;
 mod messages;

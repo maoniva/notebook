@@ -2,15 +2,17 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, ScrollerName};
 use interface_kit::{
-    ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Theme,
+    ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Picture, RowAction,
+    RowActionShows, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, Time};
-use notebook_store::NoteSummary;
+use notebook_store::{DeletedNote, NoteSummary};
 use text_layout::{Fonts, TextColours};
 
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
+use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
 use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
@@ -19,6 +21,11 @@ const ROOM_ABOVE_ROWS: f32 = 4.0;
 const ROOM_BELOW_ROWS: f32 = 8.0;
 const BLANK_NOTE_ROW: &str = "New Note";
 const NO_NOTES: &str = "No Notes";
+const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
+
+const DELETE_NOTE: &str = "Delete Note";
+const RESTORE: &str = "Restore";
+const DELETE_PERMANENTLY: &str = "Delete Permanently";
 
 /// The scroller the note list scrolls on.
 pub const NOTE_LIST_SCROLLER: ScrollerName = ScrollerName("note list");
@@ -32,6 +39,37 @@ pub struct NoteListPlace {
     pub shown: Rect,
 }
 
+/// What the note list did with an event.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NoteListResponse {
+    /// The event was the note list's, so nothing under it takes it.
+    pub taken: bool,
+    /// It looks different, so that a frame is wanted.
+    pub redraw: bool,
+    /// The action the event names, such as going to a note.
+    pub action: Option<Action>,
+    /// What a press on a row's action or a secondary press on a row asks of the note list's user.
+    pub ask: Option<NoteListAsk>,
+}
+
+/// What a row's action or menu asks of the note list's user, which decides whether to ask the person first.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NoteListAsk {
+    /// Move the note to Recently Deleted.
+    Delete(NoteId),
+    /// Bring the note back from Recently Deleted.
+    Restore(NoteId),
+    /// Delete the note in Recently Deleted for good.
+    DeletePermanently(NoteId),
+    /// Open the menu of the note's row at a point of the app area.
+    Menu {
+        /// The note.
+        note: NoteId,
+        /// Where the menu opens.
+        at: geometry::Point,
+    },
+}
+
 /// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
 /// preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,12 +80,17 @@ pub struct SearchRow {
     pub snippet: String,
 }
 
-/// What the note list's rows are.
+/// The notes the note list has a row for.
+///
+/// They are the notebook's, in the note order, its notes in Recently Deleted, the one deleted longest ago first, or
+/// the search hits among the notebook's notes, in the note order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteListRows<'a> {
-    /// The notebook's notes in the note order, each over its date in that order.
-    Notes(&'a [NoteSummary], NoteOrder),
-    /// The notes a search found among `notes`, the notebook's notes, in their order.
+    /// The notebook's notes.
+    Notes(&'a [NoteSummary]),
+    /// Its notes in Recently Deleted.
+    Deleted(&'a [DeletedNote]),
+    /// The search hits among `notes`, the notebook's notes, each over the words around its match.
     Searched {
         /// The notebook's notes in order.
         notes: &'a [NoteSummary],
@@ -59,41 +102,46 @@ pub enum NoteListRows<'a> {
 impl NoteListRows<'_> {
     /// How many rows there are.
     #[must_use]
-    pub const fn count(&self) -> usize {
+    pub const fn len(&self) -> usize {
         match self {
-            Self::Notes(notes, _) => notes.len(),
+            Self::Notes(notes) => notes.len(),
+            Self::Deleted(deleted) => deleted.len(),
             Self::Searched { rows, .. } => rows.len(),
         }
     }
 
-    fn note_of_row(&self, row: usize) -> Option<&NoteSummary> {
+    /// Whether there are none.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn summary(&self, row: usize) -> Option<&NoteSummary> {
         match self {
-            Self::Notes(notes, _) => notes.get(row),
+            Self::Notes(notes) => notes.get(row),
+            Self::Deleted(deleted) => deleted.get(row).map(|deleted| &deleted.summary),
             Self::Searched { notes, rows } => notes.get(rows.get(row)?.note),
+        }
+    }
+
+    fn snippet(&self, row: usize) -> Option<&str> {
+        match self {
+            Self::Searched { rows, .. } => rows.get(row).map(|row| row.snippet.as_str()),
+            Self::Notes(_) | Self::Deleted(_) => None,
         }
     }
 
     fn row_of_note(&self, note: usize) -> Option<usize> {
         match self {
-            Self::Notes(..) => Some(note),
+            Self::Notes(_) => Some(note),
+            Self::Deleted(_) => None,
             Self::Searched { rows, .. } => rows.iter().position(|row| row.note == note),
         }
     }
 
-    const fn is_searched(&self) -> bool {
-        matches!(self, Self::Searched { .. })
+    const fn are_deleted(&self) -> bool {
+        matches!(self, Self::Deleted(_))
     }
-}
-
-/// What the note list did with an event.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NoteListResponse {
-    /// The event was the note list's, so nothing under it takes it.
-    pub taken: bool,
-    /// It looks different, so that a frame is wanted.
-    pub redraw: bool,
-    /// The action the event names, such as going to a note.
-    pub action: Option<Action>,
 }
 
 /// The list of the current notebook's notes in the notes sidebar, above the notebook switcher.
@@ -108,8 +156,10 @@ pub struct NoteList {
     hint: &'static str,
     place: Option<NoteListPlace>,
     count: usize,
+    shows_deleted: bool,
     searched: bool,
     empty_lines: Option<(SidebarWords, SidebarWords)>,
+    no_deleted_notes: Option<SidebarWords>,
 }
 
 impl NoteList {
@@ -130,8 +180,10 @@ impl NoteList {
             },
             place: None,
             count: 0,
+            shows_deleted: false,
             searched: false,
             empty_lines: None,
+            no_deleted_notes: None,
         }
     }
 
@@ -141,11 +193,11 @@ impl NoteList {
         content.origin.y + HEADER_BAND
     }
 
-    /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `rows`.
-    pub fn place(&mut self, place: NoteListPlace, rows: &NoteListRows<'_>) {
+    /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `note_count`
+    /// notes.
+    pub fn place(&mut self, place: NoteListPlace, note_count: usize) {
         self.place = Some(place);
-        self.count = rows.count();
-        self.searched = rows.is_searched();
+        self.count = note_count;
         let content = place.content;
         let above = HEADER_BAND + search_band(&self.theme);
         let region = Rect::new(
@@ -158,7 +210,7 @@ impl NoteList {
         self.list.place(ListPlace {
             region,
             shown: place.shown,
-            row_count: self.count,
+            row_count: note_count,
             room_above: ROOM_ABOVE_ROWS,
             room_below: ROOM_BELOW_ROWS,
         });
@@ -170,18 +222,55 @@ impl NoteList {
         self.list.hide();
     }
 
-    /// Gives the list the rows that show of `rows`: notes over the dates of their order as they read at `now`, or
-    /// search hits over the words around their match. Lays out what an empty notebook says.
-    pub fn give_rows(&mut self, rows: &NoteListRows<'_>, now: Time, fonts: &mut Fonts) {
+    /// Gives the list the rows that show of `rows`, with the dates of `note_order` as they read at `now`, or for a
+    /// search hit the words around its match, and lays out what an empty list says. A row of the notebook's notes has
+    /// an action that deletes its note, shown under the mouse; a row of Recently Deleted has Restore and Delete
+    /// Permanently.
+    pub fn give_rows(
+        &mut self,
+        (rows, note_order): (NoteListRows<'_>, NoteOrder),
+        now: Time,
+        fonts: &mut Fonts,
+    ) {
         let wanted = self.list.rows_wanted();
-        let start = wanted.start;
-        let rows = wanted
+        if self.shows_deleted != rows.are_deleted() {
+            self.shows_deleted = rows.are_deleted();
+            self.list.mark(None);
+        }
+        self.searched = matches!(rows, NoteListRows::Searched { .. });
+        let actions = if rows.are_deleted() {
+            vec![
+                row_action(
+                    "note list restore",
+                    RESTORE,
+                    ARROW_TURNING_BACK,
+                    RowActionShows::Always,
+                ),
+                RowAction {
+                    destructive: true,
+                    ..row_action(
+                        "note list delete permanently",
+                        DELETE_PERMANENTLY,
+                        TRASH,
+                        RowActionShows::Always,
+                    )
+                },
+            ]
+        } else {
+            vec![row_action(
+                "note list delete",
+                DELETE_NOTE,
+                CROSS,
+                RowActionShows::OnHover,
+            )]
+        };
+        let list_rows = wanted
+            .clone()
             .filter_map(|row| {
-                let note = rows.note_of_row(row)?;
-                let second_line = match rows {
-                    NoteListRows::Notes(_, note_order) => row_date_in_order(note, *note_order, now),
-                    NoteListRows::Searched { rows, .. } => rows.get(row)?.snippet.clone(),
-                };
+                let note = rows.summary(row)?;
+                let second_line = rows
+                    .snippet(row)
+                    .map_or_else(|| row_date_in_order(note, note_order, now), str::to_owned);
                 Some(ListRow {
                     key: row_key(note.id),
                     first_line: note
@@ -189,19 +278,20 @@ impl NoteList {
                         .clone()
                         .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
                     second_line: Some(second_line),
+                    actions: actions.clone(),
                 })
             })
             .collect();
-        self.list.set_rows(start, rows, fonts);
+        self.list.set_rows(wanted.start, list_rows, fonts);
         self.lay_out_words(fonts);
     }
 
     /// Marks the row of the note being read, `note` among the notes in order, and reveals it when it changed: over
-    /// a short ease, or at once when no row was marked before, as when the sidebar opens. While searched, the row is
-    /// the note's among `rows`, and none when the search did not find it.
+    /// a short ease, or at once when no row was marked before, as when the sidebar opens. Among `rows` while
+    /// searched, the row is the note's hit, and none when the search did not find it; in Recently Deleted none is.
     pub fn follow_note_read(
         &mut self,
-        (note, rows): (Option<usize>, &NoteListRows<'_>),
+        (note, rows): (Option<usize>, NoteListRows<'_>),
         time: HostTime,
     ) -> bool {
         let note = note.and_then(|note| rows.row_of_note(note));
@@ -220,19 +310,43 @@ impl NoteList {
         self.list.glide_in(note, time);
     }
 
-    /// Takes the events that are its own, and names the action a press on a row makes: going to its note among
-    /// `rows`.
-    pub fn handle_event(&mut self, event: &HostEvent, rows: &NoteListRows<'_>) -> NoteListResponse {
+    /// Takes the events that are its own, and names the action a press on a row of the notebook's notes makes,
+    /// going to its note, or what a row's action or its menu asks, among `rows`, the rows it was given.
+    pub fn handle_event(&mut self, event: &HostEvent, rows: NoteListRows<'_>) -> NoteListResponse {
         let response = self.list.handle_event(event);
-        let action = response.activated.and_then(|activated| {
-            let ListActivation::Row(row) = activated;
-            rows.note_of_row(row).map(|note| Action::GoToNote(note.id))
-        });
-        NoteListResponse {
+        let mut answer = NoteListResponse {
             taken: response.taken,
             redraw: response.redraw,
-            action,
+            ..NoteListResponse::default()
+        };
+        let Some(activated) = response.activated else {
+            return answer;
+        };
+        let row = match activated {
+            ListActivation::Row(row)
+            | ListActivation::Action { row, .. }
+            | ListActivation::MenuWanted { row, .. } => row,
+        };
+        let Some(note) = rows.summary(row).map(|summary| summary.id) else {
+            return answer;
+        };
+        match activated {
+            ListActivation::Row(_) if !rows.are_deleted() => {
+                answer.action = Some(Action::GoToNote(note));
+            }
+            ListActivation::Row(_) => {}
+            ListActivation::Action { action: 0, .. } if rows.are_deleted() => {
+                answer.ask = Some(NoteListAsk::Restore(note));
+            }
+            ListActivation::Action { .. } if rows.are_deleted() => {
+                answer.ask = Some(NoteListAsk::DeletePermanently(note));
+            }
+            ListActivation::Action { .. } => answer.ask = Some(NoteListAsk::Delete(note)),
+            ListActivation::MenuWanted { at, .. } => {
+                answer.ask = Some(NoteListAsk::Menu { note, at });
+            }
         }
+        answer
     }
 
     /// Says whether it has the keyboard's focus, so that it takes the keys that move among its rows, and whether that
@@ -281,7 +395,10 @@ impl NoteList {
             ink: self.theme.secondary_ink,
             highlight: self.theme.label_highlight,
         };
-        if let Some((no_notes, hint)) = self.empty_lines.as_ref().filter(|_| self.says_no_notes()) {
+        if let Some(no_deleted_notes) = self.no_deleted_notes_shown() {
+            let (no_deleted_notes_at, _) = self.empty_places(no_deleted_notes, no_deleted_notes);
+            no_deleted_notes.draw(no_deleted_notes_at.origin, secondary, &mut words);
+        } else if let Some((no_notes, hint)) = self.no_notes_shown() {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             no_notes.draw(no_notes_at.origin, secondary, &mut words);
             hint.draw(hint_at.origin, secondary, &mut words);
@@ -304,18 +421,37 @@ impl NoteList {
             rect.overlap(place.shown)
                 .unwrap_or_else(|| Rect::new(rect.origin, Size::new(0.0, 0.0)))
         };
-        if let Some((no_notes, hint)) = self.empty_lines.as_ref().filter(|_| self.says_no_notes()) {
+        if let Some(no_deleted_notes) = self.no_deleted_notes_shown() {
+            let (no_deleted_notes_at, _) = self.empty_places(no_deleted_notes, no_deleted_notes);
+            descriptions.push(no_deleted_notes.describe(parent, shown(no_deleted_notes_at)));
+        } else if let Some((no_notes, hint)) = self.no_notes_shown() {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             descriptions.push(no_notes.describe(parent, shown(no_notes_at)));
             descriptions.push(hint.describe(parent, shown(hint_at)));
         }
     }
 
-    const fn says_no_notes(&self) -> bool {
-        self.count == 0 && !self.searched
+    fn no_notes_shown(&self) -> Option<&(SidebarWords, SidebarWords)> {
+        self.empty_lines
+            .as_ref()
+            .filter(|_| self.count == 0 && !self.shows_deleted && !self.searched)
+    }
+
+    fn no_deleted_notes_shown(&self) -> Option<&SidebarWords> {
+        self.no_deleted_notes
+            .as_ref()
+            .filter(|_| self.count == 0 && self.shows_deleted)
     }
 
     fn lay_out_words(&mut self, fonts: &mut Fonts) {
+        if self.no_deleted_notes.is_none() {
+            self.no_deleted_notes = Some(SidebarWords::new(
+                ControlId::new("no deleted notes", 0),
+                NO_DELETED_NOTES.to_owned(),
+                self.theme.sizes.list_first_line,
+                fonts,
+            ));
+        }
         let style = self.theme.sizes.list_second_line;
         if self.empty_lines.is_none() {
             self.empty_lines = Some((
@@ -359,6 +495,21 @@ impl NoteList {
                 second_height,
             ),
         )
+    }
+}
+
+fn row_action(
+    control: &'static str,
+    label: &str,
+    picture: Picture,
+    shows: RowActionShows,
+) -> RowAction {
+    RowAction {
+        control,
+        label: label.to_owned(),
+        picture,
+        shows,
+        destructive: false,
     }
 }
 

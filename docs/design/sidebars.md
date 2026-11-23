@@ -248,6 +248,43 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
+### Deleting and Recently Deleted
+
+Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"):
+
+- **Where a note is deleted from.** A row of the note list has an action that shows under the mouse, "Delete Note",
+  an × at its trailing end (`RowActionShows::OnHover`). A secondary press on a row opens its menu, the
+  `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete Permanently… on a
+  row of Recently Deleted. A note header's Note Actions menu in the info sidebar (#132) holds Delete Note too. Every
+  one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
+- **Asking first.** A note that holds text asks first, in the app's one open dialog, the `NoteDialog` of
+  `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
+  destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as a
+  blank note left behind is (above): there is nothing in it to restore.
+- **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once,
+  with its undo steps (`UndoSteps::forget_note`), and the app saves at once, so the note leaves the file's reads
+  before any later read is sent. When the selection is in the note, the caret goes first to the start of the next
+  note, or the note before it when it is the last, as `GoToNote` goes. A notebook's only note that holds text is
+  deleted after New Note has made a blank note for the caret, so the notebook is never left with no note; its only
+  note that is blank stays, as it does when it is left.
+- **Recently Deleted is a mode of the note list**, the interface model's `NoteListShows`, entered from the note order
+  menu's Recently Deleted, below its note orders and a section line. Entering it saves what is unsaved and reads the
+  notebook's deleted notes, waiting for storage (`OpenLibrary::read_deleted_notes`); the open library keeps that list
+  in step with every note deleted, restored or deleted for good after it, and lets go of it when the notebook is
+  switched. Its rows are the deleted notes, the one deleted longest ago first, each reading the date of the note
+  order, with two actions that always show: Restore, an arrow turning back, and Delete Permanently, a trash can in the
+  destructive colour. A press on a row itself does nothing. Nothing is marked. An empty Recently Deleted reads "No
+  Recently Deleted Notes", and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
+- **Its menu.** While the note list shows Recently Deleted, the note order menu holds Back to Notes and, while it
+  holds any note, a section line and Delete All…, destructive. `SwitchNotebook` and `NewNote` go back to the notes.
+- **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its
+  blocks and its saved heights as they were, keeping the loaded blocks one run beside the block on screen, then goes
+  back to the notes and goes to the note as `GoToNote` does; its row glides in. Its undo steps do not come back.
+- **Deleting permanently** asks first, “Permanently Delete “<note preview>”?” or "Permanently Delete All?", with
+  "This cannot be undone.", Cancel and a destructive Delete Permanently or Delete All, and removes the note's row,
+  blocks and heights at the next save, which is at once. None of these is an undo step, as the spec assumed and
+  `docs/design/storage.md` keeps.
+
 
 ### The notebook switcher
 
@@ -483,7 +520,7 @@ Actions without a name carry what a control or a gesture made:
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
 | `OpenSearchMatch { note, block, range }` | A press on a row while searching | Reads around the block first. Selects the match and asks for it to be shown a third of the way down the viewport (#137) |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
-| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. |
+| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` or `NewNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 

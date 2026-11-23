@@ -91,11 +91,12 @@ fn put_notebook(database: &mut impl Database, notebook: &NotebookToPut) -> Resul
 
 fn put_note(database: &mut impl Database, note: &NoteToPut) -> Result<(), StoreError> {
     database.run(
-        "INSERT INTO notes (id, notebook_row, created, modified, written) \
-         VALUES (:id, (SELECT notebook_row FROM notebooks WHERE id = :notebook_id), :created, :modified, :written) \
+        "INSERT INTO notes (id, notebook_row, created, modified, written, deleted) \
+         VALUES (:id, (SELECT notebook_row FROM notebooks WHERE id = :notebook_id), :created, :modified, :written, \
+         :deleted) \
          ON CONFLICT (id) DO UPDATE SET \
          notebook_row = excluded.notebook_row, created = excluded.created, modified = excluded.modified, \
-         written = excluded.written",
+         written = excluded.written, deleted = excluded.deleted",
         &[
             (":id", id_value(note.id.id())),
             (":notebook_id", id_value(note.notebook.id())),
@@ -105,6 +106,7 @@ fn put_note(database: &mut impl Database, note: &NoteToPut) -> Result<(), StoreE
                 ":written",
                 note.written.map_or(Value::Null, number_value),
             ),
+            (":deleted", note.deleted.map_or(Value::Null, time_value)),
         ],
     )?;
     Ok(())

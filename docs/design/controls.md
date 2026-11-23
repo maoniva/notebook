@@ -264,9 +264,11 @@ pub struct ListRow {
     pub actions: Vec<RowAction>,  // buttons at its trailing end, each with a picture, a label and when it shows
     pub swipe: Option<Picture>,   // what a finger's swipe to the right uncovers, when the row can be swiped
 }
-// #127 built `key`, `first_line` and `second_line`, and `ListActivation::Row`; the actions, the swipe and the menu
-// come with the tickets that delete a note and open a row's menu (`docs/not-yet.md`). A row's key is never 0, which
-// is the list's own part.
+// #127 built `key`, `first_line` and `second_line`, and `ListActivation::Row`. #133 built `actions`, as
+// `RowAction { control, label, picture, shows: RowActionShows::{Always, OnHover}, destructive }`, with
+// `ListActivation::Action` and `MenuWanted` from a secondary press; the swipe and a held finger's menu are not built
+// (`docs/not-yet.md`). A row's key is never 0, which is the list's own part. An action is described with the id
+// `ControlId::new(action.control, row key)`.
 
 /// What a list's response says the event did, beside whether it was taken and whether the list looks different.
 pub enum ListActivation {
@@ -295,9 +297,13 @@ pub enum ListActivation {
 - **A press** on a row holds it, and its release over the same row activates it (`Row`). A finger that moves 10
   along the list first is the scroll view's drag, which cancels the press.
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
-  between them, pressed as any button. An action that shows on hover is 18 square with a picture of 9, drawn only
+  between them, pressed as any button: a primary press holds the action and not the row, and its release over the
+  same action answers `Action`. Each is filled round while the mouse is over it or holds it.
+  The last action's trailing edge lies as far in from the row's as its lines start. An action that shows on hover is 18 square with a picture of 9, drawn only
   under a mouse while it is over the row, fading in and out over 100 ms, easing out as a cubic; with a finger it is
-  not drawn and cannot be pressed. The first line gives up its room to the actions that show.
+  not drawn and cannot be pressed. As built, both lines give up the room of every action, shown or not, so that a
+  row's lines do not move or lay out again as the mouse comes and goes; the hover action shows at once, with no
+  fade (`docs/not-yet.md`).
 - **A finger's swipe.** On a row that can be swiped, a finger that moves more than 12 to the right, and further
   sideways than up or down, starts a swipe: the scroll view lets the touch go and the row follows the finger, moved
   by the distance past those 12. Its picture, 16 across, shows in the uncovered room once the row has moved 36, in
@@ -307,7 +313,8 @@ pub enum ListActivation {
   springs back to its place (`Theme::row_return_spring`). One row swipes at a time, and the list does not scroll
   while one does.
 - **A menu on a row.** A secondary press on a row, or a finger held still on it for 500 ms, answers `MenuWanted`
-  with the row and the point, and the held row lets go without activating. The list opens no menu itself.
+  with the row and the point, and the held row lets go without activating. The list opens no menu itself. As built
+  (#133), the secondary press answers it as the button goes down; the held finger does not (`docs/not-yet.md`).
 - **Revealing a row** moves the scroll view over 180 ms, easing out as a cubic, until the row lies whole between the
   room kept clear at the top and the bottom, by the shorter way; a row that already does moves nothing. A drag or a
   scroll by the person ends a reveal where it is.

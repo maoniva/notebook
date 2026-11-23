@@ -72,7 +72,9 @@ impl InterfaceModel {
             NamedAction::ToggleSidebar(_)
             | NamedAction::ToggleRelativeDates
             | NamedAction::SetNoteOrder(_)
-            | NamedAction::StartSearch => Ok(self.apply_sidebar_action(action, applying)),
+            | NamedAction::StartSearch
+            | NamedAction::ShowRecentlyDeleted
+            | NamedAction::ShowNotes => Ok(self.apply_sidebar_action(action, applying)),
         }
     }
 
@@ -86,6 +88,11 @@ impl InterfaceModel {
             NamedAction::ToggleSidebar(sidebar) => self.toggle_sidebar(sidebar),
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             NamedAction::SetNoteOrder(note_order) => self.note_order = note_order,
+            NamedAction::ShowRecentlyDeleted => {
+                self.note_list_shows = super::NoteListShows::RecentlyDeleted;
+                self.search_text.clear();
+            }
+            NamedAction::ShowNotes => self.note_list_shows = super::NoteListShows::Notes,
             _ => return false,
         }
         true
