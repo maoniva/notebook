@@ -19,6 +19,15 @@ pub enum StoreError {
         /// The version number in the file.
         file_version: i64,
     },
+    /// The file holds a file part of a version newer than this app knows.
+    NewerFilePart {
+        /// The part's name.
+        name: String,
+        /// The part's version number in the file.
+        part_version: i64,
+        /// The newest version of the part this app knows.
+        known_version: i64,
+    },
     /// The database failed, with its own message.
     Database(DatabaseError),
     /// A row breaks a rule that `notebook-model` enforces, so it cannot be read.
@@ -44,6 +53,15 @@ impl fmt::Display for StoreError {
             Self::TooOldToUpgrade { file_version } => write!(
                 f,
                 "the library file is version {file_version}, and this app upgrades only from version {OLDEST_UPGRADABLE_VERSION}"
+            ),
+            Self::NewerFilePart {
+                name,
+                part_version,
+                known_version,
+            } => write!(
+                f,
+                "the library file holds the part {name} at version {part_version}, newer than version \
+                 {known_version}, the newest this app reads"
             ),
             Self::Database(error) => error.fmt(f),
             Self::BadRow(reason) => write!(f, "a row of the library file cannot be read: {reason}"),

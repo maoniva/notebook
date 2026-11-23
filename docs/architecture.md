@@ -74,7 +74,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
-| `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
+| `notebook-store` | The tables and every database query but the sync engine's on its own tables. Turning rows into blocks and back. It talks to the database through a small interface of its own. The change queue, file parts and part work, by which another crate owns tables in the library file and reaches them on the storage thread (`docs/design/storage.md`). | A database driver, a statement that names a sync engine's table |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
 | `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
@@ -85,6 +85,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-info-sidebar` | What the info sidebar shows: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
+| `notebook-sync` | The sync engine: records and their payloads in their canonical encoding, and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
 | `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
@@ -98,7 +99,7 @@ client meets it only over HTTP and its socket, so no crate depends on it and no 
 `livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
 `sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
 
-`sync-protocol` and `sync-test-server` are the first crates of the sync engine. The rest of it, and
+`sync-protocol`, `notebook-sync` and `sync-test-server` are the first crates of the sync engine. The rest of it, and
 `notebook-sync-contract`, which the app depends on in its place, are in `docs/design/sync.md`, "Crates", and join
 the table above when their code lands.
 
@@ -114,7 +115,7 @@ A crate depends only on crates in a lower layer.
 6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
-3  notebook-editor     notebook-drawing     interface-kit
+3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
 2  notebook-library    notebook-view        text-layout     host-contract
 1  notebook-editing    notebook-store       drawing
 0  notebook-model      geometry         sync-protocol
@@ -147,7 +148,9 @@ the sync engine.
    `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
    two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
    are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
-4. Database queries appear only in `notebook-store`.
+4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
+   tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
+   (`docs/not-yet.md`).
 5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
    `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.

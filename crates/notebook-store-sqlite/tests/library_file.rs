@@ -38,8 +38,8 @@ pub fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
 fn a_new_library_file_is_marked_with_its_application_id_and_version() {
     let path = new_library();
     Asker::open(&path).close();
-    assert_eq!(LIBRARY_FILE_VERSION, 11);
-    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 11));
+    assert_eq!(LIBRARY_FILE_VERSION, 12);
+    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 12));
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn a_file_that_is_not_a_database_is_refused_with_sqlites_message() {
     assert_eq!(error.to_string(), "file is not a database");
 }
 
-const SCHEMA_HASHES: [(i64, &str); 11] = [
+const SCHEMA_HASHES: [(i64, &str); 12] = [
     (1, "fa4a50df18f3a4ec"),
     (2, "bce2ca78d6165632"),
     (3, "e6f3fd0ad3d61921"),
@@ -89,6 +89,7 @@ const SCHEMA_HASHES: [(i64, &str); 11] = [
     (9, "efbb0edab01c8116"),
     (10, "f754d46b7d1f2d4e"),
     (11, "9c3cc1cd28908021"),
+    (12, "922dab105f6a4eaf"),
 ];
 
 fn fnv1a_64(text: &str) -> u64 {

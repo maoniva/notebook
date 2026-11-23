@@ -15,7 +15,7 @@ fn a_query_outside_notebook_store_fails_naming_the_file_and_line() {
         outcome.output,
         "database-queries | crates/notebook-view/src/lib.rs | rule 4: \
          crates/notebook-view/src/lib.rs:2 holds a database query; queries appear only in \
-         notebook-store\n\
+         notebook-store and in crates/notebook-sync/src/sync_tables.rs\n\
          database-queries: 1 failure\n"
             .to_owned()
             + NOT_CHECKED
@@ -50,6 +50,32 @@ fn queries_in_notebook_store_and_words_that_only_look_like_sql_pass() {
 }
 
 #[test]
+fn queries_in_the_sync_engines_module_of_statements_pass_and_elsewhere_in_its_crate_fail() {
+    let outcome = small_workspace("query_in_engine_statements")
+        .file(
+            "crates/notebook-sync/src/sync_tables.rs",
+            "pub const READ: &str = \"SELECT base FROM sync_records\";\n",
+        )
+        .file(
+            "crates/notebook-sync/src/rounds.rs",
+            "pub const READ: &str = \"SELECT base FROM sync_records\";\n",
+        )
+        .check(&["database-queries"]);
+
+    assert_eq!(
+        outcome.output,
+        "database-queries | crates/notebook-sync/src/rounds.rs | rule 4: \
+         crates/notebook-sync/src/rounds.rs:1 holds a database query; queries appear only in \
+         notebook-store and in crates/notebook-sync/src/sync_tables.rs\n\
+         database-queries: 1 failure\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
 fn a_raw_string_query_and_a_file_of_queries_outside_notebook_store_fail() {
     let outcome = small_workspace("query_raw_and_file")
         .file(
@@ -62,9 +88,11 @@ fn a_raw_string_query_and_a_file_of_queries_outside_notebook_store_fail() {
     assert_eq!(
         outcome.output,
         "database-queries | crates/notebook-app/src/lib.rs | rule 4: crates/notebook-app/src/lib.rs:2 \
-         holds a database query; queries appear only in notebook-store\n\
+         holds a database query; queries appear only in notebook-store and in \
+         crates/notebook-sync/src/sync_tables.rs\n\
          database-queries | crates/notebook-app/src/lib.rs | rule 4: crates/notebook-app/src/lib.rs:2 \
-         holds a database query; queries appear only in notebook-store\n\
+         holds a database query; queries appear only in notebook-store and in \
+         crates/notebook-sync/src/sync_tables.rs\n\
          database-queries | crates/notebook-app/src/tables.sql | rule 4: \
          crates/notebook-app/src/tables.sql:1 is a file of database queries; queries appear only in \
          notebook-store\n\

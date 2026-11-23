@@ -1969,6 +1969,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-sync"
+version = "0.0.0"
+dependencies = [
+ "notebook-model",
+ "notebook-store",
+ "notebook-store-sqlite",
+ "proptest",
+]
+
+[[package]]
 name = "notebook-test-support"
 version = "0.0.0"
 dependencies = [
