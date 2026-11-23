@@ -17,6 +17,7 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "formats a word of the 8,200-block note with the toolbar shown over it, and again with it hidden",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "toolbar.log";
@@ -28,9 +29,9 @@ const PRESSES: usize = 40;
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(2);
 const WAIT_AFTER_A_PHASE: Duration = Duration::from_millis(500);
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let mut screen = measuring::VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;

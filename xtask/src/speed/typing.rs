@@ -14,6 +14,7 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "types into the 8,200-block note of the large generated library with both sidebars open, then selects all of it",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "typing.log";
@@ -35,9 +36,9 @@ const WAIT_FOR_THE_SAVE: Duration = Duration::from_secs(2);
 const LONGEST_WAIT_FOR_SELECT_ALL: Duration = Duration::from_secs(30);
 const WAIT_AFTER_SELECT_ALL: Duration = Duration::from_millis(500);
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let mut screen = VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;

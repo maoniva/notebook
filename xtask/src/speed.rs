@@ -24,11 +24,15 @@ pub struct Measurement {
     pub name: &'static str,
     /// What it measures, in one line.
     pub summary: &'static str,
-    /// Takes the measurement, writing its logs into the folder.
-    pub take: fn(&Path, &Path) -> Result<(), String>,
+    /// Takes the measurement, writing its logs into the folder, on a copy of the large generated library with the
+    /// note order named, or none.
+    pub take: fn(&Path, &Path, Option<&str>) -> Result<(), String>,
     /// Reads the logs in the folder and reports them against the budgets in the workspace's architecture document.
     /// Returns whether every measurement is within its budget.
     pub report: fn(&Path, &Path) -> Result<bool, String>,
+    /// Whether it holds its budgets in each note order, so that a run with no note order named takes it once in
+    /// each, into a folder of its own named after the order.
+    pub in_each_note_order: bool,
 }
 
 /// Every measurement, in the order `cargo xtask speed` with no name takes them.
@@ -112,17 +116,35 @@ fn measure_and_report(
     if measuring {
         measuring::build_programs(root)?;
     }
+    let named_order = std::env::var(measuring::NOTE_ORDER_VARIABLE).ok();
     let mut within_budgets = true;
     for (index, measurement) in selected.iter().enumerate() {
         let folder = logs_folder.join(measurement.name);
-        if measuring {
-            measuring::empty_folder(&folder)?;
-            (measurement.take)(root, &folder)?;
-        }
         if index > 0 {
             println!();
         }
-        within_budgets &= (measurement.report)(root, &folder)?;
+        let orders: Vec<Option<&str>> = if measurement.in_each_note_order && named_order.is_none() {
+            measuring::NOTE_ORDERS.iter().copied().map(Some).collect()
+        } else {
+            vec![named_order.as_deref()]
+        };
+        for (order_index, note_order) in orders.iter().copied().enumerate() {
+            let in_each = orders.len() > 1;
+            let folder = note_order
+                .filter(|_| in_each)
+                .map_or_else(|| folder.clone(), |order| folder.join(order));
+            if measuring {
+                measuring::empty_folder(&folder)?;
+                (measurement.take)(root, &folder, note_order)?;
+            }
+            if let Some(order) = note_order.filter(|_| in_each) {
+                if order_index > 0 {
+                    println!();
+                }
+                println!("In the {order} note order:\n");
+            }
+            within_budgets &= (measurement.report)(root, &folder)?;
+        }
     }
     if measuring {
         println!("\nLogs: {}", logs_folder.display());

@@ -13,6 +13,7 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "saving.log";
@@ -20,9 +21,9 @@ const BUDGET_ROW: &str = "Saving 3 unsaved blocks";
 pub const LONG_NOTE: u32 = 121;
 pub const BLOCK_IN_LONG_NOTE: u32 = 4100;
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let log_path = folder.join(LOG_FILE);
     let log = File::create(&log_path)

@@ -34,9 +34,14 @@ pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
 
-/// The variable that names the note order a measurement copies the large generated library in, `written`, `created`
-/// or `edited`; with none, the library keeps none and opens in the written order.
+/// The variable that names the note order every measurement copies the large generated library in, `written`,
+/// `created` or `edited`; with none, the measurements that hold their budgets in each order take one run in each,
+/// and the others copy a library that keeps none and opens in the written order.
 pub const NOTE_ORDER_VARIABLE: &str = "NOTEBOOK_SPEED_NOTE_ORDER";
+
+/// The note orders a measurement that holds its budget in each order is taken in, by their names for
+/// `save-note-order`.
+pub const NOTE_ORDERS: [&str; 3] = ["written", "created", "edited"];
 
 const GENERATE_PROGRAM: &str = "target/release/generate-library";
 const WAIT_BEFORE_LAUNCH: Duration = Duration::from_millis(1500);
@@ -96,9 +101,12 @@ pub fn empty_folder(folder: &Path) -> Result<(), String> {
 }
 
 /// Copies the large generated library to `path`, making it first if it is missing, replacing any library there with
-/// its journal files, and waits until the copy is on disk, then saves into the copy the note order that
-/// [`NOTE_ORDER_VARIABLE`] names, if it names one.
-pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
+/// its journal files, and waits until the copy is on disk, then saves into the copy `note_order`, if there is one.
+pub fn copy_large_library(
+    root: &Path,
+    path: &Path,
+    note_order: Option<&str>,
+) -> Result<(), String> {
     let large_library = large_library(root)?;
     for suffix in ["", "-wal", "-shm"] {
         let old = PathBuf::from(format!("{}{suffix}", path.display()));
@@ -116,7 +124,7 @@ pub fn copy_large_library(root: &Path, path: &Path) -> Result<(), String> {
                 path.display()
             )
         })?;
-    std::env::var(NOTE_ORDER_VARIABLE).map_or(Ok(()), |note_order| {
+    note_order.map_or(Ok(()), |note_order| {
         run_to_end(
             Command::new(root.join(NOTE_ORDER_PROGRAM))
                 .arg(path)

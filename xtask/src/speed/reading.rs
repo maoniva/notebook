@@ -13,6 +13,7 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "reads the large generated library on the storage thread, one screen of blocks at a time",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const BUDGET_ROW: &str = "Reading one screen of blocks from storage";
@@ -21,9 +22,9 @@ const LAUNCHES: [(&str, &str); 2] = [
     ("later-launch.log", "Later launch"),
 ];
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     let quiet = measuring::QuietLease::acquire()?;
     for (log_name, _) in LAUNCHES {
         measuring::wait_before_launch();
