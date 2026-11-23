@@ -111,11 +111,16 @@ impl Recipe {
     }
 
     /// Where the `generate-library` program writes this recipe's library unless told otherwise: in a folder for the
-    /// library file version, so a library made before the version was raised is never opened in its place.
+    /// library file version and the tables a new file is made with, so a library made before the version was
+    /// raised, or by another branch that took the same version for other tables, is never opened in its place.
     #[must_use]
     pub fn default_path(&self) -> PathBuf {
         PathBuf::from("/var/tmp/notebook-rust/generated-libraries")
-            .join(format!("version-{}", notebook_store::LIBRARY_FILE_VERSION))
+            .join(format!(
+                "version-{}-{:08x}",
+                notebook_store::LIBRARY_FILE_VERSION,
+                notebook_store::library_file_tables_fingerprint()
+            ))
             .join(format!("{}.sqlite", self.name))
     }
 

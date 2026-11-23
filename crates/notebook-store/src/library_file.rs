@@ -13,6 +13,15 @@ pub const LIBRARY_FILE_VERSION: i64 = 12;
 const APPLICATION_ID: i64 = 0x4E62_5273;
 const TABLES: &str = include_str!("schema.sql");
 
+/// A fingerprint of the tables a new library file is made with: the 32-bit FNV-1a hash of their SQL, which differs
+/// between two branches that raised [`LIBRARY_FILE_VERSION`] to one number for different tables.
+#[must_use]
+pub fn library_file_tables_fingerprint() -> u32 {
+    TABLES.bytes().fold(0x811c_9dc5, |hash: u32, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+    })
+}
+
 const UPGRADE_STEPS: [(i64, &str); 8] = [
     (4, include_str!("upgrades/from_version_4.sql")),
     (5, include_str!("upgrades/from_version_5.sql")),
