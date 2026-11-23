@@ -63,7 +63,8 @@ run_step() {
 
 # Runs the command given in the Worker's folder, in a process group of its own, in the background, with its output
 # to the file given, and sets worker_pid, which is also the group's id. A watcher stops the group once this script is
-# gone, even when it was killed with no chance to trap, as by SIGKILL.
+# gone, even when it was killed with no chance to trap, as by SIGKILL. It watches the group's first process, which is
+# there from the start, where the group itself is made only once setsid runs.
 start_in_group() {
     log=$1
     shift
@@ -73,7 +74,7 @@ start_in_group() {
     script_pid=$$
     (
         trap '' INT HUP
-        while kill -0 "$script_pid" 2>/dev/null && kill -0 "-$worker_pid" 2>/dev/null; do
+        while kill -0 "$script_pid" 2>/dev/null && kill -0 "$worker_pid" 2>/dev/null; do
             sleep 1
         done
         kill -TERM "-$worker_pid" 2>/dev/null || true
