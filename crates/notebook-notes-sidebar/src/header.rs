@@ -1,3 +1,7 @@
+use crate::theme::{
+    HEADER_GAP_BETWEEN_BUTTONS, HEADER_NEW_NOTE_GAP_TO_EDGE, HEADER_NEW_NOTE_PICTURE_ON_STRIP,
+    HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+};
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{HostEvent, HostRequest, HostTime, PointerEvent};
@@ -11,8 +15,6 @@ use text_layout::Fonts;
 
 use crate::NotesSidebarOnStrip;
 
-const NEW_NOTE_GAP_TO_EDGE: f32 = 8.0;
-const GAP_BETWEEN_BUTTONS: f32 = 4.0;
 const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
 const NOTE_ORDER_MENU: ControlId = ControlId::new("note order menu", 0);
 const NOTE_ORDER_LABEL: &str = "Note Order";
@@ -148,14 +150,15 @@ impl NotesSidebarHeader {
         self.new_note_circle = None;
         let content = place.content;
         let width = f32::from(self.theme.sizes.sidebar_button_width);
-        let new_note_left = content.origin.x + content.size.width - NEW_NOTE_GAP_TO_EDGE - width;
+        let new_note_left =
+            content.origin.x + content.size.width - HEADER_NEW_NOTE_GAP_TO_EDGE - width;
         self.new_note.place(HeaderButtonPlace {
             top_left: Point::new(new_note_left, place.buttons_top),
             shown: place.shown,
         });
         self.note_order.place(HeaderButtonPlace {
             top_left: Point::new(
-                new_note_left - GAP_BETWEEN_BUTTONS - width,
+                new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width,
                 place.buttons_top,
             ),
             shown: place.shown,
@@ -171,10 +174,13 @@ impl NotesSidebarHeader {
         self.note_order.set_theme(sized(
             &self.theme,
             note_order.size,
-            NOTE_ORDER_PICTURE_ON_STRIP,
+            HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
         ));
-        self.new_note
-            .set_theme(sized(&self.theme, new_note.size, NEW_NOTE_PICTURE_ON_STRIP));
+        self.new_note.set_theme(sized(
+            &self.theme,
+            new_note.size,
+            HEADER_NEW_NOTE_PICTURE_ON_STRIP,
+        ));
         self.note_order.place(HeaderButtonPlace {
             top_left: note_order.origin,
             shown,
@@ -360,9 +366,6 @@ impl NotesSidebarHeader {
         }
     }
 }
-
-const NOTE_ORDER_PICTURE_ON_STRIP: u16 = 20;
-const NEW_NOTE_PICTURE_ON_STRIP: u16 = 20;
 
 fn sized(theme: &Theme, size: geometry::Size, picture: u16) -> Theme {
     let whole =

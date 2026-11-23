@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
-use interface_kit::{ControlDescriptions, ControlId, Ease, Eased, Easing, SidebarSide};
+use interface_kit::{ControlDescriptions, ControlId, Eased, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
@@ -11,12 +11,8 @@ use notebook_notes_sidebar::{
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
-
-const STRIP_FADE_BELOW_COVERED_TOP: f32 = 60.0;
-const STRIP_FADE_ABOVE_COVERED_BOTTOM: f32 = 10.0;
-const FOOT_FOLLOWS_KEYBOARD: Ease = Ease {
-    millis: 250,
-    easing: Easing::CubicOut,
+use crate::theme::{
+    FOOT_FOLLOWS_KEYBOARD, STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP,
 };
 
 impl NotebookApp {

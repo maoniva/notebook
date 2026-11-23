@@ -1,3 +1,4 @@
+use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS};
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, PointerKind, ScrollerName};
@@ -19,9 +20,6 @@ use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
 use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
-const HEADER_BAND: f32 = 42.0;
-const ROOM_ABOVE_ROWS: f32 = 4.0;
-const ROOM_BELOW_ROWS: f32 = 8.0;
 const BLANK_NOTE_ROW: &str = "New Note";
 const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
@@ -168,7 +166,7 @@ impl NoteList {
     /// Where the search field goes: the top of the room below the notes sidebar's header, for `content`.
     #[must_use]
     pub const fn search_field_top(content: Rect) -> f32 {
-        content.origin.y + HEADER_BAND
+        content.origin.y + NOTE_LIST_HEADER_BAND
     }
 
     /// Puts it in the notes sidebar where `place` says, below the search field, with a row for each of `note_count`
@@ -179,7 +177,7 @@ impl NoteList {
         let content = place.content;
         let (region, room_above, room_below) = match place.bands {
             NoteListBands::Beside => {
-                let above = HEADER_BAND + search_band(&self.theme);
+                let above = NOTE_LIST_HEADER_BAND + search_band(&self.theme);
                 let region = Rect::new(
                     Point::new(content.origin.x, content.origin.y + above),
                     Size::new(
@@ -187,7 +185,7 @@ impl NoteList {
                         (content.size.height - above - NOTEBOOK_SWITCHER_BAND).max(0.0),
                     ),
                 );
-                (region, ROOM_ABOVE_ROWS, ROOM_BELOW_ROWS)
+                (region, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS)
             }
             NoteListBands::Strip { above, below } => (
                 Rect::new(

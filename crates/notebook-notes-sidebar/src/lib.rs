@@ -23,6 +23,7 @@ mod search_field;
 mod search_snippet;
 mod sidebar_words;
 mod strip_layout;
+mod theme;
 
 pub use header::{
     HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,

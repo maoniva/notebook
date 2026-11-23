@@ -29,6 +29,7 @@ mod scroll_speed;
 mod service_ids;
 mod settings;
 mod text_units;
+mod theme;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};

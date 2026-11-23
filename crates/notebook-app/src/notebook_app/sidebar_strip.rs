@@ -12,6 +12,7 @@ use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
+use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
 impl NotebookApp {
     /// How far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook
@@ -186,8 +187,6 @@ impl NotebookApp {
         }
     }
 }
-
-const BOTTOM_FADE_BEYOND_COVERED: f32 = 10.0;
 
 const fn strip_room(state: HostState) -> StripRoom {
     StripRoom {

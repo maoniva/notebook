@@ -1,3 +1,6 @@
+use crate::theme::{
+    SEARCH_FIELD_ROOM_ABOVE, SEARCH_FIELD_ROOM_BELOW, SEARCH_FIELD_ROUND, SEARCH_FIELD_SIDE_ROOM,
+};
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostEvent, TextInputDocument};
@@ -10,17 +13,41 @@ use text_layout::Fonts;
 /// The search field's id.
 pub const SEARCH_FIELD: ControlId = ControlId::new("search field", 0);
 
-const ROOM_ABOVE: f32 = 2.0;
-const ROOM_BELOW: f32 = 6.0;
-const SIDE_ROOM: f32 = 12.0;
-const ROUND: f32 = 3.31;
 const MAGNIFYING_GLASS: Picture = Picture {
     steps: &[
         PictureStep::MoveTo(10.0, 4.0),
-        PictureStep::CubicTo(10.0 + ROUND, 4.0, 16.0, 10.0 - ROUND, 16.0, 10.0),
-        PictureStep::CubicTo(16.0, 10.0 + ROUND, 10.0 + ROUND, 16.0, 10.0, 16.0),
-        PictureStep::CubicTo(10.0 - ROUND, 16.0, 4.0, 10.0 + ROUND, 4.0, 10.0),
-        PictureStep::CubicTo(4.0, 10.0 - ROUND, 10.0 - ROUND, 4.0, 10.0, 4.0),
+        PictureStep::CubicTo(
+            10.0 + SEARCH_FIELD_ROUND,
+            4.0,
+            16.0,
+            10.0 - SEARCH_FIELD_ROUND,
+            16.0,
+            10.0,
+        ),
+        PictureStep::CubicTo(
+            16.0,
+            10.0 + SEARCH_FIELD_ROUND,
+            10.0 + SEARCH_FIELD_ROUND,
+            16.0,
+            10.0,
+            16.0,
+        ),
+        PictureStep::CubicTo(
+            10.0 - SEARCH_FIELD_ROUND,
+            16.0,
+            4.0,
+            10.0 + SEARCH_FIELD_ROUND,
+            4.0,
+            10.0,
+        ),
+        PictureStep::CubicTo(
+            4.0,
+            10.0 - SEARCH_FIELD_ROUND,
+            10.0 - SEARCH_FIELD_ROUND,
+            4.0,
+            10.0,
+            4.0,
+        ),
         PictureStep::MoveTo(14.5, 14.5),
         PictureStep::LineTo(20.0, 20.0),
     ],
@@ -29,7 +56,7 @@ const MAGNIFYING_GLASS: Picture = Picture {
 /// The room the search field keeps at the top of the notes sidebar, below its header, in `theme`.
 #[must_use]
 pub fn search_band(theme: &Theme) -> f32 {
-    ROOM_ABOVE + f32::from(theme.sizes.text_field_height) + ROOM_BELOW
+    SEARCH_FIELD_ROOM_ABOVE + f32::from(theme.sizes.text_field_height) + SEARCH_FIELD_ROOM_BELOW
 }
 
 /// The capsule at the top of the notes sidebar that the note list is searched from, with a magnifying glass, the
@@ -67,9 +94,14 @@ impl SearchField {
         self.visible = Some(shown);
         let field_height = self.field_height();
         self.field.place(Rect::new(
-            Point::new(content.origin.x + SIDE_ROOM, top + ROOM_ABOVE),
+            Point::new(
+                content.origin.x + SEARCH_FIELD_SIDE_ROOM,
+                top + SEARCH_FIELD_ROOM_ABOVE,
+            ),
             Size::new(
-                SIDE_ROOM.mul_add(-2.0, content.size.width).max(0.0),
+                SEARCH_FIELD_SIDE_ROOM
+                    .mul_add(-2.0, content.size.width)
+                    .max(0.0),
                 field_height,
             ),
         ));

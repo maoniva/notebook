@@ -1,11 +1,6 @@
 use notebook_model::NoteId;
 
-/// How tall a note's header is.
-pub const HEADER_HEIGHT: f32 = 44.0;
-
-/// The highest a header of a note being read rises with a mouse: below the sidebar's header band of 42, and 12
-/// more.
-pub const PIN_TOP_WITH_A_MOUSE: f32 = 54.0;
+use crate::theme::HEADER_HEIGHT;
 
 /// Where a note's text, its blocks without its margins, lies on screen, from the top of its first line to the bottom
 /// of its last.

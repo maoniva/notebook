@@ -1,17 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase};
-use interface_kit::{Ease, Eased, Easing, SidebarSide};
+use interface_kit::{Eased, SidebarSide};
 use notebook_editor::{Action, ChromeLevel, ChromeRegion, Sidebar};
 
 use super::NotebookApp;
-
-const CHROME_FADE: Ease = Ease {
-    millis: 400,
-    easing: Easing::CubicInOut,
-};
-
-const RESTING_OPACITY: f64 = 0.3;
+use crate::theme::{CHROME_FADE, RESTING_OPACITY};
 
 const CHROME_REGIONS: [ChromeRegion; 4] = [
     ChromeRegion::Sidebar(Sidebar::Notes),

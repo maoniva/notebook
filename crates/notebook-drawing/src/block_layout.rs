@@ -11,7 +11,6 @@ use text_layout::{
 use crate::theme::{KindTypography, Theme, Typography};
 
 const BULLET: &str = "•";
-const FOUND_WORD_OVERHANG: f32 = 1.0;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Look {
@@ -358,9 +357,12 @@ pub fn lay_out_block(
 
 fn widened_by_found_word_overhang(rect: Rect) -> Rect {
     Rect::new(
-        Point::new(rect.origin.x - FOUND_WORD_OVERHANG, rect.origin.y),
+        Point::new(
+            rect.origin.x - f32::from(crate::theme::FOUND_WORD_OVERHANG),
+            rect.origin.y,
+        ),
         Size::new(
-            FOUND_WORD_OVERHANG.mul_add(2.0, rect.size.width),
+            f32::from(crate::theme::FOUND_WORD_OVERHANG).mul_add(2.0, rect.size.width),
             rect.size.height,
         ),
     )
