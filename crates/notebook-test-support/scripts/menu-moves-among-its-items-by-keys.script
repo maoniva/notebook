@@ -1,0 +1,71 @@
+# A menu opened by a key starts with its first item highlighted. Down and Up go round its items, skipping the lines
+# between sections and stopping on a disabled item, which Return does not choose. Home and End go to the ends. A
+# letter highlights the next item that starts with it, and the same letter again the one after. Right, or Return on
+# an item with a submenu, opens the submenu beside it, lapping 4 over the menu with its first item level with the
+# item and highlighted; Left and Escape close it, and Escape again closes the menu. Tab closes the menu and is not
+# the menu's.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+press key down
+expect handled
+refresh
+expect menu item "Apples" is on, focused
+press key down
+expect menu item "Apricots" is focused
+press key down
+expect menu item "Bananas" is disabled, focused
+press key return
+expect menu item "Bananas" is disabled, focused
+press key end
+expect menu item "Throw Away" is focused, destructive
+press key down
+expect menu item "Apples" is on, focused
+press key up
+expect menu item "Throw Away" is focused, destructive
+press key home
+expect menu item "Apples" is on, focused
+
+press key "b"
+expect menu item "Bananas" is disabled, focused
+press key "b"
+expect menu item "Berries" is focused
+press key right
+refresh
+expect menu "Berries" in menu item "Berries" at 196 155, 180 by 62
+expect menu item "Berries" is focused, expanded
+expect menu item "Blackberries" is focused
+press key down
+expect menu item "Blueberries" is focused
+press key left
+expect no menu "Berries"
+expect menu item "Berries" is focused
+press key return
+expect menu item "Blackberries" is focused
+press key escape
+expect handled
+expect no menu "Berries"
+press key escape
+expect handled
+refresh
+expect no menu "Fruit"
+wait 300 ms
+refresh
+
+press key space
+press key "t"
+expect menu item "Throw Away" is focused, destructive
+press key return
+expect handled
+expect text "Chose Throw Away" is plain
+wait 300 ms
+refresh
+
+press key return
+press key tab
+expect ignored
+expect no menu "Fruit"
+wait 300 ms
+refresh

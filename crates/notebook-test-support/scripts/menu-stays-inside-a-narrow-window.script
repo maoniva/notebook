@@ -1,0 +1,24 @@
+# A menu stays 8 inside the app area. In a window narrower than its least width it is as wide as the room, and
+# opened at a point with no room below it is moved up by as little as keeps it inside. Its submenu, with room on
+# neither side, opens over it. A press outside every menu closes them and is taken, so it does nothing else.
+controls menu
+host linux desktop
+app area 160 by 200
+
+refresh
+right click at 120 150
+expect handled
+refresh
+expect menu "Fruit" at 8 8, 144 by 176
+move pointer to menu item "Berries"
+wait 200 ms
+refresh
+expect menu "Berries" at 8 111, 144 by 62
+
+click at 156 196
+expect handled
+refresh
+expect no menu "Fruit"
+expect text "Nothing Chosen" is plain
+wait 300 ms
+refresh

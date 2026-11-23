@@ -37,9 +37,10 @@ host starts the app there, at host time zero:
 
 | Line | Meaning |
 |---|---|
-| `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small` |
+| `library <recipe>` | Open a new copy of the generated library made from the recipe, such as `library small`, or `library notebooks` for three notebooks of short notes, "Journal", "Recipes" and "Work" |
 | `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
+| `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
 | `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
@@ -73,6 +74,12 @@ then where it starts and ends in UTF-8 bytes, as in `body "Milk and bread" bold 
 notes are created an
 hour apart, in the order written, and every id and order key is fixed, so a written library is the same on every
 run.
+
+The notes belong to one notebook named "Notebook written in a script" unless the script names notebooks: each
+`notebook "<name>"` line starts a notebook, and the notes after it, up to the next, are its own. Notes before the
+first `notebook` line go into the unnamed one, and a notebook line with no notes after it makes an empty notebook.
+The app opens the first notebook by name, so `note 1` and the other names of notes and blocks count the notes of
+the notebook open at the time: after a step switches notebooks, they name the other notebook's.
 
 ## Steps
 
@@ -266,7 +273,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 
 | Step | Meaning |
 |---|---|
-| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app, `ControlsApp` in `host-test-apps`, showing that page of controls, such as `controls list` or `controls menu`. It needs a host and an app area and no launch time. The page `list` is a list labelled "Rows" of 40 rows down the left of the app area, 260 wide, with the keyboard's focus: row n reads "Row n" over "Second line n", and a press or Return on a row marks it and reveals it. Such a script takes the screen's, time's, the app area's, the mouse's, the wheel's and the keys' steps, the steps that name a control, and `expect frame`, `expect no frame`, `expect handled` and `expect ignored`; every other step fails there. It runs on the test host only: the script driver passes it over. |
+| `controls <page>` | A scene line, in place of `library` or `note`: run against the kit's test app, `ControlsApp` in `host-test-apps`, showing that page of controls, such as `controls list` or `controls menu`. It needs a host and an app area and no launch time. The page `list` is a list labelled "Rows" of 40 rows down the left of the app area, 260 wide, with the keyboard's focus: row n reads "Row n" over "Second line n", and a press or Return on a row marks it and reveals it. The page `menu` is a menu button labelled "Fruit" at 20 20, 120 by 28, whose menu, labelled "Fruit" too, holds "Apples" checked, "Apricots" with the second line "Dried or fresh", a section line, "Bananas" disabled, "Berries" with a submenu of "Blackberries" and "Blueberries", another section line and "Throw Away", destructive; a press on the button, or Down, Return or Space, opens the menu, a secondary press anywhere else opens the same items at the pointer, and a text says "Nothing Chosen" or "Chose" and the item chosen last. Such a script takes the screen's, time's, the app area's, the mouse's, the wheel's and the keys' steps, the steps that name a control, and `expect frame`, `expect no frame`, `expect handled` and `expect ignored`; every other step fails there. It runs on the test host only: the script driver passes it over. |
 | `click <control>`, `press <control>`, `release on <control>`, `right click <control>`, `move pointer to <control>` | As `click at`, `press at`, `release at`, `right click at` and `move pointer to`, at the middle of the control |
 | `tap <control>`, `finger down on <control>` | As `tap at` and `finger down at`, at the middle of the control |
 | `finger moves <n> pixels up` or `down`, `left` or `right` | The finger that is down moves that far from where it is |

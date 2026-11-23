@@ -1,0 +1,33 @@
+use host_contract::ClipboardContent;
+use notebook_model::{NoteId, Selection, TextPosition};
+
+use super::TextInputChange;
+use crate::actions::NotebookEnd;
+
+/// What an applied action asks of the host or of the notebook view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ask {
+    /// Move the viewport as little as it must to show the text position, above an on-screen keyboard.
+    Reveal(TextPosition),
+    /// Jump the viewport to the start or the end of the notebook.
+    JumpToNotebookEnd(NotebookEnd),
+    /// Jump the viewport so that the note's view starts at its top.
+    JumpToNoteView(NoteId),
+    /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
+    WriteClipboard {
+        /// What to write.
+        content: ClipboardContent,
+        /// The selection a cut deletes.
+        cut: Option<Selection>,
+    },
+    /// Read the clipboard, to paste what it holds.
+    ReadClipboard,
+    /// Show the platform's edit menu.
+    ShowEditMenu,
+    /// Tell the platform the composition ended, when the app ended it.
+    EndPlatformComposing,
+    /// Tell the platform's text input that the selection changed, or the text and the selection.
+    TellTextInput(TextInputChange),
+    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
+    RaiseKeyboard,
+}

@@ -29,6 +29,8 @@ pub enum StoreError {
     UnknownBlock,
     /// A request named a note that is not in the library.
     UnknownNote,
+    /// A request named a notebook that is not in the library.
+    UnknownNotebook,
 }
 
 impl fmt::Display for StoreError {
@@ -48,6 +50,7 @@ impl fmt::Display for StoreError {
             Self::NotOpen => f.write_str("no library file is open"),
             Self::UnknownBlock => f.write_str("the block is not in the library"),
             Self::UnknownNote => f.write_str("the note is not in the library"),
+            Self::UnknownNotebook => f.write_str("the notebook is not in the library"),
         }
     }
 }

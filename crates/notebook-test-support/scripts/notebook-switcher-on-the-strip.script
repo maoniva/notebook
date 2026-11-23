@@ -1,0 +1,37 @@
+# On the iPhone's strip the notebook switcher sits at the foot of the notes sidebar, and its menu has a finger's
+# sizes: items 44 tall in a panel with 6 between its edge and them, opening above the switcher. Choosing another
+# notebook shows its note list on the strip at once: the notes sidebar stays open, with the strip at its resting
+# place and no spring between.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Order paper"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+press keys for "show or hide notes sidebar"
+wait 1000 ms
+refresh
+expect strip offset 400
+expect menu button "Journal" reads "1 note"
+tap menu button "Journal"
+expect handled
+refresh
+expect menu "Journal" in menu button "Journal" at 12 658, 220 by 100
+expect menu "Journal" holds menu item "Journal" on, menu item "Work"
+
+tap menu item "Work"
+expect handled
+refresh
+expect strip offset 400
+expect menu button "Work" reads "2 notes"
+expect list "Note List" holds list row "Plan the launch", list row "Order paper" marked
+expect note 2 blocks body "Order paper"
+wait 1000 ms
+refresh

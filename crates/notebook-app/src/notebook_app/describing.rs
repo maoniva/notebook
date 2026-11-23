@@ -19,8 +19,10 @@ impl DescribesControls for NotebookApp {
                 label: "Notebook".to_owned(),
                 value: None,
                 rect: Rect::new(Point::new(0.0, 0.0), state.area.size),
-                states: ControlStates::NONE
-                    .with_if(ControlState::Focused, self.model.window_focused()),
+                states: ControlStates::NONE.with_if(
+                    ControlState::Focused,
+                    self.model.window_focused() && self.model.notebook_view_focused(),
+                ),
                 place_in_set: None,
                 problem: None,
             });
@@ -35,6 +37,24 @@ impl DescribesControls for NotebookApp {
         {
             toolbar.describe(&mut descriptions);
         }
-        descriptions
+        self.mark_focused(descriptions)
+    }
+}
+
+impl NotebookApp {
+    fn mark_focused(&self, descriptions: ControlDescriptions) -> ControlDescriptions {
+        let focused = self.keyboard_focus.focused();
+        if focused == self.keyboard_focus.main() {
+            return descriptions;
+        }
+        let mut marked = ControlDescriptions::default();
+        for description in descriptions.as_slice() {
+            let mut description = description.clone();
+            if description.id == focused {
+                description.states = description.states.with(ControlState::Focused);
+            }
+            marked.push(description);
+        }
+        marked
     }
 }

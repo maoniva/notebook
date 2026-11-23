@@ -11,10 +11,12 @@ use text_layout::{Fonts, ParagraphLayout};
 use crate::{ControlId, Ease, Eased, Easing, ScrollPlace, ScrollView, Theme};
 
 mod describing;
-mod drawing;
+pub mod drawing;
 mod gliding;
 mod keys;
 mod row_lines;
+
+pub use row_lines::{cut_to_width, width_of};
 
 /// Where a list lies, how many rows it has, and the room it keeps clear above its first row and below its last.
 #[derive(Clone, Copy, Debug, PartialEq)]

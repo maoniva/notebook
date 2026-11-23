@@ -24,6 +24,11 @@ impl OpenLibrary {
             name: name.clone(),
             created,
         });
+        self.notebooks = vec![notebook_store::NotebookSummary {
+            id,
+            name: name.clone(),
+            note_count: 0,
+        }];
         self.notebook = Some(OpenNotebook {
             id,
             name,

@@ -1,16 +1,17 @@
-use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
+use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, Selection, TextOffset,
-    TextPosition,
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NotebookId, Selection,
+    TextOffset, TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd, Sidebar};
+use crate::actions::{NamedAction, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
 use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
+mod ask;
 mod blank_notes;
 mod caret_placing;
 mod chrome;
@@ -21,6 +22,7 @@ mod loaded_notebook;
 mod named;
 mod new_note;
 mod note_ends;
+mod notebooks;
 mod platform_selection_drag;
 mod read_first;
 mod sidebars;
@@ -28,6 +30,7 @@ mod typing;
 mod window_focus;
 
 use applying::Applying;
+pub use ask::Ask;
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
@@ -54,6 +57,8 @@ pub struct InterfaceModel {
     text_size_steps: TextSizeSteps,
     window_focused: bool,
     open_sidebars: OpenSidebars,
+    current_notebook: Option<NotebookId>,
+    notebook_view_focused: bool,
     sidebar_arrangement: SidebarArrangement,
     dates_read: DatesRead,
     chrome: ChromeShowing,
@@ -170,6 +175,11 @@ pub enum Action {
     /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
     /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
     GoToNote(NoteId),
+    /// Opens another notebook in the notebook view and the note list, reading it first: lets go of the selection,
+    /// the typing format and a dragged list item and hides the toolbar, so that a caret is placed as at launch.
+    SwitchNotebook(NotebookId),
+    /// The keyboard's focus moved onto the notebook view, or off it to another control.
+    FocusNotebookView(bool),
     /// Leaves open the sidebars a finger's pan or a swipe settled on.
     SettleSidebars(OpenSidebars),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
@@ -262,34 +272,6 @@ pub enum ContentChange {
     Redo,
 }
 
-/// What an applied action asks of the host or of the notebook view.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Ask {
-    /// Move the viewport as little as it must to show the text position, above an on-screen keyboard.
-    Reveal(TextPosition),
-    /// Jump the viewport to the start or the end of the notebook.
-    JumpToNotebookEnd(NotebookEnd),
-    /// Jump the viewport so that the note's view starts at its top.
-    JumpToNoteView(NoteId),
-    /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
-    WriteClipboard {
-        /// What to write.
-        content: ClipboardContent,
-        /// The selection a cut deletes.
-        cut: Option<Selection>,
-    },
-    /// Read the clipboard, to paste what it holds.
-    ReadClipboard,
-    /// Show the platform's edit menu.
-    ShowEditMenu,
-    /// Tell the platform the composition ended, when the app ended it.
-    EndPlatformComposing,
-    /// Tell the platform's text input that the selection changed, or the text and the selection.
-    TellTextInput(TextInputChange),
-    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
-    RaiseKeyboard,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HeadMove {
     MakesCaret,
@@ -313,6 +295,8 @@ impl InterfaceModel {
             text_size_steps,
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
+            current_notebook: None,
+            notebook_view_focused: true,
             sidebar_arrangement: SidebarArrangement::Beside,
             dates_read: DatesRead::Full,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
@@ -472,6 +456,8 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
+            Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
+            Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)

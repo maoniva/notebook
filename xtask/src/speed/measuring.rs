@@ -24,6 +24,8 @@ pub const READING_PROGRAM: &str = "target/release/measure-reading";
 pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
 /// The program that times the note list on the test host.
 pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
+/// The program that times switching notebooks on the test host.
+pub const NOTEBOOK_SWITCHING_PROGRAM: &str = "target/release/measure-notebook-switching";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 
@@ -47,6 +49,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-saving",
                 "--bin",
                 "measure-note-list",
+                "--bin",
+                "measure-notebook-switching",
                 "--bin",
                 "save-viewport-anchor",
             ])

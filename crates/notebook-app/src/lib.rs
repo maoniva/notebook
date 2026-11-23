@@ -38,4 +38,7 @@ pub use library_file::{
     named_library_file, place_starter_library, prepare_library_file,
 };
 pub use notebook_app::{DrawnToolbarControl, NotebookApp};
-pub use program::{FRAME_LOG_VARIABLE, ProgramApp, ProgramPlaces, random_seed, wall_clock};
+pub use program::{
+    FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp, ProgramPlaces, launch_time_given,
+    random_seed, wall_clock,
+};

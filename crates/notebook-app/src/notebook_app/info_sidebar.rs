@@ -8,7 +8,6 @@ use notebook_info_sidebar::{
     HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarScene, NoteTextOnScreen,
     PIN_TOP_WITH_A_MOUSE,
 };
-use notebook_store::SavedChoices;
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
@@ -102,9 +101,8 @@ impl NotebookApp {
     pub(super) fn follow_dates_read(&mut self, before: DatesRead) {
         let dates_read = self.model.dates_read();
         if dates_read != before {
-            self.library.keep_choices(SavedChoices {
-                dates_read_as_relative: dates_read == DatesRead::Relative,
-            });
+            self.library
+                .keep_dates_read_as_relative(dates_read == DatesRead::Relative);
             self.requests.push(HostRequest::Frame);
         }
     }

@@ -10,6 +10,8 @@ use interface_kit::{
 };
 use text_layout::Fonts;
 
+use crate::menu_page::MenuPage;
+
 const PAPER: Colour = Colour::opaque(255, 254, 252);
 
 /// How many rows the list page's list has.
@@ -28,13 +30,22 @@ pub enum ControlsPage {
     /// with the keyboard's focus. Row `n`, from 1, reads "Row n" over "Second line n". A press or Return on a row
     /// marks it and reveals it.
     List,
+    /// A menu button labelled "Fruit" at the app area's top left, [`crate::MENU_BUTTON`], whose menu, labelled
+    /// "Fruit" too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
+    /// destructive item. A press on the button, or Down, Return or Space, opens it; a secondary press anywhere else
+    /// opens the same items at the pointer. A line of text says "Nothing Chosen", or "Chose" and the item chosen last.
+    Menu,
 }
 
 impl ControlsPage {
     /// The page a script names, such as `list`.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        (name == "list").then_some(Self::List)
+        match name {
+            "list" => Some(Self::List),
+            "menu" => Some(Self::Menu),
+            _ => None,
+        }
     }
 }
 
@@ -47,6 +58,7 @@ pub struct ControlsApp {
     state: Option<HostState>,
     theme: Theme,
     list: List,
+    menu_page: MenuPage,
     requests: Vec<HostRequest>,
 }
 
@@ -61,13 +73,14 @@ impl ControlsApp {
             ScrollerName("rows"),
             theme,
         );
-        list.set_focused(true);
+        list.set_focused(page == ControlsPage::List);
         Self {
             page,
             fonts: Fonts::bundled(),
             state: None,
             theme,
             list,
+            menu_page: MenuPage::new(),
             requests: Vec::new(),
         }
     }
@@ -81,6 +94,14 @@ impl ControlsApp {
     fn follow_state(&mut self, state: HostState) {
         self.state = Some(state);
         self.theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);
+        self.menu_page.place(
+            Rect::new(Point::new(0.0, 0.0), state.area.size),
+            &self.theme,
+        );
+        if self.page == ControlsPage::Menu {
+            self.requests.push(HostRequest::Frame);
+            return;
+        }
         let region = Rect::new(
             Point::new(0.0, 0.0),
             Size::new(LIST_PAGE_WIDTH, state.area.size.height),
@@ -123,6 +144,17 @@ impl App for ControlsApp {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_state(*state);
         }
+        if self.page == ControlsPage::Menu {
+            let (taken, redraw) = self.menu_page.handle_event(&event, &mut self.fonts);
+            if redraw {
+                self.requests.push(HostRequest::Frame);
+            }
+            return if taken {
+                EventOutcome::Handled
+            } else {
+                EventOutcome::Ignored
+            };
+        }
         let response = self.list.handle_event(&event);
         if let Some(activated) = response.activated {
             self.take_activation(activated, event.time);
@@ -139,6 +171,7 @@ impl App for ControlsApp {
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        self.menu_page.advance(request.time);
         self.list.advance(request.time);
         self.give_rows();
         let state = self
@@ -150,15 +183,19 @@ impl App for ControlsApp {
             rect: Rect::new(Point::new(0.0, 0.0), size),
             colour: PAPER,
         });
-        let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(
-                Point::new(LIST_PAGE_WIDTH - hairline, 0.0),
-                Size::new(hairline, size.height),
-            ),
-            colour: self.theme.pane_border,
-        });
-        self.list.draw(PAPER, &mut display_list);
+        if self.page == ControlsPage::Menu {
+            self.menu_page.draw(&mut self.fonts, &mut display_list);
+        } else {
+            let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
+            display_list.push(DisplayItem::FillRect {
+                rect: Rect::new(
+                    Point::new(LIST_PAGE_WIDTH - hairline, 0.0),
+                    Size::new(hairline, size.height),
+                ),
+                colour: self.theme.pane_border,
+            });
+            self.list.draw(PAPER, &mut display_list);
+        }
         Frame {
             size,
             scale: state.area.scale,
@@ -173,7 +210,7 @@ impl App for ControlsApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        if self.list.contains(point) {
+        if self.list.contains(point) || self.menu_page.contains(point) {
             HitKind::Control
         } else {
             HitKind::Background
@@ -182,6 +219,7 @@ impl App for ControlsApp {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.list.drain_requests(&mut self.requests);
+        self.menu_page.drain_requests(&mut self.requests);
         if let Some(wake) = self.list.wake_at() {
             self.requests.push(HostRequest::WakeAt(wake));
         }
@@ -192,7 +230,11 @@ impl App for ControlsApp {
 impl DescribesControls for ControlsApp {
     fn control_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.list.describe(None, &mut descriptions);
+        if self.page == ControlsPage::Menu {
+            self.menu_page.describe(&mut descriptions);
+        } else {
+            self.list.describe(None, &mut descriptions);
+        }
         descriptions
     }
 }

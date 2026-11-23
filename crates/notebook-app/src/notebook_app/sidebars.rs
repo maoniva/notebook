@@ -27,6 +27,7 @@ pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
     pub(super) strip: Option<interface_kit::SidebarStrip>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
+    pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
@@ -157,6 +158,7 @@ impl NotebookApp {
         self.sidebars.sidebars = Some(sidebars);
         self.advance_chrome(time);
         self.note_text_column_laid_out(state);
+        self.make_notebook_switcher();
         self.make_note_list(time);
     }
 
@@ -225,6 +227,9 @@ impl NotebookApp {
             time,
             kind: HostEventKind::Pointer(*pointer),
         };
+        if let Some(outcome) = self.notebook_switcher_takes_press(&event) {
+            return Some(outcome);
+        }
         if let Some(outcome) = self.notes_header_takes_pointer(pointer, time) {
             return Some(outcome);
         }
@@ -334,6 +339,9 @@ impl NotebookApp {
             strip.drain_requests(&mut self.requests);
         }
         self.drain_note_list_requests();
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
+            switcher.drain_requests(&mut self.requests);
+        }
     }
 
     fn keep_sidebars_for_saving(&mut self) {

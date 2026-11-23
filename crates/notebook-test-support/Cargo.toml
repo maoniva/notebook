@@ -37,6 +37,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-notebook-switching"
+path = "src/bin/measure_notebook_switching.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-saving"
 path = "src/bin/measure_saving.rs"
 test = false

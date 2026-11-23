@@ -242,6 +242,28 @@ Built by #135, as the Swift app did (`docs/research/old-app-library.md`, "Create
 - **Scrolled away.** The Swift app also removed a blank note that held the caret once it was scrolled wholly out of
   view for 150 ms while the text had no keyboard focus. That is not built yet (`docs/not-yet.md`).
 
+
+### The notebook switcher
+
+Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user of the kit's menu:
+
+- **Where it lies.** At the foot of the notes sidebar, 12 in from its sides and 10 above its foot, 28 tall, in a band
+  of 48 that the note list ends above; it takes the place of the count line, whose words it shows. It has the
+  toolbar's look: the row's see-through fill, hairline and shadow, as the spec asks.
+- **What it shows.** The current notebook's name, at 12 on 16, weight 600, cut with an ellipsis to its room; the
+  count, "1 note" or "<n> notes", in the secondary ink, 6 after it; and two chevrons at its trailing end. The Swift
+  app showed a book before the name, which is left out: the name says which notebook it is.
+- **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
+  inside the group "Notes sidebar".
+- **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every
+  notebook by name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A
+  press on it opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus. Choosing another
+  notebook sends `SwitchNotebook`. The items that make, rename and delete a notebook come with their dialogs.
+- **Switching** saves what is unsaved, reads the other notebook as at launch, waiting for storage, and opens the
+  notebook view on it before the next frame, with the caret placed as at launch and the note list's marked row
+  revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
+  interface model, `Option<NotebookId>` until the read at launch names it, and is kept in `saved_choices`.
+
 ## The motion
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped
@@ -519,6 +541,8 @@ region's level is the first of these that holds:
 
 1. A menu, a dialog, the calendar or a focused field of the kit takes Escape before it is an action at all
    (`docs/design/controls.md`).
+   With the keyboard's focus on a control other than the notebook view, Escape gives it back to the notebook view,
+   also before it is an action (#129, `escape-closes-a-menu-and-gives-back-the-focus-before-the-chrome`).
 2. A dragged list item is put back, as now.
 3. Under `Beside`, with a sidebar open: when the chrome is `hidden` and no open sidebar is in the set shown in
    full, every open sidebar joins the set, so the sidebars come back in full. Otherwise the chrome becomes

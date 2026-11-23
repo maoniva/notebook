@@ -14,9 +14,13 @@ pub struct FingerprintedTextLayoutEnvironment {
     pub layout_fingerprint: [u8; 8],
 }
 
-/// The read at launch: the first notebook, its notes and one screen of blocks around its viewport anchor.
+/// The read at launch, and the read that opens another notebook: every notebook, the one to open, its notes and one
+/// screen of blocks around its viewport anchor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchRequest {
+    /// The notebook to open, or `None` at launch for the one this device was last in, or the first by name when it
+    /// kept none.
+    pub notebook: Option<NotebookId>,
     /// The text layout environment the launch lays out in.
     pub environment: FingerprintedTextLayoutEnvironment,
     /// How many blocks to read before the anchor's block.
@@ -145,9 +149,22 @@ pub struct LaunchAnchor {
     pub height_above_in_note: Option<u32>,
 }
 
+/// One notebook as the notebook switcher lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotebookSummary {
+    /// The notebook.
+    pub id: NotebookId,
+    /// Its name.
+    pub name: String,
+    /// How many notes it holds that are not deleted.
+    pub note_count: u64,
+}
+
 /// What the launch read found in a library that holds a notebook.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchedNotebook {
+    /// Every notebook of the library, by name without regard to case.
+    pub notebooks: Vec<NotebookSummary>,
     /// The notebook.
     pub id: NotebookId,
     /// Its name.
@@ -236,6 +253,8 @@ pub struct SavedSidebar {
 pub struct SavedChoices {
     /// Whether the info sidebar's dates read as relative, as "3 days ago", rather than in full.
     pub dates_read_as_relative: bool,
+    /// The notebook the person was last in, which opens at the next launch; `None` for the first by name.
+    pub current_notebook: Option<NotebookId>,
 }
 
 /// The sidebars as the device last had them, beside the notebook view on the desktop: each `None` until the person

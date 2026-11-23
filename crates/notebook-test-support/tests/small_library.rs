@@ -9,6 +9,7 @@ use crate::support::new_test_folder;
 
 const fn launch_request() -> LaunchRequest {
     LaunchRequest {
+        notebook: None,
         environment: FingerprintedTextLayoutEnvironment {
             text_width: 640,
             text_size: 17,

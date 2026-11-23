@@ -1,0 +1,33 @@
+# The mouse resting 200 ms on an item with a submenu opens it, and resting 200 ms on another item of the menu closes
+# it. A press and release on an item of the submenu chooses it and closes every menu.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+click menu button "Fruit"
+refresh
+move pointer to menu item "Berries"
+expect menu item "Berries" is focused
+wait 150 ms
+refresh
+expect no menu "Berries"
+wait 50 ms
+refresh
+expect menu "Berries" at 196 155, 180 by 62
+move pointer to menu item "Apricots"
+wait 200 ms
+refresh
+expect no menu "Berries"
+expect menu item "Apricots" is focused
+
+move pointer to menu item "Berries"
+wait 200 ms
+refresh
+click menu item "Blueberries"
+expect handled
+refresh
+expect text "Chose Blueberries" is plain
+expect no menu "Fruit"
+wait 300 ms
+refresh

@@ -13,7 +13,7 @@ const TEXT_NOTE_SEED: u64 = 7;
 const TEXT_NOTEBOOK_NAME: &str = "Notebook of a text file";
 
 impl Recipe {
-    /// Everything the recipe's library holds, as one save: one notebook, its notes and their blocks.
+    /// Everything the recipe's library holds, as one save: its notebooks, their notes and the notes' blocks.
     ///
     /// The same recipe always gives the same save.
     #[must_use]
@@ -40,6 +40,25 @@ impl Recipe {
                 block_count,
             ));
             save.notes.push(note);
+        }
+        for other in self.other_notebooks {
+            let notebook = NotebookId::new(Id::new(NOTEBOOK_CREATED, numbers.bytes()));
+            save.notebooks.push(NotebookToPut {
+                id: notebook,
+                name: other.name.to_owned(),
+                created: NOTEBOOK_CREATED,
+            });
+            for note_index in 0..other.note_count {
+                let block_count = numbers.number_from(self.fewest_blocks, self.most_blocks);
+                let note = made_up_note(&mut numbers, notebook, note_index);
+                save.blocks.extend(made_up_blocks(
+                    &mut numbers,
+                    note.id,
+                    note.created,
+                    block_count,
+                ));
+                save.notes.push(note);
+            }
         }
         save
     }

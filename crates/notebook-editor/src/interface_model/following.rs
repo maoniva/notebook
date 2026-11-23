@@ -38,6 +38,8 @@ impl Action {
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)
             | Self::GoToNote(_)
+            | Self::SwitchNotebook(_)
+            | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_) => false,
         }
     }
@@ -81,6 +83,8 @@ impl Action {
             | Self::PasteArrived(_)
             | Self::CutWritten(_)
             | Self::GoToNote(_)
+            | Self::SwitchNotebook(_)
+            | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_) => false,
         }
     }

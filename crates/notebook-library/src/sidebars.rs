@@ -22,8 +22,13 @@ impl OpenLibrary {
         self.saving.saved_choices()
     }
 
-    /// Notes the person's choices as they are now, to be saved with the next save when they differ from those saved.
-    pub const fn keep_choices(&mut self, choices: SavedChoices) {
-        self.saving.keep_choices(choices);
+    /// Notes whether the info sidebar's dates read as relative, to be saved with the next save, beside the other
+    /// choices as they stand.
+    pub const fn keep_dates_read_as_relative(&mut self, relative: bool) {
+        let choices = self.saving.choices_to_keep();
+        self.saving.keep_choices(SavedChoices {
+            dates_read_as_relative: relative,
+            ..choices
+        });
     }
 }

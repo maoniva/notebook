@@ -43,6 +43,8 @@ impl NotebookApp {
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
+        let switcher_place = self.notes_sidebar_place().filter(|_| shows);
+        self.place_notebook_switcher(switcher_place, time);
         let Some(place) = self.notes_sidebar_place() else {
             return;
         };
@@ -129,6 +131,9 @@ impl NotebookApp {
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
             note_list.advance(time);
         }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
+            switcher.advance(time);
+        }
         self.keep_note_list_in_place(time);
     }
 
@@ -154,6 +159,9 @@ impl NotebookApp {
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.draw(display_list);
         }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+            switcher.draw(display_list);
+        }
     }
 
     pub(super) fn describe_note_list(
@@ -171,6 +179,9 @@ impl NotebookApp {
             .filter(|_| self.notes_sidebar_shows())
         {
             note_list.describe(sidebar, descriptions);
+        }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+            switcher.describe(sidebar, descriptions);
         }
     }
 

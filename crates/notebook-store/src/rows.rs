@@ -63,6 +63,13 @@ pub fn id(row: &Row, column: usize) -> Result<Id, StoreError> {
     Ok(Id::from_bytes(bytes))
 }
 
+pub fn optional_id(row: &Row, column: usize) -> Result<Option<Id>, StoreError> {
+    match row.get(column) {
+        Some(Value::Null) => Ok(None),
+        _ => id(row, column).map(Some),
+    }
+}
+
 pub fn time(row: &Row, column: usize) -> Result<Time, StoreError> {
     integer(row, column).map(Time::from_unix_millis)
 }

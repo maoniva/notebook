@@ -1,4 +1,4 @@
-use notebook_model::{NoteId, Selection, TextPosition};
+use notebook_model::{NoteId, NotebookId, Selection, TextPosition};
 
 /// Blocks an action needs that are not loaded, which the app reads before applying it again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +15,9 @@ pub enum ReadFirst {
     WholeNote(NoteId),
     /// The first screen of a note, in place of the loaded blocks.
     NoteStart(NoteId),
+    /// The notebook to open in place of the loaded one, with its notes and a screen of blocks around its viewport
+    /// anchor.
+    Notebook(NotebookId),
     /// The rest of the notes the selection is in, added to the loaded blocks.
     RestOfNotes(Selection),
     /// The notes of the step to undo.

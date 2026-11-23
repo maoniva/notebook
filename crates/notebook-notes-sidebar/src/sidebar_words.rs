@@ -5,8 +5,8 @@ use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours
 
 const ONE_LINE_WIDTH: u16 = u16::MAX;
 
-/// Words a person reads in the notes sidebar and cannot press, laid out on one line: the count line, and what an
-/// empty notebook says in place of rows.
+/// Words a person reads in the notes sidebar and cannot press, laid out on one line: what an empty notebook says in
+/// place of rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SidebarWords {
     id: ControlId,
@@ -22,10 +22,6 @@ impl SidebarWords {
             words,
             laid_out,
         }
-    }
-
-    pub fn says(&self, words: &str) -> bool {
-        self.words == words
     }
 
     pub const fn width(&self) -> f32 {

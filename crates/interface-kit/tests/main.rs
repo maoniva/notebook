@@ -5,6 +5,8 @@ mod describing;
 mod drawing;
 mod easing_numbers;
 mod fading;
+mod keyboard_focus;
+mod menu;
 mod pressing;
 mod row_layout;
 mod scroll_view;

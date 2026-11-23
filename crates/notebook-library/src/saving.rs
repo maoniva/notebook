@@ -185,6 +185,16 @@ impl Saving {
         self.saved_choices
     }
 
+    pub const fn choices_to_keep(&self) -> SavedChoices {
+        match (self.choices, self.saved_choices) {
+            (Some(choices), _) | (None, Some(choices)) => choices,
+            (None, None) => SavedChoices {
+                dates_read_as_relative: false,
+                current_notebook: None,
+            },
+        }
+    }
+
     pub const fn keep_choices(&mut self, choices: SavedChoices) {
         self.choices = Some(choices);
     }
