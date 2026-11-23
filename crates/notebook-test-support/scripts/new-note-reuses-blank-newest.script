@@ -44,3 +44,7 @@ expect handled
 expect note count 3
 expect caret at note 3 block 1 offset 0
 refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

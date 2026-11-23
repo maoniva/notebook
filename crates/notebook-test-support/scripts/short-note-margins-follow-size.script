@@ -95,3 +95,7 @@ refresh
 expect frame
 expect block tops 1316 1360 1394
 expect no drift
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

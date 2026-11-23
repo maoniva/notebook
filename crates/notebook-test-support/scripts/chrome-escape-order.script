@@ -65,3 +65,7 @@ refresh
 expect no toolbar
 press keys for cancel
 expect ignored
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

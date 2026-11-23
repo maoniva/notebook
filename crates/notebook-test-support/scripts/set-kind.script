@@ -53,3 +53,7 @@ expect note 2 blocks body "Errands"
 expect selection from note 1 block 2 offset 4 to note 2 block 1 offset 7
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

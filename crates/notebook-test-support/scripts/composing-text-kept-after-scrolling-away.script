@@ -102,3 +102,7 @@ expect no composing range
 expect caret at note 40 block 1 offset 9
 expect note 40 blocks body "Note 40.x"
 refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

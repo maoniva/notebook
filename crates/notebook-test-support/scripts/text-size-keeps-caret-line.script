@@ -28,3 +28,7 @@ type "!"
 expect caret at note 4 block 10 offset 156
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

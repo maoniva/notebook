@@ -65,3 +65,7 @@ expect note 7 blocks body "Salt"
 expect caret at note 7 block 1 offset 4
 refresh
 expect frame
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
