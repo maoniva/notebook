@@ -253,7 +253,7 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
 
 ## Identity
 
-- **Name shown to people:** "Notebook Rust" while it is in development.
+- **Name shown to people:** "Notebook". Where a text must tell it from the Swift app, "the Rust app".
 - **Identifier:** `com.maoniva.notebook`.
 - **Data folder:** named after the identifier, in each platform's usual place: `~/.local/share/` on Linux and
   `~/Library/Application Support/` on the Mac.

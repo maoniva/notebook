@@ -59,7 +59,7 @@ fn a_sqlite_file_that_is_not_a_library_is_refused() {
     assert_eq!(open(&unmarked), Err(StoreError::NotALibrary));
     assert_eq!(
         StoreError::NotALibrary.to_string(),
-        "the file is not a Notebook Rust library"
+        "the file is not a Notebook library"
     );
 }
 

@@ -6,7 +6,7 @@
 # the one paired iOS device, or the one NOTEBOOK_DEVICE names by its UDID. It refuses any bundle whose identifier is
 # not com.maoniva.notebook, and touches no other app or container on the phone.
 #
-# Usage: tools/install-iphone.sh [--replace-library] <Notebook Rust .app for a device> <library file>
+# Usage: tools/install-iphone.sh [--replace-library] <Notebook .app for a device> <library file>
 set -eu
 
 app_identifier=com.maoniva.notebook
@@ -18,7 +18,7 @@ if [ "${1:-}" = "--replace-library" ]; then
     shift
 fi
 if [ $# -ne 2 ]; then
-    echo "usage: $0 [--replace-library] <Notebook Rust .app for a device> <library file>" >&2
+    echo "usage: $0 [--replace-library] <Notebook .app for a device> <library file>" >&2
     exit 2
 fi
 bundle=$1
