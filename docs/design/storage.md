@@ -553,9 +553,6 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
         large_heading_count = large_heading_count + (NEW.kind = 1),
         small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
-    DELETE FROM note_heights WHERE note_row = NEW.note_row;
-    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
-        WHERE environment_row IS NOT NULL;
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
@@ -563,9 +560,6 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
         large_heading_count = large_heading_count - (OLD.kind = 1),
         small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    DELETE FROM note_heights WHERE note_row = OLD.note_row;
-    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
-        WHERE environment_row IS NOT NULL;
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
@@ -577,11 +571,54 @@ CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
         large_heading_count = large_heading_count + (NEW.kind = 1),
         small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
-    DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_added AFTER INSERT ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = NEW.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_removed AFTER DELETE ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = OLD.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_changed AFTER UPDATE ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = OLD.note_row)
+        OR EXISTS (SELECT 1 FROM note_heights WHERE note_row = NEW.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_added AFTER INSERT ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_removed AFTER DELETE ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_changed AFTER UPDATE ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
         WHERE environment_row IS NOT NULL;
 END;
 ```
+
+- **The saved heights are forgotten by triggers of their own**, each with a `WHEN` that looks for a saved height
+  first (library file version 14, #215). Until then the two statements sat inside the three counts triggers and ran
+  for every block written. Each built a temporary table every time it ran, whether or not it found a row: the `IN`
+  list of `block_changed` is one, and with `foreign_keys` on a delete from `note_heights` and an update of
+  `environment_row` are each done in two passes through another. On Linux the allocator gave each table's memory
+  back to the system when the statement ended, and that was about half of what writing a block cost. Now the first
+  block written to a note with a saved height forgets it, and every other block only looks.
+- **What looking costs** is shown in steps of SQLite's machine by `saved_heights.rs` in `notebook-store-sqlite`:
+  changing a block takes 109 steps more for the two triggers when there is a saved height to forget, and 39 when
+  there is none.
 
 Phase 2 adds six more, three for the note preview and three for the search index. They are triggers of their
 own, beside the three above, so that the upgrade step that brings each is a `CREATE TRIGGER` and the three above
@@ -1374,7 +1411,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the change queue and `file_parts` ("The change queue", "File parts and part work"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 

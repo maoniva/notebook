@@ -4,8 +4,10 @@ use notebook_store::{
     StorageAnswer, StorageRequest, ViewportAnchorToSave,
 };
 
+use rusqlite::{Connection, StatementStatus};
+
 use crate::support::{
-    Asker, CREATED, ENVIRONMENT, block_id, note_blocks, note_id, notebook_id, notebook_save,
+    Asker, CREATED, ENVIRONMENT, block_id, new_library, note_blocks, note_id, notebook_id, notebook_save,
 };
 
 fn save(asker: &mut Asker, save: Save) {
@@ -57,7 +59,7 @@ fn heights_save() -> Save {
 }
 
 /// The saved height of each note, and the anchor's saved height above it in its note.
-fn saved_heights(asker: &mut Asker) -> (Vec<Option<u32>>, Option<u32>) {
+pub fn saved_heights(asker: &mut Asker) -> (Vec<Option<u32>>, Option<u32>) {
     let notebook = launch(asker);
     let note_heights = notebook.notes.iter().map(|note| note.height).collect();
     let anchor = notebook.viewport_anchor.expect("an anchor");
@@ -127,4 +129,51 @@ fn a_block_moved_to_another_note_forgets_both_notes_saved_heights() {
     };
     save(&mut asker, moved);
     assert_eq!(saved_heights(&mut asker), (vec![None, None], None));
+}
+
+/// The steps of the two triggers that forget saved heights when a block changes: looking for a saved height to
+/// forget, and then forgetting it.
+const FORGETTING_STEPS: i32 = 109;
+/// The same when there is none: only the looking.
+const LOOKING_STEPS: i32 = 39;
+
+/// The steps SQLite's machine takes to change the text of the library's first block, triggers and all.
+fn steps_to_change_a_block(connection: &Connection, text: &str) -> i32 {
+    let mut statement = connection
+        .prepare(
+            "UPDATE blocks SET text = ?1 \
+             WHERE block_row = (SELECT min(block_row) FROM blocks)",
+        )
+        .expect("prepared");
+    assert_eq!(statement.execute([text]).expect("the block changes"), 1);
+    statement.get_status(StatementStatus::VmStep)
+}
+
+#[test]
+fn a_changed_block_does_the_work_of_forgetting_only_while_a_saved_height_is_there_to_forget() {
+    let library = new_library();
+    let mut asker = Asker::open(&library);
+    save(&mut asker, notebook_save(2, 2));
+    save(&mut asker, heights_save());
+    asker.close();
+    let connection = Connection::open(&library).expect("the file opens");
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON")
+        .expect("foreign keys are on");
+    let forgetting = steps_to_change_a_block(&connection, "changed");
+    let nothing_to_forget = steps_to_change_a_block(&connection, "changed again");
+    connection
+        .execute_batch(
+            "DROP TRIGGER note_heights_forgotten_after_block_changed; \
+             DROP TRIGGER viewport_anchor_heights_forgotten_after_block_changed;",
+        )
+        .expect("the triggers that forget saved heights are dropped");
+    let no_forgetting_triggers = steps_to_change_a_block(&connection, "changed a third time");
+    assert_eq!(
+        (
+            forgetting - no_forgetting_triggers,
+            nothing_to_forget - no_forgetting_triggers
+        ),
+        (FORGETTING_STEPS, LOOKING_STEPS)
+    );
 }
