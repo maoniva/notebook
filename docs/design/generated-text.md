@@ -16,9 +16,16 @@ Swift app held the same things; where this note agrees with it, the reason given
 format, and a device holds a record of a newer format without overwriting it (`docs/design/sync.md`, "Payloads" and
 "Records that cannot be read"); the merge rules are pure functions in `notebook-merge`.
 
-**What it leaves to later notes**: the reply grammar and the request (4.3); the photo of a page, a run's options and
-state (4.3); the four new record kinds, the generation run claim and deleting a transcription for good (4.4);
-everything drawn (4.5, 4.6).
+**What it leaves to later notes**: the reply grammar, the request and the commit of a generation into notes (4.3);
+the photo of a page and where its paper lies, a run's options and state (4.3); the four new record kinds, the
+generation run claim and deleting a transcription for good (4.4); Reset, preselecting and everything drawn (4.5,
+4.6).
+
+**What the later notes asked of it.** The notes on transcribing (4.3) and on alts mode (4.5) were written after
+this one, and each listed what it needs here. Those that change a byte, a stored value's meaning, or an edit or a
+read that 4.2 builds are in this note now, before any of it is built: the parsed block's flag 4, what a written
+date annotation keeps of its generation, the run in a note's summary, the read of a run's blocks, `ChooseReading`,
+the selection each edit leaves, and "In scripts".
 
 ## The decisions in one table
 
@@ -31,6 +38,8 @@ everything drawn (4.5, 4.6).
 | Which of them sync | None until 4.4. Blocks sync with their sources and annotations from 4.2 on | "What syncs" |
 | The word rule for whole words | Letters and digits, with an apostrophe, a geresh or gershayim between two of them | "Whole words" |
 | How the date carry finds the run's page order | Each note's first generated text names a page through its generation; notes are ordered by that page's order key | "A run's notes in page order" |
+| What Reset reads on a device without the generation | The annotation: an alt keeps reading 0 and its own source, and a written date annotation keeps the states and values the generation gave | "An alt", "A written date annotation" |
+| How a script writes sources and annotations | Words after a block line's spans, with generations named by number | "In scripts" |
 
 ## Ids
 
@@ -126,7 +135,8 @@ its own table, as pages are this kind's.
 A run is its transcription and when it was begun. A transcription's runs are listed by `created`, then `id`.
 4.3's note adds the options a run starts with and its state, and 4.4's the generation run claim. Each adds its
 columns with its own upgrade step, which says what a run made before it gets: a run 4.2's conversion made (#184)
-is finished when its generations name every page, and paused otherwise.
+is finished when its generations name every page, and paused otherwise. So 4.2's own inserts of a run, in
+`notebook-test-support` and in the conversion, write the four columns above and nothing else.
 
 ### `generations`
 
@@ -151,7 +161,8 @@ this page" for Continue.
 ### `transcription_pages`
 
 A page is its id, its transcription and its order key, ordered as blocks are (`docs/design/storage.md`, "Order
-keys"). 4.2 stores nothing about the photo. 4.3's note adds what a photo needs, and where its file is.
+keys"). 4.2 stores nothing about the photo. 4.3's note adds what a photo needs and where its file is: columns
+here for when a page was added, whether it waits and its photo's size, and a table of its own, `page_crops`.
 
 ### `block_generations`, rebuildable
 
@@ -192,7 +203,13 @@ them syncs. #181 says nothing is stored on the note; that stands for anything a 
 - **The store keeps the three columns** in the same transaction as what changes them: a block put or removed whose
   sources or annotations are not empty, before or after; a generation inserted, which gives a run to the notes
   `block_generations` names for it; and a change of `showing_run_row`, which sets `hidden` on the notes of the
-  two runs through `notes_of_run`:
+  two runs through `notes_of_run`.
+- **The keeping belongs to the put and the removal of a block, not to the save.** Every request that writes blocks
+  goes through the one put, so a save, a remote change taken in and 4.3's commit of a generation each keep
+  `block_generations` and the three columns with no rule of their own. A note 4.3's commit makes for a run that
+  is not showing is hidden from the transaction that makes it.
+
+  The index a switch goes through:
 
 ```sql
 CREATE INDEX notes_of_run ON notes (generation_run_row) WHERE generation_run_row IS NOT NULL;
@@ -203,6 +220,12 @@ CREATE INDEX notes_of_run ON notes (generation_run_row) WHERE generation_run_row
   the gap #187 names, and a row in `docs/not-yet.md` until 4.4.
 - **`notebook-model`'s note order function** takes the same day: the day set by hand, else the annotation's, else
   the day created. A note's summary carries `annotation_written_day` beside `written`.
+- **A note's summary names its generation run**, by id, or none: the id of the run `generation_run_row` names. The
+  interface decides over the loaded notebook, which holds summaries and no table: 4.5's walk keeps to one run's
+  notes, and a date's carry is asked for its note's run. The summary cannot be worked out from the note's blocks,
+  since a block names a generation and only the store knows that generation's run. So every answer that writes
+  blocks, a save's among them, gives each note whose `generation_run_row` it changed with its run, and the open
+  library puts that into the summary. A note whose generation is not here names none.
 
 ### Switching which run shows
 
@@ -239,7 +262,7 @@ A parsed block:
 
 | Bytes | Field |
 |---|---|
-| 0 | flags: 1 starts a note, 2 checked |
+| 0 | flags: 1 starts a note, 2 checked, 4 joins the text before it |
 | 1 | kind, the numbers of `docs/design/storage.md` |
 | 2 | indent |
 | next 4, then the text | text length and text, UTF-8, with no NUL and no line break |
@@ -247,6 +270,14 @@ A parsed block:
 | next 4, then the annotations | annotations length and the annotation records of "Annotations", canonical |
 
 Numbers are little-endian and nothing follows the last field, as in a sync payload.
+
+- **Flag 4, joins the text before it,** says that the generation's first words run on from the text the run
+  already holds, in the middle of a paragraph. Only block 0 may carry it, and never with flag 1; a `parsed` that
+  breaks either is unreadable. Only the model's reply says it, and `parsed` is written once, so it has to be
+  written here: it could not be worked out again from `raw_text` by a later parser without changing what the
+  original was. 4.2 stores it and reads it back. 4.3's grammar sets it and 4.3's commit joins the block by it; the
+  viewer of #193 draws block 0 without a paragraph's start.
+- Every other bit of the flags is 0.
 
 **The generation's text** is the parsed blocks' texts joined by one line feed (`0A`) between each two. A text
 offset into it counts UTF-8 bytes from its start (ADR 0004). So the second block's text starts one byte after the
@@ -258,7 +289,8 @@ first block's ends, and one number names a place in any block of the generation.
   those whose text it meets: page `i` runs from its start to the start of page `i + 1`.
 - **An alt in a parsed block is as the model offered it:** unresolved, its own source naming this generation and
   its own stretch. So the bytes are a block's, and turning a parsed block into a block of a note copies it and adds
-  one source over its text.
+  one source over its text. In the same way each part of a written date annotation is shown or guessed there, and
+  what the generation gave (bytes 14 to 18) equals what the annotation holds (bytes 9 to 13).
 - **The viewer of #193** draws these blocks, with "starts a note" as its dividers and the page starts as its captions.
 
 A generation whose `parsed` this app cannot read (a higher format) is kept and treated as a generation that is not
@@ -364,9 +396,26 @@ a run of records, each starting:
 | 10 | the day, 1 to 31, or 0 for none |
 | 11 | the month, 1 to 12, or 0 for none |
 | 12 to 13 | the year, or 0 for none |
+| 14 | the parts' states as the generation gave them, packed as byte 9 is, each shown or guessed |
+| 15 | the day the generation gave, or 0 for none |
+| 16 | the month it gave, or 0 for none |
+| 17 to 18 | the year it gave, or 0 for none |
 
-A part that is shown, resolved or auto-resolved has a value. A guessed part may have none, when the model marked it
-as not shown and offered nothing; 4.3's grammar says whether it ever does.
+A part that is shown, resolved or auto-resolved has a value. A guessed part may have none, when nothing offered
+one. 4.3's grammar never writes such a part: it fills a part the model left open from today's date. The form keeps
+it for the conversion of #184, where a part the person set may be one that neither the page nor the model gave,
+and for a later grammar. Every rule of this note holds without the value: the note has no day from its annotation,
+and the carry gives such a part a value as it gives any guessed part one.
+
+- **Bytes 14 to 18 are what the generation gave,** and no edit changes them: `ResolveDatePart` and the carry write
+  bytes 9 to 13 alone. A part that is shown or guessed is as the generation gave it, so its state and value in
+  bytes 9 to 13 equal those in bytes 14 to 18; only a resolved or auto-resolved part differs from them.
+- **Why they are kept in the annotation.** Reset (4.5's `ResetDate`) puts each resolved and auto-resolved part back
+  to the state and value the generation gave, and the annotation is the only place a device that has the block and
+  not the generation can read them from: every other device until 4.4. An alt keeps its reading 0 and its own
+  source for the same reason. Reading them from `parsed` instead would also need the annotation's place in the
+  generation, which a written date annotation does not otherwise store.
+- **They are part of the annotation's data,** one field with the rest in a merge.
 
 ### The canonical form
 
@@ -374,7 +423,9 @@ as not shown and offered nothing; 4.3's grammar says whether it ever does.
   between two characters and inside no other annotation;
 - both offsets lie on character boundaries; a written date annotation holds text; a block holds at most one;
 - a reading's text holds no NUL and no line break; an alt's generation stretch has start at or before end;
-- every byte not named above is 0, and the settled time is present exactly when the state is not 0.
+- every byte not named above is 0, and the settled time is present exactly when the state is not 0;
+- in a written date annotation, each part's state as the generation gave it is shown or guessed; a given part that
+  is shown has a value; and a part whose state is shown or guessed has the state and the value the generation gave.
 
 An alt and a written date annotation never overlap. The grammar cannot nest them, and an edit inside a written
 date annotation drops it before any alt is made there.
@@ -392,15 +443,20 @@ guessed as 2024) and an unresolved alt on `quick` offering `quiet` at 87 and `qu
 | Value | Bytes |
 |---|---|
 | `sources`, 28 bytes | `00000000 18000000 0190a4b26c0070008000000000000010 00000000` |
-| The date, 14 bytes | `00000000 09000000 02 10 11 06 e807` |
+| The date, 19 bytes | `00000000 09000000 02 10 11 06 e807 10 11 06 e807` |
 | The alt, 60 bytes | `0f000000 14000000 01 00 00 0190a4b26c0070008000000000000010 0f000000 14000000 03 ff 0500 717569636b 57 0500 7175696574 0a 0500 717569726b` |
 
-`annotations` is the two records one after the other, 74 bytes. `notes.annotation_written_day` for its note is
+`annotations` is the two records one after the other, 79 bytes. `notes.annotation_written_day` for its note is
 19,891, 17 June 2024.
 
-After the person chooses `quiet` at 1,795,392,000,000 the text reads `June 17th: the quiet fox`, the sources are two
-records, `June 17th: the ` from offset 0 and ` fox` from offset 20, and the alt's bytes 9 to 18 become
-`00 01 00d0b305a2010000`: resolved, with its time.
+After the person chooses `quiet` at 1,795,392,000,000, which is 23 November 2026 at 00:00:00, the text reads
+`June 17th: the quiet fox`, the sources are two records, `June 17th: the ` from offset 0 and ` fox` from offset
+20, and the alt's bytes 9 to 18 become `00 01 00d0b305a2010000`: resolved, with its time. The alt is then 68 bytes
+and `annotations` 87.
+
+After the person instead resolves the year to 2025, the date's bytes 9 to 18 become
+`20 11 06 e907 10 11 06 e807`: the year resolved as 2025, and guessed as 2024 by the generation.
+`notes.annotation_written_day` is then 20,256, 17 June 2025. Reset would put bytes 9 to 13 back to `10 11 06 e807`.
 
 ## The block payload
 
@@ -422,14 +478,14 @@ records, `June 17th: the ` from offset 0 and ` fox` from offset 20, and the alt'
   take 4.2 before the conversion of #184 runs, so that no device holds its own notes back.
 - A note's payload does not change: the day set by hand is all a note record carries.
 
-The worked block above, in note `0190a4b2-6c00-7000-8000-000000000002` at order key `80`, is 165 bytes:
+The worked block above, in note `0190a4b2-6c00-7000-8000-000000000002` at order key `80`, is 170 bytes:
 
 ```
 02 0190a4b26c0070008000000000000002 00 00 00 0100 80
 18000000 4a756e6520313774683a2074686520717569636b20666f78
 00000000
 1c000000 00000000180000000190a4b26c007000800000000000001000000000
-4a000000 000000000900000002101106e807
+4f000000 000000000900000002101106e807101106e807
          0f000000140000000100000190a4b26c00700080000000000000100f0000001400000003
          ff0500717569636b57050071756965740a0500717569726b
 ```
@@ -443,6 +499,9 @@ is still read, as blocks with neither.
 `notebook-model`'s `Block` gains `sources` and `annotations`, checked with its spans. Every plan in
 `notebook-editing` that builds a block's text builds these with it, by one set of rules, so no edit is a special
 case. A patch puts whole blocks, so undo restores them with no rule of its own.
+
+**The selection an edit leaves** is the one it left before this note, for every edit that existed before it:
+sources and annotations move no caret. Each edit this note adds says its own, below.
 
 For a replacement of the block's text from `start` to `end` by new text:
 
@@ -483,9 +542,41 @@ When it is set, an edit that changes or removes generated text outside every alt
    text as reading 0. Its stretch in the block is what the rounded stretch became.
 4. An edit that only adds text makes none. Typing on inside the new alt follows the first table.
 
-Choosing a reading is an edit, `ChooseReading { block, alt's start, reading }`: the stretch's text becomes the
-reading's, with a source when it is reading 0 and none otherwise, and the alt's state changes as #191's "What a
-choice does" says. It is a correction when the text it leaves is not reading 0.
+### Choosing a reading
+
+Choosing a reading is an edit, `ChooseReading { block, alt's start, reading }`. The reading is one of the alt's
+readings, by its number, or **the text as it stands**. A reading named by number whose text equals the stretch's
+text is the text as it stands, so the two ways of naming it never differ.
+
+- **The text as it stands is a choice of its own** because the text under an alt need be none of its readings: a
+  person typed it, or a carried correction put it there, and that text is stored nowhere but in the block ("An
+  alt"). #191 has a choice of the current reading of an auto-resolved alt make it resolved, and no number names
+  that reading.
+- **Choosing a reading that is not the text** makes the stretch's text the reading's, with the alt's own source
+  over it when it is reading 0 and no source otherwise.
+
+| The alt | The reading chosen | Afterwards |
+|---|---|---|
+| Unresolved | The text as it stands, which is reading 0 | Resolved at the edit's time. No correction. |
+| Unresolved | Another reading | Resolved at the edit's time, with that reading as its text. A correction. |
+| Resolved, its text reading 0 | The text as it stands | Unresolved, with no time |
+| Resolved, its text not reading 0 | The text as it stands | Nothing changes: the edit gives no patch and is no undo step |
+| Resolved | A reading that is not the text | Resolved at the edit's time, with that reading as its text. When it is reading 0, "Back to the generation's text" holds: an alt a correction made is dropped. |
+| Auto-resolved | The text as it stands | Resolved at the edit's time, its text unchanged |
+| Auto-resolved | A reading that is not the text | As for a resolved alt |
+
+- **The fourth row narrows #191,** which says that choosing the current reading of a resolved alt again leaves it
+  unresolved with its text unchanged. That holds when the text is the generation's. An alt left unresolved over
+  any other text would break the rule that an unresolved alt's text is reading 0, which the merge repairs by
+  resolving it again and which carrying a correction and counting instances both read. Reset (4.5) is the way
+  back to unresolved there: it puts the generation's text back first.
+- **It is a correction** when the text it leaves is not reading 0.
+- **The selection it leaves** is the alt's stretch, from its start to its end as the edit left them. Where the
+  stretch is empty, or the alt was dropped, it is a caret at the stretch's start. The fourth row leaves the
+  selection as it was.
+- **Reset and preselecting are not this edit.** 4.5's `ResetAlt` and the preselecting that 4.3's commit and 4.5's
+  Preselect Obvious Alts share put a reading's text in by the second bullet above, and each sets a state of its
+  own: unresolved, and auto-resolved.
 
 ### Whole words
 
@@ -514,11 +605,22 @@ reading 0 is the text the model wrote and its text now is what it should read.
 
 Each instance takes the correction's text, loses its source there, and gets a resolved-by-the-app alt: its own alt
 when it had one, else a new one with flag 1 set, made as a correction's is. All are auto-resolved at the edit's
-time. Every changed block is in one patch, one undo step, and one save.
+time. Every changed block is in one patch, one undo step, and one save. The selection stays as it was: the
+correction's own block is not changed, and no caret moves into a block the edit reached.
 
-- **Finding them.** A storage read gives the blocks of a run: the blocks `block_generations` names for the run's
-  generations, joined to `block_search` for reading 0 as a phrase so that only blocks holding the words are read.
-  A pure function of `notebook-editing` finds the instances in them. The same function gives #191 its count.
+- **Finding them.** A storage read, `ReadRunBlocks { generation, phrase }`, gives the blocks of a run. It is asked
+  by a generation's id, the one the correction's own source names, because an alt names its generation and not its
+  run, and `apply` has no table to turn one into the other. It answers with the ids of every generation of that
+  generation's run, and with the blocks `block_generations` names for those generations, joined to `block_search`
+  for the phrase, reading 0, so that only blocks holding the words are read. A pure function of `notebook-editing`
+  finds the instances in them. The same function gives #191 its count.
+- **Why the generation ids come back with the blocks.** The read sees the file, and a block the person has just
+  typed in is not saved yet. With the run's generation ids, the open library can lay its loaded blocks over the
+  answer: every loaded block with a source or an alt in one of those generations stands in for the file's copy of
+  it. 4.5's count does that with no save forced by a key. The edit itself is planned after a save, over the answer
+  alone.
+- **A generation that is not here** answers no generation ids and no blocks, so nothing is carried and the count is
+  0, on every other device until 4.4.
 - **The run's blocks are mostly not loaded.** The patch puts blocks of notes the open library does not hold; the
   library saves them and leaves them unloaded.
 - 40 instances are 40 blocks in one push batch, which holds 400 (#181).
@@ -526,7 +628,11 @@ time. Every changed block is in one patch, one undo step, and one save.
 ## Carrying a date part
 
 `ResolveDatePart { block, part, value }` sets one part of a written date annotation to resolved. When the part is
-the month or the year, the same edit carries it. A day is never carried: the next note's day is its own.
+the month or the year, the same edit carries it. A day is never carried: the next note's day is its own. The
+selection stays as it was. Neither the edit nor the carry changes what the generation gave, bytes 14 to 18.
+
+The carry is asked for the run the note's summary names. A note that names none, because its generation is not
+here, has its part resolved and nothing carried.
 
 ### A run's notes in page order
 
@@ -537,6 +643,10 @@ the transcription's pages comes last, by its generation's `created` and the offs
 
 The store answers `ReadRunDates(run)` with each note of the run in that order, hidden or not, together with the
 block that holds its written date annotation, if any.
+
+**The run's last note** is the last note in this order that is not deleted, hidden or not. The order is one query
+of the store's, which `ReadRunDates` and every later read of a run's notes share: 4.3 continues a run from its
+last note and reads that note for the next request's previous text.
 
 ### The carry
 
@@ -575,7 +685,7 @@ For each base annotation, with its descendant on each side or none:
 
 | Part | Rule |
 |---|---|
-| Whether it is there, and its data | One plain field: the alt's flags, state, time, source and readings, or the date's states and values, with "dropped" as a value. Changed on one side, that side's; changed on both, the server's. |
+| Whether it is there, and its data | One plain field: the alt's flags, state, time, source and readings, or the date's states and values together with those the generation gave, with "dropped" as a value. Changed on one side, that side's; changed on both, the server's. |
 | Its stretch | From the first to the last character of the merged text that the chosen side's descendant covers, base characters and inserted ones alike, plus what the other side inserted inside its own descendant. |
 
 An annotation with no base annotation, one a side made, is kept over its side's characters unless it would overlap
@@ -623,7 +733,69 @@ No crate is added and no layer changes.
 | `notebook-library` | Hidden notes leaving and joining the open notebook on a switch; saving a patch that puts blocks it has not loaded |
 | `notebook-sync`, `notebook-merge` | Payload format 2 and its vectors; the merge of sources and annotations |
 
-Reset, Preselect Obvious Alts and everything drawn are 4.5's, on these edits and values.
+Reset (`ResetAlt`, `ResetDate`), the tick that resolves every guessed part of a date, Preselect Obvious Alts and
+everything drawn are 4.5's, on these edits and values. The commit of a generation into notes, with the
+preselecting it does, is 4.3's.
+
+## In scripts
+
+`docs/design/scripts.md` gains these with the tickets named below. A script writes sources and annotations as
+literal words, and an expectation compares them as literals.
+
+**A block line** (`docs/design/scripts.md`, "A library written in the script") gains, after its spans, its sources
+in order and then its annotations in order. No comma is used inside a block, since a comma parts the blocks of
+`expect note <n> blocks`.
+
+| Words | Meaning |
+|---|---|
+| `source <start> to <end> generation <g> at <offset>` | A source over that stretch of the block, in UTF-8 bytes, naming generation `g` from that text offset in the generation's text |
+| `alt <start> to <end> <state> generation <g> <start> to <end> reading "<text>" <confidence> ...` | An alt over that stretch of the block, with its own source, the stretch of generation `g` it stands on, and its readings in order, reading 0 first. A reading with no confidence is written with no number. `correction` before the state sets flag 1. |
+| `<state>` of an alt | `unresolved`, `resolved at <yyyy-mm-dd> <hh:mm:ss.mmm>` or `auto-resolved at <yyyy-mm-dd> <hh:mm:ss.mmm>`, in UTC |
+| `date <start> to <end> month <part> day <part> year <part>` | A written date annotation over that stretch, its parts in the order the app writes a date in |
+| `<part>` of a date | `shown <value>`, `guessed <value>`, `resolved <value>` or `auto-resolved <value>`, with `none` for a guessed part with no value. A resolved or auto-resolved part is followed by what the generation gave: `given shown <value>` or `given guessed <value>`. A shown or guessed part is as the generation gave it and is written with no `given`. |
+
+`generation <g>` is the script's generation numbered `g`, from 1, whose id is fixed as every id of a written
+library is. A number that no scene line makes a generation for names a generation that is not here, which is what
+a script about a device without generations writes.
+
+The worked block:
+
+```
+note
+  body "June 17th: the quick fox" source 0 to 24 generation 1 at 0 date 0 to 9 month shown 6 day shown 17 year guessed 2024 alt 15 to 20 unresolved generation 1 15 to 20 reading "quick" reading "quiet" 87 reading "quirk" 10
+```
+
+and what a script expects after the two edits of "A worked block", each taken alone:
+
+```
+expect note 1 blocks body "June 17th: the quiet fox" source 0 to 15 generation 1 at 0 source 20 to 24 generation 1 at 20 date 0 to 9 month shown 6 day shown 17 year guessed 2024 alt 15 to 20 resolved at 2026-11-23 00:00:00.000 generation 1 15 to 20 reading "quick" reading "quiet" 87 reading "quirk" 10
+expect note 1 blocks body "June 17th: the quick fox" source 0 to 24 generation 1 at 0 date 0 to 9 month shown 6 day shown 17 year resolved 2025 given guessed 2024 alt 15 to 20 unresolved generation 1 15 to 20 reading "quick" reading "quiet" 87 reading "quirk" 10
+```
+
+- `expect note <n> blocks` writes a block's sources and annotations whenever it holds any, so a block that gained
+  or lost one fails the step. A block with neither is written as it is today, and no script written before
+  changes.
+- The scene refuses a block line that is not in canonical form, saying which rule it breaks.
+
+**A transcription written in the script.** These scene lines make the rows 4.3 will make by transcribing, through
+the store's own inserts:
+
+| Line | Meaning |
+|---|---|
+| `transcription pages <n>` | Starts a transcription of the notebook being written, with `n` pages in order. Its time and ids are fixed. |
+| `generation run` | Starts a run of the transcription above. A transcription shows its first run. |
+| `generation pages <a> to <b> starting at <offset> <offset> ...`, then block lines | A generation of the run above that read those pages, in order, numbered in the order the script writes them. The block lines under it are its parsed blocks, written as a block is with no sources, each alt naming this generation and its own stretch. `starts note` before a block's kind sets flag 1 and `joins` sets flag 4. The offsets are its page starts, one for each page. |
+| `notes of generation <g>` | Makes, in the note order's place for them, the notes the generation's parsed blocks give with nothing before them: a note at the first block and at each block that starts a note, every block with its annotations and one source over its whole text. Notes of a run that is not showing are hidden. |
+
+| Step | Meaning |
+|---|---|
+| `show generation run <n>` | The edit of "Switching which run shows", for the script's run numbered `n`, as one undo step. Only the test host takes it, until 4.6 draws the menu that asks for it. |
+
+- A script that needs a block as an edit left it, such as a resolved alt, either reaches it by its steps or writes
+  the note's blocks itself with `note` lines beside the `generation` lines. The scene refuses a block whose text
+  over a source differs from the generation's text there, when the generation is one the script makes.
+- On the script driver the scene lines and block lines mean what they mean on the test host: both write the
+  library file before the app launches.
 
 ## What 4.2 builds from this
 
@@ -631,15 +803,15 @@ Each row is a ticket: a vertical slice, built test first, that leaves `livetree 
 
 | Ticket | What it takes from this note | Blocked by |
 |---|---|---|
-| 1. Sources and annotations in a block, saved and read back | The model values and canonical form, both columns, their bytes with the worked block as a literal, the upgrade step for `blocks` | |
-| 2. They survive editing | "Under editing" without corrections, the fragment and clipboard version 2, copying a note; scripts on the test host for each row of the table and for undo | 1 |
-| 3. They sync and merge | Payload format 2 with its vector, format 1 kept for a block with neither, an older format held; "Merging between devices" with its generated tests; a two-device script | 1 |
-| 4. Transcriptions, runs, generations and pages | The five tables, `parsed`, the generation's text, a generation written once, `block_generations` | 1 |
-| 5. Runs that show and hide notes | `generation_run_row`, `hidden`, every read of a notebook, switching the run as an edit with undo | 4 |
+| 1. Sources and annotations in a block, saved and read back | The model values and canonical form, both columns, their bytes with the worked block as a literal (`sources` 28 bytes, the date 19, the alt 60, `annotations` 79), the upgrade step for `blocks` | |
+| 2. They survive editing | "Under editing" without corrections, the fragment and clipboard version 2, copying a note; the block line of "In scripts"; scripts on the test host for each row of the table and for undo | 1 |
+| 3. They sync and merge | Payload format 2 with its 170-byte vector, format 1 kept for a block with neither, an older format held; "Merging between devices" with its generated tests; a two-device script | 1 |
+| 4. Transcriptions, runs, generations and pages | The five tables, `parsed` with its three flags, the generation's text, a generation written once, `block_generations` kept by the put of a block; the scene lines of "In scripts" | 1 |
+| 5. Runs that show and hide notes | `generation_run_row`, `hidden`, both kept by the put of a block, the run in a note's summary, every read of a notebook, switching the run as an edit with undo and as a script's step | 4 |
 | 6. The written day from the annotation | `annotation_written_day`, `written_day`, the note order in the store and the model, the info sidebar's day falling back to it | 1 |
-| 7. Corrections and choosing a reading | "Corrections", "Whole words", `ChooseReading`, back to the generation's text | 2 |
-| 8. Carrying a correction | Instances, `CarryCorrection`, the run's blocks read, a patch over unloaded blocks | 4, 7 |
-| 9. Carrying a date part | `ReadRunDates`, page order, the carry | 4, 6 |
+| 7. Corrections and choosing a reading | "Corrections", "Whole words", "Choosing a reading" with each row of its table and the selection it leaves, back to the generation's text | 2 |
+| 8. Carrying a correction | Instances, `CarryCorrection`, `ReadRunBlocks` asked by a generation and answering the run's generation ids, a patch over unloaded blocks | 4, 7 |
+| 9. Carrying a date part | `ReadRunDates`, page order as one query and the run's last note, the carry, what the generation gave left as it was | 4, 6 |
 | 10. Converting the Swift transcriptions (#184) | Everything above; on the `swift-library-import` branch | 3, 5, 8, 9 |
 
 Until 4.3 exists, tickets 4, 5, 8 and 9 make their transcriptions through `notebook-test-support`: a literal
