@@ -25,7 +25,10 @@ impl NamedAction {
     pub const fn applies_wherever_the_focus_is(self) -> bool {
         matches!(
             self,
-            Self::NewNote | Self::ToggleSidebar(_) | Self::ToggleRelativeDates | Self::ChangeTextSize(_)
+            Self::NewNote
+                | Self::ToggleSidebar(_)
+                | Self::ToggleRelativeDates
+                | Self::ChangeTextSize(_)
         )
     }
 

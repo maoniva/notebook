@@ -33,6 +33,16 @@ impl NotebookApp {
     }
 
     pub(super) fn follow_switched_notebook(&mut self) {
+        let open = self.model.open_sidebars();
+        if let Some(strip) = self.sidebars.strip.as_mut() {
+            strip.jump_open(
+                interface_kit::OpenSidebars {
+                    left: open.notes,
+                    right: open.info,
+                },
+                self.last_event_time,
+            );
+        }
         self.bring_view_up_to_date();
         self.scroller_move = Some(ScrollerMove::Jump);
         self.report_own_change(true);

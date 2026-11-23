@@ -8,8 +8,9 @@ use super::NotebookApp;
 impl NotebookApp {
     pub(super) fn make_notebook_switcher(&mut self) {
         if let Some(state) = self.host_state {
-            self.sidebars.notebook_switcher =
-                Some(NotebookSwitcher::new(super::toolbar::theme_for(state)));
+            self.sidebars.notebook_switcher = Some(NotebookSwitcher::new(
+                super::toolbar::theme_for(state).for_pointer(state.abilities.primary_pointer),
+            ));
         }
     }
 

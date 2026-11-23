@@ -32,6 +32,7 @@ impl NotebookApp {
             .with_sidebar_arrangement(SidebarArrangement::Strip);
         self.sidebars.strip = Some(SidebarStrip::new(strip_room(state), time));
         self.note_text_column_laid_out(state);
+        self.make_notebook_switcher();
         self.make_note_list(time);
     }
 

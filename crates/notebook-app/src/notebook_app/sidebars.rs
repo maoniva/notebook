@@ -300,12 +300,6 @@ impl NotebookApp {
             interface_kit::ControlId::new("notes sidebar", 0),
             descriptions,
         );
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-            switcher.describe(
-                interface_kit::ControlId::new("notes sidebar", 0),
-                descriptions,
-            );
-        }
         self.describe_info_sidebar(descriptions);
     }
 

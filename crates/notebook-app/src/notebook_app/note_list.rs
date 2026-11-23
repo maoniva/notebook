@@ -180,6 +180,9 @@ impl NotebookApp {
         {
             note_list.describe(sidebar, descriptions);
         }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+            switcher.describe(sidebar, descriptions);
+        }
     }
 
     fn notes_sidebar_shows(&self) -> bool {

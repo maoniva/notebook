@@ -1,7 +1,9 @@
 use notebook_model::NotebookId;
 
 use super::applying::Applying;
-use super::{InterfaceModel, LoadedNotebook, ReadFirst, ToolbarShowing};
+use super::{
+    InterfaceModel, LoadedNotebook, OpenSidebars, ReadFirst, SidebarArrangement, ToolbarShowing,
+};
 
 impl InterfaceModel {
     /// The same model with `notebook` as the current notebook, as the read at launch found it.
@@ -40,6 +42,12 @@ impl InterfaceModel {
         self.dragged_list_item = None;
         self.platform_selection_drag = None;
         self.toolbar = ToolbarShowing::Hidden;
+        if self.sidebar_arrangement == SidebarArrangement::Strip && !self.open_sidebars.info {
+            self.open_sidebars = OpenSidebars {
+                notes: true,
+                info: false,
+            };
+        }
         Ok(true)
     }
 }
