@@ -8,4 +8,3 @@ database-queries | crates/notebook-store-sqlite/tests/library_file.rs | the test
 database-queries | crates/notebook-store-sqlite/tests/note_preview.rs | the tests read the previews the triggers kept, and rebuild them, with SQL to see what the storage thread wrote; the crate's own code has no query
 database-queries | crates/notebook-store-sqlite/tests/rebuilding.rs | the tests read the library file with SQL to see what the storage thread wrote; the crate's own code has no query
 database-queries | crates/notebook-store-sqlite/tests/upgrading.rs | the tests put a table in the way of an upgrade with SQL, to see that a failed upgrade leaves the file as it was; the crate's own code has no query
-database-queries | crates/notebook-store-sqlite/tests/search.rs | a test marks a note deleted with SQL, since no request deletes a note until ticket #133 builds Recently Deleted; the crate's own code has no query

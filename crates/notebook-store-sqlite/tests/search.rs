@@ -4,11 +4,10 @@ use notebook_model::{NoteId, NoteOrder, NotebookId, TextOffset, Time};
 use notebook_store::{
     NoteToPut, NotebookToPut, Save, SearchHit, SearchRequest, StorageAnswer, StorageRequest,
 };
-use rusqlite::Connection;
 
 use crate::support::{
-    Asker, CREATED, block_id, fixed_id, new_library, note_blocks, note_id, note_to_put,
-    notebook_id, notebook_to_put,
+    Asker, CREATED, block_id, fixed_id, note_blocks, note_id, note_to_put, notebook_id,
+    notebook_to_put,
 };
 
 fn save(asker: &mut Asker, save: Save) {
@@ -160,9 +159,19 @@ fn the_hits_come_in_the_note_order_asked_for() {
 }
 
 #[test]
+fn a_search_finds_at_most_the_first_hundred_notes_in_the_note_order() {
+    let mut asker = Asker::open_new();
+    let texts: Vec<(u32, &[&str])> = (0..101).map(|note| (note, &["pear"][..])).collect();
+    save(&mut asker, notes(&texts));
+    let found = found_notes(&search(&mut asker, "pear"));
+    assert_eq!(found.len(), 100);
+    assert_eq!(found.first(), Some(&note_id(0)));
+    assert_eq!(found.last(), Some(&note_id(99)));
+}
+
+#[test]
 fn notes_of_other_notebooks_and_deleted_notes_are_left_out() {
-    let path = new_library();
-    let mut asker = Asker::open(&path);
+    let mut asker = Asker::open_new();
     let other_notebook = NotebookId::new(fixed_id(1, 1));
     let mut save_notes = notes(&[(0, &["kept plum"]), (1, &["deleted plum"])]);
     save_notes.notebooks.push(NotebookToPut {
@@ -176,10 +185,15 @@ fn notes_of_other_notebooks_and_deleted_notes_are_left_out() {
     });
     save_notes.blocks.extend(note_blocks(2, &["work plum"], 20));
     save(&mut asker, save_notes);
-    Connection::open(&path)
-        .expect("the file opens")
-        .execute("UPDATE notes SET deleted = 1 WHERE note_row = 2", [])
-        .expect("the note is marked deleted");
+    let mut deleted = note_to_put(1);
+    deleted.deleted = Some(Time::from_unix_millis(CREATED + 5000));
+    save(
+        &mut asker,
+        Save {
+            notes: vec![deleted],
+            ..Save::default()
+        },
+    );
     assert_eq!(found_notes(&search(&mut asker, "plum")), [note_id(0)]);
     assert_eq!(
         found_notes(&search_in(

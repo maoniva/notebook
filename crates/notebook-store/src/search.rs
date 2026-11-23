@@ -10,10 +10,12 @@ use crate::rows::{id, id_value, integer, text};
 use crate::walk::order_columns;
 
 const MOST_TERMS: usize = 8;
+const MOST_HITS: usize = 100;
 const MATCH_START: char = '\u{FDD0}';
 const MATCH_END: char = '\u{FDD1}';
 
-/// The notes of the request's notebook that hold every word typed, in the note order, in one transaction.
+/// The first hundred notes of the request's notebook that hold every word typed, in the note order, in one
+/// transaction.
 pub fn search(
     database: &mut impl Database,
     request: &SearchRequest,
@@ -54,7 +56,7 @@ fn find_hits(
                  CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key \
                  WHERE n.notebook_row = (SELECT notebook_row FROM notebooks WHERE id = :notebook) \
                      AND n.deleted IS NULL \
-                 ORDER BY {}",
+                 ORDER BY {} LIMIT {MOST_HITS}",
                 order_columns(request.note_order)
             ),
             &[
