@@ -76,7 +76,8 @@ up to 160 characters of `A-Za-z0-9._:-` and kinds of up to 16 of `a-z0-9`; the l
   the payload. Nothing else links them, so a record changes only when its own content does.
 - **No parent.** The Worker carries an optional sealed `parent`; the client always sends `null`. The payload already
   names the note or notebook, and a second copy would be a second thing to keep equal.
-- **The writer is the device id** (below). The client reads it for nothing: echoes are told by version.
+- **The writer is the device id** (below). Echoes are told by version; the client reads the writer only to know a
+  push of its own whose reply it never stored ("A lost reply").
 
 ### Payloads
 
@@ -716,6 +717,14 @@ next round.
 **A lost reply** leaves the queue row and the old version. The next push sends the same save against the old
 version and gets `conflict` with the record it already wrote; the merge finds local and remote equal and adopts the
 server's version. The Worker carries no request ids, and needs none.
+
+A save made after the lost reply and before the next round leaves the device's copy ahead of what it pushed, and its
+base behind it: against that base the two would overlap and the merge would keep both, a second block nobody wrote.
+So **a server's copy whose writer is this device is the base of its merge**: it can only be a push of this device's
+whose reply it never stored, and the device's copy has changed only on top of it since, so the device's copy wins and
+is pushed. A copy another device wrote on top of the lost push is merged against the old base, as any concurrent
+edit is. The script `an-edit-after-a-lost-push-reply-replaces-the-pushed-text` shows it, and `notebook-sync-net`'s test
+of a network cut mid-push shows it against the Worker.
 
 **Limits and failures.** A push refused `quotaExceeded`, a request refused by any of the free plan's daily limits,
 and any failure of the server keep everything queued. The device retries with its backoff and shows "Sync

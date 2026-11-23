@@ -13,7 +13,8 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// The items of the remote change a slice makes, each with what its receipt stores once it is written.
 ///
 /// Each record is merged with the rules of `notebook-merge` against what was agreed and this device's copy as
-/// stored. A merge that differs from the server's copy stays queued, to be pushed: overlapping text kept as a second
+/// stored. A server's copy this device wrote is a push of its own whose reply it never stored, as when the reply
+/// was lost: that copy is the base, so this device's copy, changed only on top of it since, wins. A merge that differs from the server's copy stays queued, to be pushed: overlapping text kept as a second
 /// block, a notebook name numbered, an order key repaired. A notebook or block of this device's that the merge
 /// renames or moves is an item of its own, before the record that made it move. `random` gives the random bytes of
 /// a new block's id.
@@ -80,6 +81,19 @@ impl SliceMerge<'_> {
         if Some(copy.version) == agreed_version {
             return;
         }
+        let read_against_own_push;
+        let read = if copy.written_here {
+            read_against_own_push = ReadRecord {
+                agreed: Some(Agreed {
+                    version: Some(copy.version),
+                    base: copy.payload.clone(),
+                }),
+                ..read.clone()
+            };
+            &read_against_own_push
+        } else {
+            read
+        };
         let local = read.stored.content.as_ref();
         let base = read.agreed.as_ref().map(|agreed| &agreed.base);
         let changed_here = changed_here(read);

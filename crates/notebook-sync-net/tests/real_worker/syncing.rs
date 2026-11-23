@@ -38,8 +38,7 @@ fn an_edit_reaches_the_other_device_through_the_socket_within_seconds() {
 }
 
 #[test]
-fn a_device_whose_network_is_cut_mid_push_catches_up_keeping_both_versions_of_the_block_it_edited_away()
- {
+fn a_device_whose_network_is_cut_mid_push_catches_up_when_it_returns() {
     let library_keys = SharedLibraryKeys::default();
     let network = CuttableNetwork::to(&worker_host_and_port());
     let mut cut_off = TestDevice::start(&network.address(), &library_keys);
@@ -68,15 +67,14 @@ fn a_device_whose_network_is_cut_mid_push_catches_up_keeping_both_versions_of_th
     cut_off.save_block(1, "Pushed as the network went, then edited offline");
 
     network.bring_back();
-    let kept_both = [
-        "Pushed as the network went",
-        "Written while the first was away",
+    let caught_up = [
         "Pushed as the network went, then edited offline",
+        "Written while the first was away",
     ];
-    cut_off.wait_until("all three blocks, up to date", |device| {
-        device.status == Some(SyncStatus::UpToDate) && device.note_texts() == kept_both
+    cut_off.wait_until("both blocks, up to date", |device| {
+        device.status == Some(SyncStatus::UpToDate) && device.note_texts() == caught_up
     });
-    other.wait_until("the offline edit beside the pushed text", |device| {
-        device.note_texts() == kept_both
+    other.wait_until("the offline edit", |device| {
+        device.note_texts() == caught_up
     });
 }
