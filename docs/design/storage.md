@@ -1928,7 +1928,9 @@ by point:
 
   A slice of 16 holds 8 ms, and the 8.3 ms of a frame at 120 frames a second, with room; even 32 would hold 8 ms. The
   slowest change of 16 was 5.28 to 9.52 ms, and of 32 up to 13.45 ms. The Mac's built-in display, the one marked for
-  agents, runs at 60 frames a second. IPHONE_SLICE_FIGURES
+  agents, runs at 60 frames a second.
+  The iPhone, an iPhone 13 mini, whose screen runs at 60 frames a second, was not measured yet: it was locked and then
+  out of the Mac's reach while the measurement waited for it (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them
