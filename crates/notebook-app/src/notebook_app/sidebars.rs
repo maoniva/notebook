@@ -27,6 +27,7 @@ pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
     pub(super) strip: Option<interface_kit::SidebarStrip>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
+    pub(super) notes_sidebar_put_away: bool,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     pub(super) search_field: Option<notebook_notes_sidebar::SearchField>,

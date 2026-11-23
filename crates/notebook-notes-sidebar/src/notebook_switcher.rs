@@ -155,7 +155,6 @@ impl NotebookSwitcher {
         );
         let counted = counted_words(place.counted);
         let words = (place.name.to_owned(), counted);
-        let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, SWITCHER_COUNT), u16::MAX);
         let same = self.shown.as_ref().is_some_and(|shown| {
             shown.words == words && shown.rect.size == rect.size && shown.title.is_none()
         });
@@ -167,6 +166,7 @@ impl NotebookSwitcher {
             }
             return;
         }
+        let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, SWITCHER_COUNT), u16::MAX);
         let name_room = SWITCHER_GAP.mul_add(
             -2.0,
             SWITCHER_INSET.mul_add(-2.0, rect.size.width) - count.width(),
