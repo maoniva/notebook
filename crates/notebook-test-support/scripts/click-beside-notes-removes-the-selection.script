@@ -49,3 +49,7 @@ expect caret at note 1 block 2 offset 21
 refresh
 expect frame
 expect no selection drawn
+
+# The toolbar finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

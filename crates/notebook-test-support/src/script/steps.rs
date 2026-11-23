@@ -60,11 +60,12 @@ pub enum Step {
 
 impl Step {
     /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, and how far its window can grow.
+    /// the platform's appearance, how far its window can grow, and when its own gestures drag the selection.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))
-            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_)) => true,
+            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
+            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. }) => true,
             Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
             _ => false,
         }

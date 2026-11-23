@@ -86,3 +86,7 @@ refresh
 expect no toolbar
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon." italic 31 to 35
 refresh
+
+# The toolbar finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
