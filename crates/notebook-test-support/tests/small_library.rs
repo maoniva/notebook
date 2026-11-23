@@ -141,6 +141,6 @@ fn a_library_goes_under_var_tmp_in_a_folder_for_its_library_file_version_unless_
     );
     assert_eq!(
         Recipe::LARGE.default_path(),
-        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-10/large.sqlite")
+        std::path::Path::new("/var/tmp/notebook-rust/generated-libraries/version-11/large.sqlite")
     );
 }
