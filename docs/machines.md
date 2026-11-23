@@ -20,6 +20,11 @@ when written; check it still holds before relying on it, and fix this file when 
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
   in a folder named after the behaviour or crate the work is about, never after a ticket (`CODING_STANDARDS.md`,
   "Names"): `/var/tmp/notebook-rust/<behaviour>/`.
+- `/var/tmp/notebook-rust/scripts/` and `/var/tmp/notebook-rust/tests/` are shared by every worktree's tests, scripts
+  and `drive` runs at once, a folder `<process id>-<n>` for each, which removes itself when it passes. Remove only a
+  folder you name in full, never by a pattern such as `scripts/3*`: on 23 November 2026 one such clean-up ran during
+  another worktree's `drive` and removed the folders of the scripts it was running, which then failed with "the library
+  cannot be made" and "cannot be removed".
 
 ## The Linux machine
 

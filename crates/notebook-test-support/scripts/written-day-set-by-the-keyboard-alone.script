@@ -6,7 +6,7 @@ note
   body "Alpha"
 note
   body "Bravo"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-01-06 12:00:00
 sidebars at first launch of the app
