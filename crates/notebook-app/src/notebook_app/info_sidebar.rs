@@ -17,10 +17,7 @@ const RELATIVE_DATES_AGAIN_AFTER: Duration = Duration::from_secs(60);
 impl NotebookApp {
     pub(super) fn place_info_sidebar_for_frame(&mut self, state: HostState, time: HostTime) {
         let place = self
-            .sidebars
-            .sidebars
-            .as_ref()
-            .map(|sidebars| sidebars.places().right)
+            .info_sidebar_place()
             .filter(|place| place.shown.size.width > 0.0);
         let (Some(place), Some(view)) = (place, self.view.as_ref()) else {
             self.sidebars.info = None;

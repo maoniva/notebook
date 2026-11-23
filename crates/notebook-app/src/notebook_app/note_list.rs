@@ -45,16 +45,14 @@ impl NotebookApp {
         let shows = self.notes_sidebar_shows();
         let switcher_place = self.notes_sidebar_place().filter(|_| shows);
         self.place_notebook_switcher(switcher_place, time);
-        let Some((place, buttons_top)) = self.sidebars.sidebars.as_ref().map(|sidebars| {
-            (
-                sidebars.places().left,
-                sidebars
-                    .button_place(SidebarSide::Left)
-                    .map(|button| button.origin.y),
-            )
-        }) else {
+        let Some(place) = self.notes_sidebar_place() else {
             return;
         };
+        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
+            sidebars
+                .button_place(SidebarSide::Left)
+                .map(|button| button.origin.y)
+        });
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             match buttons_top.filter(|_| shows) {
                 Some(buttons_top) => header.place(NotesSidebarHeaderPlace {
@@ -160,6 +158,9 @@ impl NotebookApp {
         }
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.draw(display_list);
+        }
+        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
+            switcher.draw(display_list);
         }
     }
 

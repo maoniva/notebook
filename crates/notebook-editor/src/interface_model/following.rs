@@ -36,7 +36,8 @@ impl Action {
             | Self::EndKeyboardCaretFloat
             | Self::GoToNote(_)
             | Self::SwitchNotebook(_)
-            | Self::FocusNotebookView(_) => false,
+            | Self::FocusNotebookView(_)
+            | Self::SettleSidebars(_) => false,
         }
     }
 
@@ -77,7 +78,8 @@ impl Action {
             | Self::CutWritten(_)
             | Self::GoToNote(_)
             | Self::SwitchNotebook(_)
-            | Self::FocusNotebookView(_) => false,
+            | Self::FocusNotebookView(_)
+            | Self::SettleSidebars(_) => false,
         }
     }
 }

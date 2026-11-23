@@ -50,6 +50,7 @@ mod revealing;
 mod saving;
 mod selecting;
 mod selection_reading;
+mod sidebar_strip;
 mod sidebars;
 mod switching_notebooks;
 mod text_input;

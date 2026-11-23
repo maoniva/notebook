@@ -6,8 +6,8 @@ use notebook_model::{BlockId, Formats, NoteBlock, Selection, TextPosition};
 
 use super::applying::{Applying, UndoOrRedo};
 use super::{
-    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, StepPatch,
-    TextInputChange, ToolbarShowing, TypingFormat,
+    Ask, ContentChange, HeadMove, InterfaceModel, LoadedNotebook, ReadFirst, SidebarArrangement,
+    StepPatch, TextInputChange, ToolbarShowing, TypingFormat,
 };
 use crate::actions::{CaretMovement, NamedAction, NotebookEnd, TextSizeChange};
 use crate::caret_movement::SelectionWithCaretGoal;
@@ -82,7 +82,12 @@ impl InterfaceModel {
     const fn apply_sidebar_action(&mut self, action: NamedAction) -> bool {
         match action {
             NamedAction::ToggleSidebar(sidebar) => {
-                self.open_sidebars = self.open_sidebars.toggled(sidebar);
+                let toggled = self.open_sidebars.toggled(sidebar);
+                let open = match self.sidebar_arrangement {
+                    SidebarArrangement::Beside => toggled,
+                    SidebarArrangement::Strip => toggled.only(sidebar),
+                };
+                let _ = self.set_open_sidebars(open);
             }
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
             _ => return false,

@@ -1,0 +1,65 @@
+# On the iPhone a sideways pan moves the strip of the notes sidebar, the notebook view and the info sidebar, but not
+# while something else owns the finger: the notebook view still scrolling, a touch that went down on the toolbar, or a
+# selection the platform drags or the keyboard floats the caret of. Each refused pan below would have taken the strip
+# 188 to the right had it moved it, as a pan of 200 that starts after 12 does.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+note
+  body "The third note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect strip offset 0
+
+# While the notebook view decelerates after a scroll, the pan is refused, and once it settles a pan moves the strip.
+move scroller notebook by -100 decelerating
+finger down at 100 300
+finger moves to 300 300
+finger up at 300 300
+expect strip offset 0
+move scroller notebook by 0 settled
+finger down at 100 300
+finger moves to 112 300
+finger moves to 300 300
+expect strip offset 188
+finger cancelled at 300 300
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# A pan that starts on the toolbar is the toolbar's.
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect toolbar at 16 381 368 by 50
+finger down at 200 405
+finger moves to 400 405
+finger up at 400 405
+expect strip offset 0
+
+# While the platform drags the selection, or the keyboard floats the caret, the selection owns the finger.
+platform starts dragging the selection
+finger down at 100 500
+finger moves to 300 500
+finger up at 300 500
+expect strip offset 0
+platform stops dragging the selection
+keyboard starts floating the caret
+finger down at 100 500
+finger moves to 300 500
+finger up at 300 500
+expect strip offset 0
+keyboard stops floating the caret
+finger down at 100 500
+finger moves to 112 500
+finger moves to 300 500
+expect strip offset 188
+finger cancelled at 300 500
+wait 1000 ms
+refresh
+expect strip offset 0
