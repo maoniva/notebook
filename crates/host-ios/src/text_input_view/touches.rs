@@ -87,8 +87,8 @@ impl TextInputView {
     }
 
     /// Passes the app the touches that start on a control or the toolbar, and the rest on to the platform. A touch on
-    /// the text or the paper goes to the platform and is watched by the app as well, which may take it for a pan of its
-    /// own as it moves.
+    /// the text or the paper, or on a control that did not take it, goes to the platform and is watched by the app as
+    /// well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         let mut passed_on = Vec::new();
         for touch in touches {
@@ -106,6 +106,11 @@ impl TextInputView {
             } else {
                 if matches!(kind, Some(HitKind::Background | HitKind::Text)) {
                     self.send_touch(&touch, PointerPhase::Down);
+                }
+                if matches!(
+                    kind,
+                    Some(HitKind::Background | HitKind::Text | HitKind::Control)
+                ) {
                     self.ivars()
                         .watched_touches
                         .borrow_mut()
