@@ -129,12 +129,11 @@ impl Acting {
             }
             Doing::OpenNote => self.open_note(device, choice),
             Doing::MoveNoteToRecentlyDeleted => self.move_note_to_recently_deleted(device, choice),
-            Doing::Restore => self.in_recently_deleted(device, choice, "Restore", None),
+            Doing::Restore => self.in_recently_deleted(device, choice, ("Restore", None)),
             Doing::DeleteForGood => self.in_recently_deleted(
                 device,
                 choice,
-                "Delete Permanently",
-                Some("Delete Permanently"),
+                ("Delete Permanently", Some("Delete Permanently")),
             ),
             Doing::RenameNotebook => self.name_notebook(device, choice, "Rename Notebook…"),
             Doing::MakeNotebook => self.name_notebook(device, choice, "New Notebook…"),
@@ -225,8 +224,7 @@ impl Acting {
         &mut self,
         device: usize,
         choice: usize,
-        button: &str,
-        confirm: Option<&str>,
+        (button, confirm): (&str, Option<&str>),
     ) -> Result<(), String> {
         self.on(device, "wait 800 ms")?;
         self.removing(device, Seen::EveryRow, |acting| {

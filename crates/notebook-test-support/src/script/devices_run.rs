@@ -195,19 +195,9 @@ impl DevicesRun {
                     ))
                 }
             }
-            Step::Sync(SyncStep::ExpectSyncsTwiceWithNothingNew) => self.check_settled(),
-            Step::Sync(SyncStep::ExpectSameRows) => self.check_same_rows(),
-            Step::Sync(SyncStep::ExpectLiveNotesHoldBlocks) => self.check_every_library(|rows| {
-                rows.live_note_without_a_block()
-                    .map(|note| format!("the live note {note} holds no block"))
-            }),
-            Step::Sync(SyncStep::ExpectUniqueOrderKeysAndNotebookNames) => {
-                self.check_every_library(LibraryRows::repeated_order_key_or_name)
+            Step::Sync(check) if Self::is_check_of_every_library(check) => {
+                self.check_libraries(check)
             }
-            Step::Sync(SyncStep::ExpectTextInLiveNote(text)) => self.check_every_library(|rows| {
-                (!rows.live_note_holds(text))
-                    .then(|| format!("no live note holds the text \"{text}\""))
-            }),
             _ => Err(
                 "a script of several devices takes each step on a device, as in \"on A: refresh\""
                     .to_owned(),
@@ -271,6 +261,36 @@ impl DevicesRun {
         Err(format!(
             "expected every device to sync with nothing new within {SYNC_ALL_TURNS} turns, but each turn changed something"
         ))
+    }
+
+    const fn is_check_of_every_library(step: &SyncStep) -> bool {
+        matches!(
+            step,
+            SyncStep::ExpectSyncsTwiceWithNothingNew
+                | SyncStep::ExpectSameRows
+                | SyncStep::ExpectLiveNotesHoldBlocks
+                | SyncStep::ExpectUniqueOrderKeysAndNotebookNames
+                | SyncStep::ExpectTextInLiveNote(_)
+        )
+    }
+
+    fn check_libraries(&mut self, step: &SyncStep) -> Result<(), String> {
+        match step {
+            SyncStep::ExpectSyncsTwiceWithNothingNew => self.check_settled(),
+            SyncStep::ExpectSameRows => self.check_same_rows(),
+            SyncStep::ExpectLiveNotesHoldBlocks => self.check_every_library(|rows| {
+                rows.live_note_without_a_block()
+                    .map(|note| format!("the live note {note} holds no block"))
+            }),
+            SyncStep::ExpectUniqueOrderKeysAndNotebookNames => {
+                self.check_every_library(LibraryRows::repeated_order_key_or_name)
+            }
+            SyncStep::ExpectTextInLiveNote(text) => self.check_every_library(|rows| {
+                (!rows.live_note_holds(text))
+                    .then(|| format!("no live note holds the text \"{text}\""))
+            }),
+            _ => Ok(()),
+        }
     }
 
     fn check_settled(&mut self) -> Result<(), String> {

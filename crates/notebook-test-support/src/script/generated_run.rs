@@ -31,9 +31,11 @@ sidebars at first launch of the app
 
 const CLOCK_OFFSET_MS: usize = 7;
 
-/// A generated multi-device run: a schedule made from a seed, of edits on two to four devices mixed with syncs,
-/// lost replies and crashes, on the in-memory server, after which every device syncs until nothing is new and every
-/// library is checked (`docs/design/sync.md`, "Generated multi-device runs").
+/// A generated multi-device run, made from a seed.
+///
+/// Its schedule mixes edits on two to four devices with syncs, lost replies and crashes, on the in-memory server, after
+/// which every device syncs until nothing is new and every library is checked (`docs/design/sync.md`, "Generated
+/// multi-device runs").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GeneratedRun {
     /// The seed the schedule is made from.

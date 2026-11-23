@@ -97,8 +97,10 @@ impl Schedule {
     }
 }
 
-/// The shortest list of `items` that still `fails`, found by taking out ever smaller runs of items while the rest
-/// still fails, so that every item left is needed: taking out any one of them makes the rest pass.
+/// The shortest list of `items` that still `fails`.
+///
+/// It takes out ever smaller runs of items while the rest still fails, so that every item left is needed: taking out
+/// any one of them makes the rest pass.
 pub fn shortest_failing<T: Clone>(items: &[T], mut fails: impl FnMut(&[T]) -> bool) -> Vec<T> {
     let mut kept = items.to_vec();
     let mut run = kept.len().div_ceil(2).max(1);
