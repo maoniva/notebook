@@ -16,6 +16,7 @@ const BUDGETS: &str = "# Architecture
 | Saving 3 unsaved blocks | 95 in 100 within 5 ms |
 | Scrolling the note list | 99 in 100 within 2 ms |
 | Going to a note from the note list | 95 in 100 within 12 ms |
+| Switching notebooks | 95 in 100 within 50 ms |
 | Cold open on Linux, the first launch after an install: median, from process start to the first presented frame | 500 ms |
 | Cold open on Linux, the first launch on a library file: median under Xvfb, from process start to the first presented frame | 60 ms |
 | Cold open on Linux, a later launch: median under Xvfb, from process start to the first presented frame | 50 ms |
@@ -391,7 +392,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          typing     types into the 8,200-block note of the large generated library, then selects all of it\n  \
          toolbar    formats a word of the 8,200-block note with the toolbar shown over it, and again with it hidden\n  \
          saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n  \
-         note-list  scrolls the note list of the large generated library and goes to notes from it\n"
+         note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
+         notebooks  switches between the large generated library's notebook and a second one\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -609,4 +611,30 @@ fn going_to_a_note_over_its_budget_fails() {
         "Going to a note from the note list: 95 in 100 within 20.00 ms, over the budget of 95 in 100 within 12 ms\n"
     ));
     assert!(!outcome.succeeded);
+}
+
+#[test]
+fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
+    let log: String = (1..=20)
+        .map(|switch| {
+            format!(
+                "switch notebook: ms={}.000\n",
+                if switch % 2 == 0 { 30 } else { 7 }
+            )
+        })
+        .collect();
+    let outcome = Fixture::new("speed_notebooks")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/notebooks/notebook-switching.log", &log)
+        .speed(&["notebooks", "--logs", "logs"]);
+
+    assert!(
+        outcome
+            .output
+            .contains("| switch notebook | 20 | 18.50 | 30.00 | 30.00 |\n")
+    );
+    assert!(outcome.output.ends_with(
+        "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 50 ms\n"
+    ));
+    assert!(outcome.succeeded);
 }

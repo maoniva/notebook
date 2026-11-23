@@ -310,8 +310,8 @@ reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and t
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
 speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving` and
-`speed-note-list` and `speed-notebook-switching` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
-press to its frame, and `speed-note-list` and `speed-notebook-switching` timing the app's part on the test host, as `speed-saving` does. They run
+`speed-note-list` and `speed-notebooks` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
+press to its frame, and `speed-note-list` and `speed-notebooks` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
 stops every other job on the machine. The command reads its budgets from this table, by the start of the first cell.
 

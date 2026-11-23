@@ -35,4 +35,4 @@ tasks:
   speed-toolbar: cargo xtask speed toolbar
   speed-saving: cargo xtask speed saving
   speed-note-list: cargo xtask speed note-list
-  speed-notebook-switching: cargo xtask speed notebook-switching
+  speed-notebooks: cargo xtask speed notebooks

@@ -9,7 +9,7 @@ use super::measuring;
 use super::statistics::Sorted;
 
 pub const MEASUREMENT: Measurement = Measurement {
-    name: "notebook-switching",
+    name: "notebooks",
     summary: "switches between the large generated library's notebook and a second one",
     take,
     report,
