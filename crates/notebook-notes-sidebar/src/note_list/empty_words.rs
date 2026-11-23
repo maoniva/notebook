@@ -2,7 +2,7 @@ use geometry::{Point, Rect, Size};
 use interface_kit::ControlId;
 use text_layout::Fonts;
 
-use super::{NO_DELETED_NOTES, NO_NOTES, NoteList};
+use super::{NO_DELETED_NOTES, NO_MATCHES, NO_NOTES, NoteList};
 use crate::sidebar_words::SidebarWords;
 
 impl NoteList {
@@ -12,10 +12,16 @@ impl NoteList {
             .filter(|_| self.count == 0 && !self.shows_deleted && !self.searched)
     }
 
-    pub(super) fn no_deleted_notes_shown(&self) -> Option<&SidebarWords> {
-        self.no_deleted_notes
-            .as_ref()
-            .filter(|_| self.count == 0 && self.shows_deleted)
+    pub(super) fn one_line_empty_words_shown(&self) -> Option<&SidebarWords> {
+        if self.count > 0 {
+            None
+        } else if self.shows_deleted {
+            self.no_deleted_notes.as_ref()
+        } else if self.searched {
+            self.no_matches.as_ref()
+        } else {
+            None
+        }
     }
 
     pub(super) fn lay_out_words(&mut self, fonts: &mut Fonts) {
@@ -23,6 +29,14 @@ impl NoteList {
             self.no_deleted_notes = Some(SidebarWords::new(
                 ControlId::new("no deleted notes", 0),
                 NO_DELETED_NOTES.to_owned(),
+                self.theme.sizes.list_first_line,
+                fonts,
+            ));
+        }
+        if self.no_matches.is_none() {
+            self.no_matches = Some(SidebarWords::new(
+                ControlId::new("no matches", 0),
+                NO_MATCHES.to_owned(),
                 self.theme.sizes.list_first_line,
                 fonts,
             ));

@@ -214,7 +214,8 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   sidebar's whole width, with 4 kept clear above the first row and 8 below the last. The count line sits in the
   30 at the foot, in the second line's type and the secondary ink, 18 in from the sidebar's left edge: "1 note" or
   "<n> notes". An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred
-  in the sidebar, in place of the count line.
+  in the sidebar, in place of the count line. A search that finds nothing shows "No Matches" in the same place, in
+  the first line's type, as the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in UTC (`docs/not-yet.md`); under Written, a note with a

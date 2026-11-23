@@ -2,7 +2,7 @@
 # of a word, and a note is found when every word is somewhere in it. The note list then shows the notes found, in the
 # note order, each with its note preview over about ten words of its matching block, with an ellipsis where words
 # are left out, and the notebook switcher counts the results. The row of the note being read stays marked. A search
-# that finds nothing reads "No Matches". The clear button empties the field and the note list comes back as it was.
+# that finds nothing reads "No Matches", in the note list and in the switcher. The clear button empties the field and the note list comes back as it was.
 note
   body "Groceries"
   body "Eggs, milk and the good bread from the bakery on the corner of Elm Street"
@@ -42,6 +42,7 @@ type "s"
 refresh
 expect list "Note List" counts 0 rows
 expect menu button "Notebook written in a script" reads "No Matches"
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search" focused, list "Note List", text "No Matches", menu button "Notebook written in a script"
 
 click button "Clear"
 refresh

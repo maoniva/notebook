@@ -25,6 +25,7 @@ const ROOM_BELOW_ROWS: f32 = 8.0;
 const BLANK_NOTE_ROW: &str = "New Note";
 const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
+const NO_MATCHES: &str = "No Matches";
 
 const DELETE_NOTE: &str = "Delete Note";
 const RESTORE: &str = "Restore";
@@ -129,6 +130,7 @@ pub struct NoteList {
     searched: bool,
     empty_lines: Option<(SidebarWords, SidebarWords)>,
     no_deleted_notes: Option<SidebarWords>,
+    no_matches: Option<SidebarWords>,
 }
 
 impl NoteList {
@@ -159,6 +161,7 @@ impl NoteList {
             searched: false,
             empty_lines: None,
             no_deleted_notes: None,
+            no_matches: None,
         }
     }
 
@@ -400,8 +403,8 @@ impl NoteList {
         self.list.offset()
     }
 
-    /// Adds it to a display list over the sidebar's `paper`: its rows, or what an empty notebook
-    /// says, clipped to what shows of the sidebar.
+    /// Adds it to a display list over the sidebar's `paper`: its rows, or what an empty notebook, Recently Deleted or
+    /// search says, clipped to what shows of the sidebar.
     pub fn draw(&self, paper: Colour, display_list: &mut DisplayList) {
         let Some(place) = self.place else {
             return;
@@ -412,9 +415,9 @@ impl NoteList {
             ink: self.theme.secondary_ink,
             highlight: self.theme.label_highlight,
         };
-        if let Some(no_deleted_notes) = self.no_deleted_notes_shown() {
-            let (no_deleted_notes_at, _) = self.empty_places(no_deleted_notes, no_deleted_notes);
-            no_deleted_notes.draw(no_deleted_notes_at.origin, secondary, &mut words);
+        if let Some(empty_words) = self.one_line_empty_words_shown() {
+            let (empty_words_at, _) = self.empty_places(empty_words, empty_words);
+            empty_words.draw(empty_words_at.origin, secondary, &mut words);
         } else if let Some((no_notes, hint)) = self.no_notes_shown() {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             no_notes.draw(no_notes_at.origin, secondary, &mut words);
@@ -438,9 +441,9 @@ impl NoteList {
             rect.overlap(place.shown)
                 .unwrap_or_else(|| Rect::new(rect.origin, Size::new(0.0, 0.0)))
         };
-        if let Some(no_deleted_notes) = self.no_deleted_notes_shown() {
-            let (no_deleted_notes_at, _) = self.empty_places(no_deleted_notes, no_deleted_notes);
-            descriptions.push(no_deleted_notes.describe(parent, shown(no_deleted_notes_at)));
+        if let Some(empty_words) = self.one_line_empty_words_shown() {
+            let (empty_words_at, _) = self.empty_places(empty_words, empty_words);
+            descriptions.push(empty_words.describe(parent, shown(empty_words_at)));
         } else if let Some((no_notes, hint)) = self.no_notes_shown() {
             let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
             descriptions.push(no_notes.describe(parent, shown(no_notes_at)));
