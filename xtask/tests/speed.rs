@@ -615,14 +615,7 @@ fn going_to_a_note_over_its_budget_fails() {
 
 #[test]
 fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
-    let log: String = (1..=20)
-        .map(|switch| {
-            format!(
-                "switch notebook: ms={}.000\n",
-                if switch % 2 == 0 { 30 } else { 7 }
-            )
-        })
-        .collect();
+    let log = ["switch notebook: ms=7.000\nswitch notebook: ms=30.000\n"; 10].concat();
     let outcome = Fixture::new("speed_notebooks")
         .file("docs/architecture.md", BUDGETS)
         .file("logs/notebooks/notebook-switching.log", &log)
