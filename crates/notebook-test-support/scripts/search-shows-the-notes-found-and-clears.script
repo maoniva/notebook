@@ -1,0 +1,53 @@
+# Typing in the search field at the top of the notes sidebar searches the notebook: each word typed matches the start
+# of a word, and a note is found when every word is somewhere in it. The note list then shows the notes found, in the
+# note order, each with its note preview over about ten words of its matching block, with an ellipsis where words
+# are left out, and the notebook switcher counts the results. The row of the note being read stays marked. A search
+# that finds nothing reads "No Matches". The clear button empties the field and the note list comes back as it was.
+note
+  body "Groceries"
+  body "Eggs, milk and the good bread from the bakery on the corner of Elm Street"
+note
+  body "Dentist"
+  body "Call about the cleaning"
+note
+  body "Bread recipe"
+  body "Flour, water, salt"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect list "Note List" counts 3 rows
+expect menu button "Notebook written in a script" reads "3 notes"
+expect text field "Search" in group "Notes Sidebar" at 12 44, 226 by 28
+
+click text field "Search"
+expect text field "Search" is focused
+type "brea"
+refresh
+expect text field "Search" reads "brea"
+expect list "Note List" holds list row "Groceries", list row "Bread recipe" marked
+expect list row "Groceries" reads "…milk and the good bread from the bakery on the…"
+expect list row "Bread recipe" reads "Bread recipe"
+expect menu button "Notebook written in a script" reads "2 results"
+expect frame like search-shows-the-notes-found
+
+type " corner"
+refresh
+expect list "Note List" holds list row "Groceries"
+expect menu button "Notebook written in a script" reads "1 result"
+
+type "s"
+refresh
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "No Matches"
+
+click button "Clear"
+refresh
+expect text field "Search" reads ""
+expect list "Note List" holds list row "Groceries", list row "Dentist", list row "Bread recipe" marked
+expect menu button "Notebook written in a script" reads "3 notes"
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

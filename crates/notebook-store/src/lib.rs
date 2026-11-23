@@ -22,6 +22,7 @@ mod remote_change;
 mod requests;
 mod rows;
 mod save;
+mod search;
 mod sidebars;
 mod storage;
 mod text_size;
@@ -43,7 +44,8 @@ pub use requests::{
     FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest, LaunchedNotebook,
     MeasuredEnvironment, NoteBlock, NoteHeight, NotePart, NoteRequest, NoteSummary, NoteToPut,
     NotebookSummary, NotebookToPut, PlaceRequest, Save, SavedChoices, SavedSidebar, SavedSidebars,
-    SavedWindowPlace, StorageAnswer, StorageRequest, ViewportAnchorToSave,
+    SavedWindowPlace, SearchHit, SearchRequest, StorageAnswer, StorageRequest,
+    ViewportAnchorToSave,
 };
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,

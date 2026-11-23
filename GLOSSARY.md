@@ -183,8 +183,9 @@ What the app holds about what the person is doing that is not content: the selec
 text, whether the toolbar shows, a list item being dragged, the text size, whether the window has the keyboard's
 focus, whether the notebook view has it, which sidebars are open and whether they lie beside the notebook view or
 on a phone's strip with it, whether the info sidebar's dates read as relative or in full, whether typing or Escape
-hid the chrome, a scroll rested it and which sidebars show in full, the current notebook, the note order and whether
-the note list shows the notebook's notes or Recently Deleted. It changes only when an action is applied.
+hid the chrome, a scroll rested it and which sidebars show in full, the current notebook, the note order, whether
+the note list shows the notebook's notes or Recently Deleted, and the search text. It changes only when an action is
+applied.
 _Avoid_: UI model, view model, session
 
 ### On screen
@@ -307,6 +308,16 @@ _Avoid_: Active notebook, selected notebook, open notebook
 The control in the notes sidebar that shows the current notebook and changes it. It also makes, renames and deletes
 notebooks.
 _Avoid_: Notebook picker, notebook menu
+
+**Search text**:
+What the person typed into the notes sidebar's search field, which the current notebook's notes are searched for.
+While there is any, the note list shows the search hits in place of every note.
+_Avoid_: Query, search query, search term
+
+**Search hit**:
+A note of the current notebook that holds every word of the search text, each as the start of a word, with the
+first of its blocks that holds any of them and where the words are in that block.
+_Avoid_: Result, match, search result
 
 **Note preview**:
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note

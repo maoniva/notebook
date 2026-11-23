@@ -14,7 +14,7 @@ launched at 2026-01-06 12:00:00
 sidebars at first launch of the app
 
 refresh
-expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", list "Note List", menu button "Notebook written in a script"
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", menu button "Notebook written in a script"
 expect list "Note List" holds list row "Bravo", list row "Alpha", list row "Charlie" marked
 expect list row "Bravo" reads "Dec 20, 2025"
 expect list row "Alpha" reads "Jan 1"

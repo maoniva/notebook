@@ -1027,9 +1027,9 @@ its note, tried for that gathering, saved a quarter at most and was left out.
 
 The storage thread answers one request at a time, so a save or a read sent during a search waits for it. A search
 is sent when the person types in the search field, when no key is being typed into the notebook view, and the one
-save that can meet it is the one 800 ms after the last edit. The search ticket sets the budget for a search in
-`docs/architecture.md` from these numbers (`docs/not-yet.md` has the row on a long search holding the storage
-thread).
+save that can meet it is the one 800 ms after the last edit. Ticket #136 set the budget in `docs/architecture.md`,
+"Searching": 95 in 100 letters typed reach the frame that shows their answer within 50 ms, measured at 25 to 35 ms
+on the large generated library (`docs/not-yet.md` has the row on a long search holding the storage thread).
 
 ## Reading a note
 
@@ -1494,6 +1494,12 @@ would still fail at the index, and be refused with its file unchanged. No build 
 notebook, and the Swift app's names, which the import brought, were already unique by this comparison, so no file
 is known to hold two notebooks of one name.
 
+The search index is `from_version_11.sql`: ticket #136 built it with search, as library file version 12, after
+#133's 11. The step is
+`block_search` and its three triggers, written as `schema.sql` writes them, then FTS5's `'rebuild'`, which fills
+the index from every block the file holds. Its saved file of version 11 is searched once upgraded, and finds what
+its blocks hold, as is every older saved file.
+
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:
 
@@ -1513,7 +1519,9 @@ not count as a change to the tables.
 
 Phase 3 (#151) adds the **change queue**: which notebooks, notes and blocks changed on this device and have not been
 settled. It is storage's and names no sync engine (ADR 0019; `docs/design/sync.md`, "The change queue, which is
-storage's", says why). It came as library file version 12, by `upgrades/from_version_11.sql`.
+storage's", says why). It came as library file version 13, by `upgrades/from_version_12.sql`, after Phase 2's search
+index, version 12. Its saved file of version 12 is Phase 2's file of version 11 upgraded by that step alone, and opens
+with nothing queued.
 
 ```sql
 CREATE TABLE unsynced_changes (
@@ -1569,8 +1577,11 @@ END;
   runs too ("Triggers").
 - **What a device keeps for itself queues nothing**: saved heights, layout environments, viewport anchors, the text
   size, the window's place, the sidebars and the choices.
+- **The search index queues nothing.** `block_search` is derived from `blocks` and is never synced. Its triggers
+  write only to its own tables and the queue's only to theirs, so neither fires the other, and a block whose text
+  changes queues the block once. Rebuilding it, or the counts, leaves the queue as it was (`rebuilding.rs`).
 - **The upgrade queues nothing that was there before it.** Joining queues every notebook, note and block
-  (`docs/design/sync.md`, "Joining"), and what a file held before version 12 has never been synced.
+  (`docs/design/sync.md`, "Joining"), and what a file held before version 13 has never been synced.
 - **A step that makes `notebooks`, `notes` or `blocks` again** drops their triggers with them, and must make these
   again, as Phase 2's step for `notes` makes the preview's.
 
@@ -1592,7 +1603,7 @@ generated library: see "What sync will need".
 knowing what that crate does. The sync engine is the first such crate (ADR 0019).
 
 **A file part** is a `FilePart { name, steps }`: a name, which its tables start with, and one SQL text for each of its
-versions, so its version is the number of its steps. The table that keeps each part's version came with version 12:
+versions, so its version is the number of its steps. The table that keeps each part's version came with version 13:
 
 ```sql
 CREATE TABLE file_parts (
@@ -1775,9 +1786,9 @@ by point:
   sent; "Rebuilding" makes them.
 - **The orders agree across devices**: each ends in the id, and the written order's day is counted in UTC, so two
   devices holding the same notes show them in the same order under the same choice.
-- **The change queue's step comes after Phase 2's**, as one more version by the rules of "Upgrading a file". A step
-  that adds a column to `notebooks`, `notes` or `blocks` makes the table again, as "Phase 2's upgrade steps" does
-  for `notes`, and must then make the queue's triggers on it again, which is why they are storage's; the queue's
+- **The change queue's step comes after Phase 2's**, as version 13 after the search index's 12, by the rules of
+  "Upgrading a file". A step that adds a column to `notebooks`, `notes` or `blocks` makes the table again, as
+  "Phase 2's upgrade steps" does for `notes`, and must then make the queue's triggers on it again, which is why they are storage's; the queue's
   tables and triggers are plain `CREATE`s. The engine's three tables come in the steps of its file part, which
   storage runs after its own at `Open`.
 

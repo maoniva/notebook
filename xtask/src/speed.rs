@@ -7,6 +7,7 @@ mod notebook_switching;
 mod reading;
 mod saving;
 mod scrolling;
+mod search;
 mod slice_writing;
 mod statistics;
 mod toolbar;
@@ -41,6 +42,7 @@ pub const ALL: &[Measurement] = &[
     slice_writing::MEASUREMENT,
     note_list::MEASUREMENT,
     notebook_switching::MEASUREMENT,
+    search::MEASUREMENT,
 ];
 
 /// The usage of `cargo xtask speed`, with the list of measurements.

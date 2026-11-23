@@ -16,6 +16,7 @@ mod reading_and_writing;
 mod reading_around_a_place;
 mod rebuilding;
 mod remote_change;
+mod search;
 mod sidebars;
 mod support;
 mod text_size;

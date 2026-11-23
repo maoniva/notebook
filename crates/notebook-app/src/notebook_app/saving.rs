@@ -55,6 +55,7 @@ impl NotebookApp {
         let view = self.view_to_save();
         if self.library.save(view, self.wall_time(time)) {
             self.tell_engine(notebook_sync_contract::ToEngine::Saved);
+            self.search_again();
         }
         self.ask_for_the_save_wake();
         self.follow_moved_notes();

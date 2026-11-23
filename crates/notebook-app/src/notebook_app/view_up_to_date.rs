@@ -127,6 +127,7 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         self.take_in_what_the_engine_sent();
+        self.take_in_search_answer();
     }
 
     pub(super) fn paper_in_place_of_blocks(&self) -> u32 {

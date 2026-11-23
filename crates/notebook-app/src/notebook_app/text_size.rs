@@ -3,7 +3,7 @@ use notebook_drawing::{DEFAULT_TEXT_SIZE, TEXT_SIZES, caret_rect_in_viewport};
 use notebook_editor::InterfaceModel;
 use notebook_view::ViewportAnchor;
 
-use super::{NotebookApp, text_size_steps};
+use super::NotebookApp;
 
 impl NotebookApp {
     /// The same app, drawing emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
@@ -96,4 +96,11 @@ fn nearest_text_size(saved: u32) -> u16 {
         .into_iter()
         .min_by_key(|text_size| u32::from(*text_size).abs_diff(saved))
         .unwrap_or(DEFAULT_TEXT_SIZE)
+}
+
+pub(super) const fn text_size_steps(default: u16) -> notebook_editor::TextSizeSteps {
+    notebook_editor::TextSizeSteps {
+        sizes: &TEXT_SIZES,
+        default,
+    }
 }
