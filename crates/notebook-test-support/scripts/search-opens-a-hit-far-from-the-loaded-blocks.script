@@ -288,7 +288,7 @@ note
   body "Line 3 of day 40"
   body "Line 4 of day 40"
   body "Line 5 of day 40"
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
