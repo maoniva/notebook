@@ -14,7 +14,8 @@ The design is fresh (ADR 0001). `docs/research/old-app-sync-transcription.md`, s
 reports on #169 say how the Swift app behaved; where this note agrees with it, the reason given here is the reason.
 
 **What it stands on.** `docs/design/generated-text.md` (4.2): the tables, the generation's text, sources,
-annotations and the edits on them. `docs/design/settings.md` (4.1): the model of settings, the settings pane, the
+annotations and the edits on them, as that note was amended to hold what this one asked of it ("What 4.2's note
+holds for this one"). `docs/design/settings.md` (4.1): the model of settings, the settings pane, the
 kit's `Panel` and `Form`. `docs/design/sync.md`: the host's key store, the remote change and the undo cut.
 `docs/research/transcription-providers.md` (#179) and `docs/research/photos-from-a-rust-host.md` (#178). The first
 build ticket checks each against the code on `main` and corrects this note where they differ.
@@ -55,7 +56,7 @@ These are for how the code is built, and stay out of the glossary.
 | Where the choices live | Settings of the reach every device, held by the library; a provider key in the host's key store, one item for each provider | "The choices", "Provider keys" |
 | Where a provider's JSON lives | `model-providers`, a kit crate of plain data with the network behind one trait | "The providers" |
 | Which thread calls a provider | A thread for each provider call, in `model-providers-net` | "The provider thread" |
-| How a reply becomes a generation | A parser in `notebook-transcribing` writes 4.2's `parsed` value; one flag is added to it | "The reply grammar", "What 4.2's note changes" |
+| How a reply becomes a generation | A parser in `notebook-transcribing` writes 4.2's `parsed` value and sets its flag 4 | "The reply grammar", "What 4.2's note holds for this one" |
 | How a generation becomes notes | A pure plan, then one storage request, taken into the open library as a remote change is | "From a generation to notes" |
 | What a request in flight does at Pause | It is abandoned and its answer dropped | "Pause, Continue and Cancel" |
 | What `generations.prompt` holds | Every text of the request but the image labels | "A request" |
@@ -83,7 +84,7 @@ kit:       … model-providers    model-providers-net
 | `model-providers-net`, new, an adapter | A thread for each provider call: reads the photos, sends the request through ureq over rustls, and wakes the app with the answer | Request shapes, parsing |
 | `notebook-transcribing`, new | The reply grammar and its parser; the previous text of a continuation; which pages go in a request; the plan that turns a generation into notes and blocks; the rules of a run as a state machine with no input or output; the cost estimate; the default prompts | Input or output, threads, JSON, a provider's name for anything |
 | `notebook-transcription-dialog`, new | What the transcription dialog and the progress strip show, built from kit controls that name actions | Another part's state, where the dialog lies |
-| `notebook-model` | `ParsedGeneration` gains the flag of "What 4.2's note changes" | |
+| `notebook-editing` | `preselect_alts`, the preselecting of one block's alts, which 4.5's Preselect Obvious Alts calls too ("From a generation to notes", rule 6) | |
 | `notebook-settings` | The settings of "The choices" | |
 | `notebook-store` | The columns and the table below, the requests of "Storage's requests", the upgrade step, and removing photo files with their rows | Decoding a photo |
 | `notebook-library` | Taking a committed generation into the open library | |
@@ -306,6 +307,9 @@ CREATE TABLE page_crops (
 - **Runs made before this step** (4.2's test libraries and the conversion of #184): finished when its generations
   name every page, and otherwise paused with the reason Set aside, which keeps it out of the progress strip. Its
   provider, model and thinking are its newest generation's, or empty; 8 pages a request, split on, the rest off.
+- **4.2's own inserts of a run and of a page**, in `notebook-test-support`, in its scene lines and in the
+  conversion, write only 4.2's columns (4.2, "`generation_runs`"). The ticket that builds this step makes them
+  write what the step gives such a row, so a library written after the step equals one upgraded by it.
 
 ### `transcription_pages`
 
@@ -815,16 +819,17 @@ a line feed and `Milk`, 53 bytes:
 
 | Block | Flags | Kind | Text | Annotations |
 |---|---|---|---|---|
-| 0 | 1, starts a note | body | `June 17th` | The date over 0 to 9: day 17 and month 6 shown, year 2026 guessed, since the text shows no year |
+| 0 | 1, starts a note | body | `June 17th` | The date over 0 to 9: day 17 and month 6 shown, year 2026 guessed, since the text shows no year; what the generation gave is the same |
 | 1 | 0 | body | `Today was a sunnny day and I went out.` | An alt over 12 to 18, which is 22 to 28 of the generation's text: `sunnny` with no confidence, `sunny` at 97 |
 | 2 | 0 | bullet | `Milk` | |
 
-Page 1 starts at 0 and page 2 at 39, where `went` begins. `parsed` is 180 bytes:
+Page 1 starts at 0 and page 2 at 39, where `went` begins. The date is 4.2's record of 19 bytes, whose bytes 14 to
+18, what the generation gave, equal its bytes 9 to 13. `parsed` is 185 bytes:
 
 ```
 01 03000000
 01 00 00 09000000 4a756e652031377468 00000000
-   0e000000 00000000 09000000 02 10 11 06 ea07
+   13000000 00000000 09000000 02 10 11 06 ea07 10 11 06 ea07
 00 00 00 26000000 546f6461792077617320612073756e6e6e792064617920616e6420492077656e74206f75742e 00000000
    35000000 0c000000 12000000 01 00 00 0190a4b26c0070008000000000000010 16000000 1c000000 02
             ff 0600 73756e6e6e79  61 0500 73756e6e79
@@ -842,13 +847,13 @@ Page 1 starts at 0 and page 2 at 39, where `went` begins. `parsed` is 180 bytes:
 ```
 
 gives two blocks: `but I wasn't sure at all.` with the flag 4, joins the text before it; and `6/19: Saw mother.`
-with the flag 1 and the date over 0 to 5, its year guessed. `parsed` is 99 bytes:
+with the flag 1 and the date over 0 to 5, its year guessed. `parsed` is 104 bytes:
 
 ```
 01 02000000
 04 00 00 19000000 6275742049207761736e2774207375726520617420616c6c2e 00000000 00000000
 01 00 00 11000000 362f31393a20536177206d6f746865722e 00000000
-   0e000000 00000000 05000000 02 10 13 06 ea07
+   13000000 00000000 05000000 02 10 13 06 ea07 10 13 06 ea07
 01000000 00000000
 ```
 
@@ -856,20 +861,32 @@ The parser's tests hold these two and a literal for each row of "When a reply ca
 a `<think>` block, a preamble, each list marker, an inline marker followed by a blank line, an unreadable stretch,
 the empty reading, punctuation at an alt's ends, each form of a date part, and a second date in one entry.
 
-## What 4.2's note changes
+## What 4.2's note holds for this one
 
-4.3 uses `docs/design/generated-text.md` as written, with these changes, each made to that note by the ticket
-named:
+4.3 uses `docs/design/generated-text.md` as written. When this note was first written it asked five things of
+that one. That note was amended before any of its code, and now holds four of them, which 4.2's tickets build; the
+fifth it leaves to this note by name.
 
-| Change | Why | Ticket |
+| What this note needs | Where it is | Who builds it |
 |---|---|---|
-| A parsed block's flags gain **4, joins the text before it**. Only block 0 may carry it, and never with flag 1 | Whether the first words run on from the earlier text is something only the reply says, and the commit and 4.6's viewer both need it. `parsed` is written once, so it cannot be worked out again later from `raw_text` | 6 |
-| `generation_runs` and `transcription_pages` gain the columns under "Tables", and `page_crops` is added | 4.2 left them to this note | 2 |
-| `generation_run_row` and `hidden` are kept by `CommitGeneration` as by a save | A commit puts blocks with sources outside a save | 8 |
-| "4.3's grammar says whether it ever does" becomes "4.3's grammar never does" for a guessed part with no value | "Dates" | 6 |
-| `ReadRunDates`' order is also what names a run's last note | "A request" | 7 |
+| A parsed block's flag **4, joins the text before it**: only block 0 may carry it, and never with flag 1 | 4.2's note, "The generation's text" | 4.2's ticket 4 stores it, reads it back and treats a `parsed` that breaks either rule as unreadable. 4.3's ticket 6 only sets it, in the parser, and ticket 8 joins by it |
+| `generation_run_row` and `hidden` kept by a commit as by a save | 4.2's note, "What `notes` gains": the keeping belongs to the put and the removal of a block, and a note a commit makes for a run that is not showing is hidden from the transaction that makes it | 4.2's tickets 4 and 5. Ticket 8 writes its blocks through that put and adds no rule |
+| A guessed part of a date with no value never comes from 4.3's grammar | 4.2's note, "A written date annotation", which keeps the form for the conversion of #184 | Nothing to build; "Dates" |
+| The order of `ReadRunDates` is also what names a run's last note | 4.2's note, "A run's notes in page order", as one query of the store's | 4.2's ticket 9. Ticket 7 reads the last note through it |
+| The columns of `generation_runs` and `transcription_pages` under "Tables", and `page_crops` | 4.2's note names them under its two tables and leaves them to this one | 4.3's ticket 2, the one thing 4.3 adds to 4.2's tables |
 
-Nothing in 4.2's bytes for a block, a source, an annotation or payload format 2 changes.
+That note changed in four more ways that this one follows:
+
+- **A written date annotation is 19 bytes**, its bytes 14 to 18 holding what the generation gave. The parser
+  writes them equal to bytes 9 to 13 ("Literal replies"), and the commit's date carry leaves them as they are.
+- **`ChooseReading` always leaves an alt resolved**, and preselecting is a function of its own that sets
+  auto-resolved. It is 4.3's to build ("From a generation to notes", rule 6).
+- **A note's summary names its generation run**, which every answer that writes blocks gives. `CommitGeneration`'s
+  answer gives it for each note the commit made ("Writing it").
+- **The script form** of sources, annotations and a transcription in the scene is that note's "In scripts", which
+  "Scripts" below builds on.
+
+4.3 changes nothing in 4.2's bytes for `parsed`, a block, a source, an annotation or payload format 2.
 
 **What 4.1's note changes.** Nothing in its storage, records or merge. `notebook-settings` gains the rows of "The
 choices"; `notebook-settings-pane` gains the two modules; the kit's `TextField` gains a concealed form and many
@@ -1010,14 +1027,26 @@ the last note of the run that holds a written date annotation, with its parts.
    The join is 4.2's "Join" with one space between the two texts, which has no source. The joined block keeps its
    id, its kind and its order key.
 5. **A second written date annotation** in a note that holds one is dropped, the text kept (4.2).
-6. **Confident alts.** With the run's `resolve_confident_alts` on, each alt whose most confident reading is at
-   least 95, and is not reading 0, is given that reading by 4.2's `ChooseReading` and stored as auto-resolved at
-   the commit's time. Of two readings equally confident the earlier is taken. This is #191's rule, "most
-   confident", which is also #187's "first" whenever the model lists its best reading first. The generation's own
-   `parsed` keeps every alt unresolved.
+6. **Confident alts.** With the run's `resolve_confident_alts` on, each block is passed through
+   **`preselect_alts(block, time)`**, a pure function of `notebook-editing` that this note defines and 4.3's
+   ticket 8 builds: every unresolved alt of the block whose most confident reading has a confidence of at least
+   95 becomes auto-resolved at `time`, here the commit's, with that reading as its text.
+   - **Most confident, not first.** #187 says "first reading" and #191 "most confident reading". They are two
+     rules wherever the model lists a likelier reading after another, and this note takes #191's. Of two readings
+     equally confident the earlier in the alt is taken, so reading 0 before any other. A reading with no
+     confidence is never the most confident.
+   - **It is not `ChooseReading`,** which always leaves an alt resolved (4.2, "Choosing a reading"). The function
+     puts the reading's text in as that edit does, with no source over it, and sets the state itself. When the
+     most confident reading is reading 0 the text and its source stay as they are and the alt is auto-resolved
+     all the same: the model was sure of what it wrote, so it is no stop for review.
+   - **One function for both phases.** 4.5's Preselect Obvious Alts is this function over each block of a run
+     already made (`docs/design/alts-mode.md`), so a run preselected at Start and one preselected afterwards hold
+     the same blocks.
+   - The generation's own `parsed` keeps every alt unresolved.
 7. **Date parts carry.** A new note's guessed month and year take the value carried from the run's last note that
    holds a written date annotation, by 4.2's "The carry", when that note's same part is resolved or auto-resolved.
-   The walk goes on through the commit's own notes in order.
+   The walk goes on through the commit's own notes in order. A part that takes a value is auto-resolved, and what
+   the generation gave it, the annotation's bytes 14 to 18, stays.
 8. **No correction is carried in** (#191): a generation's text arrives as the model wrote it.
 
 **What the plan gives** is a `GenerationCommit`: the generation's row and its pages; the notes to make; the blocks
@@ -1034,12 +1063,14 @@ reasons, and reuses its parts:
    most three times, after which the run pauses, Paused. Otherwise the plan is made and
    `StorageRequest::CommitGeneration` is sent, and **the interface thread waits for its answer**, as it does for
    `ApplyRemoteChange`, so that no save slips between the write and the open library taking it in.
-3. **Storage writes it in one transaction**: the generation and its pages; the notes; the blocks, by the save's
-   own puts, which keep `block_generations`, the note's rebuildable columns, the search index and the change queue
-   by their triggers; the run's state; the switch. It refuses the whole commit when the tail's last block is no
+3. **Storage writes it in one transaction**: the generation and its pages; the notes; the blocks, by the one put
+   every request that writes blocks goes through, which keeps `block_generations` and the notes' rebuildable
+   columns (4.2, "What `notes` gains") while the triggers keep the search index and the change queue; the run's
+   state; the switch. It refuses the whole commit when the tail's last block is no
    longer as the plan read it, and `notebook-app` reads the tail again.
 4. **The open library takes in what was written** through its one applier, as a patch that is not an undo step,
-   and answers with the notes made and the blocks changed. `notebook-app` lays out what is loaded and asks for a
+   and answers with the notes made and the blocks changed. Each note made comes with its generation run, which
+   the open library puts into the note's summary (4.2). `notebook-app` lays out what is loaded and asks for a
    frame.
 
 - **Undo stays valid.** New notes and new blocks are named by no undo step. The joined block may be: the history
@@ -1185,8 +1216,28 @@ answer for a provider or a host.
 | `expect generation <n> pages <a> to <b>, context <c or none>` | A generation's pages, by their place in the transcription |
 | `expect generations <n>` | How many generations the library holds |
 
-- Notes and blocks are asserted by the steps scripts have; a block line gains `sources <n>` and
-  `alt <state> <start> to <end>` with 4.2's tickets.
+- **Notes and blocks are asserted by `expect note <n> blocks`,** with each block's sources and annotations as the
+  literal words of 4.2's block line (`docs/design/generated-text.md`, "In scripts"), which 4.2's ticket 2 builds.
+  A generation a run makes during a script is numbered after the scene's generations, in the order made, and its
+  id is fixed, so a block line names it as it names one the scene wrote. After the first reply of "Literal
+  replies" is committed for a run with no generation before it:
+
+```
+expect note 1 blocks body "June 17th" source 0 to 9 generation 1 at 0 date 0 to 9 month shown 6 day shown 17 year guessed 2026, body "Today was a sunnny day and I went out." source 0 to 38 generation 1 at 10 alt 12 to 18 unresolved generation 1 22 to 28 reading "sunnny" reading "sunny" 97, bullet "Milk" source 0 to 4 generation 1 at 49
+```
+
+- **A transcription in the scene** is written with 4.2's lines, `transcription pages`, `generation run`,
+  `generation pages` and `notes of generation` (that note, "In scripts"), which 4.2's ticket 4 builds. From 4.3's
+  upgrade step on they write its columns too, and two of them take more words:
+
+| Line | What 4.3 gives it |
+|---|---|
+| `transcription pages <n>` | Its pages do not wait, were added at the transcription's time, and have no photo, as a page the conversion of #184 made |
+| `transcription pages <n> photos "<file>", ...` | Each page has that literal photo of `notebook-test-support/photos/` as its page photo, one for each page in order, with its size in the row and its file in the transcription's folder |
+| `generation run` | The run is stored as "Tables" says of a run made before the step: finished when the generations under it name every page, and otherwise paused, Set aside; its provider, model and thinking its newest generation's; 8 pages a request, split on, the rest off |
+| `generation run paused` | The same run paused with the reason Paused, so the progress strip shows it and Continue goes on from its first unread page |
+
+  A transcription that is not started is not written in the scene: a script reaches one by `photos arrive`.
 - A recorded reply is a file a person can read: the first line the status, then headers, a blank line and the
   body. `tools/record-provider-reply` writes one from a real call with the owner's key, by hand only, never in
   `verify`, and removes the key from what it writes by `remove_key`.
@@ -1201,7 +1252,8 @@ By the spec's testing decisions, through the highest seam that shows each:
   of forms; the cost's literal; an address outside the five refused.
 - **`notebook-transcribing`**: the parser against "Literal replies" and its list; `plan_request` for the page
   counts, the byte limit, the context page and the previous text's cut; `plan_commit` for split on and off, the
-  join and each condition that refuses it, confident alts at 95 and 94, the date carry, a second date; the
+  join and each condition that refuses it, confident alts at 95 and 94, a likelier reading listed second, reading
+  0 the most confident, the date carry, a second date; the
   estimate's literal; `RunQueue` stepped through a run, a failure of each kind, two runs in turn, Pause with an
   answer in flight, and Cancel with no generation.
 - **Storage**, on real files: the step from the version before, with a finished run, an unfinished one and a
@@ -1262,13 +1314,13 @@ passing. Every ticket takes the spec's own blockers (#194): #185, #181 and #157.
 | Ticket | What it takes from this note | Blocked by |
 |---|---|---|
 | 1. The iPhone experiment | On a real iPhone, from the Rust host: the system camera kept open for several photos, the hand-declared photo picker, and `BGContinuedProcessingTask` with its limits. It builds nothing that ships, writes `docs/research/`, and corrects "What the host contract gains" and "Leaving the app" | |
-| 2. Pages and their photos in storage | The whole upgrade step, for all three tables; `transcription_pages`' columns, `page_crops`, `PhotoFolder`, the waiting pages' requests, files removed and swept | 4.2's ticket 4 |
+| 2. Pages and their photos in storage | The whole upgrade step, for all three tables; `transcription_pages`' columns, `page_crops`, 4.2's inserts and scene lines writing the new columns, `PhotoFolder`, the waiting pages' requests, files removed and swept | 4.2's ticket 4 |
 | 3. Choosing and preparing photos on Linux | `photo_sources`, `ChoosePhotos`, `PhotoArrived`, `PreparePhoto`, `host-shared`'s preparing, the Linux file chooser, the HEIC refusal, the test host's steps | 2 |
 | 4. The kit's grid, concealed field, menu on a hold and progress strip | "What the interface kit gains", the pages of `ControlsApp` | 4.1's kit tickets for the panel and the form |
 | 5. The providers | `model-providers`: the five requests and replies, the failures, the lists of models, the limits, the price table, `remove_key`, the recorded provider; `model-providers-net` and its thread; a recorded reply of each provider through `tools/record-provider-reply` | |
-| 6. The reply grammar | The default prompts with their hashes, `parse_reply`, flag 4 in 4.2's `parsed`, "Literal replies" | 4.2's ticket 4 |
+| 6. The reply grammar | The default prompts with their hashes, `parse_reply`, which sets the flag 4 that 4.2's ticket 4 stores and reads, "Literal replies" | 4.2's ticket 4 |
 | 7. A request | `plan_request`, the previous text, `ReadNextRequest`, the estimate | 2, 5, 6; 4.2's ticket 9 |
-| 8. From a generation to notes | `plan_commit`, `ReadRunTail`, `CommitGeneration`, the open library taking it in, the undo cut | 6, 7; 4.2's tickets 5, 7 and 9 |
+| 8. From a generation to notes | `plan_commit`, `preselect_alts` in `notebook-editing`, `ReadRunTail`, `CommitGeneration`, the open library taking it in, the undo cut | 6, 7; 4.2's tickets 5, 7 and 9 |
 | 9. Provider keys in settings | The section, the check on Save, the key store requests, `ProviderKeys`, a key never shown | 4, 5; 4.1's settings pane ticket; #157 |
 | 10. The prompt editor in settings | The two settings, the Development section, the editor, the field of many lines | 4.1's settings pane ticket |
 | 11. The run | The use of `generation_runs`' columns, `RunQueue`, Start, Pause, Continue, Cancel, the failures, the active runs paused at open, two runs in turn, `ReadRunQueue`, the strip in the notes sidebar and its details | 4, 8, 9 |
