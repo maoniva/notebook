@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::fs;
-use std::path::PathBuf;
 use std::io::Write as _;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 pub const SMALL_LAYERS: &str = r#"

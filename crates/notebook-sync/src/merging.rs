@@ -74,7 +74,10 @@ pub fn merged_slice(
         random,
     };
     let notes_first = merging.bring_back_notes_deleted_for_good(slice);
-    for pulled in slice.iter().filter(|pulled| !notes_first.contains(&pulled.id)) {
+    for pulled in slice
+        .iter()
+        .filter(|pulled| !notes_first.contains(&pulled.id))
+    {
         if let Some(read) = reading.records.iter().find(|read| read.id == pulled.id) {
             merging.take(pulled, read);
         }

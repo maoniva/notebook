@@ -516,12 +516,17 @@ fn a_block_kept_beside_whose_place_another_block_holds_is_refused_with_the_block
     let written = written(answer);
     assert_eq!(
         written.refused,
-        [ContentId::Block(block_id(40)), ContentId::Block(block_id(0))]
+        [
+            ContentId::Block(block_id(40)),
+            ContentId::Block(block_id(0))
+        ]
     );
     assert_eq!(seen, [Vec::<ContentId>::new()]);
     assert_eq!(
         stored(&asker, ContentId::Block(block_id(0))).content,
-        Some(Content::Block(note_blocks(0, &["note 0 block 0"], 0).remove(0)))
+        Some(Content::Block(
+            note_blocks(0, &["note 0 block 0"], 0).remove(0)
+        ))
     );
     assert_eq!(stored(&asker, ContentId::Block(block_id(40))).content, None);
 }
@@ -550,7 +555,10 @@ fn a_block_kept_beside_is_refused_when_the_change_number_of_the_block_after_it_m
     );
     assert_eq!(
         written(answer).refused,
-        [ContentId::Block(block_id(42)), ContentId::Block(block_id(0))]
+        [
+            ContentId::Block(block_id(42)),
+            ContentId::Block(block_id(0))
+        ]
     );
     assert_eq!(
         stored(&asker, ContentId::Block(block_id(0))).content,
@@ -575,7 +583,10 @@ fn a_block_kept_beside_and_the_block_after_it_are_written_together() {
     assert_eq!(written(answer).refused, []);
     assert_eq!(
         seen,
-        [vec![ContentId::Block(block_id(42)), ContentId::Block(block_id(0))]]
+        [vec![
+            ContentId::Block(block_id(42)),
+            ContentId::Block(block_id(0))
+        ]]
     );
     assert_eq!(
         stored(&asker, ContentId::Block(block_id(42))).content,

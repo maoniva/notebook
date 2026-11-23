@@ -118,7 +118,9 @@ pub fn write_remote_change(
                 continue;
             }
             let mut run = vec![item];
-            while let Some(next) = items.next_if(|next| is_block_put(next) && !next.written_with_next) {
+            while let Some(next) =
+                items.next_if(|next| is_block_put(next) && !next.written_with_next)
+            {
                 notes.extend(notes_of(database, &next)?);
                 run.push(next);
             }
