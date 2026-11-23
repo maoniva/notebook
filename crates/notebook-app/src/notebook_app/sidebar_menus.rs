@@ -7,6 +7,8 @@ use notebook_notes_sidebar::{
     NotebookDialogKind, NotebookSwitcher, SwitcherChoice, SwitcherPlace,
 };
 
+use interface_kit::MenuOpened;
+
 use super::NotebookApp;
 
 impl NotebookApp {
@@ -154,7 +156,11 @@ impl NotebookApp {
         };
         let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
         if let Some(header) = self.sidebars.notes_header.as_mut() {
-            header.open_note_order_menu((offers, within), (by_key, time), &mut self.fonts);
+            header.open_note_order_menu(
+                (offers, within),
+                MenuOpened { by_key, time },
+                &mut self.fonts,
+            );
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -183,7 +189,7 @@ impl NotebookApp {
                 all: &notebooks,
                 current,
             };
-            switcher.open_menu(notebooks, (by_key, time), &mut self.fonts);
+            switcher.open_menu(notebooks, MenuOpened { by_key, time }, &mut self.fonts);
             self.requests.push(HostRequest::Frame);
         }
     }

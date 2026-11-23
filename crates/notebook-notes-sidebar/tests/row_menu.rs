@@ -6,7 +6,7 @@ use host_contract::{
 };
 use interface_kit::Theme;
 use notebook_model::{Id, NoteId, NotebookId};
-use notebook_notes_sidebar::{NoteListAsk, NoteRowMenu, NoteRowMenuOffers};
+use notebook_notes_sidebar::{NoteListAsk, NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening};
 use notebook_store::NotebookSummary;
 use text_layout::Fonts;
 
@@ -43,21 +43,18 @@ fn press(menu: &mut NoteRowMenu, key: NamedKey) -> Option<NoteListAsk> {
 }
 
 fn choose_last_notebook(submenu_place: usize, others: &[NotebookSummary]) -> Option<NoteListAsk> {
-    let mut menu = NoteRowMenu::open(
-        (
-            NOTE,
-            "Groceries",
-            NoteRowMenuOffers::Note {
-                other_notebooks: others,
-            },
-        ),
-        (
-            Point::new(10.0, 10.0),
-            Rect::new(Point::new(0.0, 0.0), Size::new(1200.0, 800.0)),
-        ),
-        (Theme::LIGHT, HostTime(Duration::ZERO)),
-        &mut Fonts::bundled(),
-    );
+    let opening = NoteRowMenuOpening {
+        note: NOTE,
+        label: "Groceries",
+        offers: NoteRowMenuOffers::Note {
+            other_notebooks: others,
+        },
+        at: Point::new(10.0, 10.0),
+        within: Rect::new(Point::new(0.0, 0.0), Size::new(1200.0, 800.0)),
+        theme: Theme::LIGHT,
+        time: HostTime(Duration::ZERO),
+    };
+    let mut menu = NoteRowMenu::open(opening, &mut Fonts::bundled());
     for _ in 0..=submenu_place {
         press(&mut menu, NamedKey::ArrowDown);
     }

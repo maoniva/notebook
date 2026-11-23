@@ -43,7 +43,7 @@ pub use notebook_switcher::{
     SwitcherChoice, SwitcherPlace, SwitcherResponse, TitlePlace, title_scale,
 };
 pub use row_date::{row_date, row_date_in_order};
-pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuResponse};
+pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening, NoteRowMenuResponse};
 pub use search_field::{SEARCH_FIELD, SearchField, search_band};
 pub use search_snippet::search_snippet;
 pub use strip_layout::NotesSidebarOnStrip;

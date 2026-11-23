@@ -7,7 +7,7 @@ use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
+    MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::NotebookId;
@@ -209,7 +209,7 @@ impl NotebookSwitcher {
     pub fn open_menu(
         &mut self,
         notebooks: LibraryNotebooks<'_>,
-        (by_key, time): (bool, HostTime),
+        MenuOpened { by_key, time }: MenuOpened,
         fonts: &mut Fonts,
     ) {
         self.time = self.time.max(time);

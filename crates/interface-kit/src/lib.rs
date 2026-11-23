@@ -61,7 +61,9 @@ pub use list::{
     List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
     RowSwipeAction, cut_to_width,
 };
-pub use menu::{Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpening, MenuResponse};
+pub use menu::{
+    Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
+};
 pub use outline::rounded_path;
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};

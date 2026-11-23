@@ -7,7 +7,7 @@ use geometry::{Point, Rect};
 use host_contract::{HostEvent, HostRequest, HostTime, PointerEvent};
 use interface_kit::{
     ControlDescriptions, ControlId, ControlState, HeaderButton, HeaderButtonPlace, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
+    MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::{NamedAction, NoteListShows};
 use notebook_model::NoteOrder;
@@ -217,7 +217,7 @@ impl NotesSidebarHeader {
     pub fn open_note_order_menu(
         &mut self,
         (offers, within): (NoteOrderMenuOffers, Rect),
-        (by_key, time): (bool, HostTime),
+        MenuOpened { by_key, time }: MenuOpened,
         fonts: &mut Fonts,
     ) {
         self.time = self.time.max(time);

@@ -60,6 +60,10 @@ pub struct NoteActionsOpening {
     pub by_key: bool,
     /// When it opened.
     pub time: HostTime,
+    /// The wall clock's time when it opened, which its dates are read against.
+    pub now: Time,
+    /// The theme it is drawn in.
+    pub theme: Theme,
 }
 
 /// What a person chose of a note's actions.
@@ -107,13 +111,9 @@ pub struct NoteActions {
 }
 
 impl NoteActions {
-    /// Opens the actions menu of the note `opening` names, listing `dates`, in words worked out at `now`.
-    pub fn open_menu(
-        &mut self,
-        opening: NoteActionsOpening,
-        (dates, now): (NoteDates, Time),
-        (theme, fonts): (Theme, &mut Fonts),
-    ) {
+    /// Opens the actions menu of the note `opening` names, listing `dates`, in words worked out at its now.
+    pub fn open_menu(&mut self, opening: NoteActionsOpening, dates: NoteDates, fonts: &mut Fonts) {
+        let NoteActionsOpening { now, theme, .. } = opening;
         let written_words = dates.written.map_or_else(
             || "None".to_owned(),
             |day| written_day_words(day, now, true),
@@ -160,13 +160,14 @@ impl NoteActions {
     }
 
     /// Opens the calendar of the note `opening` names, at its written day or the day it was created, with today the
-    /// day of `now`, counted in UTC (`docs/not-yet.md`).
+    /// day of its now, counted in UTC (`docs/not-yet.md`).
     pub fn open_calendar(
         &mut self,
         opening: NoteActionsOpening,
-        (dates, now): (NoteDates, Time),
-        (theme, fonts): (Theme, &mut Fonts),
+        dates: NoteDates,
+        fonts: &mut Fonts,
     ) {
+        let NoteActionsOpening { now, theme, .. } = opening;
         let panel = CalendarPanel::open(
             written_date_calendar(dates, now),
             CalendarPanelOpening {

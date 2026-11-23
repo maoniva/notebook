@@ -34,6 +34,26 @@ pub enum NoteRowMenuOffers<'a> {
     Deleted,
 }
 
+/// How a row's menu opens: on which note's row, labelled with its note preview, with the items `offers` gives, at a
+/// point inside a room, in a theme, at a time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoteRowMenuOpening<'a> {
+    /// The row's note.
+    pub note: NoteId,
+    /// The row's note preview, which labels the menu.
+    pub label: &'a str,
+    /// Which row it opens on, which decides its items.
+    pub offers: NoteRowMenuOffers<'a>,
+    /// The point it opens at.
+    pub at: Point,
+    /// The room it stays inside.
+    pub within: Rect,
+    /// The theme it is drawn in.
+    pub theme: Theme,
+    /// When it opens.
+    pub time: HostTime,
+}
+
 /// What a choice in a row's menu did.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct NoteRowMenuResponse {
@@ -59,15 +79,18 @@ pub struct NoteRowMenu {
 }
 
 impl NoteRowMenu {
-    /// Opens the menu of `note`'s row, labelled with its note preview, at `at`, inside `within`, with the items
-    /// `offers` gives.
+    /// Opens the menu of a row as `opening` says.
     #[must_use]
-    pub fn open(
-        (note, label, offers): (NoteId, &str, NoteRowMenuOffers<'_>),
-        (at, within): (Point, Rect),
-        (theme, time): (Theme, HostTime),
-        fonts: &mut Fonts,
-    ) -> Self {
+    pub fn open(opening: NoteRowMenuOpening<'_>, fonts: &mut Fonts) -> Self {
+        let NoteRowMenuOpening {
+            note,
+            label,
+            offers,
+            at,
+            within,
+            theme,
+            time,
+        } = opening;
         let mut other_notebooks = Vec::new();
         let items = match offers {
             NoteRowMenuOffers::Deleted => vec![

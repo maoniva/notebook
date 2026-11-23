@@ -150,6 +150,15 @@ pub struct MenuOpening {
     pub time: HostTime,
 }
 
+/// When a menu opens, and whether a key opened it rather than a press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuOpened {
+    /// Whether a key opened it, so that it starts with its first item highlighted.
+    pub by_key: bool,
+    /// When it opened.
+    pub time: HostTime,
+}
+
 /// What a menu did with an event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MenuResponse<K> {

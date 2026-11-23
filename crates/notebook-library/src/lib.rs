@@ -29,6 +29,7 @@ mod taking_in;
 mod undoing;
 mod window_place;
 
+pub use note_copies::NoteCopy;
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
 pub use saving::{SAVE_DELAY, SAVE_RETRY_DELAY, ViewToSave};
 pub use search::SearchAnswer;
