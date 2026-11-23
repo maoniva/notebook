@@ -3,6 +3,8 @@ use notebook_editor::{
     ToolbarShowing,
 };
 
+use notebook_model::NoteOrder;
+
 use crate::interface_model::{FixedNotebook, STEPS, apply, note_id};
 
 const NOTES_ONLY: OpenSidebars = OpenSidebars {
@@ -190,4 +192,32 @@ fn on_the_strip_a_sidebar_that_opens_hides_the_toolbar() {
         .apply(Action::SettleSidebars(INFO_ONLY), &mut notebook)
         .expect("settling the sidebars reads nothing");
     assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
+}
+
+#[test]
+fn notes_are_in_written_order_until_an_order_is_chosen_and_each_choice_sets_its_order() {
+    let mut notebook = FixedNotebook::of(&[]);
+    let mut model = InterfaceModel::new(13, STEPS);
+    let mut orders = vec![model.note_order()];
+    for order in [NoteOrder::Modified, NoteOrder::Created, NoteOrder::Written] {
+        let applied = apply(&mut model, NamedAction::SetNoteOrder(order), &mut notebook)
+            .expect("an order reads nothing");
+        assert!(applied.taken);
+        orders.push(model.note_order());
+    }
+    assert_eq!(
+        orders,
+        [
+            NoteOrder::Written,
+            NoteOrder::Modified,
+            NoteOrder::Created,
+            NoteOrder::Written
+        ]
+    );
+}
+
+#[test]
+fn the_note_order_a_device_kept_replaces_the_written_order_of_a_first_launch() {
+    let model = InterfaceModel::new(13, STEPS).with_note_order(NoteOrder::Created);
+    assert_eq!(model.note_order(), NoteOrder::Created);
 }

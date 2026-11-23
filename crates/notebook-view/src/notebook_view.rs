@@ -137,6 +137,25 @@ impl NotebookView {
         self.notes_changed_since_run.clear();
     }
 
+    /// Puts the notes in the order of `notes_in_order`, which names every note the view holds, and replaces the laid
+    /// out blocks with `run`, which is one run in that order. `kept`'s block, which `run` holds, keeps its place on
+    /// screen as far as the notebook view's ends allow, and becomes the viewport anchor. Every note keeps its height,
+    /// so the notebook height does not change.
+    pub fn reorder_notes(&mut self, notes_in_order: &[NoteId], run: LaidOutRun, kept: ViewportAnchor) {
+        self.notes.sort_by_key(|entry| {
+            notes_in_order
+                .iter()
+                .position(|note| *note == entry.id)
+                .unwrap_or(usize::MAX)
+        });
+        self.remember_places_left_behind(&run);
+        self.run_place = self.run_place_kept(&run);
+        self.run = run;
+        self.anchor = Some(kept);
+        self.place_again(Anchoring::MoveToAnchor);
+        self.notes_changed_since_run.clear();
+    }
+
     /// Holds margins when `held` is true: from then on, each note that [`Self::change_note`] changes keeps the
     /// margins it had before its first change. When `held` is false, every held margin is given up and each note
     /// view's margins follow its size again.
