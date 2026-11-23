@@ -5,8 +5,7 @@ use crate::checks::{self, Check};
 use crate::exceptions::{self, EXCEPTIONS_FILE, Exception};
 use crate::workspace::Workspace;
 
-/// The argument to `cargo xtask check` that runs only the checks that read docs.
-pub const DOCS_FLAG: &str = "--docs";
+const DOCS_FLAG: &str = "--docs";
 
 pub fn run(root: &Path, check_names: &[String]) -> ExitCode {
     let Some(selected) = select_checks(check_names) else {
