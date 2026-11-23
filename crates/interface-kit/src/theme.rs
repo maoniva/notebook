@@ -58,6 +58,8 @@ pub struct Theme {
     pub secondary_ink: Colour,
     /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
     pub list_reveal_millis: u16,
+    /// How a row a finger swiped springs back to its place as the finger lifts.
+    pub row_return_spring: SpringTimes,
     /// The fill of a menu's panel: the paper, opaque.
     pub panel_fill: Colour,
     /// A destructive item's label.
@@ -168,6 +170,8 @@ pub struct ControlSizes {
     pub list_hover_action_size: u16,
     /// The width and height of the picture on a list row's action that shows under the mouse.
     pub list_hover_action_picture_size: u16,
+    /// How wide the picture a finger's swipe of a row uncovers is.
+    pub list_swipe_picture_size: u16,
     /// The type of a control's letters.
     pub label: ParagraphStyle,
     /// The type of a worded control's word.
@@ -359,6 +363,10 @@ impl Theme {
         },
         secondary_ink: with_alpha(LIGHT_INK, 128),
         list_reveal_millis: 180,
+        row_return_spring: SpringTimes {
+            response_millis: 300,
+            damping_percent: 80,
+        },
         panel_fill: Colour::opaque(255, 254, 252),
         destructive: Colour::opaque(201, 52, 37),
         submenu_rest_millis: 200,

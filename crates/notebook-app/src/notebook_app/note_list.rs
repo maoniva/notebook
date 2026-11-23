@@ -119,6 +119,9 @@ impl NotebookApp {
         if response.redraw {
             self.requests.push(HostRequest::Frame);
         }
+        if let Some(haptic) = response.haptic {
+            self.play_haptic(haptic);
+        }
         let acted = response.action.is_some() || response.ask.is_some();
         if let Some(action) = response.action {
             self.end_composition_for_own_change();
@@ -234,6 +237,13 @@ impl NotebookApp {
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.describe(sidebar, descriptions);
         }
+    }
+
+    pub(super) fn note_list_claims_finger(&self, pointer: &PointerEvent) -> bool {
+        self.sidebars
+            .note_list
+            .as_ref()
+            .is_some_and(|note_list| note_list.finger_leans_into_swipe(pointer))
     }
 
     fn notes_sidebar_shows(&self) -> bool {

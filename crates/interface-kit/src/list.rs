@@ -17,9 +17,11 @@ mod keys;
 mod pointer;
 mod row_actions;
 mod row_lines;
+mod swiping;
 
 pub use row_actions::{RowAction, RowActionShows};
 pub use row_lines::{cut_to_width, width_of};
+pub use swiping::RowSwipeAction;
 
 /// Where a list lies, how many rows it has, and the room it keeps clear above its first row and below its last.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +50,8 @@ pub struct ListRow {
     pub second_line: Option<String>,
     /// The buttons at its trailing end, in order from its leading side. Its lines give up their room to them.
     pub actions: Vec<RowAction>,
+    /// What a finger's swipe to the right uncovers, when the row can be swiped.
+    pub swipe: Option<RowSwipeAction>,
 }
 
 /// What an event a list took did, beside scrolling it.
@@ -62,6 +66,8 @@ pub enum ListActivation {
         /// Which of its actions.
         action: usize,
     },
+    /// A finger swiped the row to the right past its threshold and lifted.
+    Swiped(usize),
     /// A secondary press on the row asks for its menu at a point of the app area. The list opens none itself.
     MenuWanted {
         /// The row.
@@ -80,6 +86,8 @@ pub struct ListResponse {
     pub redraw: bool,
     /// What the event activated.
     pub activated: Option<ListActivation>,
+    /// The haptic a swipe asks the host for as it crosses its threshold.
+    pub haptic: Option<host_contract::Haptic>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +128,8 @@ pub struct List {
     held: Option<HeldRow>,
     reveal: Option<Eased>,
     glide: Option<gliding::Glide>,
+    swipe: Option<swiping::RowSwipe>,
+    row_return: Option<swiping::RowReturn>,
 }
 
 impl List {
@@ -141,6 +151,8 @@ impl List {
             held: None,
             reveal: None,
             glide: None,
+            swipe: None,
+            row_return: None,
         }
     }
 
@@ -183,6 +195,8 @@ impl List {
         self.held = None;
         self.hovered = None;
         self.hovered_action = None;
+        self.swipe = None;
+        self.row_return = None;
     }
 
     /// How many rows it has, built or not.
@@ -290,7 +304,12 @@ impl List {
     /// keyboard's focus, the keys that move among its rows.
     pub fn handle_event(&mut self, event: &HostEvent) -> ListResponse {
         let looks = self.looks();
-        let scrolled = self.scroll.handle_event(event);
+        let swiped_finger = self.swipes() && matches!(event.kind, HostEventKind::Pointer(_));
+        let scrolled = if swiped_finger {
+            crate::ScrollResponse::default()
+        } else {
+            self.scroll.handle_event(event)
+        };
         let mut response = ListResponse {
             taken: scrolled.taken,
             ..ListResponse::default()
@@ -304,12 +323,14 @@ impl List {
             response.redraw = true;
         }
         match &event.kind {
-            HostEventKind::Pointer(pointer) if !scrolled.moved => {
-                if let Some(activated) = self.take_pointer(pointer, &mut response.taken) {
-                    response.activated = Some(activated);
-                }
+            HostEventKind::Pointer(pointer) if !scrolled.moved || self.swipes() => {
+                let taken = self.take_pointer(pointer, event.time, &mut response);
+                response.taken |= taken;
             }
-            HostEventKind::Pointer(_) => self.held = None,
+            HostEventKind::Pointer(_) => {
+                self.held = None;
+                self.swipe = None;
+            }
             HostEventKind::Key(key) if self.focused => {
                 let (taken, activated) = self.take_key(key);
                 response.taken |= taken;
@@ -335,13 +356,16 @@ impl List {
             }
         }
         self.advance_glide(time);
+        self.advance_row_return(time);
         self.keep_rows_wanted();
     }
 
     /// Whether nothing of its own moves at `time`.
     #[must_use]
     pub fn is_still(&self, time: HostTime) -> bool {
-        self.reveal.is_none_or(|reveal| reveal.is_still(time)) && self.glide_is_still(time)
+        self.reveal.is_none_or(|reveal| reveal.is_still(time))
+            && self.glide_is_still(time)
+            && self.row_return_is_still(time)
     }
 
     /// When its scroll view's own momentum next wants a wake.
@@ -352,7 +376,7 @@ impl List {
 
     /// What it asks of the host: its scroller, and a frame while it reveals a row.
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if self.reveal.is_some() || self.glide.is_some() {
+        if self.reveal.is_some() || self.glide.is_some() || self.row_moves() {
             requests.push(HostRequest::Frame);
         }
         self.scroll.drain_requests(requests);
@@ -365,8 +389,9 @@ impl List {
             .is_some_and(|visible| visible.contains(point))
     }
 
-    const fn looks(&self) -> ListLooks {
+    fn looks(&self) -> ListLooks {
         (
+            self.swiped_travel().map(f32::to_bits),
             self.hovered,
             self.hovered_action,
             self.held,
@@ -470,6 +495,7 @@ impl List {
 }
 
 type ListLooks = (
+    Option<u32>,
     Option<usize>,
     Option<(usize, usize)>,
     Option<HeldRow>,

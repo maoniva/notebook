@@ -35,7 +35,10 @@ impl List {
         let marked = self.marked == Some(row);
         if marked {
             self.draw_marked_border(rect, paper, items);
-        } else {
+        }
+        self.draw_swipe_picture(row, rect, items);
+        let rect = self.moved_by_swipe(row, rect);
+        if !marked {
             self.draw_row_fill(row, rect, items);
         }
         if self.focused && self.keys_on == Some(row) {

@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size};
 use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, ScrollerName};
 use interface_kit::{
     ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Picture, RowAction,
-    RowActionShows, Theme,
+    RowActionShows, RowSwipeAction, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
@@ -51,6 +51,8 @@ pub struct NoteListResponse {
     pub action: Option<Action>,
     /// What a press on a row's action or a secondary press on a row asks of the note list's user.
     pub ask: Option<NoteListAsk>,
+    /// The haptic a row's swipe asks the host for.
+    pub haptic: Option<host_contract::Haptic>,
 }
 
 /// What a row's action or menu asks of the note list's user, which decides whether to ask the person first.
@@ -207,6 +209,10 @@ impl NoteList {
                 RowActionShows::OnHover,
             )]
         };
+        let swipe = (!rows.are_deleted()).then(|| RowSwipeAction {
+            label: DELETE_NOTE.to_owned(),
+            picture: TRASH,
+        });
         let list_rows = wanted
             .clone()
             .filter_map(|row| {
@@ -222,6 +228,7 @@ impl NoteList {
                         .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
                     second_line: Some(second_line),
                     actions: actions.clone(),
+                    swipe: swipe.clone(),
                 })
             })
             .collect();
@@ -260,6 +267,7 @@ impl NoteList {
         let mut answer = NoteListResponse {
             taken: response.taken,
             redraw: response.redraw,
+            haptic: response.haptic,
             ..NoteListResponse::default()
         };
         let Some(activated) = response.activated else {
@@ -267,6 +275,7 @@ impl NoteList {
         };
         let row = match activated {
             ListActivation::Row(row)
+            | ListActivation::Swiped(row)
             | ListActivation::Action { row, .. }
             | ListActivation::MenuWanted { row, .. } => row,
         };
@@ -284,12 +293,26 @@ impl NoteList {
             ListActivation::Action { .. } if rows.are_deleted() => {
                 answer.ask = Some(NoteListAsk::DeletePermanently(note));
             }
-            ListActivation::Action { .. } => answer.ask = Some(NoteListAsk::Delete(note)),
+            ListActivation::Action { .. } | ListActivation::Swiped(_) => {
+                answer.ask = Some(NoteListAsk::Delete(note));
+            }
             ListActivation::MenuWanted { at, .. } => {
                 answer.ask = Some(NoteListAsk::Menu { note, at });
             }
         }
         answer
+    }
+
+    /// Whether a finger swipes one of its rows now.
+    #[must_use]
+    pub fn swipes(&self) -> bool {
+        self.list.swipes()
+    }
+
+    /// Whether the finger of `pointer` holds a row and leans into swiping it, so that a pan under the list leaves it.
+    #[must_use]
+    pub fn finger_leans_into_swipe(&self, pointer: &host_contract::PointerEvent) -> bool {
+        self.list.finger_leans_into_swipe(pointer)
     }
 
     /// Says whether it has the keyboard's focus, so that it takes the keys that move among its rows, and whether that
