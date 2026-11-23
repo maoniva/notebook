@@ -27,6 +27,10 @@ expect notes sidebar shown 0 0 160.59 by 800 progress 0.64
 expect list "Note List" holds list row "Milk Groceries" marked, list row "Errands"
 expect menu button "Notebook written in a script" reads "2 notes"
 
-# The sidebar finishes sliding and the chrome finishes fading, so that the script ends with the app at rest.
+wait 500 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+
+# The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh
