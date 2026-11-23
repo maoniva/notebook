@@ -67,9 +67,6 @@ impl OpenLibrary {
         true
     }
 
-    /// Keeps the loaded blocks one run in the notes' order after notes moved or joined them: of those beside `kept`'s
-    /// note, or the first loaded block's when `kept` is not loaded, only the notes still next to each other stay
-    /// loaded, and a read of more that walked the order before is not taken in.
     pub(crate) fn keep_run_after_notes_moved(&mut self, kept: Option<BlockId>) {
         let kept = kept
             .filter(|kept| NoteBlock::place_in(&self.loaded_blocks, *kept).is_some())

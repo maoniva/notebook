@@ -15,6 +15,7 @@ mod notebook_dialogs;
 mod notebook_switcher;
 mod row_date;
 mod row_menu;
+mod row_pictures;
 mod sidebar_words;
 
 pub use header::{

@@ -2,8 +2,8 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostEvent, HostRequest, HostTime, KeyConventions, ScrollerName};
 use interface_kit::{
-    ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Picture, PictureStep,
-    RowAction, RowActionShows, Theme,
+    ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Picture, RowAction,
+    RowActionShows, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, Time};
@@ -12,6 +12,7 @@ use text_layout::{Fonts, TextColours};
 
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
+use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
 use crate::sidebar_words::SidebarWords;
 
 const HEADER_BAND: f32 = 42.0;
@@ -20,46 +21,6 @@ const ROOM_BELOW_ROWS: f32 = 8.0;
 const BLANK_NOTE_ROW: &str = "New Note";
 const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
-
-const CROSS: Picture = Picture {
-    steps: &[
-        PictureStep::MoveTo(6.0, 6.0),
-        PictureStep::LineTo(18.0, 18.0),
-        PictureStep::MoveTo(18.0, 6.0),
-        PictureStep::LineTo(6.0, 18.0),
-    ],
-};
-
-const ARROW_TURNING_BACK: Picture = Picture {
-    steps: &[
-        PictureStep::MoveTo(8.0, 4.0),
-        PictureStep::LineTo(4.0, 8.0),
-        PictureStep::LineTo(8.0, 12.0),
-        PictureStep::MoveTo(4.0, 8.0),
-        PictureStep::LineTo(14.0, 8.0),
-        PictureStep::CubicTo(22.0, 8.0, 22.0, 20.0, 14.0, 20.0),
-        PictureStep::LineTo(9.0, 20.0),
-    ],
-};
-
-const TRASH: Picture = Picture {
-    steps: &[
-        PictureStep::MoveTo(4.0, 6.0),
-        PictureStep::LineTo(20.0, 6.0),
-        PictureStep::MoveTo(9.0, 6.0),
-        PictureStep::LineTo(9.0, 3.0),
-        PictureStep::LineTo(15.0, 3.0),
-        PictureStep::LineTo(15.0, 6.0),
-        PictureStep::MoveTo(6.0, 6.0),
-        PictureStep::LineTo(7.0, 21.0),
-        PictureStep::LineTo(17.0, 21.0),
-        PictureStep::LineTo(18.0, 6.0),
-        PictureStep::MoveTo(10.0, 10.0),
-        PictureStep::LineTo(10.0, 17.0),
-        PictureStep::MoveTo(14.0, 10.0),
-        PictureStep::LineTo(14.0, 17.0),
-    ],
-};
 
 const DELETE_NOTE: &str = "Delete Note";
 const RESTORE: &str = "Restore";
