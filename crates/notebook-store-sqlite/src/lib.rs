@@ -7,7 +7,10 @@
 use std::path::Path;
 use std::thread;
 
-use notebook_store::{Database, DatabaseError, Row, Storage, Value, storage_link};
+use notebook_store::{
+    Database, DatabaseError, FilePart, PartWorkSender, Row, Storage, Value,
+    storage_link_with_file_parts,
+};
 use rusqlite::types::Value as SqliteValue;
 use rusqlite::{Connection, ToSql};
 
@@ -19,11 +22,27 @@ use rusqlite::{Connection, ToSql};
 ///
 /// Returns an error when the operating system cannot start a thread.
 pub fn start_storage_thread() -> std::io::Result<Storage> {
-    let (storage, server) = storage_link();
+    start_storage_thread_with_file_parts(Vec::new()).map(|(storage, _part_work)| storage)
+}
+
+/// Starts the storage thread, which brings each of `file_parts` up to its version whenever it opens a library file,
+/// and returns the caller's end of its link and the end that part work is sent through.
+///
+/// The thread ends when it is sent `StorageRequest::Close` or when both returned ends, and every copy of the second,
+/// are dropped.
+///
+/// # Errors
+///
+/// Returns an error when the operating system cannot start a thread.
+pub fn start_storage_thread_with_file_parts(
+    file_parts: Vec<FilePart>,
+) -> std::io::Result<(Storage, PartWorkSender)> {
+    let (storage, server) = storage_link_with_file_parts(file_parts);
+    let part_work = server.part_work_sender();
     thread::Builder::new()
         .name("storage".to_owned())
         .spawn(move || server.serve(SqliteDatabase::open))?;
-    Ok(storage)
+    Ok((storage, part_work))
 }
 
 struct SqliteDatabase(Connection);

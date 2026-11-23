@@ -22,6 +22,8 @@ pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 pub const READING_PROGRAM: &str = "target/release/measure-reading";
 /// The program that times saving on the interface thread.
 pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
+/// The program that times writing a slice of blocks on the storage thread.
+pub const SLICE_WRITING_PROGRAM: &str = "target/release/measure-slice-writing";
 /// The program that times the note list on the test host.
 pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
 /// The program that times switching notebooks on the test host.
@@ -52,6 +54,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-reading",
                 "--bin",
                 "measure-saving",
+                "--bin",
+                "measure-slice-writing",
                 "--bin",
                 "measure-note-list",
                 "--bin",

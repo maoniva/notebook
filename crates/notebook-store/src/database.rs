@@ -82,3 +82,25 @@ pub trait Database {
     /// Returns the database's failure, or the operating system's when the copy cannot be written.
     fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError>;
 }
+
+impl<D: Database + ?Sized> Database for &mut D {
+    fn run_batch(&mut self, sql: &str) -> Result<(), DatabaseError> {
+        (**self).run_batch(sql)
+    }
+
+    fn run(&mut self, sql: &str, values: &[(&str, Value)]) -> Result<Vec<Row>, DatabaseError> {
+        (**self).run(sql, values)
+    }
+
+    fn read_pragma(&mut self, name: &str) -> Result<Value, DatabaseError> {
+        (**self).read_pragma(name)
+    }
+
+    fn set_pragma(&mut self, name: &str, value: Value) -> Result<(), DatabaseError> {
+        (**self).set_pragma(name, value)
+    }
+
+    fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError> {
+        (**self).copy_file(copy)
+    }
+}

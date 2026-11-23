@@ -40,5 +40,6 @@ tasks:
   speed-typing: cargo xtask speed typing
   speed-toolbar: cargo xtask speed toolbar
   speed-saving: cargo xtask speed saving
+  speed-slice-writing: cargo xtask speed slice-writing
   speed-note-list: cargo xtask speed note-list
   speed-notebooks: cargo xtask speed notebooks

@@ -7,6 +7,7 @@ mod notebook_switching;
 mod reading;
 mod saving;
 mod scrolling;
+mod slice_writing;
 mod statistics;
 mod toolbar;
 mod typing;
@@ -37,6 +38,7 @@ pub const ALL: &[Measurement] = &[
     typing::MEASUREMENT,
     toolbar::MEASUREMENT,
     saving::MEASUREMENT,
+    slice_writing::MEASUREMENT,
     note_list::MEASUREMENT,
     notebook_switching::MEASUREMENT,
 ];

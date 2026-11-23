@@ -1,0 +1,168 @@
+use std::fmt::Write as _;
+
+use notebook_model::{Id, NoteId, Time};
+use notebook_store::{
+    FilePart, NotePart, NoteRequest, StorageAnswer, StorageRequest, StoreError, Value,
+};
+use notebook_sync::SYNC_FILE_PART;
+
+use crate::support::{Asker, ScratchLibrary};
+
+const VERSION_11: &[u8] =
+    include_bytes!("../../notebook-store-sqlite/tests/library-files/version-11.sqlite");
+
+const SYNC_PART_HASHES: [(i64, &str); 1] = [(1, "a6b6eff114bc4598")];
+
+fn note_id(number: u32) -> NoteId {
+    let [a, b, c, d] = number.to_be_bytes();
+    NoteId::new(Id::new(
+        Time::from_unix_millis(1_763_500_000_000),
+        [2, a, b, c, d, 0, 0, 0, 0, 0],
+    ))
+}
+
+fn note_texts(asker: &mut Asker, note: u32) -> Vec<String> {
+    let request = NoteRequest {
+        note: note_id(note),
+        part: NotePart::Whole,
+    };
+    match asker.ask(StorageRequest::ReadNote(request)) {
+        Ok(StorageAnswer::Blocks(read)) => read
+            .blocks
+            .iter()
+            .map(|note_block| note_block.block.text().to_owned())
+            .collect(),
+        other => panic!("the note's blocks are read, not {other:?}"),
+    }
+}
+
+fn sync_schema(asker: &Asker) -> Vec<Vec<Value>> {
+    asker
+        .in_part_work(|transaction| {
+            Ok(transaction.database().run(
+                "SELECT type, name, sql FROM sqlite_schema WHERE name LIKE 'sync\\_%' ESCAPE '\\' \
+                 ORDER BY type, name",
+                &[],
+            )?)
+        })
+        .expect("the schema is read")
+}
+
+fn sync_table_names(asker: &Asker) -> Vec<String> {
+    sync_schema(asker)
+        .into_iter()
+        .filter(|row| row[0] == Value::Text("table".to_owned()))
+        .map(|row| match &row[1] {
+            Value::Text(name) => name.clone(),
+            other => panic!("a name, not {other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn a_phase_2_file_opened_with_the_sync_part_keeps_its_notes_and_gains_the_engines_three_tables() {
+    let library = ScratchLibrary::holding(VERSION_11);
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    assert_eq!(
+        note_texts(&mut asker, 0),
+        ["note 0 block 0", "note 0 block 1", "note 0 block 2"]
+    );
+    assert_eq!(
+        note_texts(&mut asker, 1),
+        ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
+    );
+    assert_eq!(
+        sync_table_names(&asker),
+        ["sync_held", "sync_library", "sync_records"]
+    );
+    let library_row = asker
+        .in_part_work(|transaction| {
+            Ok(transaction.database().run(
+                "SELECT only_row, library_id, cursor_seq, cursor_floor FROM sync_library",
+                &[],
+            )?)
+        })
+        .expect("read");
+    assert_eq!(
+        library_row,
+        [vec![
+            Value::Integer(1),
+            Value::Null,
+            Value::Integer(0),
+            Value::Integer(0)
+        ]]
+    );
+    asker.close();
+}
+
+#[test]
+fn a_phase_2_file_opened_without_the_sync_part_gains_none_of_its_tables() {
+    let library = ScratchLibrary::holding(VERSION_11);
+    let mut asker = Asker::start(Vec::new());
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    assert_eq!(
+        note_texts(&mut asker, 1),
+        ["note 1 block 0", "note 1 block 1", "note 1 block 2"]
+    );
+    assert_eq!(sync_table_names(&asker), Vec::<String>::new());
+    asker.close();
+}
+
+#[test]
+fn a_file_whose_sync_part_has_a_newer_number_is_refused() {
+    const NEWER_SYNC_PART: FilePart = FilePart {
+        name: "sync",
+        steps: &[
+            SYNC_FILE_PART.steps[0],
+            "CREATE TABLE sync_later (number INTEGER) STRICT;",
+        ],
+    };
+    let library = ScratchLibrary::new();
+    let mut asker = Asker::start(vec![NEWER_SYNC_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    asker.close();
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(
+        asker.open(&library.path()),
+        Err(StoreError::NewerFilePart {
+            name: "sync".to_owned(),
+            part_version: 2,
+            known_version: 1,
+        })
+    );
+    asker.close();
+}
+
+fn fnv1a_64(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+#[test]
+fn the_sync_parts_tables_cannot_change_while_its_number_stays_the_same() {
+    let library = ScratchLibrary::new();
+    let mut asker = Asker::start(vec![SYNC_FILE_PART]);
+    assert_eq!(asker.open(&library.path()), Ok(StorageAnswer::Opened));
+    let mut text = String::new();
+    for row in sync_schema(&asker) {
+        let cells: Vec<String> = row
+            .iter()
+            .map(|value| match value {
+                Value::Text(text) => text.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        writeln!(text, "{}", cells.join("\u{1f}")).expect("written");
+    }
+    asker.close();
+    let hash = format!("{:016x}", fnv1a_64(&text));
+    let last = SYNC_PART_HASHES.last().expect("at least one version");
+    assert!(
+        *last == (SYNC_FILE_PART.version(), hash.as_str()),
+        "The sync part's tables are:\n{text}\nTheir hash is {hash}. If they changed, add a step to SYNC_FILE_PART \
+         and add ({}, \"{hash}\") to SYNC_PART_HASHES. Never edit a line that is already there.",
+        SYNC_FILE_PART.version() + 1
+    );
+}

@@ -8,7 +8,9 @@ use crate::choices::read_choices;
 use crate::database::{Database, DatabaseError};
 use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
+use crate::file_parts::{FilePart, open_file_parts};
 use crate::library_file::open_library_file;
+use crate::part_work::{Arrival, PartWorkSender, run_part_work};
 use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
 use crate::requests::{StorageAnswer, StorageRequest};
@@ -100,22 +102,32 @@ pub struct Storage {
 /// The storage thread's end of the link: it answers each request in turn.
 #[derive(Debug)]
 pub struct StorageServer {
-    requests: Receiver<(RequestNumber, StorageRequest)>,
+    arrivals: Receiver<Arrival>,
+    part_work: PartWorkSender,
+    file_parts: Vec<FilePart>,
     replies: Sender<StorageReply>,
     wake: Arc<Mutex<Option<ReplyWake>>>,
 }
 
 #[derive(Debug)]
 struct ChannelLink {
-    requests: Sender<(RequestNumber, StorageRequest)>,
+    requests: Sender<Arrival>,
     replies: Receiver<StorageReply>,
     wake: Arc<Mutex<Option<ReplyWake>>>,
 }
 
-/// Makes the two ends of a link to the storage thread.
+/// Makes the two ends of a link to the storage thread, which knows no file part.
 #[must_use]
 pub fn storage_link() -> (Storage, StorageServer) {
+    storage_link_with_file_parts(Vec::new())
+}
+
+/// Makes the two ends of a link to the storage thread, which brings each of `file_parts` up to its version whenever
+/// it opens a library file.
+#[must_use]
+pub fn storage_link_with_file_parts(file_parts: Vec<FilePart>) -> (Storage, StorageServer) {
     let (request_sender, request_receiver) = mpsc::channel();
+    let part_work = PartWorkSender::new(request_sender.clone());
     let (reply_sender, reply_receiver) = mpsc::channel();
     let wake = Arc::new(Mutex::new(None));
     let storage = Storage::over(ChannelLink {
@@ -124,7 +136,9 @@ pub fn storage_link() -> (Storage, StorageServer) {
         wake: Arc::clone(&wake),
     });
     let server = StorageServer {
-        requests: request_receiver,
+        arrivals: request_receiver,
+        part_work,
+        file_parts,
         replies: reply_sender,
         wake,
     };
@@ -138,7 +152,7 @@ impl StorageLink for ChannelLink {
         request: StorageRequest,
     ) -> Result<(), StorageEnded> {
         self.requests
-            .send((request_number, request))
+            .send(Arrival::Request(request_number, request))
             .map_err(|_unsent| StorageEnded)
     }
 
@@ -197,35 +211,45 @@ impl Storage {
 }
 
 impl StorageServer {
-    /// Answers requests until [`StorageRequest::Close`] comes or the caller's end is dropped.
+    /// The end through which a file part's crate sends part work into this thread's queue.
+    #[must_use]
+    pub fn part_work_sender(&self) -> PartWorkSender {
+        self.part_work.clone()
+    }
+
+    /// Answers requests and runs part work until [`StorageRequest::Close`] comes or every sending end is dropped.
     ///
     /// `open_database` opens the database file at a path, making it when it does not exist.
     pub fn serve<D: Database>(
         self,
         mut open_database: impl FnMut(&Path) -> Result<D, DatabaseError>,
     ) {
+        let Self {
+            arrivals,
+            part_work,
+            file_parts,
+            replies,
+            wake,
+        } = self;
+        drop(part_work);
         let mut library: Option<D> = None;
-        self.serve_with(|request| answer(&mut library, &mut open_database, request));
-    }
-
-    fn serve_with(
-        self,
-        mut answer: impl FnMut(StorageRequest) -> Result<StorageAnswer, StoreError>,
-    ) {
-        for (request_number, request) in self.requests {
+        for arrival in arrivals {
+            let (request_number, request) = match arrival {
+                Arrival::Request(request_number, request) => (request_number, request),
+                Arrival::PartWork(work) => {
+                    run_part_work(library.as_mut(), work);
+                    continue;
+                }
+            };
             let closing = request == StorageRequest::Close;
             let reply = StorageReply {
                 request_number,
-                answer: answer(request),
+                answer: answer(&mut library, &mut open_database, &file_parts, request),
             };
-            if self.replies.send(reply).is_err() {
+            if replies.send(reply).is_err() {
                 return;
             }
-            let wake = self
-                .wake
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
+            let wake = wake.lock().unwrap_or_else(PoisonError::into_inner).clone();
             if let Some(wake) = wake {
                 wake.wake();
             }
@@ -239,6 +263,7 @@ impl StorageServer {
 fn answer<D: Database>(
     library: &mut Option<D>,
     open_database: &mut impl FnMut(&Path) -> Result<D, DatabaseError>,
+    file_parts: &[FilePart],
     request: StorageRequest,
 ) -> Result<StorageAnswer, StoreError> {
     match request {
@@ -246,6 +271,7 @@ fn answer<D: Database>(
             *library = None;
             let mut database = open_database(&path)?;
             open_library_file(&mut database, &path)?;
+            open_file_parts(&mut database, file_parts)?;
             *library = Some(database);
             Ok(StorageAnswer::Opened)
         }
