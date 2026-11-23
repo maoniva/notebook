@@ -12,7 +12,7 @@ mod workspace;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: cargo xtask check [check...]\n\nchecks:\n";
+const USAGE: &str = "usage: cargo xtask check [--docs | check...]\n\nchecks:\n";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();

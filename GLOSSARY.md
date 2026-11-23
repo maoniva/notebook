@@ -277,7 +277,7 @@ _Avoid_: Plus button, add button
 **Sidebar**:
 A panel beside the notebook view that a person opens and closes. There are two, the notes sidebar and the info
 sidebar.
-_Avoid_: Pane, drawer, panel
+_Avoid_: Pane (for a sidebar), drawer, panel
 
 **Notes sidebar**:
 The sidebar on the left, holding the notebook switcher, search and the note list.
@@ -312,6 +312,38 @@ _Avoid_: Notebook picker, notebook menu
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note
 has no title, so nothing but its own text is shown.
 _Avoid_: Title, note title, first line
+
+### Settings
+
+**Setting**:
+One choice a person makes about how the app looks or behaves, such as the font or the text width. A setting's value
+belongs to the library or to one notebook, and a notebook's value is used in place of the library's. Each setting
+has a reach.
+_Avoid_: Preference, option, global setting
+
+**Reach**:
+How far a setting's value travels: to every device, to the devices of each platform with a value for each, or
+nowhere beyond this device. The app gives each setting a reach, and a device can narrow a setting's reach to this
+device.
+_Avoid_: Scope, sync flag
+
+**Settings pane**:
+The surface that shows the settings and changes them, opened over the app.
+_Avoid_: Settings sheet, settings window, preferences
+
+**Theme**:
+Every design value the app draws with: fonts, sizes, spacing and the colours for both appearance modes. A person
+chooses some of them through settings, and the rest are fixed.
+_Avoid_: Appearance (for this), style, skin
+
+**Appearance mode**:
+Light or Dark. The appearance mode setting is System, Light or Dark, where System follows the platform.
+_Avoid_: Theme (for this), colour scheme, dark mode
+
+**Text width**:
+The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on
+screen its setting is labelled "Note width".
+_Avoid_: Note width (in code), line width, column width
 
 ### Sync
 

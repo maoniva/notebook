@@ -8,6 +8,7 @@ pub const CHECK: Check = Check {
     rule: 1,
     summary: "a crate depends only on crates in a lower layer, adapters only by the top layer and tests",
     limits: None,
+    reads_docs: false,
     run,
 };
 

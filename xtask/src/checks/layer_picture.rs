@@ -7,6 +7,7 @@ pub const CHECK: Check = Check {
     rule: 1,
     summary: "the layer picture in docs/architecture.md matches layers.toml",
     limits: None,
+    reads_docs: true,
     run,
 };
 

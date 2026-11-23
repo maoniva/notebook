@@ -26,6 +26,8 @@ pub struct Check {
     pub summary: &'static str,
     /// What the check leaves out, printed after its result, if it leaves out anything a reader could expect.
     pub limits: Option<&'static str>,
+    /// Whether the check reads a Markdown file, so that `cargo xtask check --docs` runs it.
+    pub reads_docs: bool,
     /// Finds every place that breaks the rule, or says why the check could not run.
     pub run: fn(&Workspace) -> Result<Vec<Violation>, String>,
 }
