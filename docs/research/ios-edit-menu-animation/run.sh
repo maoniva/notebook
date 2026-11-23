@@ -3,7 +3,7 @@
 # beside the probe. Run it on the Mac with: livetree simulator run --light --wait -- bash run.sh <name>
 set -u
 work=/var/tmp/notebook-rust/ios-edit-menu-animation
-id=com.avinoam.notebook-rust.edit-menu-probe
+id=com.maoniva.notebook.edit-menu-probe
 udid=${LIVETREE_SIMULATOR_UDID:-$(xcrun simctl list devices booted -j | python3 -I -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["state"]=="Booted"))')}
 xcrun simctl install "$udid" $work/EditMenuProbe.app
 xcrun simctl launch "$udid" $id

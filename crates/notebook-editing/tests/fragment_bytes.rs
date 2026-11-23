@@ -44,7 +44,7 @@ const TWO_BLOCKS_BYTES: [u8; 40] = [
 
 #[test]
 fn the_app_s_own_clipboard_format_is_named_for_the_app() {
-    assert_eq!(FRAGMENT_FORMAT, "com.avinoam.notebook-rust.fragment");
+    assert_eq!(FRAGMENT_FORMAT, "com.maoniva.notebook.fragment");
 }
 
 #[test]

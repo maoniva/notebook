@@ -800,7 +800,7 @@ the clipboard has, in that order, and no others. A clipboard holding none of the
 - **Plain text** is `PLAIN_TEXT_FORMAT`, in UTF-8. The app always writes it, so other apps can paste. Each host turns
   it into its platform's plain text: `UTF8_STRING` and `text/plain;charset=utf-8` on X11, `public.utf8-plain-text`
   on Apple platforms.
-- **The app's own format** for Notebook is a fragment, named `com.avinoam.notebook-rust.fragment`. The contract does
+- **The app's own format** for Notebook is a fragment, named `com.maoniva.notebook.fragment`. The contract does
   not look inside it, and a host carries it under its own name where the platform allows any name.
 - **Rich text** with other apps, which is wanted and not built, is one more representation, such as `text/html`: the
   app writes and asks for it, and a host maps the name to its platform's rich text type. Neither the request nor the

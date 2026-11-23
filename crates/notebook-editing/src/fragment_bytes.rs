@@ -7,7 +7,7 @@ use notebook_model::{
 };
 
 /// The name of the app's own clipboard format, which carries a fragment as [`fragment_bytes`] writes it.
-pub const FRAGMENT_FORMAT: &str = "com.avinoam.notebook-rust.fragment";
+pub const FRAGMENT_FORMAT: &str = "com.maoniva.notebook.fragment";
 
 const VERSION: u8 = 1;
 

@@ -1943,6 +1943,7 @@ dependencies = [
  "notebook-editor",
  "notebook-model",
  "notebook-store",
+ "notebook-sync-contract",
  "text-layout",
 ]
 

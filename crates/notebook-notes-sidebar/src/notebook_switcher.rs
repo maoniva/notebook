@@ -61,6 +61,8 @@ pub struct SwitcherPlace<'a> {
     pub name: &'a str,
     /// How many notes the note list shows.
     pub counted: CountedNotes,
+    /// The room the sync status line takes below it, at the sidebar's foot.
+    pub sync_status_band: f32,
 }
 
 /// How many notes the note list shows, which the notebook switcher reads beside the notebook's name.
@@ -144,7 +146,10 @@ impl NotebookSwitcher {
         let rect = Rect::new(
             Point::new(
                 content.origin.x + SIDE_ROOM,
-                content.origin.y + content.size.height - ROOM_BELOW - HEIGHT,
+                content.origin.y + content.size.height
+                    - place.sync_status_band
+                    - ROOM_BELOW
+                    - HEIGHT,
             ),
             Size::new(SIDE_ROOM.mul_add(-2.0, content.size.width).max(0.0), HEIGHT),
         );

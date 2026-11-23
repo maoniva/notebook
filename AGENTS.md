@@ -72,8 +72,9 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 - iOS means the simulator.
 - Scratch data and generated libraries go under `/var/tmp`.
 - Use free services only.
-- The app's data folder is named `com.avinoam.notebook-rust`. The folders of `com.avinoam.notebook` and
-  `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes: never read or write them.
+- The app's data folder is named `com.maoniva.notebook`. The folders of `com.avinoam.notebook` and
+  `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes, and `com.avinoam.notebook-rust`
+  is this app's folder from before its identifier changed: never read or write them.
 - The Mac is only sometimes free. Queue what needs it and carry on with Linux work.
 - The owner tests on the Mac and the iPhone only. Develop and check every change on Linux first, and build polish
   that also applies to the Mac on Linux first. Polish that only improves Linux waits.

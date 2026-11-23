@@ -1,0 +1,47 @@
+# The line at the foot of the notes sidebar says how sync stands, in the words of docs/design/sync.md, "The sync
+# status", below the notebook switcher, in the secondary ink. Each state comes from an engine the script plays, with
+# no engine and no server behind it; the newest status is the one shown. Until a status comes, no line shows.
+library notebooks
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+sync engine scripted
+
+refresh
+expect sync status none
+expect no text "Sync Status"
+expect menu button "Journal" at 12 762, 226 by 28
+
+sync engine sends status up to date
+refresh
+expect sync status "Up to date"
+expect text "Sync Status" reads "Up to date"
+expect text "Sync Status" at 18 778, 55 by 14
+expect menu button "Journal" at 12 740, 226 by 28
+expect frame like sync-status-line-up-to-date
+
+sync engine sends status syncing
+expect sync status "Syncing…"
+expect text "Sync Status" reads "Syncing…"
+
+sync engine sends status offline
+refresh
+expect sync status "Offline – changes will sync when you’re connected"
+expect text "Sync Status" reads "Offline – changes will sync when you’re connected"
+expect frame like sync-status-line-offline
+
+sync engine sends status unavailable
+expect sync status "Sync unavailable"
+
+sync engine sends status some unreadable
+expect sync status "Some changes couldn’t be read"
+
+sync engine sends status newer format
+expect sync status "Some changes couldn’t be read. Update the app to see them."
+refresh
+expect frame like sync-status-line-newer-format
+
+sync engine sends status up to date
+refresh
+expect sync status "Up to date"

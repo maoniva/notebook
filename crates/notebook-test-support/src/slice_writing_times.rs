@@ -1,39 +1,54 @@
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use notebook_app::wall_clock;
 use notebook_model::{Block, NoteBlock};
 use notebook_store::{
-    FingerprintedTextLayoutEnvironment, LaunchRequest, RequestNumber, Save, Storage, StorageAnswer,
-    StorageRequest,
+    Content, ContentId, FingerprintedTextLayoutEnvironment, LaunchRequest, PartWorkSender,
+    RemoteChange, RemoteItem, RequestNumber, Storage, StorageAnswer, StorageRequest,
 };
-use notebook_store_sqlite::start_storage_thread;
+use notebook_store_sqlite::start_storage_thread_with_file_parts;
+use notebook_sync::{
+    Agreed, PartWorkAnswer, ReadRecord, ReceiptRecord, SLICE_RECORDS, SYNC_FILE_PART, SyncPartWork,
+    SyncPartWorkJob, SyncReceipt, payload,
+};
+use sync_protocol::{Cursor, Generation, Sequence, Version};
 
-const BLOCKS_PER_SLICE: usize = 32;
-const SLICES: u32 = 100;
-const WAIT_BETWEEN_SLICES: Duration = Duration::from_millis(20);
+/// The slice sizes measured, smallest first, so that how the time grows with the size shows.
+pub const MEASURED_SLICE_SIZES: [usize; 4] = [4, 8, 16, 32];
+const CHANGES_PER_SIZE: u32 = 100;
+const WAIT_BETWEEN_CHANGES: Duration = Duration::from_millis(20);
 const LAYOUT_ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedTextLayoutEnvironment {
     text_width: 640,
     text_size: 17,
     layout_fingerprint: *b"measured",
 };
 
-/// Times writing 32 changed blocks in one save on the storage thread, 100 times, as `measure-slice-writing` does.
+/// Times applying remote changes of changed blocks on the storage thread, as `measure-slice-writing` does.
 ///
-/// A remote change of one slice writes as many blocks in one transaction. It uses the library file at
-/// `library_file`, and writes a line `slice: ms=.. blocks=32` to `out` for each write, timed from sending the
-/// request to taking in its reply.
+/// For each of [`MEASURED_SLICE_SIZES`] it sends 100 `ApplyRemoteChange` requests, each with as many blocks and the
+/// sync engine's receipt, which stores a base and a version for each and the cursor.
+///
+/// It uses the library file at `library_file`, with the sync engine's file part. It writes a line
+/// `budgeted slice: blocks=..` with [`SLICE_RECORDS`] first, then a line `slice: ms=.. blocks=..` for each change,
+/// timed from sending the request to taking in its reply. The change numbers each change names are read in part
+/// work before the timing starts, as the sync thread reads them before it merges.
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, the library holds no notebook, or fewer than 32 blocks are read from its saved
-/// viewport anchor on.
+/// Returns why when storage fails, the library holds no notebook, fewer blocks than the largest size are read from
+/// its saved viewport anchor on, or storage refuses an item.
 pub fn time_slice_writes(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
-    let storage = start_storage_thread().map_err(|error| error.to_string())?;
+    let largest = MEASURED_SLICE_SIZES.into_iter().max().unwrap_or(0);
+    let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
+        .map_err(|error| error.to_string())?;
     let mut asker = Asker {
         storage,
+        part_work,
         next_number: 0,
+        next_sequence: 1,
     };
     asker.ask(StorageRequest::Open(library_file))?;
     let launched = match asker.ask(StorageRequest::ReadAtLaunch(LaunchRequest {
@@ -41,32 +56,29 @@ pub fn time_slice_writes(library_file: PathBuf, out: &mut dyn Write) -> Result<(
         note_order: None,
         environment: LAYOUT_ENVIRONMENT,
         blocks_before: 0,
-        blocks_after: u32::try_from(BLOCKS_PER_SLICE).unwrap_or(u32::MAX),
+        blocks_after: u32::try_from(largest).unwrap_or(u32::MAX),
         now: wall_clock(),
     }))? {
         StorageAnswer::ReadAtLaunch(Some(launched)) => launched,
         other => return Err(format!("the launch read found no notebook: {other:?}")),
     };
     let mut blocks = launched.blocks;
-    if blocks.len() < BLOCKS_PER_SLICE {
+    if blocks.len() < largest {
         return Err(format!(
             "only {} blocks are read from the anchor on",
             blocks.len()
         ));
     }
-    blocks.truncate(BLOCKS_PER_SLICE);
-    for slice in 0..SLICES {
-        std::thread::sleep(WAIT_BETWEEN_SLICES);
-        blocks = with_a_letter_added(&blocks, slice)?;
-        let save = Save {
-            blocks: blocks.clone(),
-            ..Save::default()
-        };
-        let started = Instant::now();
-        asker.ask(StorageRequest::Save(Box::new(save)))?;
-        let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
-        writeln!(out, "slice: ms={milliseconds:.3} blocks={BLOCKS_PER_SLICE}")
-            .map_err(|error| error.to_string())?;
+    blocks.truncate(largest);
+    writeln!(out, "budgeted slice: blocks={SLICE_RECORDS}").map_err(|error| error.to_string())?;
+    for size in MEASURED_SLICE_SIZES {
+        for change in 0..CHANGES_PER_SIZE {
+            std::thread::sleep(WAIT_BETWEEN_CHANGES);
+            blocks = with_a_letter_added(&blocks, change)?;
+            let milliseconds = asker.time_remote_change(&blocks[..size])?;
+            writeln!(out, "slice: ms={milliseconds:.3} blocks={size}")
+                .map_err(|error| error.to_string())?;
+        }
     }
     asker.ask(StorageRequest::Close)?;
     Ok(())
@@ -74,7 +86,9 @@ pub fn time_slice_writes(library_file: PathBuf, out: &mut dyn Write) -> Result<(
 
 struct Asker {
     storage: Storage,
+    part_work: PartWorkSender,
     next_number: u64,
+    next_sequence: u64,
 }
 
 impl Asker {
@@ -90,10 +104,71 @@ impl Asker {
             .ok_or("the storage thread ended")?;
         reply.answer.map_err(|error| error.to_string())
     }
+
+    fn read_for_merge(&self, ids: Vec<ContentId>) -> Result<Vec<ReadRecord>, String> {
+        let (answer, answered) = mpsc::channel();
+        let job = SyncPartWorkJob::new(SyncPartWork::ReadForMerge(ids), move |read| {
+            let _ignored = answer.send(read);
+        });
+        self.part_work
+            .send(Box::new(job))
+            .map_err(|error| error.to_string())?;
+        match answered.recv().map_err(|error| error.to_string())? {
+            Ok(PartWorkAnswer::ForMerge(records)) => Ok(records),
+            other => Err(format!("the read for a merge gave {other:?}")),
+        }
+    }
+
+    fn time_remote_change(&mut self, blocks: &[NoteBlock]) -> Result<f64, String> {
+        let ids: Vec<ContentId> = blocks
+            .iter()
+            .map(|note_block| ContentId::Block(note_block.block.id()))
+            .collect();
+        let read = self.read_for_merge(ids)?;
+        let mut items = Vec::with_capacity(blocks.len());
+        let mut records = Vec::with_capacity(blocks.len());
+        for (note_block, read) in blocks.iter().zip(read) {
+            let content = Content::Block(note_block.clone());
+            records.push((
+                read.id,
+                ReceiptRecord::Agreed(Agreed {
+                    version: Version::new(self.next_sequence),
+                    base: payload(&content),
+                }),
+            ));
+            items.push(RemoteItem {
+                id: read.id,
+                value: Some(content),
+                read_change_number: read.stored.change_number,
+                stays_queued: false,
+            });
+        }
+        let receipt = SyncReceipt {
+            records,
+            cursor: Sequence::new(self.next_sequence).map(|seq| Cursor {
+                generation: Generation::SMALLEST,
+                seq,
+                floor: Sequence::SMALLEST,
+            }),
+        };
+        self.next_sequence += 1;
+        let started = Instant::now();
+        let answer = self.ask(StorageRequest::ApplyRemoteChange(Box::new(RemoteChange {
+            items,
+            receipt: Box::new(receipt),
+        })))?;
+        let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
+        match answer {
+            StorageAnswer::RemoteChangeWritten(written) if written.refused.is_empty() => {
+                Ok(milliseconds)
+            }
+            other => Err(format!("storage did not write every item: {other:?}")),
+        }
+    }
 }
 
-fn with_a_letter_added(blocks: &[NoteBlock], slice: u32) -> Result<Vec<NoteBlock>, String> {
-    let letter = char::from(b'a' + u8::try_from(slice % 26).unwrap_or(0));
+fn with_a_letter_added(blocks: &[NoteBlock], change: u32) -> Result<Vec<NoteBlock>, String> {
+    let letter = char::from(b'a' + u8::try_from(change % 26).unwrap_or(0));
     blocks
         .iter()
         .map(|note_block| {

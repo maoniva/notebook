@@ -18,11 +18,12 @@ use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
+use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
-use launching::{AppSettings, launched_app};
+use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
 use sync_checks::prepared_library;
@@ -72,6 +73,7 @@ pub struct ScriptRun {
     window_growths: Vec<(f32, f32)>,
     fingers_at: Option<Point>,
     sync: Option<DeviceSync>,
+    scripted_sync: Option<ScriptedSync>,
 }
 
 impl ScriptRun {
@@ -117,13 +119,14 @@ impl ScriptRun {
         let names = LibraryNames::of(&save);
         let mut sync = prepared_library(save, &path, device).map_err(failure)?;
         let storage = RecordedStorage::default();
-        let app_settings = AppSettings {
-            launched_at: scene.launched_at,
-            default_text_size: scene.default_text_size,
-            blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
-            sidebars_at_first_launch: scene.sidebars_at_first_launch,
-        };
-        let app = launched_app(&path, app_settings, &storage, sync.as_mut()).map_err(failure)?;
+        let app_settings = AppSettings::of(scene);
+        let mut scripted_sync = None;
+        let launched_sync = LaunchedSync::chosen(
+            sync.as_mut(),
+            scene.sync_engine_scripted,
+            &mut scripted_sync,
+        );
+        let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
         let Some(host) = open_host(
             app,
             host.state_at(scene.app_area, scene.scale),
@@ -153,6 +156,7 @@ impl ScriptRun {
             window_growths: Vec::new(),
             fingers_at: None,
             sync,
+            scripted_sync,
         };
         run.take_requests();
         Ok(Some(run))
