@@ -322,12 +322,17 @@ A photo reaches the screen as 4.3 built it for the thumbnails of its dialog (`do
 | Asked by | The photo | At |
 |---|---|---|
 | A row's picture | The page photo, placed to cover | 128, the smallest size: 65 KB at most |
-| A page in the viewer's list | The page photo, placed to fit | The size it is drawn at |
+| A page in the viewer's list | The page photo, placed to fit | The size it is drawn at, but never more than 1,024, whatever the screen's scale |
 | The gallery | The page photo | The size the fit draws, and 2,576 once the scale passes what that bitmap holds: the one bitmap of that size the cache keeps |
 
 - **Always the page photo**, `<page id>.jpg`, never the cropped photo. `PagePhotos` (4.4) says whether its file is
   here, and `DecodedPhotos` is asked only for a file that is: a photo the viewer fetches is decoded when it has
   arrived, and a row fetches none.
+- **Only the gallery asks for 2,576.** The photo side is at most 560 wide, so on a screen of scale 2 a page there
+  is drawn at up to 1,120 device pixels, which the rule of the smallest size at least that large would answer with
+  2,576. The cache holds one bitmap of that size, up to 26.5 MB, so a scroll through the list would decode and let
+  go of one for every page passed. The list asks for 1,024 at most, 4 MB a page, and draws it scaled up; the
+  gallery is where a page is looked at closely.
 - **A fast scroll past fifty rows** decodes the few that are in view when it rests, by the cache's rule that an
   ask no longer wanted when its turn comes is dropped.
 
@@ -488,8 +493,8 @@ A list of the viewed run's pages, the pages its generations name, in their order
 | `NotHere`, or the page's record not here | "Not on this device yet" |
 
 - **A photo is asked for when its page comes within one viewport of the photos' viewport**: fetched when it is not
-  here (4.4, "Fetching"), then decoded at the size it is drawn. One that leaves that band before its fetch began
-  is not fetched.
+  here (4.4, "Fetching"), then decoded at the size it is drawn, at most 1,024 ("Drawing a photo"). One that leaves
+  that band before its fetch began is not fetched.
 - **The crop outline.** On a page of which this device holds the original, when the viewed run crops pages and
   the page has corners in `page_crops` (4.3), the four corners are drawn over the photo as a closed outline. Each
   corner is its two fractions times the photo's drawn width and height, which holds because the page photo is the
