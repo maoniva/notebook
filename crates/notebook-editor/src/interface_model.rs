@@ -196,6 +196,14 @@ pub enum Action {
     RestChrome,
     /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
     KeepSidebarInFull(Sidebar),
+    /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
+    /// Written Date do: an edit with no undo step that changes no block and keeps the note's modified time.
+    SetWrittenDay {
+        /// The note.
+        note: NoteId,
+        /// The written day, as days since the Unix epoch, or `None` to clear it.
+        day: Option<i32>,
+    },
 }
 
 impl Action {
@@ -271,6 +279,13 @@ pub enum ContentChange {
     Undo,
     /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
     Redo,
+    /// Set or clear the note's written day, with no undo step, changing no block and keeping its modified time.
+    SetWrittenDay {
+        /// The note.
+        note: NoteId,
+        /// The written day, as days since the Unix epoch, or `None` to clear it.
+        day: Option<i32>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -460,6 +475,10 @@ impl InterfaceModel {
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
+            Action::SetWrittenDay { note, day } => {
+                applying.change(ContentChange::SetWrittenDay { note, day });
+                true
+            }
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)

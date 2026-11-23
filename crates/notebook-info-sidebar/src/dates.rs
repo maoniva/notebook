@@ -26,6 +26,45 @@ pub fn date_words(date: Time, now: Time, read: DatesRead) -> String {
     }
 }
 
+/// `date` in full with its year, as "Jan 1, 2026 at 9:00 AM", in UTC (`docs/not-yet.md`).
+#[must_use]
+pub fn date_with_year_words(date: Time) -> String {
+    let moment = civil_moment_in_utc(date);
+    format!(
+        "{} {}, {} at {}",
+        month_short_name(moment.month),
+        moment.day,
+        moment.year,
+        time_words(&moment)
+    )
+}
+
+/// A written day, as days since the Unix epoch, as "Dec 20", with its year when it is not the year of `now`, as
+/// "Dec 20, 2025", or with its year always when `with_year`.
+#[must_use]
+pub fn written_day_words(day: i32, now: Time, with_year: bool) -> String {
+    let moment = civil_moment_in_utc(Time::from_unix_millis(i64::from(day) * SECONDS_IN_A_DAY * 1000));
+    let month = month_short_name(moment.month);
+    if with_year || moment.year != civil_moment_in_utc(now).year {
+        format!("{month} {}, {}", moment.day, moment.year)
+    } else {
+        format!("{month} {}", moment.day)
+    }
+}
+
+fn month_short_name(month: i64) -> &'static str {
+    MONTHS[usize::try_from(month - 1).unwrap_or(0)]
+}
+
+fn time_words(moment: &CivilMomentInUtc) -> String {
+    let hour_of_twelve = match moment.hour % 12 {
+        0 => 12,
+        hour => hour,
+    };
+    let half = if moment.hour < 12 { "AM" } else { "PM" };
+    format!("{hour_of_twelve}:{:02} {half}", moment.minute)
+}
+
 fn how_long_ago(date: Time, now: Time) -> String {
     let seconds = (now.unix_millis() - date.unix_millis()).max(0) / 1000;
     if seconds < SECONDS_IN_A_MINUTE {
@@ -48,13 +87,8 @@ fn how_long_ago(date: Time, now: Time) -> String {
 
 fn in_full(date: Time, now: Time) -> String {
     let moment = civil_moment_in_utc(date);
-    let month = MONTHS[usize::try_from(moment.month - 1).unwrap_or(0)];
-    let hour_of_twelve = match moment.hour % 12 {
-        0 => 12,
-        hour => hour,
-    };
-    let half = if moment.hour < 12 { "AM" } else { "PM" };
-    let time = format!("{hour_of_twelve}:{:02} {half}", moment.minute);
+    let month = month_short_name(moment.month);
+    let time = time_words(&moment);
     if moment.year == civil_moment_in_utc(now).year {
         format!("{month} {}, {time}", moment.day)
     } else {

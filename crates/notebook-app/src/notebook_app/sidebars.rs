@@ -32,6 +32,7 @@ pub struct ShownSidebars {
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
+    pub(super) note_actions: notebook_info_sidebar::NoteActions,
     pub(super) date_pressed: bool,
     pub(super) chrome: super::chrome_fading::ChromeFading,
     pub(super) notebook_dialog: Option<notebook_notes_sidebar::NotebookDialog>,
@@ -347,6 +348,9 @@ impl NotebookApp {
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             header.drain_requests(&mut self.requests);
         }
+        self.sidebars
+            .note_actions
+            .drain_requests(self.last_event_time, &mut self.requests);
         self.drain_notebook_dialog_requests();
     }
 

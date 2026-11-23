@@ -3,16 +3,18 @@ use std::ops::Range;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
+use host_contract::PointerEvent;
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, PlaceInSet, Role, Theme,
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, HeaderButton,
+    HeaderButtonPlace, PlaceInSet, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::DatesRead;
-use notebook_model::Time;
+use notebook_model::{NoteId, Time};
 use text_layout::{
     Fonts, Paragraph, ParagraphLayout, ParagraphStyle, StyledRange, TextColours, TextStyle,
 };
 
-use crate::dates::date_words;
+use crate::dates::{date_words, written_day_words};
 use crate::header_places::{HEADER_HEIGHT, HeaderRoom, NoteTextOnScreen, place_headers};
 
 const HEADER_LEFT_PADDING: f32 = 16.0;
@@ -37,6 +39,17 @@ const DATE_STYLE: ParagraphStyle = ParagraphStyle {
 };
 const HEADER_CONTROL: &str = "note header";
 const CREATED: &str = "Created";
+const WRITTEN: &str = "Written";
+const NOTE_ACTIONS: &str = "Note Actions";
+const NOTE_ACTIONS_GAP_TO_EDGE: f32 = 8.0;
+const PARTS_OF_A_HEADER: u64 = 4;
+const THREE_DOTS: Picture = Picture {
+    steps: &[
+        PictureStep::Dot(5.5, 12.0, 1.6),
+        PictureStep::Dot(12.0, 12.0, 1.6),
+        PictureStep::Dot(18.5, 12.0, 1.6),
+    ],
+};
 const EDITED: &str = "Edited";
 const HEADER_LABEL: &str = "Note Dates";
 
@@ -52,6 +65,8 @@ pub struct HeaderNote {
     pub created: Time,
     /// When a person last changed it.
     pub modified: Time,
+    /// The day a person says it was written, as days since the Unix epoch, when one is set.
+    pub written: Option<i32>,
 }
 
 /// What the info sidebar is built from at a moment.
@@ -71,16 +86,19 @@ pub struct InfoSidebarScene<'a> {
     pub now: Time,
     /// How the dates read.
     pub dates_read: DatesRead,
+    /// The theme its Note Actions buttons are drawn in.
+    pub theme: Theme,
 }
 
 /// The info sidebar's headers, built for one moment: a header beside each note whose text is in view, with the
-/// note's Created and Edited lines.
+/// note's Created line, or Written when a written day is set, its Edited line, and a Note Actions button.
 ///
 /// It keeps the words it laid out for the moment before, so that scrolling lays out only words it has not shown.
 #[derive(Clone, Debug, Default)]
 pub struct InfoSidebar {
     laid_out: HashMap<(String, bool), ParagraphLayout>,
     headers: Vec<BuiltHeader>,
+    note_actions: HashMap<NoteId, HeaderButton>,
     content: Rect,
     clip: Rect,
     note_count: usize,
@@ -88,6 +106,7 @@ pub struct InfoSidebar {
 
 #[derive(Clone, Debug, PartialEq)]
 struct BuiltHeader {
+    note: NoteId,
     number: usize,
     top: f32,
     lines: [BuiltLine; 2],
@@ -115,14 +134,22 @@ impl InfoSidebar {
                     .notes
                     .iter()
                     .find(|note| note.text.note == place.note)?;
+                let first_line = note.written.map_or_else(
+                    || BuiltLine {
+                        label: CREATED,
+                        date: date_words(note.created, scene.now, scene.dates_read),
+                    },
+                    |day| BuiltLine {
+                        label: WRITTEN,
+                        date: written_day_words(day, scene.now, false),
+                    },
+                );
                 Some(BuiltHeader {
+                    note: note.note_id(),
                     number: note.number,
                     top: place.top,
                     lines: [
-                        BuiltLine {
-                            label: CREATED,
-                            date: date_words(note.created, scene.now, scene.dates_read),
-                        },
+                        first_line,
                         BuiltLine {
                             label: EDITED,
                             date: date_words(note.modified, scene.now, scene.dates_read),
@@ -135,6 +162,58 @@ impl InfoSidebar {
         self.clip = clipped_below(scene.shown, scene.pin_top);
         self.note_count = scene.note_count;
         self.lay_out_words(fonts);
+        self.place_note_actions(scene.theme);
+    }
+
+    fn place_note_actions(&mut self, theme: Theme) {
+        let mut before = std::mem::take(&mut self.note_actions);
+        let width = f32::from(theme.sizes.sidebar_button_width);
+        let height = f32::from(theme.sizes.sidebar_button_height);
+        let left =
+            self.content.origin.x + self.content.size.width - NOTE_ACTIONS_GAP_TO_EDGE - width;
+        for header in &self.headers {
+            let mut button = before.remove(&header.note).unwrap_or_else(|| {
+                HeaderButton::new(
+                    ControlId::new(HEADER_CONTROL, note_actions_part(header.number)),
+                    NOTE_ACTIONS,
+                    THREE_DOTS,
+                    theme,
+                )
+            });
+            button.set_theme(theme);
+            button.place(HeaderButtonPlace {
+                top_left: Point::new(left, header.top + ((HEADER_HEIGHT - height) / 2.0).round()),
+                shown: self.clip,
+            });
+            self.note_actions.insert(header.note, button);
+        }
+    }
+
+    /// Follows the pointer over the headers' Note Actions buttons, and says which note's was pressed.
+    pub fn handle_pointer(&mut self, pointer: &PointerEvent) -> NoteActionsPress {
+        let mut press = NoteActionsPress::default();
+        for (note, button) in &mut self.note_actions {
+            let response = button.handle_pointer(pointer);
+            press.taken |= response.taken;
+            press.redraw |= response.redraw;
+            if response.pressed {
+                press.pressed = Some(*note);
+            }
+        }
+        press
+    }
+
+    /// Where the Note Actions button of `note`'s header shows, while its header does.
+    #[must_use]
+    pub fn note_actions_button(&self, note: NoteId) -> Option<Rect> {
+        self.note_actions.get(&note)?.shown_rect()
+    }
+
+    /// The id the Note Actions button of `note`'s header is described with, while its header shows.
+    #[must_use]
+    pub fn note_actions_button_id(&self, note: NoteId) -> Option<ControlId> {
+        let header = self.headers.iter().find(|header| header.note == note)?;
+        Some(ControlId::new(HEADER_CONTROL, note_actions_part(header.number)))
     }
 
     /// Draws the headers in `theme`'s ink, within the part of the sidebar that shows below the pin top.
@@ -176,6 +255,11 @@ impl InfoSidebar {
             corner_radius: 0.0,
             items,
         });
+        for header in &self.headers {
+            if let Some(button) = self.note_actions.get(&header.note) {
+                button.draw(display_list);
+            }
+        }
     }
 
     /// Whether `point` is on a date line of a header, where a press switches how dates read.
@@ -187,11 +271,16 @@ impl InfoSidebar {
     }
 
     /// Describes each header as a group of its note's place in the notebook, inside `parent`, holding a button for
-    /// each date line whose value is the date in words.
-    pub fn describe(&self, parent: ControlId, descriptions: &mut ControlDescriptions) {
+    /// each date line whose value is the date in words, and its Note Actions menu button, expanded while `expanded`'s
+    /// actions are open.
+    pub fn describe(
+        &self,
+        (parent, expanded): (ControlId, Option<NoteId>),
+        descriptions: &mut ControlDescriptions,
+    ) {
         for header in &self.headers {
             let number = u64::try_from(header.number).unwrap_or(u64::MAX);
-            let id = ControlId::new(HEADER_CONTROL, number.saturating_mul(3));
+            let id = ControlId::new(HEADER_CONTROL, number.saturating_mul(PARTS_OF_A_HEADER));
             descriptions.push(ControlDescription {
                 id,
                 parent: Some(parent),
@@ -213,7 +302,9 @@ impl InfoSidebar {
                 descriptions.push(ControlDescription {
                     id: ControlId::new(
                         HEADER_CONTROL,
-                        number.saturating_mul(3) + u64::try_from(index).unwrap_or(0) + 1,
+                        number.saturating_mul(PARTS_OF_A_HEADER)
+                            + u64::try_from(index).unwrap_or(0)
+                            + 1,
                     ),
                     parent: Some(id),
                     role: Role::Button,
@@ -224,6 +315,17 @@ impl InfoSidebar {
                     place_in_set: None,
                     problem: None,
                 });
+            }
+            if let Some(mut button) = self
+                .note_actions
+                .get(&header.note)
+                .and_then(|button| button.describe(Some(id)))
+            {
+                button.role = Role::MenuButton;
+                button.states = button
+                    .states
+                    .with_if(ControlState::Expanded, expanded == Some(header.note));
+                descriptions.push(button);
             }
         }
     }
@@ -307,4 +409,25 @@ fn lay_out(fonts: &mut Fonts, text: &str, style: ParagraphStyle) -> ParagraphLay
         },
         u16::MAX,
     )
+}
+
+/// What the headers' Note Actions buttons did with a pointer event.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NoteActionsPress {
+    /// The event was a button's.
+    pub taken: bool,
+    /// A button looks different.
+    pub redraw: bool,
+    /// The note whose button the event pressed.
+    pub pressed: Option<NoteId>,
+}
+
+const fn note_actions_part(number: usize) -> u64 {
+    (number as u64).saturating_mul(PARTS_OF_A_HEADER) + 3
+}
+
+impl HeaderNote {
+    const fn note_id(&self) -> NoteId {
+        self.text.note
+    }
 }

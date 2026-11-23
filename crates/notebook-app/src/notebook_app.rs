@@ -43,6 +43,7 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
+mod note_actions;
 mod note_list;
 mod note_order;
 mod notebook_dialogs;
