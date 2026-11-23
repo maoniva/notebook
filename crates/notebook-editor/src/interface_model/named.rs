@@ -33,6 +33,7 @@ impl InterfaceModel {
             NamedAction::ToggleFormat(_)
                 | NamedAction::ShowEditMenu
                 | NamedAction::ToggleSidebar(_)
+                | NamedAction::ToggleRelativeDates
         ) {
             self.typing_format = None;
         }
@@ -72,11 +73,21 @@ impl InterfaceModel {
                 applying.ask(Ask::ShowEditMenu);
                 Ok(true)
             }
-            NamedAction::ToggleSidebar(sidebar) => {
-                self.open_sidebars = self.open_sidebars.toggled(sidebar);
-                Ok(true)
+            NamedAction::ToggleSidebar(_) | NamedAction::ToggleRelativeDates => {
+                Ok(self.apply_sidebar_action(action))
             }
         }
+    }
+
+    const fn apply_sidebar_action(&mut self, action: NamedAction) -> bool {
+        match action {
+            NamedAction::ToggleSidebar(sidebar) => {
+                self.open_sidebars = self.open_sidebars.toggled(sidebar);
+            }
+            NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
+            _ => return false,
+        }
+        true
     }
 
     pub(super) fn apply_named_by_control(

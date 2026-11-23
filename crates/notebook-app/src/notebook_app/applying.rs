@@ -333,6 +333,7 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         self.follow_open_sidebars(before.model.open_sidebars(), time);
+        self.follow_dates_read(before.model.dates_read());
         self.start_text_input();
     }
 

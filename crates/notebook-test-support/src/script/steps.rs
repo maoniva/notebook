@@ -56,6 +56,19 @@ pub enum Step {
     RepeatUntilNoFrame(Vec<Self>),
 }
 
+impl Step {
+    /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
+    /// the platform's appearance, and how far its window can grow.
+    pub fn only_the_test_host_takes(&self) -> bool {
+        match self {
+            Self::Input(InputStep::Appearance(_))
+            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_)) => true,
+            Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
+            _ => false,
+        }
+    }
+}
+
 /// A step of input to the app.
 #[derive(Clone, Debug, PartialEq)]
 pub enum InputStep {

@@ -22,6 +22,7 @@ use host_linux::parts::{
 use host_linux::{RunError, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 use host_shared::FrameLog;
 
+mod growing;
 mod placing;
 mod scroller;
 mod services;
@@ -358,6 +359,7 @@ impl<A: App> DrivenWindow<A> {
         for request in self.parts.host.take_input_method_requests() {
             tell_input_method(&*self.parts.window, request, Some(&self.parts.frame_log));
         }
+        self.tell_app_of_growths(&growths);
     }
 
     fn redraw(&mut self) -> Result<&Image, RunError> {

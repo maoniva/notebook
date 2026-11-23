@@ -7,6 +7,7 @@ pub struct Wakes {
     pub save: Option<HostTime>,
     pub list_drag_hold: Option<HostTime>,
     pub close_retry: Option<HostTime>,
+    pub relative_dates: Option<HostTime>,
     asked: Option<HostTime>,
 }
 
@@ -38,6 +39,7 @@ impl Wakes {
             self.save,
             self.list_drag_hold,
             self.close_retry,
+            self.relative_dates,
         ]
         .into_iter()
         .flatten()

@@ -1,0 +1,59 @@
+# The info sidebar is closed at a first launch. Its key and its button open and close it on the spring at the right
+# edge, beside the notes sidebar, moving nothing else while there is room; the window's least width counts both
+# sidebars; and its inner edge drags it wider, pushing the text column against the notes sidebar and then growing the
+# window on the left, the far side from the sidebar, up to 500 wide. A growth on the left moves what is on the screen
+# right in the app area, so the pointer is released where the drag left it.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect info sidebar shown 1200 0 0 by 800 progress 0
+expect no group "Info Sidebar"
+expect button "Show Info Sidebar" at 1160 12, 28 by 26
+expect button "Show Info Sidebar" is plain
+
+press keys for show or hide info sidebar
+expect handled
+wait 100 ms
+refresh
+expect info sidebar shown 1052.26 0 147.74 by 800 progress 0.64
+expect text column 256 0 688 by 800
+wait 500 ms
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect text column 256 0 688 by 800
+expect least window size 920 by 360
+expect group "Info Sidebar" at 970 0, 230 by 800
+expect group "Note Dates" at 970 54, 230 by 44
+expect button "Show Info Sidebar" is on
+
+move pointer to 970 400
+expect pointer shape resize sideways
+press at 970 400
+move pointer to 900 400
+release at 938 400
+refresh
+expect window growths 38 left 0 right
+expect info sidebar shown 938 0 300 by 800 progress 1
+expect text column 250 0 688 by 800
+expect least window size 990 by 360
+move pointer to 938 400
+press at 938 400
+move pointer to 600 400
+release at 800 400
+refresh
+expect window growths 200 left 0 right
+expect info sidebar shown 938 0 500 by 800 progress 1
+expect text column 250 0 688 by 800
+
+click button "Show Info Sidebar"
+wait 600 ms
+refresh
+expect info sidebar shown 1438 0 0 by 800 progress 0
+expect no group "Info Sidebar"
+expect no group "Note Dates"
+expect least window size 690 by 360

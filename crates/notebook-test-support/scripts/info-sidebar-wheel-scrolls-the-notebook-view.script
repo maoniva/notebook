@@ -1,0 +1,14 @@
+# A wheel over the info sidebar scrolls the notebook view, since the sidebar has no scroll view of its own and lies in
+# the notebook's.
+library small
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect viewport offset 4479
+scroll 3 lines up at 800 300
+refresh
+expect viewport offset 4245

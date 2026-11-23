@@ -1,5 +1,6 @@
 use geometry::Size;
 use host_contract::HostRequest;
+use notebook_editor::Sidebar;
 
 use super::ScriptRun;
 use crate::script::sidebar_steps::{SidebarStep, hundredths, rect_words};
@@ -13,9 +14,11 @@ impl ScriptRun {
                 Ok(())
             }
             SidebarStep::WidestAppArea(widest) => self.host.set_widest_area(*widest),
-            SidebarStep::ExpectNotesSidebar { shown, progress } => {
-                self.check_notes_sidebar(*shown, *progress)
-            }
+            SidebarStep::ExpectSidebar {
+                sidebar,
+                shown,
+                progress,
+            } => self.check_sidebar(*sidebar, *shown, *progress),
             SidebarStep::ExpectTextColumn(expected) => {
                 let column = self
                     .host
@@ -46,19 +49,29 @@ impl ScriptRun {
         }
     }
 
-    fn check_notes_sidebar(&self, shown: geometry::Rect, progress: f32) -> Result<(), String> {
-        let place = self
-            .host
-            .app()
-            .notes_sidebar_place()
-            .ok_or("expected the notes sidebar, but the app has none on this host")?;
+    fn check_sidebar(
+        &self,
+        sidebar: Sidebar,
+        shown: geometry::Rect,
+        progress: f32,
+    ) -> Result<(), String> {
+        let name = match sidebar {
+            Sidebar::Notes => "notes sidebar",
+            Sidebar::Info => "info sidebar",
+        };
+        let app = self.host.app();
+        let place = match sidebar {
+            Sidebar::Notes => app.notes_sidebar_place(),
+            Sidebar::Info => app.info_sidebar_place(),
+        }
+        .ok_or_else(|| format!("expected the {name}, but the app has none on this host"))?;
         let said =
             |rect, progress| format!("{} progress {}", rect_words(rect), hundredths(progress));
         if said(place.shown, place.progress) == said(shown, progress) {
             return Ok(());
         }
         Err(format!(
-            "expected the notes sidebar shown at {}, but it is shown at {}",
+            "expected the {name} shown at {}, but it is shown at {}",
             said(shown, progress),
             said(place.shown, place.progress)
         ))
