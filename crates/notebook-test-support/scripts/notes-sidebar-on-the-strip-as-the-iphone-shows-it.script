@@ -1,7 +1,7 @@
 # On the iPhone the notes sidebar is laid out as the Swift app's was. The notebook's name stands at the top in large
 # type over its count, 24 in from the sidebar's leading edge and 16 below the status bar, and is the notebook switcher:
 # a press opens the notebooks' menu. The note order button, 44 square, sits at the trailing end of that band, 12 in
-# from the gutter of 9.5 the hairline keeps. The rows start 86 below the status bar, 12 in from each side of the list,
+# from the gutter of 9 the hairline keeps. The rows start 86 below the status bar, 12 in from each side of the list,
 # and scroll under the title and the foot, where the search field, 46 tall, sits 16 in beside New Note, a circle 46
 # across, 14 above the home indicator, or 12 above the on-screen keyboard while it shows.
 
@@ -43,10 +43,10 @@ move scroller "note list" to 0 settled
 refresh
 expect menu button "Journal" at 24 63, 137.6875 by 38
 expect menu button "Journal" reads "10 notes"
-expect menu button "Note Order" at 334.5 60, 44 by 44
-expect list row 1 at 12 133, 366.5 by 64
-expect text field "Search" at 16 706, 300.5 by 46
-expect button "New Note" at 328.5 706, 46 by 46
+expect menu button "Note Order" at 335 60, 44 by 44
+expect list row 1 at 12 133, 367 by 64
+expect text field "Search" at 16 706, 301 by 46
+expect button "New Note" at 329 706, 46 by 46
 expect frame like notes-sidebar-on-the-strip
 
 # As the list scrolls, the title shrinks by 1 for every 220 the list moves, to 0.62 at least, from its top left
@@ -55,8 +55,8 @@ expect frame like notes-sidebar-on-the-strip
 move scroller "note list" to 55 settled
 refresh
 expect menu button "Journal" at 24 59.5, 103.265625 by 29
-expect menu button "Note Order" at 334.5 51.75, 44 by 44
-expect list row 1 at 12 78, 366.5 by 64
+expect menu button "Note Order" at 335 51.75, 44 by 44
+expect list row 1 at 12 78, 367 by 64
 expect frame like notes-sidebar-on-the-strip-scrolled
 move scroller "note list" to 0 settled
 refresh
@@ -76,15 +76,15 @@ tap text field "Search"
 keyboard shows 300 pixels tall
 refresh
 expect focus on text field "Search"
-expect button "New Note" at 328.5 706, 46 by 46
+expect button "New Note" at 329 706, 46 by 46
 wait 125 ms
 refresh
-expect text field "Search" at 16 479.5, 300.5 by 46
-expect button "New Note" at 328.5 479.5, 46 by 46
+expect text field "Search" at 16 479.5, 301 by 46
+expect button "New Note" at 329 479.5, 46 by 46
 wait 125 ms
 refresh
-expect text field "Search" at 16 442, 300.5 by 46
-expect button "New Note" at 328.5 442, 46 by 46
+expect text field "Search" at 16 442, 301 by 46
+expect button "New Note" at 329 442, 46 by 46
 type "Mon"
 refresh
 expect list "Note List" holds list row "Monday", list row "Next Monday"

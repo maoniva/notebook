@@ -60,8 +60,12 @@ pub enum NoteListBands {
     },
 }
 
-/// The gutter a phone's strip keeps between the note list and the notes sidebar's trailing edge, where its hairline is.
-pub const STRIP_TRAILING_GUTTER: f32 = 9.5;
+/// The gutter a phone's strip keeps between the note list and the notes sidebar's trailing edge: as far in as the
+/// strip's hairline, so that the marked row's border lies over the hairline as one line.
+#[must_use]
+pub fn strip_trailing_gutter(theme: &Theme) -> f32 {
+    f32::from(theme.sizes.strip_hairline_in_from_the_right)
+}
 
 /// What the note list did with an event.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -191,7 +195,7 @@ impl NoteList {
                 Rect::new(
                     content.origin,
                     Size::new(
-                        (content.size.width - STRIP_TRAILING_GUTTER).max(0.0),
+                        (content.size.width - strip_trailing_gutter(&self.theme)).max(0.0),
                         content.size.height,
                     ),
                 ),

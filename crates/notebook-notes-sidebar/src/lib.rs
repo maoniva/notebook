@@ -31,7 +31,7 @@ pub use header::{
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
 pub use note_list::{
-    NoteList, NoteListAsk, NoteListBands, NoteListPlace, NoteListResponse, STRIP_TRAILING_GUTTER,
+    NoteList, NoteListAsk, NoteListBands, NoteListPlace, NoteListResponse, strip_trailing_gutter,
 };
 pub use note_list_rows::{NoteListRows, SearchRow};
 pub use notebook_dialogs::{

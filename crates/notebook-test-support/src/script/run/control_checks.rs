@@ -95,6 +95,54 @@ impl ScriptRun {
     }
 }
 
+impl ScriptRun {
+    pub(super) fn check_device_pixels(
+        &self,
+        x: u32,
+        y: u32,
+        expected: &[[u8; 3]],
+    ) -> Result<(), String> {
+        let expected_text = format!(
+            "the device pixels at {x} {y} to be {}",
+            colours_words(expected)
+        );
+        let image = self
+            .host
+            .last_frame_device_image()?
+            .ok_or_else(|| format!("expected {expected_text}, but no frame has been drawn"))?;
+        let drawn: Vec<[u8; 3]> = (x..)
+            .take(expected.len())
+            .map(|column| device_colour_at(&image, column, y))
+            .collect::<Option<_>>()
+            .ok_or_else(|| format!("expected {expected_text}, but they lie outside the frame"))?;
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {expected_text}, but they are {}",
+            colours_words(&drawn)
+        ))
+    }
+}
+
+fn device_colour_at(image: &Image, x: u32, y: u32) -> Option<[u8; 3]> {
+    if x >= u32::from(image.width()) {
+        return None;
+    }
+    let row_length = usize::from(image.width());
+    let start = (usize::try_from(y).ok()? * row_length + usize::try_from(x).ok()?) * 4;
+    let pixel = image.premultiplied_rgba().get(start..start + 3)?;
+    pixel.try_into().ok()
+}
+
+fn colours_words(colours: &[[u8; 3]]) -> String {
+    colours
+        .iter()
+        .map(|[red, green, blue]| format!("{red} {green} {blue}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 const INK_CHANNEL_DIFFERENCE: u8 = 16;
 
 fn device_rect_of(rect: Rect, scale: f32) -> DevicePixelRect {

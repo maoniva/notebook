@@ -1,7 +1,7 @@
 use crate::theme::STRIP_FOOT_SIDE_ROOM;
 use geometry::{Point, Rect, Size};
 
-use crate::note_list::{NoteListBands, STRIP_TRAILING_GUTTER};
+use crate::note_list::NoteListBands;
 
 const ROWS_BELOW_COVERED_TOP: f32 = 86.0;
 const ROWS_ABOVE_FOOT: f32 = 96.0;
@@ -27,6 +27,9 @@ pub struct NotesSidebarOnStrip {
     pub covered_bottom: f32,
     /// How far up from the sidebar's foot an on-screen keyboard reaches, 0 when none shows.
     pub keyboard: f32,
+    /// The gutter kept beside the sidebar's trailing edge, where the strip's hairline is
+    /// ([`strip_trailing_gutter`](crate::strip_trailing_gutter)).
+    pub trailing_gutter: f32,
 }
 
 impl NotesSidebarOnStrip {
@@ -62,7 +65,7 @@ impl NotesSidebarOnStrip {
         };
         let bottom = content.origin.y + content.size.height - above;
         let right =
-            content.origin.x + content.size.width - STRIP_TRAILING_GUTTER - STRIP_FOOT_SIDE_ROOM;
+            content.origin.x + content.size.width - self.trailing_gutter - STRIP_FOOT_SIDE_ROOM;
         Rect::new(
             Point::new(right - FOOT_HEIGHT, bottom - FOOT_HEIGHT),
             Size::new(FOOT_HEIGHT, FOOT_HEIGHT),
@@ -75,7 +78,7 @@ impl NotesSidebarOnStrip {
     pub fn note_order(&self, title_scale: f64) -> Rect {
         let content = self.content;
         let right = content.origin.x + content.size.width
-            - STRIP_TRAILING_GUTTER
+            - self.trailing_gutter
             - crate::theme::TITLE_SIDE_ROOM
             + HEADER_BUTTON_IN_FROM_GUTTER;
         let top = content.origin.y
