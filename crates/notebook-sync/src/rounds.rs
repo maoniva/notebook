@@ -14,7 +14,7 @@ use crate::account::{AccountReply, AccountRequest};
 use crate::joining::Joining;
 use crate::merging::{merged_slice, record_to_read};
 use crate::part_work::{MergeReading, PartWorkAnswer, SyncPartWork, SyncReceipt};
-use crate::pulling::{PulledRecord, opened_records};
+use crate::pulling::{PulledRecord, opened_records, slice_length};
 use crate::pushing::PushBatch;
 use crate::sources::EngineSources;
 
@@ -25,7 +25,7 @@ mod starter_drop;
 use starter_drop::PageAfterDrop;
 
 /// The most records a remote change holds, so that writing one keeps a save waiting no longer than a short write.
-pub const SLICE_RECORDS: usize = 32;
+pub const SLICE_RECORDS: usize = 16;
 
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
@@ -135,6 +135,7 @@ enum RoundState {
 
 #[derive(Debug)]
 struct Applying {
+    deleted_in_page: Vec<ContentId>,
     waiting: Vec<PulledRecord>,
     slice: Vec<PulledRecord>,
     attempts: u32,
@@ -355,6 +356,11 @@ impl SyncRounds {
         then: AfterApplying,
     ) {
         let applying = Applying {
+            deleted_in_page: records
+                .iter()
+                .filter(|pulled| pulled.copy.is_none())
+                .map(|pulled| pulled.id)
+                .collect(),
             waiting: records,
             slice: Vec::new(),
             attempts: 0,
@@ -371,9 +377,7 @@ impl SyncRounds {
             self.finish_page(applying);
             return;
         }
-        let rest = applying
-            .waiting
-            .split_off(applying.waiting.len().min(SLICE_RECORDS));
+        let rest = applying.waiting.split_off(slice_length(&applying.waiting));
         applying.slice = std::mem::replace(&mut applying.waiting, rest);
         applying.attempts = 0;
         self.read_slice(applying);
@@ -409,7 +413,12 @@ impl SyncRounds {
             sources.fill_random(&mut nonce);
             nonce
         };
-        for (item, receipt) in merged_slice(&applying.slice, reading, &mut nonce) {
+        for (item, receipt) in merged_slice(
+            &applying.slice,
+            reading,
+            &applying.deleted_in_page,
+            &mut nonce,
+        ) {
             records.push((item.id, receipt));
             items.push(item);
         }

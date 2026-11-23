@@ -104,6 +104,24 @@ pub fn forget_change(database: &mut impl Database, content: ContentId) -> Result
     Ok(())
 }
 
+/// Puts `content` in the change queue with a new change number, unless the queue holds it already.
+pub fn queue_change(database: &mut impl Database, content: ContentId) -> Result<(), StoreError> {
+    let (kind, id) = kind_and_id(content);
+    let queued = database.run(
+        "INSERT INTO unsynced_changes (content_kind, id, change_number) \
+         SELECT :kind, :id, next_change_number FROM unsynced_change_numbers WHERE true \
+         ON CONFLICT (content_kind, id) DO NOTHING RETURNING id",
+        &[(":kind", Value::Integer(kind)), (":id", id)],
+    )?;
+    if !queued.is_empty() {
+        database.run(
+            "UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1",
+            &[],
+        )?;
+    }
+    Ok(())
+}
+
 /// The notebook, note or block `content` as stored, with its change number.
 pub fn read_content(
     database: &mut impl Database,
@@ -254,6 +272,19 @@ pub fn read_order_key_after(
                 .map_err(|problem| bad_row(format!("an order key: {problem}")))
         })
         .transpose()
+}
+
+/// Whether `notebook` holds any note, in Recently Deleted or not.
+pub fn notebook_holds_notes(
+    database: &mut impl Database,
+    notebook: NotebookId,
+) -> Result<bool, StoreError> {
+    let rows = database.run(
+        "SELECT 1 FROM notes AS n JOIN notebooks AS b ON b.notebook_row = n.notebook_row \
+         WHERE b.id = :id LIMIT 1",
+        &[(":id", id_value(notebook.id()))],
+    )?;
+    Ok(!rows.is_empty())
 }
 
 /// Every notebook, by id.

@@ -7,11 +7,12 @@ use notebook_store::{
 };
 use sync_protocol::{Cursor, Version};
 
+use crate::payloads::content_from_payload;
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
     Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, forget_agreed, forget_left_library,
-    point_at_library, read_agreed, read_cursor, read_sync_library, write_agreed, write_cursor,
-    write_session, write_version,
+    parent_of, point_at_library, read_agreed, read_agreed_children, read_cursor, read_sync_library,
+    write_agreed, write_cursor, write_session, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -87,6 +88,10 @@ pub struct RecordToRead {
     pub id: ContentId,
     /// The note and order key of the server's copy, for a block.
     pub server_place: Option<(NoteId, OrderKey)>,
+    /// The record the server's copy belongs to: a note's notebook, or a block's note.
+    pub server_parent: Option<ContentId>,
+    /// Whether the server deleted it.
+    pub deleted_on_server: bool,
 }
 
 /// What a merge reads of a slice: each record, the places its blocks take, and the notebooks.
@@ -98,6 +103,12 @@ pub struct MergeReading {
     pub places: Vec<PlaceRead>,
     /// Every notebook, each with its change number, when a record read is a notebook; otherwise none.
     pub notebooks: Vec<(NotebookToPut, Option<ChangeNumber>)>,
+    /// The records a deletion meets or brings back beside the slice's own: the note of a block the server deleted,
+    /// the blocks of a note it deleted, and for a note deleted on this device that the server's copy brings back,
+    /// its notebook and the blocks agreed for it.
+    pub related: Vec<ReadRecord>,
+    /// The notebooks the server deleted that hold a note on this device.
+    pub notebooks_holding_notes: Vec<NotebookId>,
 }
 
 /// A place in a note as stored: the block that holds it and the order key after it.
@@ -131,6 +142,9 @@ pub struct QueuedRecord {
     pub change: QueuedChange,
     /// What was agreed.
     pub agreed: Option<Agreed>,
+    /// Whether its deletion waits for the deletion of what it belongs to to be answered: a block's for its note's,
+    /// and a notebook's for its notes', so that the server never holds a block whose note it deleted.
+    pub held_back: bool,
 }
 
 /// What a piece of the engine's part work gives.
@@ -177,7 +191,15 @@ impl SyncPartWork {
                 let mut queued = Vec::with_capacity(changes.len());
                 for change in changes {
                     let agreed = read_agreed(transaction, change.id)?;
-                    queued.push(QueuedRecord { change, agreed });
+                    let held_back = match (&change.content, &agreed) {
+                        (None, Some(agreed)) => deletion_held_back(transaction, change.id, agreed)?,
+                        _ => false,
+                    };
+                    queued.push(QueuedRecord {
+                        change,
+                        agreed,
+                        held_back,
+                    });
                 }
                 Ok(PartWorkAnswer::ChangeQueue(queued))
             }
@@ -211,6 +233,72 @@ impl SyncPartWork {
     }
 }
 
+fn deletion_held_back(
+    transaction: &mut PartTransaction<'_>,
+    id: ContentId,
+    agreed: &Agreed,
+) -> Result<bool, StoreError> {
+    if let ContentId::Notebook(_) = id {
+        return Ok(!read_agreed_children(transaction, id, 1)?.is_empty());
+    }
+    let Some(parent) = content_from_payload(id, &agreed.base)
+        .ok()
+        .and_then(|content| parent_of(&content))
+        .filter(|parent| matches!(parent, ContentId::Note(_)))
+    else {
+        return Ok(false);
+    };
+    Ok(transaction.read_content(parent)?.content.is_none()
+        && read_agreed(transaction, parent)?.is_some())
+}
+
+fn read_related(
+    transaction: &mut PartTransaction<'_>,
+    reading: &mut MergeReading,
+    id: ContentId,
+) -> Result<(), StoreError> {
+    if reading.related.iter().any(|related| related.id == id) {
+        return Ok(());
+    }
+    let stored = transaction.read_content(id)?;
+    let agreed = read_agreed(transaction, id)?;
+    reading.related.push(ReadRecord { id, stored, agreed });
+    Ok(())
+}
+
+fn read_beside(
+    transaction: &mut PartTransaction<'_>,
+    reading: &mut MergeReading,
+    record: &RecordToRead,
+    stored: &StoredContent,
+) -> Result<(), StoreError> {
+    match (record.id, &stored.content, record.deleted_on_server) {
+        (ContentId::Block(_), Some(Content::Block(note_block)), true) => {
+            read_related(transaction, reading, ContentId::Note(note_block.note))?;
+        }
+        (ContentId::Note(note), Some(_), true) => {
+            for block in transaction.read_note_blocks(note)? {
+                read_related(transaction, reading, ContentId::Block(block.id()))?;
+            }
+        }
+        (ContentId::Notebook(notebook), Some(_), true) => {
+            if transaction.read_notebook_holds_notes(notebook)? {
+                reading.notebooks_holding_notes.push(notebook);
+            }
+        }
+        (ContentId::Note(_), None, false) if stored.change_number.is_some() => {
+            if let Some(notebook) = record.server_parent {
+                read_related(transaction, reading, notebook)?;
+            }
+            for (block, _) in read_agreed_children(transaction, record.id, u32::MAX)? {
+                read_related(transaction, reading, block)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 fn read_for_merge(
     transaction: &mut PartTransaction<'_>,
     to_read: &[RecordToRead],
@@ -218,6 +306,7 @@ fn read_for_merge(
     let mut reading = MergeReading::default();
     for record in to_read {
         let stored = transaction.read_content(record.id)?;
+        read_beside(transaction, &mut reading, record, &stored)?;
         let stored_place = match &stored.content {
             Some(Content::Block(note_block)) => {
                 Some((note_block.note, note_block.block.order_key().clone()))

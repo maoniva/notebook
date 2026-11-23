@@ -1,3 +1,5 @@
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use notebook_model::{Block, NoteBlock};
@@ -6,8 +8,13 @@ use notebook_store::{
     RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, Save, StorageAnswer, StorageRequest,
     StoreError, StoredContent, StoredNote,
 };
+use notebook_store::{Database, DatabaseError, Row, Value, storage_link};
+use notebook_store_sqlite::SqliteDatabase;
 
-use crate::support::{Asker, CREATED, block_id, note_blocks, note_id, notebook_id, notebook_save};
+use crate::support::{
+    Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
+    notebook_save,
+};
 
 #[derive(Clone, Default)]
 struct WrittenSeen(Arc<Mutex<Vec<Vec<ContentId>>>>);
@@ -38,6 +45,11 @@ impl RemoteChangeReceipt for SeeingReceipt {
 
 fn library_of_two_notes_of_two_blocks_with_nothing_queued() -> Asker {
     let mut asker = Asker::open_new();
+    write_two_notes_of_two_blocks_and_settle_them(&mut asker);
+    asker
+}
+
+fn write_two_notes_of_two_blocks_and_settle_them(asker: &mut Asker) {
     assert_eq!(
         asker.ask(StorageRequest::Save(Box::new(notebook_save(2, 2)))),
         Ok(StorageAnswer::Saved)
@@ -50,7 +62,6 @@ fn library_of_two_notes_of_two_blocks_with_nothing_queued() -> Asker {
             Ok(())
         })
         .expect("the queue is settled");
-    asker
 }
 
 fn stored(asker: &Asker, content: ContentId) -> StoredContent {
@@ -137,6 +148,26 @@ fn an_item_that_stays_queued_keeps_its_queue_row() {
     assert_eq!(written(answer).refused, []);
     assert!(
         stored(&asker, ContentId::Block(block_id(0)))
+            .change_number
+            .is_some()
+    );
+}
+
+#[test]
+fn an_item_that_stays_queued_is_queued_though_it_is_what_is_stored() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let Some(Content::Block(unchanged)) = stored(&asker, ContentId::Block(block_id(1))).content
+    else {
+        panic!("the block is stored");
+    };
+    let item = RemoteItem {
+        stays_queued: true,
+        ..block_item(unchanged, None)
+    };
+    let (answer, _) = apply(&mut asker, vec![item], false);
+    assert_eq!(written(answer).refused, []);
+    assert!(
+        stored(&asker, ContentId::Block(block_id(1)))
             .change_number
             .is_some()
     );
@@ -276,4 +307,185 @@ fn the_answer_gives_each_note_a_written_item_names_as_stored_now() {
     let notebooks = written.notebooks.expect("the notebooks are listed");
     assert_eq!(notebooks.len(), 1);
     assert_eq!(notebooks[0].note_count, 3);
+}
+
+#[derive(Clone, Default)]
+struct BlockWrites(Arc<AtomicUsize>);
+
+impl BlockWrites {
+    fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+struct CountingDatabase {
+    database: SqliteDatabase,
+    block_writes: BlockWrites,
+}
+
+impl Database for CountingDatabase {
+    fn run_batch(&mut self, sql: &str) -> Result<(), DatabaseError> {
+        self.database.run_batch(sql)
+    }
+
+    fn run(&mut self, sql: &str, values: &[(&str, Value)]) -> Result<Vec<Row>, DatabaseError> {
+        if sql.starts_with("INSERT INTO blocks ") {
+            self.block_writes.0.fetch_add(1, Ordering::SeqCst);
+        }
+        self.database.run(sql, values)
+    }
+
+    fn read_pragma(&mut self, name: &str) -> Result<Value, DatabaseError> {
+        self.database.read_pragma(name)
+    }
+
+    fn set_pragma(&mut self, name: &str, value: Value) -> Result<(), DatabaseError> {
+        self.database.set_pragma(name, value)
+    }
+
+    fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError> {
+        self.database.copy_file(copy)
+    }
+
+    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
+        self.database.log_bytes()
+    }
+}
+
+fn library_counting_block_writes() -> (Asker, BlockWrites, ScratchLibrary) {
+    let library = new_library();
+    let block_writes = BlockWrites::default();
+    let (storage, server) = storage_link();
+    let part_work = server.part_work_sender();
+    let counted = block_writes.clone();
+    std::thread::spawn(move || {
+        server.serve(move |path| {
+            Ok(CountingDatabase {
+                database: SqliteDatabase::open(path)?,
+                block_writes: counted.clone(),
+            })
+        });
+    });
+    let mut asker = Asker::over(storage, part_work);
+    assert_eq!(
+        asker.ask(StorageRequest::Open(library.to_path_buf())),
+        Ok(StorageAnswer::Opened)
+    );
+    write_two_notes_of_two_blocks_and_settle_them(&mut asker);
+    (asker, block_writes, library)
+}
+
+fn four_changed_blocks() -> Vec<NoteBlock> {
+    (0..4)
+        .map(|number| {
+            block_with_text(
+                number / 2,
+                number,
+                &format!("block {number} from the other device"),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_slice_of_block_puts_is_written_by_one_statement_in_its_order() {
+    let (mut asker, block_writes, _library) = library_counting_block_writes();
+    let before = block_writes.count();
+    let items: Vec<RemoteItem> = four_changed_blocks()
+        .into_iter()
+        .map(|note_block| block_item(note_block, None))
+        .collect();
+    let (answer, seen) = apply(&mut asker, items.clone(), false);
+    assert_eq!(block_writes.count() - before, 1);
+    let written = written(answer);
+    assert_eq!(written.refused, []);
+    assert_eq!(written.written, items);
+    assert_eq!(
+        seen,
+        [(0..4)
+            .map(|number| ContentId::Block(block_id(number)))
+            .collect::<Vec<_>>()]
+    );
+    for note_block in four_changed_blocks() {
+        let id = ContentId::Block(note_block.block.id());
+        assert_eq!(
+            stored(&asker, id),
+            StoredContent {
+                content: Some(Content::Block(note_block)),
+                change_number: None,
+            }
+        );
+    }
+}
+
+#[test]
+fn a_slice_with_one_block_whose_change_number_moved_writes_the_rest_by_one_statement() {
+    let (mut asker, block_writes, _library) = library_counting_block_writes();
+    let read_before_the_save = stored(&asker, ContentId::Block(block_id(1))).change_number;
+    let saved_here = block_with_text(0, 1, "typed on this device");
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(Save {
+            blocks: vec![saved_here.clone()],
+            ..Save::default()
+        }))),
+        Ok(StorageAnswer::Saved)
+    );
+    let before = block_writes.count();
+    let items: Vec<RemoteItem> = four_changed_blocks()
+        .into_iter()
+        .map(|note_block| {
+            let read = (note_block.block.id() == block_id(1))
+                .then_some(read_before_the_save)
+                .flatten();
+            block_item(note_block, read)
+        })
+        .collect();
+    let (answer, _) = apply(&mut asker, items, false);
+    assert_eq!(block_writes.count() - before, 1);
+    let written = written(answer);
+    assert_eq!(written.refused, [ContentId::Block(block_id(1))]);
+    assert_eq!(
+        written
+            .written
+            .iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>(),
+        [0, 2, 3].map(|number| ContentId::Block(block_id(number)))
+    );
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(1))).content,
+        Some(Content::Block(saved_here))
+    );
+}
+
+#[test]
+fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_time() {
+    let (mut asker, block_writes, _library) = library_counting_block_writes();
+    let mut blocks = four_changed_blocks();
+    let at_block_0s_place = note_blocks(0, &["new block at block 0's key"], 40).remove(0);
+    blocks[1] = at_block_0s_place;
+    let before = block_writes.count();
+    let items: Vec<RemoteItem> = blocks
+        .iter()
+        .cloned()
+        .map(|note_block| block_item(note_block, None))
+        .collect();
+    let (answer, _) = apply(&mut asker, items, false);
+    assert_eq!(block_writes.count() - before, 5);
+    let written = written(answer);
+    assert_eq!(written.refused, [ContentId::Block(block_id(40))]);
+    assert_eq!(
+        written
+            .written
+            .iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>(),
+        [0, 2, 3].map(|number| ContentId::Block(block_id(number)))
+    );
+    for number in [0, 2, 3] {
+        assert_eq!(
+            stored(&asker, ContentId::Block(block_id(number))).content,
+            Some(Content::Block(blocks[number as usize].clone()))
+        );
+    }
 }

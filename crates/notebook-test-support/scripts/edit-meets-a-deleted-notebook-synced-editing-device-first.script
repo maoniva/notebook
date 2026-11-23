@@ -1,0 +1,60 @@
+# A notebook deleted on A, with its notes, while B types in one of its notes comes back on both with that note
+# alone, holding B's text: the edit brings back the note and the notebook it needs, under the same ids, and the
+# notebook's other note stays deleted. Here B, the device that edited it, syncs first.
+
+devices A B
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: click menu button "Journal"
+on B: click menu item "Work"
+on B: refresh
+on B: expect caret at note 2 block 1 offset 16
+on B: type " in May"
+on B: wait 800 ms
+on B: expect saves saved, saved
+on A: click menu button "Journal"
+on A: click menu item "Work"
+on A: refresh
+on A: click menu button "Work"
+on A: click menu item "Delete Notebook…"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+on A: expect library notebooks "Journal" with 1 note
+
+sync B
+sync A
+sync all
+on A: expect library notebooks "Journal" with 1 note, "Work" with 1 note
+on B: expect library notebooks "Journal" with 1 note, "Work" with 1 note
+on B: refresh
+on B: expect note count 1
+on B: expect note 1 blocks body "Call the printer in May"
+on A: click menu button "Journal"
+on A: refresh
+on A: click menu item "Work"
+on A: refresh
+on A: expect note count 1
+on A: expect note 1 blocks body "Call the printer in May"
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

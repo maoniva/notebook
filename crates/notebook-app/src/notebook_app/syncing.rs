@@ -154,6 +154,7 @@ impl NotebookApp {
     fn take_in_remote_change(&mut self, change: RemoteChangeNumber, remote_change: RemoteChange) {
         let time = self.last_event_time;
         let view = self.view_to_save();
+        let kept = self.block_kept_on_screen();
         let taken = self
             .library
             .write_remote_change(remote_change, view, self.wall_time(time));
@@ -164,7 +165,7 @@ impl NotebookApp {
             remove_notes: &taken.remove_notes,
             changed_notes: &taken.changed_notes,
         };
-        self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken));
+        self.lay_out_change(&laid_out, |library, _| library.apply_remote(&taken, kept));
         self.bring_view_up_to_date();
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {

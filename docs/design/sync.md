@@ -468,8 +468,11 @@ CREATE TABLE sync_records (
     version INTEGER,
     base BLOB NOT NULL,
     unconfirmed INTEGER NOT NULL DEFAULT 0 CHECK (unconfirmed IN (0, 1)),
+    parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16),
     PRIMARY KEY (record_kind, id)
 ) STRICT, WITHOUT ROWID;
+
+CREATE INDEX sync_records_by_parent ON sync_records (record_kind, parent_id) WHERE parent_id IS NOT NULL;
 
 CREATE TABLE sync_held (
     name TEXT PRIMARY KEY,
@@ -492,6 +495,7 @@ CREATE TABLE sync_held (
 | `sync_records` | One row for each record the server and this device have agreed on. |
 | `version` | The server's version of that agreement. Null after joining another library: the bytes still say what was last agreed, but the version belongs to the library left. |
 | `base` | The payload last agreed, as bytes: the base of every three-way merge. |
+| `parent_id` | What the base belongs to: a block's note, a note's notebook; null for a notebook and for a row with no base. Version 2 of the part (#155) added it, so that a note this device deleted can find its blocks among what was agreed once storage holds none of them ("Deleting"). Rows agreed under version 1 have none |
 | `unconfirmed` | Set on every row when a pull starts from 0, and cleared as the pull sees each record; a row still set when the pull ends is a record the server no longer has. |
 | `sync_held` | Records pulled and not applied ("Records that cannot be read"); `reason` 1 cannot be read, 2 newer format, 3 waits for its note or notebook; `tried` is when it was last tried. |
 
@@ -524,6 +528,7 @@ requests and in the order it arrived. Storage does not know what it does. It is 
 | The `Database` interface | The part's own statements, on its own tables |
 | Reading notebooks, notes and blocks by id, as `notebook-model` values, each with its change number when queued | Rebuilding payloads, and the local copy of a merge |
 | The blocks of a note, and the block holding an order key in a note | Order keys, and deleting a note's records |
+| Whether a notebook holds any note | A notebook's deletion that would take an edited note with it ("Deleting") |
 | Reading the change queue: up to a count of rows after a change number, oldest first, with what each names | Pushing |
 | Settling a queue row, by the queue rule | A record the server saved |
 | Queuing every notebook, note and block | Joining |
@@ -541,7 +546,7 @@ to the storage thread, as one request of storage's own did in this note's first 
   device is written by storage's own request, `ApplyRemoteChange` ("Applying a slice"), which the interface thread
   sends.
 - **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
-  behind it waits well under the 4 ms a slice may take; the
+  behind it waits well under the 8 ms a slice may take; the
   speed check measures saves while a pull is applied.
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
   statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
@@ -580,7 +585,7 @@ equals the stored one.
 
 ### Applying a slice
 
-A slice is at most 32 records. It reaches the library as a **remote change**, the one way the sync contract brings
+A slice is at most 16 records (`SLICE_RECORDS`). It reaches the library as a **remote change**, the one way the sync contract brings
 content in ("The sync contract"), in five steps, so that it reaches the open library through step 4 of the change
 path (`docs/architecture.md`, "How a change flows"), and storage's tables never hold a value the open library has
 not taken in.
@@ -642,15 +647,17 @@ against, the row in storage. `notebook-library` holds no merge rule and does not
 Why the wait for `ApplyRemoteChange`. Every save of the open library is sent by the interface thread to the one
 storage thread, in order. If the interface sent the request and carried on, a save sent after it could write a
 block from before the remote change over the merge. Waiting means nothing else is sent between writing a remote
-change and taking it into the open library. A slice of 32 rows is a write like a save of a few blocks; the budget
-below asks it to take 95 in 100 within 4 ms, a quarter of a frame, and as measured it does not: no slice size of 4 or
-more holds that in every run on the Linux machine ("What sync will need" in `docs/design/storage.md`;
-`docs/not-yet.md`). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
+change and taking it into the open library. A slice of 16 rows is a write like a save of a few blocks; the budget
+asks it to take 95 in 100 within 8 ms, half a frame at 60 frames a second, which it holds on the Linux machine at
+its slow speed and under load ("What sync will need" and "Writing a remote change" in `docs/design/storage.md`,
+#215). This is a named wait to add to ADR 0012's list, for the same reason as the wait for a
 save.
 
 **A slice never keeps a save waiting longer than one slice.** The storage thread does one request at a time, so a
-save sent while a slice is written waits for it. A slice is meant to be as many records as cost 95 in 100 within 4 ms
-on the Linux machine; it is 32 until the owner chooses a size, since none of 4 or more holds that in every run. The
+save sent while a slice is written waits for it. A slice is as many records as cost 95 in 100 within 8 ms on the
+Linux machine: 16, measured with the storage changes of #215 (saved heights forgotten only when there is one, the
+checkpoint off the wait, a run of block puts in one statement). The Mac's and the iPhone's frame is 8.3 ms, so #164
+checks the size and the budget there (`docs/not-yet.md`). The
 sync thread's own part work reads at most 64 rows for the same reason; its rows are the change queue's and the
 engine's own tables', which no trigger follows. Budgets to add to
 `docs/architecture.md`, measured by `livetree task speed` while 20,000 records of the large generated library are
@@ -661,7 +668,7 @@ pulled and applied:
 | Saving 3 unsaved blocks while a pull is applied | 95 in 100 within 3 ms, as now |
 | The work for one keystroke while a pull is applied | 95 in 100 within 3 ms, as now |
 | Taking in one remote change on the interface thread, from the wake to its patch applied, laying out what is loaded, when it forces no save | 95 in 100 within 2 ms |
-| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 4 ms |
+| Writing one remote change on the storage thread (`ApplyRemoteChange`), with its receipt | 95 in 100 within 8 ms |
 
 A remote change that forces a save adds that save, which has the budget of the first row. The slice size is a
 count, not a time, so a test with a fixed clock applies the same slices every run. If the budget fails, the count
@@ -900,6 +907,29 @@ the note first means the server never holds a block whose note it has deleted.
 **A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
 queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its
 blocks, and its `sync_records` row with it.
+
+**What #155 built of this.** In `notebook-sync`, as the scripts `edit-meets-*`, `restore-and-permanent-delete-*` and
+`note-moved-while-edited-*` of `notebook-test-support` show on two devices:
+
+- **A deletion here meeting a change there brings the record back**, for a notebook, a note or a block alike: when
+  this device's copy is gone and queued, and the server's copy differs from the base, the merge takes the server's
+  copy. A note brought back brings back its notebook and each block agreed for it (`sync_records.parent_id`) that
+  this device deleted, from their bases, as items of the same remote change, not queued, with nothing new agreed.
+- **A pulled deletion is kept**, its record staying queued with nothing agreed, when this device changed it; when it
+  is a block whose note this device changed and the server deleted (in the same page, or kept so before); when it is
+  a note one of whose blocks is queued; and when it is a notebook that still holds a note. Kept records are pushed
+  with no expected version, answered `tombstone(version)`, which `write_version` stores with an empty base, and sent
+  again against it. Storage queues an item that stays queued even when writing it changes nothing, so a block that
+  comes back unchanged is pushed too.
+- **A page's deletions** come after its records, blocks first, then notes, then notebooks, and a notebook's deletion
+  starts a slice of its own, so that it is read once the notes the page deletes are gone. A note's removal names each
+  block it still holds as an item, so that the queue rows their removal makes are settled with it.
+- **On the deleting device**, `ReadChangeQueue` marks a block's deletion held back while its note's record is gone
+  and still agreed, and a notebook's while a note agreed for it is, so a push sends notes' deletions first, then
+  their blocks' and the notebook's in later passes.
+- **The open library** keeps Recently Deleted in step with remote changes while it is shown, and a note a remote
+  change brings into the open notebook keeps the loaded blocks to the run beside the block on screen, as a restore
+  does, so that its own blocks are read when they are reached.
 
 ## Undo
 

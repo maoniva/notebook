@@ -54,7 +54,7 @@ impl SyncRounds {
     ) {
         let read_every_row = rows.len() < usize::try_from(QUEUE_ROWS_READ).unwrap_or(usize::MAX);
         let after = rows.last().map(|row| row.change.change_number);
-        for row in rows {
+        for row in rows.into_iter().filter(|row| !row.held_back) {
             let mut nonce = [0; 12];
             self.sources.fill_random(&mut nonce);
             batch.add(self.syncing_access(), row, nonce);

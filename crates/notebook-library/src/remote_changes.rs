@@ -3,8 +3,8 @@ use std::cmp::Ordering;
 use notebook_editing::{NotePlace, Patch, PutNote};
 use notebook_model::{BlockId, NoteBlock, NoteId, Selection, TextPosition, Time};
 use notebook_store::{
-    Content, ContentId, RemoteChange, RemoteChangeWritten, StorageAnswer, StorageRequest,
-    StoreError, StoredNote,
+    Content, ContentId, DeletedNote, RemoteChange, RemoteChangeWritten, StorageAnswer,
+    StorageRequest, StoreError, StoredNote,
 };
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
@@ -170,8 +170,12 @@ impl OpenLibrary {
     /// history at the steps that name a block it wrote or a note the open notebook lost, as
     /// [`UndoSteps::cut_at_remote_change`] does.
     ///
+    ///
+    /// A note the change brings into the open notebook breaks the loaded blocks where its own are not loaded, so the
+    /// loaded blocks then keep only the run in the note order beside `kept`, as for a note restored on this device.
+    ///
     /// [`UndoSteps::cut_at_remote_change`]: notebook_editing::UndoSteps::cut_at_remote_change
-    pub fn apply_remote(&mut self, taken: &RemoteChangeTaken) {
+    pub fn apply_remote(&mut self, taken: &RemoteChangeTaken, kept: Option<BlockId>) {
         let Some(written) = taken.written.as_ref() else {
             return;
         };
@@ -187,6 +191,9 @@ impl OpenLibrary {
             return;
         };
         self.apply_remote_blocks(taken, &notes);
+        if !taken.put_notes.is_empty() {
+            self.keep_run_after_notes_moved(kept);
+        }
     }
 
     fn follow_remote_notes(&mut self, written: &RemoteChangeWritten) -> Option<Vec<NoteId>> {
@@ -206,6 +213,12 @@ impl OpenLibrary {
                 .as_ref()
                 .filter(|stored| stored.notebook == notebook.id && stored.deleted.is_none());
             follow_note(&mut notebook.notes, *note, in_open, self.note_order);
+            if let Some(deleted_notes) = self.deleted_notes.as_mut() {
+                let deleted = stored
+                    .as_ref()
+                    .filter(|stored| stored.notebook == notebook.id);
+                follow_deleted_note(deleted_notes, *note, deleted);
+            }
         }
         Some(notebook.notes.iter().map(|summary| summary.id).collect())
     }
@@ -347,4 +360,26 @@ fn follow_note(
         }
         (None, None) => {}
     }
+}
+
+fn follow_deleted_note(
+    deleted_notes: &mut Vec<DeletedNote>,
+    note: NoteId,
+    stored: Option<&StoredNote>,
+) {
+    deleted_notes.retain(|deleted| deleted.summary.id != note);
+    let Some((stored, deleted)) = stored.and_then(|stored| Some((stored, stored.deleted?))) else {
+        return;
+    };
+    let place = deleted_notes
+        .iter()
+        .position(|other| other.deleted > deleted)
+        .unwrap_or(deleted_notes.len());
+    deleted_notes.insert(
+        place,
+        DeletedNote {
+            summary: stored.summary.clone(),
+            deleted,
+        },
+    );
 }

@@ -47,7 +47,7 @@ impl PushBatch {
     /// Adds the record of `queued`: a save of its payload sealed under `nonce`, a deletion, or nothing to send when
     /// its payload is what was agreed or it never reached the server.
     pub fn add(&mut self, access: &SyncAccess, queued: QueuedRecord, nonce: [u8; 12]) {
-        let QueuedRecord { change, agreed } = queued;
+        let QueuedRecord { change, agreed, .. } = queued;
         let id = change.id;
         let change_number = change.change_number;
         let name =

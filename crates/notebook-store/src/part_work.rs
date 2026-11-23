@@ -98,6 +98,15 @@ impl<'a> PartTransaction<'a> {
         change_queue::read_order_key_after(&mut self.database, note, order_key)
     }
 
+    /// Whether `notebook` holds any note, in Recently Deleted or not.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure.
+    pub fn read_notebook_holds_notes(&mut self, notebook: NotebookId) -> Result<bool, StoreError> {
+        change_queue::notebook_holds_notes(&mut self.database, notebook)
+    }
+
     /// Every notebook, by id.
     ///
     /// # Errors
