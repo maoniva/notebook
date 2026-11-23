@@ -44,8 +44,6 @@ CREATE TABLE sync_held (
 ) STRICT;
 ";
 
-/// Version 2 names, for each record agreed, the record it belongs to, so that a note's blocks and a notebook's notes
-/// can be found among the records agreed after they are gone from storage.
 const VERSION_2: &str = "
 ALTER TABLE sync_records ADD COLUMN parent_id BLOB CHECK (parent_id IS NULL OR length(parent_id) = 16);
 

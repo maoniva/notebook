@@ -11,7 +11,7 @@ use sync_protocol::{
 use crate::access::SyncAccess;
 use crate::merging::{merged_slice, record_to_read};
 use crate::part_work::{MergeReading, PartWorkAnswer, QueuedRecord, SyncPartWork, SyncReceipt};
-use crate::pulling::{PulledRecord, opened_records};
+use crate::pulling::{PulledRecord, opened_records, slice_length};
 use crate::pushing::PushBatch;
 
 /// The most records a remote change holds, so that writing one keeps a save waiting no longer than a short write.
@@ -473,7 +473,7 @@ impl SyncRounds {
     fn take_queue_rows(&mut self, pass: u32, mut batch: PushBatch, rows: Vec<QueuedRecord>) {
         let read_every_row = rows.len() < usize::try_from(QUEUE_ROWS_READ).unwrap_or(usize::MAX);
         let after = rows.last().map(|row| row.change.change_number);
-        for row in rows {
+        for row in rows.into_iter().filter(|row| !row.held_back) {
             let nonce = (self.nonces)();
             batch.add(&self.access, row, nonce);
         }
@@ -495,21 +495,5 @@ impl SyncRounds {
         let request = batch.request(self.generation);
         self.state = RoundState::Pushing { pass, batch };
         self.steps.push_back(RoundStep::Push(request));
-    }
-}
-
-/// How many of `waiting` the next slice takes: at most [`SLICE_RECORDS`], and a notebook's deletion starts a slice of
-/// its own, so that it is read once the notes the page deletes are gone.
-fn slice_length(waiting: &[PulledRecord]) -> usize {
-    let most = waiting.len().min(SLICE_RECORDS);
-    let starts_with_notebook_deletion = |pulled: &PulledRecord| {
-        pulled.copy.is_none() && matches!(pulled.id, ContentId::Notebook(_))
-    };
-    match waiting.first() {
-        Some(first) if starts_with_notebook_deletion(first) => most,
-        _ => waiting[..most]
-            .iter()
-            .position(starts_with_notebook_deletion)
-            .unwrap_or(most),
     }
 }

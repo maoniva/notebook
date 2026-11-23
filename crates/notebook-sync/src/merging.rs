@@ -375,8 +375,6 @@ pub fn record_to_read(pulled: &PulledRecord) -> RecordToRead {
     }
 }
 
-/// Whether the slice's `pulled` holds something this device has not taken in: a deletion, or a version other than the
-/// one agreed.
 fn brings_news(pulled: &PulledRecord, reading: &MergeReading) -> bool {
     let Some(copy) = &pulled.copy else {
         return true;
