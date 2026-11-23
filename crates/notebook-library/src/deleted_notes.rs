@@ -37,10 +37,10 @@ impl OpenLibrary {
             return false;
         };
         if summary.preview.is_none() {
-            self.saving.note_note_removed(note, time);
+            self.saving.keep_note_removed(note, time);
             return true;
         }
-        self.saving.note_note_put_outside(
+        self.saving.keep_note_put_outside(
             NoteToPut {
                 id: note,
                 notebook: notebook_id,
@@ -75,7 +75,7 @@ impl OpenLibrary {
         };
         let restored = deleted.remove(place).summary;
         self.put_note_in_order(restored);
-        self.saving.note_note_restored(note, time);
+        self.saving.keep_note_restored(note, time);
         self.keep_run_after_notes_moved(kept);
         true
     }
@@ -84,7 +84,7 @@ impl OpenLibrary {
     /// answered.
     pub fn delete_notes_for_good(&mut self, notes: &[NoteId], time: Time) {
         for &note in notes {
-            self.saving.note_note_removed(note, time);
+            self.saving.keep_note_removed(note, time);
         }
         if let Some(deleted) = self.deleted_notes.as_mut() {
             deleted.retain(|deleted| !notes.contains(&deleted.summary.id));

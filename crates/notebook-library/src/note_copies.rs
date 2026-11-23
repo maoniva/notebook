@@ -12,7 +12,7 @@ impl OpenLibrary {
             return false;
         };
         self.saving
-            .note_note_put_outside(note_to_put(&summary, to), time);
+            .keep_note_put_outside(note_to_put(&summary, to), time);
         self.count_note_in(to);
         true
     }
@@ -58,14 +58,14 @@ impl OpenLibrary {
             height: None,
             ..original
         };
-        self.saving.note_blocks_copied(&copied, time);
+        self.saving.keep_blocks_copied(&copied, time);
         if self.notebook.as_ref().is_some_and(|open| open.id == to) {
             self.put_note_in_order(summary);
-            self.saving.note_note_restored(copy, time);
+            self.saving.keep_note_restored(copy, time);
             self.keep_run_after_notes_moved(kept);
         } else {
             self.saving
-                .note_note_put_outside(note_to_put(&summary, to), time);
+                .keep_note_put_outside(note_to_put(&summary, to), time);
             self.count_note_in(to);
         }
         true

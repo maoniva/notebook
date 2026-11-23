@@ -135,45 +135,45 @@ impl Saving {
         self.choices = Some(choices);
     }
 
-    pub fn note_new_notebook(&mut self, notebook: NotebookToPut) {
+    pub fn keep_new_notebook(&mut self, notebook: NotebookToPut) {
         self.unsaved.put_notebook(notebook);
     }
 
-    pub fn note_notebook_put(&mut self, notebook: NotebookToPut, time: Time) {
+    pub fn keep_notebook_put(&mut self, notebook: NotebookToPut, time: Time) {
         self.unsaved.put_notebook(notebook);
         self.last_edit = Some(time);
     }
 
-    pub fn note_notebook_removed(&mut self, notebook: NotebookId, time: Time) {
+    pub fn keep_notebook_removed(&mut self, notebook: NotebookId, time: Time) {
         self.unsaved.remove_notebook(notebook);
         self.last_edit = Some(time);
     }
 
-    pub fn note_note_put_outside(&mut self, put: NoteToPut, time: Time) {
+    pub fn keep_note_put_outside(&mut self, put: NoteToPut, time: Time) {
         self.unsaved.put_note_outside(put);
         self.saved_heights.remove(&put.id);
         self.last_edit = Some(time);
     }
 
-    pub fn note_blocks_copied(&mut self, blocks: &[NoteBlock], time: Time) {
+    pub fn keep_blocks_copied(&mut self, blocks: &[NoteBlock], time: Time) {
         for put in blocks {
             self.unsaved.change_block(put.block.id(), Some(put.clone()));
         }
         self.last_edit = Some(time);
     }
 
-    pub fn note_note_restored(&mut self, note: NoteId, time: Time) {
+    pub fn keep_note_restored(&mut self, note: NoteId, time: Time) {
         self.unsaved.change_note(note);
         self.last_edit = Some(time);
     }
 
-    pub fn note_note_removed(&mut self, note: NoteId, time: Time) {
+    pub fn keep_note_removed(&mut self, note: NoteId, time: Time) {
         self.unsaved.remove_note(note);
         self.saved_heights.remove(&note);
         self.last_edit = Some(time);
     }
 
-    pub fn note_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
+    pub fn keep_edit(&mut self, patch: &Patch, removed: &[NoteBlock], time: Time) {
         for put in &patch.put {
             self.unsaved.change_block(put.block.id(), Some(put.clone()));
             self.unsaved.change_note(put.note);
@@ -190,7 +190,7 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
-    pub fn note_note_dates_change(&mut self, note: NoteId, time: Time) {
+    pub fn keep_note_dates_change(&mut self, note: NoteId, time: Time) {
         self.unsaved.change_note(note);
         self.last_edit = Some(time);
     }

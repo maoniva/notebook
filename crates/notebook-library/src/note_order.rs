@@ -35,7 +35,7 @@ impl OpenLibrary {
             return false;
         };
         summary.written = day;
-        self.saving.note_note_dates_change(note, time);
+        self.saving.keep_note_dates_change(note, time);
         true
     }
 
