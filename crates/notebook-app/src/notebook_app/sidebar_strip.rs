@@ -1,7 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{
-    Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering, whole_pixels_nearest,
-};
+use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
     PointerPhase, TextInputRequest,
@@ -14,6 +12,7 @@ use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
+use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
 impl NotebookApp {
     /// How far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook
@@ -141,7 +140,7 @@ impl NotebookApp {
 
     pub(super) fn draw_strip(&self, paper: Colour, display_list: &mut DisplayList) {
         if let (Some(strip), Some(state)) = (self.sidebars.strip.as_ref(), self.host_state) {
-            strip.draw(paper, theme_for(state).pane_border, display_list);
+            strip.draw(paper, &theme_for(state), display_list);
         }
     }
 
@@ -154,16 +153,13 @@ impl NotebookApp {
         let bottom = state.area.size.height;
         for row in 0..depth {
             let share = f64::from(row + 1) / f64::from(depth + 1);
-            let alpha = whole_pixels_nearest(f64::from(paper.alpha) * share);
+            let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);
             display_list.push(DisplayItem::FillRect {
                 rect: Rect::new(
                     Point::new(middle.origin.x, bottom - pixels_from_whole_u32(depth - row)),
                     Size::new(middle.size.width, 1.0),
                 ),
-                colour: Colour {
-                    alpha: u8::try_from(alpha).unwrap_or(paper.alpha),
-                    ..paper
-                },
+                colour: Colour { alpha, ..paper },
             });
         }
     }
@@ -191,8 +187,6 @@ impl NotebookApp {
         }
     }
 }
-
-const BOTTOM_FADE_BEYOND_COVERED: f32 = 10.0;
 
 const fn strip_room(state: HostState) -> StripRoom {
     StripRoom {

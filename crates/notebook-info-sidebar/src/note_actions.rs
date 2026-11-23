@@ -16,10 +16,6 @@ const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
 const NOTE_ACTIONS_LABEL: &str = "Note Actions";
 const WRITTEN_DATE_LABEL: &str = "Written Date";
-const SET_WRITTEN_DATE: u32 = 1;
-const CLEAR_WRITTEN_DATE: u32 = 2;
-const DELETE_NOTE: u32 = 3;
-const DATE_ITEM: u32 = 10;
 const CALENDAR_WORDS: CalendarWords = CalendarWords {
     months: [
         "January",
@@ -64,6 +60,10 @@ pub struct NoteActionsOpening {
     pub by_key: bool,
     /// When it opened.
     pub time: HostTime,
+    /// The wall clock's time when it opened, which its dates are read against.
+    pub now: Time,
+    /// The theme it is drawn in.
+    pub theme: Theme,
 }
 
 /// What a person chose of a note's actions.
@@ -90,6 +90,14 @@ pub struct NoteActionsResponse {
     pub choice: Option<(NoteId, NoteActionsChoice)>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteActionsItem {
+    SetWrittenDate,
+    ClearWrittenDate,
+    DeleteNote,
+    Date,
+}
+
 /// The menu that a note header's Note Actions button opens, and the calendar its Set Written Date opens, one at a
 /// time.
 ///
@@ -98,39 +106,37 @@ pub struct NoteActionsResponse {
 /// the written day or else the day the note was created, and gives the day chosen when Set is pressed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NoteActions {
-    menu: Option<(NoteId, Menu)>,
+    menu: Option<(NoteId, Menu<NoteActionsItem>)>,
     calendar: Option<(NoteId, CalendarPanel)>,
 }
 
 impl NoteActions {
-    /// Opens the actions menu of the note `opening` names, listing `dates`, in words worked out at `now`.
-    pub fn open_menu(
-        &mut self,
-        opening: NoteActionsOpening,
-        (dates, now): (NoteDates, Time),
-        (theme, fonts): (Theme, &mut Fonts),
-    ) {
+    /// Opens the actions menu of the note `opening` names, listing `dates`, in words worked out at its now.
+    pub fn open_menu(&mut self, opening: NoteActionsOpening, dates: NoteDates, fonts: &mut Fonts) {
+        let NoteActionsOpening { now, theme, .. } = opening;
         let written_words = dates.written.map_or_else(
             || "None".to_owned(),
             |day| written_day_words(day, now, true),
         );
-        let mut items = vec![MenuItem::item(SET_WRITTEN_DATE, "Set Written Date")];
+        let mut items = vec![MenuItem::item(
+            NoteActionsItem::SetWrittenDate,
+            "Set Written Date",
+        )];
         if dates.written.is_some() {
-            items.push(MenuItem::item(CLEAR_WRITTEN_DATE, "Clear Written Date"));
+            items.push(MenuItem::item(
+                NoteActionsItem::ClearWrittenDate,
+                "Clear Written Date",
+            ));
         }
-        items.push(MenuItem::item(DELETE_NOTE, "Delete Note").destructive());
+        items.push(MenuItem::item(NoteActionsItem::DeleteNote, "Delete Note").destructive());
         items.push(MenuItem::Section);
-        for (offset, (label, words)) in [
+        for (label, words) in [
             ("Created", date_with_year_words(dates.created)),
             ("Written", written_words),
             ("Edited", date_with_year_words(dates.modified)),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let key = DATE_ITEM + u32::try_from(offset).unwrap_or(0);
+        ] {
             items.push(
-                MenuItem::item(key, label)
+                MenuItem::item(NoteActionsItem::Date, label)
                     .with_second_line(&words)
                     .enabled(false),
             );
@@ -154,13 +160,14 @@ impl NoteActions {
     }
 
     /// Opens the calendar of the note `opening` names, at its written day or the day it was created, with today the
-    /// day of `now`, counted in UTC (`docs/not-yet.md`).
+    /// day of its now, counted in UTC (`docs/not-yet.md`).
     pub fn open_calendar(
         &mut self,
         opening: NoteActionsOpening,
-        (dates, now): (NoteDates, Time),
-        (theme, fonts): (Theme, &mut Fonts),
+        dates: NoteDates,
+        fonts: &mut Fonts,
     ) {
+        let NoteActionsOpening { now, theme, .. } = opening;
         let panel = CalendarPanel::open(
             written_date_calendar(dates, now),
             CalendarPanelOpening {
@@ -199,10 +206,12 @@ impl NoteActions {
         if let Some((note, menu)) = self.menu.as_mut().filter(|(_, menu)| menu.is_open()) {
             let response = menu.handle_event(event);
             let choice = match response.chosen {
-                Some(SET_WRITTEN_DATE) => Some(NoteActionsChoice::SetWrittenDate),
-                Some(CLEAR_WRITTEN_DATE) => Some(NoteActionsChoice::ClearWrittenDate),
-                Some(DELETE_NOTE) => Some(NoteActionsChoice::DeleteNote),
-                _ => None,
+                Some(NoteActionsItem::SetWrittenDate) => Some(NoteActionsChoice::SetWrittenDate),
+                Some(NoteActionsItem::ClearWrittenDate) => {
+                    Some(NoteActionsChoice::ClearWrittenDate)
+                }
+                Some(NoteActionsItem::DeleteNote) => Some(NoteActionsChoice::DeleteNote),
+                Some(NoteActionsItem::Date) | None => None,
             };
             return Some(NoteActionsResponse {
                 taken: response.taken,

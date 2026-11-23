@@ -375,8 +375,8 @@ pub struct SearchHit {
     pub text: String,
     /// How many of the note's blocks come before that block.
     pub order: u64,
-    /// Where the words are in that text, in order. Empty when they cannot be told apart from the text.
-    pub matches: Vec<Range<TextOffset>>,
+    /// Its found words, as ranges of that text, in order. Empty when they cannot be told apart from the text.
+    pub found_words: Vec<Range<TextOffset>>,
 }
 
 /// A request to the storage thread.

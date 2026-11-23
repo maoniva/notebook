@@ -61,7 +61,7 @@ impl ScriptRun {
     ) -> Result<(), String> {
         let what = match fill {
             DrawnFill::Selection => "the selection",
-            DrawnFill::SearchMatch => "the search match",
+            DrawnFill::FoundWord => "the found word",
         };
         if !self.host.has_drawn_frame() {
             return Err(format!(
@@ -71,7 +71,7 @@ impl ScriptRun {
         let app = self.host.app();
         let drawn = match fill {
             DrawnFill::Selection => app.selection_rects_drawn(),
-            DrawnFill::SearchMatch => app.search_match_rects_drawn(),
+            DrawnFill::FoundWord => app.found_word_rects_drawn(),
         };
         if drawn == expected {
             return Ok(());

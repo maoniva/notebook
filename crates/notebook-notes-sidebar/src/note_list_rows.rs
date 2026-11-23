@@ -1,4 +1,4 @@
-use notebook_editor::SearchMatch;
+use notebook_editor::SearchHitPlace;
 use notebook_store::{DeletedNote, NoteSummary};
 
 /// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
@@ -10,7 +10,7 @@ pub struct SearchRow {
     /// The words of the note around the match.
     pub snippet: String,
     /// The match a press on the row opens.
-    pub opens: SearchMatch,
+    pub opens: SearchHitPlace,
 }
 
 /// The notes the note list has a row for.
@@ -64,7 +64,7 @@ impl NoteListRows<'_> {
         }
     }
 
-    pub(crate) fn search_match(&self, row: usize) -> Option<&SearchMatch> {
+    pub(crate) fn search_hit_place(&self, row: usize) -> Option<&SearchHitPlace> {
         match self {
             Self::Searched { rows, .. } => rows.get(row).map(|row| &row.opens),
             Self::Notes(_) | Self::Deleted(_) => None,

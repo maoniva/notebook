@@ -133,6 +133,12 @@ pub struct ControlSizes {
     pub sidebar_edge_handle_width: u16,
     /// How thick the hairline along a sidebar's inner edge is.
     pub sidebar_hairline_width: u16,
+    /// How far in from the right edge of the left sidebar on a phone's strip its hairline is drawn.
+    pub strip_hairline_in_from_the_right: u16,
+    /// How far below the covered top the strip's left hairline starts to fade in.
+    pub strip_hairline_hidden_below_the_top: u16,
+    /// Over how many pixels downwards the strip's left hairline fades in to its whole colour.
+    pub strip_hairline_fades_in_over: u16,
     /// How wide the button that opens a sidebar is.
     pub sidebar_button_width: u16,
     /// How tall the button that opens a sidebar is.

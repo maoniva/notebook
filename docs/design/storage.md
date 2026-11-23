@@ -934,7 +934,7 @@ time (`OpenLibrary::keep_current_notebook`), so a save always carries the others
 
 ## Searching
 
-Search finds the notes of one notebook that hold every word the person typed, and for each the first block that
+Search finds the first 100 notes of one notebook that hold every word the person typed, and for each the first block that
 holds one of them, with where in the block the words are.
 
 **The request** carries the typed text, the notebook's id and the note order. It is a read like any other on the
@@ -943,7 +943,8 @@ The app sends its unsaved blocks to be saved before a search, without waiting, a
 starts at a note, so that the index holds what is on screen.
 
 **The terms.** `notebook-store` splits the typed text at every character that is not a letter or a digit
-(`char::is_alphanumeric`), drops a term it already has, keeps at most 8, and writes each as `"term"*`: the word in
+(`char::is_alphanumeric`), drops a term it already has, keeps the first 8, since each term that many blocks hold costs as much again
+("What it costs", below, and `docs/not-yet.md`), and writes each as `"term"*`: the word in
 quotation marks, so that nothing a person types is read as FTS5's syntax, and the star so that it matches the
 start of a word, as a search that runs on every key must. Typed text with no letter or digit asks nothing and is
 answered with no hits.
@@ -966,7 +967,8 @@ SELECT n.id, b.id, b.block_row, b.text,
 FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row
 CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key
 WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
-ORDER BY n.written_or_created_day, n.created, n.id;
+ORDER BY n.written_or_created_day, n.created, n.id
+LIMIT 100;
 ```
 
 - `first_block_holding_term` has a row for each term and each note that holds it, with the order key of the first
@@ -1001,9 +1003,10 @@ place in the note and the ranges of the matches in it. The note list cuts the wo
 a hit selects the first range. The Swift app showed ten words around the match and filled them out from the
 blocks beside it; here the words come from the hit's block alone (`docs/not-yet.md`).
 
-**Not ranked, and not cut at 100.** The Swift app ordered hits by FTS5's `bm25` rank, a match in the title counting
-five times, and kept the best 100. Here the hits are the note list with the other notes left out, in the same
-note order as everything else, and all of them:
+**Not ranked, and cut at the first 100.** The Swift app ordered hits by FTS5's `bm25` rank, a match in the title
+counting five times, and kept the best 100. Here the hits are the note list with the other notes left out, in the
+same note order as everything else, and the first 100 of them (`LIMIT 100` after the `ORDER BY`), so that a word
+half the library holds gives a list of the length the Swift app's had:
 
 - a note has no title to weigh;
 - one order for the note list was the owner's decision, and a list that reorders itself on each key is harder to

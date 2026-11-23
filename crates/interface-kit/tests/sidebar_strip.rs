@@ -3,7 +3,7 @@ use std::time::Duration;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, PointerKind, PointerPhase};
-use interface_kit::{OpenSidebars, SidebarStrip, StripResponse, StripRoom};
+use interface_kit::{OpenSidebars, SidebarStrip, StripResponse, StripRoom, Theme};
 
 use crate::support::pointer;
 
@@ -254,7 +254,11 @@ fn the_notes_sidebar_is_drawn_with_a_hairline_nine_in_from_its_right_edge_that_f
     );
     strip.jump_open(NOTES_OPEN, at(0));
     let mut display_list = DisplayList::new();
-    strip.draw(paper, ink, &mut display_list);
+    let theme = Theme {
+        pane_border: ink,
+        ..Theme::LIGHT
+    };
+    strip.draw(paper, &theme, &mut display_list);
     let fills: Vec<(Rect, u8)> = display_list
         .items()
         .iter()
@@ -277,7 +281,11 @@ fn the_info_sidebar_is_drawn_with_a_hairline_along_its_left_edge() {
     let mut strip = strip();
     strip.jump_open(INFO_OPEN, at(0));
     let mut display_list = DisplayList::new();
-    strip.draw(Colour::WHITE, Colour::BLACK, &mut display_list);
+    let theme = Theme {
+        pane_border: Colour::BLACK,
+        ..Theme::LIGHT
+    };
+    strip.draw(Colour::WHITE, &theme, &mut display_list);
     assert_eq!(
         display_list.items(),
         [

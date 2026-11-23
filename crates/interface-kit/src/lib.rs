@@ -18,6 +18,7 @@ mod bar_motion;
 mod button;
 mod calendar;
 mod calendar_panel;
+mod centring;
 mod describing;
 mod dialog;
 mod eased;
@@ -27,6 +28,7 @@ mod header_button;
 mod keyboard_focus;
 mod list;
 mod menu;
+mod outline;
 mod picture;
 mod plus;
 mod row;
@@ -54,13 +56,15 @@ pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
 pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
-pub use keyboard_focus::{FocusCause, KeyboardFocus};
-pub use list::drawing::rounded_path;
+pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::{
     List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
     RowSwipeAction, cut_to_width,
 };
-pub use menu::{Menu, MenuContent, MenuFrom, MenuItem, MenuOpening, MenuResponse};
+pub use menu::{
+    Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
+};
+pub use outline::rounded_path;
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};

@@ -1,6 +1,8 @@
 use geometry::{Point, Rect};
 use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
-use interface_kit::{ControlId, Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent};
+use interface_kit::{
+    ControlId, Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, MenuOpened,
+};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
     NoteActionsChoice, NoteActionsOpening, NoteDates, written_date_calendar,
@@ -28,13 +30,20 @@ impl NotebookApp {
             self.requests.push(HostRequest::Frame);
         }
         if let Some(note) = press.pressed {
-            self.open_note_actions(note, (false, time), OpenedActions::Menu);
+            self.open_note_actions(
+                note,
+                MenuOpened {
+                    by_key: false,
+                    time,
+                },
+                OpenedActions::Menu,
+            );
         }
         press.taken
     }
 
     pub(super) fn open_note_actions_menu_by_key(&mut self, note: NoteId, time: HostTime) {
-        self.open_note_actions(note, (true, time), OpenedActions::Menu);
+        self.open_note_actions(note, MenuOpened { by_key: true, time }, OpenedActions::Menu);
     }
 
     pub(super) fn note_actions_take_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -47,7 +56,14 @@ impl NotebookApp {
         }
         if let Some((note, choice)) = response.choice {
             let by_key = matches!(event.kind, HostEventKind::Key(_));
-            self.follow_note_actions_choice(note, choice, (by_key, event.time));
+            self.follow_note_actions_choice(
+                note,
+                choice,
+                MenuOpened {
+                    by_key,
+                    time: event.time,
+                },
+            );
         }
         response.taken.then_some(EventOutcome::Handled)
     }
@@ -56,11 +72,12 @@ impl NotebookApp {
         &mut self,
         note: NoteId,
         choice: NoteActionsChoice,
-        (by_key, time): (bool, HostTime),
+        opened_by: MenuOpened,
     ) {
+        let time = opened_by.time;
         let day = match choice {
             NoteActionsChoice::SetWrittenDate => {
-                self.open_note_actions(note, (by_key, time), OpenedActions::Calendar);
+                self.open_note_actions(note, opened_by, OpenedActions::Calendar);
                 return;
             }
             NoteActionsChoice::ClearWrittenDate => None,
@@ -77,7 +94,7 @@ impl NotebookApp {
     fn open_note_actions(
         &mut self,
         note: NoteId,
-        (by_key, time): (bool, HostTime),
+        MenuOpened { by_key, time }: MenuOpened,
         opened: OpenedActions,
     ) {
         let Some(state) = self.host_state else {
@@ -105,35 +122,33 @@ impl NotebookApp {
             within: Rect::new(Point::new(0.0, 0.0), state.area.size),
             by_key,
             time,
+            now: self.wall_time(time),
+            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
         };
-        let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let now = self.wall_time(time);
         if opened == OpenedActions::Calendar
             && state.abilities.primary_pointer == host_contract::PointerKind::Finger
         {
-            self.show_written_date_dialog(note, (dates, now), (theme, time));
+            self.show_written_date_dialog(&opening, dates);
             return;
         }
         let actions = &mut self.sidebars.note_actions;
         match opened {
-            OpenedActions::Menu => {
-                actions.open_menu(opening, (dates, now), (theme, &mut self.fonts));
-            }
-            OpenedActions::Calendar => {
-                actions.open_calendar(opening, (dates, now), (theme, &mut self.fonts));
-            }
+            OpenedActions::Menu => actions.open_menu(opening, dates, &mut self.fonts),
+            OpenedActions::Calendar => actions.open_calendar(opening, dates, &mut self.fonts),
         }
         self.requests.push(HostRequest::Frame);
     }
 }
 
 impl NotebookApp {
-    fn show_written_date_dialog(
-        &mut self,
-        note: NoteId,
-        (dates, now): (NoteDates, notebook_model::Time),
-        (theme, time): (interface_kit::Theme, HostTime),
-    ) {
+    fn show_written_date_dialog(&mut self, opening: &NoteActionsOpening, dates: NoteDates) {
+        let NoteActionsOpening {
+            note,
+            now,
+            theme,
+            time,
+            ..
+        } = *opening;
         let content = DialogContent {
             id: ControlId::new("written date dialog", 0),
             title: "Written Date".to_owned(),

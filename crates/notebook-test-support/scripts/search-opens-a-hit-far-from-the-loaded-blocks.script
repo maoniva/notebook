@@ -307,7 +307,7 @@ refresh
 expect block reads around a place
 expect selection from note 2 block 3 offset 8 to note 2 block 3 offset 21
 expect note 2 block 3 drawn at 266
-expect search match drawn 344.11963 266 120.70117 by 26
+expect found word drawn 344.11963 266 120.70117 by 26
 expect selection drawn 345.11963 266 118.70117 by 26
 expect paper in place of blocks 0 pixels
 # The chrome finishes fading, so that the script ends with the app at rest.

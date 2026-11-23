@@ -459,9 +459,5 @@ fn rows_as_f64(rows: usize) -> f64 {
 }
 
 fn rows_from(number: f64) -> usize {
-    if number <= 0.0 || number.is_nan() {
-        return 0;
-    }
-    let whole = geometry::whole_pixels_nearest(number);
-    usize::try_from(whole).unwrap_or(0)
+    geometry::whole_count_nearest(number)
 }

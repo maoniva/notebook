@@ -2,16 +2,13 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use geometry::{Point, Rect, Size};
-use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
-use host_test::{TestHost, linux_desktop_state};
-use interface_kit::{DescribesControls, Role};
-use notebook_app::{NotebookApp, wall_clock};
-use notebook_store_sqlite::start_storage_thread;
+use geometry::Rect;
+use host_test::TestHost;
+use interface_kit::Role;
+use notebook_app::NotebookApp;
 
-const WINDOW: Size = Size::new(1200.0, 900.0);
-const FRAME_INTERVAL: Duration = Duration::from_millis(16);
-const MOST_FRAMES_TO_SETTLE: u32 = 2000;
+use crate::timing_host::{FRAME_INTERVAL, click, control_rect, open_app, settle};
+
 const MOST_WAITS_FOR_AN_ANSWER: u32 = 10_000;
 const ROUNDS: u32 = 4;
 const RANDOM_SEED: u64 = 136;
@@ -32,11 +29,9 @@ pub const SEARCHES: [&str; 5] = ["rendezvous", "a", "the", "garden kept", "resum
 ///
 /// Returns why when storage fails, the search field never shows or a search is never answered.
 pub fn time_search(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
-    let storage = start_storage_thread().map_err(|error| error.to_string())?;
-    let app = NotebookApp::new(storage, library_file, wall_clock(), RANDOM_SEED);
-    let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
+    let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
-    let field = control_rect(&host, Role::TextField, "Search")?;
+    let field = labelled(&host, Role::TextField, "Search")?;
     click(&mut host, field);
     settle(&mut host);
     for _ in 0..ROUNDS {
@@ -49,7 +44,7 @@ pub fn time_search(library_file: PathBuf, out: &mut dyn Write) -> Result<(), Str
                 writeln!(out, "search letter: ms={milliseconds:.3}")
                     .map_err(|error| error.to_string())?;
             }
-            let clear = control_rect(&host, Role::Button, "Clear")?;
+            let clear = labelled(&host, Role::Button, "Clear")?;
             click(&mut host, clear);
             settle(&mut host);
         }
@@ -70,40 +65,8 @@ fn wait_for_the_answer(host: &mut TestHost<NotebookApp>) -> Result<(), String> {
     Err("a search was never answered".to_owned())
 }
 
-fn control_rect(host: &TestHost<NotebookApp>, role: Role, label: &str) -> Result<Rect, String> {
-    host.app()
-        .control_descriptions()
-        .as_slice()
-        .iter()
-        .find(|description| description.role == role && description.label == label)
-        .map(|description| description.rect)
-        .ok_or_else(|| format!("no {role:?} labelled {label} shows"))
-}
-
-fn click(host: &mut TestHost<NotebookApp>, rect: Rect) {
-    let middle = Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    );
-    for phase in [PointerPhase::Down, PointerPhase::Up] {
-        host.send_pointer(PointerEvent {
-            pointer: PointerId(0),
-            kind: PointerKind::Mouse,
-            phase,
-            position: middle,
-            button: Some(PointerButton::Primary),
-            modifiers: Modifiers::NONE,
-        });
-    }
-}
-
-fn settle(host: &mut TestHost<NotebookApp>) {
-    for _ in 0..MOST_FRAMES_TO_SETTLE {
-        std::thread::sleep(Duration::from_millis(1));
-        host.pass_thread_wakes();
-        host.advance_time(FRAME_INTERVAL);
-        if host.refresh().is_none() {
-            return;
-        }
-    }
+fn labelled(host: &TestHost<NotebookApp>, role: Role, label: &str) -> Result<Rect, String> {
+    control_rect(host, &format!("{role:?} labelled {label}"), |description| {
+        description.role == role && description.label == label
+    })
 }

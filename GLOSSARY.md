@@ -325,6 +325,12 @@ A note of the current notebook that holds every word of the search text, each as
 first of its blocks that holds any of them and where the words are in that block.
 _Avoid_: Result, match, search result
 
+**Found word**:
+A word of a search hit's block that a word of the search text starts. The note list cuts a hit's snippet around
+its first found word, and opening the hit selects it and fills behind it in the notebook view until the search text
+changes.
+_Avoid_: Match, search match, highlight
+
 **Note preview**:
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note
 has no title, so nothing but its own text is shown.

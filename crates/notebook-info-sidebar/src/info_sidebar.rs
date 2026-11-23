@@ -15,33 +15,17 @@ use text_layout::{
 };
 
 use crate::dates::{date_words, written_day_words};
-use crate::header_places::{HEADER_HEIGHT, HeaderRoom, NoteTextOnScreen, place_headers};
+use crate::header_places::{HeaderRoom, NoteTextOnScreen, place_headers};
+use crate::theme::{
+    DATE_INK_PERCENT, DATE_STYLE, HEADER_HEIGHT, HEADER_LEFT_PADDING, HEADER_RIGHT_PADDING,
+    LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH, LINE_GAP, LINE_HEIGHT,
+    NOTE_ACTIONS_GAP_TO_EDGE,
+};
 
-const HEADER_LEFT_PADDING: f32 = 16.0;
-const HEADER_RIGHT_PADDING: f32 = 8.0;
-const LINE_HEIGHT: f32 = 16.0;
-const LINE_GAP: f32 = 2.0;
-const LABEL_WIDTH: f32 = 48.0;
-const LABEL_GAP: f32 = 6.0;
-const LABEL_INK_PERCENT: u16 = 26;
-const DATE_INK_PERCENT: u16 = 50;
-const LABEL_STYLE: ParagraphStyle = ParagraphStyle {
-    font_size: 10,
-    line_height: 16,
-    weight: 500,
-    bold_weight: 750,
-};
-const DATE_STYLE: ParagraphStyle = ParagraphStyle {
-    font_size: 11,
-    line_height: 16,
-    weight: 400,
-    bold_weight: 750,
-};
 const HEADER_CONTROL: &str = "note header";
 const CREATED: &str = "Created";
 const WRITTEN: &str = "Written";
 const NOTE_ACTIONS: &str = "Note Actions";
-const NOTE_ACTIONS_GAP_TO_EDGE: f32 = 8.0;
 const PARTS_OF_A_HEADER: u64 = 4;
 const THREE_DOTS: Picture = Picture {
     steps: &[

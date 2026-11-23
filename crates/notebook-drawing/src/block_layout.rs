@@ -11,7 +11,6 @@ use text_layout::{
 use crate::theme::{KindTypography, Theme, Typography};
 
 const BULLET: &str = "•";
-const SEARCH_MATCH_OVERHANG: f32 = 1.0;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Look {
@@ -50,8 +49,8 @@ pub struct DrawnBlock {
     pub left_top: Point,
     /// The part of its text a selection covers, if any.
     pub selected: Option<SelectedInBlock>,
-    /// The match of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
-    pub search_match: Option<Range<usize>>,
+    /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
+    pub found_word: Option<Range<usize>>,
 }
 
 /// A block laid out in a text layout environment: its text as laid out, where the text sits in the block, and what
@@ -185,7 +184,7 @@ impl BlockLayout {
 
     pub(crate) fn draw(&self, drawn: DrawnBlock, theme: Theme, display_list: &mut DisplayList) {
         let (block_left_top, selected) = (drawn.left_top, drawn.selected);
-        let search_match_rects = self.search_match_rects(drawn.search_match);
+        let found_word_rects = self.found_word_rects(drawn.found_word);
         let text_origin = Point::new(
             block_left_top.x + f32::from(self.text_left),
             block_left_top.y + f32::from(self.text_top),
@@ -236,9 +235,9 @@ impl BlockLayout {
         self.paragraph
             .draw_highlights(text_origin, colours, display_list);
         fill_selection(
-            &search_match_rects,
+            &found_word_rects,
             text_origin,
-            theme.search_match,
+            theme.found_word,
             display_list,
         );
         fill_selection(&selection_rects, text_origin, theme.selection, display_list);
@@ -246,12 +245,12 @@ impl BlockLayout {
             .draw_over_highlights(text_origin, colours, display_list);
     }
 
-    fn search_match_rects(&self, search_match: Option<Range<usize>>) -> Vec<Rect> {
-        search_match.map_or_else(Vec::new, |text| {
+    fn found_word_rects(&self, found_word: Option<Range<usize>>) -> Vec<Rect> {
+        found_word.map_or_else(Vec::new, |text| {
             self.paragraph
                 .selection_rects(text, None, f32::from(self.text_width))
                 .into_iter()
-                .map(widened_by_search_match_overhang)
+                .map(widened_by_found_word_overhang)
                 .collect()
         })
     }
@@ -356,11 +355,14 @@ pub fn lay_out_block(
     }
 }
 
-fn widened_by_search_match_overhang(rect: Rect) -> Rect {
+fn widened_by_found_word_overhang(rect: Rect) -> Rect {
     Rect::new(
-        Point::new(rect.origin.x - SEARCH_MATCH_OVERHANG, rect.origin.y),
+        Point::new(
+            rect.origin.x - f32::from(crate::theme::FOUND_WORD_OVERHANG),
+            rect.origin.y,
+        ),
         Size::new(
-            SEARCH_MATCH_OVERHANG.mul_add(2.0, rect.size.width),
+            f32::from(crate::theme::FOUND_WORD_OVERHANG).mul_add(2.0, rect.size.width),
             rect.size.height,
         ),
     )

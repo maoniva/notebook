@@ -1,44 +1,27 @@
+use crate::theme::{
+    SWITCHER_CHEVRONS_SIZE, SWITCHER_COUNT, SWITCHER_GAP, SWITCHER_HEIGHT, SWITCHER_INSET,
+    SWITCHER_NAME, SWITCHER_ROOM_BELOW, SWITCHER_SIDE_ROOM,
+};
 use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
-use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey,
-};
+use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpening, Picture, PictureStep, Role, Theme,
+    MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::NotebookId;
 use notebook_store::NotebookSummary;
-use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
+use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
 
 mod title;
 
-pub use title::SIDE_ROOM as TITLE_SIDE_ROOM;
 pub use title::{TitlePlace, title_scale};
 
 /// The notebook switcher's id, which its menu's items are parts of.
 pub const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);
 
-const MENU: ControlId = ControlId::new("notebook menu", 0);
-const HEIGHT: f32 = 28.0;
-const SIDE_ROOM: f32 = 12.0;
-const ROOM_BELOW: f32 = 10.0;
-const INSET: f32 = 12.0;
-const GAP: f32 = 6.0;
-const CHEVRONS_SIZE: f32 = 12.0;
-const NAME: ParagraphStyle = ParagraphStyle {
-    font_size: 12,
-    line_height: 16,
-    weight: 600,
-    bold_weight: 700,
-};
-const COUNT: ParagraphStyle = ParagraphStyle {
-    font_size: 12,
-    line_height: 16,
-    weight: 400,
-    bold_weight: 600,
-};
+const MENU: ControlId = ControlId::new("notebook switcher menu", 0);
 const CHEVRONS: Picture = Picture {
     steps: &[
         PictureStep::MoveTo(7.0, 9.5),
@@ -51,7 +34,7 @@ const CHEVRONS: Picture = Picture {
 };
 
 /// The room the notebook switcher keeps at the foot of the notes sidebar, below the note list.
-pub const NOTEBOOK_SWITCHER_BAND: f32 = HEIGHT + ROOM_BELOW * 2.0;
+pub const NOTEBOOK_SWITCHER_BAND: f32 = SWITCHER_HEIGHT + SWITCHER_ROOM_BELOW * 2.0;
 
 /// Where the notebook switcher lies and what it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,6 +75,15 @@ pub enum SwitcherChoice {
     DeleteNotebook,
 }
 
+/// Every notebook of the library, by name without regard to case, and the current one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LibraryNotebooks<'a> {
+    /// Every notebook, each with its name and how many notes it holds.
+    pub all: &'a [NotebookSummary],
+    /// The notebook the person is in.
+    pub current: Option<NotebookId>,
+}
+
 /// What the notebook switcher did with an event.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SwitcherResponse {
@@ -103,9 +95,13 @@ pub struct SwitcherResponse {
     pub choice: Option<SwitcherChoice>,
 }
 
-const NEW_NOTEBOOK_ITEM: u32 = u32::MAX - 2;
-const RENAME_NOTEBOOK_ITEM: u32 = u32::MAX - 1;
-const DELETE_NOTEBOOK_ITEM: u32 = u32::MAX;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SwitcherMenuItem {
+    Notebook(NotebookId),
+    NewNotebook,
+    RenameNotebook,
+    DeleteNotebook,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
@@ -126,8 +122,7 @@ struct Shown {
 pub struct NotebookSwitcher {
     theme: Theme,
     shown: Option<Shown>,
-    menu: Option<Menu>,
-    listed: Vec<NotebookId>,
+    menu: Option<Menu<SwitcherMenuItem>>,
     time: HostTime,
 }
 
@@ -139,7 +134,6 @@ impl NotebookSwitcher {
             theme,
             shown: None,
             menu: None,
-            listed: Vec::new(),
             time: HostTime(std::time::Duration::ZERO),
         }
     }
@@ -149,14 +143,19 @@ impl NotebookSwitcher {
         let content = place.content;
         let rect = Rect::new(
             Point::new(
-                content.origin.x + SIDE_ROOM,
-                content.origin.y + content.size.height - ROOM_BELOW - HEIGHT,
+                content.origin.x + SWITCHER_SIDE_ROOM,
+                content.origin.y + content.size.height - SWITCHER_ROOM_BELOW - SWITCHER_HEIGHT,
             ),
-            Size::new(SIDE_ROOM.mul_add(-2.0, content.size.width).max(0.0), HEIGHT),
+            Size::new(
+                SWITCHER_SIDE_ROOM
+                    .mul_add(-2.0, content.size.width)
+                    .max(0.0),
+                SWITCHER_HEIGHT,
+            ),
         );
         let counted = counted_words(place.counted);
         let words = (place.name.to_owned(), counted);
-        let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, COUNT), u16::MAX);
+        let count = fonts.lay_out_paragraph(Paragraph::plain(&words.1, SWITCHER_COUNT), u16::MAX);
         let same = self.shown.as_ref().is_some_and(|shown| {
             shown.words == words && shown.rect.size == rect.size && shown.title.is_none()
         });
@@ -168,10 +167,12 @@ impl NotebookSwitcher {
             }
             return;
         }
-        let name_room =
-            GAP.mul_add(-2.0, INSET.mul_add(-2.0, rect.size.width) - count.width()) - CHEVRONS_SIZE;
+        let name_room = SWITCHER_GAP.mul_add(
+            -2.0,
+            SWITCHER_INSET.mul_add(-2.0, rect.size.width) - count.width(),
+        ) - SWITCHER_CHEVRONS_SIZE;
         let name_width = u16::try_from(whole_pixels_at_most(name_room).max(1)).unwrap_or(1);
-        let name = interface_kit::cut_to_width(fonts, &words.0, NAME, name_width);
+        let name = interface_kit::cut_to_width(fonts, &words.0, SWITCHER_NAME, name_width);
         self.shown = Some(Shown {
             rect,
             visible: place.shown,
@@ -204,30 +205,40 @@ impl NotebookSwitcher {
         self.menu.as_ref().is_some_and(Menu::is_open)
     }
 
-    /// Opens its menu of `notebooks`, with a check mark on `current`, as a press on it or a key does.
+    /// Opens its menu of every notebook, with a check mark on the current one, as a press on it or a key does.
     pub fn open_menu(
         &mut self,
-        (notebooks, current): (&[NotebookSummary], Option<NotebookId>),
-        (by_key, time): (bool, HostTime),
+        notebooks: LibraryNotebooks<'_>,
+        MenuOpened { by_key, time }: MenuOpened,
         fonts: &mut Fonts,
     ) {
         self.time = self.time.max(time);
         let Some(shown) = self.shown.as_ref() else {
             return;
         };
-        let mut items: Vec<MenuItem> = (0_u32..)
-            .zip(notebooks)
-            .map(|(key, notebook)| {
-                MenuItem::item(key, &notebook.name).checked(Some(notebook.id) == current)
+        let mut items: Vec<MenuItem<SwitcherMenuItem>> = notebooks
+            .all
+            .iter()
+            .map(|notebook| {
+                MenuItem::item(SwitcherMenuItem::Notebook(notebook.id), &notebook.name)
+                    .checked(Some(notebook.id) == notebooks.current)
             })
             .collect();
         items.push(MenuItem::Section);
-        items.push(MenuItem::item(NEW_NOTEBOOK_ITEM, "New Notebook…"));
-        items.push(MenuItem::item(RENAME_NOTEBOOK_ITEM, "Rename Notebook…"));
-        if notebooks.len() > 1 {
-            items.push(MenuItem::item(DELETE_NOTEBOOK_ITEM, "Delete Notebook…"));
+        items.push(MenuItem::item(
+            SwitcherMenuItem::NewNotebook,
+            "New Notebook…",
+        ));
+        items.push(MenuItem::item(
+            SwitcherMenuItem::RenameNotebook,
+            "Rename Notebook…",
+        ));
+        if notebooks.all.len() > 1 {
+            items.push(MenuItem::item(
+                SwitcherMenuItem::DeleteNotebook,
+                "Delete Notebook…",
+            ));
         }
-        self.listed = notebooks.iter().map(|notebook| notebook.id).collect();
         let label = shown.words.0.clone();
         self.menu = Some(Menu::open(
             MenuContent {
@@ -252,14 +263,13 @@ impl NotebookSwitcher {
         self.time = self.time.max(event.time);
         let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
         let response = menu.handle_event(event);
-        let choice = response.chosen.and_then(|key| match key {
-            NEW_NOTEBOOK_ITEM => Some(SwitcherChoice::NewNotebook),
-            RENAME_NOTEBOOK_ITEM => Some(SwitcherChoice::RenameNotebook),
-            DELETE_NOTEBOOK_ITEM => Some(SwitcherChoice::DeleteNotebook),
-            _ => self
-                .listed
-                .get(usize::try_from(key).ok()?)
-                .map(|notebook| SwitcherChoice::Action(Action::SwitchNotebook(*notebook))),
+        let choice = response.chosen.map(|item| match item {
+            SwitcherMenuItem::Notebook(notebook) => {
+                SwitcherChoice::Action(Action::SwitchNotebook(notebook))
+            }
+            SwitcherMenuItem::NewNotebook => SwitcherChoice::NewNotebook,
+            SwitcherMenuItem::RenameNotebook => SwitcherChoice::RenameNotebook,
+            SwitcherMenuItem::DeleteNotebook => SwitcherChoice::DeleteNotebook,
         });
         Some(SwitcherResponse {
             taken: response.taken,
@@ -323,7 +333,7 @@ impl NotebookSwitcher {
             return;
         }
         self.draw_capsule(rect, &mut items);
-        let top = rect.origin.y + (HEIGHT - f32::from(NAME.line_height)) / 2.0;
+        let top = rect.origin.y + (SWITCHER_HEIGHT - f32::from(SWITCHER_NAME.line_height)) / 2.0;
         let ink = TextColours {
             ink: theme.ink,
             highlight: theme.label_highlight,
@@ -332,20 +342,20 @@ impl NotebookSwitcher {
             ink: theme.secondary_ink,
             highlight: theme.label_highlight,
         };
-        let name_left = rect.origin.x + INSET;
+        let name_left = rect.origin.x + SWITCHER_INSET;
         shown
             .name
             .draw(Point::new(name_left, top.round()), ink, &mut items);
-        let count_left = name_left + shown.name.width() + GAP;
+        let count_left = name_left + shown.name.width() + SWITCHER_GAP;
         shown
             .count
             .draw(Point::new(count_left, top.round()), secondary, &mut items);
         let chevrons = Rect::new(
             Point::new(
-                rect.origin.x + rect.size.width - INSET - CHEVRONS_SIZE,
-                rect.origin.y + (HEIGHT - CHEVRONS_SIZE) / 2.0,
+                rect.origin.x + rect.size.width - SWITCHER_INSET - SWITCHER_CHEVRONS_SIZE,
+                rect.origin.y + (SWITCHER_HEIGHT - SWITCHER_CHEVRONS_SIZE) / 2.0,
             ),
-            Size::new(CHEVRONS_SIZE, CHEVRONS_SIZE),
+            Size::new(SWITCHER_CHEVRONS_SIZE, SWITCHER_CHEVRONS_SIZE),
         );
         CHEVRONS.draw(chevrons, theme.secondary_ink, &mut items);
         display_list.push(DisplayItem::Clip {
@@ -357,7 +367,7 @@ impl NotebookSwitcher {
 
     fn draw_capsule(&self, rect: Rect, items: &mut DisplayList) {
         let theme = &self.theme;
-        let radius = HEIGHT / 2.0;
+        let radius = SWITCHER_HEIGHT / 2.0;
         items.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
             rect,
             corner_radius: radius,
@@ -431,15 +441,4 @@ fn counted_words(counted: CountedNotes) -> String {
         CountedNotes::SearchHits(1) => "1 result".to_owned(),
         CountedNotes::SearchHits(count) => format!("{count} results"),
     }
-}
-
-/// Whether `key` opens a menu button's menu while it has the keyboard's focus: Return, Space, Down or Up.
-#[must_use]
-pub fn opens_menu(key: &KeyEvent) -> bool {
-    key.state == KeyState::Pressed
-        && match &key.key {
-            Key::Named(NamedKey::Enter | NamedKey::ArrowDown | NamedKey::ArrowUp) => true,
-            Key::Character(text) => text == " " && !key.repeat,
-            Key::Named(_) => false,
-        }
 }

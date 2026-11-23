@@ -37,3 +37,4 @@ tasks:
   speed-note-list: cargo xtask speed note-list
   speed-notebooks: cargo xtask speed notebooks
   speed-search: cargo xtask speed search
+  speed-sidebars: cargo xtask speed sidebars

@@ -1,3 +1,10 @@
+use crate::theme::{
+    TITLE_BACKDROP_BEYOND, TITLE_BACKDROP_IN_OVER, TITLE_BACKDROP_SOLID_SHARE,
+    TITLE_BAND_ROOM_BELOW, TITLE_BELOW_COVERED_TOP, TITLE_CHEVRON_DROP, TITLE_CHEVRON_GAP,
+    TITLE_CHEVRON_SIZE, TITLE_COUNT, TITLE_COUNT_FADES_FROM, TITLE_COUNT_FADES_OVER,
+    TITLE_COUNT_GAP, TITLE_COUNT_ROOM_BELOW, TITLE_LEAST_SCALE, TITLE_NAME, TITLE_SHRINKS_OVER,
+    TITLE_SIDE_ROOM, TITLE_TOP,
+};
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use interface_kit::{Picture, PictureStep};
@@ -6,34 +13,6 @@ use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 use super::{NotebookSwitcher, Shown, SwitcherPlace, counted_words};
 use crate::note_list::STRIP_TRAILING_GUTTER;
 
-pub const SIDE_ROOM: f32 = 24.0;
-const BELOW_COVERED_TOP: f32 = 2.0;
-const TITLE_TOP: f32 = 14.0;
-const COUNT_GAP: f32 = 1.0;
-const COUNT_ROOM_BELOW: f32 = 6.0;
-const BAND_ROOM_BELOW: f32 = 5.0;
-const BACKDROP_BEYOND: f32 = 26.0;
-const BACKDROP_SOLID_SHARE: f32 = 0.55;
-const BACKDROP_IN_OVER: f64 = 24.0;
-const SHRINKS_OVER: f64 = 220.0;
-const LEAST_SCALE: f64 = 0.62;
-const COUNT_FADES_FROM: f64 = 30.0;
-const COUNT_FADES_OVER: f64 = 60.0;
-const CHEVRON_GAP: f32 = 4.0;
-const CHEVRON_SIZE: f32 = 15.0;
-const CHEVRON_DROP: f32 = 3.0;
-const TITLE: ParagraphStyle = ParagraphStyle {
-    font_size: 32,
-    line_height: 38,
-    weight: 700,
-    bold_weight: 800,
-};
-const COUNT: ParagraphStyle = ParagraphStyle {
-    font_size: 13,
-    line_height: 16,
-    weight: 400,
-    bold_weight: 600,
-};
 const CHEVRON_DOWN: Picture = Picture {
     steps: &[
         PictureStep::MoveTo(5.0, 8.5),
@@ -73,25 +52,25 @@ impl NotebookSwitcher {
         let scrolled = place.scrolled.max(0.0);
         let scale = title_scale(scrolled);
         let scaled = |length: f32| geometry::pixels_from_f64(f64::from(length) * scale);
-        let band_top = content.origin.y + place.covered_top + BELOW_COVERED_TOP;
-        let left = content.origin.x + SIDE_ROOM;
-        let room = SIDE_ROOM.mul_add(-2.0, content.size.width - STRIP_TRAILING_GUTTER);
-        let title_style = scaled_style(TITLE, scale);
-        let chevron_size = scaled(CHEVRON_SIZE);
-        let name_room = room - scaled(CHEVRON_GAP) - chevron_size;
+        let band_top = content.origin.y + place.covered_top + TITLE_BELOW_COVERED_TOP;
+        let left = content.origin.x + TITLE_SIDE_ROOM;
+        let room = TITLE_SIDE_ROOM.mul_add(-2.0, content.size.width - STRIP_TRAILING_GUTTER);
+        let title_style = scaled_style(TITLE_NAME, scale);
+        let chevron_size = scaled(TITLE_CHEVRON_SIZE);
+        let name_room = room - scaled(TITLE_CHEVRON_GAP) - chevron_size;
         let name_width = u16::try_from(whole_pixels_at_most(name_room).max(1)).unwrap_or(1);
         let words = (switcher.name.to_owned(), counted_words(switcher.counted));
         let name = interface_kit::cut_to_width(fonts, &words.0, title_style, name_width);
         let count = fonts.lay_out_paragraph(
-            Paragraph::plain(&words.1, scaled_style(COUNT, scale)),
+            Paragraph::plain(&words.1, scaled_style(TITLE_COUNT, scale)),
             u16::MAX,
         );
         let title_top = band_top + scaled(TITLE_TOP);
         let title_height = f32::from(title_style.line_height);
         let chevron = Rect::new(
             Point::new(
-                left + name.width() + scaled(CHEVRON_GAP),
-                (title_top + title_height / 2.0 + scaled(CHEVRON_DROP) - chevron_size / 2.0)
+                left + name.width() + scaled(TITLE_CHEVRON_GAP),
+                (title_top + title_height / 2.0 + scaled(TITLE_CHEVRON_DROP) - chevron_size / 2.0)
                     .round(),
             ),
             Size::new(chevron_size, chevron_size),
@@ -100,9 +79,10 @@ impl NotebookSwitcher {
             Point::new(left, title_top),
             Size::new(chevron.origin.x + chevron_size - left, title_height),
         );
-        let count_top = title_top + title_height + scaled(COUNT_GAP);
-        let band_bottom =
-            count_top + scaled(f32::from(COUNT.line_height) + COUNT_ROOM_BELOW) + BAND_ROOM_BELOW;
+        let count_top = title_top + title_height + scaled(TITLE_COUNT_GAP);
+        let band_bottom = count_top
+            + scaled(f32::from(TITLE_COUNT.line_height) + TITLE_COUNT_ROOM_BELOW)
+            + TITLE_BAND_ROOM_BELOW;
         self.shown = Some(Shown {
             rect,
             visible: switcher.shown,
@@ -113,11 +93,11 @@ impl NotebookSwitcher {
             title: Some(TitleLook {
                 count_top,
                 count_opacity: share_as_opacity(
-                    1.0 - (scrolled - COUNT_FADES_FROM) / COUNT_FADES_OVER,
+                    1.0 - (scrolled - TITLE_COUNT_FADES_FROM) / TITLE_COUNT_FADES_OVER,
                 ),
                 chevron,
-                backdrop_bottom: band_bottom + BACKDROP_BEYOND,
-                backdrop_opacity: share_as_opacity(scrolled / BACKDROP_IN_OVER),
+                backdrop_bottom: band_bottom + TITLE_BACKDROP_BEYOND,
+                backdrop_opacity: share_as_opacity(scrolled / TITLE_BACKDROP_IN_OVER),
             }),
         });
     }
@@ -177,7 +157,7 @@ fn draw_backdrop(
         return;
     }
     let top = visible.origin.y;
-    let solid = (bottom - top) * BACKDROP_SOLID_SHARE;
+    let solid = (bottom - top) * TITLE_BACKDROP_SOLID_SHARE;
     let paper_at = |share: f32| Colour {
         alpha: share_as_opacity(f64::from(share) * f64::from(opacity) / 255.0).min(paper.alpha),
         ..paper
@@ -207,7 +187,7 @@ fn draw_backdrop(
 /// scrolled `scrolled` from its start.
 #[must_use]
 pub fn title_scale(scrolled: f64) -> f64 {
-    (1.0 - scrolled.max(0.0) / SHRINKS_OVER).max(LEAST_SCALE)
+    (1.0 - scrolled.max(0.0) / TITLE_SHRINKS_OVER).max(TITLE_LEAST_SCALE)
 }
 
 fn scaled_style(style: ParagraphStyle, scale: f64) -> ParagraphStyle {
@@ -222,8 +202,5 @@ fn scaled_style(style: ParagraphStyle, scale: f64) -> ParagraphStyle {
 }
 
 fn share_as_opacity(share: f64) -> u8 {
-    u8::try_from(geometry::whole_pixels_nearest(
-        share.clamp(0.0, 1.0) * 255.0,
-    ))
-    .unwrap_or(u8::MAX)
+    geometry::opacity_nearest(share * 255.0)
 }

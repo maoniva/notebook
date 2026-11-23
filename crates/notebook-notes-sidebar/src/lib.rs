@@ -9,6 +9,7 @@
 //! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
 //! kit's `Sidebars`.
 
+mod dialog_buttons;
 mod header;
 mod note_dialogs;
 mod note_list;
@@ -22,6 +23,7 @@ mod search_field;
 mod search_snippet;
 mod sidebar_words;
 mod strip_layout;
+mod theme;
 
 pub use header::{
     HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
@@ -34,14 +36,14 @@ pub use note_list::{
 pub use note_list_rows::{NoteListRows, SearchRow};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
-    NotebookDialogResponse,
+    NotebookDialogResponse, NotebookDialogScene,
 };
 pub use notebook_switcher::{
-    CountedNotes, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherChoice,
-    SwitcherPlace, SwitcherResponse, TitlePlace, opens_menu, title_scale,
+    CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher,
+    SwitcherChoice, SwitcherPlace, SwitcherResponse, TitlePlace, title_scale,
 };
 pub use row_date::{row_date, row_date_in_order};
-pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuResponse};
+pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening, NoteRowMenuResponse};
 pub use search_field::{SEARCH_FIELD, SearchField, search_band};
 pub use search_snippet::search_snippet;
 pub use strip_layout::NotesSidebarOnStrip;

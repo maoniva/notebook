@@ -269,12 +269,12 @@ const STEPS: &[(&str, ReadStep)] = &[
             Vec::new(),
         )))
     }),
-    ("expect search match drawn", |values| {
-        read_expect_fills_drawn(DrawnFill::SearchMatch, values)
+    ("expect found word drawn", |values| {
+        read_expect_fills_drawn(DrawnFill::FoundWord, values)
     }),
-    ("expect no search match drawn", |_| {
+    ("expect no found word drawn", |_| {
         Ok(Step::Expect(Expectation::FillsDrawn(
-            DrawnFill::SearchMatch,
+            DrawnFill::FoundWord,
             Vec::new(),
         )))
     }),

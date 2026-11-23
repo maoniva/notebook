@@ -11,6 +11,7 @@ pub const MEASUREMENT: Measurement = Measurement {
     summary: "launches the program on the large generated library, from process start to the first frame",
     take,
     report,
+    in_each_note_order: true,
 };
 
 const LATER_LAUNCHES: usize = 10;
@@ -159,16 +160,16 @@ fn print_totals(totals: &[Sorted]) {
     println!("| Launches | {} |\n", counts.join(" | "));
 }
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let screen = VirtualScreen::start(root, folder)?;
     let first_library = folder.join("first-launch.sqlite");
     let later_library = folder.join("later-launch.sqlite");
-    measuring::copy_large_library(root, &later_library)?;
+    measuring::copy_large_library(root, &later_library, note_order)?;
     let quiet = measuring::QuietLease::acquire()?;
     screen.launch_until_first_frame(root, &later_library, &folder.join("warm-up.log"))?;
     for number in 1..=FIRST_LAUNCHES.max(LATER_LAUNCHES) {
         if number <= FIRST_LAUNCHES {
-            measuring::copy_large_library(root, &first_library)?;
+            measuring::copy_large_library(root, &first_library, note_order)?;
             measuring::wait_before_launch();
             screen.launch_until_first_frame(
                 root,

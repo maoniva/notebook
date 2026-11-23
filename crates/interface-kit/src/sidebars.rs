@@ -88,6 +88,14 @@ pub struct SidebarPlace {
     pub progress: f32,
 }
 
+impl SidebarPlace {
+    /// Whether any of it shows: it is open, or opening or closing and past the first thousandth of the way.
+    #[must_use]
+    pub fn shows(&self) -> bool {
+        f64::from(self.progress) > SHOWN_PROGRESS
+    }
+}
+
 /// Where each part lies at a moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SidebarPlaces {
@@ -168,6 +176,7 @@ struct AwaitedRoom {
 }
 
 const SHOWN_PROGRESS: f64 = 0.001;
+const PIXEL_SLACK: f32 = 0.5;
 const EDGE_DRAGS_FROM_PROGRESS: f32 = 0.99;
 const STILL_WITHIN_PIXELS: f64 = 0.5;
 

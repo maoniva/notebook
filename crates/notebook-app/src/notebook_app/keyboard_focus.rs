@@ -1,10 +1,10 @@
 use host_contract::{
-    EventOutcome, HitKind, HostRequest, HostTime, Key, KeyEvent, KeyState, NamedKey, PointerEvent,
-    PointerPhase, TextInputRequest,
+    EventOutcome, HitKind, HostRequest, HostTime, KeyEvent, PointerEvent, PointerPhase,
+    TextInputRequest,
 };
-use interface_kit::{ControlId, DescribesControls, FocusCause};
+use interface_kit::{ControlId, DescribesControls, FocusCause, opens_menu, presses_button};
 use notebook_editor::{Action, NamedAction, Sidebar};
-use notebook_notes_sidebar::{NOTEBOOK_SWITCHER, opens_menu};
+use notebook_notes_sidebar::NOTEBOOK_SWITCHER;
 
 use super::NotebookApp;
 
@@ -44,7 +44,7 @@ impl NotebookApp {
         let focused = self.keyboard_focus.focused();
         if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
             self.keyboard_focus.key_used();
-            self.open_notebook_menu(true, time);
+            self.open_switcher_menu(true, time);
             return Some(EventOutcome::Handled);
         }
         if focused == NOTE_ORDER_BUTTON && opens_menu(key) {
@@ -62,13 +62,7 @@ impl NotebookApp {
             self.open_note_actions_menu_by_key(note, time);
             return Some(EventOutcome::Handled);
         }
-        let pressed = key.state == KeyState::Pressed
-            && !key.repeat
-            && match &key.key {
-                Key::Named(NamedKey::Enter) => true,
-                Key::Character(text) => text == " ",
-                Key::Named(_) => false,
-            };
+        let pressed = presses_button(key);
         let action = match focused {
             NOTES_SIDEBAR_BUTTON if pressed => NamedAction::ToggleSidebar(Sidebar::Notes),
             NEW_NOTE | NOTES_SIDEBAR_NEW_NOTE if pressed => NamedAction::NewNote,

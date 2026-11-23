@@ -18,9 +18,9 @@ pub struct Theme {
     pub separator: Colour,
     /// The fill behind selected text.
     pub selection: Colour,
-    /// The fill behind the match of the search hit opened last, under the selection: the system's yellow at 0.35 over
+    /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35 over
     /// the paper, as the Swift app filled it on the iPhone.
-    pub search_match: Colour,
+    pub found_word: Colour,
 }
 
 impl Theme {
@@ -32,7 +32,7 @@ impl Theme {
         highlight: Colour::opaque(255, 236, 153),
         separator: Colour::opaque(226, 223, 216),
         selection: Colour::opaque(199, 220, 250),
-        search_match: Colour::opaque(255, 237, 164),
+        found_word: Colour::opaque(255, 237, 164),
     };
 
     /// Light ink on dark paper.
@@ -43,7 +43,7 @@ impl Theme {
         highlight: Colour::opaque(94, 80, 24),
         separator: Colour::opaque(60, 58, 54),
         selection: Colour::opaque(42, 70, 110),
-        search_match: Colour::opaque(101, 87, 15),
+        found_word: Colour::opaque(101, 87, 15),
     };
 
     pub(crate) const fn text_colours(self, checked: bool) -> TextColours {
@@ -83,6 +83,9 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     separator_height: 1,
     room_above_short_note_percent: 40,
 };
+
+/// How much wider than the found word's text, on each side, the fill behind it is drawn, in whole pixels.
+pub const FOUND_WORD_OVERHANG: u16 = 1;
 
 /// The text sizes a person can choose among, in whole pixels, smallest first.
 pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];

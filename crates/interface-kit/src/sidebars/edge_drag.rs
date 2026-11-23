@@ -4,9 +4,7 @@ use host_contract::{
     WindowGrowthMotion,
 };
 
-use super::{SidebarSide, SidebarWidthRange, Sidebars, SidebarsResponse};
-
-const PIXEL_SLACK: f32 = 0.5;
+use super::{PIXEL_SLACK, SidebarSide, SidebarWidthRange, Sidebars, SidebarsResponse};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct EdgeDrag {

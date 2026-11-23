@@ -1,0 +1,39 @@
+# Deleting a notebook deletes its notes in Recently Deleted with it, so Delete Notebook… counts them among the notes
+# it says are deleted for good: here one note of the notebook and one in its Recently Deleted.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click menu button "Journal"
+click menu item "Work"
+refresh
+right click list row "Call the printer"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+expect menu button "Work" reads "1 note"
+
+click menu button "Work"
+click menu item "Delete Notebook…"
+refresh
+expect dialog "Delete “Work”?" holds text "Its 2 notes are deleted with it, for good, and cannot be brought back.", button "Cancel" focused, button "Delete" destructive
+press key escape
+wait 400 ms
+refresh
+# The dialog and the chrome finish fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

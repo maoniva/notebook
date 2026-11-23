@@ -3,8 +3,7 @@ use geometry::{Point, Rect, Size};
 use text_layout::TextColours;
 
 use super::{BuiltRow, List};
-
-const QUARTER_CIRCLE_CONTROL: f32 = 0.552_284_8;
+use crate::outline::{QUARTER_CIRCLE_CONTROL, inset, rounded_path};
 
 impl List {
     /// Adds what shows of it to a display list, clipped to where it shows: each row on screen that its user gave,
@@ -65,7 +64,7 @@ impl List {
         }
         let shown = (1.0 - below).clamp(0.0, 1.0) * f64::from(u8::MAX);
         items.push(DisplayItem::Faded {
-            opacity: whole_255ths(shown),
+            opacity: geometry::opacity_nearest(shown),
             items: row_items,
         });
     }
@@ -147,51 +146,6 @@ impl List {
     }
 }
 
-pub fn inset(rect: Rect, by: f32) -> Rect {
-    Rect::new(
-        Point::new(rect.origin.x + by, rect.origin.y + by),
-        Size::new(
-            by.mul_add(-2.0, rect.size.width),
-            by.mul_add(-2.0, rect.size.height),
-        ),
-    )
-}
-
-/// The outline of `rect` with its corners rounded to quarter circles of `radius`, for a pen to follow.
-#[must_use]
-pub fn rounded_path(rect: Rect, radius: f32) -> Path {
-    let (left, top) = (rect.origin.x, rect.origin.y);
-    let (right, bottom) = (left + rect.size.width, top + rect.size.height);
-    let pull = radius * (1.0 - QUARTER_CIRCLE_CONTROL);
-    Path::new(vec![
-        PathStep::MoveTo(Point::new(left + radius, top)),
-        PathStep::LineTo(Point::new(right - radius, top)),
-        PathStep::CubicTo(
-            Point::new(right - pull, top),
-            Point::new(right, top + pull),
-            Point::new(right, top + radius),
-        ),
-        PathStep::LineTo(Point::new(right, bottom - radius)),
-        PathStep::CubicTo(
-            Point::new(right, bottom - pull),
-            Point::new(right - pull, bottom),
-            Point::new(right - radius, bottom),
-        ),
-        PathStep::LineTo(Point::new(left + radius, bottom)),
-        PathStep::CubicTo(
-            Point::new(left + pull, bottom),
-            Point::new(left, bottom - pull),
-            Point::new(left, bottom - radius),
-        ),
-        PathStep::LineTo(Point::new(left, top + radius)),
-        PathStep::CubicTo(
-            Point::new(left, top + pull),
-            Point::new(left + pull, top),
-            Point::new(left + radius, top),
-        ),
-    ])
-}
-
 fn tab_path(tab: Rect, radius: f32) -> Path {
     let (left, top) = (tab.origin.x, tab.origin.y);
     let (trailing, bottom) = (left + tab.size.width, top + tab.size.height);
@@ -223,12 +177,4 @@ fn tab_path(tab: Rect, radius: f32) -> Path {
             Point::new(trailing, bottom + radius),
         ),
     ])
-}
-
-fn whole_255ths(value: f64) -> u8 {
-    let mut whole = 0_u8;
-    while whole < u8::MAX && f64::from(whole) + 0.5 <= value {
-        whole += 1;
-    }
-    whole
 }

@@ -1,10 +1,10 @@
+use crate::theme::STRIP_FOOT_SIDE_ROOM;
 use geometry::{Point, Rect, Size};
 
 use crate::note_list::{NoteListBands, STRIP_TRAILING_GUTTER};
 
 const ROWS_BELOW_COVERED_TOP: f32 = 86.0;
 const ROWS_ABOVE_FOOT: f32 = 96.0;
-const FOOT_SIDE_ROOM: f32 = 16.0;
 const FOOT_GAP: f32 = 12.0;
 const FOOT_HEIGHT: f32 = 46.0;
 const FOOT_ABOVE_COVERED_BOTTOM: f32 = 14.0;
@@ -44,7 +44,7 @@ impl NotesSidebarOnStrip {
     #[must_use]
     pub fn search_field(&self) -> Rect {
         let new_note = self.new_note();
-        let left = self.content.origin.x + FOOT_SIDE_ROOM;
+        let left = self.content.origin.x + STRIP_FOOT_SIDE_ROOM;
         Rect::new(
             Point::new(left, new_note.origin.y),
             Size::new((new_note.origin.x - FOOT_GAP - left).max(0.0), FOOT_HEIGHT),
@@ -61,7 +61,8 @@ impl NotesSidebarOnStrip {
             self.covered_bottom + FOOT_ABOVE_COVERED_BOTTOM
         };
         let bottom = content.origin.y + content.size.height - above;
-        let right = content.origin.x + content.size.width - STRIP_TRAILING_GUTTER - FOOT_SIDE_ROOM;
+        let right =
+            content.origin.x + content.size.width - STRIP_TRAILING_GUTTER - STRIP_FOOT_SIDE_ROOM;
         Rect::new(
             Point::new(right - FOOT_HEIGHT, bottom - FOOT_HEIGHT),
             Size::new(FOOT_HEIGHT, FOOT_HEIGHT),
@@ -75,7 +76,7 @@ impl NotesSidebarOnStrip {
         let content = self.content;
         let right = content.origin.x + content.size.width
             - STRIP_TRAILING_GUTTER
-            - crate::notebook_switcher::TITLE_SIDE_ROOM
+            - crate::theme::TITLE_SIDE_ROOM
             + HEADER_BUTTON_IN_FROM_GUTTER;
         let top = content.origin.y
             + self.covered_top

@@ -1,6 +1,6 @@
 use notebook_editor::{
     Action, Ask, BlockInNote, DatesRead, InterfaceModel, NamedAction, OpenSidebars, ReadFirst,
-    SearchMatch, Sidebar, SidebarArrangement, ToolbarShowing,
+    SearchHitPlace, Sidebar, SidebarArrangement, ToolbarShowing,
 };
 
 use notebook_model::{NoteOrder, Selection};
@@ -144,30 +144,30 @@ fn on_the_strip_going_to_a_note_closes_the_notes_sidebar_and_raises_the_keyboard
     assert_eq!(asked_for_keyboard, [false, true]);
 }
 
-fn search_match(
+fn search_hit_place(
     (note, order): (u8, u64),
     block: u8,
     text: &str,
     bytes: (usize, usize),
-) -> SearchMatch {
-    SearchMatch {
+) -> SearchHitPlace {
+    SearchHitPlace {
         block: BlockInNote {
             note: note_id(note),
             order,
         },
         block_id: block_id(block),
-        text: at(block, text, bytes.0).text_offset..at(block, text, bytes.1).text_offset,
+        found_word: at(block, text, bytes.0).text_offset..at(block, text, bytes.1).text_offset,
     }
 }
 
 #[test]
-fn on_the_strip_opening_a_search_match_selects_it_shows_it_and_closes_the_notes_sidebar() {
+fn on_the_strip_opening_a_search_hit_selects_it_shows_it_and_closes_the_notes_sidebar() {
     let mut notebook = FixedNotebook::of(&[(1, "Trip"), (1, "Book the ferry")]);
     let mut model = on_the_strip(NOTES_ONLY);
-    let found = search_match((1, 1), 2, "Book the ferry", (9, 14));
+    let found = search_hit_place((1, 1), 2, "Book the ferry", (9, 14));
     let applied = model
-        .apply(Action::OpenSearchMatch(found.clone()), &mut notebook)
-        .expect("the match's block is loaded");
+        .apply(Action::OpenSearchHit(found.clone()), &mut notebook)
+        .expect("the found word's block is loaded");
     assert_eq!(
         model.selection(),
         Some(Selection {
@@ -175,20 +175,20 @@ fn on_the_strip_opening_a_search_match_selects_it_shows_it_and_closes_the_notes_
             head: at(2, "Book the ferry", 14),
         })
     );
-    assert!(applied.asks.contains(&Ask::ShowSearchMatch {
+    assert!(applied.asks.contains(&Ask::ShowSearchHit {
         block: block_id(2),
-        text: found.text,
+        found_word: found.found_word,
     }));
     assert_eq!(model.open_sidebars(), OpenSidebars::default());
 }
 
 #[test]
-fn opening_a_search_match_whose_block_is_not_loaded_reads_around_it_first() {
+fn opening_a_search_hit_whose_block_is_not_loaded_reads_around_it_first() {
     let mut notebook = FixedNotebook::of(&[(1, "Trip")]);
     let mut model = InterfaceModel::new(13, STEPS);
-    let found = search_match((1, 4), 9, "Book the ferry", (9, 14));
+    let found = search_hit_place((1, 4), 9, "Book the ferry", (9, 14));
     assert_eq!(
-        model.apply(Action::OpenSearchMatch(found), &mut notebook),
+        model.apply(Action::OpenSearchHit(found), &mut notebook),
         Err(ReadFirst::AroundBlock(BlockInNote {
             note: note_id(1),
             order: 4,

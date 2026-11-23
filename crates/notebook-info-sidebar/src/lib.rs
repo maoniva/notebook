@@ -7,13 +7,13 @@ mod dates;
 mod header_places;
 mod info_sidebar;
 mod note_actions;
+mod theme;
 
 pub use dates::{date_with_year_words, date_words, written_day_words};
-pub use header_places::{
-    HEADER_HEIGHT, HeaderPlace, HeaderRoom, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE, place_headers,
-};
+pub use header_places::{HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};
 pub use info_sidebar::{HeaderNote, InfoSidebar, InfoSidebarScene, NoteActionsPress};
 pub use note_actions::{
     NoteActions, NoteActionsChoice, NoteActionsOpening, NoteActionsResponse, NoteDates,
     written_date_calendar,
 };
+pub use theme::{HEADER_HEIGHT, PIN_TOP_WITH_A_MOUSE};
