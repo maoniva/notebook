@@ -81,7 +81,7 @@ fn place_calendar(dialog: &mut Dialog, fonts: &mut Fonts, body: Rect) {
     if let Some(calendar) = dialog.calendar.as_mut() {
         let width = crate::Calendar::size(&theme).width;
         calendar.place(Point::new(
-            (body.origin.x + (body.size.width - width) / 2.0).round(),
+            crate::centring::centred_start(body.origin.x, body.size.width, width),
             body.origin.y,
         ));
         calendar.lay_out_words(fonts);
@@ -91,7 +91,7 @@ fn place_calendar(dialog: &mut Dialog, fonts: &mut Fonts, body: Rect) {
 fn centred_in(room: Rect, size: Size) -> Rect {
     Rect::new(
         Point::new(
-            (room.origin.x + (room.size.width - size.width) / 2.0).round(),
+            crate::centring::centred_start(room.origin.x, room.size.width, size.width),
             (room.origin.y + (room.size.height - size.height) / 2.0)
                 .round()
                 .max(room.origin.y),

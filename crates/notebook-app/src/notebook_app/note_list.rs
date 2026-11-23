@@ -12,7 +12,6 @@ use notebook_notes_sidebar::{
 use super::NotebookApp;
 use super::toolbar::theme_for;
 
-const SHOWN_PROGRESS: f32 = 0.001;
 const STRIP_FADE_BELOW_COVERED_TOP: f32 = 60.0;
 const STRIP_FADE_ABOVE_COVERED_BOTTOM: f32 = 10.0;
 const FOOT_FOLLOWS_KEYBOARD: Ease = Ease {
@@ -351,7 +350,7 @@ impl NotebookApp {
 
     fn notes_sidebar_shows(&self) -> bool {
         self.notes_sidebar_place()
-            .is_some_and(|place| place.progress > SHOWN_PROGRESS)
+            .is_some_and(|place| place.shows())
     }
 
     fn note_read(&self) -> Option<usize> {

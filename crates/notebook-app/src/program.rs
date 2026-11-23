@@ -117,9 +117,10 @@ pub fn wall_clock() -> Time {
     Time::from_unix_millis(i64::try_from(since_epoch.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// The time a program launches at with its clock standing still: the one `fixed` gives, in milliseconds since the
-/// Unix epoch, as [`LAUNCH_TIME_VARIABLE`] holds it, or `None` when it gives none or none that reads as a number, and
-/// the program launches at the wall clock's now.
+/// The time a program launches at with its clock standing still, as [`LAUNCH_TIME_VARIABLE`] holds it.
+///
+/// It is the time `fixed` gives in milliseconds since the Unix epoch, or `None` when it gives none or none that reads
+/// as a number, and the program launches at the wall clock's now.
 #[must_use]
 pub fn fixed_launch_time(fixed: Option<&std::ffi::OsStr>) -> Option<Time> {
     fixed

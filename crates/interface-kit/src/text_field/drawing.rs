@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size};
 use text_layout::TextColours;
 
 use super::{TextField, TextFieldShape};
-use crate::list::drawing::rounded_path;
+use crate::outline::rounded_path;
 
 impl TextField {
     /// Adds it to a display list: its look, its leading picture, its text or placeholder with the selection behind

@@ -169,8 +169,8 @@ impl List {
         Some((
             Rect::new(
                 Point::new(
-                    (rect.origin.x + (travel - side) / 2.0).round(),
-                    (rect.origin.y + (rect.size.height - side) / 2.0).round(),
+                    crate::centring::centred_start(rect.origin.x, travel, side),
+                    crate::centring::centred_start(rect.origin.y, rect.size.height, side),
                 ),
                 Size::new(side, side),
             ),

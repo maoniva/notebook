@@ -4,7 +4,7 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
-use crate::list::drawing::rounded_path;
+use crate::outline::rounded_path;
 use crate::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role, Theme};
 
 /// What gave a control the keyboard's focus.

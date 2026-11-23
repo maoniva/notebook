@@ -4,7 +4,7 @@ use host_contract::HostTime;
 use text_layout::TextColours;
 
 use super::{ItemPlace, LaidOutItem, Menu, MenuItem, MenuItemKey, Panel};
-use crate::list::drawing::{inset, rounded_path};
+use crate::outline::{inset, rounded_path};
 use crate::{Picture, PictureStep};
 
 const CHECK_MARK: Picture = Picture {
@@ -178,7 +178,7 @@ impl<K: MenuItemKey> Menu<K> {
         let words_height = laid_out.second_line.as_ref().map_or(label_height, |_| {
             label_height + f32::from(sizes.menu_second_line.line_height)
         });
-        let top = (rect.origin.y + (rect.size.height - words_height) / 2.0).round();
+        let top = crate::centring::centred_start(rect.origin.y, rect.size.height, words_height);
         let colours = TextColours {
             ink,
             highlight: theme.label_highlight,
