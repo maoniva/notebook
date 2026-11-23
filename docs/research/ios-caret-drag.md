@@ -70,7 +70,7 @@ sends its action from `-[UITextMultiTapRecognizer onStateUpdate:]`, so UIKit nev
 1. On Linux, make the library: `cargo run -p notebook-test-support --bin generate-library -- --text
    tools/ios-scenarios/long-note.txt --path <library>`.
 2. On the Mac, build `notebook-ios-scenarios` for `aarch64-apple-ios-sim` in release and bundle it with
-   `tools/bundle-ios.sh --identifier com.avinoam.notebook-rust.scenarios`, as `ios-text-input.md` says.
+   `tools/bundle-ios.sh --identifier com.maoniva.notebook.scenarios`, as `ios-text-input.md` says.
 3. Inside `livetree simulator run --light --wait`, with `SCENARIO_LIBRARY` set to the library, `SCENARIO_NOTE` to
    `tools/ios-scenarios/long-note.txt`, and `SIMCTL_CHILD_NOTEBOOK_FRAME_LOG=1` and `SCENARIO_STDERR` set for the
    frame log, install the bundle with `tools/ios-scenarios/scenario.sh install` and run

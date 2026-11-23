@@ -1,5 +1,5 @@
 //! The Notebook Rust program for iOS that the text input scenarios install (`tools/ios-scenarios/`), as
-//! `com.avinoam.notebook-rust.scenarios`, beside the app and never over it.
+//! `com.maoniva.notebook.scenarios`, beside the app and never over it.
 //!
 //! `notebook-ios-scenarios [library-file]` opens and shows its notebook as `notebook-ios` does. With
 //! `NOTEBOOK_SCENARIO` set, a text input scenario drives it through Darwin notifications, and with

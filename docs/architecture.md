@@ -251,12 +251,18 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
 ## Identity
 
 - **Name shown to people:** "Notebook Rust" while it is in development.
-- **Identifier:** `com.avinoam.notebook-rust`.
+- **Identifier:** `com.maoniva.notebook`.
 - **Data folder:** named after the identifier, in each platform's usual place: `~/.local/share/` on Linux and
   `~/Library/Application Support/` on the Mac.
 
 The identifier is new on purpose. `com.avinoam.notebook` belongs to the Swift app and holds the owner's real notes,
 and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never reads or writes either folder.
+
+Until 23 November 2026 the identifier was `com.avinoam.notebook-rust`. The owner's free personal team made a Mac
+profile for it, and an identifier belongs to one team only, so the paid team, which signs the iPhone app, could not
+make the Mac profile that iCloud Keychain needs (#162, #192). Its folder keeps the copy of the owner's notes from
+before the change, and the app treats it as another app's: any folder whose name starts with `com.avinoam.` or
+`com.maoniva.`, other than the app's own, is one.
 
 ## Libraries
 

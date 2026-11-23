@@ -32,7 +32,7 @@ fn the_program_refuses_a_library_in_either_old_app_s_data_folder_and_makes_nothi
         assert_eq!(
             String::from_utf8_lossy(&output.stderr),
             format!(
-                "notebook-desktop: {} is inside another app's data folder, which com.avinoam.notebook-rust never \
+                "notebook-desktop: {} is inside another app's data folder, which com.maoniva.notebook never \
                  opens\n",
                 named.display()
             )

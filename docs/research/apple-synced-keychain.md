@@ -11,7 +11,7 @@ documentation, a post by Apple's Developer Technical Support, or the program run
   the access group the item needs, and the app already claims it.
 - **Mac: no, with the signing it has.** An ad hoc signature cannot reach the keychain that iCloud syncs: every write
   failed with `errSecMissingEntitlement` on the Mac. The Mac app needs the iPhone's kind of signing: the same Apple
-  Development certificate, a Mac development profile for `com.avinoam.notebook-rust`, and the entitlement naming the
+  Development certificate, a Mac development profile for `com.maoniva.notebook`, and the entitlement naming the
   app's identifier. The team's paid membership covers that, and the certificate on Linux is already in the team's
   Mac profiles. What is missing is the profile for this app, which Xcode makes once on the Mac, and a change to
   `tools/bundle-mac-linux.sh` to embed it and sign with the `.p12`.
@@ -33,8 +33,8 @@ documentation, a post by Apple's Developer Technical Support, or the program run
   groups, and the first is where an item goes when no group is given. The app identifier is the team ID followed by
   the bundle identifier, so "sharing [is limited] to apps that are delivered by a single development team"
   ([Sharing access to keychain items][sharing]). On macOS the app identifier entitlement is
-  `com.apple.application-identifier` ([TN3125][tn3125]). Both apps here are `com.avinoam.notebook-rust`, so both
-  have the group `<team>.com.avinoam.notebook-rust` from their app identifiers alone, with no keychain sharing
+  `com.apple.application-identifier` ([TN3125][tn3125]). Both apps here are `com.maoniva.notebook`, so both
+  have the group `<team>.com.maoniva.notebook` from their app identifiers alone, with no keychain sharing
   capability. A synced item that two apps share "must have the [`keychain-access-groups`] enabled, and a common
   access group specified" ([kSecAttrSynchronizable][sync]); the app identifier's group is such a group.
 - **Entitlements a profile allows.** On macOS, "restricted entitlements must be authorized by a provisioning
@@ -71,15 +71,18 @@ folder were removed from the Mac afterwards.
 
 **What it needs.**
 
-- **A Mac development profile** for the App ID `<team>.com.avinoam.notebook-rust`, listing this Mac. None exists
-  yet. The team already has Xcode-made Mac profiles for the old app, which list one Mac, allow `keychain-access-groups`
+- **A Mac development profile** for the App ID `<team>.com.maoniva.notebook`, listing this Mac. None exists
+  yet. An identifier is registered to one team only: on 22 November Xcode registered the app's identifier then,
+  `com.avinoam.notebook-rust`, to the owner's free personal team, so the paid team could not make its profile,
+  and the app's identifier became `com.maoniva.notebook` (#192). The program run above, on 22 November, still used
+  the identifier from before. The team already has Xcode-made Mac profiles for the old app, which list one Mac, allow `keychain-access-groups`
   of `<team>.*`, last about a year, and list the same Apple Development certificate as `signing.p12` on Linux
   (checked by its hash). Opening a Mac target with that bundle identifier in Xcode with automatic signing would make
   the new one; this changes the owner's developer account, so it waits for the owner.
 - **The profile in the bundle** as `Contents/embedded.provisionprofile`, and **a signature with the certificate**
-  claiming `com.apple.application-identifier` = `<team>.com.avinoam.notebook-rust` and
+  claiming `com.apple.application-identifier` = `<team>.com.maoniva.notebook` and
   `com.apple.developer.team-identifier` = `<team>`, and if wanted `keychain-access-groups` =
-  `[<team>.com.avinoam.notebook-rust]` ([TN3125][tn3125]; Quinn, [Troubleshooting -34018][forum-34018]).
+  `[<team>.com.maoniva.notebook]` ([TN3125][tn3125]; Quinn, [Troubleshooting -34018][forum-34018]).
 - **`rcodesign` can probably make it on Linux.** It signs a bundle with a `.p12` and an entitlements file
   (`--p12-file`, `--entitlements-xml-file`, [signing with rcodesign][rcodesign-signing]). It has no option for a
   profile, in `rcodesign sign --help` of 0.29.0: the profile is a file copied into the bundle before signing, which
@@ -97,7 +100,7 @@ folder were removed from the Mac afterwards.
 
 - **Yes, with the profile it has.** `tools/bundle-ios-linux.sh` embeds the team's wildcard development profile,
   which allows `application-identifier` `<team>.*` and `keychain-access-groups` `<team>.*` and `com.apple.token`,
-  and lasts 365 days. The app claims `application-identifier` `<team>.com.avinoam.notebook-rust`, so its default
+  and lasts 365 days. The app claims `application-identifier` `<team>.com.maoniva.notebook`, so its default
   access group is already the one the Mac app would have. Not run on the phone: a build that writes and reads a
   test item would confirm it.
 - **A free team's profile** was not checked for `keychain-access-groups`, and the app would not need it: the app
@@ -110,7 +113,7 @@ folder were removed from the Mac afterwards.
   "keychain access groups from [`keychain-access-groups` and the app identifier] depend on the App ID prefix. If that
   changes, you lose access to any keychain items in those groups" (Quinn, [App ID Prefix Change and Keychain
   Access][forum-prefix]). A development build and a later TestFlight, App Store or Developer ID build of the team's
-  `com.avinoam.notebook-rust` claim the same group. The profiles have an environment for iCloud containers and none
+  `com.maoniva.notebook` claim the same group. The profiles have an environment for iCloud containers and none
   for the keychain.
 - **Another team: not the same item.** Its prefix differs, so its groups differ. Only an app group used as an access
   group survives a change of team, and on macOS only when all the app's entitlements are validated by a profile
@@ -137,13 +140,13 @@ folder were removed from the Mac afterwards.
 ## The host ability, call by call
 
 One ability, which Linux and an ad hoc Mac app lack (ADR 0006): "can you keep a library key in a keychain the
-person's devices share?". The service is `com.avinoam.notebook-rust.library-key` and the account is the library's
+person's devices share?". The service is `com.maoniva.notebook.library-key` and the account is the library's
 id. Every call carries these, the same on both hosts:
 
 | Attribute | Value | Why |
 |---|---|---|
 | `kSecClass` | `kSecClassGenericPassword` | A secret with no server or address |
-| `kSecAttrService` | `com.avinoam.notebook-rust.library-key` | The app's own name; never the old apps' |
+| `kSecAttrService` | `com.maoniva.notebook.library-key` | The app's own name; never the old apps' |
 | `kSecAttrAccount` | the library's id | One item per library |
 | `kSecAttrSynchronizable` | `kCFBooleanTrue` | Without it, "no synchronizable items are added or returned" ([kSecAttrSynchronizable][sync]) |
 | `kSecUseDataProtectionKeychain` | `kCFBooleanTrue` | Needed on macOS, ignored on iOS ([kSecUseDataProtectionKeychain][dp-key]) |
