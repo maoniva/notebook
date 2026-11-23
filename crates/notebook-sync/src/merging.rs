@@ -1,9 +1,13 @@
 use notebook_merge::{
-    BlockMerge, NamedNotebook, NoteFields, NotebookFields, block_kept_beside, merge_block,
+    BlockMerge, NamedNotebook, block_kept_beside, merge_block,
     merge_note, merge_notebook, order_key_clash, unique_notebook_names,
 };
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey, Time};
-use notebook_store::{ChangeNumber, Content, ContentId, NoteToPut, NotebookToPut, RemoteItem};
+use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem};
+
+mod fields;
+
+use fields::{named_notebook, note_fields, note_to_put, notebook_fields};
 
 use crate::part_work::{MergeReading, ReadRecord, ReceiptRecord, RecordToRead};
 use crate::payloads::{content_from_payload, payload};
@@ -466,42 +470,6 @@ fn merged_content(read: &ReadRecord, local: &Content, remote: &Content) -> Merge
             }
         }
         _ => Merged::Value(Some(remote.clone())),
-    }
-}
-
-fn named_notebook(notebook: &NotebookToPut) -> NamedNotebook {
-    NamedNotebook {
-        id: notebook.id,
-        name: notebook.name.clone(),
-        created: notebook.created,
-    }
-}
-
-fn notebook_fields(notebook: &NotebookToPut) -> NotebookFields {
-    NotebookFields {
-        name: notebook.name.clone(),
-        created: notebook.created,
-    }
-}
-
-const fn note_fields(note: &NoteToPut) -> NoteFields {
-    NoteFields {
-        notebook: note.notebook,
-        created: note.created,
-        modified: note.modified,
-        written: note.written,
-        deleted: note.deleted,
-    }
-}
-
-const fn note_to_put(remote: &NoteToPut, merged: &NoteFields) -> NoteToPut {
-    NoteToPut {
-        id: remote.id,
-        notebook: merged.notebook,
-        created: merged.created,
-        modified: merged.modified,
-        written: merged.written,
-        deleted: merged.deleted,
     }
 }
 
