@@ -33,3 +33,24 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
     );
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn check_docs_runs_only_the_checks_that_read_docs() {
+    let outcome = small_workspace("docs_checks")
+        .file("docs/architecture.md", SMALL_PICTURE)
+        .check(&["--docs"]);
+
+    assert_eq!(outcome.output, "layer-picture: ok\n");
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn check_docs_with_check_names_fails() {
+    let outcome = small_workspace("docs_and_names").check(&["--docs", "layer-order"]);
+
+    assert_eq!(
+        outcome.output,
+        "cargo xtask check takes either --docs or the names of checks, not both\n"
+    );
+    assert!(!outcome.succeeded);
+}

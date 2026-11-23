@@ -9,6 +9,7 @@ pub const CHECK: Check = Check {
     rule: 9,
     summary: "nothing switches a lint or the formatter off at the spot in the code",
     limits: Some("the lints tables of each Cargo.toml (docs/not-yet.md)"),
+    reads_docs: false,
     run,
 };
 

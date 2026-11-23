@@ -116,6 +116,6 @@ systemctl --user enable --now notebook-rust-trim-build-folders.timer >/dev/null 
 echo "Build folders are trimmed every day at 04:00 (notebook-rust-trim-build-folders.timer)"
 
 git -C "$repository_root" config core.hooksPath .githooks
-echo "Pushes to main and phase branches run livetree task verify first (.githooks/pre-push)"
+echo "Pushes to main and phase branches run livetree task verify first, or only the docs checks for a push of Markdown files (.githooks/pre-push)"
 
 echo "Setup done"

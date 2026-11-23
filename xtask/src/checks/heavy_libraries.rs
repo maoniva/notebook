@@ -7,6 +7,7 @@ pub const CHECK: Check = Check {
     rule: 3,
     summary: "heavy libraries appear only in the crates layers.toml lets see them",
     limits: None,
+    reads_docs: false,
     run,
 };
 

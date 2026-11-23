@@ -6,6 +6,7 @@ pub const CHECK: Check = Check {
     rule: 2,
     summary: "a kit crate never depends on a notebook- crate",
     limits: None,
+    reads_docs: false,
     run,
 };
 
