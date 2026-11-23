@@ -1872,7 +1872,46 @@ by point:
   on a fixed part of under 1 ms. Each run swings between the two speeds in stretches, and about one change in 50 takes
   20 to 50 ms, which looks like a checkpoint of the write-ahead log. The fixed part is small: the reads after the items
   (the note named and the notebooks) take well under 0.1 ms on this file, and every statement is prepared once and reused. So no size of 4
-  or more holds 4 ms in every run, and the slice size stays 32 until the owner chooses (`docs/not-yet.md`).
+  or more held 4 ms in every run, and the slice size stayed 32 until #215, below.
+- **Within its budget, after #215.** Where a slice's time went was measured by an investigation for #215,
+  summed up here: about half of a block's put was the two statements that forgot saved heights, each building a
+  temporary table for every block written ("Triggers"); the search index came next, for it writes at the end of
+  every statement; the preview and the change queue were a few microseconds a block; and the spikes were SQLite's
+  own checkpoints inside a commit. #215 made three changes: the saved heights are forgotten by triggers that look
+  first (library file version 14), the storage thread checkpoints between requests ("Checkpoints"), and a run of
+  block puts is one statement ("Writing a remote change"). The slice became 16 records and the budget 95 in 100
+  within 8 ms, half a frame at 60 frames a second, with room above the machine's slow speed. Measured by
+  `livetree task speed-slice-writing`, each cell the median / 95 in 100 within, in ms; runs 1 to 3 are from before
+  the thread waited 50 ms to count itself idle, when a checkpoint could fall between the engine's read and its write:
+
+  | Blocks | Quiet 1 | Quiet 2 | Quiet 3 | Quiet 4 | Quiet 5 | Quiet 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 2.00 / 2.96 | 1.61 / 2.82 | 2.00 / 4.40 | 0.67 / 2.70 | 1.12 / 2.76 | 0.84 / 2.36 |
+  | 8 | 1.88 / 2.95 | 1.55 / 3.00 | 1.41 / 2.87 | 0.84 / 1.31 | 1.95 / 3.47 | 2.38 / 3.14 |
+  | 16 | 3.48 / 4.22 | 1.19 / 2.91 | 3.67 / 4.51 | 1.30 / 2.07 | 3.79 / 4.75 | 3.59 / 4.67 |
+  | 32 | 3.93 / 8.12 | 5.98 / 7.68 | 5.76 / 75.94 | 2.07 / 3.49 | 3.43 / 7.19 | 6.00 / 7.38 |
+
+  The same program outside the quiet lease, while other agents built: runs 1 to 3 with a load average of 5 to 7 on
+  12 threads, runs 4 to 6 with 16 to 20:
+
+  | Blocks | Loaded 1 | Loaded 2 | Loaded 3 | Loaded 4 | Loaded 5 | Loaded 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 0.71 / 1.71 | 0.94 / 1.55 | 0.89 / 1.48 | 0.86 / 1.38 | 0.97 / 2.13 | 0.92 / 2.13 |
+  | 8 | 0.91 / 1.57 | 1.34 / 4.99 | 1.25 / 4.25 | 1.21 / 2.17 | 1.37 / 3.74 | 1.27 / 1.83 |
+  | 16 | 1.43 / 2.65 | 2.10 / 3.17 | 4.39 / 21.95 | 5.05 / 98.72 | 2.19 / 3.97 | 2.18 / 3.41 |
+  | 32 | 2.73 / 4.45 | 4.14 / 13.32 | 6.51 / 17.64 | 3.80 / 17.59 | 4.18 / 5.87 | 4.00 / 5.35 |
+
+  Before, a slice of 16 took a median of 3.2 to 11.3 ms and 95 in 100 within 8.9 to 17 ms. The machine still has
+  its two speeds (a slice of 16 at about 1.3 ms or about 3.6 ms at the median), and the budget admits the slower.
+  Two kinds of slow change are left. In the loaded runs 1 to 3 one change in about 37 took 15 to 17 ms, a checkpoint
+  begun in the moment between the engine's `ReadForMerge` and its `ApplyRemoteChange`, which the 50 ms of
+  "Checkpoints" removed: after it, the slowest change of 4 and 8 blocks is the first. And a starved machine holds
+  the thread up for tens of milliseconds over stretches of many changes, as in quiet run 3 at 32 blocks and loaded
+  run 4 (a load average of 20), which no setting of the file moves. Saving and typing still hold their budgets
+  (`livetree task speed-saving`, 95 in 100 within 2.58 ms against 3 ms, with saves at 0.5 to 0.7 ms in the
+  machine's fast state; `speed-typing`, 2.97 ms against 3 ms, in the slow state). The Mac and the iPhone were not
+  measured: their allocator is another, and their frame is 8.3 ms, so #164 checks the size and the budget there
+  (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them
