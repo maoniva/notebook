@@ -217,7 +217,9 @@ fn write_block_run(
         return Ok(());
     }
     for item in &standing {
-        if !item.stays_queued {
+        if item.stays_queued {
+            queue_change(database, item.id)?;
+        } else {
             forget_change(database, item.id)?;
         }
     }
