@@ -1,0 +1,40 @@
+# A device that crashes after the server saved its push, before it stored the bases, is launched again with a clock
+# that starts at the scene's launch time, as every launch of a script does. A note made after that launch takes an id
+# of its own, as on a device whose random bytes differ at each launch, and not the id of the note made before the
+# crash: the text typed in that note is kept, and the new note is a fourth. Found by the generated run of seed 100.
+devices A D
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on D: refresh
+on D: press keys for new note
+on D: refresh
+on D: wait 800 ms
+sync D and crash before its bases are stored
+on D: refresh
+on D: type " d1."
+on D: refresh
+on D: expect note count 3
+on D: expect note 3 blocks body " d1."
+on D: press keys for new note
+on D: refresh
+on D: expect note count 4
+on D: wait 800 ms
+sync D
+on D: expect note count 4
+on D: expect note 3 blocks body " d1."
+sync all
+expect every library holds the same rows
+expect every library holds text "d1." in a live note
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on D: refresh

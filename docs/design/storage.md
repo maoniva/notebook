@@ -1358,7 +1358,10 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   blocks is a fraction of a millisecond of work (the budget is 5 ms), neither place draws a frame, and waiting there
   means the app always knows whether the save was written before it decides anything else. The one save it does not
   wait for is the one sent before a read that starts at a note or around a place, so the read finds the unsaved
-  blocks as they are; its answer is taken in with the read's.
+  blocks as they are, and before a read of more whose edge block is unsaved, such as a new note's, so that storage
+  reads from a block it holds; its answer is taken in with the read's. Without it, a remote change that brought a
+  note before a new note at the start of the loaded blocks led to a read from that note's block, which storage
+  answered as not in the library, and the open library stopped (#161).
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
   at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
