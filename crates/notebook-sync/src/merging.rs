@@ -5,7 +5,7 @@ use notebook_merge::{
 use notebook_model::{BlockId, Id, NoteBlock, OrderKey, Time};
 use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, RemoteItem};
 
-use crate::part_work::{MergeReading, ReadRecord, ReceiptRecord};
+use crate::part_work::{MergeReading, ReadRecord, ReceiptRecord, RecordToRead};
 use crate::payloads::{content_from_payload, payload};
 use crate::pulling::{PulledRecord, ServerCopy};
 use crate::sync_tables::Agreed;
@@ -225,6 +225,20 @@ impl SliceMerge<'_> {
             },
             ReceiptRecord::Unchanged,
         ));
+    }
+}
+
+/// What a merge of `pulled` reads: the record, and the place of the server's copy when it is a block.
+pub fn record_to_read(pulled: &PulledRecord) -> RecordToRead {
+    let server_place = match pulled.copy.as_ref().map(|copy| &copy.content) {
+        Some(Content::Block(note_block)) => {
+            Some((note_block.note, note_block.block.order_key().clone()))
+        }
+        _ => None,
+    };
+    RecordToRead {
+        id: pulled.id,
+        server_place,
     }
 }
 

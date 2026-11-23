@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-use notebook_store::{ChangeNumber, Content, ContentId, RemoteChange, StoreError};
+use notebook_store::{ChangeNumber, ContentId, RemoteChange, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
     Cursor, Generation, PullReply, PullRequest, PushReply, PushRequest, Sequence, ServerAnswer,
@@ -9,10 +9,8 @@ use sync_protocol::{
 };
 
 use crate::access::SyncAccess;
-use crate::merging::merged_slice;
-use crate::part_work::{
-    MergeReading, PartWorkAnswer, QueuedRecord, RecordToRead, SyncPartWork, SyncReceipt,
-};
+use crate::merging::{merged_slice, record_to_read};
+use crate::part_work::{MergeReading, PartWorkAnswer, QueuedRecord, SyncPartWork, SyncReceipt};
 use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::PushBatch;
 
@@ -488,18 +486,5 @@ impl SyncRounds {
         let request = batch.request(self.generation);
         self.state = RoundState::Pushing { pass, batch };
         self.steps.push_back(RoundStep::Push(request));
-    }
-}
-
-fn record_to_read(pulled: &PulledRecord) -> RecordToRead {
-    let server_place = match pulled.copy.as_ref().map(|copy| &copy.content) {
-        Some(Content::Block(note_block)) => {
-            Some((note_block.note, note_block.block.order_key().clone()))
-        }
-        _ => None,
-    };
-    RecordToRead {
-        id: pulled.id,
-        server_place,
     }
 }
