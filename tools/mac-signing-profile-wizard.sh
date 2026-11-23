@@ -207,7 +207,8 @@ TOTAL_STAGES=4
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 app_identifier=com.maoniva.notebook
-profile_name="Mac Team Provisioning Profile: $app_identifier"
+wildcard_profile_name="Mac Team Provisioning Profile: *"
+identifier_profile_name="Mac Team Provisioning Profile: $app_identifier"
 mac_profiles='Library/Developer/Xcode/UserData/Provisioning Profiles'
 umask 077
 mkdir -p /var/tmp/notebook-rust/mac-signing-profile
@@ -225,7 +226,9 @@ step "Under Team, choose the paid team, the one the iPhone app is signed with."
 step "Set Bundle Identifier to $app_identifier."
 warn "Not com.avinoam.notebook, the Swift app's, nor com.avinoam.notebook-rust, which the personal team holds."
 warn "Not \"(Personal Team)\": its profile expires after 7 days and its keychain group differs from the iPhone's."
-step "Wait until Xcode shows the profile \"$profile_name\" with no error."
+step "Wait until Xcode shows the profile with no error: \"$wildcard_profile_name\","
+say "the team's wildcard, or \"$identifier_profile_name\"."
+note "Xcode may make either one, and either is right: both let the app reach its keychain group."
 note "If Xcode asks to register this Mac, let it: a development profile runs only on the Macs it lists."
 pause "Press Enter once Xcode shows that profile."
 

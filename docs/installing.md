@@ -85,8 +85,9 @@ tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/versio
   `com.maoniva.notebook.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
   fails unless each answer was right.
 - **The Mac profile, once, by the owner:** `tools/mac-signing-profile-wizard.sh`, on Linux with the Mac reachable,
-  walks through choosing the paid team in a throwaway Xcode project for `com.maoniva.notebook`, which makes
-  "Mac Team Provisioning Profile: com.maoniva.notebook"; copies it into the signing folder as
+  walks through choosing the paid team in a throwaway Xcode project for `com.maoniva.notebook`, which makes either
+  the team's wildcard, "Mac Team Provisioning Profile: \*", or one named for the identifier,
+  "Mac Team Provisioning Profile: com.maoniva.notebook", and either is right; copies it into the signing folder as
   `mac-development.provisionprofile`, refusing one that lasts under 30 days, which is a personal team's; then
   builds and runs `key-store-check`. The profile lasts a year and runs only on the Macs it lists; running the
   wizard again replaces it.
@@ -153,8 +154,9 @@ Linux machine, outside the repository (`docs/research/iphone-builds-without-the-
   `com.maoniva.notebook.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
   fails unless each answer was right.
 - **The Mac profile, once, by the owner:** `tools/mac-signing-profile-wizard.sh`, on Linux with the Mac reachable,
-  walks through choosing the paid team in a throwaway Xcode project for `com.maoniva.notebook`, which makes
-  "Mac Team Provisioning Profile: com.maoniva.notebook"; copies it into the signing folder as
+  walks through choosing the paid team in a throwaway Xcode project for `com.maoniva.notebook`, which makes either
+  the team's wildcard, "Mac Team Provisioning Profile: \*", or one named for the identifier,
+  "Mac Team Provisioning Profile: com.maoniva.notebook", and either is right; copies it into the signing folder as
   `mac-development.provisionprofile`, refusing one that lasts under 30 days, which is a personal team's; then
   builds and runs `key-store-check`. The profile lasts a year and runs only on the Macs it lists; running the
   wizard again replaces it.
