@@ -16,11 +16,7 @@ const TIME_BEFORE_AN_EDIT_MS: u32 = 50;
 const MOST_LIVE_NOTES: usize = 6;
 const MOST_NOTEBOOKS: usize = 4;
 const NOTEBOOK_NAMES: [&str; 4] = ["Travel", "Work", "travel", "Home"];
-const NOTEBOOK_MENU_ACTIONS: [&str; 3] = [
-    "New Notebook…",
-    "Rename Notebook…",
-    "Delete Notebook…",
-];
+const NOTEBOOK_MENU_ACTIONS: [&str; 3] = ["New Notebook…", "Rename Notebook…", "Delete Notebook…"];
 const CARET_MOVES: [&str; 6] = [
     "move up",
     "move down",
@@ -120,7 +116,11 @@ impl Acting {
                 &format!("press keys for {}", CARET_MOVES[choice % CARET_MOVES.len()]),
             ),
             Doing::MoveBlock => {
-                let way = if choice.is_multiple_of(2) { "up" } else { "down" };
+                let way = if choice.is_multiple_of(2) {
+                    "up"
+                } else {
+                    "down"
+                };
                 self.input(device, &format!("press keys for move blocks {way}"))
             }
             Doing::NewNote => {
@@ -162,11 +162,7 @@ impl Acting {
 
     fn type_text(&mut self, device: usize) -> Result<(), String> {
         self.typed += 1;
-        let token = format!(
-            "{}{}.",
-            DEVICE_NAMES[device].to_lowercase(),
-            self.typed
-        );
+        let token = format!("{}{}.", DEVICE_NAMES[device].to_lowercase(), self.typed);
         self.edit(device, &format!("type \" {token}\""))?;
         if self.seen(device, Seen::Loaded)?.contains(&token) {
             self.owed.typed(token);
@@ -201,14 +197,21 @@ impl Acting {
         self.input(device, "press keys for move to note end")
     }
 
-    fn move_note_to_recently_deleted(&mut self, device: usize, choice: usize) -> Result<(), String> {
+    fn move_note_to_recently_deleted(
+        &mut self,
+        device: usize,
+        choice: usize,
+    ) -> Result<(), String> {
         let notes = self.app(device).notes().len();
         if notes == 0 {
             return Ok(());
         }
         self.on(device, "wait 800 ms")?;
         self.removing(device, Seen::LiveRows, |acting| {
-            acting.input(device, &format!("right click list row {}", choice % notes + 1))?;
+            acting.input(
+                device,
+                &format!("right click list row {}", choice % notes + 1),
+            )?;
             if !acting.describes(device, Role::MenuItem, "Delete") {
                 return acting.input(device, "press key escape");
             }
@@ -239,7 +242,10 @@ impl Acting {
             if rows > 0 {
                 acting.input(
                     device,
-                    &format!("click button \"{button}\" in list row {}", choice % rows + 1),
+                    &format!(
+                        "click button \"{button}\" in list row {}",
+                        choice % rows + 1
+                    ),
                 )?;
                 if let Some(confirm) = confirm {
                     acting.input(device, &format!("click button \"{confirm}\""))?;
@@ -307,7 +313,11 @@ impl Acting {
     }
 
     /// Syncs every device until nothing is new, and checks every library.
-    pub fn settle_and_check(&mut self, devices: usize, last_steps: &[String]) -> Result<(), String> {
+    pub fn settle_and_check(
+        &mut self,
+        devices: usize,
+        last_steps: &[String],
+    ) -> Result<(), String> {
         for device in 0..devices {
             self.on(device, "wait 800 ms")?;
         }

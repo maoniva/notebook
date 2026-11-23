@@ -23,7 +23,9 @@ fn a_failing_run_prints_its_seed_and_shrinks_to_the_shortest_schedule() {
     let run = GeneratedRun {
         seed: 3,
         length: 12,
-        last_steps: vec!["expect every library holds text \"never typed\" in a live note".to_owned()],
+        last_steps: vec![
+            "expect every library holds text \"never typed\" in a live note".to_owned(),
+        ],
     };
 
     let failure = run.run().expect_err("the run fails");

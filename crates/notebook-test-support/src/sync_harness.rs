@@ -14,7 +14,7 @@ use notebook_sync::{
 use notebook_sync_contract::{
     EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
-use sync_protocol::{LibraryId, SyncServer, Timestamp};
+use sync_protocol::{LibraryId, Timestamp};
 use sync_test_server::MemoryServer;
 use sync_test_server::contract::ContractServer;
 

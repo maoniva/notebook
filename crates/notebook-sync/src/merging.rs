@@ -36,10 +36,14 @@ pub fn merged_slice(
         in_slice: slice.iter().map(|pulled| pulled.id).collect(),
         arriving_places: slice
             .iter()
-            .filter_map(|pulled| match pulled.copy.as_ref().map(|copy| &copy.content) {
-                Some(Content::Block(block)) => Some((block.note, block.block.order_key().clone())),
-                _ => None,
-            })
+            .filter_map(
+                |pulled| match pulled.copy.as_ref().map(|copy| &copy.content) {
+                    Some(Content::Block(block)) => {
+                        Some((block.note, block.block.order_key().clone()))
+                    }
+                    _ => None,
+                },
+            )
             .collect(),
         merged_in_slice: slice
             .iter()

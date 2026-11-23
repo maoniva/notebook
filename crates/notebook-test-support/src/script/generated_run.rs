@@ -2,14 +2,14 @@ use std::fmt;
 use std::path::Path;
 
 use crate::script::devices_run::DevicesRun;
-use crate::sync_harness::HarnessServer;
-use sync_test_server::contract::ContractServer;
 use crate::script::run::RunPlace;
 use crate::script::scene::{HostKind, SceneLines};
 use crate::script::words::split_into_words;
 use crate::script::{caught, test_host};
+use crate::sync_harness::HarnessServer;
 use acting::{Acting, DEVICE_NAMES};
 use schedule::{Entry, Schedule};
+use sync_test_server::contract::ContractServer;
 
 pub use schedule::shortest_failing;
 
@@ -84,8 +84,14 @@ impl GeneratedRun {
     /// Returns the seed and the shortest failing schedule as a script.
     pub fn run(&self) -> Result<(), GeneratedRunFailure> {
         let schedule = Schedule::of_seed(self.seed, self.length);
-        if self.run_entries(schedule.devices, &schedule.entries, HarnessServer::default())
-            .is_ok() {
+        if self
+            .run_entries(
+                schedule.devices,
+                &schedule.entries,
+                HarnessServer::default(),
+            )
+            .is_ok()
+        {
             return Ok(());
         }
         let shortest = shortest_failing(&schedule.entries, |entries| {
@@ -114,11 +120,13 @@ impl GeneratedRun {
     /// # Errors
     ///
     /// Returns the seed and the whole schedule as a script.
-    pub fn run_once_on(&self, mut server: Box<dyn ContractServer>) -> Result<(), GeneratedRunFailure> {
+    pub fn run_once_on(
+        &self,
+        mut server: Box<dyn ContractServer>,
+    ) -> Result<(), GeneratedRunFailure> {
         let schedule = Schedule::of_seed(self.seed, self.length);
         server.set_clock(
-            sync_protocol::Timestamp::new(crate::sync_harness::HARNESS_START)
-                .unwrap_or_default(),
+            sync_protocol::Timestamp::new(crate::sync_harness::HARNESS_START).unwrap_or_default(),
         );
         self.run_entries(
             schedule.devices,
@@ -139,7 +147,10 @@ impl GeneratedRun {
         entries: &[Entry],
         server: HarnessServer,
     ) -> Result<(), Failed> {
-        let scene = format!("devices {}\n{LIBRARY_AND_HOST}", DEVICE_NAMES[..devices].join(" "));
+        let scene = format!(
+            "devices {}\n{LIBRARY_AND_HOST}",
+            DEVICE_NAMES[..devices].join(" ")
+        );
         let first_line = scene.lines().count() + 1;
         let mut acting = None;
         let taken = caught(|| {

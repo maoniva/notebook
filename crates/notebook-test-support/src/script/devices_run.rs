@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
+use crate::LibraryRows;
 use crate::script::run::{DeviceStart, DeviceSync, RunPlace, ScriptRun};
 use crate::script::scene::Scene;
 use crate::script::steps::Step;
 use crate::script::sync_steps::{ServerStep, SyncStep};
 use crate::script::{Failure, OpenScriptHost};
-use crate::LibraryRows;
 use crate::sync_harness::{HarnessServer, RoundEnd};
 use host_test::TestKeyStore;
 use sync_protocol::LibraryId;
@@ -102,7 +102,12 @@ impl DevicesRun {
         Ok(run)
     }
 
-    pub(in crate::script) fn take(&mut self, line: usize, text: &str, step: &Step) -> Result<(), String> {
+    pub(in crate::script) fn take(
+        &mut self,
+        line: usize,
+        text: &str,
+        step: &Step,
+    ) -> Result<(), String> {
         let taken = self.take_on_devices(line, text, step);
         self.note_libraries();
         taken
@@ -195,12 +200,10 @@ impl DevicesRun {
             }
             Step::Sync(SyncStep::ExpectSyncsTwiceWithNothingNew) => self.check_settled(),
             Step::Sync(SyncStep::ExpectSameRows) => self.check_same_rows(),
-            Step::Sync(SyncStep::ExpectLiveNotesHoldBlocks) => {
-                self.check_every_library(|rows| {
-                    rows.live_note_without_a_block()
-                        .map(|note| format!("the live note {note} holds no block"))
-                })
-            }
+            Step::Sync(SyncStep::ExpectLiveNotesHoldBlocks) => self.check_every_library(|rows| {
+                rows.live_note_without_a_block()
+                    .map(|note| format!("the live note {note} holds no block"))
+            }),
             Step::Sync(SyncStep::ExpectUniqueOrderKeysAndNotebookNames) => {
                 self.check_every_library(LibraryRows::repeated_order_key_or_name)
             }

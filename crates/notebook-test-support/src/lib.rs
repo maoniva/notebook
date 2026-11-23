@@ -36,8 +36,8 @@ mod text;
 
 pub use content::notes_of_lines;
 pub use generate_command::generate_library;
-pub use library_rows::LibraryRows;
 pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
+pub use library_rows::LibraryRows;
 pub use note_list_times::time_note_list;
 pub use notebook_switching_times::time_notebook_switching;
 pub use reading_times::time_reads;
@@ -45,10 +45,10 @@ pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;
 pub use scratch_folder::ScratchFolder;
 pub use script::{
-    GeneratedRun, GeneratedRunFailure, shortest_failing,
-    InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure, ScriptHost,
-    assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,
-    save_note_order, save_viewport_anchor, start_storage_that_answers_at_once,
+    GeneratedRun, GeneratedRunFailure, InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure,
+    ScriptHost, assert_script_file_passes, run_script, run_script_file, run_script_file_on,
+    run_script_on, save_note_order, save_viewport_anchor, shortest_failing,
+    start_storage_that_answers_at_once,
 };
 pub use search_times::{SEARCHES, time_search};
 pub use slice_writing_times::time_slice_writes;

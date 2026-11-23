@@ -26,10 +26,7 @@ impl LibraryRows {
     pub fn read(part_work: &PartWorkSender) -> Result<Self, String> {
         let (answer, answered) = mpsc::channel();
         part_work
-            .send(Box::new(ReadEveryRow {
-                rows: None,
-                answer,
-            }))
+            .send(Box::new(ReadEveryRow { rows: None, answer }))
             .map_err(|ended| ended.to_string())?;
         answered
             .recv()
@@ -186,7 +183,9 @@ impl PartWork for ReadEveryRow {
             for note in transaction.read_notebook_notes(notebook.id)? {
                 let stored = transaction.read_content(ContentId::Note(note))?;
                 let Some(Content::Note(note)) = stored.content else {
-                    return Err(StoreError::BadRow(format!("the note {note} cannot be read")));
+                    return Err(StoreError::BadRow(format!(
+                        "the note {note} cannot be read"
+                    )));
                 };
                 notes.push((note, transaction.read_note_blocks(note.id)?));
             }
@@ -197,10 +196,8 @@ impl PartWork for ReadEveryRow {
 
     fn finish(self: Box<Self>, outcome: Result<(), StoreError>) {
         let Self { rows, answer } = *self;
-        let read = outcome.and_then(|()| {
-            rows
-                .ok_or_else(|| StoreError::BadRow("no rows were read".to_owned()))
-        });
+        let read = outcome
+            .and_then(|()| rows.ok_or_else(|| StoreError::BadRow("no rows were read".to_owned())));
         let _taken_or_ended = answer.send(read);
     }
 }

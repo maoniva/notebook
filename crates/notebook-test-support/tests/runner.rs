@@ -385,7 +385,8 @@ fn a_device_with_something_to_push_has_not_settled() {
 
 #[test]
 fn text_no_library_holds_fails_on_the_first_device_without_it() {
-    let text = format!("{TWO_DEVICES}expect every library holds text \"and bread\" in a live note\n");
+    let text =
+        format!("{TWO_DEVICES}expect every library holds text \"and bread\" in a live note\n");
 
     assert_eq!(
         failure_of("missing-text", &text),
