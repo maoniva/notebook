@@ -47,7 +47,10 @@ pub fn time_slice_writes(library_file: PathBuf, out: &mut dyn Write) -> Result<(
     };
     let mut blocks = launched.blocks;
     if blocks.len() < BLOCKS_PER_SLICE {
-        return Err(format!("only {} blocks are read from the anchor on", blocks.len()));
+        return Err(format!(
+            "only {} blocks are read from the anchor on",
+            blocks.len()
+        ));
     }
     blocks.truncate(BLOCKS_PER_SLICE);
     for slice in 0..SLICES {

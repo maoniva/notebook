@@ -637,7 +637,10 @@ fn slice_writing_log(slow_ms: f64) -> String {
 fn the_slice_writing_report_holds_the_writes_to_the_budget() {
     let outcome = Fixture::new("speed_slice_writing")
         .file("docs/architecture.md", BUDGETS)
-        .file("logs/slice-writing/slice-writing.log", &slice_writing_log(3.0))
+        .file(
+            "logs/slice-writing/slice-writing.log",
+            &slice_writing_log(3.0),
+        )
         .speed(&["slice-writing", "--logs", "logs"]);
 
     assert_eq!(
