@@ -71,6 +71,7 @@ pub fn written_library(written: &WrittenNotebooks) -> Result<Save, Failure> {
             created,
             modified: note.dates.modified.unwrap_or(created),
             written: note.dates.written,
+            deleted: None,
         });
         let block_count =
             u32::try_from(note.blocks.len()).expect("a note of fewer than 2^32 blocks");

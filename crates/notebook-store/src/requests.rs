@@ -227,6 +227,18 @@ pub struct NoteToPut {
     pub modified: Time,
     /// The day a person says it was written, as days since the Unix epoch, when a person set one.
     pub written: Option<i32>,
+    /// When it was moved to Recently Deleted, or `None` for a note in its notebook. A put sets and clears it, so the
+    /// same put deletes a note and restores it.
+    pub deleted: Option<Time>,
+}
+
+/// A note in Recently Deleted, as the read of a notebook's deleted notes gives it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeletedNote {
+    /// The note as a notebook's read gives it, with no saved note height.
+    pub summary: NoteSummary,
+    /// When it was moved to Recently Deleted.
+    pub deleted: Time,
 }
 
 /// A note height to save.
@@ -359,6 +371,8 @@ pub enum StorageRequest {
     ReadNote(NoteRequest),
     /// Read the blocks around a place in a note.
     ReadAround(PlaceRequest),
+    /// Read the notes of a notebook that are in Recently Deleted.
+    ReadDeletedNotes(NotebookId),
     /// Write a save.
     Save(Box<Save>),
     /// Close the library file and end the storage thread.
@@ -384,6 +398,8 @@ pub enum StorageAnswer {
     Blocks(BlocksRead),
     /// The blocks read around a place.
     BlocksAround(BlocksAround),
+    /// A notebook's notes in Recently Deleted, the one deleted longest ago first.
+    DeletedNotes(Vec<DeletedNote>),
     /// The save is written.
     Saved,
     /// The library file is closed and the storage thread has ended.

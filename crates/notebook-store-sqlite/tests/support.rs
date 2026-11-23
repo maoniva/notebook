@@ -164,6 +164,7 @@ pub fn note_to_put(note: u32) -> NoteToPut {
         notebook: notebook_id(),
         created: Time::from_unix_millis(CREATED + i64::from(note)),
         modified: Time::from_unix_millis(CREATED + 1000 + i64::from(note)),
+        deleted: None,
     }
 }
 

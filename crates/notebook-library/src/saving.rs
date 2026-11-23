@@ -463,5 +463,6 @@ fn note_to_put(notebook: &OpenNotebook, note: NoteId) -> Option<NoteToPut> {
         created: summary.created,
         modified: summary.modified,
         written: summary.written,
+        deleted: None,
     })
 }
