@@ -21,6 +21,7 @@ mod named;
 mod new_note;
 mod note_ends;
 mod platform_selection_drag;
+mod read_first;
 mod sidebars;
 mod typing;
 
@@ -28,6 +29,7 @@ use applying::Applying;
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
+pub use read_first::ReadFirst;
 pub use sidebars::{DatesRead, OpenSidebars};
 
 /// The interface model: what the app holds about what the person is doing that is not content.
@@ -285,29 +287,6 @@ pub enum Ask {
     TellTextInput(TextInputChange),
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,
-}
-
-/// Blocks an action needs that are not loaded, which the app reads before applying it again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ReadFirst {
-    /// The blocks the selection is in, which were let go of while the person scrolled away.
-    Selection,
-    /// A screen of blocks past the loaded ones, when the text position is in the first or last loaded block.
-    BlocksBeside(TextPosition),
-    /// The first screen of the notebook, in place of the loaded blocks.
-    NotebookStart,
-    /// The last screen of the notebook, in place of the loaded blocks.
-    NotebookEnd,
-    /// The whole of a note, in place of the loaded blocks.
-    WholeNote(NoteId),
-    /// The first screen of a note, in place of the loaded blocks.
-    NoteStart(NoteId),
-    /// The rest of the notes the selection is in, added to the loaded blocks.
-    RestOfNotes(Selection),
-    /// The notes of the step to undo.
-    UndoStep,
-    /// The notes of the step to redo.
-    RedoStep,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
