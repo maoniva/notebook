@@ -352,7 +352,7 @@ impl Joining {
             self.state = JoinState::DeletingUnclaimedKey(unclaimed);
             return delete_library_key(unclaimed);
         }
-        let Some((library, key)) = oldest else {
+        let Some((library, key)) = oldest.or(self.unclaimed) else {
             return self.start_library(sources);
         };
         if self.unclaimed.is_some() {
