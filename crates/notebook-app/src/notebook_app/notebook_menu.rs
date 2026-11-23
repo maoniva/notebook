@@ -42,20 +42,54 @@ impl NotebookApp {
         );
     }
 
-    pub(super) fn notebook_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        let response = self
+    /// Offers `event` to the open menu, the notebook switcher's or the note order menu, which takes events first.
+    pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        if let Some(response) = self
             .sidebars
             .notebook_switcher
+            .as_mut()
+            .and_then(|switcher| switcher.menu_takes_event(event))
+        {
+            return self.follow_menu_choice(response.redraw, response.action, (response.taken, event.time));
+        }
+        let response = self
+            .sidebars
+            .notes_header
             .as_mut()?
             .menu_takes_event(event)?;
-        if response.redraw {
+        self.follow_menu_choice(
+            response.redraw,
+            response.action.map(notebook_editor::Action::Named),
+            (response.taken, event.time),
+        )
+    }
+
+    fn follow_menu_choice(
+        &mut self,
+        redraw: bool,
+        action: Option<notebook_editor::Action>,
+        (taken, time): (bool, HostTime),
+    ) -> Option<EventOutcome> {
+        if redraw {
             self.requests.push(HostRequest::Frame);
         }
-        if let Some(action) = response.action {
+        if let Some(action) = action {
             self.end_composition_for_own_change();
-            self.apply_action(action, event.time);
+            self.apply_action(action, time);
         }
-        response.taken.then_some(EventOutcome::Handled)
+        taken.then_some(EventOutcome::Handled)
+    }
+
+    pub(super) fn open_note_order_menu(&mut self, by_key: bool, time: HostTime) {
+        let Some(state) = self.host_state else {
+            return;
+        };
+        let current = self.model.note_order();
+        let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            header.open_note_order_menu((current, within), (by_key, time), &mut self.fonts);
+            self.requests.push(HostRequest::Frame);
+        }
     }
 
     pub(super) fn notebook_switcher_takes_press(
@@ -83,7 +117,7 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn close_notebook_menu(&mut self) {
+    pub(super) fn close_open_menu(&mut self) {
         let time = self.last_event_time;
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut()
             && switcher.menu_is_open()
@@ -91,18 +125,32 @@ impl NotebookApp {
             switcher.close_menu(time);
             self.requests.push(HostRequest::Frame);
         }
+        if let Some(header) = self.sidebars.notes_header.as_mut()
+            && header.menu_is_open()
+        {
+            header.close_menu(time);
+            self.requests.push(HostRequest::Frame);
+        }
     }
 
-    pub(super) fn notebook_menu_contains(&self, point: Point) -> bool {
+    pub(super) fn open_menu_contains(&self, point: Point) -> bool {
         self.sidebars
             .notebook_switcher
             .as_ref()
             .is_some_and(|switcher| switcher.menu_contains(point))
+            || self
+                .sidebars
+                .notes_header
+                .as_ref()
+                .is_some_and(|header| header.menu_contains(point))
     }
 
-    pub(super) fn draw_notebook_menu(&self, time: HostTime, display_list: &mut DisplayList) {
+    pub(super) fn draw_open_menu(&self, time: HostTime, display_list: &mut DisplayList) {
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.draw_menu(time, display_list);
+        }
+        if let Some(header) = self.sidebars.notes_header.as_ref() {
+            header.draw_menu(time, display_list);
         }
     }
 }

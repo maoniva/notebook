@@ -5,12 +5,12 @@ use interface_kit::{
     ControlDescriptions, ControlId, List, ListActivation, ListPlace, ListRow, Theme,
 };
 use notebook_editor::Action;
-use notebook_model::{NoteId, Time};
+use notebook_model::{NoteId, NoteOrder, Time};
 use notebook_store::NoteSummary;
 use text_layout::{Fonts, TextColours};
 
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
-use crate::row_date::row_date;
+use crate::row_date::row_date_in_order;
 use crate::sidebar_words::SidebarWords;
 
 const HEADER_BAND: f32 = 42.0;
@@ -106,9 +106,14 @@ impl NoteList {
         self.list.hide();
     }
 
-    /// Gives the list the rows that show of `notes`, the notebook's notes in order, with their dates as they read
-    /// at `now`, and lays out what an empty notebook says.
-    pub fn give_rows(&mut self, notes: &[NoteSummary], now: Time, fonts: &mut Fonts) {
+    /// Gives the list the rows that show of `notes`, the notebook's notes in `note_order`, with the dates of that
+    /// order as they read at `now`, and lays out what an empty notebook says.
+    pub fn give_rows(
+        &mut self,
+        (notes, note_order): (&[NoteSummary], NoteOrder),
+        now: Time,
+        fonts: &mut Fonts,
+    ) {
         let wanted = self.list.rows_wanted();
         let rows = notes
             .get(wanted.clone())
@@ -120,7 +125,7 @@ impl NoteList {
                     .preview
                     .clone()
                     .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
-                second_line: Some(row_date(note.created, now)),
+                second_line: Some(row_date_in_order(note, note_order, now)),
             })
             .collect();
         self.list.set_rows(wanted.start, rows, fonts);

@@ -42,7 +42,7 @@ fn notes_put_in_another_order_keep_the_kept_block_where_it_was_on_screen() {
             reaches_end: true,
             ..note_2_of_three_long_notes()
         },
-        kept,
+        Some(kept),
     );
 
     let order: Vec<_> = view.notes().iter().map(|entry| entry.id).collect();
@@ -64,7 +64,7 @@ fn notes_put_in_another_order_keep_a_kept_block_lower_on_screen_than_the_viewpor
     let kept = view.viewport_anchor_on(block(27)).expect("laid out");
     assert_eq!(kept.distance_below_viewport_top, 250);
 
-    view.reorder_notes(&[note(2), note(1), note(3)], note_2_of_three_long_notes(), kept);
+    view.reorder_notes(&[note(2), note(1), note(3)], note_2_of_three_long_notes(), Some(kept));
 
     assert_eq!(view.viewport_anchor_on(block(27)), Some(kept));
     assert_eq!(view.viewport_offset(), 390);

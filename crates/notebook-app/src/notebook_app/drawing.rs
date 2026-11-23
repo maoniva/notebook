@@ -144,7 +144,7 @@ impl NotebookApp {
             let controls = interface_kit::DescribesControls::control_descriptions(self);
             self.keyboard_focus.draw(&controls, &theme, over_notes);
         }
-        self.draw_notebook_menu(time, over_notes);
+        self.draw_open_menu(time, over_notes);
         draw_fade_under_covered_top(state, picture, over_notes);
         over_selection
     }
