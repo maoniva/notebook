@@ -148,40 +148,36 @@ impl SliceMerge<'_> {
     }
 
     fn bring_back_from_recently_deleted(&mut self) {
-        let notes: Vec<_> = (self.notes_edited_elsewhere.iter())
+        let reading = self.reading;
+        let brought_back: Vec<_> = (self.notes_edited_elsewhere.iter())
             .filter(|note| !self.merged_in_slice.contains(&ContentId::Note(**note)))
-            .filter_map(|note| self.related(ContentId::Note(*note)))
-            .filter(|related| moved_to_recently_deleted_here(related))
-            .filter_map(|related| match &related.stored.content {
-                Some(Content::Note(note)) => Some((note.clone(), related)),
+            .filter_map(|note| {
+                reading
+                    .related
+                    .iter()
+                    .find(|read| read.id == ContentId::Note(*note))
+            })
+            .filter(|read| moved_to_recently_deleted_here(read))
+            .filter_map(|read| match read.stored.content {
+                Some(Content::Note(note)) => Some((read, note)),
                 _ => None,
             })
-            .map(|(note, related)| {
+            .map(|(read, note)| {
                 let value = Content::Note(NoteToPut {
                     deleted: None,
                     ..note
                 });
-                let base = related.agreed.as_ref().map(|agreed| &agreed.base);
-                let stays_queued = base != Some(&payload(&value));
-                (
-                    related.id,
-                    value,
-                    related.stored.change_number,
-                    stays_queued,
-                )
+                let base = read.agreed.as_ref().map(|agreed| &agreed.base);
+                let item = RemoteItem {
+                    id: read.id,
+                    stays_queued: base != Some(&payload(&value)),
+                    value: Some(value),
+                    read_change_number: read.stored.change_number,
+                };
+                (item, ReceiptRecord::Unchanged)
             })
             .collect();
-        for (id, value, read_change_number, stays_queued) in notes {
-            self.items.push((
-                RemoteItem {
-                    id,
-                    value: Some(value),
-                    read_change_number,
-                    stays_queued,
-                },
-                ReceiptRecord::Unchanged,
-            ));
-        }
+        self.items.extend(brought_back);
     }
 
     fn bring_back_parent(&mut self, content: &Content) {
