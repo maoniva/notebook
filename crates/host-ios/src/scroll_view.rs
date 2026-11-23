@@ -27,6 +27,7 @@ use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::keyboard_following::KeyboardFollowing;
+use super::layout_pass_work::LayoutPassWork;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
@@ -81,6 +82,34 @@ struct AfterLayout {
     content_moved: bool,
     wake_at: Option<HostTime>,
     now: HostTime,
+}
+
+/// Whether this layout pass waits for the next refresh, because a frame was already presented in this commit, and so
+/// builds no frame and applies none of the app's changes ([`LayoutPassWork`]).
+fn waits_for_next_refresh(
+    drawing: &mut FrameDrawing,
+    host: &ScrollerHost<Box<dyn App>>,
+    frame_log: Option<&FrameLog>,
+) -> bool {
+    let waits = drawing.begin_layout_pass(host.wants_frame()) == LayoutPassWork::WaitForNextRefresh;
+    if waits && let Some(frame_log) = frame_log {
+        frame_log.happening("frame held for the next refresh", "");
+    }
+    waits
+}
+
+impl AfterLayout {
+    /// After a pass that waits for the next refresh, which leaves the app's requests for that pass.
+    const fn waiting(wake_at: Option<HostTime>, now: HostTime) -> Self {
+        Self {
+            text_input: Vec::new(),
+            edit_menu_wanted: false,
+            pasted_formats: None,
+            content_moved: false,
+            wake_at,
+            now,
+        }
+    }
 }
 
 define_class!(
@@ -373,23 +402,15 @@ impl HostScrollView {
         let running = &mut *running;
         self.start_or_update_host(running, view, now)?;
         let host = running.host.as_mut()?;
-        let offset = self.contentOffset().y;
-        let motion = self.motion();
-        if let Some(frame_log) = running.timing.frame_log.as_ref() {
-            frame_log.happening(
-                "scroller moved",
-                &format!("offset={offset:.3} motion={motion:?}"),
-            );
+        self.report_scrollers(host, running.timing.frame_log.as_ref(), now);
+        if waits_for_next_refresh(
+            &mut running.drawing,
+            host,
+            running.timing.frame_log.as_ref(),
+        ) {
+            host.end_layout_pass(now);
+            return Some(AfterLayout::waiting(host.wake_at(), now));
         }
-        if let Some(name) = self.ivars().scroller.get() {
-            let place = ScrollViewPlace {
-                scroller: name,
-                scroller_offset: offset,
-                motion,
-            };
-            host.move_scroller(place, now);
-        }
-        self.ivars().children.borrow().report(host, now);
         running
             .drawing
             .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
@@ -420,6 +441,32 @@ impl HostScrollView {
             wake_at: host.wake_at(),
             now,
         })
+    }
+
+    /// Tells the host where the scroll view and its child scroll views are now.
+    fn report_scrollers(
+        &self,
+        host: &mut ScrollerHost<Box<dyn App>>,
+        frame_log: Option<&FrameLog>,
+        now: HostTime,
+    ) {
+        let offset = self.contentOffset().y;
+        let motion = self.motion();
+        if let Some(frame_log) = frame_log {
+            frame_log.happening(
+                "scroller moved",
+                &format!("offset={offset:.3} motion={motion:?}"),
+            );
+        }
+        if let Some(name) = self.ivars().scroller.get() {
+            let place = ScrollViewPlace {
+                scroller: name,
+                scroller_offset: offset,
+                motion,
+            };
+            host.move_scroller(place, now);
+        }
+        self.ivars().children.borrow().report(host, now);
     }
 
     fn start_or_update_host(

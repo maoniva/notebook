@@ -7,7 +7,8 @@ use objc2_core_foundation::CGRect;
 use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::UIView;
 
-use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
+use super::layout_pass_work::LayoutPassWork;
+use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use host_apple::{LayerDrawing, ScrollerHost};
 use host_shared::FrameLog;
 
@@ -17,8 +18,8 @@ use host_shared::FrameLog;
 ///
 /// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
 /// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
-/// frame is presented in each commit ([`OnePresentPerCommit`]): one drawn after it in the same commit is owed too,
-/// and held for a layout pass at the next refresh.
+/// frame is presented in each commit ([`OnePresentPerCommit`]): a layout pass that wants another in the same commit
+/// builds none ([`LayoutPassWork`]), and the frame is owed to a layout pass at the next refresh.
 pub struct FrameDrawing {
     drawing_view: Retained<UIView>,
     over_selection_view: Retained<UIView>,
@@ -101,6 +102,17 @@ impl FrameDrawing {
         self.presents.end_commit()
     }
 
+    /// Chooses the work of a layout pass whose host wants a frame or not, before it builds one: a pass that wants a
+    /// frame after one was presented in this commit owes it to a pass at the next refresh.
+    pub fn begin_layout_pass(&mut self, host_wants_frame: bool) -> LayoutPassWork {
+        let frame_wanted = (host_wants_frame || self.frame_owed) && !self.holds_frames_back();
+        let work = LayoutPassWork::choose(&mut self.presents, frame_wanted);
+        if work == LayoutPassWork::WaitForNextRefresh {
+            self.frame_owed = true;
+        }
+        work
+    }
+
     /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
     /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. A frame equal to the last one presented
     /// is not drawn again.
@@ -138,12 +150,6 @@ impl FrameDrawing {
                 frame_log.happening("frame already presented", "");
             }
             return true;
-        }
-        if self.presents.choose() == PresentChoice::HoldForNextRefresh {
-            if let Some(frame_log) = frame_log {
-                frame_log.happening("frame held for the next refresh", "");
-            }
-            return false;
         }
         let frame_drawn = Instant::now();
         fit_layer(layer_drawing, bounds);

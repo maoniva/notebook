@@ -22,6 +22,8 @@ processor in the apps too (below, under "Considered options").
   surface is a `CAMetalLayer` with `presentsWithTransaction` set, drawn in the scroll view's layout pass. A second
   frame presented within one commit never reaches the screen, which keeps the first, so the iOS host presents at
   most one frame in each commit and holds a later one for a layout pass at the next refresh (`OnePresentPerCommit`).
+  A layout pass that holds its frame builds none and applies none of the app's scroller or text input changes
+  (`LayoutPassWork`): applying them made UIKit lay out again within the same commit, which then never ended.
 - **Which hosts.** Ticket #78 built the adapter, the seam and the macOS host, and ticket #79 the Linux host, on
   Vulkan, on X11 and Wayland (`docs/design/drawing-on-linux.md`). The iOS host follows in ticket #55; until then it
   draws on the processor through the same seam (`docs/not-yet.md`).
