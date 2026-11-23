@@ -10,6 +10,7 @@ use interface_kit::{
 };
 use text_layout::Fonts;
 
+use crate::calendar_page::CalendarPage;
 use crate::menu_page::MenuPage;
 
 const PAPER: Colour = Colour::opaque(255, 254, 252);
@@ -35,6 +36,11 @@ pub enum ControlsPage {
     /// destructive item. A press on the button, or Down, Return or Space, opens it; a secondary press anywhere else
     /// opens the same items at the pointer. A line of text says "Nothing Chosen", or "Chose" and the item chosen last.
     Menu,
+    /// A button labelled "Choose Day" at the app area's top left, [`crate::CALENDAR_BUTTON`], whose press, Return or
+    /// Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as
+    /// today, its words in English and its weeks from Sunday. A line beside the button says "Day" and the day set
+    /// last.
+    Calendar,
 }
 
 impl ControlsPage {
@@ -44,6 +50,7 @@ impl ControlsPage {
         match name {
             "list" => Some(Self::List),
             "menu" => Some(Self::Menu),
+            "calendar" => Some(Self::Calendar),
             _ => None,
         }
     }
@@ -59,6 +66,7 @@ pub struct ControlsApp {
     theme: Theme,
     list: List,
     menu_page: MenuPage,
+    calendar_page: CalendarPage,
     requests: Vec<HostRequest>,
 }
 
@@ -81,6 +89,7 @@ impl ControlsApp {
             theme,
             list,
             menu_page: MenuPage::new(),
+            calendar_page: CalendarPage::new(),
             requests: Vec::new(),
         }
     }
@@ -98,7 +107,11 @@ impl ControlsApp {
             Rect::new(Point::new(0.0, 0.0), state.area.size),
             &self.theme,
         );
-        if self.page == ControlsPage::Menu {
+        self.calendar_page.place(
+            Rect::new(Point::new(0.0, 0.0), state.area.size),
+            &self.theme,
+        );
+        if self.page != ControlsPage::List {
             self.requests.push(HostRequest::Frame);
             return;
         }
@@ -144,8 +157,12 @@ impl App for ControlsApp {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_state(*state);
         }
-        if self.page == ControlsPage::Menu {
-            let (taken, redraw) = self.menu_page.handle_event(&event, &mut self.fonts);
+        if self.page != ControlsPage::List {
+            let (taken, redraw) = if self.page == ControlsPage::Menu {
+                self.menu_page.handle_event(&event, &mut self.fonts)
+            } else {
+                self.calendar_page.handle_event(&event, &mut self.fonts)
+            };
             if redraw {
                 self.requests.push(HostRequest::Frame);
             }
@@ -172,6 +189,7 @@ impl App for ControlsApp {
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.menu_page.advance(request.time);
+        self.calendar_page.advance(request.time);
         self.list.advance(request.time);
         self.give_rows();
         let state = self
@@ -185,6 +203,8 @@ impl App for ControlsApp {
         });
         if self.page == ControlsPage::Menu {
             self.menu_page.draw(&mut self.fonts, &mut display_list);
+        } else if self.page == ControlsPage::Calendar {
+            self.calendar_page.draw(&mut self.fonts, &mut display_list);
         } else {
             let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
             display_list.push(DisplayItem::FillRect {
@@ -210,7 +230,10 @@ impl App for ControlsApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        if self.list.contains(point) || self.menu_page.contains(point) {
+        if self.list.contains(point)
+            || self.menu_page.contains(point)
+            || self.calendar_page.contains(point)
+        {
             HitKind::Control
         } else {
             HitKind::Background
@@ -220,6 +243,7 @@ impl App for ControlsApp {
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.list.drain_requests(&mut self.requests);
         self.menu_page.drain_requests(&mut self.requests);
+        self.calendar_page.drain_requests(&mut self.requests);
         if let Some(wake) = self.list.wake_at() {
             self.requests.push(HostRequest::WakeAt(wake));
         }
@@ -232,6 +256,8 @@ impl DescribesControls for ControlsApp {
         let mut descriptions = ControlDescriptions::default();
         if self.page == ControlsPage::Menu {
             self.menu_page.describe(&mut descriptions);
+        } else if self.page == ControlsPage::Calendar {
+            self.calendar_page.describe(&mut descriptions);
         } else {
             self.list.describe(None, &mut descriptions);
         }
