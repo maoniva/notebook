@@ -553,9 +553,6 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
         large_heading_count = large_heading_count + (NEW.kind = 1),
         small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
-    DELETE FROM note_heights WHERE note_row = NEW.note_row;
-    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
-        WHERE environment_row IS NOT NULL;
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
@@ -563,9 +560,6 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
         large_heading_count = large_heading_count - (OLD.kind = 1),
         small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    DELETE FROM note_heights WHERE note_row = OLD.note_row;
-    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
-        WHERE environment_row IS NOT NULL;
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
@@ -577,11 +571,54 @@ CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
         large_heading_count = large_heading_count + (NEW.kind = 1),
         small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
-    DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_added AFTER INSERT ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = NEW.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_removed AFTER DELETE ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = OLD.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_changed AFTER UPDATE ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = OLD.note_row)
+        OR EXISTS (SELECT 1 FROM note_heights WHERE note_row = NEW.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_added AFTER INSERT ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_removed AFTER DELETE ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_changed AFTER UPDATE ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
         WHERE environment_row IS NOT NULL;
 END;
 ```
+
+- **The saved heights are forgotten by triggers of their own**, each with a `WHEN` that looks for a saved height
+  first (library file version 14, #215). Until then the two statements sat inside the three counts triggers and ran
+  for every block written. Each built a temporary table every time it ran, whether or not it found a row: the `IN`
+  list of `block_changed` is one, and with `foreign_keys` on a delete from `note_heights` and an update of
+  `environment_row` are each done in two passes through another. On Linux the allocator gave each table's memory
+  back to the system when the statement ended, and that was about half of what writing a block cost. Now the first
+  block written to a note with a saved height forgets it, and every other block only looks.
+- **What looking costs** is shown in steps of SQLite's machine by `saved_heights.rs` in `notebook-store-sqlite`:
+  changing a block takes 109 steps more for the two triggers when there is a saved height to forget, and 39 when
+  there is none.
 
 Phase 2 adds six more, three for the note preview and three for the search index. They are triggers of their
 own, beside the three above, so that the upgrade step that brings each is a `CREATE TRIGGER` and the three above
@@ -1252,7 +1289,8 @@ a small interface of its own (`docs/architecture.md`):
 - run a batch of statements with no results, for creating the tables and for `BEGIN IMMEDIATE`, `COMMIT` and
   `ROLLBACK`, so that the statements that begin and end a transaction come from `notebook-store` too;
 - run one statement with values bound by name, and get its rows back;
-- read and set a pragma.
+- read and set a pragma;
+- copy the file, and give the size of its write-ahead log.
 
 A value is one of SQLite's four that these tables use: null, a 64-bit integer, text, or bytes. `notebook-store-sqlite`
 implements the interface on rusqlite and runs the storage thread. The thread takes requests from a channel and
@@ -1270,6 +1308,31 @@ reply is ready (`wake_on_reply`), which the storage thread calls after it sends 
 one came before the function did; `notebook-app` passes one that calls the host's `ThreadWaker`. A test gives the
 app a `Storage` over a link of its own (`Storage::over`), which decides when each reply is ready, so that a script
 sees replies at the same points on every run.
+
+### Checkpoints
+
+The file is in write-ahead log mode, with `synchronous = NORMAL`: a commit appends to the log and is not synced, and
+a checkpoint moves the log into the file and syncs it. SQLite checkpoints by itself, by default, inside the commit
+that takes the log past 1,000 pages, so whatever request made that commit waited for it: 11 to 29 ms on the Linux
+machine, the spikes of 20 to 65 ms that one remote change in about 50 took (#215).
+
+So storage switches SQLite's own checkpoint off (`wal_autocheckpoint = 0`) when the file opens, and the storage
+thread checkpoints between requests, with `PRAGMA wal_checkpoint(TRUNCATE)`, which also empties the log file:
+
+- **With nothing to do.** When nothing has arrived for 50 ms since its last request or part work (`IDLE_AFTER`) and
+  the log is over 4 MiB (`IDLE_LOG_LIMIT`, SQLite's 1,000 pages of 4 KiB), it checkpoints. A request that arrives
+  meanwhile waits for it. The 50 ms is there because requests come in pairs: the sync engine's `ApplyRemoteChange`
+  follows its `ReadForMerge` within a few milliseconds, and when the thread counted itself idle the moment its queue
+  was empty, a checkpoint begun between the two held the write up for 15 to 17 ms about once in 37 changes, as
+  measured.
+- **While work keeps arriving**, as during a long pull, the thread is never idle, so it checkpoints between two
+  arrivals all the same once the log is over 16 MiB (`BUSY_LOG_LIMIT`). That bounds the log, at the cost of one wait
+  of a checkpoint about every 16 MiB written: a few hundred slices.
+- **Closing** checkpoints too: SQLite does it when the last connection closes.
+
+Only one connection writes, so a `TRUNCATE` checkpoint never waits for a reader. `checkpoints.rs` in
+`notebook-store-sqlite` shows the log emptied once the thread is idle, and, with the thread held by part work while
+40 saves of about 1 MiB queue behind it, the log growing past the idle limit and never far past 16 MiB.
 
 ## Reading the text size
 
@@ -1374,7 +1437,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the change queue and `file_parts` ("The change queue", "File parts and part work"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1684,6 +1747,16 @@ block of its note holds, a block whose note is gone or a note whose notebook is,
 the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
 removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
+**A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
+whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of
+the connection's own made when the file opens, and from there into `blocks` by one `INSERT ... SELECT ... ON
+CONFLICT (id) DO UPDATE`, inside one savepoint. The search index writes what it holds at the end of every statement
+with triggers, so one statement for the run instead of one for each block is most of the gain. When that statement
+breaks a rule of the tables, storage rolls back to the savepoint and writes the run again one item at a time as
+above, so the one block that breaks it is refused alone. SQLite checks a unique index row by row inside one
+statement too, so the one statement succeeds exactly where every item one at a time would have. Notebooks, notes and
+removals stay one at a time.
+
 The answer, `StorageAnswer::RemoteChangeWritten`, gives the items written and the ids refused, and, when anything
 was written, every notebook as the launch read lists them and each note a written item names or holds or held a
 block of, as a `StoredNote` (its notebook, its summary with no saved height, and its deleted state) or `None` when it
@@ -1691,7 +1764,9 @@ is gone, so the open library follows the change without another read.
 
 Storage's tests, on real files, show an item not queued written and left unqueued, one that stays queued keeping its
 row, one whose number moved refused while the rest are written, a held place and a missing note refused, a receipt
-that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`).
+that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`). They
+count the statements that write `blocks`: one for a slice of four block puts, one for the same slice with one block
+whose number moved, and five for one with a block at a held place (the one statement, then each item).
 `notebook-sync`'s `applying_a_slice.rs` shows the engine's receipt landing in the same transaction.
 
 ## Rebuilding
@@ -1797,7 +1872,46 @@ by point:
   on a fixed part of under 1 ms. Each run swings between the two speeds in stretches, and about one change in 50 takes
   20 to 50 ms, which looks like a checkpoint of the write-ahead log. The fixed part is small: the reads after the items
   (the note named and the notebooks) take well under 0.1 ms on this file, and every statement is prepared once and reused. So no size of 4
-  or more holds 4 ms in every run, and the slice size stays 32 until the owner chooses (`docs/not-yet.md`).
+  or more held 4 ms in every run, and the slice size stayed 32 until #215, below.
+- **Within its budget, after #215.** Where a slice's time went was measured by an investigation for #215,
+  summed up here: about half of a block's put was the two statements that forgot saved heights, each building a
+  temporary table for every block written ("Triggers"); the search index came next, for it writes at the end of
+  every statement; the preview and the change queue were a few microseconds a block; and the spikes were SQLite's
+  own checkpoints inside a commit. #215 made three changes: the saved heights are forgotten by triggers that look
+  first (library file version 14), the storage thread checkpoints between requests ("Checkpoints"), and a run of
+  block puts is one statement ("Writing a remote change"). The slice became 16 records and the budget 95 in 100
+  within 8 ms, half a frame at 60 frames a second, with room above the machine's slow speed. Measured by
+  `livetree task speed-slice-writing`, each cell the median / 95 in 100 within, in ms; runs 1 to 3 are from before
+  the thread waited 50 ms to count itself idle, when a checkpoint could fall between the engine's read and its write:
+
+  | Blocks | Quiet 1 | Quiet 2 | Quiet 3 | Quiet 4 | Quiet 5 | Quiet 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 2.00 / 2.96 | 1.61 / 2.82 | 2.00 / 4.40 | 0.67 / 2.70 | 1.12 / 2.76 | 0.84 / 2.36 |
+  | 8 | 1.88 / 2.95 | 1.55 / 3.00 | 1.41 / 2.87 | 0.84 / 1.31 | 1.95 / 3.47 | 2.38 / 3.14 |
+  | 16 | 3.48 / 4.22 | 1.19 / 2.91 | 3.67 / 4.51 | 1.30 / 2.07 | 3.79 / 4.75 | 3.59 / 4.67 |
+  | 32 | 3.93 / 8.12 | 5.98 / 7.68 | 5.76 / 75.94 | 2.07 / 3.49 | 3.43 / 7.19 | 6.00 / 7.38 |
+
+  The same program outside the quiet lease, while other agents built: runs 1 to 3 with a load average of 5 to 7 on
+  12 threads, runs 4 to 6 with 16 to 20:
+
+  | Blocks | Loaded 1 | Loaded 2 | Loaded 3 | Loaded 4 | Loaded 5 | Loaded 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 0.71 / 1.71 | 0.94 / 1.55 | 0.89 / 1.48 | 0.86 / 1.38 | 0.97 / 2.13 | 0.92 / 2.13 |
+  | 8 | 0.91 / 1.57 | 1.34 / 4.99 | 1.25 / 4.25 | 1.21 / 2.17 | 1.37 / 3.74 | 1.27 / 1.83 |
+  | 16 | 1.43 / 2.65 | 2.10 / 3.17 | 4.39 / 21.95 | 5.05 / 98.72 | 2.19 / 3.97 | 2.18 / 3.41 |
+  | 32 | 2.73 / 4.45 | 4.14 / 13.32 | 6.51 / 17.64 | 3.80 / 17.59 | 4.18 / 5.87 | 4.00 / 5.35 |
+
+  Before, a slice of 16 took a median of 3.2 to 11.3 ms and 95 in 100 within 8.9 to 17 ms. The machine still has
+  its two speeds (a slice of 16 at about 1.3 ms or about 3.6 ms at the median), and the budget admits the slower.
+  Two kinds of slow change are left. In the loaded runs 1 to 3 one change in about 37 took 15 to 17 ms, a checkpoint
+  begun in the moment between the engine's `ReadForMerge` and its `ApplyRemoteChange`, which the 50 ms of
+  "Checkpoints" removed: after it, the slowest change of 4 and 8 blocks is the first. And a starved machine holds
+  the thread up for tens of milliseconds over stretches of many changes, as in quiet run 3 at 32 blocks and loaded
+  run 4 (a load average of 20), which no setting of the file moves. Saving and typing still hold their budgets
+  (`livetree task speed-saving`, 95 in 100 within 2.58 ms against 3 ms, with saves at 0.5 to 0.7 ms in the
+  machine's fast state; `speed-typing`, 2.97 ms against 3 ms, in the slow state). The Mac and the iPhone were not
+  measured: their allocator is another, and their frame is 8.3 ms, so #164 checks the size and the budget there
+  (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them

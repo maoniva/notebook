@@ -2,6 +2,7 @@
 //! SQLite.
 
 mod change_queue;
+mod checkpoints;
 mod choices;
 mod deleted_notes;
 mod file_parts;
@@ -16,6 +17,7 @@ mod reading_and_writing;
 mod reading_around_a_place;
 mod rebuilding;
 mod remote_change;
+mod saved_heights;
 mod search;
 mod sidebars;
 mod support;

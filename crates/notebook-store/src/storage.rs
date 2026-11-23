@@ -1,25 +1,28 @@
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::choices::read_choices;
 use crate::database::{Database, DatabaseError};
 use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
 use crate::file_parts::{FilePart, open_file_parts};
-use crate::library_file::open_library_file;
+use crate::library_file::{BUSY_LOG_LIMIT, IDLE_LOG_LIMIT, checkpoint_past, open_library_file};
 use crate::part_work::{Arrival, PartWorkSender, run_part_work};
 use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
-use crate::remote_change::write_remote_change;
+use crate::remote_change::{make_remote_blocks_table, write_remote_change};
 use crate::requests::{StorageAnswer, StorageRequest};
 use crate::save::write_save;
 use crate::search::search;
 use crate::sidebars::read_sidebars;
 use crate::text_size::read_text_size;
 use crate::window_place::read_window_place;
+
+const IDLE_AFTER: Duration = Duration::from_millis(50);
 
 /// The number the caller gives a request, which its reply carries back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -235,30 +238,51 @@ impl StorageServer {
         } = self;
         drop(part_work);
         let mut library: Option<D> = None;
-        for arrival in arrivals {
-            let (request_number, request) = match arrival {
-                Arrival::Request(request_number, request) => (request_number, request),
+        let mut next_arrival = arrivals.recv().ok();
+        while let Some(arrival) = next_arrival.take() {
+            let request = match arrival {
+                Arrival::Request(request_number, request) => Some((request_number, request)),
                 Arrival::PartWork(work) => {
                     run_part_work(library.as_mut(), work);
-                    continue;
+                    None
                 }
             };
-            let closing = matches!(request, StorageRequest::Close);
-            let reply = StorageReply {
-                request_number,
-                answer: answer(&mut library, &mut open_database, &file_parts, request),
+            if let Some((request_number, request)) = request {
+                let closing = matches!(request, StorageRequest::Close);
+                let reply = StorageReply {
+                    request_number,
+                    answer: answer(&mut library, &mut open_database, &file_parts, request),
+                };
+                if replies.send(reply).is_err() {
+                    return;
+                }
+                let wake = wake.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                if let Some(wake) = wake {
+                    wake.wake();
+                }
+                if closing {
+                    drop(arrivals);
+                    return;
+                }
+            }
+            next_arrival = match arrivals.recv_timeout(IDLE_AFTER) {
+                Ok(arrived) => {
+                    checkpoint_between(library.as_mut(), BUSY_LOG_LIMIT);
+                    Some(arrived)
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    checkpoint_between(library.as_mut(), IDLE_LOG_LIMIT);
+                    arrivals.recv().ok()
+                }
+                Err(RecvTimeoutError::Disconnected) => None,
             };
-            if replies.send(reply).is_err() {
-                return;
-            }
-            let wake = wake.lock().unwrap_or_else(PoisonError::into_inner).clone();
-            if let Some(wake) = wake {
-                wake.wake();
-            }
-            if closing {
-                return;
-            }
         }
+    }
+}
+
+fn checkpoint_between<D: Database>(library: Option<&mut D>, limit: u64) {
+    if let Some(database) = library {
+        let _tried_again_later = checkpoint_past(database, limit);
     }
 }
 
@@ -274,6 +298,7 @@ fn answer<D: Database>(
             let mut database = open_database(&path)?;
             open_library_file(&mut database, &path)?;
             open_file_parts(&mut database, file_parts)?;
+            make_remote_blocks_table(&mut database)?;
             *library = Some(database);
             Ok(StorageAnswer::Opened)
         }

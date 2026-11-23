@@ -15,7 +15,7 @@ use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::PushBatch;
 
 /// The most records a remote change holds, so that writing one keeps a save waiting no longer than a short write.
-pub const SLICE_RECORDS: usize = 32;
+pub const SLICE_RECORDS: usize = 16;
 
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
