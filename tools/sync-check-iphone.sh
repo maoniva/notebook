@@ -9,7 +9,12 @@
 # 2. It copies iphone-library.sqlite into the phone's program's data folder as its library file, opens the Mac's test program with
 #    tools/sync-check-mac.sh on the Mac's library for the seconds given, launches the phone's program with the same
 #    NOTEBOOK_SYNC_SERVER a few seconds later, and says how long the phone's notebooks took to reach the Mac's library
-#    file. Then it copies the phone's library file back and says what it holds of the Mac's notebook.
+#    file. Then it copies the phone's library file back, with its -wal and -shm files, which hold what the phone
+#    wrote since its last checkpoint, and says what it holds of the Mac's notebook.
+#
+# It fails with a line of its own when the Mac's program does not start or ends early, and when the scenarios app is
+# not installed on the phone. The folder needs sync-check-mac.sh, mac-agent-display.sh, in-login-session.sh and
+# mac-env.sh beside it, which finds livetree, so it runs as it is from an ssh shell.
 #
 # Both programs sync through the test key stores, which iCloud Keychain carries between them in the keychain access
 # group of com.maoniva.notebook.test, never the app's; the libraries are under /var/tmp/notebook-rust/ on the Mac and
@@ -32,6 +37,9 @@ device=${NOTEBOOK_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep iPho
     grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -n 1)}
 [ -n "$device" ] || { echo "sync check: no iPhone is paired"; exit 1; }
 cd "$folder"
+for tool in sync-check-mac.sh mac-agent-display.sh in-login-session.sh mac-env.sh; do
+    [ -r "$here/$tool" ] || { echo "sync check: $here lacks $tool, which this script needs beside it"; exit 1; }
+done
 
 launch() {
     xcrun devicectl device process launch --device "$device" --terminate-existing --console \
@@ -40,8 +48,17 @@ launch() {
 
 tries=0
 until launch '{"NOTEBOOK_MEASURE_SLICE_WRITING": "1"}' slices-1.log; do
-    grep -q -e "Locked" -e "could not be established" -e "not connected" -e "unable to locate a device" slices-1.log ||
-        { echo "sync check: the phone's program did not run; see slices-1.log"; exit 1; }
+    if ! grep -q -e "Locked" -e "could not be established" -e "not connected" -e "unable to locate a device" \
+        slices-1.log; then
+        if xcrun devicectl device info apps --device "$device" --json-output apps.json > apps.log 2>&1 &&
+            ! grep -q "\"$identifier\"" apps.json; then
+            echo "sync check: $identifier is not installed on the iPhone; install it with xcrun devicectl device" \
+                "install app (docs/installing.md)"
+            exit 1
+        fi
+        echo "sync check: the phone's program did not run; see slices-1.log"
+        exit 1
+    fi
     tries=$((tries + 1))
     [ "$tries" -lt $((minutes * 2)) ] ||
         { echo "sync check: the iPhone stayed locked or out of reach for $minutes minutes"; exit 1; }
@@ -59,6 +76,12 @@ xcrun devicectl device copy to --device "$device" --domain-type appDataContainer
     "$folder/frames.log" > mac-run.log 2>&1 &
 mac_run=$!
 sleep 10
+if ! kill -0 "$mac_run" 2>/dev/null; then
+    wait "$mac_run" || true
+    cat mac-run.log
+    echo "sync check: the Mac's test program did not start; see mac-run.log"
+    exit 1
+fi
 launched_at=$(date +%s)
 launch "{\"NOTEBOOK_SYNC_SERVER\": \"$NOTEBOOK_SYNC_SERVER\"}" iphone-console.log &
 console=$!
@@ -70,16 +93,27 @@ while kill -0 "$mac_run" 2>/dev/null; do
     fi
     sleep 1
 done
-wait "$mac_run" || true
+mac_status=0
+wait "$mac_run" || mac_status=$?
 kill "$console" 2>/dev/null || true
 phone_program=$(xcrun devicectl device info processes --device "$device" 2>/dev/null |
     awk '/NotebookRustScenarios.app/ { print $1; exit }')
 [ -z "$phone_program" ] || xcrun devicectl device process terminate --device "$device" --pid "$phone_program" \
     > terminate.log 2>&1 || true
-rm -f iphone-after.sqlite
-xcrun devicectl device copy from --device "$device" --domain-type appDataContainer --domain-identifier "$identifier" \
-    --source "$library_in_container" --destination iphone-after.sqlite > copy-from.log 2>&1
 cat mac-run.log
+if [ "$mac_status" -ne 0 ]; then
+    echo "sync check: the Mac's test program failed or ended before its $seconds seconds; see mac-run.log"
+    exit 1
+fi
+rm -f iphone-after.sqlite iphone-after.sqlite-wal iphone-after.sqlite-shm
+: > copy-from.log
+for suffix in "" -wal -shm; do
+    xcrun devicectl device copy from --device "$device" --domain-type appDataContainer \
+        --domain-identifier "$identifier" --source "$library_in_container$suffix" \
+        --destination "iphone-after.sqlite$suffix" >> copy-from.log 2>&1 ||
+        [ -n "$suffix" ] ||
+        { echo "sync check: the phone's library file could not be copied back; see copy-from.log"; exit 1; }
+done
 phone_holds=$(sqlite3 "file:$folder/iphone-after.sqlite?mode=ro" \
     "SELECT count(*) FROM notebooks WHERE name = 'Small generated notebook'" 2>/dev/null || echo 0)
 echo "phone: joined $(sqlite3 "file:$folder/iphone-after.sqlite?mode=ro" \
