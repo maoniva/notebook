@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: correction offer</title>
+<style>
+:root {
+  --page: #f3f1ec; --paper: #fffdf8; --ink: #23211d; --dim: #77726a; --line: #dcd7cc;
+  --accent: #9a4a12; --accent-soft: #f6e3d2; --typed: #e9eef7; --panel: #faf8f3; --ok: #2f6b3a; --no: #a33a2a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #191816; --paper: #22211e; --ink: #ebe7df; --dim: #9a958b; --line: #3b3934;
+    --accent: #e79a5c; --accent-soft: #4a3423; --typed: #2a3140; --panel: #1f1e1b; --ok: #7fc48b; --no: #ee8f7f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+header { padding: 18px 24px 6px; max-width: 1280px; margin: 0 auto; }
+header h1 { font-size: 18px; margin: 0 0 4px; }
+header p { margin: 0; color: var(--dim); max-width: 90ch; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; padding: 14px 24px 60px; max-width: 1280px; margin: 0 auto; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 14px 16px 60px; } }
+
+.window { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 0 0; }
+.notes { padding: 0 44px 30px; }
+.note-head { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin: 26px 0 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.note-head:first-child { border-top: 0; margin-top: 10px; }
+.block { font: 18px/1.65 Georgia, "Iowan Old Style", serif; margin: 0 0 10px; outline: none; white-space: pre-wrap; min-height: 1.65em; }
+.block .typed { background: var(--typed); border-radius: 2px; }
+.block .corr { border-bottom: 2px solid var(--accent); cursor: pointer; }
+.block .auto { border-bottom: 2px dotted var(--accent); cursor: pointer; }
+.block [data-m="offer"] { background: var(--accent-soft); border-radius: 2px; }
+.block [data-m="cand"] { border-bottom: 1.5px dashed var(--dim); cursor: pointer; }
+.block [data-m="inst"] { outline: 1.5px solid var(--accent); border-radius: 2px; }
+.block [data-m="cur"] { background: var(--accent); color: var(--paper); border-radius: 2px; }
+
+button { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+button:disabled { opacity: .45; cursor: default; }
+.x { border: 0; background: none; padding: 0 4px; color: inherit; opacity: .7; }
+
+#chip { position: absolute; display: none; z-index: 5; background: var(--accent); color: var(--paper); border-radius: 999px; font-size: 12px; padding: 1px 4px 1px 10px; white-space: nowrap; box-shadow: 0 2px 8px #0003; }
+#chip button.go { border: 0; background: none; color: inherit; padding: 2px 2px; }
+#pop { position: absolute; display: none; z-index: 6; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 300px; box-shadow: 0 6px 24px #0004; font-size: 13px; }
+#pop ul { margin: 6px 0; padding: 0; list-style: none; color: var(--dim); max-height: 130px; overflow: auto; }
+#pop li { padding: 2px 0; }
+#pop li b { color: var(--ink); }
+#pop .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+#bar { position: sticky; bottom: 0; display: none; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; padding: 8px 14px; font-size: 13px; }
+#bar .grow { flex: 1; min-width: 120px; }
+
+aside { display: grid; gap: 12px; }
+@media (min-width: 901px) { aside { position: sticky; top: 10px; } }
+@media (max-width: 900px) { #judgeSec { order: -1; } }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+section h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
+label { display: block; margin: 5px 0; }
+label.opt { display: grid; grid-template-columns: 18px 1fr; gap: 4px; }
+label small, .hint { color: var(--dim); font-size: 12px; }
+select { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 2px 8px; margin-bottom: 6px; }
+.kv span:nth-child(odd) { color: var(--dim); }
+.check { display: grid; grid-template-columns: 16px 1fr; gap: 4px; }
+.check.ok i { color: var(--ok); } .check.no i { color: var(--no); } .check i { font-style: normal; font-weight: 700; }
+.verdict { margin-top: 8px; font-weight: 600; }
+.verdict.ok { color: var(--ok); } .verdict.no { color: var(--no); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.tabs button.on { background: var(--accent-soft); border-color: var(--accent); }
+.steps { display: grid; gap: 6px; }
+.steps button { text-align: left; }
+.steps .watch { color: var(--dim); font-size: 12px; margin: -2px 0 4px 4px; }
+.legend span { margin-right: 10px; white-space: nowrap; }
+.legend .block { display: inline; font-size: 14px; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prototype: offering to replace other instances after an ordinary edit</h1>
+  <p><b>The question.</b> When a person types over generated text where the model put no alt, how does the app tell a
+  correction (the model misread) from an ordinary edit, and how does it offer to carry the correction to the other
+  instances in the generation run? The text below is a small photo transcription you can type in. The panel shows what
+  the app made of each edit, three interfaces for the offer, and the rules to try. Throwaway: nothing is saved.</p>
+</header>
+<main>
+  <div class="window" id="window">
+    <div class="notes" id="notes"></div>
+    <div id="chip"><button class="go" id="chipGo"></button><button class="x" id="chipX" title="Dismiss">×</button></div>
+    <div id="pop"></div>
+    <div id="bar"></div>
+  </div>
+  <aside>
+    <section>
+      <h2>Interface for the offer</h2>
+      <label class="opt"><input type="radio" name="variant" value="A"><span><b>A. Chip by the word.</b> <small>A small control appears under the edit, saying how many other instances there are. It goes away by itself.</small></span></label>
+      <label class="opt"><input type="radio" name="variant" value="B"><span><b>B. Quiet underline.</b> <small>Nothing appears. Every edited stretch that could be a correction keeps a dashed underline; click it, now or next week, to see the original and replace the others.</small></span></label>
+      <label class="opt"><input type="radio" name="variant" value="C"><span><b>C. Bar at the bottom.</b> <small>A bar like find and replace: what changed, how many more, step through them, replace all.</small></span></label>
+      <div class="hint">← and → switch between them when the caret is outside the text.</div>
+    </section>
+    <section>
+      <h2>Rules to try</h2>
+      <label>The offer appears (A and C)
+        <select id="kWhen"><option value="leave">when the caret leaves the edited words</option><option value="typing">while typing</option><option value="pause">after a pause of one second</option></select></label>
+      <label>It goes away (A and C)
+        <select id="kAway"><option value="edit">at the next edit elsewhere, or Esc</option><option value="timer">also after 8 seconds</option></select></label>
+      <label>Longest phrase, before and after
+        <select id="kWords"><option>1</option><option>2</option><option selected>3</option><option>5</option></select> words</label>
+      <label class="opt"><input type="checkbox" id="kOthers" checked><span>Only when the run has other untouched instances</span></label>
+      <label class="opt"><input type="checkbox" id="kSimilar"><span>Only when the new text resembles what the model read <small>(at least half the letters kept)</small></span></label>
+      <label class="opt"><input type="checkbox" id="kTint" checked><span>Tint the text I typed <small>(for the prototype, to see sources)</small></span></label>
+    </section>
+    <section id="judgeSec">
+      <h2>What the app made of the last edit</h2>
+      <div id="judge" class="hint">Edit some text.</div>
+    </section>
+    <section>
+      <h2>Corrections in this generation run</h2>
+      <div id="corrections" class="hint">None.</div>
+      <div class="legend hint" style="margin-top:8px">
+        <span><span class="block"><span class="corr">word</span></span> correction</span>
+        <span><span class="block"><span class="auto">word</span></span> carried (auto-resolved)</span>
+        <span>click either to put it back</span>
+      </div>
+    </section>
+    <section>
+      <h2>Tools</h2>
+      <div class="tools">
+        <button id="undo">Undo</button><button id="reset">Start again</button>
+        <button id="later">Add a later page to the run</button>
+      </div>
+    </section>
+    <section>
+      <h2>Walkthroughs</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="scenario"></div>
+    </section>
+  </aside>
+</main>
+
+<script id="model">
+// The logic under test. Pure: no DOM. A block holds one entry per character: its text `c`, the generation `g` and
+// offset `o` it came from (g = -1 for typed text), and the alt `a` it sits under, if any.
+const Model = (() => {
+  const isWord = c => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+  const textOf = blk => blk.chars.map(c => c.c).join('');
+  const wordCount = s => s.split(/\s+/).filter(Boolean).length;
+
+  function newRun(pages) {
+    const st = { gens: [], blocks: [], alts: {}, nextAlt: 1 };
+    pages.forEach(p => addPage(st, p));
+    return st;
+  }
+  function addPage(st, page) {
+    const g = st.gens.length;
+    st.gens.push({ text: page.paragraphs.join('\n'), title: page.title });
+    let from = 0;
+    page.paragraphs.forEach(par => {
+      st.blocks.push({ note: g, orig: { g, from, to: from + par.length },
+        chars: par.split('').map((c, i) => ({ c, g, o: from + i })) });
+      from += par.length + 1;
+    });
+  }
+
+  function dropAlt(st, id) {
+    st.blocks.forEach(b => b.chars.forEach(c => { if (c.a === id) delete c.a; }));
+    delete st.alts[id];
+  }
+
+  // An edit wholly inside an alt resolves it with the typed text; one across its edge drops it (the 4.2 spec).
+  function applyEdit(st, bi, p, del, ins) {
+    const ch = st.blocks[bi].chars;
+    const removed = ch.slice(p, p + del);
+    const L = p > 0 ? ch[p - 1].a : undefined;
+    const R = p + del < ch.length ? ch[p + del].a : undefined;
+    const ids = [...new Set(removed.map(c => c.a))];
+    let inherit;
+    if (!del) { if (L && L === R) inherit = L; }
+    else if (ids.length === 1 && ids[0] && (L === ids[0] || R === ids[0])) inherit = ids[0];
+    else ids.filter(Boolean).forEach(id => dropAlt(st, id));
+    ch.splice(p, del, ...ins.split('').map(c => inherit ? { c, g: -1, o: -1, a: inherit } : { c, g: -1, o: -1 }));
+    if (inherit) st.alts[inherit].state = 'resolved';
+  }
+
+  // The changed stretch around an edit, read from the block alone: the whole words the edit touched, what the
+  // generation says there (G) and what the block says now (C). Needs no memory of the edit itself.
+  function stretchAt(st, bi, p0, p1) {
+    const blk = st.blocks[bi], ch = blk.chars, n = ch.length, typed = i => ch[i].g < 0;
+    let s = Math.min(p0, n), e = Math.min(p1, n);
+    while (s > 0 && typed(s - 1)) s--;
+    while (e < n && typed(e)) e++;
+    let cs = s, ce = e;
+    while (cs < ce && !isWord(ch[cs].c)) cs++;
+    while (ce > cs && !isWord(ch[ce - 1].c)) ce--;
+    if (cs === ce) { cs = s; ce = e; }
+    let bs = cs, be = ce;
+    const grow = () => {
+      while (bs > 0 && isWord(ch[bs - 1].c)) bs--;
+      while (be < n && isWord(ch[be].c)) be++;
+    };
+    grow();
+    let la, ra, g, from, to, t;
+    for (let k = 0; k < 8; k++) {
+      la = bs - 1; while (la >= 0 && typed(la)) la--;
+      ra = be; while (ra < n && typed(ra)) ra++;
+      const gl = la >= 0 ? ch[la].g : blk.orig.g, gr = ra < n ? ch[ra].g : blk.orig.g;
+      if (gl !== gr) return null;
+      g = gl; t = st.gens[g].text;
+      from = la >= 0 ? ch[la].o + 1 : blk.orig.from;
+      to = ra < n ? ch[ra].o : blk.orig.to;
+      if (to < from) return null;
+      let moved = false;
+      if (la >= 0 && from < to && isWord(t[from - 1]) && isWord(t[from])) { bs = la; moved = true; }
+      if (ra < n && from < to && isWord(t[to - 1]) && isWord(t[to])) { be = ra + 1; moved = true; }
+      if (!moved) break;
+      grow();
+    }
+    let a = la + 1, b = ra;
+    while (a < b && !isWord(ch[a].c)) a++;
+    while (b > a && !isWord(ch[b - 1].c)) b--;
+    while (from < to && !isWord(t[from])) from++;
+    while (to > from && !isWord(t[to - 1])) to--;
+    return { bi, a, b, g, from, to, G: t.slice(from, to), C: textOf(blk).slice(a, b),
+      hasAlt: ch.slice(la + 1, ra).some(c => c.a) };
+  }
+
+  // Every changed stretch of a block, for the interface that marks them all.
+  function changedStretches(st, bi) {
+    const blk = st.blocks[bi], ch = blk.chars, n = ch.length, seen = new Set(), out = [];
+    for (let i = 0; i <= n; i++) {
+      const typedHere = i < n && ch[i].g < 0;
+      const seam = i > 0 && i < n && ch[i].g >= 0 && ch[i - 1].g >= 0 &&
+        (ch[i].g !== ch[i - 1].g || ch[i].o !== ch[i - 1].o + 1);
+      const cutStart = i === 0 && n > 0 && ch[0].g >= 0 && ch[0].o !== blk.orig.from;
+      const cutEnd = i === n && n > 0 && ch[n - 1].g >= 0 && ch[n - 1].o !== blk.orig.to - 1;
+      if (!(typedHere || seam || cutStart || cutEnd)) continue;
+      const s = stretchAt(st, bi, i, i);
+      if (s && !seen.has(s.a + ':' + s.b)) { seen.add(s.a + ':' + s.b); out.push(s); }
+    }
+    return out;
+  }
+
+  // Another instance: untouched generated text that reads G, as whole words and matching case.
+  function instancesOf(st, G, onlyBlock) {
+    const out = [];
+    if (!G) return out;
+    st.blocks.forEach((blk, bi) => {
+      if (onlyBlock !== undefined && bi !== onlyBlock) return;
+      const ch = blk.chars, txt = textOf(blk);
+      let i = -1;
+      while ((i = txt.indexOf(G, i + 1)) >= 0) {
+        const j = i + G.length;
+        let ok = !isWord(txt[i - 1]) && !isWord(txt[j]);
+        for (let k = i; k < j && ok; k++) {
+          const c = ch[k];
+          if (c.g < 0 || c.a || (k > i && (c.g !== ch[k - 1].g || c.o !== ch[k - 1].o + 1))) ok = false;
+        }
+        if (ok) {
+          const t = st.gens[ch[i].g].text, o = ch[i].o;
+          if (isWord(t[o - 1]) || isWord(t[o + G.length]) || t.substr(o, G.length) !== G) ok = false;
+        }
+        if (ok) out.push({ bi, i, j, g: ch[i].g, o: ch[i].o });
+      }
+    });
+    return out;
+  }
+
+  function distance(x, y) {
+    const d = Array.from({ length: x.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= y.length; j++) d[0][j] = j;
+    for (let i = 1; i <= x.length; i++) for (let j = 1; j <= y.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    return d[x.length][y.length];
+  }
+  const resemblance = (x, y) => 1 - distance(x, y) / Math.max(x.length, y.length, 1);
+
+  // Is this stretch a candidate for a correction? Each check is one rule under test.
+  function judge(st, s, rules) {
+    if (!s) return { offer: false, checks: [], others: [], verdict: 'The edit joins text from two generations: an ordinary edit.' };
+    const others = instancesOf(st, s.G);
+    const checks = [];
+    const add = (label, ok) => checks.push({ label, ok });
+    add(s.G ? 'It changes generated text' : 'It only adds text; no generated text changed', !!s.G);
+    if (s.G) {
+      add(s.C ? 'It leaves text in its place' : 'It only deletes generated text', !!s.C);
+      add(s.G !== s.C ? 'The text now differs from the generation' : 'The text reads as the generation does again', s.G !== s.C);
+      add(s.hasAlt ? 'It is under an alt already; typing there changes that alt' : 'No alt there yet', !s.hasAlt);
+      const w = Math.max(wordCount(s.G), wordCount(s.C));
+      add(`${w} word${w === 1 ? '' : 's'} at most, of ${rules.maxWords} allowed`, w <= rules.maxWords);
+      if (rules.similar) {
+        const r = Math.round(resemblance(s.G, s.C) * 100);
+        add(`It keeps ${r}% of what the model read, of 50% needed`, r >= 50);
+      }
+      add(`${others.length} other untouched instance${others.length === 1 ? '' : 's'} in the run`,
+        others.length > 0 || !rules.needOthers);
+    }
+    const offer = checks.every(c => c.ok);
+    return { offer, checks, others,
+      verdict: offer ? 'A candidate: the correction is offered.' : 'An ordinary edit: nothing is offered.' };
+  }
+
+  function carry(st, inst, C, G, of) {
+    const id = st.nextAlt++;
+    st.alts[id] = { state: 'auto', G, C, g: inst.g, from: inst.o, to: inst.o + G.length, of };
+    st.blocks[inst.bi].chars.splice(inst.i, inst.j - inst.i, ...C.split('').map(c => ({ c, g: -1, o: -1, a: id })));
+  }
+
+  // Keep the stretch as a correction, a resolved alt, and carry it to the other instances.
+  function accept(st, s) {
+    const others = instancesOf(st, s.G);
+    const id = st.nextAlt++;
+    st.alts[id] = { state: 'resolved', correction: true, G: s.G, C: s.C, g: s.g, from: s.from, to: s.to };
+    st.blocks[s.bi].chars.slice(s.a, s.b).forEach(c => { c.a = id; });
+    others.sort((x, y) => y.bi - x.bi || y.i - x.i).forEach(inst => carry(st, inst, s.C, s.G, id));
+    return others.length;
+  }
+
+  function putBack(st, id) {
+    const alt = st.alts[id];
+    st.blocks.forEach(blk => {
+      const first = blk.chars.findIndex(c => c.a === id);
+      if (first < 0) return;
+      let last = first; while (last < blk.chars.length && blk.chars[last].a === id) last++;
+      const t = st.gens[alt.g].text;
+      blk.chars.splice(first, last - first,
+        ...t.slice(alt.from, alt.to).split('').map((c, i) => ({ c, g: alt.g, o: alt.from + i })));
+    });
+    delete st.alts[id];
+  }
+
+  // A generation committed later in the run takes the run's corrections; the latest of each text wins.
+  function addLaterPage(st, page) {
+    const firstNew = st.blocks.length;
+    addPage(st, page);
+    const latest = new Map();
+    Object.entries(st.alts).forEach(([id, alt]) => { if (alt.correction) latest.set(alt.G, { id: +id, alt }); });
+    let reached = 0;
+    for (let bi = st.blocks.length - 1; bi >= firstNew; bi--) latest.forEach(({ id, alt }) => {
+      instancesOf(st, alt.G, bi).sort((x, y) => y.i - x.i).forEach(inst => { carry(st, inst, alt.C, alt.G, id); reached++; });
+    });
+    return reached;
+  }
+
+  return { isWord, textOf, newRun, applyEdit, stretchAt, changedStretches, instancesOf, judge, accept, putBack, addLaterPage };
+})();
+if (typeof module !== 'undefined') module.exports = Model;
+</script>
+
+<script>
+// The page: a throwaway shell over Model.
+const PAGES = [
+  { title: '12 March', paragraphs: [
+    '12 March. Jon came by this morning with the keys to the boat shed. I was happy to see him, though I did not expect to recieve anyone so early.',
+    'We walked down to the harbour. Jon Smyth, the harbour master, says the tide tables are wrong again this year.' ] },
+  { title: '14 March', paragraphs: [
+    '14 March. Rain all day. I wrote to Jon about the mooring and I hope to recieve his answer before the week is out.',
+    'Jonathan from the yard called. He and Jon are not related, though everyone asks. Mr Jon Smyth was happy with the survey.' ] },
+  { title: '15 March', paragraphs: [
+    '15 March. A happy day on the water. jon\'s old dinghy held up, and Jon steered the whole way back.' ] },
+];
+const LATER = { title: '17 March', paragraphs: ['17 March. Jon sent the invoice for the mooring. I was happy to pay it, and Jon Smyth signed it.'] };
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const q = s => `“${esc(s)}”`;
+let st, undoStack, variant = 'A', offer, pending, lastEdit, last, note, pop, chipHover = false, timers = {}, composing = false, laterAdded;
+try { variant = new URLSearchParams(location.search).get('variant') || 'A'; } catch (_) {}
+
+const rules = () => ({ maxWords: +$('kWords').value, similar: $('kSimilar').checked, needOthers: $('kOthers').checked });
+
+function reset() {
+  st = Model.newRun(PAGES);
+  // The person already fixed this one by hand, as an ordinary edit, before the prototype starts.
+  const i = Model.textOf(st.blocks[3]).indexOf('He and Jon') + 9;
+  Model.applyEdit(st, 3, i, 0, 'h');
+  undoStack = []; offer = pending = lastEdit = last = pop = null; note = ''; laterAdded = false;
+  render();
+}
+const pushUndo = () => undoStack.push(JSON.stringify(st));
+function undo() {
+  if (!undoStack.length) return;
+  st = JSON.parse(undoStack.pop()); offer = pending = lastEdit = last = pop = null; note = 'Undone.'; render();
+}
+
+// ---- editing
+function edit(bi, p, del, ins, how) {
+  pushUndo();
+  Model.applyEdit(st, bi, p, del, ins);
+  lastEdit = { bi, p0: p, p1: p + ins.length };
+  pop = null; note = '';
+  const s = Model.stretchAt(st, bi, lastEdit.p0, lastEdit.p1), j = Model.judge(st, s, rules());
+  last = { s, j };
+  clearTimeout(timers.pause); clearTimeout(timers.away);
+  offer = null; pending = null;
+  if (variant !== 'B' && j.offer) {
+    const when = how === 'now' ? 'typing' : $('kWhen').value;
+    if (when === 'typing') showOffer(s, j);
+    else { pending = { s, j }; if (when === 'pause') timers.pause = setTimeout(showPending, 1000); }
+  }
+}
+function showOffer(s, j) {
+  offer = { s, j, step: 0 }; pending = null;
+  clearTimeout(timers.away);
+  if ($('kAway').value === 'timer') timers.away = setTimeout(() => { offer = null; render(); }, 8000);
+}
+function showPending() { if (pending) { showOffer(pending.s, pending.j); render(); } }
+function acceptStretch(s) {
+  pushUndo();
+  const n = Model.accept(st, s);
+  note = `Kept ${q(s.G)} → ${q(s.C)} as a correction and carried it to ${n} other instance${n === 1 ? '' : 's'}. One undo step.`;
+  offer = pending = pop = last = null; render();
+}
+function dismiss() { offer = pending = pop = null; render(); }
+
+function onInput(bi) {
+  const el = blockEl(bi), old = Model.textOf(st.blocks[bi]);
+  const neu = el.textContent.replace(/ /g, ' ').replace(/\n/g, ' ');
+  if (neu === old) return;
+  const m = Math.min(old.length, neu.length);
+  let p = 0; while (p < m && old[p] === neu[p]) p++;
+  let s = 0; while (s < m - p && old[old.length - 1 - s] === neu[neu.length - 1 - s]) s++;
+  edit(bi, p, old.length - p - s, neu.slice(p, neu.length - s));
+  render();
+}
+
+// ---- caret
+const blockEl = bi => document.querySelector(`.block[data-bi="${bi}"]`);
+function caret() {
+  const sel = getSelection();
+  if (!sel.rangeCount) return null;
+  const el = sel.focusNode && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement).closest('.block[data-bi]');
+  if (!el) return null;
+  const r = document.createRange(); r.selectNodeContents(el); r.setEnd(sel.focusNode, sel.focusOffset);
+  return { bi: +el.dataset.bi, off: r.toString().length };
+}
+function setCaret(el, off) {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let nd;
+  while ((nd = w.nextNode())) { if (off <= nd.length) { getSelection().collapse(nd, off); return; } off -= nd.length; }
+  getSelection().collapse(el, el.childNodes.length);
+}
+document.addEventListener('selectionchange', () => {
+  if (!pending || $('kWhen').value !== 'leave') return;
+  const c = caret(), s = pending.s;
+  if (!c || c.bi !== s.bi || c.off < s.a || c.off > s.b) showPending();
+});
+
+// ---- rendering
+function render() {
+  const notes = $('notes'), c = document.activeElement && document.activeElement.closest('.block') ? caret() : null;
+  if (notes.querySelectorAll('.block').length !== st.blocks.length) buildNotes();
+  const marks = st.blocks.map(b => b.chars.map(() => ''));
+  const cands = st.blocks.map(() => []);
+  const put = (bi, a, b, m) => { for (let i = a; i < b; i++) marks[bi][i] = m; };
+  if (variant === 'B') st.blocks.forEach((_, bi) => Model.changedStretches(st, bi).forEach(s => {
+    const j = Model.judge(st, s, rules());
+    if (j.offer) { cands[bi].push({ s, j }); for (let i = s.a; i < s.b; i++) marks[bi][i] = 'cand:' + (cands[bi].length - 1); }
+  }));
+  const shown = offer && (variant === 'C' || chipHover) ? offer : pop && pop.cand ? pop.cand : null;
+  if (offer) put(offer.s.bi, offer.s.a, offer.s.b, 'offer');
+  if (shown) shown.j.others.forEach((o, k) => put(o.bi, o.i, o.j, variant === 'C' && offer && k === offer.step ? 'cur' : 'inst'));
+  render.cands = cands;
+  st.blocks.forEach((blk, bi) => {
+    const ch = blk.chars, txt = Model.textOf(blk), tint = $('kTint').checked;
+    const key = i => (ch[i].a ? 'alt' + ch[i].a : ch[i].g < 0 && tint ? 'typed' : '') + '|' + marks[bi][i];
+    let h = '', i = 0;
+    while (i < ch.length) {
+      let j = i; const k = key(i);
+      while (j < ch.length && key(j) === k) j++;
+      const a = ch[i].a, m = marks[bi][i];
+      const cls = a ? (st.alts[a].state === 'auto' ? 'auto' : 'corr') : ch[i].g < 0 && tint ? 'typed' : '';
+      h += `<span class="${cls}"${a ? ` data-alt="${a}"` : ''}${m ? ` data-m="${m.split(':')[0]}"` : ''}${m.startsWith('cand') ? ` data-cand="${m.split(':')[1]}"` : ''}>${esc(txt.slice(i, j))}</span>`;
+      i = j;
+    }
+    const el = blockEl(bi);
+    if (el.innerHTML !== h) el.innerHTML = h;
+  });
+  if (c && blockEl(c.bi)) setCaret(blockEl(c.bi), c.off);
+  renderPanel(); placeControls();
+}
+function buildNotes() {
+  const notes = $('notes'); notes.innerHTML = '';
+  let noteOf = -1;
+  st.blocks.forEach((blk, bi) => {
+    if (blk.note !== noteOf) {
+      noteOf = blk.note;
+      const h = document.createElement('div'); h.className = 'note-head';
+      h.innerHTML = `<span>${esc(st.gens[noteOf].title)}</span><span>photo transcription page ${noteOf + 1}</span>`;
+      notes.appendChild(h);
+    }
+    const p = document.createElement('p');
+    p.className = 'block'; p.contentEditable = 'true'; p.spellcheck = false; p.dataset.bi = bi;
+    p.addEventListener('input', () => { if (!composing) onInput(bi); });
+    p.addEventListener('compositionstart', () => { composing = true; });
+    p.addEventListener('compositionend', () => { composing = false; onInput(bi); });
+    p.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    p.addEventListener('click', e => {
+      const t = e.target.closest('[data-cand],[data-alt]');
+      if (!t) { if (pop) { pop = null; render(); } return; }
+      pop = t.dataset.cand !== undefined ? { cand: render.cands[bi][+t.dataset.cand], bi } : { alt: +t.dataset.alt, bi };
+      render();
+    });
+    notes.appendChild(p);
+  });
+}
+function under(el, target) {
+  const w = $('window').getBoundingClientRect(), r = target.getBoundingClientRect();
+  el.style.display = 'block';
+  el.style.left = Math.max(8, Math.min(r.left - w.left, w.width - el.offsetWidth - 8)) + 'px';
+  el.style.top = (r.bottom - w.top + 3) + 'px';
+}
+function context(o) {
+  const t = Model.textOf(st.blocks[o.bi]);
+  return `…${esc(t.slice(Math.max(0, o.i - 18), o.i))}<b>${esc(t.slice(o.i, o.j))}</b>${esc(t.slice(o.j, o.j + 18))}…`;
+}
+function placeControls() {
+  const chip = $('chip'), bar = $('bar'), popEl = $('pop');
+  chip.style.display = bar.style.display = popEl.style.display = 'none';
+  if (offer) {
+    const n = offer.j.others.length, s = offer.s;
+    if (variant === 'A') {
+      $('chipGo').textContent = n ? `Replace ${n} more “${s.G}”` : `Keep as a misreading of “${s.G}”`;
+      const spans = document.querySelectorAll('[data-m="offer"]');
+      if (spans.length) under(chip, spans[spans.length - 1]);
+    } else if (variant === 'C') {
+      bar.style.display = 'flex';
+      bar.innerHTML = `<span><b>${q(s.G)}</b> → <b>${q(s.C)}</b></span>
+        <span class="grow hint">${n ? `${n} more read ${q(s.G)} in this transcription` : 'no other instance in this transcription'}</span>
+        ${n ? `<button id="bPrev">‹</button><span>${offer.step + 1} of ${n}</span><button id="bNext">›</button>` : ''}
+        <button class="primary" id="bGo">${n ? `Replace all ${n}` : 'Keep as a misreading'}</button><button class="x" id="bX" title="Dismiss">×</button>`;
+      const stepTo = d => { offer.step = (offer.step + d + n) % n; render(); const cur = document.querySelector('[data-m="cur"]'); if (cur) cur.scrollIntoView({ block: 'center' }); };
+      if (n) { $('bPrev').onclick = () => stepTo(-1); $('bNext').onclick = () => stepTo(1); }
+      $('bGo').onclick = () => acceptStretch(offer.s);
+      $('bX').onclick = dismiss;
+      bar.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+    }
+  }
+  if (pop) {
+    let target, html;
+    if (pop.cand) {
+      const { s, j } = pop.cand, n = j.others.length;
+      target = document.querySelector(`.block[data-bi="${pop.bi}"] [data-m="cand"]`);
+      html = `The model read <b>${q(s.G)}</b>. It now reads <b>${q(s.C)}</b>.
+        ${n ? `<ul>${j.others.map(o => `<li>${context(o)}</li>`).join('')}</ul>` : '<div class="hint">No other instance in this transcription.</div>'}
+        <div class="row"><button class="primary" id="pGo">${n ? `The model misread it: replace ${n} more` : 'The model misread it'}</button><button id="pX">Close</button></div>`;
+    } else if (st.alts[pop.alt]) {
+      const alt = st.alts[pop.alt];
+      target = document.querySelector(`[data-alt="${pop.alt}"]`);
+      html = `${alt.state === 'auto' ? 'Carried here from your correction.' : 'Your correction.'} The model read <b>${q(alt.G)}</b>.
+        <div class="row"><button id="pBack">Put back ${q(alt.G)}</button><button id="pX">Close</button></div>`;
+    }
+    if (target) {
+      popEl.innerHTML = html; under(popEl, target);
+      $('pX').onclick = dismiss;
+      if ($('pGo')) $('pGo').onclick = () => acceptStretch(pop.cand.s);
+      if ($('pBack')) $('pBack').onclick = () => { pushUndo(); Model.putBack(st, pop.alt); pop = offer = null; note = 'Put back, here only.'; render(); };
+    }
+  }
+}
+function renderPanel() {
+  document.querySelectorAll('input[name=variant]').forEach(r => { r.checked = r.value === variant; });
+  const j = $('judge');
+  if (last && last.s) {
+    const waiting = pending ? ' It will show when ' + ($('kWhen').value === 'leave' ? 'the caret leaves these words.' : 'you pause.') : '';
+    j.className = '';
+    j.innerHTML = `<div class="kv"><span>The model read</span><span>${last.s.G ? q(last.s.G) : '<i>nothing here</i>'}</span>
+      <span>It now reads</span><span>${last.s.C ? q(last.s.C) : '<i>nothing</i>'}</span></div>
+      ${last.j.checks.map(c => `<div class="check ${c.ok ? 'ok' : 'no'}"><i>${c.ok ? '✓' : '✗'}</i><span>${esc(c.label)}</span></div>`).join('')}
+      <div class="verdict ${last.j.offer ? 'ok' : 'no'}">${esc(last.j.verdict)}${esc(waiting)}</div>`;
+  } else { j.className = 'hint'; j.innerHTML = note || (last ? esc(last.j.verdict) : 'Edit some text.'); }
+  const groups = Object.entries(st.alts).filter(([, a]) => a.correction).map(([id, a]) =>
+    `<div>${q(a.G)} → ${q(a.C)} <span class="hint">carried to ${Object.values(st.alts).filter(x => x.of === +id).length}</span></div>`);
+  $('corrections').className = groups.length ? '' : 'hint';
+  $('corrections').innerHTML = groups.join('') || 'None.';
+  $('undo').disabled = !undoStack.length;
+  $('later').disabled = laterAdded;
+}
+
+// ---- controls
+$('chipGo').onclick = () => acceptStretch(offer.s);
+$('chipX').onclick = dismiss;
+$('chip').addEventListener('mousedown', e => e.preventDefault());
+$('chip').addEventListener('mouseenter', () => { chipHover = true; render(); });
+$('chip').addEventListener('mouseleave', () => { chipHover = false; render(); });
+$('undo').onclick = undo; $('reset').onclick = reset;
+$('later').onclick = addLater;
+function addLater() {
+  pushUndo();
+  const n = Model.addLaterPage(st, LATER); laterAdded = true;
+  offer = pending = pop = last = null;
+  note = `A later page joined the run. The run's corrections reached ${n} place${n === 1 ? '' : 's'} in it.`;
+  render(); document.querySelector('.block:last-child').scrollIntoView({ block: 'center' });
+}
+function setVariant(v) {
+  variant = v; offer = pending = pop = null;
+  try { history.replaceState(null, '', '?variant=' + v); } catch (_) {}
+  render();
+}
+document.querySelectorAll('input[name=variant]').forEach(r => { r.onchange = () => setVariant(r.value); });
+['kWhen', 'kAway', 'kWords', 'kOthers', 'kSimilar', 'kTint'].forEach(id => { $(id).onchange = () => {
+  if (lastEdit && last) { last = { s: last.s, j: Model.judge(st, last.s, rules()) }; if (offer && !last.j.offer) offer = null; }
+  render();
+}; });
+document.addEventListener('keydown', e => {
+  const inText = e.target.closest && e.target.closest('[contenteditable],select,input');
+  if (e.key === 'Escape') dismiss();
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (!inText && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+    setVariant('ABC'[('ABC'.indexOf(variant) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]);
+});
+window.addEventListener('resize', placeControls);
+
+// ---- walkthroughs
+function retype(bi, find, to, nth = 0) {
+  const txt = Model.textOf(st.blocks[bi]);
+  let i = -1; for (let k = 0; k <= nth; k++) i = txt.indexOf(find, i + 1);
+  if (i < 0) { note = `${q(find)} is no longer there. Start again.`; render(); return; }
+  let p = 0; while (p < find.length && p < to.length && find[p] === to[p]) p++;
+  let s = 0; while (s < find.length - p && s < to.length - p && find[find.length - 1 - s] === to[to.length - 1 - s]) s++;
+  edit(bi, i + p, find.length - p - s, to.slice(p, to.length - s), 'now');
+  render(); blockEl(bi).scrollIntoView({ block: 'center' });
+}
+function pressOffer() {
+  if (last && last.s && last.j.offer) acceptStretch(last.s);
+  else { note = 'There is no offer to press.'; render(); }
+}
+function putBackOne(bi) {
+  const c = st.blocks[bi].chars.find(c => c.a && st.alts[c.a].state === 'auto');
+  if (!c) { note = 'Nothing carried there.'; render(); return; }
+  pushUndo(); Model.putBack(st, c.a); note = 'Put back, here only.'; render(); blockEl(bi).scrollIntoView({ block: 'center' });
+}
+const SCENARIOS = [
+  { name: 'A misread name', about: 'The model read John as “Jon” on every page. One was already fixed by hand, before this started.', steps: [
+    ['Change “Jon” to “John” in the first note', () => retype(0, 'Jon', 'John'), 'The offer counts 4 more. It leaves out the one fixed by hand, “Jonathan” and the lower-case “jon’s”.'],
+    ['Press the offer', pressOffer, 'The edit becomes a correction (solid underline) and four places are carried (dotted). One undo step.'],
+    ['Put one back, in the last note', () => putBackOne(4), 'Only that place goes back to what the model read.'],
+    ['Add a later page to the run', addLater, 'The new page takes the correction. The place put back by hand is left alone.'] ] },
+  { name: 'Rewording', about: 'The person changes their own word. The model read “happy” correctly, three times.', steps: [
+    ['Change “happy” to “glad” in the first note', () => retype(0, 'happy', 'glad'), 'A false alarm: the offer appears for 2 more. Is ignoring it cheap enough in each interface?'],
+    ['Carry on: add “slowly” to the next paragraph', () => retype(1, 'walked down', 'walked slowly down'), 'The offer is gone and nothing was kept. In B the underline on “glad” stays.'],
+    ['Turn on “resembles what the model read” and try again', () => { $('kSimilar').checked = true; retype(3, 'happy', 'glad'); }, 'Now it is an ordinary edit. But a misreading that looks nothing like the word would be missed too.'] ] },
+  { name: 'Adding a thought', about: 'Text typed between or after generated words changes no generated text.', steps: [
+    ['Add a sentence at the end of the first paragraph', () => retype(0, 'so early.', 'so early. He had coffee with me.'), 'No offer: it only adds text.'],
+    ['Add a word in the middle', () => retype(0, 'was happy', 'was very happy'), 'No offer.'],
+    ['Delete a word', () => retype(2, 'Rain all day', 'Rain all'), 'It reads as “all day” becoming “all”, and nothing else reads “all day”, so no offer. Should deleting a word the model made up be a correction?'] ] },
+  { name: 'My own spelling', about: 'The model read the page faithfully; the person misspelt “receive” twice.', steps: [
+    ['Change “recieve” to “receive”', () => retype(0, 'recieve', 'receive'), 'The offer appears, and it is welcome, though the model misread nothing.'],
+    ['Press the offer', pressOffer, 'It is kept as a correction of the model. Is that the right record, or does it not matter?'] ] },
+  { name: 'Two words, one at a time', about: 'A name of two words, both misread, fixed one after the other without pressing anything.', steps: [
+    ['Change “Jon” to “John” in “Jon Smyth”', () => retype(1, 'Jon', 'John'), 'An offer for “Jon”.'],
+    ['Straight on: change “Smyth” to “Smith”', () => retype(1, 'Smyth', 'Smith'), 'In A and C the offer for “Jon” is lost to the one for “Smyth”. In B both stay underlined.'] ] },
+  { name: 'A phrase in one go', about: 'The person selects both words and retypes them.', steps: [
+    ['Retype “Jon Smyth” as “John Smith”', () => retype(1, 'Jon Smyth', 'John Smith'), 'One offer for the phrase: 1 more “Jon Smyth”. The other four “Jon” are not offered. How should the control read?'],
+    ['Press the offer', pressOffer, 'Only the phrase is carried.'] ] },
+  { name: 'A common word', about: 'A small rewording of a word that is everywhere.', steps: [
+    ['Change “the boat shed” to “a boat shed”', () => retype(0, 'the boat', 'a boat'), 'The offer counts every “the” in the run. Pressing it by mistake is one undo, but should it be offered at all?'],
+    ['Press the offer anyway', pressOffer, 'The damage, and what undoing it takes.'] ] },
+  { name: 'A fix that grows', about: 'The person fixes the name and adds to the sentence in the same stretch.', steps: [
+    ['Change “Jon” to “John and Mary” in the first note', () => retype(0, 'Jon', 'John and Mary'), 'Three words: offered at a limit of 3, though only the first word is the correction. Try a limit of 1 or 2.'] ] },
+];
+let tab = 0, stepAt = 0;
+function renderScenarios() {
+  $('tabs').innerHTML = SCENARIOS.map((s, i) => `<button class="${i === tab ? 'on' : ''}" data-i="${i}">${s.name}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => { b.onclick = () => { tab = +b.dataset.i; stepAt = 0; $('kSimilar').checked = false; reset(); renderScenarios(); }; });
+  const sc = SCENARIOS[tab];
+  $('scenario').innerHTML = `<p class="hint">${sc.about} Choosing a walkthrough starts again.</p><div class="steps">${
+    sc.steps.map((s, i) => `<button data-s="${i}" ${i > stepAt ? 'disabled' : ''} class="${i === stepAt ? 'primary' : ''}">${i + 1}. ${s[0]}</button>${i < stepAt ? `<div class="watch">${s[2]}</div>` : ''}`).join('')}</div>`;
+  $('scenario').querySelectorAll('button').forEach(b => { b.onclick = () => { const i = +b.dataset.s; sc.steps[i][1](); stepAt = Math.max(stepAt, i + 1); renderScenarios(); }; });
+}
+
+reset(); renderScenarios();
+</script>
+</body>
+</html>
