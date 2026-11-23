@@ -18,9 +18,10 @@ were read for what Phase 3 cut (`docs/research/photo-storage-free-plan.md`, sect
 change queue, file parts and part work, the remote change, the sync contract, the Worker and the contract
 scenarios. `docs/design/generated-text.md` (4.2): the five tables, `parsed`, sources, `block_generations` and the
 rebuildable `hidden`. `docs/design/transcribing.md` (4.3): photos as files, waiting pages, a run's columns and
-states, `RunQueue`, the progress strip and the storage requests. `docs/design/settings.md` (4.1): content kind 3
-and the choices a run starts with. The first build ticket checks each against the code on `main` and corrects this
-note where they differ.
+states, `RunQueue`, the progress strip and the storage requests. Both were amended, before any of their code, to
+hold what this note asked of them ("What the other notes hold for this one"), so this note describes only what
+4.4 builds on top of them. `docs/design/settings.md` (4.1): content kind 3 and the choices a run starts with. The
+first build ticket checks each against the code on `main` and corrects this note where they differ.
 
 **What it leaves to later notes.** The transcription viewer, the info sidebar's transcription row and its menu
 (4.6, #193), which use the reads and the fetches below; the alt popover and review (4.5, #191), which need nothing
@@ -51,8 +52,8 @@ These are for how the code is built, and stay out of the glossary.
 |---|---|---|
 | The names and kinds of the four records | `transcription.<id>`, `run.<id>`, `generation.<id>`, `page.<id>`; record kinds 4 to 7 | "Records" |
 | Which rows are records | A transcription with a run, its runs and generations, and each page that does not wait and has a photo | "What syncs" |
-| How which run shows is held | `transcriptions.showing_run_id`, an id, in place of 4.2's `showing_run_row` | "Tables" |
-| How the claim is held | `generation_runs.claim_id`, 16 random bytes made with each claim, beside 4.3's `active_since`; and `claimed_here`, which stays on the device | "The generation run claim" |
+| How which run shows is held | `transcriptions.showing_run_id`, an id, which 4.2's note holds from the start | "Tables" |
+| How the claim is held | `generation_runs.claim_id`, 16 random bytes made with each claim, beside `active_since`; and `claimed_here`, which stays on the device. 4.3's note holds both from the start | "The generation run claim" |
 | How a device knows the Worker accepted its claim | The sync contract's `AgreeOn` and `AgreedOn` | "Agreeing on a record" |
 | Where the photo's digest lives | In the page's payload and the engine's `sync_photos`, never in storage's tables | "The page" |
 | The photo segment layout | 1 MiB segments, each an envelope under the `photo` subkey, with the record name, the index and a final flag as associated data | "The sealed photo" |
@@ -78,8 +79,8 @@ rule of its own for "not started":
 - Start clears `waiting` and makes the run in one transaction (4.3), whose triggers queue the transcription, the
   run and each page.
 - A row that stops being a record is deleted on the server by the rule the engine already has for a queued row
-  that is gone. That happens in one place: Cancel of a run with no generation removes the run (4.3) and makes the
-  pages wait again.
+  that is gone. That happens in one place: Cancel of a run with no generation removes the run and makes the
+  pages wait again, and deletes a transcription left with no run and no page (4.3's `RemoveRun`).
 - A page the conversion of #184 made has no photo until "The converted library's photos" gives it one, and is
   queued by the update that does.
 
@@ -207,12 +208,13 @@ it is 453 bytes:
 - **`parsed` travels as bytes** and is not decoded to accept the record: a generation whose `parsed` is of a
   higher format is kept and treated as one that is not here (4.2), on the device that pulled it as on the one
   that made it.
-- **It stays under the record limit by a rule at the commit.** The spec assumes a generation fits in a record of
-  1 MiB. The fixed fields, 64 pages and the three short texts are under 2,000 bytes, so a generation whose
-  `prompt`, `raw_text` and `parsed` together are at most 1,000,000 bytes always fits. `plan_commit` refuses a
-  larger one, and the run pauses as Unreadable with the detail `the reply is too long`, which takes the place of
-  4.3's check of the generation's text against 1 MiB. `notebook-model` holds the number. A generation made before
-  this rule that is larger is not pushed, by Phase 3's row in `docs/not-yet.md` on a record over 1 MiB.
+- **It stays under the record limit by 4.3's rule at the commit.** The spec assumes a generation fits in a record
+  of 1 MiB. The fixed fields, 64 pages and the three short texts are under 2,000 bytes, so a generation whose
+  `prompt`, `raw_text` and `parsed` together are at most 1,000,000 bytes always fits. 4.3's `plan_commit` gives
+  `GenerationTooLarge` for a larger one, and the run pauses as Unreadable with the detail `the reply is too long`
+  (4.3, "From a generation to notes"), so no commit makes one. Only the conversion of #184 can have made a larger
+  generation, since it writes its rows without a commit. Such a generation is not pushed, by Phase 3's row in
+  `docs/not-yet.md` on a record over 1 MiB.
 
 #### The page
 
@@ -236,7 +238,7 @@ Page `…51` of transcription `…20` at the order key `80`, added at `T`, whose
   photo against, as an envelope's tag is. The engine works it out when it reads the photo to seal it, keeps it in
   `sync_photos`, and builds the page's payload from the row and that digest. So no hash library reaches
   `notebook-store` or a host, `transcription_pages` gains no column, and 4.3's `PreparePhoto` and `SetPagePhoto`
-  stand as written. 4.3's note expected the digest on the page's row; this note puts it here instead.
+  stand as written. 4.3's note says the same of its table: the digest is not a column there.
 - **A page's record always names a blob.** A pulled page whose record names none is held as one that cannot be
   read.
 
@@ -265,43 +267,12 @@ of a transcription's records go after those of blocks, in the order pages, gener
 ### The library file
 
 One upgrade step, by the rules of `docs/design/storage.md`, "Upgrading a file"; it takes the next library file
-version after 4.3's. The SQL below, the step and every query in this note were run on SQLite 3.46.1 against the
-tables of 4.2's and 4.3's notes: the upgraded file's `sqlite_schema` is a new file's, and `foreign_key_check` and
-`integrity_check` pass.
+version after 4.3's. It makes one table again and no other: the tables of the four kinds are 4.2's and 4.3's as
+those notes have them, and 4.4 changes no column of them. The SQL below, the step and every query in this note
+were run on SQLite 3.46.1 against the tables of 4.2's and 4.3's notes: the upgraded file's `sqlite_schema` is a
+new file's, and `foreign_key_check` and `integrity_check` pass.
 
 ```sql
-CREATE TABLE transcriptions (
-    transcription_row INTEGER PRIMARY KEY,
-    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
-    notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE SET NULL,
-    created INTEGER NOT NULL,
-    showing_run_id BLOB CHECK (length(showing_run_id) = 16)
-) STRICT;
-
-CREATE TABLE generation_runs (
-    run_row INTEGER PRIMARY KEY,
-    id BLOB NOT NULL UNIQUE CHECK (length(id) = 16),
-    transcription_row INTEGER NOT NULL REFERENCES transcriptions (transcription_row) ON DELETE CASCADE,
-    created INTEGER NOT NULL,
-    state INTEGER NOT NULL CHECK (state BETWEEN 0 AND 2),
-    active_since INTEGER CHECK ((state = 0) = (active_since IS NOT NULL)),
-    claim_id BLOB CHECK (length(claim_id) = 16 AND (state = 0) = (claim_id IS NOT NULL)),
-    claimed_here INTEGER NOT NULL DEFAULT 0 CHECK (claimed_here IN (0, 1) AND (claimed_here = 0 OR state = 0)),
-    pause_reason INTEGER CHECK ((state = 1) = (pause_reason IS NOT NULL)),
-    pause_detail TEXT CHECK (pause_detail IS NULL OR state = 1),
-    pause_until INTEGER CHECK (pause_until IS NULL OR state = 1),
-    provider TEXT NOT NULL,
-    model TEXT NOT NULL,
-    thinking TEXT NOT NULL,
-    pages_per_request INTEGER NOT NULL CHECK (pages_per_request BETWEEN 1 AND 64),
-    split_into_notes INTEGER NOT NULL CHECK (split_into_notes IN (0, 1)),
-    crop_pages INTEGER NOT NULL CHECK (crop_pages IN (0, 1)),
-    resolve_confident_alts INTEGER NOT NULL CHECK (resolve_confident_alts IN (0, 1))
-) STRICT;
-
-CREATE INDEX generation_runs_of_transcription ON generation_runs (transcription_row, created, id);
-CREATE INDEX generation_runs_claimed_here ON generation_runs (active_since, run_row) WHERE claimed_here = 1;
-
 CREATE TABLE unsynced_changes (
     content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 7),
     id BLOB NOT NULL CHECK (length(id) = 16),
@@ -312,24 +283,24 @@ CREATE TABLE unsynced_changes (
 CREATE UNIQUE INDEX unsynced_changes_in_order ON unsynced_changes (change_number);
 ```
 
-| Table, column | Why |
-|---|---|
-| `transcriptions.showing_run_id` | The run that shows, by id, in place of `showing_run_row`. A transcription arrives before its runs, so the field must be able to name a run that is not here, and the payload must be rebuilt from the row byte for byte whether or not it is. A row number could do neither |
-| `generation_runs.claim_id` | The generation run claim: present exactly while the run is active, with `active_since` as its time |
-| `generation_runs.claimed_here` | 1 while this device holds the claim. It is never sent and never queued |
-| `generation_runs_claimed_here` | Takes the place of 4.3's `generation_runs_active`: the runs this device is sending or keeping in turn, and the ones to pause when the file opens |
-| `unsynced_changes` | Made again for content kinds 4 to 7 |
+`unsynced_changes` is made again for content kinds 4 to 7. What the earlier steps made, and what 4.4 reads of it:
 
-- **A showing run that is not here yet.** `hidden` (4.2) compares a note's run with the run that
-  `showing_run_id` names. While that run is not here no note can be known to belong to it, so every note of the
-  transcription that has a run is hidden, which is right: each belongs to a run that does not show.
-- **A run removed while it shows** clears `showing_run_id` in the request that removes it, since no foreign key
-  does it now.
+| Table, column | Made by | What 4.4 uses it for |
+|---|---|---|
+| `transcriptions.showing_run_id` | 4.2 | The run that shows, by id, with a length check and no foreign key. A transcription arrives before its runs, so the field must be able to name a run that is not here, and the payload must be rebuilt from the row byte for byte whether or not it is. A row number could do neither |
+| `generation_runs.claim_id` | 4.3 | The generation run claim: present exactly while the run is active, with `active_since` as its time. It is in the run's payload |
+| `generation_runs.claimed_here` | 4.3 | 1 while this device holds the claim. It is never sent and never queued |
+| `generation_runs_claimed_here` | 4.3 | The runs this device is sending or keeping in turn, and the ones to pause when the file opens |
+
+- **A showing run that is not here yet.** `hidden` (4.2) compares a note's run's id with `showing_run_id`. While
+  the run it names is not here no note can be known to belong to it, so every note of the transcription that has
+  a run is hidden, which is right: each belongs to a run that does not show. Until 4.4 no row holds such an id.
 - **`claimed_here` and the claim are apart** so that a library file copied to another device, or pulled from
-  another device, never makes a device think it is running something. What each means is under "The generation
-  run claim".
+  another device, never makes a device think it is running something. Until 4.4 `claimed_here` is 1 exactly while
+  the run is active and nothing reads `claim_id` (4.3). What each means from here on is under "The generation run
+  claim".
 
-**Twelve triggers queue the four kinds**, an insert and a delete for each and an update for all but generations,
+**Eleven triggers queue the four kinds**, an insert and a delete for each and an update for all but generations,
 which are never updated, named as Phase 3's are: `transcription_change_queued_on_insert`,
 `generation_run_change_queued_on_update`, `generation_change_queued_on_delete`, `page_change_queued_on_insert` and
 so on. Each update trigger names the content columns and compares them:
@@ -352,9 +323,9 @@ transcription queue through their own delete triggers.
 
 **What the step does**, in the one transaction of an upgrade:
 
-1. Makes `transcriptions`, `generation_runs` and `unsynced_changes` again and copies their rows.
-   `showing_run_id` is the id of the run `showing_run_row` named. A run that was active becomes paused with the
-   reason The app closed, as the open after it would have made it (4.3), since an active run now needs a claim.
+1. Makes `unsynced_changes` again and copies its rows. No row of a transcription, a run, a generation or a page
+   is written: an active run stays active under the claim 4.3 gave it, and the open after the step pauses it as
+   it pauses every run claimed here (4.3), which the run's update trigger queues.
 2. **Queues what the file already holds**: each transcription with a run, each run, each generation, and each page
    that does not wait and has a photo, in that order, with the next change numbers. Phase 3's step queued nothing
    because joining queues everything; this device has joined already, and these rows have never been sent.
@@ -374,7 +345,7 @@ UPDATE unsynced_change_numbers
     WHERE next_change_number <= (SELECT coalesce(max(change_number), 0) FROM unsynced_changes);
 ```
 
-3. Makes the twelve triggers.
+3. Makes the eleven triggers.
 
 The saved file of the version before holds a transcription with a finished run and an active one, a generation, a
 page with a photo, one without and a waiting page, and the test asserts the queue's rows as literals: for that
@@ -730,9 +701,11 @@ has Miniflare's R2. `livetree task sync-worker` and `sync-worker-dev` need nothi
 
 ### What the row holds
 
-A run is **active** exactly while it has a claim: `claim_id`, 16 random bytes made as an id is, by the device that
-claims, and `active_since`, the claim's time, which 4.3 already keeps. Start, Continue, Add and Rerun write a new
-claim with `claimed_here` 1. Pause, Cancel, a failure and a finish clear all three.
+The row is 4.3's, written by 4.3's requests. A run is **active** exactly while it has a claim: `claim_id`, 16
+random bytes made as an id is, by the device that claims, and `active_since`, the claim's time. `StartRun`,
+`ContinueRun`, `AddPages` and `Rerun` each take a `ClaimId` and write a new claim with `claimed_here` 1; Pause,
+Cancel, a failure and a finish clear all three (4.3, "The states of a run"). What 4.4 adds is a row that 4.3
+never holds, a run that is active and not claimed here, and the one write that makes it:
 
 | `state` | `claimed_here` | The run is |
 |---|---|---|
@@ -747,11 +720,12 @@ claim with `claimed_here` 1. Pause, Cancel, a failure and a finish clear all thr
   wrote a run is still on the server, as the record's writer.
 - **`claimed_here` is cleared by every remote change that writes the run.** A remote change writes a run only
   when the server's copy of its one field won, and the server's copy is never this device's unsent claim.
-- **Opening a file pauses the runs claimed here**, with the reason The app closed: 4.3's one `UPDATE`, now
-  `WHERE claimed_here = 1`, answered by `generation_runs_claimed_here`. A run active on another device is left
-  alone. A file copied from a device in the middle of a run pauses that run and pushes the pause, which stops
-  the run on the device it was copied from too; the person continues it there.
-- **The sending run** is the run claimed here with the earliest `active_since`.
+- **Opening a file pauses the runs claimed here**, with the reason The app closed, and clears their claims, by
+  4.3's one `UPDATE`, which `generation_runs_claimed_here` answers. So a run active on another device is left
+  alone with nothing built for it here. A file copied from a device in the middle of a run pauses that run and
+  pushes the pause, which stops the run on the device it was copied from too; the person continues it there.
+- **The sending run** is the run claimed here with the earliest `active_since`, then the smaller row, as in 4.3.
+  A run active on another device never takes a turn.
 
 ### Agreeing on a record
 
@@ -807,9 +781,9 @@ goes on trying, on its backoff.
 
 ### On the other devices
 
-`ReadRunQueue` (4.3) answers every run that is active or paused, now with `claimed_here`, `active_since` and the
-`created` of its newest generation. `notebook-app` sends it again after a remote change that wrote a run, a
-generation or a page, and gives `RunQueue` the answer.
+4.3's `ReadRunQueue` answers every run that is active or paused, with `claimed_here`, `active_since` and the
+`created` of its newest generation. 4.4 is the first to read the three: `notebook-app` sends `ReadRunQueue` again
+after a remote change that wrote a run, a generation or a page, and gives `RunQueue` the answer.
 
 A run active elsewhere is **quiet** when `now − max(active_since, its newest generation's created)` is at least
 600,000 ms. `RunQueue` works that out from the time passed in, and asks to be woken when it will turn.
@@ -827,7 +801,9 @@ A run active elsewhere is **quiet** when `now − max(active_since, its newest g
   device's claim over the other's, and step 0. It is pushed against the version that held the quiet claim, so of
   two devices that take over at once one wins.
 - **`ContinueRun` and `AddPages` are refused by storage** for a run active elsewhere and not quiet at the time
-  passed in, so no path can claim over a live run:
+  passed in, so no path can claim over a live run. 4.3 has `AddPages` refuse a showing run that is not this
+  device's to run and leaves to this note which runs those are; `ContinueRun` gains the same refusal here. Both
+  write the claim through this `WHERE`:
 
 ```sql
 UPDATE generation_runs SET state = 0, active_since = :time, claim_id = :claim, claimed_here = 1,
@@ -846,28 +822,14 @@ WHERE run_row = :run AND (state <> 0 OR claimed_here = 1 OR :time - max(active_s
 Two devices can both add pages to a finished run before either has the other's claim. One claim wins, and the
 other device's pages are records all the same. The spec's rule for them is a rule about what a run reads next:
 
-**A run reads forward.** `ReadNextRequest` gives the unread pages that sort after the last page read since the
-run last became active, and every unread page when it has read none since:
-
-```sql
-SELECT p.id, p.photo_bytes FROM transcription_pages p
-WHERE p.transcription_row = :transcription AND p.waiting = 0
-    AND p.order_key > coalesce((
-        SELECT max(lp.order_key) FROM generations g
-            JOIN generation_pages gp ON gp.generation_row = g.generation_row
-            JOIN transcription_pages lp ON lp.id = gp.page_id
-        WHERE g.run_row = :run AND g.created >= :active_since), x'')
-    AND NOT EXISTS (
-        SELECT 1 FROM generation_pages gp JOIN generations g ON g.generation_row = gp.generation_row
-        WHERE g.run_row = :run AND gp.page_id = p.id)
-ORDER BY p.order_key LIMIT 65;
-```
+**A run reads forward**, which 4.3 builds: its `ReadNextRequest` gives the unread pages that sort after the last
+page the run has read since it last became active, and every unread page when it has read none since (4.3,
+"Storage's requests", where the query is). 4.4 adds nothing to the read; it is where the rule first shows:
 
 - A page that arrives after the last page read joins the run, with no one doing anything.
 - A page that arrives before it is passed over. When no page is left ahead, the commit stores the run as
   finished, and 4.3's rule reads it as paused with the reason More pages. The next Continue or Add gives a new
   `active_since`, so the read starts from the transcription's first unread page.
-- On one device nothing changes: a run that reads its pages in order never has an unread page behind it.
 
 ## Hidden notes
 
@@ -924,7 +886,8 @@ foreign keys, each queued by its own trigger. After the commit storage removes t
   transcription's end is the pointing rule on each device, not which copy of a run the server holds, so a
   deletion must not be turned back by a claim written elsewhere in the same minute.
 - **The Worker collects each photo** 24 hours after its page's record is deleted.
-- **4.3's empty transcription** goes too: `RemoveRun` deletes a transcription left with no run and no page.
+- **A transcription that 4.3's `RemoveRun` deletes**, left with no run and no page, is not this rule's: no block
+  points into a run with no generation. Its deletion is queued by the triggers like any other ("What syncs").
 
 **On every other device.** A pulled deletion of one of the four kinds is an item of a remote change like any
 other, and `ApplyRemoteChange` refuses it while a block points into its transcription, by the rule above, looked
@@ -969,13 +932,13 @@ No crate is added and no layer changes.
 | Crate | What it gains |
 |---|---|
 | `sync-protocol` | The blob key; the two routes; `blob` on a save and a record; `failed(missingBlob)`, `blobExists`; `SyncServer::put_blob` and `get_blob`; the photo subkey; sealing and opening a photo |
-| `notebook-model` | `ClaimId`; the most bytes a generation's three large values may hold |
-| `notebook-store` | The step; `Content` for the four kinds and which rows are records; their writes in `ApplyRemoteChange`, with `hidden` following and the pointing rule; `PartTransaction::read_page_at_order_key`, `page_photo_file`, `queue_transcription` and `count_queued`; `ReadPagePhotos`; deleting a transcription with its last note; reading forward; the claim in `StartRun`, `ContinueRun`, `AddPages` and `Rerun` |
+| `notebook-model` | Nothing: `ClaimId` and the most bytes a generation may hold are there from 4.3 |
+| `notebook-store` | The step; `Content` for the four kinds and which rows are records; their writes in `ApplyRemoteChange`, with `hidden` following, `claimed_here` cleared and the pointing rule; `PartTransaction::read_page_at_order_key`, `page_photo_file`, `queue_transcription` and `count_queued`; `ReadPagePhotos`; deleting a transcription with its last note; `ContinueRun` and `AddPages` refused for a run active elsewhere and not quiet |
 | `notebook-merge` | The four rules of "Merging" |
 | `notebook-sync` | The four payloads; the part's step and its statements; what a record waits for; the batch order; uploading, pacing and fetching as steps of `SyncRounds`; `AgreeOn`; the two statuses |
 | `notebook-sync-net`, and the harness in `notebook-test-support` | Carrying out three new steps: read a photo's file, write one, and the two blob requests |
 | `notebook-sync-contract` | `AgreeOn`, `AgreedOn`, `FetchPhoto`, `PhotoFetched`; the two statuses |
-| `notebook-transcribing` | `RunQueue`'s claim steps, the photo step, runs on other devices, quiet; the commit's limit |
+| `notebook-transcribing` | `RunQueue`'s claim steps, the photo step, runs on other devices, quiet |
 | `notebook-library` | Hidden notes and a switched run taken in from a remote change |
 | `notebook-app` | `PagePhotos`; carrying `AgreeOn` and `FetchPhoto`; `Background` held while a run goes on; the converted library's photos |
 | `notebook-notes-sidebar`, `notebook-transcription-dialog` | The words of the two statuses; the strip's lines; a grid cell whose photo is being fetched |
@@ -1024,23 +987,34 @@ FetchPhoto(PageId),
 WakeAt(Time),                          // when a run on another device turns quiet
 ```
 
-## What the other notes change
+## What the other notes hold for this one
 
-4.4 uses the three notes as written, with these changes, each made to its note by the ticket named under "What
-4.4 builds from this".
+This note was written after 4.2's and 4.3's and listed what it needs of them. Each was then amended, before any
+of its code, to hold what changes a column, a request or a rule that it builds anyway. So 4.4 makes none of this:
+
+| Note | What it holds, as this note asked | Where there |
+|---|---|---|
+| 4.2 | `transcriptions.showing_run_id`, an id with a length check and no foreign key; `hidden` compares a run's id with it; "Switching which run shows" writes an id | "Tables", "Switching which run shows" |
+| 4.3 | `generation_runs.claim_id` and `claimed_here`, and the index `generation_runs_claimed_here`, character for character as "Tables" above reads them | "Tables" |
+| 4.3 | `StartRun`, `ContinueRun`, `AddPages` and `Rerun` take a `ClaimId`, which `notebook-model` holds, made by the sender; each writes a new claim, and Pause, Cancel, a failure and a finish clear it | "The states of a run", "Start, Add and Rerun" |
+| 4.3 | Opening a file pauses the runs claimed here and clears their claims | "The states of a run" |
+| 4.3 | `ReadNextRequest` reads forward, and a run is finished when no page is left ahead | "Storage's requests" |
+| 4.3 | `ReadRunQueue` answers `claimed_here`, `active_since` and the `created` of the run's newest generation | "Storage's requests" |
+| 4.3 | `plan_commit` gives `GenerationTooLarge` for a generation over 1,000,000 bytes, and the run pauses as Unreadable with `the reply is too long`; `notebook-model` holds the number | "From a generation to notes" |
+| 4.3 | The page photo's digest is not a column of `transcription_pages` | "`transcription_pages`" |
+| 4.3 | `RemoveRun` clears `showing_run_id` when it names the run removed, and deletes a transcription it leaves with no run and no page | "Pause, Continue and Cancel" |
+
+**What is still open in them.** Each of these waits for 4.4 by name in its note, and is written into that note by
+the ticket that builds it, named under "What 4.4 builds from this":
 
 | Note | Change | Why | Ticket |
 |---|---|---|---|
-| 4.2 | `transcriptions.showing_run_row` becomes `showing_run_id`, and "Switching which run shows" writes an id | "Tables" | 3 |
 | 4.2 | "What syncs" and the two rows of `docs/not-yet.md` it names "until 4.4" are settled: the four kinds sync, and a transcription is deleted | "Hidden notes", "Deleting for good" | 4, 9 |
-| 4.3 | `generation_runs` gains `claim_id` and `claimed_here`; `generation_runs_active` becomes `generation_runs_claimed_here`; the open pauses the runs claimed here | "The generation run claim" | 3, 8 |
-| 4.3 | `StartRun`, `ContinueRun`, `AddPages` and `Rerun` take a claim id; `ContinueRun` and `AddPages` are refused for a run active elsewhere and not quiet | The same | 8 |
-| 4.3 | `ReadNextRequest` reads forward, and "the commit that reads a run's last page" is the last page ahead | "Pages added while another device runs" | 8 |
-| 4.3 | "One request, step by step" gains steps 0, 3a and 6a; the strip gains three lines; `ReadRunQueue` answers three more values | "The run, step by step" | 6, 8 |
+| 4.3 | A remote change that writes a run clears `claimed_here`, so a run can be active and not claimed here | "What the row holds" | 3 |
+| 4.3 | `ContinueRun` and `AddPages` are refused for a run active elsewhere and not quiet, which is what "not this device's to run" means | "On the other devices" | 8 |
+| 4.3 | "One request, step by step" gains steps 0, 3a and 6a; the strip gains three lines; `ReadRunQueue` is sent again after a remote change | "The run, step by step", "On the other devices" | 6, 8 |
 | 4.3 | Reason 16's line becomes "A page’s photo could not be fetched"; a missing photo file is fetched before it pauses anything | "Fetching" | 6 |
-| 4.3 | The parser's refusal of a generation's text over 1 MiB becomes the commit's refusal of a generation over 1,000,000 bytes | "The generation" | 4 |
-| 4.3 | "4.4's note adds the page photo's digest" to the page's row: it does not; the digest is the engine's | "The page" | 5 |
-| 4.3 | `RemoveRun` deletes a transcription left with no run and no page | "Deleting for good" | 9 |
+| 4.3 | The row of `docs/not-yet.md` it names "until 4.4" is settled | "What syncs" | 4, 5 |
 | 4.1 | Nothing. Content kind 3 stays the library's settings, and the queue's `CHECK` goes from 3 to 7 | | 3 |
 
 `docs/design/sync.md` gains a pointer to this note from "What syncs", "Records", "The sync contract", "The sync
@@ -1063,7 +1037,6 @@ Each is measured by the ticket named under "What each ticket measures", on the L
 | Writing a remote change that holds one generation of 100,000 bytes and the 40 blocks it made | at most 2 ms more on the storage thread than the same 40 blocks without it. Phase 3's budget for a slice, 4 ms, is not met at 32 records (`docs/not-yet.md`), so this is held against what a slice costs |
 | Taking that change in on the interface thread, hidden notes included | 95 in 100 within 2 ms, the budget of a remote change |
 | Deleting for good the last note of a transcription of 180 pages and 23 generations | within 10 ms on the storage thread, before the files are removed |
-| `ReadRunQueue` and `ReadNextRequest`, reading forward, on a transcription of 3,000 pages with 400 generations | within 4 ms each, as 4.3 set them |
 | The cold open with 3,000 pages and 400 generations in the file | within its budget as now: the step adds no read at launch |
 
 - **A generation is alone in its slice.** A slice is at most 32 records (Phase 3) and now at most one generation,
@@ -1111,8 +1084,8 @@ By the spec's testing decisions, through the highest seam that shows each, with 
   write; a waiting page and a transcription with no run read as absent; `ApplyRemoteChange` writing each kind,
   clearing `claimed_here`, setting `hidden` when a generation arrives after its blocks and before them, and
   refusing a deletion while a block points in; the last note deleted for good taking the transcription and its
-  folder; a note in Recently Deleted, a hidden note and a copied note each keeping it; reading forward;
-  `ContinueRun` refused and allowed at 599,999 and 600,000 ms.
+  folder; a note in Recently Deleted, a hidden note and a copied note each keeping it; `ContinueRun` and
+  `AddPages` refused and allowed at 599,999 and 600,000 ms.
 - **The contract scenarios**, against `sync-test-server` and the real Worker under `wrangler dev`:
 
 | Scenario | |
@@ -1206,15 +1179,15 @@ passing. Every ticket takes the spec's own blockers (#194): #187, #184, #149, #1
 |---|---|---|
 | 1. Photo storage in the Worker | "The Worker" in full: the routes, the tables, references, collection, the photo quota, the limit, a library upgraded, the tests added; the wizard's four stages and its test | #149, #163 |
 | 2. Blobs and sealed photos in the protocol and the in-memory server | "The sealed photo" with its vectors, "Blobs on the wire", `put_blob` and `get_blob`, `sync-test-server`'s blobs, the nine contract scenarios against both servers | 1; #152 |
-| 3. The four kinds in the library file | "Tables" for the library file: the step, `showing_run_id`, the claim's two columns, the twelve triggers, what is queued; `Content` for the four kinds, which rows are records, their writes in `ApplyRemoteChange` and the part transaction's reads | #196, #207, #208; 4.3's tickets 2 and 11 |
-| 4. Transcriptions, runs and generations sync | Their three payloads with the vectors, the part's step for `sync_records`, "Merging", "What a record waits for", the batch order, "Hidden notes", the commit's limit; the scripts for a transcription on B without its photos, a rerun and a switch | 3; #154, #206; 4.3's tickets 8 and 13 |
+| 3. The four kinds in the library file | "Tables" for the library file: the step, `unsynced_changes` made again, the eleven triggers, what is queued; `Content` for the four kinds, which rows are records, their writes in `ApplyRemoteChange` and the part transaction's reads | #196, #207, #208; 4.3's tickets 2 and 11 |
+| 4. Transcriptions, runs and generations sync | Their three payloads with the vectors, the part's step for `sync_records`, "Merging", "What a record waits for", the batch order, "Hidden notes"; the scripts for a transcription on B without its photos, a rerun and a switch | 3; #154, #206; 4.3's tickets 8 and 13 |
 | 5. Pages and their photos upload | The page's payload, `sync_photos`, "Uploading", a shared order key, the full photo quota; the scripts for pages on two devices, a crash and a lost reply | 2, 4 |
 | 6. Photos fetched on demand | "Fetching": `FetchPhoto`, `PhotoFetched`, `PagePhotos`, `ReadPagePhotos`, the dialog's grid, step 3a and reason 16; the scripts for a fetch, a lost photo and a run on B | 5; 4.3's ticket 12 |
 | 7. Photo uploads paced | "Pacing": `sync_photo_uploads`, the two statuses and their words, the round serving notes between photos | 5 |
-| 8. The generation run claim | "The generation run claim" in full: the claim written and cleared, `AgreeOn`, steps 0 and 6a, the strip on other devices, quiet and taking over, storage's refusals, reading forward, `Background` held | 4; 4.3's tickets 11, 13 and 15 |
-| 9. Deleting a transcription for good | "Deleting for good": the pointing rule, the delete with the last note, the deletions' order, a refused deletion and the transcription coming back, `RemoveRun`; joining and a pull from 0 with the four kinds | 5; #155 |
+| 8. The generation run claim | "The generation run claim" in full, on the claim 4.3 writes and clears: `AgreeOn`, steps 0 and 6a, `ReadRunQueue` sent again after a remote change, the strip on other devices, quiet and taking over, storage's refusals, `Background` held | 4; 4.3's tickets 11, 13 and 15 |
+| 9. Deleting a transcription for good | "Deleting for good": the pointing rule, the delete with the last note, the deletions' order, a refused deletion and the transcription coming back; joining and a pull from 0 with the four kinds | 5; #155 |
 | 10. The converted library's photos | "The converted library's photos", on the Mac, and its first paced upload | 5, 7; #213; 4.3's ticket 14 |
-| 11. Closing checks | "Testing" in full, the generated runs, `livetree task sync-worker` and `end-to-end` with a transcription on two devices, the Mac and the iPhone with the owner's Worker, "Budgets", the rows for `docs/not-yet.md`, and the other notes brought in step | every other |
+| 11. Closing checks | "Testing" in full, the generated runs, `livetree task sync-worker` and `end-to-end` with a transcription on two devices, the Mac and the iPhone with the owner's Worker, "Budgets", the rows for `docs/not-yet.md`, and what "What the other notes hold for this one" leaves open written into those notes | every other |
 
 Tickets 1 and 3 block nothing of each other and are built side by side, as are 6, 7, 8 and 9 once 5 is in.
 
@@ -1229,7 +1202,7 @@ Tickets 1 and 3 block nothing of each other and are built side by side, as are 6
 | 5 | A keystroke and a save while 100 photos of 2 MiB upload to the in-memory server: within 3 ms. The most memory the sync thread holds |
 | 6 | From `FetchPhoto` to the file in place for 5 MiB on the in-memory server: within 60 ms without the request |
 | 7 | With 2,840 photos queued: the time from a save to its push, at most one photo's upload |
-| 8 | `ReadRunQueue` and `ReadNextRequest` reading forward, on 3,000 pages and 400 generations: within 4 ms. The requests and rows a run of 23 requests adds for its claim: 2 pushes of the run and 24 pulls that write nothing |
+| 8 | The requests and rows a run of 23 requests adds for its claim: 2 pushes of the run and 24 pulls that write nothing |
 | 9 | Deleting for good the last note of a transcription of 180 pages: within 10 ms on the storage thread |
 | 10 | On the Mac: preparing a held photo, and a day's 2,000 uploads from start to end on the owner's link, with the free plan's rows written that day read from the dashboard |
 
@@ -1241,7 +1214,7 @@ Tickets 1 and 3 block nothing of each other and are built side by side, as are 6
 | The original and the cropped photo stay on the device that took the photo, so a page can be cropped again only there | 6 |
 | A photo's upload or fetch holds the sync thread: notes wait for the photo under way | 5 |
 | A build older than 4.4 stops pulling at the first page it meets; nothing tells the person to update the other device | 2 |
-| A generation over 1,000,000 bytes made before 4.4 is not pushed, so another device shows its notes with no original, and shows them when their run does not show | 4 |
+| A generation over 1,000,000 bytes, which only the conversion of #184 can have made, is not pushed, so another device shows its notes with no original, and shows them when their run does not show | 4 |
 | During a pull from 0, notes of runs that are not showing are in the notebook until their generations arrive | 4 |
 | A takeover in the instant between another device agreeing on its claim and committing lets both read the same pages (open question 0010) | 8 |
 | Quiet compares two devices' clocks; a clock ten minutes ahead sees a live run as quiet | 8 |
