@@ -23,8 +23,8 @@ import time
 from PIL import Image, ImageChops, ImageDraw, ImageGrab
 
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# 22 November 2026 at 12:00:00 UTC, in milliseconds: every launch starts at it, so that the time of the note made in the
-# run, which its note list row shows to the minute, reads 12:00 PM in every run that makes it within a minute.
+# 22 November 2026 at 12:00:00 UTC, in milliseconds: the program's clock stands still at it in every launch, so that the
+# time of a note made in the run, which its note list row shows to the minute, reads 12:00 PM however long the run takes.
 LAUNCH_TIME = "1795348800000"
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")

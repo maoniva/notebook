@@ -33,15 +33,30 @@ impl NotebookApp {
         self.view.as_ref().and_then(NotebookView::viewport_anchor)
     }
 
+    /// The app with its clock standing still at the launch time: every time it reads, as when a note was made or
+    /// edited, is the launch time. A run that compares what it shows from the clock, such as a note list row's time,
+    /// with stored frames then shows the same however long it takes. Notes made one after another keep their order,
+    /// since a new note is always made a millisecond after the one before it.
+    #[must_use]
+    pub const fn with_clock_standing_still(mut self) -> Self {
+        self.clock_stands_still = true;
+        self
+    }
+
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
-        self.launch_time.after(time.0)
+        if self.clock_stands_still {
+            self.launch_time
+        } else {
+            self.launch_time.after(time.0)
+        }
     }
 
     pub(super) fn ask_for_the_save_wake(&mut self) {
-        let launch = self.launch_time.unix_millis();
+        let now = self.last_event_time;
+        let wall_now = self.wall_time(now).unix_millis();
         self.wakes.save = self.library.save_due().map(|due| {
-            let since_launch = u64::try_from(due.unix_millis().saturating_sub(launch)).unwrap_or(0);
-            HostTime(Duration::from_millis(since_launch))
+            let from_now = u64::try_from(due.unix_millis().saturating_sub(wall_now)).unwrap_or(0);
+            HostTime(now.0 + Duration::from_millis(from_now))
         });
     }
 

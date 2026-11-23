@@ -55,7 +55,7 @@ impl NotebookApp {
         };
         let on_strip = self.notes_sidebar_on_strip(place.content);
         self.place_notes_header_and_search_field((place, on_strip), shows, time);
-        let now = self.launch_time.after(self.last_event_time.0);
+        let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
         let search_rows = self.search_rows();
         let rows = note_list_rows(
