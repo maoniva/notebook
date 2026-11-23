@@ -203,7 +203,7 @@ pub enum ServiceRequest {
 /// The items of the host's key store a request names.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SecretStore {
-    /// The app's name for the items, such as `com.avinoam.notebook-rust.library-key`. On a host that keeps secrets in
+    /// The app's name for the items, such as `com.maoniva.notebook.library-key`. On a host that keeps secrets in
     /// files, its last part after a `.` names the folder they are kept in.
     pub service: String,
     /// The items reach the person's other devices, where the host's [`Secrets`](crate::Secrets) is
@@ -308,7 +308,7 @@ impl ClipboardContent {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClipboardRepresentation {
     /// The format's name: [`PLAIN_TEXT_FORMAT`], another MIME type, or an app's own name such as
-    /// `com.avinoam.notebook-rust.fragment`.
+    /// `com.maoniva.notebook.fragment`.
     pub format: String,
     /// The content in that format.
     pub bytes: Vec<u8>,

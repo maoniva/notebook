@@ -1,15 +1,15 @@
 #!/bin/sh
 # Installs the iOS app bundle made by `tools/bundle-ios.sh --device` on an iPhone through devicectl, puts a library
-# file where the program looks when no file is named (Library/Application Support/com.avinoam.notebook-rust/
+# file where the program looks when no file is named (Library/Application Support/com.maoniva.notebook/
 # library.sqlite in the app's own data container), and launches the app once. A library already there is kept
-# unless --replace-library is given, which removes com.avinoam.notebook-rust and its container first. The iPhone is
+# unless --replace-library is given, which removes com.maoniva.notebook and its container first. The iPhone is
 # the one paired iOS device, or the one NOTEBOOK_DEVICE names by its UDID. It refuses any bundle whose identifier is
-# not com.avinoam.notebook-rust, and touches no other app or container on the phone.
+# not com.maoniva.notebook, and touches no other app or container on the phone.
 #
 # Usage: tools/install-iphone.sh [--replace-library] <Notebook Rust .app for a device> <library file>
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 library_destination="Library/Application Support/$app_identifier/library.sqlite"
 
 replace_library=no
@@ -36,7 +36,7 @@ fi
 codesign --verify --strict "$bundle"
 [ -f "$bundle/embedded.mobileprovision" ] || { echo "$bundle is not signed for a device" >&2; exit 1; }
 case "$library" in
-    *com.avinoam.*) echo "Refused: $library lies in an app's data folder; name a file outside every one" >&2; exit 1 ;;
+    *com.avinoam.*|*com.maoniva.*) echo "Refused: $library lies in an app's data folder; name a file outside every one" >&2; exit 1 ;;
 esac
 [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
 

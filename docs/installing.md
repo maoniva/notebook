@@ -1,11 +1,12 @@
 # Installing on the owner's Mac and iPhone
 
-How the walking skeleton is installed as "Notebook Rust" (`com.avinoam.notebook-rust`) on the Mac and on the paired
+How the walking skeleton is installed as "Notebook Rust" (`com.maoniva.notebook`) on the Mac and on the paired
 iPhone, each showing the large generated library. Everything runs on the Mac, from a checkout under
 `/var/tmp/notebook-rust/` made by `tools/sync-mac.sh`, with the `PATH` that `. tools/mac-env.sh` sets.
 
-The old apps, `com.avinoam.notebook` and `com.avinoam.notebook2`, hold the owner's real notes. The scripts refuse a
-bundle with any other identifier than `com.avinoam.notebook-rust`, print it before installing, and touch no other
+The old apps, `com.avinoam.notebook` and `com.avinoam.notebook2`, hold the owner's real notes, and so does
+`com.avinoam.notebook-rust`, this app's identifier until 23 November 2026 (`docs/architecture.md`). The scripts refuse a
+bundle with any other identifier than `com.maoniva.notebook`, print it before installing, and touch no other
 app, data folder or container.
 
 ## Steps
@@ -41,12 +42,12 @@ tools/install-iphone.sh /var/tmp/notebook-rust/bundles/NotebookRust-device.app \
 | | macOS | iPhone |
 |---|---|---|
 | The app | `/Applications/Notebook Rust.app`, or `~/Applications` when `/Applications` is not writable | installed by `xcrun devicectl device install app` |
-| The library | `~/Library/Application Support/com.avinoam.notebook-rust/library.sqlite` | `Library/Application Support/com.avinoam.notebook-rust/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.avinoam.notebook-rust` |
-| Signing | on Linux, Apple Development with the owner's Mac development profile for `com.avinoam.notebook-rust` in the signing folder, which lets the app reach iCloud Keychain, or ad hoc when there is none; ad hoc by `codesign` on the Mac | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
+| The library | `~/Library/Application Support/com.maoniva.notebook/library.sqlite` | `Library/Application Support/com.maoniva.notebook/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.maoniva.notebook` |
+| Signing | on Linux, Apple Development with the owner's Mac development profile for `com.maoniva.notebook` in the signing folder, which lets the app reach iCloud Keychain, or ad hoc when there is none; ad hoc by `codesign` on the Mac | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.maoniva.notebook` (the team's wildcard profile if there is no exact one) and lists the phone |
 | The icon | `assets/icon/AppIcon.icon`, compiled by `actool` | the same |
 
 Each script keeps a library already in place, so a later install keeps what the app wrote there. `--replace-library`
-copies the library in again; on the iPhone it does so by removing `com.avinoam.notebook-rust` and its container
+copies the library in again; on the iPhone it does so by removing `com.maoniva.notebook` and its container
 first, since `devicectl` cannot delete a file in a container.
 
 ## The Mac app, built on Linux
@@ -66,9 +67,9 @@ tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/versio
   (both write it with `tools/mac-info-plist.py`) and the icon compiled on the Mac, and signs it with `rcodesign`.
   With a Mac profile in the signing folder (below) it embeds it as `Contents/embedded.provisionprofile` and signs
   with `signing.p12`, claiming `com.apple.application-identifier`, the team and the keychain access group of
-  `com.avinoam.notebook-rust`; Linux checks that the signature names the team and claims them, and that
+  `com.maoniva.notebook`; Linux checks that the signature names the team and claims them, and that
   `rcodesign verify` accepts it. With none it signs ad hoc, and the app keeps no secrets and cannot sync; Linux
-  checks that the signature is ad hoc. Either way Linux checks that it names `com.avinoam.notebook-rust` and seals
+  checks that the signature is ad hoc. Either way Linux checks that it names `com.maoniva.notebook` and seals
   the `Info.plist` and the resources, and the full check is the Mac's. A first build takes a few minutes, and one
   after a small change a few seconds.
 - **`install <library>`** copies the bundle, with the library file and the tools it runs there, into
@@ -81,11 +82,11 @@ tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/versio
   fails unless the window is on that display and the frame log, kept in that folder, says a frame was presented.
 - **`key-store-check`** copies a bundle signed with the profile and runs its program once in the owner's login
   session with `NOTEBOOK_KEY_STORE_CHECK` set: it writes a throwaway key in the test store
-  `com.avinoam.notebook-rust.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
+  `com.maoniva.notebook.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
   fails unless each answer was right.
 - **The Mac profile, once, by the owner:** `tools/mac-signing-profile-wizard.sh`, on Linux with the Mac reachable,
-  walks through choosing the paid team in a throwaway Xcode project for `com.avinoam.notebook-rust`, which makes
-  "Mac Team Provisioning Profile: com.avinoam.notebook-rust"; copies it into the signing folder as
+  walks through choosing the paid team in a throwaway Xcode project for `com.maoniva.notebook`, which makes
+  "Mac Team Provisioning Profile: com.maoniva.notebook"; copies it into the signing folder as
   `mac-development.provisionprofile`, refusing one that lasts under 30 days, which is a personal team's; then
   builds and runs `key-store-check`. The profile lasts a year and runs only on the Macs it lists; running the
   wizard again replaces it.
@@ -137,7 +138,7 @@ build reads.
 - **Each machine shares its own build**, under its own name on the tailnet: a share from Linux leaves the Mac's
   alone, and the other way round.
 - **An update.** Each build has a higher build number than the one before and is signed by the same team for
-  `com.avinoam.notebook-rust`, so iOS installs it over the app already there and keeps the app's data container.
+  `com.maoniva.notebook`, so iOS installs it over the app already there and keeps the app's data container.
 - What it keeps is in `/var/tmp/notebook-rust/share-iphone/` on the machine that shares, readable only by its owner:
   the package, the token, the server's log and its process id. Both machines run the same server,
   `tools/share-iphone-server.py`.
@@ -149,11 +150,11 @@ Linux machine, outside the repository (`docs/research/iphone-builds-without-the-
 
 - **`key-store-check`** copies a bundle signed with the profile and runs its program once in the owner's login
   session with `NOTEBOOK_KEY_STORE_CHECK` set: it writes a throwaway key in the test store
-  `com.avinoam.notebook-rust.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
+  `com.maoniva.notebook.test-library-key`, reads it back and deletes it, as the iPhone's check below does, and
   fails unless each answer was right.
 - **The Mac profile, once, by the owner:** `tools/mac-signing-profile-wizard.sh`, on Linux with the Mac reachable,
-  walks through choosing the paid team in a throwaway Xcode project for `com.avinoam.notebook-rust`, which makes
-  "Mac Team Provisioning Profile: com.avinoam.notebook-rust"; copies it into the signing folder as
+  walks through choosing the paid team in a throwaway Xcode project for `com.maoniva.notebook`, which makes
+  "Mac Team Provisioning Profile: com.maoniva.notebook"; copies it into the signing folder as
   `mac-development.provisionprofile`, refusing one that lasts under 30 days, which is a personal team's; then
   builds and runs `key-store-check`. The profile lasts a year and runs only on the Macs it lists; running the
   wizard again replaces it.
@@ -164,7 +165,7 @@ Linux machine, outside the repository (`docs/research/iphone-builds-without-the-
 - **The signing folder** is `~/.config/notebook-rust-signing/`, at mode 700: the key and certificate exported from
   the Mac's keychain as `signing.p12`, its password in `p12-password`, and the team's provisioning profiles as
   `*.mobileprovision`. The profile is chosen by `tools/bundle-ios.sh`'s rules: for iOS, in date, listing the
-  certificate in `signing.p12`, and covering `com.avinoam.notebook-rust` exactly, or else by the team's wildcard.
+  certificate in `signing.p12`, and covering `com.maoniva.notebook` exactly, or else by the team's wildcard.
   When the profile expires, Xcode on the Mac makes a new one (below): copy it from
   `~/Library/Developer/Xcode/UserData/Provisioning Profiles` into the signing folder.
 - **Nothing secret leaves it.** `rcodesign` names the certificate in its output, so its output goes only to
@@ -206,7 +207,7 @@ first note. `tools/bundle-ios.sh` and `tools/bundle-ios-linux.sh` take the same 
 
 An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does, but
 it can carry a starter library (above). What the app opens is the file already in its own data folder,
-`Library/Application Support/com.avinoam.notebook-rust/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
+`Library/Application Support/com.maoniva.notebook/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
 version table). The four cases, as the code behaves on every host and as tried with the Linux program:
 
 | On the phone before installing | What the app shows | What the owner does |
@@ -236,11 +237,11 @@ store check instead of the notebook (`docs/design/sync.md`, "The host's key stor
 
 ```
 xcrun devicectl device process launch --device <device> --terminate-existing --console \
-  --environment-variables '{"NOTEBOOK_KEY_STORE_CHECK": "1"}' com.avinoam.notebook-rust
+  --environment-variables '{"NOTEBOOK_KEY_STORE_CHECK": "1"}' com.maoniva.notebook
 ```
 
 It writes a throwaway key of 17 bytes as the account `key-store-check` of the test store
-`com.avinoam.notebook-rust.test-library-key`, which no library uses, so the owner's library key is never touched;
+`com.maoniva.notebook.test-library-key`, which no library uses, so the owner's library key is never touched;
 writes it again with other bytes; reads it back; deletes it; and reads again. Each call and its answer goes to the
 console, without the key's bytes, and the last line says `key store check passed` or `failed`. The item syncs while
 it lives, so another device may see it for a moment; the delete removes it from every device.

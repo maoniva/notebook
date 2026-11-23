@@ -50,8 +50,8 @@ display list into pixels", holds the seam.
 - **Two caches.** Mesa keeps the machine code it compiled in its own cache, `~/.cache/mesa_shader_cache` (or
   `MESA_SHADER_CACHE_DIR`). wgpu's pipeline cache, which only Vulkan has, keeps the driver's pipelines as one file per
   adapter. Phase 0 found both matter on the Intel card (`docs/research/renderer-cold-open.md`).
-- **The pipeline cache lives in the app's own cache folder:** `$XDG_CACHE_HOME/com.avinoam.notebook-rust/` or
-  `~/.cache/com.avinoam.notebook-rust/`, under `graphics-card-pipelines/`, in a file named by wgpu's
+- **The pipeline cache lives in the app's own cache folder:** `$XDG_CACHE_HOME/com.maoniva.notebook/` or
+  `~/.cache/com.maoniva.notebook/`, under `graphics-card-pipelines/`, in a file named by wgpu's
   `pipeline_cache_key` for the adapter, such as `wgpu_pipeline_cache_vulkan_32902_16027`. The program finds the
   folder with `host::window::cache_folder` and passes it in `WindowOptions`. The renderer hands the file to the
   device before it compiles its shaders, and writes the cache back after, only when it changed, through a file it

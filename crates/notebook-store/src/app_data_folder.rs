@@ -1,13 +1,13 @@
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
-/// The start of the name of the data folder of this app and of each old app, such as `com.avinoam.notebook`.
-pub const APP_DATA_FOLDER_PREFIX: &str = "com.avinoam.";
+/// The starts of the names of the data folders of this app and of each old app, such as `com.avinoam.notebook`.
+pub const APP_DATA_FOLDER_PREFIXES: [&str; 2] = ["com.maoniva.", "com.avinoam."];
 
 /// The names of the app data folders a library file lies in, by its path or through links.
 ///
 /// They come in the order they are met. An app data folder is any folder whose name starts with
-/// [`APP_DATA_FOLDER_PREFIX`].
+/// one of [`APP_DATA_FOLDER_PREFIXES`].
 ///
 /// Links are followed as far as the folders exist, so the answer is safe to act on before the file or its folder is
 /// made: call it again after making the folder to see the folder as it now is.
@@ -33,7 +33,9 @@ fn app_data_folder_names(path: &Path) -> Vec<String> {
 
 fn app_data_folder_name(name: &OsStr) -> Option<String> {
     let name = name.to_string_lossy();
-    name.starts_with(APP_DATA_FOLDER_PREFIX)
+    APP_DATA_FOLDER_PREFIXES
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
         .then(|| name.into_owned())
 }
 

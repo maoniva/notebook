@@ -12,7 +12,7 @@ const FILE_MODE: u32 = 0o600;
 /// The key store of the Linux host: a file for each secret, which only the user can read, in the app's data folder.
 ///
 /// A store is the folder named by the last part of its service after a `.`, followed by `s`, such as
-/// `library-keys` for `com.avinoam.notebook-rust.library-key`, and each secret is the file named by its account. The
+/// `library-keys` for `com.maoniva.notebook.library-key`, and each secret is the file named by its account. The
 /// folder is the user's alone (0700) and each file too (0600). A secret is written to a new name and linked into
 /// place, which fails when the account is there already, so a secret is never overwritten, even by another program
 /// writing at once. Nothing leaves this device: a shared store is kept like any other.
