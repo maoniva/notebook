@@ -41,7 +41,7 @@ fn an_unknown_recipe_is_refused_with_the_usage() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "usage: generate-library <small|large> [--path <file> | --if-missing] | --text <text-file>... --path <file>\n"
+        "usage: generate-library <small|large|notebooks> [--path <file> | --if-missing] | --text <text-file>... --path <file>\n"
     );
 }
 

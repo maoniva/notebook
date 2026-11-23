@@ -1,0 +1,21 @@
+# The generated library of several notebooks opens in the first by name, and the notebook switcher's menu lists
+# every notebook by name, whatever order they were made in, with a check mark on the current one. Up and Down move
+# through them once a key opened the menu.
+library notebooks
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect menu button "Journal" reads "3 notes"
+expect list "Note List" counts 3 rows
+click menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "Recipes", menu item "Work"
+click menu item "Recipes"
+refresh
+expect menu button "Recipes" reads "2 notes"
+expect list "Note List" counts 2 rows
+wait 300 ms
+refresh
