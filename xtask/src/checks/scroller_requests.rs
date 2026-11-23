@@ -9,6 +9,7 @@ pub const CHECK: Check = Check {
     rule: 11,
     summary: "only the interface kit talks to the host about scrolling",
     limits: None,
+    reads_docs: false,
     run,
 };
 

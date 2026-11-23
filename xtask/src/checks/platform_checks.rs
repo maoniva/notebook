@@ -9,6 +9,7 @@ pub const CHECK: Check = Check {
     rule: 5,
     summary: "a check for the platform appears only in the crates layers.toml lists under platform-crates",
     limits: Some("platform checks made at run time other than std::env::consts (docs/not-yet.md)"),
+    reads_docs: false,
     run,
 };
 

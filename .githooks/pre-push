@@ -2,6 +2,14 @@
 set -eu
 
 zero_commit=0000000000000000000000000000000000000000
+
+only_markdown_changed() {
+    [ "$1" != "$zero_commit" ] || return 1
+    changed_paths=$(git diff --no-renames --name-only "$1" "$2" -- 2>/dev/null) || return 1
+    [ -n "$changed_paths" ] || return 1
+    ! printf '%s\n' "$changed_paths" | grep -qv '\.md$'
+}
+
 verified_commit=
 while read -r local_ref local_commit remote_ref remote_commit; do
     case "$remote_ref" in
@@ -11,16 +19,22 @@ while read -r local_ref local_commit remote_ref remote_commit; do
     [ "$local_commit" = "$zero_commit" ] && continue
     [ "$local_commit" = "$verified_commit" ] && continue
     if [ "$local_commit" != "$(git rev-parse HEAD)" ]; then
-        echo "pre-push: ${remote_ref#refs/heads/} is checked by running livetree task verify on it, so push it from a" >&2
-        echo "worktree where it is checked out" >&2
+        echo "pre-push: ${remote_ref#refs/heads/} is checked before it is pushed, so push it from a worktree where" >&2
+        echo "it is checked out" >&2
         exit 1
     fi
     if ! git diff --quiet HEAD --; then
-        echo "pre-push: the worktree has changes that are not committed; commit or stash them so verify checks" >&2
+        echo "pre-push: the worktree has changes that are not committed; commit or stash them so the checks see" >&2
         echo "what is pushed" >&2
         exit 1
     fi
-    echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
-    livetree task verify
-    verified_commit=$local_commit
+    if only_markdown_changed "$remote_commit" "$local_commit"; then
+        echo "pre-push: ${remote_ref#refs/heads/} changes only Markdown files, so running cargo xtask check --docs"
+        echo "instead of livetree task verify"
+        livetree task check -- --docs
+    else
+        echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
+        livetree task verify
+        verified_commit=$local_commit
+    fi
 done

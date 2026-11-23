@@ -9,6 +9,7 @@ pub const CHECK: Check = Check {
     rule: 6,
     summary: "unsafe appears only in the folders that layers.toml lists under unsafe-folders",
     limits: None,
+    reads_docs: false,
     run,
 };
 
