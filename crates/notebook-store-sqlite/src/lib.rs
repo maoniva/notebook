@@ -45,10 +45,17 @@ pub fn start_storage_thread_with_file_parts(
     Ok((storage, part_work))
 }
 
-struct SqliteDatabase(Connection);
+/// One connection to a library file, which runs what `notebook-store` gives it.
+#[derive(Debug)]
+pub struct SqliteDatabase(Connection);
 
 impl SqliteDatabase {
-    fn open(path: &Path) -> Result<Self, DatabaseError> {
+    /// Opens the database file at `path`, making it when it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns SQLite's failure to open the file.
+    pub fn open(path: &Path) -> Result<Self, DatabaseError> {
         Connection::open(path).map(Self).map_err(database_error)
     }
 }
@@ -131,5 +138,21 @@ impl Database for SqliteDatabase {
         std::fs::copy(path, copy)
             .map(|_| ())
             .map_err(|error| DatabaseError::new(format!("the copy cannot be written: {error}")))
+    }
+
+    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
+        let path = self
+            .0
+            .path()
+            .ok_or_else(|| DatabaseError::new("the database is not a file"))?;
+        let mut log_path = std::ffi::OsString::from(path);
+        log_path.push("-wal");
+        match std::fs::metadata(&log_path) {
+            Ok(metadata) => Ok(metadata.len()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(DatabaseError::new(format!(
+                "the size of the log cannot be read: {error}"
+            ))),
+        }
     }
 }

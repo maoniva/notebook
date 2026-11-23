@@ -1289,7 +1289,8 @@ a small interface of its own (`docs/architecture.md`):
 - run a batch of statements with no results, for creating the tables and for `BEGIN IMMEDIATE`, `COMMIT` and
   `ROLLBACK`, so that the statements that begin and end a transaction come from `notebook-store` too;
 - run one statement with values bound by name, and get its rows back;
-- read and set a pragma.
+- read and set a pragma;
+- copy the file, and give the size of its write-ahead log.
 
 A value is one of SQLite's four that these tables use: null, a 64-bit integer, text, or bytes. `notebook-store-sqlite`
 implements the interface on rusqlite and runs the storage thread. The thread takes requests from a channel and
@@ -1307,6 +1308,28 @@ reply is ready (`wake_on_reply`), which the storage thread calls after it sends 
 one came before the function did; `notebook-app` passes one that calls the host's `ThreadWaker`. A test gives the
 app a `Storage` over a link of its own (`Storage::over`), which decides when each reply is ready, so that a script
 sees replies at the same points on every run.
+
+### Checkpoints
+
+The file is in write-ahead log mode, with `synchronous = NORMAL`: a commit appends to the log and is not synced, and
+a checkpoint moves the log into the file and syncs it. SQLite checkpoints by itself, by default, inside the commit
+that takes the log past 1,000 pages, so whatever request made that commit waited for it: 11 to 29 ms on the Linux
+machine, the spikes of 20 to 65 ms that one remote change in about 50 took (#215).
+
+So storage switches SQLite's own checkpoint off (`wal_autocheckpoint = 0`) when the file opens, and the storage
+thread checkpoints between requests, with `PRAGMA wal_checkpoint(TRUNCATE)`, which also empties the log file:
+
+- **With nothing to do.** After a request or part work, when nothing else has arrived and the log is over 4 MiB
+  (`IDLE_LOG_LIMIT`, SQLite's 1,000 pages of 4 KiB), it checkpoints. A request that arrives meanwhile waits for it,
+  but none was waiting when it began.
+- **While work keeps arriving**, as during a long pull, the thread is never idle, so it checkpoints between two
+  arrivals all the same once the log is over 16 MiB (`BUSY_LOG_LIMIT`). That bounds the log, at the cost of one wait
+  of a checkpoint about every 16 MiB written: a few hundred slices.
+- **Closing** checkpoints too: SQLite does it when the last connection closes.
+
+Only one connection writes, so a `TRUNCATE` checkpoint never waits for a reader. `checkpoints.rs` in
+`notebook-store-sqlite` shows the log emptied once the thread is idle, and, with the thread held by part work while
+40 saves of about 1 MiB queue behind it, the log growing past the idle limit and never far past 16 MiB.
 
 ## Reading the text size
 
@@ -1721,6 +1744,16 @@ block of its note holds, a block whose note is gone or a note whose notebook is,
 the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
 removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
+**A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
+whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of
+the connection's own made when the file opens, and from there into `blocks` by one `INSERT ... SELECT ... ON
+CONFLICT (id) DO UPDATE`, inside one savepoint. The search index writes what it holds at the end of every statement
+with triggers, so one statement for the run instead of one for each block is most of the gain. When that statement
+breaks a rule of the tables, storage rolls back to the savepoint and writes the run again one item at a time as
+above, so the one block that breaks it is refused alone. SQLite checks a unique index row by row inside one
+statement too, so the one statement succeeds exactly where every item one at a time would have. Notebooks, notes and
+removals stay one at a time.
+
 The answer, `StorageAnswer::RemoteChangeWritten`, gives the items written and the ids refused, and, when anything
 was written, every notebook as the launch read lists them and each note a written item names or holds or held a
 block of, as a `StoredNote` (its notebook, its summary with no saved height, and its deleted state) or `None` when it
@@ -1728,7 +1761,9 @@ is gone, so the open library follows the change without another read.
 
 Storage's tests, on real files, show an item not queued written and left unqueued, one that stays queued keeping its
 row, one whose number moved refused while the rest are written, a held place and a missing note refused, a receipt
-that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`).
+that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`). They
+count the statements that write `blocks`: one for a slice of four block puts, one for the same slice with one block
+whose number moved, and five for one with a block at a held place (the one statement, then each item).
 `notebook-sync`'s `applying_a_slice.rs` shows the engine's receipt landing in the same transaction.
 
 ## Rebuilding

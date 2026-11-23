@@ -253,7 +253,10 @@ fn the_upgrade_from_version_12_queues_nothing_and_a_later_save_queues_what_it_ch
 fn the_upgrade_from_version_13_keeps_the_saved_heights_and_a_changed_block_still_forgets_them() {
     let path = library_from(VERSION_13);
     let mut asker = Asker::open(&path);
-    assert_eq!(saved_heights(&mut asker), (vec![Some(44), Some(66)], Some(22)));
+    assert_eq!(
+        saved_heights(&mut asker),
+        (vec![Some(44), Some(66)], Some(22))
+    );
     let changed = Save {
         blocks: note_blocks(1, &["changed"], 3),
         ..Save::default()

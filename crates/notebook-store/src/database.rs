@@ -81,6 +81,13 @@ pub trait Database {
     ///
     /// Returns the database's failure, or the operating system's when the copy cannot be written.
     fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError>;
+
+    /// The size in bytes of the file's write-ahead log, or 0 when it has none.
+    ///
+    /// # Errors
+    ///
+    /// Returns the operating system's failure to read the log's size.
+    fn log_bytes(&mut self) -> Result<u64, DatabaseError>;
 }
 
 impl<D: Database + ?Sized> Database for &mut D {
@@ -102,5 +109,9 @@ impl<D: Database + ?Sized> Database for &mut D {
 
     fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError> {
         (**self).copy_file(copy)
+    }
+
+    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
+        (**self).log_bytes()
     }
 }

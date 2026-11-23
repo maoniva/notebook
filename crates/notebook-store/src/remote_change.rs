@@ -6,7 +6,7 @@ use notebook_model::{NoteId, NotebookId, Time};
 use crate::change_queue::{
     ChangeNumber, Content, ContentId, change_number_of, forget_change, kind_and_id,
 };
-use crate::database::Database;
+use crate::database::{Database, Value};
 use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::part_work::PartTransaction;
@@ -98,13 +98,19 @@ pub fn write_remote_change(
         let mut written = Vec::new();
         let mut refused = Vec::new();
         let mut notes = BTreeSet::new();
-        for item in items {
+        let mut items = items.into_iter().peekable();
+        while let Some(item) = items.next() {
             notes.extend(notes_of(database, &item)?);
-            if write_item(database, &item)? {
-                written.push(item);
-            } else {
-                refused.push(item.id);
+            if !is_block_put(&item) {
+                write_item(database, item, &mut written, &mut refused)?;
+                continue;
             }
+            let mut run = vec![item];
+            while let Some(next) = items.next_if(is_block_put) {
+                notes.extend(notes_of(database, &next)?);
+                run.push(next);
+            }
+            write_block_run(database, run, &mut written, &mut refused)?;
         }
         let written_ids: Vec<ContentId> = written.iter().map(|item| item.id).collect();
         receipt.run(&mut PartTransaction::new(database), &written_ids)?;
@@ -151,9 +157,85 @@ fn notes_of(database: &mut impl Database, item: &RemoteItem) -> Result<Vec<NoteI
     Ok(notes)
 }
 
-fn write_item(database: &mut impl Database, item: &RemoteItem) -> Result<bool, StoreError> {
+const fn is_block_put(item: &RemoteItem) -> bool {
+    matches!(item.value, Some(Content::Block(_)))
+}
+
+/// Makes the connection's own table that a run of block puts is gathered in before one statement writes them all.
+pub fn make_remote_blocks_table(database: &mut impl Database) -> Result<(), StoreError> {
+    database.run_batch(
+        "CREATE TEMP TABLE IF NOT EXISTS remote_blocks (\
+             position INTEGER PRIMARY KEY, id BLOB NOT NULL, note_id BLOB NOT NULL, order_key BLOB NOT NULL, \
+             kind INTEGER NOT NULL, checkbox_checked INTEGER NOT NULL, indent INTEGER NOT NULL, text TEXT NOT NULL, \
+             spans BLOB NOT NULL)",
+    )?;
+    Ok(())
+}
+
+const GATHER_REMOTE_BLOCK: &str = "INSERT INTO temp.remote_blocks \
+     (position, id, note_id, order_key, kind, checkbox_checked, indent, text, spans) \
+     VALUES (:position, :id, :note_id, :order_key, :kind, :checkbox_checked, :indent, :text, :spans)";
+
+const PUT_REMOTE_BLOCKS: &str = "INSERT INTO blocks (id, note_row, order_key, kind, checkbox_checked, indent, text, spans) \
+     SELECT r.id, (SELECT note_row FROM notes WHERE id = r.note_id), r.order_key, r.kind, r.checkbox_checked, \
+     r.indent, r.text, r.spans FROM temp.remote_blocks AS r ORDER BY r.position \
+     ON CONFLICT (id) DO UPDATE SET \
+     note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
+     checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
+
+/// Writes a run of block puts: the ones whose change number still stands by one statement, or, when that statement
+/// breaks a rule of the tables, one at a time as any other item, so the block that breaks it is refused alone.
+fn write_block_run(
+    database: &mut impl Database,
+    run: Vec<RemoteItem>,
+    written: &mut Vec<RemoteItem>,
+    refused: &mut Vec<ContentId>,
+) -> Result<(), StoreError> {
+    let mut standing = Vec::new();
+    for item in run {
+        if change_number_of(database, item.id)? == item.read_change_number {
+            standing.push(item);
+        } else {
+            refused.push(item.id);
+        }
+    }
+    if standing.is_empty() {
+        return Ok(());
+    }
+    database.run_batch("SAVEPOINT remote_blocks; DELETE FROM temp.remote_blocks")?;
+    for (position, item) in (0..).zip(&standing) {
+        if let Some(Content::Block(note_block)) = &item.value {
+            let mut values = block_values(note_block.note, &note_block.block);
+            values.push((":position", Value::Integer(position)));
+            database.run(GATHER_REMOTE_BLOCK, &values)?;
+        }
+    }
+    if database.run(PUT_REMOTE_BLOCKS, &[]).is_err() {
+        database.run_batch("ROLLBACK TO remote_blocks; RELEASE remote_blocks")?;
+        for item in standing {
+            write_item(database, item, written, refused)?;
+        }
+        return Ok(());
+    }
+    for item in &standing {
+        if !item.stays_queued {
+            forget_change(database, item.id)?;
+        }
+    }
+    database.run_batch("DELETE FROM temp.remote_blocks; RELEASE remote_blocks")?;
+    written.extend(standing);
+    Ok(())
+}
+
+fn write_item(
+    database: &mut impl Database,
+    item: RemoteItem,
+    written: &mut Vec<RemoteItem>,
+    refused: &mut Vec<ContentId>,
+) -> Result<(), StoreError> {
     if change_number_of(database, item.id)? != item.read_change_number {
-        return Ok(false);
+        refused.push(item.id);
+        return Ok(());
     }
     database.run_batch("SAVEPOINT remote_item")?;
     let outcome = match &item.value {
@@ -171,11 +253,13 @@ fn write_item(database: &mut impl Database, item: &RemoteItem) -> Result<bool, S
                 forget_change(database, item.id)?;
             }
             database.run_batch("RELEASE remote_item")?;
-            Ok(true)
+            written.push(item);
+            Ok(())
         }
         Err(StoreError::Database(_breaks_a_rule)) => {
             database.run_batch("ROLLBACK TO remote_item; RELEASE remote_item")?;
-            Ok(false)
+            refused.push(item.id);
+            Ok(())
         }
         Err(other) => Err(other),
     }

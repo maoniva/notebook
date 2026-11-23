@@ -7,7 +7,8 @@ use notebook_store::{
 use rusqlite::{Connection, StatementStatus};
 
 use crate::support::{
-    Asker, CREATED, ENVIRONMENT, block_id, new_library, note_blocks, note_id, notebook_id, notebook_save,
+    Asker, CREATED, ENVIRONMENT, block_id, new_library, note_blocks, note_id, notebook_id,
+    notebook_save,
 };
 
 fn save(asker: &mut Asker, save: Save) {
@@ -71,7 +72,10 @@ fn measured_library() -> Asker {
     let mut asker = Asker::open_new();
     save(&mut asker, notebook_save(2, 2));
     save(&mut asker, heights_save());
-    assert_eq!(saved_heights(&mut asker), (vec![Some(44), Some(66)], Some(22)));
+    assert_eq!(
+        saved_heights(&mut asker),
+        (vec![Some(44), Some(66)], Some(22))
+    );
     asker
 }
 
