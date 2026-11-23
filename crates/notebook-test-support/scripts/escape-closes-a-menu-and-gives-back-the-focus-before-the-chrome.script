@@ -17,7 +17,7 @@ refresh
 window gains focus
 click menu button "Journal"
 refresh
-expect menu "Journal" holds menu item "Journal" on, menu item "Work"
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 press key escape
 expect handled
 move pointer to 700 100

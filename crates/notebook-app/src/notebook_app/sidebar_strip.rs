@@ -163,6 +163,7 @@ impl NotebookApp {
 
     fn pan_may_start_at(&self, point: Point) -> bool {
         !self.notebook_is_scrolling()
+            && !self.notebook_dialog_shows()
             && self.kind_of_hit(point) != HitKind::Toolbar
             && !self.model.selection_owns_the_drag()
     }

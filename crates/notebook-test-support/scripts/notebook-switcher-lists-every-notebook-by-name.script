@@ -12,7 +12,7 @@ expect menu button "Journal" reads "3 notes"
 expect list "Note List" counts 3 rows
 click menu button "Journal"
 refresh
-expect menu "Journal" holds menu item "Journal" on, menu item "Recipes", menu item "Work"
+expect menu "Journal" holds menu item "Journal" on, menu item "Recipes", menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 click menu item "Recipes"
 refresh
 expect menu button "Recipes" reads "2 notes"
