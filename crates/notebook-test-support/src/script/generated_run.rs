@@ -83,17 +83,10 @@ impl GeneratedRun {
     ///
     /// Returns the seed and the shortest failing schedule as a script.
     pub fn run(&self) -> Result<(), GeneratedRunFailure> {
-        let schedule = Schedule::of_seed(self.seed, self.length);
-        if self
-            .run_entries(
-                schedule.devices,
-                &schedule.entries,
-                HarnessServer::default(),
-            )
-            .is_ok()
-        {
+        if self.run_unshrunk().is_ok() {
             return Ok(());
         }
+        let schedule = Schedule::of_seed(self.seed, self.length);
         let shortest = shortest_failing(&schedule.entries, |entries| {
             self.run_entries(schedule.devices, entries, HarnessServer::default())
                 .is_err()
@@ -108,6 +101,26 @@ impl GeneratedRun {
         Err(GeneratedRunFailure {
             seed: self.seed,
             entries: shortest.len(),
+            message: failed.message,
+            script: failed.script,
+        })
+    }
+
+    /// Runs the schedule of the seed once on the in-memory server, without shrinking it when it fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns the seed and the whole schedule as a script.
+    pub fn run_unshrunk(&self) -> Result<(), GeneratedRunFailure> {
+        let schedule = Schedule::of_seed(self.seed, self.length);
+        self.run_entries(
+            schedule.devices,
+            &schedule.entries,
+            HarnessServer::default(),
+        )
+        .map_err(|failed| GeneratedRunFailure {
+            seed: self.seed,
+            entries: schedule.entries.len(),
             message: failed.message,
             script: failed.script,
         })

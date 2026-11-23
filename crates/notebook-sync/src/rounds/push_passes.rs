@@ -31,7 +31,8 @@ impl SyncRounds {
 
     pub(super) fn start_push_pass(&mut self, pass: u32) {
         if pass > PUSH_PASSES {
-            self.push_ended(false);
+            self.state = RoundState::Resting;
+            self.starter = None;
             return;
         }
         self.read_queue(pass, PushBatch::default(), ChangeNumber(0));

@@ -16,6 +16,7 @@
 mod content;
 mod generate_command;
 mod generated_library;
+mod generated_runs_command;
 mod library_rows;
 mod note_list_times;
 mod notebook_switching_times;
@@ -40,6 +41,7 @@ mod timing_host;
 pub use content::notes_of_lines;
 pub use generate_command::generate_library;
 pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
+pub use generated_runs_command::run_generated_runs;
 pub use library_rows::LibraryRows;
 pub use note_list_times::time_note_list;
 pub use notebook_switching_times::time_notebook_switching;
