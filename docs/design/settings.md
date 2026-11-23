@@ -484,8 +484,9 @@ whose value may be none to clear it, and `KeepSettingOnThisDevice { setting, kep
 
 A person sets two colours for each appearance mode: the **ink**, their text colour, and the **paper**, their
 background colour. Every other colour the app draws with is worked out from those two, in the notebook view, the
-sidebars, the toolbar, menus, dialogs and the pane alike. The owner ruled this for the sidebars; this note extends
-it to the rest, so that the app has one set of colours and no control can sit in the old paper beside the new.
+sidebars, the toolbar, menus, dialogs and the pane alike. The owner ruled this for the sidebars in the spec and for
+the rest on 23 November 2026, so that the app has one set of colours and no control can sit in the old paper beside
+the new.
 
 `drawing`'s `Colour` gains one function, a colour mixed into another at a share. `notebook_drawing::Theme` and
 `interface_kit::Theme` are each made from an ink and a paper in place of their `LIGHT` and `DARK` constants. A
@@ -516,10 +517,10 @@ paper under Light gets a selection they can see.
 ## Fonts
 
 - **EB Garamond is bundled as a subset** to what the bundled Inter covers, Latin and Latin Extended, upright and
-  italic, in `assets/fonts/` with `EBGaramond-OFL.txt` beside it. The spec assumed the whole files; a subset keeps
-  what a note can show the same in both fonts, where the whole files would draw Greek and Cyrillic in one font and
-  boxes in the other, and it adds less than 1.6 MB to the program on every platform. The ticket measures the
-  subset's size and writes it here. `docs/not-yet.md` gains the row for the scripts left out, beside Inter's.
+  italic, in `assets/fonts/` with `EBGaramond-OFL.txt` beside it. The spec assumed the whole files, and the owner
+  chose the subset on 23 November 2026: it keeps what a note can show the same in both fonts, where the whole
+  files would draw Greek and Cyrillic in one font and boxes in the other, and it adds less than 1.6 MB to the
+  program on every platform. The ticket measures the subset's size and writes it here. `docs/not-yet.md` gains the row for the scripts left out, beside Inter's.
 - **A font is part of a paragraph's style**: `ParagraphStyle` gains a family beside `weight`, Inter or EB
   Garamond. It is not a property of `Fonts` as a whole, because the kit's labels are laid out with the same
   `Fonts` and stay in Inter whatever a person chooses for their notes.
