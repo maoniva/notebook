@@ -7,8 +7,8 @@
 //! drifted, for measuring. With `NOTEBOOK_KEY_STORE_CHECK` set, it opens no library and no window: it writes a
 //! throwaway key through the host's key store, reads it back and deletes it, writes each call and its answer to
 //! standard error without the key's bytes, and exits with success when every answer was right. With a sync server's
-//! address, `NOTEBOOK_SYNC_SERVER` in a developer build or the one built in, and the access file that
-//! `NOTEBOOK_SYNC_ACCESS` names, it syncs the library with the server on a sync thread of its own.
+//! address, `NOTEBOOK_SYNC_SERVER` in a developer build or the one built in, it syncs the library with the server on a
+//! sync thread of its own, joining the oldest library whose key the host's key store holds, or starting one.
 
 use std::error::Error;
 use std::process::ExitCode;

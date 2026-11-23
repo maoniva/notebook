@@ -1,12 +1,11 @@
 #!/bin/sh
-# Runs two real desktop programs on Linux, each with a library file of its own, syncing through the Worker at the
-# address given, under a virtual X screen of their own on the software driver: text typed into a new note in the
-# first must be in the second program's library file within a few seconds. Each program is given access to one new
-# scratch library by `make-sync-access`, since a program cannot join a library itself yet. `tools/sync-worker.sh
-# contract` runs it after the contract scenarios, so it is part of `livetree task sync-worker`. The first program
-# starts on a new library and the second on the small generated one, whose notebook is named otherwise: two new
-# libraries would each hold a starter notebook of one name, which storage keeps unique, and neither numbering such
-# notebooks nor dropping an untouched starter notebook at joining is built yet (docs/not-yet.md).
+# Runs two real desktop programs on Linux, each with a library file and a data folder of its own, syncing through the
+# Worker at the address given, under a virtual X screen of their own on the software driver: text typed into a new
+# note in the first must be in the second program's library file within a few seconds. The first program finds no
+# library key in its data folder and starts a library; once its file is on that library, `tools/sync-library-key.py`
+# copies its key to the second's data folder, as iCloud Keychain would carry it, and the second joins the library,
+# dropping its own untouched starter notebook. `tools/sync-worker.sh contract` runs it after the contract scenarios,
+# so it is part of `livetree task sync-worker`.
 #
 # Usage: tools/sync-two-programs-linux.sh <worker address> [output-folder]
 set -eu
@@ -20,13 +19,10 @@ typed_text="Synced through the Worker"
 largest_wait_seconds=5
 
 cd "$repository_root"
-cargo build --locked -p notebook-desktop -p notebook-test-support --bin notebook-desktop --bin make-sync-access \
-    --bin generate-library
+cargo build --locked -p notebook-desktop --bin notebook-desktop
 
 rm -rf "$output_folder"
-mkdir -p "$output_folder/first" "$output_folder/second"
-target/debug/make-sync-access "$worker" "$output_folder/access" 2 >/dev/null
-target/debug/generate-library small --path "$output_folder/second/library.sqlite" >/dev/null
+mkdir -p "$output_folder/first/data" "$output_folder/second/data"
 
 display_number_file="$output_folder/display-number"
 xvfb_pid=""
@@ -53,7 +49,7 @@ display=":$(cat "$display_number_file")"
 
 start_program() {
     env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 NOTEBOOK_SYNC_SERVER="$worker" \
-        NOTEBOOK_SYNC_ACCESS="$output_folder/access/device-$2.access" \
+        XDG_DATA_HOME="$output_folder/$1/data" \
         target/debug/notebook-desktop "$output_folder/$1/library.sqlite" 2>"$output_folder/$1/frames.log" \
         >"$output_folder/$1/program-output.log" &
 }
@@ -67,16 +63,29 @@ wait_for_frame() {
     done
 }
 
+library_joined() {
+    sqlite3 "file:$output_folder/$1/library.sqlite?mode=ro" \
+        "SELECT count(*) FROM sync_library WHERE library_id IS NOT NULL" 2>/dev/null || echo 0
+}
+
 blocks_holding_text() {
     sqlite3 "file:$output_folder/$1/library.sqlite?mode=ro" \
         "SELECT count(*) FROM blocks WHERE text = '$typed_text'" 2>/dev/null || echo 0
 }
 
-start_program first 1
+start_program first
 first_pid=$!
 wait_for_frame first
 first_window=$(DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" | head -n 1)
-start_program second 2
+waited=0
+until [ "$(library_joined first)" = 1 ]; do
+    sleep 0.1
+    waited=$((waited + 1))
+    [ "$waited" -lt 300 ] || { echo "sync-two-programs: the first program started no library; logs in $output_folder" >&2; exit 1; }
+done
+python3 tools/sync-library-key.py "$output_folder/first/data/com.maoniva.notebook" \
+    "$output_folder/second/data/com.maoniva.notebook"
+start_program second
 second_pid=$!
 wait_for_frame second
 sleep 3

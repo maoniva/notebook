@@ -1,4 +1,7 @@
+use host_test::TestKeyStore;
+use notebook_app::KeyStoreServices;
 use notebook_model::NoteId;
+use sync_protocol::LibraryId;
 use sync_test_server::MemoryServer;
 
 use std::path::Path;
@@ -56,8 +59,13 @@ impl ScriptRun {
                 self.take_requests();
                 Ok(())
             }
-            SyncStep::Sync { .. } => {
-                Err("a round syncs a device, and the scene names no devices".to_owned())
+            SyncStep::ExpectLibraryKeys(expected) => self.check_library_keys(*expected),
+            SyncStep::Sync { .. }
+            | SyncStep::KeysReachEveryDevice
+            | SyncStep::ExpectServerLibraries(_)
+            | SyncStep::ExpectEveryDeviceOnTheOldestLibrary
+            | SyncStep::ServerDeletesEveryLibrary => {
+                Err("the step is one of several devices, and the scene names no devices".to_owned())
             }
         }
     }
@@ -75,7 +83,10 @@ impl ScriptRun {
             .and_then(|sync| sync.engine.as_mut())
             .ok_or("the scene names no devices, so no device syncs")?;
         let host = &mut self.host;
-        let mut pass_wakes = || host.pass_thread_wakes();
+        let mut pass_wakes = || {
+            host.pass_thread_wakes();
+            host.answer_key_store_requests();
+        };
         let done = engine.run_round(server, &mut AppSide::Woken(&mut pass_wakes), end)?;
         self.take_requests();
         if done.crashed {
@@ -87,18 +98,72 @@ impl ScriptRun {
         self.names.follow(&notes, app.loaded_run());
         Ok(done)
     }
+
+    pub(super) fn hand_over_key_store(&mut self) -> Result<(), String> {
+        match self.sync.as_mut().and_then(|sync| sync.key_store.take()) {
+            Some(key_store) => self.host.use_key_store(key_store),
+            None => Ok(()),
+        }
+    }
+
+    fn check_library_keys(&mut self, expected: usize) -> Result<(), String> {
+        let service = KeyStoreServices::of_tests().library_keys;
+        let held = self
+            .host
+            .key_store()
+            .ok_or("the app's host answers from no test key store")?
+            .shared_accounts(&service)
+            .len();
+        if held == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected the key store to hold {expected} library keys, but it holds {held}"
+            ))
+        }
+    }
+
+    /// The library this device's engine is signed in to, once it is.
+    pub fn sync_library(&self) -> Option<LibraryId> {
+        self.sync
+            .as_ref()
+            .and_then(|sync| sync.engine.as_ref())
+            .and_then(crate::sync_harness::DeviceEngine::library)
+    }
+
+    /// A key store that holds this device's library keys, now and later, for another device to share them with.
+    pub fn library_keys(&mut self) -> Option<TestKeyStore> {
+        self.host
+            .key_store()
+            .map(|key_store| key_store.another_device())
+    }
+
+    /// Makes this device's key store share its library keys with `others` from now on, as when both devices are
+    /// signed in to one account, and has its engine read the key store again at its next round.
+    pub fn share_library_keys_with(&mut self, others: &TestKeyStore) -> Result<(), String> {
+        self.host
+            .key_store()
+            .ok_or("the app's host answers from no test key store")?
+            .share_items_with(others);
+        if let Some(engine) = self.sync.as_mut().and_then(|sync| sync.engine.as_mut()) {
+            engine.read_key_store_again();
+        }
+        Ok(())
+    }
 }
 
 /// A device of a script of several devices, as its run starts: its sync, the server, and whether it holds the
-/// scene's library first or takes it from the server.
+/// scene's library first or takes it from the server, or starts apart from the others.
 pub struct DeviceStart<'a> {
     pub sync: DeviceSync,
     pub server: &'a mut MemoryServer,
     pub holds_the_library_first: bool,
+    pub apart: bool,
 }
 
-/// Makes the library file at `path`: the scene's, `save`, for a run of one device or for the device that holds it
-/// first, which then pushes it; a new file, which pulls it, for every other device.
+/// Makes the library file at `path`: the scene's, `save`, for a run of one device, for the device that holds it
+/// first, which then starts a library and pushes it, and for a device that starts apart, which syncs nothing before
+/// its app launches; a new file, which joins the library and pulls it, for every other device.
 pub fn prepared_library(
     save: Save,
     path: &Path,
@@ -109,18 +174,26 @@ pub fn prepared_library(
             .map_err(|error| format!("the library cannot be made: {error}"))
     };
     let Some(DeviceStart {
-        sync,
+        mut sync,
         server,
         holds_the_library_first,
+        apart,
     }) = device
     else {
         made(save)?;
         return Ok(None);
     };
-    if holds_the_library_first {
+    if holds_the_library_first || apart {
         made(save)?;
     }
-    crate::sync_harness::sync_library_file(path, sync.access.clone(), server, sync.seed)
+    if apart {
+        return Ok(Some(sync));
+    }
+    let key_store = sync
+        .key_store
+        .as_mut()
+        .ok_or("the device has no key store")?;
+    crate::sync_harness::sync_library_file(path, key_store, server, sync.seed)
         .map_err(|error| format!("the device's library cannot sync: {error}"))?;
     Ok(Some(sync))
 }

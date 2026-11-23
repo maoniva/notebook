@@ -1,19 +1,26 @@
-use host_contract::{HostRequest, HostTime, Lifecycle, Secrets, ThreadWaker};
+use host_contract::{
+    HostRequest, HostTime, Lifecycle, RequestId, Secrets, ServiceResult, ThreadWaker,
+};
 use interface_kit::SidebarPlace;
+use notebook_editor::Action;
 use notebook_notes_sidebar::{SyncStatusPlace, sync_status_words};
 use notebook_store::{RemoteChange, ReplyWake};
 use notebook_sync_contract::{
-    EngineWake, KeyStoreAnswer, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
+    EngineWake, KeyStoreRequest, RemoteChangeNumber, SyncEngine, SyncStatus, ToApp, ToEngine,
 };
 
 use super::NotebookApp;
 use super::editing::ChangeToLayOut;
+use crate::key_store_services::{KeyStoreServices, key_store_answer};
 
-/// The engine the app syncs through, if any, and the newest sync status it sent.
+/// The engine the app syncs through, if any, the newest sync status it sent, the host's names for its key stores,
+/// and the key store requests asked of the host and not yet answered, oldest first.
 #[derive(Debug, Default)]
 pub struct AppSync {
     engine: Option<SyncEngine>,
     status: Option<SyncStatus>,
+    key_store_services: KeyStoreServices,
+    key_store_requests: Vec<RequestId>,
 }
 
 impl NotebookApp {
@@ -22,6 +29,14 @@ impl NotebookApp {
     #[must_use]
     pub fn with_sync_engine(mut self, engine: SyncEngine) -> Self {
         self.sync.engine = Some(engine);
+        self
+    }
+
+    /// The app, asking the host's key store for the engine under the names `services` gives, in place of
+    /// [`KeyStoreServices::of_the_app`].
+    #[must_use]
+    pub fn with_key_store_services(mut self, services: KeyStoreServices) -> Self {
+        self.sync.key_store_services = services;
         self
     }
 
@@ -102,11 +117,29 @@ impl NotebookApp {
                     change,
                     remote_change,
                 } => self.take_in_remote_change(change, remote_change),
-                ToApp::AskKeyStore(_) => {
-                    self.tell_engine(ToEngine::KeyStoreAnswered(KeyStoreAnswer::Unavailable));
-                }
+                ToApp::AskKeyStore(request) => self.ask_key_store(request),
             }
         }
+    }
+
+    fn ask_key_store(&mut self, request: KeyStoreRequest) {
+        let service = self.sync.key_store_services.service_request(request);
+        let id = self.ask_for_service(service);
+        self.sync.key_store_requests.push(id);
+    }
+
+    pub(super) fn take_key_store_reply(&mut self, id: RequestId, result: &ServiceResult) -> bool {
+        let Some(place) = self
+            .sync
+            .key_store_requests
+            .iter()
+            .position(|asked| *asked == id)
+        else {
+            return false;
+        };
+        self.sync.key_store_requests.remove(place);
+        self.tell_engine(ToEngine::KeyStoreAnswered(key_store_answer(result.clone())));
+        true
     }
 
     fn show_sync_status(&mut self, status: SyncStatus) {
@@ -139,5 +172,17 @@ impl NotebookApp {
             change,
             refused: taken.refused,
         });
+        self.leave_a_notebook_that_is_gone(time);
+    }
+
+    fn leave_a_notebook_that_is_gone(&mut self, time: HostTime) {
+        let notebooks = self.library.notebooks();
+        let open = self.library.notebook().map(|notebook| notebook.id);
+        if open.is_some_and(|open| notebooks.iter().any(|listed| listed.id == open)) {
+            return;
+        }
+        if let Some(first) = notebooks.first() {
+            self.apply_action(Action::SwitchNotebook(first.id), time);
+        }
     }
 }

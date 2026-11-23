@@ -116,6 +116,15 @@ impl<'a> PartTransaction<'a> {
         change_queue::read_notebooks(&mut self.database)
     }
 
+    /// Every note of `notebook`, in Recently Deleted or not, by id.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure, or a row that cannot be read.
+    pub fn read_notebook_notes(&mut self, notebook: NotebookId) -> Result<Vec<NoteId>, StoreError> {
+        change_queue::read_notebook_notes(&mut self.database, notebook)
+    }
+
     /// Up to `count` rows of the change queue whose number is after `after`, oldest first, each with what it names
     /// as stored now.
     ///

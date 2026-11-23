@@ -1,5 +1,7 @@
 use notebook_store::{Content, ContentId, FilePart, PartTransaction, StoreError, Value};
-use sync_protocol::{Cursor, Generation, Sequence, Version};
+use sync_protocol::{
+    Cursor, DeviceId, Generation, LibraryId, Sequence, SessionToken, Timestamp, Version,
+};
 
 use crate::payloads::content_from_payload;
 
@@ -58,6 +60,135 @@ pub struct Agreed {
     pub version: Option<Version>,
     /// The payload last agreed.
     pub base: Vec<u8>,
+}
+
+/// The row of `sync_library`: which library the file syncs with, as which device, its session, and a younger library
+/// it left and has not finished leaving.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SyncLibraryRow {
+    /// The library the file belongs to, or `None` before the device has one.
+    pub library: Option<LibraryId>,
+    /// The device the file last synced as.
+    pub device: Option<DeviceId>,
+    /// The session kept from the last sign-in.
+    pub session: Option<StoredSession>,
+    /// A younger library the device left while joining the oldest, until the server deleted it and its key is gone.
+    pub left_library: Option<LibraryId>,
+}
+
+/// A session's token and when it expires, as the file keeps it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredSession {
+    /// The token.
+    pub token: SessionToken,
+    /// When it expires.
+    pub expires: Timestamp,
+}
+
+/// The library a file is pointed at when its device joins one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct JoinedLibrary {
+    /// The library.
+    pub library: LibraryId,
+    /// The device that joined it.
+    pub device: DeviceId,
+    /// The library's generation.
+    pub generation: Generation,
+    /// The session the device signed in with.
+    pub session: StoredSession,
+    /// The younger library the device leaves, if it was on one.
+    pub left_library: Option<LibraryId>,
+}
+
+/// The row of `sync_library`.
+pub fn read_sync_library(
+    transaction: &mut PartTransaction<'_>,
+) -> Result<SyncLibraryRow, StoreError> {
+    let rows = transaction.database().run(
+        "SELECT library_id, device_id, session_token, session_expires, left_library_id FROM sync_library",
+        &[],
+    )?;
+    let Some(row) = rows.first() else {
+        return Ok(SyncLibraryRow::default());
+    };
+    let library_id = |value: &Value| match value {
+        Value::Bytes(bytes) => <[u8; 16]>::try_from(bytes.as_slice())
+            .map(LibraryId::new)
+            .map(Some)
+            .map_err(|_wrong_length| bad_row("a library id of sync_library is not 16 bytes")),
+        _ => Ok(None),
+    };
+    let text = |value: &Value| match value {
+        Value::Text(text) => Some(text.clone()),
+        _ => None,
+    };
+    let session = match (text(&row[2]), &row[3]) {
+        (Some(token), Value::Integer(expires)) => Some(StoredSession {
+            token: SessionToken::parse(&token)
+                .ok_or_else(|| bad_row("a session token does not read"))?,
+            expires: number(*expires, Timestamp::new)?,
+        }),
+        _ => None,
+    };
+    Ok(SyncLibraryRow {
+        library: library_id(&row[0])?,
+        device: text(&row[1]).and_then(|device| DeviceId::parse(&device)),
+        session,
+        left_library: library_id(&row[4])?,
+    })
+}
+
+/// Points the file at `joined`, with a pull cursor of 0, and forgets every version while keeping every base.
+pub fn point_at_library(
+    transaction: &mut PartTransaction<'_>,
+    joined: &JoinedLibrary,
+) -> Result<(), StoreError> {
+    transaction.database().run(
+        "UPDATE sync_library SET library_id = :library, device_id = :device, generation = :generation, \
+         cursor_seq = 0, cursor_floor = 0, session_token = :token, session_expires = :expires, \
+         left_library_id = :left",
+        &[
+            (":library", Value::Bytes(joined.library.bytes().to_vec())),
+            (":device", Value::Text(joined.device.to_text())),
+            (":generation", stored_number(joined.generation.get())),
+            (":token", Value::Text(joined.session.token.to_text())),
+            (":expires", stored_number(joined.session.expires.get())),
+            (
+                ":left",
+                joined
+                    .left_library
+                    .map_or(Value::Null, |left| Value::Bytes(left.bytes().to_vec())),
+            ),
+        ],
+    )?;
+    transaction.database().run(
+        "UPDATE sync_records SET version = NULL, unconfirmed = 0",
+        &[],
+    )?;
+    Ok(())
+}
+
+/// Keeps the session the device signed in with.
+pub fn write_session(
+    transaction: &mut PartTransaction<'_>,
+    session: StoredSession,
+) -> Result<(), StoreError> {
+    transaction.database().run(
+        "UPDATE sync_library SET session_token = :token, session_expires = :expires",
+        &[
+            (":token", Value::Text(session.token.to_text())),
+            (":expires", stored_number(session.expires.get())),
+        ],
+    )?;
+    Ok(())
+}
+
+/// Forgets the younger library the device left, once it is deleted and its key is gone.
+pub fn forget_left_library(transaction: &mut PartTransaction<'_>) -> Result<(), StoreError> {
+    transaction
+        .database()
+        .run("UPDATE sync_library SET left_library_id = NULL", &[])?;
+    Ok(())
 }
 
 /// The stored pull cursor, or `None` before the first page is applied.

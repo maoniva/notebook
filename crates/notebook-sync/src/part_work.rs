@@ -8,9 +8,11 @@ use notebook_store::{
 use sync_protocol::{Cursor, Version};
 
 use crate::payloads::content_from_payload;
+use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
-    Agreed, forget_agreed, parent_of, read_agreed, read_agreed_children, read_cursor, write_agreed,
-    write_cursor, write_version,
+    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, forget_agreed, forget_left_library,
+    parent_of, point_at_library, read_agreed, read_agreed_children, read_cursor, read_sync_library,
+    write_agreed, write_cursor, write_session, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -35,6 +37,17 @@ pub enum SyncPartWork {
     },
     /// Store what the server did with a push.
     RecordsPushed(Vec<PushedRecord>),
+    /// Read the row of `sync_library`.
+    ReadSyncLibrary,
+    /// Point the file at a library the device joins: forget every version, keep every base, and queue every
+    /// notebook, note and block; first finding the device's untouched starter notebook, if it has one.
+    JoinLibrary(JoinedLibrary),
+    /// Keep the session the device signed in with.
+    WriteSession(StoredSession),
+    /// Forget the younger library the device left, now that it is deleted and its key gone.
+    ForgetLeftLibrary,
+    /// Read what dropping the untouched starter notebook removes, now that the library pulled is in the file.
+    ReadStarterToDrop(NotebookId),
 }
 
 /// What the server did with one queued record, as the engine stores it.
@@ -145,6 +158,15 @@ pub enum PartWorkAnswer {
     ChangeQueue(Vec<QueuedRecord>),
     /// The write is done.
     Done,
+    /// The row of `sync_library`.
+    SyncLibrary(SyncLibraryRow),
+    /// The file is pointed at the library joined; the device's untouched starter notebook, if it had one.
+    Joined {
+        /// The starter notebook.
+        starter: Option<NotebookId>,
+    },
+    /// What dropping the starter notebook removes, blocks first, each with its change number; nothing to keep it.
+    StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
 }
 
 impl SyncPartWork {
@@ -187,6 +209,26 @@ impl SyncPartWork {
                 }
                 Ok(PartWorkAnswer::Done)
             }
+            Self::ReadSyncLibrary => {
+                Ok(PartWorkAnswer::SyncLibrary(read_sync_library(transaction)?))
+            }
+            Self::JoinLibrary(joined) => {
+                let starter = untouched_starter_notebook(transaction)?;
+                point_at_library(transaction, joined)?;
+                transaction.queue_everything()?;
+                Ok(PartWorkAnswer::Joined { starter })
+            }
+            Self::WriteSession(session) => {
+                write_session(transaction, *session)?;
+                Ok(PartWorkAnswer::Done)
+            }
+            Self::ForgetLeftLibrary => {
+                forget_left_library(transaction)?;
+                Ok(PartWorkAnswer::Done)
+            }
+            Self::ReadStarterToDrop(starter) => Ok(PartWorkAnswer::StarterToDrop(
+                starter_notebook_to_drop(transaction, *starter)?,
+            )),
         }
     }
 }

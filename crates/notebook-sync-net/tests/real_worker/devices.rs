@@ -1,5 +1,7 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use notebook_model::{
@@ -10,8 +12,10 @@ use notebook_store::{
     StorageRequest, StoreError,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync_contract::{KeyStoreAnswer, SyncEngine, SyncStatus, ToApp, ToEngine};
-use notebook_sync_net::{DevelopmentAccess, SYNC_FILE_PART, SyncServerAddress, start_sync_thread};
+use notebook_sync_contract::{
+    KeyStore, KeyStoreAnswer, KeyStoreRequest, SecretBytes, SyncEngine, SyncStatus, ToApp, ToEngine,
+};
+use notebook_sync_net::{SYNC_FILE_PART, SyncServerAddress, start_sync_thread};
 
 const SCRATCH_FOLDER: &str = "/var/tmp/notebook-rust/tests/notebook-sync-net";
 const CREATED: i64 = 1_763_500_000_000;
@@ -32,20 +36,30 @@ pub fn shared_note() -> NoteId {
     NoteId::new(id(2, 1))
 }
 
+type KeyItems = BTreeMap<String, SecretBytes>;
+
+/// The library keys every device of a test holds, as iCloud Keychain carries them between a person's devices.
+#[derive(Clone, Debug, Default)]
+pub struct SharedLibraryKeys(Arc<Mutex<KeyItems>>);
+
 /// A device on the test's side: its library file in a folder of its own, its storage thread, and its sync thread,
-/// whose messages it takes in as the app would.
+/// whose messages it takes in as the app would, answering its key store requests from the shared library keys and
+/// a device key store of its own.
 pub struct TestDevice {
     folder: PathBuf,
     storage: Storage,
     engine: SyncEngine,
+    library_keys: SharedLibraryKeys,
+    device_keys: KeyItems,
     next_request: u64,
     /// The newest sync status the engine sent.
     pub status: Option<SyncStatus>,
 }
 
 impl TestDevice {
-    /// A device with a new library file, syncing with the server at `address` with `access`, and in front.
-    pub fn start(address: &str, access: &DevelopmentAccess) -> Self {
+    /// A device with a new library file and a device key store of its own, syncing with the server at `address`
+    /// with the library keys `library_keys`, and in front.
+    pub fn start(address: &str, library_keys: &SharedLibraryKeys) -> Self {
         let folder = Path::new(SCRATCH_FOLDER).join(format!(
             "{}-{}",
             std::process::id(),
@@ -57,7 +71,6 @@ impl TestDevice {
             .expect("the storage thread starts");
         let engine = start_sync_thread(
             SyncServerAddress::parse(address).expect("an address"),
-            access.sync_access(),
             part_work,
         )
         .expect("the sync thread starts");
@@ -65,6 +78,8 @@ impl TestDevice {
             folder,
             storage,
             engine,
+            library_keys: library_keys.clone(),
+            device_keys: KeyItems::new(),
             next_request: 1,
             status: None,
         };
@@ -158,7 +173,7 @@ impl TestDevice {
     }
 
     /// Takes in what the engine sent, as the app does: keeps the newest status, writes each remote change and
-    /// answers it, and answers each key store request unavailable.
+    /// answers it, and answers each key store request.
     pub fn take_in(&mut self) {
         while let Some(message) = self.engine.try_receive() {
             match message {
@@ -176,10 +191,30 @@ impl TestDevice {
                     };
                     self.tell(ToEngine::ChangeApplied { change, refused });
                 }
-                ToApp::AskKeyStore(_) => {
-                    self.tell(ToEngine::KeyStoreAnswered(KeyStoreAnswer::Unavailable));
+                ToApp::AskKeyStore(request) => {
+                    let answer = self.answer_key_store(request);
+                    self.tell(ToEngine::KeyStoreAnswered(answer));
                 }
             }
+        }
+    }
+
+    fn answer_key_store(&mut self, request: KeyStoreRequest) -> KeyStoreAnswer {
+        let store = match &request {
+            KeyStoreRequest::ReadEvery(store)
+            | KeyStoreRequest::Write { store, .. }
+            | KeyStoreRequest::Delete { store, .. } => *store,
+        };
+        match store {
+            KeyStore::DeviceKey => answer_from(&mut self.device_keys, request),
+            KeyStore::LibraryKeys => answer_from(
+                &mut self
+                    .library_keys
+                    .0
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner),
+                request,
+            ),
         }
     }
 
@@ -207,6 +242,28 @@ impl Drop for TestDevice {
         self.tell(ToEngine::Close);
         if !std::thread::panicking() {
             let _ignored = std::fs::remove_dir_all(&self.folder);
+        }
+    }
+}
+
+fn answer_from(items: &mut KeyItems, request: KeyStoreRequest) -> KeyStoreAnswer {
+    match request {
+        KeyStoreRequest::ReadEvery(_) => KeyStoreAnswer::Read(
+            items
+                .iter()
+                .map(|(account, value)| (account.clone(), value.clone()))
+                .collect(),
+        ),
+        KeyStoreRequest::Write { account, value, .. } => {
+            if let Some(held) = items.get(&account) {
+                return KeyStoreAnswer::AlreadyThere(held.clone());
+            }
+            items.insert(account, value);
+            KeyStoreAnswer::Written
+        }
+        KeyStoreRequest::Delete { account, .. } => {
+            items.remove(&account);
+            KeyStoreAnswer::Deleted
         }
     }
 }

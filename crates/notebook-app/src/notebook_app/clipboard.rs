@@ -50,6 +50,9 @@ impl NotebookApp {
         result: ServiceResult,
         time: HostTime,
     ) -> EventOutcome {
+        if self.take_key_store_reply(id, &result) {
+            return EventOutcome::Handled;
+        }
         if self.clipboard.field_paste == Some(id) {
             self.clipboard.field_paste = None;
             if let ServiceResult::ClipboardRead(content) = &result

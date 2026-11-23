@@ -49,6 +49,8 @@ pub enum KeyStoreAnswer {
     Read(Vec<(String, SecretBytes)>),
     /// The item is written.
     Written,
+    /// The store held the item's account already, with this value, and kept it.
+    AlreadyThere(SecretBytes),
     /// The item is deleted, or was not there.
     Deleted,
     /// This host keeps no secrets.
