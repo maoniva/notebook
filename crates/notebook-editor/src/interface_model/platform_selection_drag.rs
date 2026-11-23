@@ -53,6 +53,15 @@ impl InterfaceModel {
         true
     }
 
+    /// Whether a selection owns a finger's drag: the platform's selection drag, the keyboard's caret float or a
+    /// dragged list item, so that the drag moves nothing else.
+    #[must_use]
+    pub const fn selection_owns_the_drag(&self) -> bool {
+        self.platform_selection_drag.is_some()
+            || self.keyboard_caret_float
+            || self.dragged_list_item.is_some()
+    }
+
     /// Whether the keyboard floats the caret, from the start of its float to its end.
     #[must_use]
     pub const fn keyboard_floats_caret(&self) -> bool {

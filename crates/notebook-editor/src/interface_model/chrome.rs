@@ -1,4 +1,4 @@
-use super::{InterfaceModel, OpenSidebars, ToolbarShowing};
+use super::{InterfaceModel, OpenSidebars, SidebarArrangement, ToolbarShowing};
 use crate::Sidebar;
 
 /// Whether typing or Escape hid the chrome, whether it rests after a scroll, and which sidebars show in full.
@@ -130,19 +130,40 @@ impl InterfaceModel {
     }
 
     pub(super) const fn toggle_sidebar(&mut self, sidebar: Sidebar) {
-        let open = match sidebar {
-            Sidebar::Notes => self.open_sidebars.notes,
-            Sidebar::Info => self.open_sidebars.info,
+        let toggled = self.open_sidebars.toggled(sidebar);
+        let open = match self.sidebar_arrangement {
+            SidebarArrangement::Strip => toggled.only(sidebar),
+            SidebarArrangement::Beside => {
+                let is_open = match sidebar {
+                    Sidebar::Notes => self.open_sidebars.notes,
+                    Sidebar::Info => self.open_sidebars.info,
+                };
+                if is_open && !self.chrome.shows_in_full(sidebar) {
+                    self.open_sidebars
+                } else {
+                    toggled
+                }
+            }
         };
-        if !open || self.chrome.shows_in_full(sidebar) {
-            self.open_sidebars = self.open_sidebars.toggled(sidebar);
-        }
+        let _ = self.set_open_sidebars(open);
         self.chrome.keep_in_full(sidebar);
+    }
+
+    pub(super) const fn settle_sidebars(&mut self, open: OpenSidebars) -> bool {
+        if open.notes && !self.open_sidebars.notes {
+            self.chrome.keep_in_full(Sidebar::Notes);
+        }
+        if open.info && !self.open_sidebars.info {
+            self.chrome.keep_in_full(Sidebar::Info);
+        }
+        self.set_open_sidebars(open)
     }
 
     pub(super) const fn cancel_with_sidebars(&mut self) -> Option<bool> {
         let open = self.open_sidebars;
-        if !open.notes && !open.info {
+        if matches!(self.sidebar_arrangement, SidebarArrangement::Strip)
+            || (!open.notes && !open.info)
+        {
             return None;
         }
         let any_in_full =

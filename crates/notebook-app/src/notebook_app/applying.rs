@@ -154,7 +154,7 @@ impl NotebookApp {
     ) -> Result<Applied, ReadFirst> {
         let text_left = self
             .host_state
-            .map(|state| f32::from(self.picture(state).text_left));
+            .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,

@@ -3,14 +3,18 @@ use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSObject, NSSet};
-use objc2_ui_kit::{UIColor, UIEvent, UIResponder, UIScrollView, UITouch, UIView};
+use objc2_ui_kit::{
+    UIColor, UIEvent, UIGestureRecognizer, UIResponder, UIScrollView, UITouch, UIView,
+};
 
 use super::HostScrollView;
+use super::notebook_pan::pan_is_across;
 use crate::text_input_view::TextInputView;
 use host_apple::ChildScrollView;
 
 pub struct ChildScrollViewIvars {
     text_input_view: Weak<TextInputView>,
+    axis: ScrollAxis,
 }
 
 define_class!(
@@ -21,6 +25,17 @@ define_class!(
     pub struct HostChildScrollView;
 
     impl HostChildScrollView {
+        #[unsafe(method(gestureRecognizerShouldBegin:))]
+        fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
+            let own_pan: &UIGestureRecognizer = &self.panGestureRecognizer();
+            let view: &UIView = self.as_ref();
+            let across =
+                std::ptr::eq(own_pan, recognizer) && pan_is_across(recognizer, view, self.ivars().axis);
+            // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView
+            // as here, and is called with the argument UIKit passed.
+            !across && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
+        }
+
         #[unsafe(method(touchesBegan:withEvent:))]
         fn touches_began(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
             if let Some(view) = self.ivars().text_input_view.load() {
@@ -148,7 +163,10 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     let text_input_view = parent
         .text_input_view()
         .map_or_else(Weak::default, Weak::from);
-    let this = HostChildScrollView::alloc(mtm).set_ivars(ChildScrollViewIvars { text_input_view });
+    let this = HostChildScrollView::alloc(mtm).set_ivars(ChildScrollViewIvars {
+        text_input_view,
+        axis: scroller.axis,
+    });
     // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
     let view: Retained<HostChildScrollView> =
         unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };

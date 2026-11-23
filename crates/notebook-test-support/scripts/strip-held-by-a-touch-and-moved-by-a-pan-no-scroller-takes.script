@@ -1,0 +1,44 @@
+# On the iPhone a sideways pan over the notebook view is across the axis of its scroller, which has no parent, so the
+# platform's pan never begins and the touch reaches the app, which moves the strip of the notes sidebar, the notebook
+# view and the info sidebar. The test host passes such a pan on as a touch that goes down, moves 12 and then to the
+# pan's end, and lifts there at once, so it is let go at rest.
+#
+# A touch while the strip settles holds it where it is, and a finger lifted without a pan lets it settle on. The
+# strip settles on a critically damped spring of frequency 18: from d away and still, after t seconds it is
+# (d + 18dt)e^(-18t) away.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+
+# A pan of 250 to the right takes the strip to 250 - 12 = 238, nearer the notes sidebar than the notebook view, so it
+# settles on the notes sidebar: after 50 ms it is (162 + 18 × 162 × 0.05) × e^(-0.9) = 125.14 from it.
+finger pans 250 pixels right at 150 400
+expect handled
+expect strip offset 238
+wait 50 ms
+refresh
+expect strip offset 274.86
+
+# Held for 200 ms, it stays; let go, it sets off again from rest: (125.14 + 18 × 125.14 × 0.05) × e^(-0.9) = 96.67.
+finger down at 200 300
+wait 200 ms
+refresh
+expect strip offset 274.86
+finger up at 200 300
+wait 50 ms
+refresh
+expect strip offset 303.33
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# A pan up and down does not move the strip: the notebook view's scroller, empty while the notes sidebar fills the
+# screen, takes nothing, and the pan goes to no one.
+finger pans 300 pixels up at 200 400
+expect strip offset 400
+expect scroller region notebook 400 0 0 800

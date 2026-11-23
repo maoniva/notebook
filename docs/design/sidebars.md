@@ -87,6 +87,14 @@ pub struct SidebarsResponse { pub taken: bool, pub settled_open: Option<OpenSide
 ```
 
 The names are a starting point for #126, which may change them as the code asks; the split of what is behind the
+
+**As built.** #126 made `Sidebars` the desktop's arrangement alone. #140 made the strip a kit control of its own,
+`SidebarStrip`, which shares no state with `Sidebars` and gives the same `SidebarPlaces`, so the note list and the info
+sidebar are placed from either the same way: it holds the offset, its spring, the finger's pan and its reach, and
+takes `handle_finger(pointer, may_pan, time)`, where the shell says as a touch goes down whether it may pan
+(`StripResponse { taken, pan_started, settled_open }`). The model's arrangement is set as the model is made, from
+`primary_pointer`, by `InterfaceModel::with_sidebar_arrangement`; a change of `primary_pointer` while the app runs is
+not followed (`docs/not-yet.md`), so there is no `ArrangeSidebars` action.
 interface and what the shell is told is the decision.
 
 ## The desktop: three parts side by side
@@ -319,14 +327,22 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
     where a selection owns the drag;
   - while a menu, a dialog or the calendar of the kit shows.
+
+  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth, and the third and the
+  fifth wait for the row swipe and the menus, which are not built yet (`docs/not-yet.md`). A pan that starts also
+  hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
+  notebook view sliding aside. Text input starts again with the action that settles the pan, without raising the
+  keyboard.
 - **A touch while the strip settles holds it** where it is. A finger lifted without a pan lets it settle on to
   where it was going.
 - **What moves the strip without a finger.** A press on a note list row goes to the notebook view. Changing the
   notebook goes to the notes sidebar at once, with no spring, unless the info sidebar is open, which stays. A
   change of the app area's width puts the strip at its resting place for the new width at once.
-- **The edges.** The notes fade into the paper over 8 at the top below the status bar, and over the bottom safe
-  area and 10 more at the bottom. The info sidebar's hairline is drawn 9 from the screen's right edge when it is
-  open, and fades in downwards over 48, starting 40 below the top safe area.
+- **The edges.** The notebook view fades into the paper over the bottom safe area and 10 more at the bottom, and at
+  the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). The notes
+  sidebar's hairline is drawn 9 in from its right edge, and fades in downwards over 48, starting 40 below the top
+  safe area; the info sidebar's runs the whole height of its left edge (`Root/iOS/PhoneContentView.swift`, read for
+  #140: an earlier draft of this line gave the notes sidebar's hairline to the info sidebar).
 - **No resize, no chrome fading and no buttons** in this arrangement.
 
 Scrolling up and down in the info sidebar is under "The info sidebar follows the notebook view" below.
@@ -368,7 +384,7 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 | Field | Type | What it holds | Changed by | The shell follows a change by |
 |---|---|---|---|---|
 | The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it under `Beside` |
-| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | `ArrangeSidebars`, which the shell sends at `Started` and when `primary_pointer` changes | making its `Sidebars` anew |
+| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `SidebarStrip` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
 | The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | reading the notes in the new order with the viewport anchor's block kept, and saving it |
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote`, `SwitchNotebook` and `ShowRecentlyDeleted` empty it | asking storage for the matches, and dropping an answer to an older text |
@@ -421,7 +437,6 @@ Actions without a name carry what a control or a gesture made:
 
 | Action | Sent by | What applying it does |
 |---|---|---|
-| `ArrangeSidebars(SidebarArrangement)` | The shell, from `primary_pointer` | Sets the arrangement; going to `Strip` closes both sidebars |
 | `SettleSidebars(OpenSidebars)` | The shell, when `Sidebars` gives `settled_open` | Sets the open sidebars |
 | `ShowChrome`, `RestChrome`, `KeepSidebarInFull(sidebar)` | The shell, for a pointer move, a scroll by the person and the pointer entering a sidebar, each only when it would change the model | "When chrome fades" |
 | `SwitchNotebook(NotebookId)` | The notebook switcher's menu | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, empties the search text and goes back to `Notes`; a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
@@ -495,7 +510,8 @@ region's level is the first of these that holds:
   shown in full, so it slides away in full rather than fading to 0.3 as it goes. A region that does not show, a
   closed sidebar or a missing button, takes its level at once, so a sidebar that opens is drawn at its level from its
   first frame. A press is taken at every level: with a mouse, the move that brings the pointer to a region shows the
-  chrome first (`docs/not-yet.md`).
+  chrome first (`docs/not-yet.md`). Under the strip, Escape skips step 3 and the sidebar keys open one sidebar and
+  close the other as the strip has them; the shell draws no fading there, since only `Sidebars` has the regions.
 
 ### The order of Escape
 
@@ -567,8 +583,9 @@ menu and its calendar come with the written day (#132).
   of the info sidebar when it is open and not the edge of the text
   (`docs/open-questions/0005-notebook-scroll-bar-beside-the-info-sidebar.md`).
 - Under `Strip` the notebook's region must leave out the notes sidebar, where an up-and-down pan belongs to the
-  note list or to nothing. With the notes sidebar filling the screen the region is empty; #140 settles whether the
-  scroller is then removed or kept with nothing to take.
+  note list or to nothing. With the notes sidebar filling the screen the region is empty, and the scroller is kept
+  with nothing to take (#140), so that its offset survives and nothing is set again when the strip comes back. The
+  iOS host refuses the notebook's pan where it starts outside that region.
 
 ## Scripts
 

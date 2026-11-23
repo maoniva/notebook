@@ -34,6 +34,21 @@ impl ScriptRun {
                     rect_words(column)
                 ))
             }
+            SidebarStep::ExpectStripOffset(expected) => {
+                let offset = self
+                    .host
+                    .app()
+                    .strip_offset()
+                    .ok_or("expected the strip, but the sidebars lie beside the notebook view on this host")?;
+                if hundredths(offset) == hundredths(*expected) {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the strip at {}, but it lies at {}",
+                    hundredths(*expected),
+                    hundredths(offset)
+                ))
+            }
             SidebarStep::ExpectLeastWindowSize(expected) => self.check_least_window_size(*expected),
             SidebarStep::ExpectChromeOpacities(expected) => self.check_chrome_opacities(expected),
             SidebarStep::ExpectWindowGrowths(expected) => {

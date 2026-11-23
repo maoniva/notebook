@@ -37,7 +37,8 @@ impl Action {
             | Self::ShowChrome
             | Self::RestChrome
             | Self::KeepSidebarInFull(_)
-            | Self::GoToNote(_) => false,
+            | Self::GoToNote(_)
+            | Self::SettleSidebars(_) => false,
         }
     }
 
@@ -79,7 +80,8 @@ impl Action {
             | Self::FinishComposing
             | Self::PasteArrived(_)
             | Self::CutWritten(_)
-            | Self::GoToNote(_) => false,
+            | Self::GoToNote(_)
+            | Self::SettleSidebars(_) => false,
         }
     }
 }

@@ -32,7 +32,8 @@ pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use read_first::ReadFirst;
-pub use sidebars::{DatesRead, OpenSidebars};
+pub use sidebars::{DatesRead, OpenSidebars, SidebarArrangement};
+pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
@@ -53,6 +54,7 @@ pub struct InterfaceModel {
     text_size_steps: TextSizeSteps,
     window_focused: bool,
     open_sidebars: OpenSidebars,
+    sidebar_arrangement: SidebarArrangement,
     dates_read: DatesRead,
     chrome: ChromeShowing,
 }
@@ -165,8 +167,11 @@ pub enum Action {
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
     EndPlatformSelectionDrag,
-    /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden.
+    /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
+    /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
     GoToNote(NoteId),
+    /// Leaves open the sidebars a finger's pan or a swipe settled on.
+    SettleSidebars(OpenSidebars),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
     /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
     StartKeyboardCaretFloat,
@@ -191,15 +196,6 @@ impl Action {
             _ => None,
         }
     }
-}
-
-/// Whether the window gained or lost the keyboard's focus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowFocus {
-    /// The window has the keyboard's focus.
-    Gained,
-    /// Another window has it.
-    Lost,
 }
 
 /// What changed that the platform's text input is told of.
@@ -317,6 +313,7 @@ impl InterfaceModel {
             text_size_steps,
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
+            sidebar_arrangement: SidebarArrangement::Beside,
             dates_read: DatesRead::Full,
             chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
         }
@@ -481,6 +478,7 @@ impl InterfaceModel {
             Action::ShowChrome => changed.show_chrome(),
             Action::RestChrome => changed.rest_chrome(),
             Action::KeepSidebarInFull(sidebar) => changed.keep_sidebar_in_full(sidebar),
+            Action::SettleSidebars(open) => changed.settle_sidebars(open),
         };
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;

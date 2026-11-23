@@ -43,16 +43,14 @@ impl NotebookApp {
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
-        let Some((place, buttons_top)) = self.sidebars.sidebars.as_ref().map(|sidebars| {
-            (
-                sidebars.places().left,
-                sidebars
-                    .button_place(SidebarSide::Left)
-                    .map(|button| button.origin.y),
-            )
-        }) else {
+        let Some(place) = self.notes_sidebar_place() else {
             return;
         };
+        let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
+            sidebars
+                .button_place(SidebarSide::Left)
+                .map(|button| button.origin.y)
+        });
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             match buttons_top.filter(|_| shows) {
                 Some(buttons_top) => header.place(NotesSidebarHeaderPlace {

@@ -67,7 +67,8 @@ pub use input_text::InputText;
 pub use interface_model::{
     Action, Applied, Ask, ChromeLevel, ChromeRegion, ChromeShowing, Composition, ContentChange,
     DatesRead, InterfaceModel, LoadedNotebook, NamedActionReads, NoteBlockCount, OpenSidebars,
-    ReadFirst, StepPatch, TextInputChange, TextRange, ToolbarShowing, TypingFormat, WindowFocus,
+    ReadFirst, SidebarArrangement, StepPatch, TextInputChange, TextRange, ToolbarShowing,
+    TypingFormat, WindowFocus,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
