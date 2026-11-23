@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+zero_commit=0000000000000000000000000000000000000000
+previous_commit=$1
+
+[ "$previous_commit" = "$zero_commit" ] || exit 0
+[ -x tools/warm-worktree.sh ] || exit 0
+tools/warm-worktree.sh --skip-without-reflink
