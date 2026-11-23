@@ -971,6 +971,44 @@ library this device has used cannot be "not yet claimed". The device:
 
 Its notes are all on the device, and joining brings them in, so nothing is lost.
 
+### As built (#158)
+
+Joining is `notebook-sync`'s `Joining`, a state machine inside `SyncRounds` that every round starts with when it has
+no session or was asked to read the key store again (`SyncRounds::read_key_store_again`, at each `Foreground`). Its
+steps are the rounds' own: `ToApp::AskKeyStore` answered by `ToEngine::KeyStoreAnswered`, part work, and
+`RoundStep::Account(AccountRequest)` answered by `SyncRounds::take_account_answer`, so the sync thread and the
+multi-device harness run the same machine. What it settles:
+
+- **The device key** is the item `device` of the device key store, `01` followed by the 32-byte private scalar,
+  made from random bytes at the first round and never overwritten. The library key's item is `01` followed by its 16
+  bytes ("The library key"); an item of another form is skipped.
+- **The row of `sync_library`** says which library the file is on and as which device; a file whose `device_id` is
+  another device's is treated as on no library ("A copied library file").
+- **The same library as the file, with a session more than a day from expiry**: no request at all. Otherwise the
+  device signs in, and is admitted first when signing in answers `notLinked`.
+- **Joining** is `SyncPartWork::JoinLibrary`: in one piece of part work it finds an untouched starter notebook, points
+  `sync_library` at the library with the session, a cursor of 0 and the younger library left, forgets every version
+  and keeps every base, and queues every notebook, note and block (storage's `queue_everything`). The rounds then
+  pull from 0. A record whose payload equals its kept base is still pushed when it has no version, as a create, since
+  the library joined may not hold it.
+- **The starter notebook is dropped before the first pulled page that brings another notebook**, not after the whole
+  pull as step 4 first said: applied first, that notebook would meet the starter notebook's name, and the merge would
+  number one of them, so the person's real notebook could end up named `Notebook 2` on every device. The drop is a
+  remote change of its own that removes the starter notebook's blocks, notes and notebook, none of them staying
+  queued, and the app switches to the first notebook listed once the open one is gone. A starter notebook that the
+  server holds as a record of the library joined, or that was written in or renamed since joining, is kept.
+- **Leaving** happens at the end of a round whose push found nothing left to send: sign in to the younger library,
+  `DELETE` it, delete its key, and clear `left_library_id`, so a crash leaves it to the next round.
+- **A library that is gone** is found by `notFound` on a pull or a push, or on signing in to the file's own library:
+  its key is deleted and the key store read again, which joins the oldest left or starts a library. `unauthorized`
+  signs in again. A round connects again at most twice.
+- **A key whose library the server does not know** is skipped until the next read. The key of a library this
+  device is starting is remembered until its claim is answered, so a claim that met no reply is retried rather than
+  skipped; the key is deleted if an older key arrives first.
+
+`docs/not-yet.md` lists what this leaves out: the starter notebook kept in memory only, a key never claimed, the
+joining part work's length, and leaving a library whose sign-in is refused.
+
 ### A copied library file
 
 When `sync_library.device_id` is not this device's id, the file was made on another device and copied here. The
@@ -1064,10 +1102,12 @@ The socket thread holds a clone of the connection's TCP stream, which the sync t
 socket has a number, so news from one the sync thread has given up is dropped, and one that opens after it was
 given up is shut at once.
 
-Until joining is built (#158), a program syncs as the device whose access is in the file `NOTEBOOK_SYNC_ACCESS`
-names: the library, the session's token, the library key and the writer. `make-sync-access` in
-`notebook-test-support` starts a scratch library on a server and writes one such file for each device
-(`docs/not-yet.md`).
+A program's engine joins on its own (#158): the sync thread runs `notebook-sync`'s rounds, which ask the key store
+through the app and the server through `RoundStep::Account`, and takes the time and random bytes from the system
+(`notebook-sync-net`'s `SystemSources`). It reads the key store again at each `Foreground` and every
+`KEY_STORE_READ_INTERVAL` (10 minutes) while the app is in front, and opens the socket again on whichever library
+the device is signed in to after joining another or signing in again. A socket's `libraryDeleted` or
+`unauthorized` asks for a round, whose requests then meet `notFound` or `unauthorized` and act on it.
 
 The sync thread reaches the library file by part work ("How the engine's tables live in the file and are reached").
 It never writes a notebook, note or block: those go through the interface thread ("Applying a slice").
@@ -1447,15 +1487,23 @@ How the contract runs (#152):
   dropped at joining; a library joining the oldest and deleting itself; a device finding its library gone; the same
   order key on two devices; an undo cut by a remote change; an unavailable server; an expired cursor; a crash between push and
   bases; a newer-format record held and never overwritten.
-- **As built (#153)**: `notebook-test-support`'s `sync_harness` gives `HarnessServer`, which claims one library on
-  a `MemoryServer` for its first device and admits each other by the proof of the key, each then signed in, so every
-  device is given the library key directly; `DeviceEngine`, which runs a round of a device's `SyncRounds` on the
+- **As built (#153)**: `notebook-test-support`'s `sync_harness` gave `HarnessServer`, which claimed one library on
+  a `MemoryServer` for its first device and admitted each other by the proof of the key, each then signed in, so
+  every device was given the library key directly (until #158, below); `DeviceEngine`, which runs a round of a device's `SyncRounds` on the
   caller's thread, running its part work through the device's storage thread and passing each message to the app
   through a `SyncEngineLink` of the harness's, and can stop where a device would store the bases of a push; and
   `sync_library_file`, which brings a library file in step with the server before any app opens it. A script's
   first device pushes the scene's library that way and each other device pulls it into a new file, so every device
-  starts with the same library, synced, in place of joining (#158). Rounds run only at a script's `sync` steps; no
-  socket is opened and no request is lost or answered twice yet.
+  starts with the same library, synced. Rounds run only at a script's `sync` steps; no socket is opened and no
+  request is lost or answered twice yet.
+- **As built (#158)**: each device has a `host_test::TestKeyStore` of its own, and the devices of a scene share their
+  library keys from the start, as iCloud Keychain carries them, so the first device starts a library before its
+  app launches and every other joins it. With `devices A B apart`, each device starts with a key store of its own
+  and syncs nothing before its app launches; `library keys reach every device` makes them share from then on. A
+  device's engine takes its time from a clock that stays at the server's time and its seed in milliseconds, and its
+  random bytes from the seed (`sync_harness::HarnessSources`), so the first device's library is the oldest and every
+  run makes the same ids. The engine's key store requests go through the app to the test host, and before the app
+  launches the harness answers them from the key store itself.
 - **Generated multi-device runs**: a seeded schedule of edits on each device (typing, deleting, Return, Backspace,
   moving a block, a new note, Recently Deleted, restoring, deleting for good, renaming and making notebooks) mixed with
   sync steps, lost replies and crashes. After every device syncs twice with nothing new, every library holds the same

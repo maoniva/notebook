@@ -1,14 +1,11 @@
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use notebook_store::{PartWorkSender, StoreError};
-use notebook_sync::{
-    PartWorkAnswer, RoundStep, SyncAccess, SyncPartWork, SyncPartWorkJob, SyncRounds,
-};
+use notebook_sync::{PartWorkAnswer, RoundStep, SyncPartWork, SyncPartWorkJob, SyncRounds};
 use notebook_sync_contract::{SyncEngine, ToEngine};
-use ring::rand::{SecureRandom, SystemRandom};
 use sync_protocol::{ServerAnswer, ServerFailure, ServerFrame, SignedIn, SocketEvent, SyncServer};
 
 use crate::backoff::Backoff;
@@ -16,14 +13,20 @@ use crate::engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
 use crate::network_server::NetworkServer;
 use crate::server_address::SyncServerAddress;
 use crate::server_socket::{PING_INTERVAL, SocketStopper};
+use crate::system_sources::SystemSources;
+
+/// How often the engine reads the key store again while the app is in front, since the key store says nothing when
+/// another device's library key arrives.
+pub const KEY_STORE_READ_INTERVAL: Duration = Duration::from_secs(600);
 
 /// Starts the sync thread and returns the app's end of it.
 ///
-/// The thread syncs the library open on the storage thread with the server at `address` as a device with `access`,
-/// reaching the library file through `part_work`.
+/// The thread syncs the library open on the storage thread with the server at `address`, reaching the library file
+/// through `part_work`, and joins the oldest library whose key the host's key store holds, or starts one.
 ///
 /// The thread starts nothing before the app's first [`ToEngine::Foreground`]. It runs a round then, at each
-/// `Foreground` and `Saved`, when the socket says another device changed something or opens again, and after a
+/// `Foreground` and `Saved`, every [`KEY_STORE_READ_INTERVAL`] while the app is in front, reading the key store
+/// again, when the socket says another device changed something or opens again, and after a
 /// failure once its [`Backoff`] has passed while the app is in front. While the app is in front it keeps the socket
 /// open, through a socket thread of its own, and opens it again after it closes, with a backoff of its own. At
 /// [`ToEngine::Background`] it closes the socket and waits for no backoff, but finishes the round under way and runs
@@ -35,23 +38,15 @@ use crate::server_socket::{PING_INTERVAL, SocketStopper};
 ///
 /// # Panics
 ///
-/// The sync thread panics when the operating system gives no random bytes for a nonce, rather than seal a payload
-/// under one that may repeat.
+/// The sync thread panics when the operating system gives no random bytes for a key or a nonce, rather than make
+/// one that may repeat.
 pub fn start_sync_thread(
     address: SyncServerAddress,
-    access: SyncAccess,
     part_work: PartWorkSender,
 ) -> std::io::Result<SyncEngine> {
     let (arrivals_sender, arrivals) = mpsc::channel();
     let outbox = Arc::new(AppOutbox::default());
-    let random = SystemRandom::new();
-    let rounds = SyncRounds::new(access, move || {
-        let mut nonce = [0; 12];
-        random
-            .fill(&mut nonce)
-            .expect("the operating system gives random bytes");
-        nonce
-    });
+    let rounds = SyncRounds::new(SystemSources::default());
     let mut sync_thread = SyncThread {
         rounds,
         server: NetworkServer::new(address),
@@ -65,7 +60,9 @@ pub fn start_sync_thread(
         round_failure: None,
         round_backoff: Backoff::default(),
         round_retry_at: None,
+        key_store_read_at: None,
         socket: SocketState::Shut,
+        socket_signed: None,
         socket_number: 0,
         socket_backoff: Backoff::default(),
         socket_retry_at: None,
@@ -96,7 +93,9 @@ struct SyncThread {
     round_failure: Option<ServerFailure>,
     round_backoff: Backoff,
     round_retry_at: Option<Instant>,
+    key_store_read_at: Option<Instant>,
     socket: SocketState,
+    socket_signed: Option<SignedIn>,
     socket_number: u64,
     socket_backoff: Backoff,
     socket_retry_at: Option<Instant>,
@@ -106,10 +105,14 @@ impl SyncThread {
     fn run(&mut self) {
         while !self.closed {
             self.run_steps();
-            let deadline = [self.round_retry_at, self.socket_retry_at]
-                .into_iter()
-                .flatten()
-                .min();
+            let deadline = [
+                self.round_retry_at,
+                self.socket_retry_at,
+                self.key_store_read_at,
+            ]
+            .into_iter()
+            .flatten()
+            .min();
             let arrival = match deadline {
                 Some(deadline) => self
                     .arrivals
@@ -129,22 +132,23 @@ impl SyncThread {
         self.shut_socket();
     }
 
-    const fn signed(&self) -> SignedIn {
-        self.rounds.access().signed
-    }
-
     fn run_steps(&mut self) {
         loop {
             match self.rounds.next_step() {
-                RoundStep::Pull(request) => {
-                    let answer = self.server.pull(self.signed(), &request);
+                RoundStep::Pull(signed, request) => {
+                    let answer = self.server.pull(signed, &request);
                     self.note_answer(&answer);
                     self.rounds.take_pull_answer(answer);
                 }
-                RoundStep::Push(request) => {
-                    let answer = self.server.push(self.signed(), &request);
+                RoundStep::Push(signed, request) => {
+                    let answer = self.server.push(signed, &request);
                     self.note_answer(&answer);
                     self.rounds.take_push_answer(answer);
+                }
+                RoundStep::Account(request) => {
+                    let answer = request.ask(&mut self.server);
+                    self.note_answer(&answer);
+                    self.rounds.take_account_answer(answer);
                 }
                 RoundStep::RunPartWork(work) => {
                     self.round_under_way = true;
@@ -152,12 +156,24 @@ impl SyncThread {
                     self.rounds.take_part_work_answer(answer);
                 }
                 RoundStep::Tell(message) => self.outbox.put(message),
-                RoundStep::Wait => return,
+                RoundStep::Wait => {
+                    self.follow_signed_in();
+                    return;
+                }
                 RoundStep::Rest => {
                     self.round_rested();
+                    self.follow_signed_in();
                     return;
                 }
             }
+        }
+    }
+
+    fn follow_signed_in(&mut self) {
+        if self.rounds.signed_in() != self.socket_signed {
+            self.shut_socket();
+            self.socket_retry_at = None;
+            self.open_socket();
         }
     }
 
@@ -199,12 +215,14 @@ impl SyncThread {
                 self.round_backoff.start_again();
                 self.socket_backoff.start_again();
                 self.socket_retry_at = None;
+                self.key_store_read_at = Some(Instant::now() + KEY_STORE_READ_INTERVAL);
                 self.open_socket();
             }
             ToEngine::Background => {
                 self.in_front = false;
                 self.round_retry_at = None;
                 self.socket_retry_at = None;
+                self.key_store_read_at = None;
                 self.shut_socket();
             }
             ToEngine::Close => {
@@ -226,16 +244,23 @@ impl SyncThread {
             self.socket_retry_at = None;
             self.open_socket();
         }
+        if self.key_store_read_at.is_some_and(|read_at| read_at <= now) {
+            self.key_store_read_at = Some(now + KEY_STORE_READ_INTERVAL);
+            self.rounds.read_key_store_again();
+        }
     }
 
     fn open_socket(&mut self) {
         if !self.in_front || self.closed || !matches!(self.socket, SocketState::Shut) {
             return;
         }
+        let Some(signed) = self.rounds.signed_in() else {
+            return;
+        };
+        self.socket_signed = Some(signed);
         self.socket_number += 1;
         let number = self.socket_number;
         let address = self.server.address().clone();
-        let signed = self.signed();
         let arrivals = self.arrivals_sender.clone();
         let started = thread::Builder::new()
             .name("sync socket".to_owned())
@@ -252,6 +277,7 @@ impl SyncThread {
             stopper.stop();
         }
         self.socket = SocketState::Shut;
+        self.socket_signed = None;
         self.socket_number += 1;
     }
 
@@ -277,8 +303,11 @@ impl SyncThread {
                 self.socket_backoff.start_again();
                 self.rounds.want_round();
             }
-            SocketNews::Frame(ServerFrame::ChangesAvailable { .. }) => self.rounds.want_round(),
-            SocketNews::Frame(ServerFrame::LibraryDeleted | ServerFrame::Unauthorized) => {}
+            SocketNews::Frame(
+                ServerFrame::ChangesAvailable { .. }
+                | ServerFrame::LibraryDeleted
+                | ServerFrame::Unauthorized,
+            ) => self.rounds.want_round(),
             SocketNews::Closed(_code) => self.socket_closed(None),
         }
     }

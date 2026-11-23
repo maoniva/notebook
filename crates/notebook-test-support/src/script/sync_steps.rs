@@ -23,6 +23,17 @@ pub enum SyncStep {
     ExpectLibraryWrites(Vec<LibraryWrite>),
     /// A remote change from a scripted sync engine that puts the text in the block.
     RemoteChangePutsText { block: BlockName, text: String },
+    /// Every device's key store shares its library keys with every other's from now on, as when the person signs
+    /// each device in to one account.
+    KeysReachEveryDevice,
+    /// How many libraries the server of a script of several devices holds, deleted ones left out.
+    ExpectServerLibraries(usize),
+    /// How many library keys the device's key store holds.
+    ExpectLibraryKeys(usize),
+    /// Every device is signed in to one library, the oldest any device was signed in to during the run.
+    ExpectEveryDeviceOnTheOldestLibrary,
+    /// The server deletes every library it holds, as the owner emptying it by hand would.
+    ServerDeletesEveryLibrary,
 }
 
 /// What a step does to the server of a script of several devices.
@@ -71,6 +82,21 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Sync(SyncStep::Server(ServerStep::HasRoom)))
     }),
     ("expect library writes", read_expect_library_writes),
+    ("library keys reach every device", |_| {
+        Ok(Step::Sync(SyncStep::KeysReachEveryDevice))
+    }),
+    ("expect libraries on the server", |values| {
+        Ok(Step::Sync(SyncStep::ExpectServerLibraries(count(values)?)))
+    }),
+    ("expect every device on the oldest library", |_| {
+        Ok(Step::Sync(SyncStep::ExpectEveryDeviceOnTheOldestLibrary))
+    }),
+    ("server deletes every library", |_| {
+        Ok(Step::Sync(SyncStep::ServerDeletesEveryLibrary))
+    }),
+    ("expect library keys", |values| {
+        Ok(Step::Sync(SyncStep::ExpectLibraryKeys(count(values)?)))
+    }),
     ("remote change puts", |values| {
         let block = block_name(values)?;
         values.exactly("text")?;
@@ -78,6 +104,13 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Sync(SyncStep::RemoteChangePutsText { block, text }))
     }),
 ];
+
+fn count(values: &mut Values) -> Result<usize, String> {
+    let word = values.word("a count")?;
+    word.text
+        .parse()
+        .map_err(|_not_a_count| format!("expected a count, but found {}", word.text))
+}
 
 fn read_expect_sync_status(values: &mut Values) -> Result<Step, String> {
     if values.next_is("none") {

@@ -291,9 +291,11 @@ runs the wizard and asks for a build with it (`docs/design/sync.md`, the protoco
   `config/sync-server`, such as `NOTEBOOK_BUILT_IN_SYNC_SERVER=$(cat config/sync-server)` before the build; the
   bundle and install scripts do not set it yet (`docs/not-yet.md`). `NOTEBOOK_SYNC_SERVER` is read at launch, and
   only by a debug build.
-- Until a device can join a library itself, a program with an address syncs only with the access file that
-  `NOTEBOOK_SYNC_ACCESS` names, which `cargo run -p notebook-test-support --bin make-sync-access -- <address>
-  <folder under /var/tmp> <devices>` writes for a new scratch library.
+- A program with an address joins on its own: it reads the library keys in its key store, joins the oldest, or
+  starts a library at once when there is none and writes its key there. On the Mac and the iPhone that is iCloud
+  Keychain, so a program with an address syncs the library it opens with the person's real library key. On Linux
+  the key is a file in the data folder; `tools/sync-library-key.py` copies one to another data folder under
+  `/var/tmp`, so a second program there joins the first one's library.
 
 `livetree task deploy-sync-worker-test` runs the wizard end to end with no account, against a stand-in wrangler that
 starts the real Worker locally, and checks every step but the three that are the owner's.

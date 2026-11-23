@@ -54,7 +54,7 @@ impl PushBatch {
             RecordName::parse(&record_name(id)).expect("a record name the client makes is valid");
         let expected_version = agreed.as_ref().and_then(|agreed| agreed.version);
         match (change.content.as_ref().map(payload), agreed) {
-            (Some(plain), Some(Agreed { base, .. })) if plain == base => {
+            (Some(plain), Some(agreed)) if agreed.version.is_some() && plain == agreed.base => {
                 self.settled.push(PushedRecord::Settled {
                     id,
                     change_number,

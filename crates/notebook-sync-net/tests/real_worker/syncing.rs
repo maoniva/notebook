@@ -1,21 +1,10 @@
 use std::time::{Duration, Instant};
 
 use notebook_sync_contract::SyncStatus;
-use notebook_sync_net::DevelopmentAccess;
-use notebook_test_support::make_sync_access;
 
-use crate::real_worker::devices::TestDevice;
+use crate::real_worker::devices::{SharedLibraryKeys, TestDevice};
 use crate::real_worker::network::CuttableNetwork;
 use crate::real_worker::worker_address;
-
-fn two_accesses(folder: &str) -> (DevelopmentAccess, DevelopmentAccess) {
-    let files = make_sync_access(&worker_address(), std::path::Path::new(folder), 2)
-        .expect("two devices join a new library");
-    let read = |index: usize| DevelopmentAccess::read(&files[index]).expect("the access reads");
-    let accesses = (read(0), read(1));
-    let _ignored = std::fs::remove_dir_all(folder);
-    accesses
-}
 
 fn worker_host_and_port() -> String {
     worker_address()
@@ -26,15 +15,12 @@ fn worker_host_and_port() -> String {
 
 #[test]
 fn an_edit_reaches_the_other_device_through_the_socket_within_seconds() {
-    let (first, second) = two_accesses(&format!(
-        "/var/tmp/notebook-rust/tests/notebook-sync-net/access-{}-a",
-        std::process::id()
-    ));
-    let mut writing = TestDevice::start(&worker_address(), &first);
-    let mut reading = TestDevice::start(&worker_address(), &second);
-    writing.wait_until("up to date", |device| {
+    let library_keys = SharedLibraryKeys::default();
+    let mut writing = TestDevice::start(&worker_address(), &library_keys);
+    writing.wait_until("up to date on a library it started", |device| {
         device.status == Some(SyncStatus::UpToDate)
     });
+    let mut reading = TestDevice::start(&worker_address(), &library_keys);
     reading.wait_until("up to date", |device| {
         device.status == Some(SyncStatus::UpToDate)
     });
@@ -52,17 +38,15 @@ fn an_edit_reaches_the_other_device_through_the_socket_within_seconds() {
 }
 
 #[test]
-fn a_device_whose_network_is_cut_mid_push_catches_up_when_it_returns() {
-    let (first, second) = two_accesses(&format!(
-        "/var/tmp/notebook-rust/tests/notebook-sync-net/access-{}-b",
-        std::process::id()
-    ));
+fn a_device_whose_network_is_cut_mid_push_catches_up_keeping_both_versions_of_the_block_it_edited_away()
+ {
+    let library_keys = SharedLibraryKeys::default();
     let network = CuttableNetwork::to(&worker_host_and_port());
-    let mut cut_off = TestDevice::start(&network.address(), &first);
-    let mut other = TestDevice::start(&worker_address(), &second);
-    cut_off.wait_until("up to date", |device| {
+    let mut cut_off = TestDevice::start(&network.address(), &library_keys);
+    cut_off.wait_until("up to date on a library it started", |device| {
         device.status == Some(SyncStatus::UpToDate)
     });
+    let mut other = TestDevice::start(&worker_address(), &library_keys);
     other.wait_until("up to date", |device| {
         device.status == Some(SyncStatus::UpToDate)
     });
@@ -84,19 +68,15 @@ fn a_device_whose_network_is_cut_mid_push_catches_up_when_it_returns() {
     cut_off.save_block(1, "Pushed as the network went, then edited offline");
 
     network.bring_back();
-    cut_off.wait_until("both blocks, up to date", |device| {
-        device.status == Some(SyncStatus::UpToDate)
-            && device.note_texts()
-                == [
-                    "Pushed as the network went, then edited offline",
-                    "Written while the first was away",
-                ]
+    let kept_both = [
+        "Pushed as the network went",
+        "Written while the first was away",
+        "Pushed as the network went, then edited offline",
+    ];
+    cut_off.wait_until("all three blocks, up to date", |device| {
+        device.status == Some(SyncStatus::UpToDate) && device.note_texts() == kept_both
     });
-    other.wait_until("the offline edit", |device| {
-        device.note_texts()
-            == [
-                "Pushed as the network went, then edited offline",
-                "Written while the first was away",
-            ]
+    other.wait_until("the offline edit beside the pushed text", |device| {
+        device.note_texts() == kept_both
     });
 }

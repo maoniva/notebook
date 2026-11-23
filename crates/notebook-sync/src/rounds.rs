@@ -1,18 +1,28 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-use notebook_store::{ChangeNumber, ContentId, RemoteChange, StoreError};
+use notebook_model::NotebookId;
+use notebook_store::{ContentId, RemoteChange, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
-    Cursor, Generation, PullReply, PullRequest, PushReply, PushRequest, Sequence, ServerAnswer,
-    ServerFailure, ServerRecord,
+    Cursor, Generation, LibraryId, PullReply, PullRequest, PushRequest, Sequence, ServerAnswer,
+    ServerRecord, SignedIn,
 };
 
 use crate::access::SyncAccess;
+use crate::account::{AccountReply, AccountRequest};
+use crate::joining::Joining;
 use crate::merging::{merged_slice, record_to_read};
-use crate::part_work::{MergeReading, PartWorkAnswer, QueuedRecord, SyncPartWork, SyncReceipt};
+use crate::part_work::{MergeReading, PartWorkAnswer, SyncPartWork, SyncReceipt};
 use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::PushBatch;
+use crate::sources::EngineSources;
+
+mod connecting;
+mod push_passes;
+mod starter_drop;
+
+use starter_drop::PageAfterDrop;
 
 /// The most records a remote change holds, so that writing one keeps a save waiting no longer than a short write.
 pub const SLICE_RECORDS: usize = 32;
@@ -35,10 +45,12 @@ const FIRST_CURSOR: Cursor = Cursor {
 /// What the rounds want done next, which whoever steps them does and answers.
 #[derive(Debug)]
 pub enum RoundStep {
-    /// Ask the server for a page; answer with [`SyncRounds::take_pull_answer`].
-    Pull(PullRequest),
-    /// Push to the server; answer with [`SyncRounds::take_push_answer`].
-    Push(PushRequest),
+    /// Ask the server for a page, signed in as given; answer with [`SyncRounds::take_pull_answer`].
+    Pull(SignedIn, PullRequest),
+    /// Push to the server, signed in as given; answer with [`SyncRounds::take_push_answer`].
+    Push(SignedIn, PushRequest),
+    /// Ask the server a request of joining; answer with [`SyncRounds::take_account_answer`].
+    Account(AccountRequest),
     /// Run part work on the storage thread; answer with [`SyncRounds::take_part_work_answer`].
     RunPartWork(SyncPartWork),
     /// Send the app a message of the sync contract.
@@ -54,12 +66,20 @@ pub enum RoundStep {
 /// Its inputs are the sync contract's messages, the server's answers and the answers to part work, and its outputs
 /// the [`RoundStep`]s.
 ///
-/// A round pulls every page from the stored cursor, applies each in slices of at most [`SLICE_RECORDS`] records as
-/// remote changes, one at a time, reading and merging again those storage refused, and then pushes what the change
-/// queue holds, in passes, until it holds nothing to send.
+/// A round first connects, at the first and after a return to the front or a failure: it reads the key store and
+/// the file, and signs in to the oldest library, joining it or starting one as "Joining" in `docs/design/sync.md`
+/// says. Then it pulls every page from the stored cursor, applies each in slices of at most [`SLICE_RECORDS`]
+/// records as remote changes, one at a time, reading and merging again those storage refused; after joining it drops
+/// an untouched starter notebook; then it pushes what the change queue holds, in passes, until it holds nothing to
+/// send; and last it deletes a younger library it left.
 pub struct SyncRounds {
-    access: SyncAccess,
-    nonces: Box<dyn FnMut() -> [u8; 12] + Send>,
+    access: Option<SyncAccess>,
+    sources: Box<dyn EngineSources>,
+    joining: Joining,
+    connect_wanted: bool,
+    reconnects: u32,
+    starter: Option<NotebookId>,
+    left_library: Option<LibraryId>,
     lifecycle: EngineLifecycle,
     round_wanted: bool,
     status: Option<SyncStatus>,
@@ -89,6 +109,12 @@ enum EngineLifecycle {
 #[derive(Debug)]
 enum RoundState {
     Resting,
+    Connecting,
+    Leaving,
+    DroppingStarter {
+        change: Option<RemoteChangeNumber>,
+        page: PageAfterDrop,
+    },
     ReadingCursor,
     Pulling,
     Applying(Applying),
@@ -132,12 +158,17 @@ enum Awaited {
 }
 
 impl SyncRounds {
-    /// Rounds for a device with `access`, sealing with the nonces `nonces` gives. They start nothing before the first
+    /// Rounds for a device whose time and random bytes come from `sources`. They start nothing before the first
     /// [`ToEngine::Foreground`].
-    pub fn new(access: SyncAccess, nonces: impl FnMut() -> [u8; 12] + Send + 'static) -> Self {
+    pub fn new(sources: impl EngineSources + 'static) -> Self {
         Self {
-            access,
-            nonces: Box::new(nonces),
+            access: None,
+            sources: Box::new(sources),
+            joining: Joining::default(),
+            connect_wanted: true,
+            reconnects: 0,
+            starter: None,
+            left_library: None,
             lifecycle: EngineLifecycle::NotStarted,
             round_wanted: false,
             status: None,
@@ -156,7 +187,7 @@ impl SyncRounds {
                 if self.lifecycle == EngineLifecycle::NotStarted {
                     self.lifecycle = EngineLifecycle::Started;
                 }
-                self.round_wanted = true;
+                self.read_key_store_again();
             }
             ToEngine::Saved => self.round_wanted = true,
             ToEngine::Close => {
@@ -167,14 +198,22 @@ impl SyncRounds {
             ToEngine::ChangeApplied { change, refused } => {
                 self.take_change_applied(change, &refused);
             }
-            ToEngine::Background | ToEngine::KeyStoreAnswered(_) => {}
+            ToEngine::KeyStoreAnswered(answer) => self.take_key_store_answer(answer),
+            ToEngine::Background => {}
         }
     }
 
-    /// The access the rounds sync with.
+    /// The library and the session the rounds sync with, once the device is signed in to one.
     #[must_use]
-    pub const fn access(&self) -> &SyncAccess {
-        &self.access
+    pub fn signed_in(&self) -> Option<SignedIn> {
+        self.access.as_ref().map(|access| access.signed)
+    }
+
+    /// Asks for a round that first reads the key store again, as at a return to the front and every 10 minutes in
+    /// front, since the key store says nothing when a library's key arrives.
+    pub const fn read_key_store_again(&mut self) {
+        self.connect_wanted = true;
+        self.round_wanted = true;
     }
 
     /// Asks for a round, as the server saying another device changed something does.
@@ -203,7 +242,17 @@ impl SyncRounds {
     fn start_round(&mut self) {
         self.round_wanted = false;
         self.cursor_held_back = false;
+        self.reconnects = 0;
         self.tell_status(SyncStatus::Syncing);
+        if self.access.is_none() || self.connect_wanted {
+            self.connect_wanted = false;
+            self.connect();
+            return;
+        }
+        self.read_cursor();
+    }
+
+    fn read_cursor(&mut self) {
         self.state = RoundState::ReadingCursor;
         self.steps
             .push_back(RoundStep::RunPartWork(SyncPartWork::ReadCursor));
@@ -211,15 +260,8 @@ impl SyncRounds {
 
     fn end_round(&mut self, status: SyncStatus) {
         self.state = RoundState::Resting;
+        self.starter = None;
         self.tell_status(status);
-    }
-
-    fn fail_round(&mut self, failure: &ServerFailure) {
-        let status = match failure {
-            ServerFailure::NoReply => SyncStatus::Offline,
-            ServerFailure::Refused(_) | ServerFailure::BrokeProtocol(_) => SyncStatus::Unavailable,
-        };
-        self.end_round(status);
     }
 
     fn tell_status(&mut self, status: SyncStatus) {
@@ -242,30 +284,9 @@ impl SyncRounds {
                 } else {
                     AfterApplying::Push(1)
                 };
-                let records = opened_records(&self.access, &reply.records, &reply.deletions);
-                self.start_applying(records, Some(reply.cursor), then);
-            }
-            Err(failure) => self.fail_round(&failure),
-        }
-    }
-
-    /// Takes the answer to the last [`RoundStep::Push`].
-    pub fn take_push_answer(&mut self, answer: ServerAnswer<PushReply>) {
-        let RoundState::Pushing { pass, batch } =
-            std::mem::replace(&mut self.state, RoundState::Resting)
-        else {
-            return;
-        };
-        match answer {
-            Ok(reply) => {
-                let (pushed, conflicts) = batch.results(reply);
-                self.state = RoundState::WritingPushed {
-                    pass,
-                    conflicts,
-                    sent: true,
-                };
-                self.steps
-                    .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(pushed)));
+                let records =
+                    opened_records(self.syncing_access(), &reply.records, &reply.deletions);
+                self.apply_page(records, reply.cursor, then);
             }
             Err(failure) => self.fail_round(&failure),
         }
@@ -281,6 +302,15 @@ impl SyncRounds {
             std::mem::replace(&mut self.state, RoundState::Resting),
             answer,
         ) {
+            (joining @ (RoundState::Connecting | RoundState::Leaving), answer) => {
+                self.state = joining;
+                let outcome = self.joining.take_part_work_answer(answer);
+                self.follow_joining(outcome);
+            }
+            (
+                RoundState::DroppingStarter { change: None, page },
+                PartWorkAnswer::StarterToDrop(removed),
+            ) => self.drop_starter(removed, page),
             (RoundState::ReadingCursor, PartWorkAnswer::Cursor(cursor)) => {
                 let cursor = cursor.unwrap_or(FIRST_CURSOR);
                 self.generation = cursor.generation;
@@ -299,12 +329,12 @@ impl SyncRounds {
                 PartWorkAnswer::Done,
             ) => {
                 if !conflicts.is_empty() {
-                    let records = opened_records(&self.access, &conflicts, &[]);
+                    let records = opened_records(self.syncing_access(), &conflicts, &[]);
                     self.start_applying(records, None, AfterApplying::Push(pass + 1));
                 } else if sent {
                     self.start_push_pass(pass + 1);
                 } else {
-                    self.end_round(SyncStatus::UpToDate);
+                    self.push_ended(true);
                 }
             }
             (_, _) => self.end_round(SyncStatus::Unavailable),
@@ -313,8 +343,9 @@ impl SyncRounds {
 
     fn pull(&mut self, cursor: Cursor) {
         self.state = RoundState::Pulling;
+        let signed = self.syncing_access().signed;
         self.steps
-            .push_back(RoundStep::Pull(PullRequest { cursor }));
+            .push_back(RoundStep::Pull(signed, PullRequest { cursor }));
     }
 
     fn start_applying(
@@ -372,7 +403,13 @@ impl SyncRounds {
     fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
         let mut items = Vec::new();
         let mut records = Vec::new();
-        for (item, receipt) in merged_slice(&applying.slice, reading, &mut *self.nonces) {
+        let sources = &mut self.sources;
+        let mut nonce = || {
+            let mut nonce = [0; 12];
+            sources.fill_random(&mut nonce);
+            nonce
+        };
+        for (item, receipt) in merged_slice(&applying.slice, reading, &mut nonce) {
             records.push((item.id, receipt));
             items.push(item);
         }
@@ -399,6 +436,13 @@ impl SyncRounds {
     }
 
     fn take_change_applied(&mut self, change: RemoteChangeNumber, refused: &[ContentId]) {
+        if matches!(self.state, RoundState::DroppingStarter { change: Some(dropped), .. } if dropped == change)
+            && let RoundState::DroppingStarter { page, .. } =
+                std::mem::replace(&mut self.state, RoundState::Resting)
+        {
+            self.applied_starter_drop(page);
+            return;
+        }
         let RoundState::Applying(applying) = &self.state else {
             return;
         };
@@ -442,49 +486,5 @@ impl SyncRounds {
             AfterApplying::PullNext(cursor) => self.pull(cursor),
             AfterApplying::Push(pass) => self.start_push_pass(pass),
         }
-    }
-
-    fn start_push_pass(&mut self, pass: u32) {
-        if pass > PUSH_PASSES {
-            self.end_round(SyncStatus::UpToDate);
-            return;
-        }
-        self.read_queue(pass, PushBatch::default(), ChangeNumber(0));
-    }
-
-    fn read_queue(&mut self, pass: u32, batch: PushBatch, after: ChangeNumber) {
-        self.state = RoundState::ReadingQueue { pass, batch };
-        self.steps
-            .push_back(RoundStep::RunPartWork(SyncPartWork::ReadChangeQueue {
-                after,
-                count: QUEUE_ROWS_READ,
-            }));
-    }
-
-    fn take_queue_rows(&mut self, pass: u32, mut batch: PushBatch, rows: Vec<QueuedRecord>) {
-        let read_every_row = rows.len() < usize::try_from(QUEUE_ROWS_READ).unwrap_or(usize::MAX);
-        let after = rows.last().map(|row| row.change.change_number);
-        for row in rows {
-            let nonce = (self.nonces)();
-            batch.add(&self.access, row, nonce);
-        }
-        if let Some(after) = after.filter(|_| !read_every_row && !batch.is_full()) {
-            self.read_queue(pass, batch, after);
-            return;
-        }
-        if batch.sends_nothing() {
-            let settled = batch.take_settled();
-            self.state = RoundState::WritingPushed {
-                pass,
-                conflicts: Vec::new(),
-                sent: false,
-            };
-            self.steps
-                .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(settled)));
-            return;
-        }
-        let request = batch.request(self.generation);
-        self.state = RoundState::Pushing { pass, batch };
-        self.steps.push_back(RoundStep::Push(request));
     }
 }

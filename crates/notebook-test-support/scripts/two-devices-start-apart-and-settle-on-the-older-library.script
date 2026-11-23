@@ -1,0 +1,47 @@
+# Two devices start apart with no library key, and each writes in the note of its starter notebook. At its first
+# round each starts a library of its own and pushes its notes there. When the library keys reach every device, both
+# settle on the older library, A's, whose id is the smaller: B joins it with its notes, then deletes its own library
+# from the server and its key from the key store, which takes it from both devices. Both notebooks stay, and the one
+# made later by id is numbered.
+
+devices A B apart
+library empty
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: window gains focus
+on A: type "Written on A"
+on A: wait 1000 ms
+on B: refresh
+on B: window gains focus
+on B: type "Written on B"
+on B: wait 1000 ms
+
+sync A
+sync B
+expect libraries on the server 2
+on A: expect library keys 1
+on B: expect library keys 1
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+library keys reach every device
+on A: expect library keys 2
+on B: expect library keys 2
+sync all
+expect libraries on the server 1
+expect every device on the oldest library
+on A: expect library keys 1
+on B: expect library keys 1
+on A: expect library notebooks "Notebook" with 1 note, "Notebook 2" with 1 note
+on B: expect library notebooks "Notebook" with 1 note, "Notebook 2" with 1 note
+on A: expect note 1 blocks body "Written on A"
+on B: expect note 1 blocks body "Written on B"
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+on A: refresh
+on B: refresh

@@ -158,6 +158,7 @@ impl ScriptRun {
             sync,
             scripted_sync,
         };
+        run.hand_over_key_store().map_err(failure)?;
         run.take_requests();
         Ok(Some(run))
     }

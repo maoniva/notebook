@@ -72,6 +72,9 @@ pub struct Scene {
     pub first_step_line: usize,
     /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
     pub devices: Vec<String>,
+    /// Whether the devices start apart: each with the scene's library and a key store of its own, syncing nothing
+    /// before its app launches, until `library keys reach every device`.
+    pub devices_apart: bool,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
     /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
@@ -170,7 +173,7 @@ pub struct SceneLines {
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
-    devices: Option<Vec<String>>,
+    devices: Option<(Vec<String>, bool)>,
     scripted_sync_engine: Option<()>,
 }
 
@@ -312,7 +315,8 @@ impl SceneLines {
                 .sidebars_at_first_launch
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
-            devices: self.devices.unwrap_or_default(),
+            devices_apart: self.devices.as_ref().is_some_and(|(_, apart)| *apart),
+            devices: self.devices.map(|(devices, _)| devices).unwrap_or_default(),
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
         })
@@ -328,17 +332,22 @@ fn read_hosts(values: &mut Values<'_>) -> Result<Vec<HostKind>, String> {
     Ok(hosts)
 }
 
-fn read_devices(values: &mut Values<'_>) -> Result<Vec<String>, String> {
+fn read_devices(values: &mut Values<'_>) -> Result<(Vec<String>, bool), String> {
     let mut devices: Vec<String> = Vec::new();
+    let mut apart = false;
     while !values.rest_is_empty() {
         let name = values.word("a device's name")?.text.clone();
+        if name == "apart" && values.rest_is_empty() {
+            apart = true;
+            break;
+        }
         if devices.contains(&name) {
             return Err(format!("the device {name} is named twice"));
         }
         devices.push(name);
     }
     if (2..=4).contains(&devices.len()) {
-        Ok(devices)
+        Ok((devices, apart))
     } else {
         Err("a scene names two to four devices".to_owned())
     }

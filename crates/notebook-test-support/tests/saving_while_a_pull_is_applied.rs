@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use host_test::TestKeyStore;
+use notebook_app::{KeyStoreServices, key_store_answer};
 use notebook_model::{
     Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
 };
@@ -72,6 +74,7 @@ fn note_of_blocks(notebook: u8, note: u8, texts: &[String]) -> Save {
 struct InterfaceThread {
     storage: Storage,
     next_request: u64,
+    key_store: TestKeyStore,
 }
 
 impl InterfaceThread {
@@ -113,8 +116,9 @@ fn a_save_that_comes_due_while_a_large_remote_change_is_applied_waits_behind_one
         .collect();
     let pushed_library = folder.path().join("a.sqlite");
     make_library_file(note_of_blocks(1, 1, &texts), &pushed_library).expect("A's library");
-    let a = server.join_device().expect("A joins");
-    sync_library_file(&pushed_library, a, &mut server.server, 1).expect("A pushes its library");
+    let mut a_keys = TestKeyStore::default();
+    sync_library_file(&pushed_library, &mut a_keys, &mut server.server, 1)
+        .expect("A starts a library and pushes its library");
 
     let typed_library = folder.path().join("b.sqlite");
     let typed_here = vec!["typed".to_owned(), "on".to_owned(), "B".to_owned()];
@@ -124,11 +128,11 @@ fn a_save_that_comes_due_while_a_large_remote_change_is_applied_waits_behind_one
     let mut interface = InterfaceThread {
         storage,
         next_request: 1,
+        key_store: a_keys.another_device(),
     };
     interface.send(StorageRequest::Open(typed_library));
     interface.wait();
-    let b = server.join_device().expect("B joins");
-    let (mut engine, end) = DeviceEngine::new(b, part_work, 2);
+    let (mut engine, end) = DeviceEngine::new(part_work, 2);
     end.send(ToEngine::Foreground).expect("the engine takes it");
 
     let mut seen: Vec<SliceAndSave> = Vec::new();
@@ -174,12 +178,20 @@ fn take_in_remote_changes(
     typing: &mut Typing,
 ) {
     while let Some(message) = end.try_receive() {
-        let ToApp::RemoteChange {
-            change,
-            remote_change,
-        } = message
-        else {
-            continue;
+        let (change, remote_change) = match message {
+            ToApp::RemoteChange {
+                change,
+                remote_change,
+            } => (change, remote_change),
+            ToApp::AskKeyStore(request) => {
+                let service = KeyStoreServices::of_tests().service_request(request);
+                end.send(ToEngine::KeyStoreAnswered(key_store_answer(
+                    interface.key_store.answer(service),
+                )))
+                .expect("the engine takes it");
+                continue;
+            }
+            ToApp::Status(_) => continue,
         };
         let items = remote_change.items.len();
         interface.send(StorageRequest::ApplyRemoteChange(Box::new(remote_change)));
