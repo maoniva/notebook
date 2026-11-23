@@ -43,7 +43,7 @@ case "$step" in
     ;;
   notify)
     printf '%s' "${2:-}" > "$(data)/Documents/scenario-argument.txt"
-    xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p "com.avinoam.notebook-rust.scenario.$1"
+    xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p "com.maoniva.notebook.scenario.$1"
     ;;
   dump)
     rm -f "$(data)/Documents/state.json"

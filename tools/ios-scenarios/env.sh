@@ -3,7 +3,7 @@
 # scenarios' identifier. With SCENARIO_STDERR set, each launch writes the program's standard error to <SCENARIO_STDERR>-<mode>.txt, which must lie
 # under ~/Library/Caches.
 scenarios_folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export SCENARIO_BUNDLE=com.avinoam.notebook-rust.scenarios
+export SCENARIO_BUNDLE=com.maoniva.notebook.scenarios
 export SCENARIO_RESULTS="${SCENARIO_RESULTS:-/var/tmp/notebook-rust/ios-scenarios}"
 export SCENARIO_NOTE="${SCENARIO_NOTE:-$scenarios_folder/note.txt}"
 SCENARIO_UDID="${SCENARIO_UDID:-${LIVETREE_SIMULATOR_UDID:-}}"

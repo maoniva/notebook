@@ -50,7 +50,7 @@ fn the_program_refuses_an_apps_data_folder() {
     let test_folder = new_test_folder();
     let path = test_folder
         .path()
-        .join("com.avinoam.notebook-rust/library.sqlite");
+        .join("com.maoniva.notebook/library.sqlite");
 
     let output = generate_library(&["small", "--path", path.to_str().expect("a UTF-8 path")]);
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the iOS app bundle "Notebook Rust" (com.avinoam.notebook-rust) for an iPhone on Linux, as
+# Makes the iOS app bundle "Notebook Rust" (com.maoniva.notebook) for an iPhone on Linux, as
 # tools/bundle-ios.sh --device does on the Mac, from a notebook-ios built by tools/build-apple-linux.sh. The icon is
 # the one actool compiled on the Mac for this checkout's assets/icon (tools/setup-apple-linux.sh). It signs for
 # development with rcodesign and the owner's key in the signing folder (~/.config/notebook-rust-signing unless
@@ -12,7 +12,7 @@
 #        <app bundle to make, ending in .app>
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 umask 077

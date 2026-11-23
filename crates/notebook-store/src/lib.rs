@@ -25,7 +25,7 @@ mod text_size;
 mod walk;
 mod window_place;
 
-pub use app_data_folder::{APP_DATA_FOLDER_PREFIX, app_data_folders_holding};
+pub use app_data_folder::{APP_DATA_FOLDER_PREFIXES, app_data_folders_holding};
 pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
 pub use library_file::{LIBRARY_FILE_VERSION, library_file_tables_fingerprint};

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the macOS app bundle "Notebook Rust" (com.avinoam.notebook-rust) on Linux, as tools/bundle-mac.sh does on the
+# Makes the macOS app bundle "Notebook Rust" (com.maoniva.notebook) on Linux, as tools/bundle-mac.sh does on the
 # Mac, from a notebook-desktop built by `tools/build-apple-linux.sh macos`. The icon is the one actool compiled on the
 # Mac for this checkout's assets/icon (`tools/setup-apple-linux.sh macos`). It signs the bundle ad hoc with rcodesign
 # and checks what Linux can of the signature: that it is ad hoc, names the bundle's identifier and seals the
@@ -8,7 +8,7 @@
 # Usage: tools/bundle-mac-linux.sh <notebook-desktop binary> <app bundle to make, ending in .app>
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 

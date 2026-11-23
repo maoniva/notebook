@@ -85,6 +85,7 @@ fn a_library_inside_an_apps_data_folder_is_refused_and_nothing_is_written() {
         "com.avinoam.notebook",
         "com.avinoam.notebook2",
         "com.avinoam.notebook-rust",
+        "com.maoniva.notebook",
     ] {
         let path = folder.path().join(data_folder).join("library.sqlite");
 

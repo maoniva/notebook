@@ -526,7 +526,7 @@ WRITTEN_DAY_LABEL = "1 November 2026"
 EDITED_ORDER = 2
 LIST_LINES = ["Bread", "Milk", "Eggs"]
 PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
-APP_CLIPBOARD_FORMAT = "com.avinoam.notebook-rust.fragment"
+APP_CLIPBOARD_FORMAT = "com.maoniva.notebook.fragment"
 PINYIN_KEYS = ["n", "i", "h", "a", "o"]
 WHEEL_CLICKS = 5
 
