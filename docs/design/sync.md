@@ -1605,7 +1605,10 @@ How the contract runs (#152):
   removes it, by an edit or by deleting or moving its note, so a piece in a note deleted on a device that never
   showed it is owed, which is how "an edit that met a delete is present" is checked. `sync all` takes up to 8 turns,
   as four devices need five turns for an edit that met a permanent delete to come back everywhere. `livetree task
-  test` runs seeds 1 to 8 of 40 entries; `livetree task generated-runs` runs 300 more of 60. Against the Worker,
+  test` runs seeds 1 to 8 of 40 entries; `livetree task generated-runs` runs 300 more of 60, each seed in a program
+  of its own, so that a run that never ends fails with its seed after 120 s, its shrinking after 1,200 s, and the
+  seeds after it still run; such a seed is not shrunk, and its schedule is found by running its script lines one by
+  one. Against the Worker,
   `GeneratedRun::run_once_on` runs one schedule through `notebook-sync-net`, unshrunk, since the Worker keeps each
   run's library.
 - **Against the real Worker**: the contract scenarios, through the plain client above, and one two-device run of the
