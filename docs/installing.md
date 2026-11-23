@@ -322,8 +322,9 @@ target/release/generate-library small --path /var/tmp/notebook-rust/sync-check-m
 target/release/generate-library notebooks --path /var/tmp/notebook-rust/sync-check-mac/iphone-library.sqlite
 ```
 
-Then copy that folder, `tools/sync-check-mac.sh`, `tools/sync-check-iphone.sh`, `tools/mac-agent-display.sh` and
-`tools/in-login-session.sh` to `/var/tmp/notebook-rust/sync-check-mac/` on the Mac, install the iPhone bundle with
+Then copy that folder, `tools/sync-check-mac.sh`, `tools/sync-check-iphone.sh`, `tools/mac-agent-display.sh`,
+`tools/in-login-session.sh` and `tools/mac-env.sh` to `/var/tmp/notebook-rust/sync-check-mac/` on the Mac, side by
+side, so the folder runs on its own from an `ssh` shell (`mac-env.sh` finds `livetree`, with no checkout beside it), install the iPhone bundle with
 `xcrun devicectl device install app`, which puts it beside the app, copy the large generated library with its
 viewport anchor at block 4,100 of note 121 into its container as
 `Library/Application Support/com.maoniva.notebook/slice-writing.sqlite`, and on the Mac:
@@ -334,7 +335,12 @@ viewport anchor at block 4,100 of note 121 into its container as
 - `NOTEBOOK_SYNC_SERVER=<address> nohup ./sync-check-iphone.sh "$PWD" 180 90 > sync-check-iphone.log 2>&1 &` waits
   up to 180 minutes for the phone to be unlocked, measures slice writing on it three times, then syncs the two test
   programs for 90 seconds and says how long the phone's notebooks took to reach the Mac's library file and whether the
-  phone holds the Mac's notebook.
+  phone holds the Mac's notebook, read from the phone's library file copied back with its `-wal` and `-shm` files.
+  It fails with a line of its own when the Mac's test program does not start or ends early (see `mac-run.log`), and
+  when the scenarios app is not installed on the phone.
+
+The iPhone's figures from #164, six runs of writing a remote change on an iPhone 13 mini, are
+recorded in issue #266, not in the repository.
 
 What only a hand can check, which the owner does with both test programs open on the same test library: an agent
 cannot type on the iPhone, and the Mac's test program, opened from an agent's session, takes no key from it.
