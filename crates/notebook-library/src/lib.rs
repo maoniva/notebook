@@ -31,4 +31,4 @@ mod window_place;
 
 pub use open_library::{LibraryError, OpenLibrary, OpenNotebook};
 pub use saving::{SAVE_DELAY, SAVE_RETRY_DELAY, ViewToSave};
-pub use search::SearchResults;
+pub use search::SearchAnswer;

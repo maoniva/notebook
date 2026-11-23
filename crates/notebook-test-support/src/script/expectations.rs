@@ -94,5 +94,5 @@ pub enum WindowExpectation {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrawnFill {
     Selection,
-    SearchMatch,
+    FoundWord,
 }

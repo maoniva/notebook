@@ -2,12 +2,12 @@ use notebook_store::{SearchHit, SearchRequest, StorageRequest};
 
 use crate::open_library::{AwaitedAnswer, OpenLibrary};
 
-/// What the latest search found: the text searched for and the notes found, in the note order.
+/// The answer to the latest search: the search text it answers and its search hits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SearchResults {
-    /// What was searched for.
+pub struct SearchAnswer {
+    /// The search text it answers.
     pub text: String,
-    /// The notes found.
+    /// The search hits, in the note order.
     pub hits: Vec<SearchHit>,
 }
 
@@ -15,19 +15,19 @@ pub struct SearchResults {
 pub struct Searching {
     latest: u64,
     latest_text: String,
-    results: Option<SearchResults>,
+    answer: Option<SearchAnswer>,
     answer_taken_in: bool,
 }
 
 impl OpenLibrary {
     /// Asks storage for the notes of the open notebook that hold the words of `text`, without waiting, after
     /// whatever was sent before, such as a save. An answer to an earlier search that comes after it is dropped. Empty
-    /// text searches nothing and lets go of the results.
+    /// text searches nothing and lets go of the answer.
     pub fn search(&mut self, text: &str) {
         self.searching.latest += 1;
         text.clone_into(&mut self.searching.latest_text);
         if text.is_empty() {
-            self.searching.results = None;
+            self.searching.answer = None;
             return;
         }
         let Some(notebook) = self.notebook.as_ref() else {
@@ -45,10 +45,10 @@ impl OpenLibrary {
         );
     }
 
-    /// The results of the latest search, once its answer is in; `None` before it, and while nothing is searched.
+    /// The answer to the latest search, once it is in; `None` before it, and while nothing is searched.
     #[must_use]
-    pub const fn search_results(&self) -> Option<&SearchResults> {
-        self.searching.results.as_ref()
+    pub const fn search_answer(&self) -> Option<&SearchAnswer> {
+        self.searching.answer.as_ref()
     }
 
     /// The text of the latest search asked for, whose answer may not be in yet; empty when nothing is searched.
@@ -67,7 +67,7 @@ impl OpenLibrary {
     pub(crate) fn take_in_search_hits(&mut self, search: u64, hits: Vec<SearchHit>) {
         if search == self.searching.latest {
             self.searching.answer_taken_in = true;
-            self.searching.results = Some(SearchResults {
+            self.searching.answer = Some(SearchAnswer {
                 text: self.searching.latest_text.clone(),
                 hits,
             });

@@ -50,7 +50,6 @@ mod note_copying;
 mod note_deleting;
 mod note_list;
 mod note_order;
-mod notebook_menu;
 mod notebook_view_scrolling;
 mod pointer;
 mod revealing;
@@ -58,6 +57,7 @@ mod saving;
 mod search;
 mod selecting;
 mod selection_reading;
+mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
 mod switching_notebooks;
@@ -173,7 +173,7 @@ pub struct NotebookApp {
     notebook_view_scrolling: NotebookViewScrolling,
     scroll_speed: ScrollSpeed,
     far_read_place: Option<EstimatedPlace>,
-    search_match_shown: Option<(BlockId, std::ops::Range<usize>)>,
+    found_word_shown: Option<(BlockId, std::ops::Range<usize>)>,
     kept_frame: KeptFrame,
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
@@ -232,7 +232,7 @@ impl NotebookApp {
             notebook_view_scrolling: NotebookViewScrolling::default(),
             scroll_speed: ScrollSpeed::default(),
             far_read_place: None,
-            search_match_shown: None,
+            found_word_shown: None,
             kept_frame: KeptFrame::default(),
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,

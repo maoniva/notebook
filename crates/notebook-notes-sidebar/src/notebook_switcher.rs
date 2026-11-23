@@ -20,7 +20,7 @@ pub use title::{TitlePlace, title_scale};
 /// The notebook switcher's id, which its menu's items are parts of.
 pub const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);
 
-const MENU: ControlId = ControlId::new("notebook menu", 0);
+const MENU: ControlId = ControlId::new("notebook switcher menu", 0);
 const HEIGHT: f32 = 28.0;
 const SIDE_ROOM: f32 = 12.0;
 const ROOM_BELOW: f32 = 10.0;

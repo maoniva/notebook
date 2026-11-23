@@ -60,7 +60,7 @@ click list row "Trip"
 refresh
 expect selection from note 3 block 3 offset 9 to note 3 block 3 offset 14
 expect note 3 block 3 drawn at 266
-expect search match drawn 354.92725 266 40.590332 by 26
+expect found word drawn 354.92725 266 40.590332 by 26
 expect selection drawn 355.92725 266 38.590332 by 26
 expect frame like search-opens-a-hit-at-its-match
 expect text field "Search" reads "ferry"

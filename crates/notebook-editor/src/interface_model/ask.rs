@@ -33,13 +33,13 @@ pub enum Ask {
     RaiseKeyboard,
     /// Give the keyboard's focus to the notes sidebar's search field.
     FocusSearchField,
-    /// Jump the viewport so that the block's top sits a third of the way down it, and mark the match there until the
-    /// search text changes.
-    ShowSearchMatch {
-        /// The block the match is in.
+    /// Jump the viewport so that the block's top sits a third of the way down it, and mark the found word there until
+    /// the search text changes.
+    ShowSearchHit {
+        /// The block the found word is in.
         block: BlockId,
-        /// The match, in the block's text.
-        text: Range<TextOffset>,
+        /// The found word, in the block's text.
+        found_word: Range<TextOffset>,
     },
 }
 

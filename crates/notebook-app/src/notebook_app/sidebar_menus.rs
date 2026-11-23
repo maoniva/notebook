@@ -26,7 +26,7 @@ impl NotebookApp {
         let Some(state) = self.host_state else {
             return;
         };
-        let search_results = self.search_rows().map(|rows| rows.len());
+        let search_answer = self.search_rows().map(|rows| rows.len());
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
@@ -36,7 +36,7 @@ impl NotebookApp {
         };
         let name = notebook.name.as_str();
         let counted = match self.model.note_list_shows() {
-            NoteListShows::Notes => search_results.map_or(
+            NoteListShows::Notes => search_answer.map_or(
                 CountedNotes::Notes(notebook.notes.len()),
                 CountedNotes::SearchHits,
             ),
@@ -171,11 +171,11 @@ impl NotebookApp {
         if !pressed {
             return None;
         }
-        self.open_notebook_menu(false, event.time);
+        self.open_switcher_menu(false, event.time);
         Some(EventOutcome::Handled)
     }
 
-    pub(super) fn open_notebook_menu(&mut self, by_key: bool, time: HostTime) {
+    pub(super) fn open_switcher_menu(&mut self, by_key: bool, time: HostTime) {
         let notebooks = self.library.notebooks();
         let current = self.model.current_notebook();
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {

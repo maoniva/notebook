@@ -10,19 +10,19 @@ use super::{
 };
 use crate::actions::Sidebar;
 
-/// Where a search hit's first match is: the block of its note that holds it, and the match in that block's text.
+/// Where a search hit is: the block of its note that holds its first found word, and that found word.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SearchMatch {
+pub struct SearchHitPlace {
     /// The block, with its note and its place in the note, so that it can be read when it is not loaded.
     pub block: BlockInNote,
     /// The block's id.
     pub block_id: BlockId,
-    /// The match, in the block's text: empty at its start when the words cannot be told apart in it.
-    pub text: Range<TextOffset>,
+    /// The first found word, in the block's text: empty at its start when the words cannot be told apart in it.
+    pub found_word: Range<TextOffset>,
 }
 
-impl SearchMatch {
-    /// The note the match is in.
+impl SearchHitPlace {
+    /// The search hit's note.
     #[must_use]
     pub const fn note(&self) -> NoteId {
         self.block.note
@@ -45,9 +45,9 @@ impl InterfaceModel {
         changed
     }
 
-    pub(super) fn open_search_match(
+    pub(super) fn open_search_hit(
         &mut self,
-        found: SearchMatch,
+        found: SearchHitPlace,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
         if !applying
@@ -65,8 +65,8 @@ impl InterfaceModel {
         };
         let text = note_block.block.text();
         let fits = |offset: TextOffset| TextOffset::new(text, offset.get()).is_ok();
-        let selected = if fits(found.text.start) && fits(found.text.end) {
-            found.text
+        let selected = if fits(found.found_word.start) && fits(found.found_word.end) {
+            found.found_word
         } else {
             let start = TextPosition::start_of(found.block_id).text_offset;
             start..start
@@ -76,9 +76,9 @@ impl InterfaceModel {
             head: TextPosition::new(found.block_id, selected.end),
         });
         self.toolbar = ToolbarShowing::Hidden;
-        applying.ask(Ask::ShowSearchMatch {
+        applying.ask(Ask::ShowSearchHit {
             block: found.block_id,
-            text: selected,
+            found_word: selected,
         });
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
         if self.sidebar_arrangement == SidebarArrangement::Strip {

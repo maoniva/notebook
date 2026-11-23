@@ -37,7 +37,7 @@ pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use read_first::{BlockInNote, ReadFirst};
-pub use search::SearchMatch;
+pub use search::SearchHitPlace;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
 pub use window_focus::WindowFocus;
 
@@ -205,7 +205,7 @@ pub enum Action {
     /// Sets what the note list is searched for, as the search field's text changes; empty when it is not searched.
     Search(String),
     /// Opens a search hit, as a press on its row does: selects its match and asks for its block a third down.
-    OpenSearchMatch(SearchMatch),
+    OpenSearchHit(SearchHitPlace),
     /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
     /// Written Date do: an edit with no undo step that changes no block and keeps the note's modified time.
     SetWrittenDay {
@@ -465,7 +465,7 @@ impl InterfaceModel {
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
             Action::Search(text) => changed.search(text),
-            Action::OpenSearchMatch(found) => changed.open_search_match(found, &mut applying)?,
+            Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
             Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
             Action::ShowChrome
             | Action::RestChrome

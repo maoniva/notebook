@@ -76,14 +76,14 @@ fn a_word_typed_in_part_finds_the_notes_whose_words_start_with_it_and_where_in_t
                 block: block_id(1),
                 text: first.to_owned(),
                 order: 1,
-                matches: vec![range(first, 9, 16)],
+                found_words: vec![range(first, 9, 16)],
             },
             SearchHit {
                 note: note_id(2),
                 block: block_id(20),
                 text: third.to_owned(),
                 order: 0,
-                matches: vec![range(third, 0, 8), range(third, 13, 18)],
+                found_words: vec![range(third, 0, 8), range(third, 13, 18)],
             },
         ]
     );
@@ -108,9 +108,9 @@ fn every_word_typed_must_be_in_the_note_and_the_hit_is_the_first_block_holding_a
     assert_eq!(found_notes(&hits), [note_id(0), note_id(2)]);
     assert_eq!(hits[0].block, block_id(1));
     assert_eq!(hits[0].order, 1);
-    assert_eq!(hits[0].matches, [range("the morning walk", 4, 11)]);
+    assert_eq!(hits[0].found_words, [range("the morning walk", 4, 11)]);
     assert_eq!(
-        hits[1].matches,
+        hits[1].found_words,
         [
             range("Morning dentist", 0, 7),
             range("Morning dentist", 8, 15)
@@ -125,7 +125,7 @@ fn case_and_accents_are_ignored_both_in_what_is_typed_and_in_the_notes() {
     save(&mut asker, notes(&[(0, &[text]), (1, &["resumption"])]));
     let hits = search(&mut asker, "résumé");
     assert_eq!(found_notes(&hits), [note_id(0)]);
-    assert_eq!(hits[0].matches, [range(text, 3, 11)]);
+    assert_eq!(hits[0].found_words, [range(text, 3, 11)]);
     assert_eq!(
         found_notes(&search(&mut asker, "RESU")),
         [note_id(0), note_id(1)]
@@ -227,5 +227,5 @@ fn a_block_holding_the_marks_search_uses_is_found_with_no_ranges() {
     save(&mut asker, notes(&[(0, &[text])]));
     let hits = search(&mut asker, "mark");
     assert_eq!(found_notes(&hits), [note_id(0)]);
-    assert_eq!(hits[0].matches, []);
+    assert_eq!(hits[0].found_words, []);
 }

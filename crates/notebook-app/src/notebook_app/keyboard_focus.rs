@@ -44,7 +44,7 @@ impl NotebookApp {
         let focused = self.keyboard_focus.focused();
         if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
             self.keyboard_focus.key_used();
-            self.open_notebook_menu(true, time);
+            self.open_switcher_menu(true, time);
             return Some(EventOutcome::Handled);
         }
         if focused == NOTE_ORDER_BUTTON && opens_menu(key) {

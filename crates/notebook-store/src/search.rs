@@ -11,8 +11,8 @@ use crate::walk::order_columns;
 
 const MOST_TERMS: usize = 8;
 const MOST_HITS: usize = 100;
-const MATCH_START: char = '\u{FDD0}';
-const MATCH_END: char = '\u{FDD1}';
+const FOUND_WORD_START: char = '\u{FDD0}';
+const FOUND_WORD_END: char = '\u{FDD1}';
 
 /// The first hundred notes of the request's notebook that hold every word typed, in the note order, in one
 /// transaction.
@@ -27,7 +27,7 @@ pub fn search(
     in_read_transaction(database, |database| {
         let mut hits = find_hits(database, request, &terms)?;
         if !hits.is_empty() {
-            mark_matches(database, &terms, &mut hits)?;
+            mark_found_words(database, &terms, &mut hits)?;
         }
         Ok(hits.into_iter().map(|(_, hit)| hit).collect())
     })
@@ -74,14 +74,14 @@ fn find_hits(
                     block: BlockId::new(id(row, 1)?),
                     text: text(row, 3)?.to_owned(),
                     order: u64::try_from(integer(row, 4)?).unwrap_or_default(),
-                    matches: Vec::new(),
+                    found_words: Vec::new(),
                 },
             ))
         })
         .collect()
 }
 
-fn mark_matches(
+fn mark_found_words(
     database: &mut impl Database,
     terms: &[String],
     hits: &mut [(i64, SearchHit)],
@@ -104,7 +104,7 @@ fn mark_matches(
         let block_row = integer(row, 0)?;
         let marked_text = text(row, 1)?;
         for (_, hit) in hits.iter_mut().filter(|(row, _)| *row == block_row) {
-            hit.matches = match_ranges(&hit.text, marked_text);
+            hit.found_words = found_word_ranges(&hit.text, marked_text);
         }
     }
     Ok(())
@@ -135,8 +135,8 @@ fn json_array(terms: &[String]) -> String {
     format!("[{}]", quoted.join(","))
 }
 
-fn match_ranges(own_text: &str, marked_text: &str) -> Vec<Range<TextOffset>> {
-    if own_text.contains([MATCH_START, MATCH_END]) {
+fn found_word_ranges(own_text: &str, marked_text: &str) -> Vec<Range<TextOffset>> {
+    if own_text.contains([FOUND_WORD_START, FOUND_WORD_END]) {
         return Vec::new();
     }
     let mut ranges = Vec::new();
@@ -144,8 +144,8 @@ fn match_ranges(own_text: &str, marked_text: &str) -> Vec<Range<TextOffset>> {
     let mut start = None;
     for character in marked_text.chars() {
         match character {
-            MATCH_START => start = Some(unmarked.len()),
-            MATCH_END => {
+            FOUND_WORD_START => start = Some(unmarked.len()),
+            FOUND_WORD_END => {
                 let Some(begin) = start.take() else {
                     return Vec::new();
                 };

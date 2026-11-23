@@ -8,8 +8,8 @@ use host_contract::{
     TextInputRequest,
 };
 use interface_kit::{FieldClipboard, FieldEnd, FieldHost, FocusCause};
-use notebook_drawing::SearchMatchDrawn;
-use notebook_editor::{Action, BlockInNote, SearchMatch};
+use notebook_drawing::FoundWordDrawn;
+use notebook_editor::{Action, BlockInNote, SearchHitPlace};
 use notebook_model::{BlockId, TextOffset, TextPosition};
 use notebook_notes_sidebar::{SEARCH_FIELD, SearchRow, search_snippet};
 use notebook_store::{PlaceRequest, SearchHit};
@@ -41,8 +41,8 @@ impl NotebookApp {
         text.is_empty()
             || self
                 .library
-                .search_results()
-                .is_some_and(|results| results.text == text && self.library.text_searched() == text)
+                .search_answer()
+                .is_some_and(|answer| answer.text == text && self.library.text_searched() == text)
     }
 
     pub(super) fn search_field_has_focus(&self) -> bool {
@@ -240,7 +240,7 @@ impl NotebookApp {
         if text == before {
             return;
         }
-        self.search_match_shown = None;
+        self.found_word_shown = None;
         let emptied_by_an_action = self
             .sidebars
             .search_field
@@ -267,25 +267,25 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// The rectangles the last frame filled behind the match of the search hit opened last, in the order it drew them.
+    /// The rectangles the last frame filled behind the found word of the search hit opened last, in the order it drew them.
     ///
-    /// A host sees the frame's pixels but not which of them mark the match, so this is how a script sees where it was
+    /// A host sees the frame's pixels but not which of them mark the found word, so this is how a script sees where it was
     /// drawn.
     #[must_use]
-    pub fn search_match_rects_drawn(&self) -> &[Rect] {
-        &self.last_frame.search_match_rects
+    pub fn found_word_rects_drawn(&self) -> &[Rect] {
+        &self.last_frame.found_word_rects
     }
 
-    pub(super) fn search_match_drawn(&self) -> Option<SearchMatchDrawn<'_>> {
-        self.search_match_shown
+    pub(super) fn found_word_drawn(&self) -> Option<FoundWordDrawn<'_>> {
+        self.found_word_shown
             .as_ref()
-            .map(|(block, text)| SearchMatchDrawn {
+            .map(|(block, found_word)| FoundWordDrawn {
                 block: *block,
-                text,
+                found_word,
             })
     }
 
-    pub(super) fn read_around_search_match(&mut self, block: BlockInNote) {
+    pub(super) fn read_around_search_hit(&mut self, block: BlockInNote) {
         let blocks_per_screen = self.blocks_per_screen();
         self.library.load_around(PlaceRequest {
             note: block.note,
@@ -297,8 +297,8 @@ impl NotebookApp {
         self.take_in_read_note();
     }
 
-    pub(super) fn show_search_match(&mut self, block: BlockId, text: &Range<TextOffset>) {
-        self.search_match_shown = Some((block, text.start.get()..text.end.get()));
+    pub(super) fn show_search_hit(&mut self, block: BlockId, found_word: &Range<TextOffset>) {
+        self.found_word_shown = Some((block, found_word.start.get()..found_word.end.get()));
         if let Some(view) = self.view.as_mut() {
             view.set_viewport_anchor(ViewportAnchor {
                 block,
@@ -309,13 +309,13 @@ impl NotebookApp {
         self.requests.push(HostRequest::Frame);
     }
 
-    pub(super) fn let_go_of_search_match_edited(&mut self, put: &HashSet<BlockId>) {
+    pub(super) fn let_go_of_found_word_edited(&mut self, put: &HashSet<BlockId>) {
         if self
-            .search_match_shown
+            .found_word_shown
             .as_ref()
             .is_some_and(|(block, _)| put.contains(block))
         {
-            self.search_match_shown = None;
+            self.found_word_shown = None;
         }
     }
 
@@ -330,21 +330,21 @@ impl NotebookApp {
         if self.model.search_text().is_empty() {
             return None;
         }
-        let results = self.library.search_results()?;
+        let answer = self.library.search_answer()?;
         let notes = &self.library.notebook()?.notes;
         let places: HashMap<_, _> = notes
             .iter()
             .enumerate()
             .map(|(place, note)| (note.id, place))
             .collect();
-        let mut rows: Vec<SearchRow> = results
+        let mut rows: Vec<SearchRow> = answer
             .hits
             .iter()
             .filter_map(|hit| {
                 Some(SearchRow {
                     note: *places.get(&hit.note)?,
                     snippet: search_snippet(hit),
-                    opens: search_match(hit),
+                    opens: search_hit_place(hit),
                 })
             })
             .collect();
@@ -360,14 +360,14 @@ impl NotebookApp {
     }
 }
 
-fn search_match(hit: &SearchHit) -> SearchMatch {
+fn search_hit_place(hit: &SearchHit) -> SearchHitPlace {
     let start = TextPosition::start_of(hit.block).text_offset;
-    SearchMatch {
+    SearchHitPlace {
         block: BlockInNote {
             note: hit.note,
             order: hit.order,
         },
         block_id: hit.block,
-        text: hit.matches.first().cloned().unwrap_or(start..start),
+        found_word: hit.found_words.first().cloned().unwrap_or(start..start),
     }
 }

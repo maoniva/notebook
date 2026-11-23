@@ -42,7 +42,7 @@ impl Action {
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
             | Self::Search(_)
-            | Self::OpenSearchMatch(_)
+            | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. } => false,
         }
     }
@@ -90,7 +90,7 @@ impl Action {
             | Self::FocusNotebookView(_)
             | Self::SettleSidebars(_)
             | Self::Search(_)
-            | Self::OpenSearchMatch(_)
+            | Self::OpenSearchHit(_)
             | Self::SetWrittenDay { .. } => false,
         }
     }

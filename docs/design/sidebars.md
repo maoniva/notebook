@@ -311,21 +311,21 @@ that `docs/design/storage.md` gives it ("Moving, copying and duplicating a note"
 
 Built by #137, as the Swift app did (`docs/research/old-app-library.md`, "Opening a hit"):
 
-- **A press on a hit's row**, or Return on it, sends `OpenSearchMatch` with the hit's block, its place in its note
-  and its first match. The search text stays in the field, the note list keeps showing the hits, and the keyboard's
+- **A press on a hit's row**, or Return on it, sends `OpenSearchHit` with the hit's block, its place in its note
+  and its first found word. The search text stays in the field, the note list keeps showing the hits, and the keyboard's
   focus stays where it was, as for `GoToNote`.
 - **The block is read first** when it is not loaded: storage gives each hit its block's place in the note, and the
   app reads around that place, a screen of blocks before it and two after, as a read at a far place does, in place
   of the loaded blocks.
 - **The block's top lands a third of the way down the viewport**, the viewport height divided by 3 in whole pixels,
   as the Swift app's top margin of a third did: the app sets the viewport anchor on the block there, and the notebook
-  view's ends stop it where a block near the start or the end cannot go so far. The first match in the block is
+  view's ends stop it where a block near the start or the end cannot go so far. The first found word in the block is
   selected; a hit whose words cannot be told apart in its block gives a caret at the block's start.
-- **The match is marked** by a fill behind its text, under the selection, in the system's yellow at 0.35 over the
+- **The found word is marked** by a fill behind its text, under the selection, in the system's yellow at 0.35 over the
   paper and 1 wider on each side than the text, as the Swift app filled it on the iPhone: `(255, 237, 164)` in light
   and `(101, 87, 15)` in dark. The mark is the shell's: it holds the block and the range, and lets go of them when
   the search text changes, as the ticket asks, and when an edit puts that block, whose range would then be stale.
-- **Where it differs from the Swift app.** The Swift app let go of the mark as soon as the selection left the match
+- **Where it differs from the Swift app.** The Swift app let go of the mark as soon as the selection left the found word
   or the person scrolled, and drew it only on the iPhone while the text view had no focus; on the Mac the selection
   alone showed the hit. Here the mark shows on every platform until the search text changes, as ticket #137 asks.
   The Swift app rounded the mark's corners by 3; the kit's fills are square, so the mark is too.
@@ -558,8 +558,8 @@ person presses one.
 | The note list's scrolled place, its row under the pointer, the row the keyboard is on, a row being swiped, a reveal of the marked row not yet made | The note list | Private to a control |
 | The search field's caret, selection and composing text | The kit's text field, which sends `Search` as its text changes | The field is a text input document of its own (ADR 0007); the model holds only what is searched for |
 | An open menu, an open dialog and the name typed in it, the calendar and the month it shows | The kit's controls | They end in an action or in nothing |
-| The matches of a search, the rows read for the note list | The shell | Caches of what storage answered |
-| The match of the search hit opened last, marked in the notebook view | The shell | A mark drawn over the content, let go of when the search text changes ("Opening a search hit") |
+| The search hits, the rows read for the note list | The shell | Caches of what storage answered |
+| The found word of the search hit opened last, marked in the notebook view | The shell | A mark drawn over the content, let go of when the search text changes ("Opening a search hit") |
 | Which note is being read, whose row is marked | Worked out from the notebook view each frame | It follows the viewport, which is outside the model |
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
@@ -601,7 +601,7 @@ Actions without a name carry what a control or a gesture made:
 | `SwitchNotebook(NotebookId)` | The notebook switcher's menu | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, goes back to `Notes` and keeps the search text (#136); a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
 | `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. As built (#130), these are not actions of the interface model: the loaded run holds no notebook for a patch to change, so the app makes each change on `OpenLibrary` (`make_notebook`, `rename_current_notebook`, `remove_notebook`), saved as an edit is, and then applies `SwitchNotebook` for a new notebook, with the keyboard's focus on the notebook view and the caret in its blank note, and for a deleted one, to the first other notebook by name. |
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
-| `OpenSearchMatch(SearchMatch)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the match, hides the toolbar and asks `ShowSearchMatch`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
+| `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
 | `Search(String)` | The search field, as its text changes | Sets the search text, and goes back to `Notes` |
 | `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | Each an edit with no undo step. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` or `NewNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |

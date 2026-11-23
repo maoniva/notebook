@@ -25,7 +25,7 @@ pub use theme::{
     SIDE_MARGIN, SidebarWidths, TEXT_SIZES, Theme, Typography,
 };
 pub use viewport::{
-    SearchMatchDrawn, ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport,
+    FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport,
     caret_rect_where_laid_out, draw_caret, draw_paper, draw_viewport,
     draw_viewport_with_moved_blocks, screen_y_anywhere,
 };

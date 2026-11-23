@@ -40,18 +40,18 @@ pub struct ViewportSelection {
     pub filled: bool,
 }
 
-/// The match of a search hit as a viewport marks it: a block and a range of its text.
+/// The found word of the search hit opened last as a viewport marks it: a block and a range of its text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SearchMatchDrawn<'a> {
-    /// The block the match is in.
+pub struct FoundWordDrawn<'a> {
+    /// The block the found word is in.
     pub block: BlockId,
-    /// The match, as UTF-8 byte offsets into the block's text.
-    pub text: &'a Range<usize>,
+    /// The found word, as UTF-8 byte offsets into the block's text.
+    pub found_word: &'a Range<usize>,
 }
 
-impl SearchMatchDrawn<'_> {
+impl FoundWordDrawn<'_> {
     fn in_block(self, block: BlockId) -> Option<Range<usize>> {
-        (self.block == block).then(|| self.text.clone())
+        (self.block == block).then(|| self.found_word.clone())
     }
 }
 
@@ -82,7 +82,7 @@ pub fn draw_viewport<S: BuildHasher>(
 ) -> DisplayList {
     let contents = ViewportContents {
         selection,
-        search_match: None,
+        found_word: None,
         moved: &[],
     };
     draw_viewport_with_moved_blocks(view, layouts, picture, contents).0
@@ -94,7 +94,7 @@ pub struct ViewportContents<'a> {
     /// The selection, if any.
     pub selection: Option<ViewportSelection>,
     /// The match of the search hit opened last, filled behind its text under the selection, if any.
-    pub search_match: Option<SearchMatchDrawn<'a>>,
+    pub found_word: Option<FoundWordDrawn<'a>>,
     /// The blocks drawn away from their block tops, each with how far right and down of its place it is drawn, in
     /// whole pixels, in the order they are drawn, over every other block.
     pub moved: &'a [(BlockId, Vector)],
@@ -124,14 +124,14 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             let selected = selected_blocks
                 .as_ref()
                 .and_then(|selected| selected.in_block(view, block));
-            let search_match = contents
-                .search_match
+            let found_word = contents
+                .found_word
                 .and_then(|marked| marked.in_block(block));
             layout.draw(
                 DrawnBlock {
                     left_top,
                     selected,
-                    search_match,
+                    found_word,
                 },
                 picture.theme,
                 display_list,

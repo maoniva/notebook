@@ -21,7 +21,7 @@ pub(super) struct LastFrame {
     pub(super) shift: NotesShift,
     pub(super) caret: Option<Rect>,
     pub(super) selection_rects: Vec<Rect>,
-    pub(super) search_match_rects: Vec<Rect>,
+    pub(super) found_word_rects: Vec<Rect>,
     pub(super) blocks_at: Vec<(BlockId, Point)>,
     pub(super) lifted_item: Option<Point>,
 }
@@ -81,7 +81,7 @@ impl NotebookApp {
             },
         );
         let selection_rects = filled_with(&display_list, picture.theme.selection);
-        let search_match_rects = filled_with(&display_list, picture.theme.search_match);
+        let found_word_rects = filled_with(&display_list, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places
                 .iter()
@@ -117,7 +117,7 @@ impl NotebookApp {
                 shift: NotesShift::of(picture),
                 caret,
                 selection_rects,
-                search_match_rects,
+                found_word_rects,
                 blocks_at: places,
                 lifted_item,
             },
@@ -127,7 +127,7 @@ impl NotebookApp {
     fn viewport_contents<'a>(&'a self, moved: &'a [(BlockId, Vector)]) -> ViewportContents<'a> {
         ViewportContents {
             selection: self.drawn_selection(),
-            search_match: self.search_match_drawn(),
+            found_word: self.found_word_drawn(),
             moved,
         }
     }
