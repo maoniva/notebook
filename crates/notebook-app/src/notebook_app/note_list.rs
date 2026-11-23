@@ -47,6 +47,7 @@ impl NotebookApp {
             NoteListRows::Notes(&[]),
         );
         self.sidebars.note_list = Some(note_list);
+        self.sidebars.notes_sidebar_put_away = false;
         self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme));
         self.sidebars.search_field = Some(SearchField::new(theme));
         self.keep_note_list_in_place(time);
@@ -54,6 +55,12 @@ impl NotebookApp {
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
+        let stays_put_away =
+            !shows && !self.model.open_sidebars().notes && self.sidebars.strip.is_none();
+        if stays_put_away && self.sidebars.notes_sidebar_put_away {
+            return;
+        }
+        self.sidebars.notes_sidebar_put_away = stays_put_away;
         let switcher_place = self.notes_sidebar_place().filter(|_| shows);
         self.place_notebook_switcher(switcher_place, time);
         let Some(place) = self.notes_sidebar_place() else {

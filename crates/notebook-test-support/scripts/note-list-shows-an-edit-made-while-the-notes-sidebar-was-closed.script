@@ -1,0 +1,32 @@
+# A note edited while the notes sidebar is closed has its new note preview in its row on the first frame the
+# sidebar shows again, as it slides open, marked as the note being read, and the notebook switcher counts its notes.
+note
+  body "Groceries"
+note
+  body "Errands"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Groceries"
+expect handled
+expect caret at note 1 block 1 offset 0
+press keys for show or hide notes sidebar
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect no list "Note List"
+type "Milk "
+refresh
+press keys for show or hide notes sidebar
+wait 100 ms
+refresh
+expect notes sidebar shown 0 0 160.59 by 800 progress 0.64
+expect list "Note List" holds list row "Milk Groceries" marked, list row "Errands"
+expect menu button "Notebook written in a script" reads "2 notes"
+
+# The sidebar finishes sliding and the chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

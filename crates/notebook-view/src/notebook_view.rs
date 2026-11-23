@@ -130,6 +130,9 @@ impl NotebookView {
     /// because the blocks above it turned out taller or shorter than the estimate left room for, the note's estimated
     /// height changes by as much as the block moves, so the notebook height changes by that much too.
     pub fn set_laid_out_run(&mut self, run: LaidOutRun) {
+        if run == self.run && self.notes_changed_since_run.is_empty() {
+            return;
+        }
         self.remember_places_left_behind(&run);
         self.run_place = self.run_place_kept(&run);
         self.run = run;
