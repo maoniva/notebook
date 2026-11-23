@@ -358,15 +358,15 @@ described as a `Button` with its label while any of it shows. It has no keyboard
 `Menu` is a column of items in a panel that floats over everything but a dialog.
 
 ```rust
-pub enum MenuItem {
-    Item { key: u32, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
-    Submenu { label: String, items: Vec<MenuItem> },    // one level: a submenu's items hold no submenu
+pub enum MenuItem<K> {
+    Item { key: K, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
+    Submenu { label: String, items: Vec<MenuItem<K>> },    // one level: a submenu's items hold no submenu
     Section,                                            // a line between two sections
 }
 
-impl Menu {
-    pub fn open(id: ControlId, label: &str, items: Vec<MenuItem>, from: MenuFrom, within: Rect, theme: Theme) -> Self;
-    pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse;   // chosen: Option<u32>, closed: bool
+impl<K: MenuItemKey> Menu<K> {
+    pub fn open(id: ControlId, label: &str, items: Vec<MenuItem<K>>, from: MenuFrom, within: Rect, theme: Theme) -> Self;
+    pub fn handle_event(&mut self, event: &HostEvent) -> MenuResponse<K>;   // chosen: Option<K>, closed: bool
     pub fn close(&mut self, time: HostTime);
     // contains, advance, is_still, drain_requests, draw, describe
 }
@@ -376,7 +376,9 @@ pub enum MenuFrom { Control(Rect), Point(Point) }
 
 As #129 built it, `open` takes four values, as `clippy.toml` allows: `Menu::open(MenuContent { id, label, items },
 MenuOpening { from, within, by_key, time }, theme, fonts)`. Items are made with `MenuItem::item(key, label)` and
-`checked`, `enabled`, `destructive` and `with_second_line`. `MenuResponse` says `taken`, `redraw`, `chosen` and
+`checked`, `enabled`, `destructive` and `with_second_line`. A menu's user tells its items apart by a key of its own
+type, any `Copy + Eq + Debug` type (`MenuItemKey`), such as an enum of its choices, so that no two items can share
+a key by arithmetic. `MenuResponse` says `taken`, `redraw`, `chosen` and
 `closed`; `is_open`, `is_gone`, `wake_at` and `contains` are its other calls. A menu taller than its room is cut to
 the room and does not scroll yet (`docs/not-yet.md`), so the host contract's change for a scrolling menu below is
 not made either. The first user is the notebook switcher, which holds its menu and draws it after everything else
