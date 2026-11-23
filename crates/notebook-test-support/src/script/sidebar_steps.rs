@@ -21,6 +21,9 @@ pub enum SidebarStep {
     },
     /// Where the text column lies.
     ExpectTextColumn(Rect),
+    /// How far right the strip of a phone's sidebars and notebook view lies of where the notebook view fills the
+    /// screen.
+    ExpectStripOffset(f32),
     /// The window's least size the app last asked for.
     ExpectLeastWindowSize(Size),
     /// The growths of the window the app asked for since the last such expectation, each its left and its right.
@@ -52,6 +55,11 @@ pub const SIDEBAR_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect text column", |values| {
         Ok(Step::Sidebar(SidebarStep::ExpectTextColumn(rect(values)?)))
+    }),
+    ("expect strip offset", |values| {
+        Ok(Step::Sidebar(SidebarStep::ExpectStripOffset(
+            values.number("an offset in pixels")?,
+        )))
     }),
     ("expect least window size", |values| {
         Ok(Step::Sidebar(SidebarStep::ExpectLeastWindowSize(

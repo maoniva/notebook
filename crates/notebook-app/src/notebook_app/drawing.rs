@@ -136,6 +136,7 @@ impl NotebookApp {
         } else {
             display_list
         };
+        self.draw_strip_bottom_fade(picture.theme.paper, over_notes);
         self.draw_sidebars(picture.theme.paper, over_notes);
         self.draw_toolbar(over_notes);
         draw_fade_under_covered_top(state, picture, over_notes);

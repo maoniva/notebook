@@ -2,7 +2,10 @@ use notebook_editing::LoadedRun;
 use notebook_model::{NoteId, Selection, TextPosition};
 
 use super::applying::Applying;
-use super::{Ask, InterfaceModel, LoadedNotebook, ReadFirst, TextInputChange, ToolbarShowing};
+use super::{
+    Ask, InterfaceModel, LoadedNotebook, NoteBlockCount, ReadFirst, SidebarArrangement,
+    TextInputChange, ToolbarShowing,
+};
 
 impl InterfaceModel {
     pub(super) fn go_to_note(
@@ -24,6 +27,12 @@ impl InterfaceModel {
         self.toolbar = ToolbarShowing::Hidden;
         applying.ask(Ask::JumpToNoteView(note));
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
+        if self.sidebar_arrangement == SidebarArrangement::Strip {
+            self.open_sidebars.notes = false;
+            if is_blank(applying.run(), applying.notes(), note) {
+                applying.ask(Ask::RaiseKeyboard);
+            }
+        }
         Ok(true)
     }
 
@@ -46,4 +55,14 @@ fn holds_start_of(run: LoadedRun<'_>, note: NoteId) -> bool {
         Some(_) => true,
         None => false,
     }
+}
+
+fn is_blank(run: LoadedRun<'_>, notes: &[NoteBlockCount], note: NoteId) -> bool {
+    let loaded = u64::try_from(run.blocks_of(note).count()).unwrap_or(u64::MAX);
+    notes
+        .iter()
+        .any(|held| held.note == note && held.block_count == loaded)
+        && run
+            .blocks_of(note)
+            .all(|note_block| note_block.block.text().chars().all(char::is_whitespace))
 }

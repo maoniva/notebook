@@ -35,7 +35,7 @@ pub fn block_id(number: u8) -> BlockId {
     BlockId::new(id(number))
 }
 
-fn note_id(number: u8) -> NoteId {
+pub fn note_id(number: u8) -> NoteId {
     NoteId::new(id(100 + number))
 }
 

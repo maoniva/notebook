@@ -66,8 +66,8 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
     Action, Applied, Ask, Composition, ContentChange, DatesRead, InterfaceModel, LoadedNotebook,
-    NamedActionReads, NoteBlockCount, OpenSidebars, ReadFirst, StepPatch, TextInputChange,
-    TextRange, ToolbarShowing, TypingFormat, WindowFocus,
+    NamedActionReads, NoteBlockCount, OpenSidebars, ReadFirst, SidebarArrangement, StepPatch,
+    TextInputChange, TextRange, ToolbarShowing, TypingFormat, WindowFocus,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};

@@ -28,7 +28,8 @@ mod window_focus;
 use applying::Applying;
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
-pub use sidebars::{DatesRead, OpenSidebars};
+pub use sidebars::{DatesRead, OpenSidebars, SidebarArrangement};
+pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
@@ -49,6 +50,7 @@ pub struct InterfaceModel {
     text_size_steps: TextSizeSteps,
     window_focused: bool,
     open_sidebars: OpenSidebars,
+    sidebar_arrangement: SidebarArrangement,
     dates_read: DatesRead,
 }
 
@@ -160,8 +162,11 @@ pub enum Action {
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
     EndPlatformSelectionDrag,
-    /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden.
+    /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
+    /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
     GoToNote(NoteId),
+    /// Leaves open the sidebars a finger's pan or a swipe settled on.
+    SettleSidebars(OpenSidebars),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
     /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
     StartKeyboardCaretFloat,
@@ -178,15 +183,6 @@ impl Action {
             _ => None,
         }
     }
-}
-
-/// Whether the window gained or lost the keyboard's focus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowFocus {
-    /// The window has the keyboard's focus.
-    Gained,
-    /// Another window has it.
-    Lost,
 }
 
 /// What changed that the platform's text input is told of.
@@ -327,6 +323,7 @@ impl InterfaceModel {
             text_size_steps,
             window_focused: false,
             open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
+            sidebar_arrangement: SidebarArrangement::Beside,
             dates_read: DatesRead::Full,
         }
     }
@@ -481,6 +478,7 @@ impl InterfaceModel {
             Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
             Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
+            Action::SettleSidebars(open) => changed.set_open_sidebars(open),
         };
         changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;
