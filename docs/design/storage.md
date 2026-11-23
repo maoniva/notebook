@@ -1261,7 +1261,8 @@ waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, read the text size, read the window's place, read the sidebars, the launch
 read, read blocks forward or backward from a block, read a note, read around a place in a note, read the deleted
-notes of a notebook, search, save, and close.
+notes of a notebook, search, save, and close. Part work is not a request: it comes on the same channel from the
+crate of a file part ("File parts and part work").
 
 The caller's end, `Storage`, sends without waiting and gives the next reply either without waiting (`try_reply`,
 `None` when none has come) or by waiting for it (`wait_for_reply`). It can be given a function to call each time a
@@ -1369,7 +1370,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the change queue and `file_parts` ("The change queue", "File parts and part work"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1503,6 +1504,152 @@ prints the new text and hash and says to raise the version and add a line. The l
 under an old version shows in review as an edited line. Reading `sqlite_schema` instead of hashing the SQL text in
 the source means the test sees what SQLite really built, and a change to whitespace or comments in the source does
 not count as a change to the tables.
+
+## The change queue
+
+Phase 3 (#151) adds the **change queue**: which notebooks, notes and blocks changed on this device and have not been
+settled. It is storage's and names no sync engine (ADR 0019; `docs/design/sync.md`, "The change queue, which is
+storage's", says why). It came as library file version 12, by `upgrades/from_version_11.sql`.
+
+```sql
+CREATE TABLE unsynced_changes (
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 2),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    change_number INTEGER NOT NULL,
+    PRIMARY KEY (content_kind, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE UNIQUE INDEX unsynced_changes_in_order ON unsynced_changes (change_number);
+
+CREATE TABLE unsynced_change_numbers (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    next_change_number INTEGER NOT NULL DEFAULT 1
+) STRICT;
+INSERT INTO unsynced_change_numbers (only_row) VALUES (1);
+```
+
+| Column | Why |
+|---|---|
+| `content_kind` | 0 a notebook, 1 a note, 2 a block, fixed forever |
+| `id` | The notebook's, note's or block's id |
+| `change_number` | The number of its latest change; the counter in `unsynced_change_numbers` never goes back, so a number is never given twice |
+| `unsynced_changes_in_order` | The queue is read oldest first, a page after a number, and a page would otherwise sort the whole queue: after joining it holds every notebook, note and block. Its numbers are unique, so the index is too, and a second row with one number would be a fault |
+
+The queue holds no value. A row says only that something changed, and whoever reads it reads the row it names as it
+is then.
+
+**Nine triggers fill it**, an `AFTER INSERT`, an `AFTER UPDATE` and an `AFTER DELETE` on each of `notebooks`, `notes`
+and `blocks`, named `<notebook|note|block>_change_queued_on_<insert|update|delete>`. Each puts the row of what it
+changed with the next number, or gives a row already there the next number, and raises the counter:
+
+```sql
+CREATE TRIGGER block_change_queued_on_update AFTER UPDATE OF note_row, order_key, kind, checkbox_checked, indent,
+        text, spans ON blocks
+    WHEN OLD.note_row IS NOT NEW.note_row OR OLD.order_key IS NOT NEW.order_key OR OLD.kind IS NOT NEW.kind
+        OR OLD.checkbox_checked IS NOT NEW.checkbox_checked OR OLD.indent IS NOT NEW.indent
+        OR OLD.text IS NOT NEW.text OR OLD.spans IS NOT NEW.spans BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (2, NEW.id, (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;
+```
+
+- **The update triggers name the content columns and compare them**, `OF ... WHEN OLD.x IS NOT NEW.x OR ...`: for a
+  notebook `name` and `created`; for a note `notebook_row`, `created`, `modified`, `written` and `deleted`; for a
+  block every column but its row number and id. A save's put names every column, so without the `WHEN` a save of
+  one block would queue every block and note it put unchanged. `IS NOT` because `written` and `deleted` may be null.
+  The counts, the preview and the heights that other triggers write on a note are not named, so they queue nothing.
+- **Every write path queues**, a save's puts and removals, a block that a save moves by removing its row and putting
+  it again, and the rows that `ON DELETE CASCADE` removes with a note or a notebook, whose `DELETE` triggers SQLite
+  runs too ("Triggers").
+- **What a device keeps for itself queues nothing**: saved heights, layout environments, viewport anchors, the text
+  size, the window's place, the sidebars and the choices.
+- **The upgrade queues nothing that was there before it.** Joining queues every notebook, note and block
+  (`docs/design/sync.md`, "Joining"), and what a file held before version 12 has never been synced.
+- **A step that makes `notebooks`, `notes` or `blocks` again** drops their triggers with them, and must make these
+  again, as Phase 2's step for `notes` makes the preview's.
+
+**The queue rule.** Whoever reads a row reads its change number with it, and **settles** the row when it has dealt
+with what it read, which removes it only if its number is still the one read:
+
+```sql
+DELETE FROM unsynced_changes WHERE content_kind = :kind AND id = :id AND change_number = :change_number;
+```
+
+So a change made after the read keeps its row, with its new number.
+
+What the queue costs a write, measured by `livetree task speed-saving` and `speed-slice-writing` on the large
+generated library: see "What sync will need".
+
+## File parts and part work
+
+`notebook-store` lets another crate own tables in the library file, and reach them on the storage thread, without
+knowing what that crate does. The sync engine is the first such crate (ADR 0019).
+
+**A file part** is a `FilePart { name, steps }`: a name, which its tables start with, and one SQL text for each of its
+versions, so its version is the number of its steps. The table that keeps each part's version came with version 12:
+
+```sql
+CREATE TABLE file_parts (
+    name TEXT PRIMARY KEY,
+    version INTEGER NOT NULL
+) STRICT;
+```
+
+- **The program names the parts** when it starts the storage thread, with
+  `notebook_store_sqlite::start_storage_thread_with_file_parts(parts)` (`storage_link_with_file_parts` in
+  `notebook-store`). `start_storage_thread()` names none.
+- **At `Open`**, after the file's own upgrade steps, storage reads each named part's version from `file_parts`, 0 when
+  the file has no row for it. A part of a newer version than the program's refuses the file with
+  `StoreError::NewerFilePart`, naming the part and both versions, before any step of any part runs. Then each part's
+  missing steps run in the order the parts were named, each step in one write transaction with its new version
+  written to `file_parts`, so a step that fails leaves the part at the version before it and refuses the file.
+- **A part the program does not name is left alone**, its tables and its row kept.
+- **No copy is kept for a part's step.** A file whose own version is raised is copied first ("Upgrading a file"); a
+  part's tables hold nothing that is not rebuildable from its server, as the sync engine's do.
+- **A part's crate has the test storage has** for its own tables: a list of each version's hash of its tables'
+  `sqlite_schema` rows, which fails when they change and the version does not (`notebook-sync`'s
+  `sync_file_part.rs`).
+
+**Part work** is a value that a part's crate sends the storage thread, which runs it in one write transaction,
+between its other requests, in the order it arrived. In Rust:
+
+```rust
+pub trait PartWork: Send {
+    fn run(&mut self, transaction: &mut PartTransaction<'_>) -> Result<(), StoreError>;
+    fn finish(self: Box<Self>, outcome: Result<(), StoreError>);
+}
+```
+
+- **It travels as a `Box<dyn PartWork>` through a `PartWorkSender`**, not as a `StorageRequest` and not through
+  `Storage` or `StorageLink`. The sender is another end of the one channel the storage thread reads, which carries
+  an internal `Arrival`, either a request with its number or part work, so the two kinds keep the order they were
+  sent in. `StorageServer::part_work_sender` gives one before the thread starts, and
+  `start_storage_thread_with_file_parts` returns it beside `Storage`. That keeps `StorageRequest` plain data, which
+  is compared and copied, keeps the interface thread the one caller of requests through `Storage`, and keeps test
+  links (`Storage::over`) free of part work. The sync thread holds the sender; the thread ends at `Close`, or when
+  `Storage` and every sender are dropped.
+- **It answers by itself.** Storage calls `run` inside the transaction, then commits, or rolls back when `run`
+  failed, and then calls `finish` once with the outcome, so an answer sent from `finish` never tells of a write that
+  did not happen. Part work sent while no file is open is finished with `StoreError::NotOpen` without running. No
+  reply goes through `Storage`, and the interface thread is not woken.
+- **`PartTransaction` gives** the `Database` interface (`database()`) for the part's own statements on its own
+  tables, and storage's own reads and the queue's two writes:
+
+| `PartTransaction` method | What it gives |
+|---|---|
+| `read_content(ContentId)` | A `StoredContent`: the notebook, note or block as stored (`NotebookToPut`, `NoteToPut` or `NoteBlock`), or none, and its change number when queued |
+| `read_note_blocks(NoteId)` | Every block of a note, in order |
+| `read_block_at_order_key(NoteId, &OrderKey)` | The block of a note holding an order key, if one does |
+| `read_change_queue(after, count)` | Up to `count` `QueuedChange`s whose number is after `after`, oldest first, each with what it names as stored now, or none when it was removed |
+| `settle_change(ContentId, ChangeNumber)` | Settles a row by the queue rule, and says whether it was removed |
+| `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order |
+
+- **It gives no way to write a notebook, note or block.** Content from another device is written by storage's own
+  request (`docs/design/sync.md`, "Applying a slice").
+- **Nothing but review keeps a part's statements to its own tables** (`docs/not-yet.md`). Rule 4 lets the sync
+  engine keep its statements in one module, `crates/notebook-sync/src/sync_tables.rs`.
 
 ## Rebuilding
 

@@ -4,7 +4,8 @@
 //! A generated library is made from a [`Recipe`]: [`Recipe::content`] gives everything it holds as one storage
 //! save, and [`make_generated_library`] writes that into a library file. The same recipe always gives the same file.
 //! The `generate-library` program does the same from the command line, through [`generate_library`], and
-//! [`time_reads`] and [`time_saves`] are what the `measure-reading` and `measure-saving` programs run.
+//! [`time_reads`], [`time_saves`] and [`time_slice_writes`] are what the `measure-reading`, `measure-saving` and
+//! `measure-slice-writing` programs run.
 //!
 //! A script is a text file of input and expectations run against `notebook-app` on the test host, in the format
 //! `docs/design/scripts.md` gives. [`run_script_file`] runs one, and its failure names the file, the line and what
@@ -21,6 +22,7 @@ mod reading_times;
 mod recipe;
 mod saving_times;
 mod scratch_folder;
+mod slice_writing_times;
 mod script;
 mod text;
 
@@ -33,6 +35,7 @@ pub use reading_times::time_reads;
 pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;
 pub use scratch_folder::ScratchFolder;
+pub use slice_writing_times::time_slice_writes;
 pub use script::{
     InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure, ScriptHost,
     assert_script_file_passes, run_script, run_script_file, run_script_file_on, run_script_on,

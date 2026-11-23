@@ -14,6 +14,7 @@ const BUDGETS: &str = "# Architecture
 | Paper in place of blocks while scrolling fast | 0 frames |
 | The app's part of a frame while scrolling fast | 8 ms |
 | Saving 3 unsaved blocks | 95 in 100 within 5 ms |
+| Writing a slice of 32 blocks | 95 in 100 within 1 ms |
 | Scrolling the note list | 99 in 100 within 2 ms |
 | Going to a note from the note list | 95 in 100 within 12 ms |
 | Switching notebooks | 95 in 100 within 50 ms |
@@ -394,6 +395,8 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          then selects all of it\n  \
          toolbar    formats a word of the 8,200-block note with the toolbar shown over it, and again with it hidden\n  \
          saving     saves 3 unsaved blocks of the 8,200-block note of the large generated library, 100 times\n  \
+         slice-writing writes 32 changed blocks of the 8,200-block note in one save on the storage thread, 100 \
+         times\n  \
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
          notebooks  switches between the large generated library's notebook and a second one\n"
     );
@@ -615,6 +618,40 @@ fn saving_over_its_budget_fails_naming_the_budget() {
          Saving 3 unsaved blocks: 95 in 100 within 5.50 ms, over the budget of 5 ms\n"
     ));
     assert!(!outcome.succeeded);
+}
+
+fn slice_writing_log(slow_ms: f64) -> String {
+    let mut log = String::new();
+    for number in 1..=20 {
+        let ms = if number == 20 {
+            slow_ms
+        } else {
+            0.01f64.mul_add(f64::from(number), 0.5)
+        };
+        writeln!(log, "slice: ms={ms:.3} blocks=32").unwrap();
+    }
+    log
+}
+
+#[test]
+fn the_slice_writing_report_holds_the_writes_to_the_budget() {
+    let outcome = Fixture::new("speed_slice_writing")
+        .file("docs/architecture.md", BUDGETS)
+        .file("logs/slice-writing/slice-writing.log", &slice_writing_log(3.0))
+        .speed(&["slice-writing", "--logs", "logs"]);
+
+    assert_eq!(
+        outcome.output,
+        "Writing a slice: 32 changed blocks of the 8,200-block note in one save, on the storage thread with the \
+         change queue's triggers, waiting for its reply, in milliseconds\n\
+         \n\
+         | Writes | First | Median | 95 in 100 within | Slowest |\n\
+         |---|---|---|---|---|\n\
+         | 20 | 0.51 | 0.60 | 0.69 | 3.00 |\n\
+         \n\
+         Writing a slice of 32 blocks: 95 in 100 within 0.69 ms, within 1 ms\n"
+    );
+    assert!(outcome.succeeded);
 }
 
 fn note_list_log(slowest_go_ms: f64) -> String {

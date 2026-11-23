@@ -24,8 +24,7 @@ through the sync contract ("The sync contract"); the merge happens in the engine
 engine's tables are its own, in the library file ("The tables sync adds"). "What replacing the engine would consist
 of" says what that buys.
 
-**What this note assumes of Phase 2's tables.** Phase 2's storage note (#124) is not written yet. Sync assumes that
-after Phase 2:
+**What this note assumes of Phase 2's tables.** Sync assumes that after Phase 2:
 
 - a note has a **deleted** state, absent or the time in milliseconds it was moved to Recently Deleted, and moving a
   note there or back changes no block and not its modified time;
@@ -37,7 +36,10 @@ after Phase 2:
 - the chosen note order, the current notebook, the sidebars and whether dates read as relative are in tables of their
   own, which sync leaves alone, as are the text size, the viewport anchor and the window's place.
 
-This note is to be checked against `docs/design/storage.md` once #124 lands, and corrected where they differ.
+Checked against `docs/design/storage.md` after Phase 2 by #151: every point holds, as that note's "What sync will
+need" says point by point. The deleted state is `notes.deleted` and the written day `notes.written`; the comparison
+of names is SQLite's `NOCASE`, which folds only the letters A to Z, and `notebook-model`'s `same_notebook_name` makes
+the same one, which the merge must use.
 
 ## What syncs
 
@@ -373,6 +375,8 @@ CREATE TABLE unsynced_changes (
     PRIMARY KEY (content_kind, id)
 ) STRICT, WITHOUT ROWID;
 
+CREATE UNIQUE INDEX unsynced_changes_in_order ON unsynced_changes (change_number);
+
 CREATE TABLE unsynced_change_numbers (
     only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
     next_change_number INTEGER NOT NULL DEFAULT 1
@@ -517,6 +521,9 @@ requests and in the order it arrived. Storage does not know what it does. It is 
 | Queuing every notebook, note and block | Joining |
 
 Everything in the lower five rows is storage's own code and statements; the part's statements are only the first.
+`docs/design/storage.md`, "File parts and part work", gives the Rust shape: a `Box<dyn PartWork>` sent through a
+`PartWorkSender` into the storage thread's one channel, its `run` given a `PartTransaction` inside the transaction
+and its `finish` called with the outcome after it.
 So one piece of part work reads a record's row, its change number and its `sync_records` row together, in one visit
 to the storage thread, as one request of storage's own did in this note's first form.
 
@@ -528,7 +535,8 @@ to the storage thread, as one request of storage's own did in this note's first 
 - **Part work is short.** A piece reads or writes at most 64 rows, so a save sent behind it waits under 1 ms; the
   speed check measures saves while a pull is applied.
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
-  statements for its own tables. The check learns that place when the module lands (#151).
+  statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
+  allows (#151).
 
 ## Rounds
 
