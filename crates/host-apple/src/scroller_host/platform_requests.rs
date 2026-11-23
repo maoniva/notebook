@@ -22,6 +22,7 @@ pub(super) struct PlatformRequests {
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     pub(super) window_changes: Vec<WindowChange>,
+    pub(super) menu_bar: Option<Vec<host_contract::MenuBarMenu>>,
 }
 
 /// A change to the window that the app asked for, in points, which the caller makes to a window of its own and a host
@@ -37,6 +38,8 @@ pub enum WindowChange {
         left: f32,
         /// How far the right edge moves out.
         right: f32,
+        /// How the app would like it made: at once, or along a spring.
+        motion: host_contract::WindowGrowthMotion,
     },
 }
 
@@ -74,6 +77,17 @@ impl<A: App> ScrollerHost<A> {
     /// The changes to the window the app asked for since the last call, in order, which the caller makes.
     pub fn take_window_changes(&mut self) -> Vec<WindowChange> {
         std::mem::take(&mut self.platform.window_changes)
+    }
+
+    /// The menus the app last put in the menu bar, if it changed them since the last call, which the caller shows
+    /// after the platform's own.
+    pub const fn take_menu_bar(&mut self) -> Option<Vec<host_contract::MenuBarMenu>> {
+        self.platform.menu_bar.take()
+    }
+
+    /// Tells the app the person chose the item of the menu bar that names `action`.
+    pub fn choose_menu_bar_item(&mut self, action: String, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::MenuBarItemChosen { action })
     }
 
     /// Whether the app asked to show the platform's edit menu since the last call, which the caller shows.

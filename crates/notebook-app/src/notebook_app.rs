@@ -41,6 +41,7 @@ mod keyboard_focus;
 mod keys;
 mod kinds;
 mod list_dragging;
+mod menu_bar;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
@@ -198,6 +199,7 @@ pub struct NotebookApp {
     close_deadline: Option<HostTime>,
     clipboard: ClipboardRequests,
     service_ids: ServiceIds,
+    menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
     requests: Vec<HostRequest>,
 }
 
@@ -257,6 +259,7 @@ impl NotebookApp {
             close_deadline: None,
             clipboard: ClipboardRequests::default(),
             service_ids: ServiceIds::default(),
+            menu_bar_asked: None,
             requests: Vec::new(),
         }
     }
@@ -410,6 +413,9 @@ impl NotebookApp {
                 self.save_and_close(event.time);
             }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
+            HostEventKind::MenuBarItemChosen { ref action } => {
+                return self.choose_menu_bar_item(action, event.time);
+            }
             _ => return EventOutcome::Ignored,
         }
         EventOutcome::Handled
@@ -484,6 +490,7 @@ impl App for NotebookApp {
         self.follow_search_field(self.last_event_time);
         self.drain_scroll_requests();
         self.drain_sidebar_requests();
+        self.ask_for_menu_bar();
         self.wakes.ask_for_the_earliest(&mut self.requests);
         requests.append(&mut self.requests);
     }

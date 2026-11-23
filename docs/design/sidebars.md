@@ -123,7 +123,8 @@ as the Mac.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
-  the notes sidebar's button sits 8 to the right of it, centred on its height. Their labels are "Show Notes
+  both buttons sit level with them, centred on their height, the notes sidebar's 8 to the right of them (#139). In
+  full screen the window's buttons are gone, the host reports none, and the buttons go back to 12 from the top. Their labels are "Show Notes
   Sidebar" and "Show Info Sidebar", and the sidebars' own are "Notes Sidebar" and "Info Sidebar"; the roles are
   `docs/design/controls.md`'s.
 - **The window never shrinks by itself.** Closing a sidebar lowers the least width and leaves the window as it is
@@ -390,6 +391,12 @@ to the right, which is the event's `delta.x` negated.
   open from one half. `Sidebars` gives that as `settled_open`, the shell applies it as the action `SettleSidebars`,
   and the spring and the request for room follow as for any change. No room is asked for while the fingers are
   down.
+- **As built (#139)**, `Sidebars::handle_scroll` takes these, with the wheel's line length, and the shell offers it
+  every scroll that the toolbar's row, the note list and the notebook's scroll view leave. A scroll more sideways
+  than up and down, and the fingers lifting from a swipe, neither rest the chrome nor hide the toolbar. While the
+  fingers move, a sidebar's travel is kept within 0 and 1 at each move, so travel back moves it at once; as they
+  lift, `Sidebars` sends each part-way sidebar on its spring to where it settles, so a sidebar that snaps back to
+  where it was, with no change to apply, still settles.
 - **A wheel that clicks, and a trackpad on X11**, whose scrolling arrives as `Wheel` with no gesture. Sideways
   travel is added up while each event comes within 300 ms of the one before, counting only events that are more
   sideways than up-and-down. At 70 it steps once and then waits for 300 ms of quiet: travel to the right closes
@@ -499,8 +506,9 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 |---|---|---|---|---|
 | `HostRequest::SetMinimumWindowSize(Size)` | winit's least inner size; a window under it is widened at once, on the right | `contentMinSize`, widened likewise | ignored | kept for a script to read, without keeping its area to it |
 | `HostAbilities::window_growth` | `EitherSide` on X11, `RightSide` on Wayland, where a program cannot move its window, and `Never` while maximised or full screen | `EitherSide`, and `Never` in full screen | `Never` | what the test says |
-| `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, on the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
-| A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum | none: no trackpad | sent on to the app, by the nesting rule it already plays |
+| `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, stepped along the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
+| A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
+| `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139) | ignored | kept for a script |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
 | `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | what the test says |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
@@ -563,6 +571,12 @@ never hides the chrome.
 
 Named actions join the action table in `notebook-editor`, so keys, controls, the Mac's menu bar (#139) and scripts
 name them. Keys are given as on the Mac and, after the stroke, as on Linux.
+
+**The menu bar** (#139, `docs/design/host-contract.md`, "The menu bar") holds, after the application menu, File with
+New Note (⌘N, `"new note"`) and View with Show Notes List or Hide Notes List (⌘1) and Show Note Info or Hide Note
+Info (⌘2), naming `ToggleSidebar`. An item reads Hide while its sidebar is open and shown in full, which is when
+the action closes it, as in the Swift app, and Show otherwise; the app sends the menu bar again when a label
+changes. The spec's "Show or Hide Notes List" is this pair of labels.
 
 | Action | Name | Keys | What applying it does |
 |---|---|---|---|

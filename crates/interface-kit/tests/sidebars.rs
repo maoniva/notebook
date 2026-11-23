@@ -291,7 +291,8 @@ fn a_press_released_on_a_shown_button_toggles_its_side_and_the_button_stays_put(
 }
 
 #[test]
-fn the_left_button_sits_beside_the_window_buttons_where_the_platform_draws_them() {
+fn the_buttons_sit_level_with_the_window_buttons_where_the_platform_draws_them_the_left_one_beside_them()
+ {
     let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).with_buttons(true, true);
     sidebars.lay_out(
         SidebarsRoom {
@@ -306,6 +307,24 @@ fn the_left_button_sits_beside_the_window_buttons_where_the_platform_draws_them(
     );
     assert_eq!(
         sidebars.button_place(SidebarSide::Right),
-        Some(Rect::new(Point::new(1160.0, 12.0), Size::new(28.0, 26.0)))
+        Some(Rect::new(Point::new(1160.0, 1.0), Size::new(28.0, 26.0)))
+    );
+}
+
+#[test]
+fn without_the_window_buttons_as_in_full_screen_the_buttons_go_back_to_the_corners() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).with_buttons(true, true);
+    let beside = SidebarsRoom {
+        window_buttons: Some(Rect::new(Point::new(7.0, 6.0), Size::new(54.0, 16.0))),
+        ..room(1200.0, WindowGrowth::EitherSide)
+    };
+    sidebars.lay_out(beside, at(0));
+    sidebars.lay_out(room(1200.0, WindowGrowth::Never), at(10));
+    assert_eq!(
+        [SidebarSide::Left, SidebarSide::Right].map(|side| sidebars.button_place(side)),
+        [
+            Some(Rect::new(Point::new(12.0, 12.0), Size::new(28.0, 26.0))),
+            Some(Rect::new(Point::new(1160.0, 12.0), Size::new(28.0, 26.0))),
+        ]
     );
 }

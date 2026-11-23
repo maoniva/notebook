@@ -7,9 +7,11 @@ use crate::{SpringValue, Theme};
 mod buttons;
 mod column;
 mod edge_drag;
+mod swipe;
 
 use buttons::{ButtonPress, SidebarButtons};
 use edge_drag::EdgeDrag;
+use swipe::{FingersGesture, WheelBurst};
 
 /// One of the two sidebars beside the middle part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -97,10 +99,11 @@ pub struct SidebarPlaces {
     pub right: SidebarPlace,
 }
 
-/// What the division did with a pointer event.
+/// What the division did with a pointer event or a scroll.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SidebarsResponse {
-    /// The event was the division's own: a press, a move or a release of a drag of an edge or on a button.
+    /// The event was the division's own: a press, a move or a release of a drag of an edge or on a button, or a
+    /// sideways swipe.
     pub taken: bool,
     /// The pointer is over an edge that drags, or drags one, so that it takes the shape for resizing sideways.
     pub over_edge: bool,
@@ -108,6 +111,9 @@ pub struct SidebarsResponse {
     pub toggled: Option<SidebarSide>,
     /// It looks different, so that a frame is wanted.
     pub redraw: bool,
+    /// A swipe ended, or a wheel stepped, leaving these sidebars open, which its user applies with
+    /// [`Sidebars::set_open`].
+    pub settled_open: Option<OpenSidebars>,
 }
 
 /// The middle part between a left and a right sidebar, laid out side by side.
@@ -128,6 +134,9 @@ pub struct SidebarsResponse {
 /// middle part has nowhere left to go it asks for the room on the far side from the sidebar, so the pointer and the
 /// edge stay together, and where none can come the middle part narrows down to its least width.
 ///
+/// A sideways swipe of the fingers on a trackpad that no scroll view took moves a sidebar with the fingers and lets
+/// it settle as they lift, and a wheel's sideways clicks open or close one in a step ([`Sidebars::handle_scroll`]).
+///
 /// It asks the host for the window's least size: the middle part's least width with each open sidebar's, and the
 /// least height.
 #[derive(Clone, Debug, PartialEq)]
@@ -144,6 +153,8 @@ pub struct Sidebars {
     middle_width: f32,
     awaited_room: Option<AwaitedRoom>,
     drag: Option<EdgeDrag>,
+    fingers: Option<FingersGesture>,
+    wheel_burst: WheelBurst,
     buttons: SidebarButtons,
     window_buttons: Option<Rect>,
     least_size_sent: Option<Size>,
@@ -180,6 +191,8 @@ impl Sidebars {
             middle_width: 0.0,
             awaited_room: None,
             drag: None,
+            fingers: None,
+            wheel_burst: WheelBurst::default(),
             buttons: SidebarButtons::default(),
             window_buttons: None,
             least_size_sent: None,
@@ -260,6 +273,15 @@ impl Sidebars {
                 self.fit_middle();
             }
         }
+    }
+
+    /// Whether the fingers on a trackpad are moving a sidebar now.
+    #[must_use]
+    pub const fn is_swiped(&self) -> bool {
+        matches!(
+            self.fingers,
+            Some(FingersGesture::Locked { .. } | FingersGesture::Free { .. })
+        )
     }
 
     /// Whether nothing moves any more, so that its user asks for frames only while it does.

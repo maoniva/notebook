@@ -6,8 +6,8 @@ use geometry::{
 };
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, Scroller, ScrollerMotion,
-    ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
+    HostRequest, HostState, HostTime, Lifecycle, Preferences, RequestId, ScrollEvent, Scroller,
+    ScrollerMotion, ScrollerMove, ScrollerName, ServiceRequest, ServiceResult, WindowGrowth,
 };
 
 use host_shared::ThreadWakes;
@@ -242,6 +242,22 @@ impl<A: App> ScrollerHost<A> {
         self.deliver(now, HostEventKind::StateChanged(self.state))
     }
 
+    /// Tells the app whether the window can grow, and on which side, if that changed: a window in full screen
+    /// cannot.
+    pub fn set_window_growth(&mut self, growth: WindowGrowth, now: HostTime) {
+        if growth == self.state.abilities.window_growth {
+            return;
+        }
+        self.state.abilities.window_growth = growth;
+        self.deliver(now, HostEventKind::StateChanged(self.state));
+    }
+
+    /// Passes the app scrolling input that no scroll view of the platform's took, such as a sideways swipe over a
+    /// scroll view that scrolls up and down.
+    pub fn pass_on_scroll(&mut self, scroll: ScrollEvent, now: HostTime) -> EventOutcome {
+        self.deliver(now, HostEventKind::Scroll(scroll))
+    }
+
     /// Tells the app the platform's preferences changed, if they did.
     pub fn set_preferences(&mut self, preferences: Preferences, now: HostTime) {
         if preferences == self.state.preferences {
@@ -400,11 +416,18 @@ impl<A: App> ScrollerHost<A> {
                         .window_changes
                         .push(WindowChange::LeastSize(size));
                 }
-                HostRequest::GrowWindow { left, right, .. } => {
-                    self.platform
-                        .window_changes
-                        .push(WindowChange::Grow { left, right });
+                HostRequest::GrowWindow {
+                    left,
+                    right,
+                    motion,
+                } => {
+                    self.platform.window_changes.push(WindowChange::Grow {
+                        left,
+                        right,
+                        motion,
+                    });
                 }
+                HostRequest::SetMenuBar(menus) => self.platform.menu_bar = Some(menus),
             }
         }
     }

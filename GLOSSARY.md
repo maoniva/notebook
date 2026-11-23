@@ -267,6 +267,12 @@ The platform's own menu of editing commands beside a selection, such as the one 
 the person asks for it from the toolbar.
 _Avoid_: Callout, context menu (for this menu)
 
+**Menu bar**:
+The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note and the items that
+show or hide each sidebar there, each naming an action. A menu the kit draws inside the window is a menu, not the
+menu bar.
+_Avoid_: Main menu, app menu (for the whole bar), commands
+
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook

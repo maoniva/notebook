@@ -18,8 +18,11 @@ mod host_view;
 mod host_views;
 mod key_presses;
 #[cfg(target_os = "macos")]
+mod menu_bar;
+#[cfg(target_os = "macos")]
 mod pasteboard;
 mod screen_region;
+mod scroll_passing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
@@ -28,6 +31,7 @@ mod text_commands;
 mod text_input_client;
 #[cfg(target_os = "macos")]
 mod trackpad_haptics;
+mod window_growing;
 mod window_placing;
 #[cfg(target_os = "macos")]
 mod window_watcher;
@@ -58,10 +62,12 @@ pub use key_presses::{
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
+pub use scroll_passing::{AcrossAxisGestures, AppKitScroll};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
 pub use text_commands::{standard_selector, text_command_for_selector};
 #[cfg(target_os = "macos")]
 pub use trackpad_haptics::TrackpadHaptics;
+pub use window_growing::WindowGrowing;
 pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 #[cfg(target_os = "macos")]
 pub use window_watcher::{WindowWatcher, watch_windows};

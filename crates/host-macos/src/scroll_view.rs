@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 
-use host_contract::{ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerMove};
+use geometry::{Point, pixels_from_f64};
+use host_contract::{ScrollAxis, ScrollBar, ScrollEvent, Scroller, ScrollerMotion, ScrollerMove};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -11,17 +12,20 @@ use objc2_app_kit::{
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSPoint, NSRect, NSSize};
 
 use super::window_watcher::tell_watcher;
-use super::{ScrollEventPhase, ScrollerMotionTracker};
+use super::{AcrossAxisGestures, AppKitScroll, ScrollEventPhase, ScrollerMotionTracker};
 use host_shared::FrameLog;
 
 /// What the host's scroll view keeps: how it is moving, its axis, and the scroll view it hands gestures across its
-/// axis to.
+/// axis to, or, for the window's own, the gestures across its axis it leaves to the app, until the next layout pass
+/// passes them on.
 #[derive(Debug)]
 pub struct ScrollViewIvars {
     motion: Cell<ScrollerMotionTracker>,
     axis: ScrollAxis,
     parent: RefCell<Option<Weak<HostScrollView>>>,
     handing_to_parent: Cell<Option<bool>>,
+    across_axis: Cell<AcrossAxisGestures>,
+    passed_on: RefCell<Vec<ScrollEvent>>,
 }
 
 define_class!(
@@ -36,6 +40,9 @@ define_class!(
         fn scroll_wheel(&self, event: &NSEvent) {
             if let Some(parent) = self.parent_taking(event) {
                 parent.scrollWheel(event);
+                return;
+            }
+            if self.leaves_to_app(event) {
                 return;
             }
             self.note_scroll_event(event);
@@ -106,6 +113,8 @@ impl HostScrollView {
             axis,
             parent: RefCell::new(None),
             handing_to_parent: Cell::new(None),
+            across_axis: Cell::new(AcrossAxisGestures::default()),
+            passed_on: RefCell::new(Vec::new()),
         });
         // SAFETY: `initWithFrame:` is NSScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -205,6 +214,44 @@ impl HostScrollView {
             handing.get().unwrap_or(false)
         };
         hands.then_some(parent)
+    }
+
+    /// The gestures across its axis it left to the app since the last call, in the contract's terms, for the layout
+    /// pass to pass on.
+    pub fn take_passed_on(&self) -> Vec<ScrollEvent> {
+        std::mem::take(&mut *self.ivars().passed_on.borrow_mut())
+    }
+
+    /// Whether the window's own scroll view, which scrolls up and down and has no scroll view to hand a gesture
+    /// across its axis to, leaves `event` to the app, keeping what to pass on for the next layout pass.
+    fn leaves_to_app(&self, event: &NSEvent) -> bool {
+        if self.ivars().parent.borrow().is_some() || self.ivars().axis != ScrollAxis::Vertical {
+            return false;
+        }
+        let in_view = self.convertPoint_fromView(event.locationInWindow(), None);
+        let y = if self.isFlipped() {
+            in_view.y
+        } else {
+            self.bounds().size.height - in_view.y
+        };
+        let scroll = AppKitScroll {
+            scrolling_delta: (event.scrollingDeltaX(), event.scrollingDeltaY()),
+            precise: event.hasPreciseScrollingDeltas(),
+            gesture: phase_of(event.phase()),
+            momentum: phase_of(event.momentumPhase()),
+            position: Point::new(pixels_from_f64(in_view.x), pixels_from_f64(y)),
+        };
+        let mut gestures = self.ivars().across_axis.get();
+        let passed = gestures.pass_on(scroll);
+        self.ivars().across_axis.set(gestures);
+        let Some(passed) = passed else {
+            return false;
+        };
+        if !passed.is_empty() {
+            self.ivars().passed_on.borrow_mut().extend(passed);
+            mark_content_view(self);
+        }
+        true
     }
 
     /// Puts the scroll view `offset` points from its start at once, moving as `motion` says, as the platform's

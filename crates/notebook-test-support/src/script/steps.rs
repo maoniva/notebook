@@ -22,6 +22,7 @@ use crate::script::input_method_steps::{
     read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
+use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
 use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
@@ -52,6 +53,8 @@ pub enum Step {
     Scroller(ScrollerStep),
     /// A step about the sidebars and the window's room for them: input or an expectation.
     Sidebar(SidebarStep),
+    /// A step about the menu bar: choosing an item, or what its menus hold.
+    MenuBar(MenuBarStep),
     /// A step that names a control by its role and label: input or an expectation.
     Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
@@ -60,11 +63,13 @@ pub enum Step {
 
 impl Step {
     /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, and how far its window can grow.
+    /// the platform's appearance, and how far its window can grow; or since the script driver's window has no menu
+    /// bar to choose from.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))
-            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_)) => true,
+            | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
+            | Self::MenuBar(MenuBarStep::Choose(_)) => true,
             Self::RepeatUntilNoFrame(steps) => steps.iter().any(Self::only_the_test_host_takes),
             _ => false,
         }
@@ -364,6 +369,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         TOUCH_STEPS,
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
+        MENU_BAR_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;

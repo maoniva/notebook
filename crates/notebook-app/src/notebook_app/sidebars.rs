@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayList};
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerEvent,
-    PointerKind, PointerPhase, PointerShape,
+    PointerKind, PointerPhase, PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
     OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
@@ -270,6 +270,47 @@ impl NotebookApp {
             self.apply_action(Action::Named(NamedAction::ToggleSidebar(sidebar)), time);
         }
         (response.taken || response.over_edge || in_a_panel).then_some(EventOutcome::Handled)
+    }
+
+    /// Whether a scroll could be part of a sideways swipe of the sidebars: more sideways than up and down, or the
+    /// fingers lifting from one under way, so that it neither rests the chrome nor hides the toolbar.
+    pub(super) fn scroll_may_be_a_swipe(&self, scroll: &ScrollEvent) -> bool {
+        let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
+            return false;
+        };
+        let delta = match scroll.delta {
+            ScrollDelta::Lines(lines) | ScrollDelta::Pixels(lines) => lines,
+        };
+        delta.x.abs() > delta.y.abs()
+            || (scroll.phase == ScrollPhase::FingerEnd && sidebars.is_swiped())
+    }
+
+    /// Offers the sidebars a scroll no scroll view took, as a sideways swipe, and applies the sidebars it leaves open
+    /// once it settles.
+    pub(super) fn sidebars_take_scroll(
+        &mut self,
+        scroll: &ScrollEvent,
+        line_length: f32,
+        time: HostTime,
+    ) -> bool {
+        let Some(sidebars) = self.sidebars.sidebars.as_mut() else {
+            return false;
+        };
+        let response = sidebars.handle_scroll(scroll, line_length, time);
+        if response.redraw {
+            self.requests.push(HostRequest::Frame);
+            self.follow_text_column();
+        }
+        if let Some(open) = response.settled_open {
+            self.apply_action(
+                Action::SettleSidebars(OpenSidebars {
+                    notes: open.left,
+                    info: open.right,
+                }),
+                time,
+            );
+        }
+        response.taken
     }
 
     pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {

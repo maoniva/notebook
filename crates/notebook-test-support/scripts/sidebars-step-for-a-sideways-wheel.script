@@ -1,0 +1,28 @@
+# A wheel's sideways turns that no scroll view takes, as a trackpad's scrolling arrives on X11, open or close a
+# sidebar in one step once they add up to 70, and then wait for 300 ms of quiet before they count again. A step's
+# direction is the scroll's: `scroll ... left` is travel to the right, which opens the notes sidebar.
+library small
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+scroll 40 pixels left at 600 400
+wait 20 ms
+scroll 40 pixels left at 600 400
+expect handled
+wait 20 ms
+scroll 40 pixels left at 600 400
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect info sidebar shown 1200 0 0 by 800 progress 0
+
+scroll 80 pixels right at 600 400
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

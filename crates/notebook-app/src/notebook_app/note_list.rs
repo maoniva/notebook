@@ -46,6 +46,9 @@ impl NotebookApp {
         self.keep_note_list_in_place(time);
     }
 
+    /// Places the note list where the notes sidebar lies, with its rows. On a host that owns its scrollers it waits
+    /// for the notebook view, so that the notebook's scroller is set before the note list's, which nests in it: the
+    /// host makes the first scroller set its window's own scroll view.
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
         let shows = self.notes_sidebar_shows();
         let switcher_place = self.notes_sidebar_place().filter(|_| shows);
@@ -63,11 +66,18 @@ impl NotebookApp {
             self.model.note_list_shows(),
             search_rows.as_deref(),
         );
+        let notebook_scroller_first = self.view.is_none()
+            && self.host_state.is_some_and(|state| {
+                state.abilities.scrolling == host_contract::Scrolling::HostScroller
+            });
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
             return;
         };
         if !shows {
             note_list.hide();
+            return;
+        }
+        if notebook_scroller_first {
             return;
         }
         note_list.place(
