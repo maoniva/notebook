@@ -220,7 +220,7 @@ class Session:
                     return (float(match.group(3)) + width / 2, float(match.group(4)) + height / 2)
             return None
 
-        place = wait_until(shown, lambda found: found is not None, timeout)
+        place = wait_for_value(shown, lambda found: found is not None, timeout)
         if place is None:
             raise CheckFailed("no %s %r was shown" % (role, label))
         return place
@@ -270,7 +270,7 @@ class Session:
         time.sleep(0.2)
 
     def expect(self, what, expected, actual_now, timeout=3.0):
-        actual = wait_until(actual_now, lambda found: found == expected, timeout)
+        actual = wait_for_value(actual_now, lambda found: found == expected, timeout)
         if actual != expected:
             self.failures.append(what)
             print("FAILED: %s\n  expected: %r\n  actual:   %r" % (what, expected, actual), file=sys.stderr)
@@ -367,7 +367,7 @@ def wait_until(condition, seconds, failure):
         time.sleep(0.2)
 
 
-def wait_until(actual_now, is_awaited, seconds):
+def wait_for_value(actual_now, is_awaited, seconds):
     # Waits until the value read is the one awaited, and gives the last one read.
     deadline = time.monotonic() + seconds
     while True:

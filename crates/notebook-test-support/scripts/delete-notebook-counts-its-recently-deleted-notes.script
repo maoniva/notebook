@@ -34,3 +34,6 @@ expect dialog "Delete “Work”?" holds text "Its 2 notes are deleted with it, 
 press key escape
 wait 400 ms
 refresh
+# The dialog and the chrome finish fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
