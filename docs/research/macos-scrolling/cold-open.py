@@ -10,7 +10,7 @@ import os, re, shutil, signal, statistics, subprocess, sys, time
 binary, library, launches, label = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 first = "--first" in sys.argv
 cache_root = subprocess.run(["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True).stdout.strip()
-app_metal_cache = os.path.join(cache_root, "com.avinoam.notebook-rust", "com.apple.metal")
+app_metal_cache = os.path.join(cache_root, "com.maoniva.notebook", "com.apple.metal")
 scratch = f"/var/tmp/notebook-rust/cold-open/{label}"
 os.makedirs(scratch, exist_ok=True)
 totals, lines_kept = [], []

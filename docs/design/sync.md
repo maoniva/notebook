@@ -1154,8 +1154,8 @@ keep secrets.
 
 | | iPhone, and the Mac once signed with a profile | Linux | The Mac signed ad hoc |
 |---|---|---|---|
-| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.avinoam.notebook-rust.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update; `errSecMissingEntitlement` answers `Failed(Unavailable)` (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and hard-linked into place, which fails when the file is there, so not even another program writing at once overwrites a key | `Failed(Unavailable)` |
-| The device key | The same calls with the service `com.avinoam.notebook-rust.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-keys/<account>` in the data folder, kept as library keys are | `Failed(Unavailable)` |
+| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.maoniva.notebook.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update; `errSecMissingEntitlement` answers `Failed(Unavailable)` (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and hard-linked into place, which fails when the file is there, so not even another program writing at once overwrites a key | `Failed(Unavailable)` |
+| The device key | The same calls with the service `com.maoniva.notebook.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-keys/<account>` in the data folder, kept as library keys are | `Failed(Unavailable)` |
 
 The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Mac once signed), `DeviceOnly`
 (Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
@@ -1181,13 +1181,13 @@ keys between two data folders under `/var/tmp`, kept as the Linux host keeps the
 refuses any path through `com.avinoam.notebook` or `com.avinoam.notebook2`.
 
 On the iPhone, `notebook-ios` launched with `NOTEBOOK_KEY_STORE_CHECK` set opens no library: it writes a throwaway key
-in the store `com.avinoam.notebook-rust.test-library-key`, writes it again with other bytes, reads it back, deletes
+in the store `com.maoniva.notebook.test-library-key`, writes it again with other bytes, reads it back, deletes
 it, prints each call and its answer without the bytes, and exits with success when each answer was right
 (`host_shared::check_key_store`, which the Linux host's tests run on files). `notebook-desktop` does the same with
 `NOTEBOOK_KEY_STORE_CHECK` set, on the Mac in the keychain and on Linux in the data folder's files, and
 `tools/mac-app-linux.sh key-store-check` runs it on the Mac.
 The app passes the service names, and every test that runs on the Mac or the iPhone passes
-`com.avinoam.notebook-rust.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
+`com.maoniva.notebook.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
 real library key.
 
 - **No device name.** The label is the empty name sealed ("The device key and the session"), so no host service

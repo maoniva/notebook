@@ -5,7 +5,7 @@ use crate::{PlatformKeyStore, SecretWrite};
 /// The service of the store the check writes its throwaway key in: the test library keys, which no library uses.
 ///
 /// So the check never touches the owner's real library key. Its items sync through iCloud Keychain as library keys do.
-pub const KEY_STORE_CHECK_SERVICE: &str = "com.avinoam.notebook-rust.test-library-key";
+pub const KEY_STORE_CHECK_SERVICE: &str = "com.maoniva.notebook.test-library-key";
 
 /// The store [`check_key_store`] is given on a device: [`KEY_STORE_CHECK_SERVICE`], shared as a library key is.
 #[must_use]

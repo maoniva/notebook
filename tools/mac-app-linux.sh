@@ -21,7 +21,7 @@
 #   frame log is kept at /var/tmp/notebook-rust/mac-app-from-linux/frames.log on the Mac.
 # - `key-store-check` copies a bundle signed with a profile, then runs the copy's program once on the Mac in the
 #   owner's login session (tools/in-login-session.sh) with NOTEBOOK_KEY_STORE_CHECK set. It opens no library and no
-#   window: it writes a throwaway key in the test store com.avinoam.notebook-rust.test-library-key, never the owner's
+#   window: it writes a throwaway key in the test store com.maoniva.notebook.test-library-key, never the owner's
 #   library keys, reads it back and deletes it, and prints each call and its answer without the key's bytes. It fails
 #   unless the check passed.
 #
@@ -121,7 +121,7 @@ install_status=0
 ./install-mac.sh $replace_library "Notebook Rust.app" library.sqlite > install.log || install_status=\$?
 cat install.log
 [ "\$install_status" -eq 0 ] || exit "\$install_status"
-installed=\$(sed -n 's/^Installed \(.*\) (com\.avinoam\.notebook-rust)\$/\1/p' install.log)
+installed=\$(sed -n 's/^Installed \(.*\) (com\.maoniva\.notebook)\$/\1/p' install.log)
 [ -n "\$installed" ] || { echo "install-mac.sh named no installed bundle" >&2; exit 1; }
 codesign --verify --strict "\$installed"
 installed_checksum=\$(shasum -a 256 "\$installed/$binary_in_bundle" | cut -d ' ' -f 1)

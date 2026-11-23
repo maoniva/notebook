@@ -6,14 +6,14 @@ use notebook_app::{APP_IDENTIFIER, LibraryFileRefused, named_library_file, prepa
 use crate::support::new_test_folder;
 
 #[test]
-fn the_app_s_identifier_which_names_its_data_folder_is_notebook_rust_s() {
-    assert_eq!(APP_IDENTIFIER, "com.avinoam.notebook-rust");
+fn the_app_s_identifier_which_names_its_data_folder_is_maoniva_s_notebook() {
+    assert_eq!(APP_IDENTIFIER, "com.maoniva.notebook");
 }
 
 #[test]
 fn with_no_file_named_the_library_is_in_the_app_s_data_folder_which_is_made() {
     let test_folder = new_test_folder();
-    let data_folder = test_folder.path().join("share/com.avinoam.notebook-rust");
+    let data_folder = test_folder.path().join("share/com.maoniva.notebook");
 
     let file = prepare_library_file(Some(&data_folder), None);
 
@@ -33,8 +33,13 @@ fn a_named_file_is_the_library_and_its_folder_is_made() {
 }
 
 #[test]
-fn a_file_in_the_folder_of_either_old_app_is_refused_and_nothing_is_made() {
-    for old_folder in ["com.avinoam.notebook", "com.avinoam.notebook2"] {
+fn a_file_in_the_folder_of_an_old_app_or_another_app_is_refused_and_nothing_is_made() {
+    for old_folder in [
+        "com.avinoam.notebook",
+        "com.avinoam.notebook2",
+        "com.avinoam.notebook-rust",
+        "com.maoniva.another-app",
+    ] {
         let test_folder = new_test_folder();
         let share = test_folder.path().join("share");
         let named = share.join(old_folder).join("library.sqlite");
