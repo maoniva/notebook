@@ -105,8 +105,8 @@ impl SyncRounds {
         }
     }
 
-    pub(super) fn push_ended(&mut self, emptied: bool) {
-        match self.left_library.filter(|_| emptied) {
+    pub(super) fn push_ended(&mut self) {
+        match self.left_library {
             Some(left) => {
                 self.state = RoundState::Leaving;
                 let outcome = self.joining.leave(left);

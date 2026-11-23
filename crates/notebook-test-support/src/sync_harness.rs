@@ -14,7 +14,7 @@ use notebook_sync::{
     SyncRounds,
 };
 use notebook_sync_contract::{
-    EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
+    EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, SyncStatus, ToApp, ToEngine,
 };
 use sync_protocol::{LibraryId, Timestamp};
 use sync_test_server::MemoryServer;
@@ -165,6 +165,8 @@ pub struct RoundDone {
     pub crashed: bool,
     /// Whether the reply to a push was lost, as it was asked to be.
     pub push_reply_lost: bool,
+    /// Each sync status the engine told the app, in order.
+    pub statuses: Vec<SyncStatus>,
 }
 
 impl RoundDone {
@@ -304,8 +306,12 @@ impl DeviceEngine {
                     self.rounds.take_part_work_answer(answer);
                 }
                 RoundStep::Tell(message) => {
-                    if let ToApp::RemoteChange { remote_change, .. } = &message {
-                        done.remote_changes.push(remote_change.items.len());
+                    match &message {
+                        ToApp::RemoteChange { remote_change, .. } => {
+                            done.remote_changes.push(remote_change.items.len());
+                        }
+                        ToApp::Status(status) => done.statuses.push(*status),
+                        ToApp::AskKeyStore(_) => {}
                     }
                     self.tell_app(message, app)?;
                 }

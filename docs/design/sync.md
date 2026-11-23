@@ -716,8 +716,12 @@ pushed like an edit.
 | `tombstone(version)` | The record was deleted on the server: an edit meets a delete ("Deleting") |
 | `notFound` | The server has no record and no tombstone of it, such as one pruned after 90 days: send it again as a create |
 
-A round makes at most 8 passes, so two devices that keep conflicting cannot loop for ever; what is left waits for the
-next round.
+A round makes at most 8 passes, so that a large push yields to pulls and to stopping, and two devices that keep
+conflicting cannot loop for ever. A round that stops there leaves the status "Syncing…", since the queue may still
+hold changes: when its last pass met no conflict, another round follows at once, pulling first and then pushing on,
+until a pass leaves the queue with nothing to send and the status says "Up to date"; when it met a conflict, what is
+left waits for the next round that a save, the server or a return to the front starts. A device joining with the
+large generated library's 20,152 records sends them in seven rounds, one after another.
 
 **A lost reply** leaves the queue row and the old version. The next push sends the same save against the old
 version and gets `conflict` with the record it already wrote; the merge finds local and remote equal and adopts the
