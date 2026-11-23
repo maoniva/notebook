@@ -24,6 +24,8 @@ pub struct ServerCopy {
     pub payload: Vec<u8>,
     /// What the payload holds.
     pub content: Content,
+    /// Whether this device wrote it: a push of its own whose reply it never stored.
+    pub written_here: bool,
 }
 
 /// The records of a page, and those deleted, opened in order, the deletions after the records, blocks first, then
@@ -71,6 +73,7 @@ fn opened_record(access: &SyncAccess, record: &ServerRecord) -> Option<PulledRec
             version: record.version,
             payload,
             content,
+            written_here: record.writer == access.writer,
         }),
     })
 }
