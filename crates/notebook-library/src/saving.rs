@@ -251,26 +251,17 @@ impl Saving {
                 .is_some_and(|sent| holds_in(&sent.changes))
     }
 
-    /// Whether a notebook is unsaved, or sent and not answered yet.
-    pub fn holds_notebook(&self, notebook: NotebookId) -> bool {
+    /// Whether any notebook is put or removed unsaved, or sent and not answered yet, as a rename, a new notebook or
+    /// a removed one is.
+    pub fn holds_a_notebook_change(&self) -> bool {
         let holds_in = |changes: &Changes| {
-            changes.notebooks.iter().any(|put| put.id == notebook)
-                || changes.notebooks_to_remove.contains(&notebook)
+            !changes.notebooks.is_empty() || !changes.notebooks_to_remove.is_empty()
         };
         holds_in(&self.unsaved)
             || self
                 .sent
                 .as_ref()
                 .is_some_and(|sent| holds_in(&sent.changes))
-    }
-
-    /// Whether any notebook is put unsaved, or sent and not answered yet, as a rename or a new notebook is.
-    pub fn holds_a_notebook_put(&self) -> bool {
-        !self.unsaved.notebooks.is_empty()
-            || self
-                .sent
-                .as_ref()
-                .is_some_and(|sent| !sent.changes.notebooks.is_empty())
     }
 
     pub fn holds(&self, block: BlockId) -> bool {

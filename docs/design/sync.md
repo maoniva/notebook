@@ -633,6 +633,11 @@ against, the row in storage. `notebook-library` holds no merge rule and does not
 - **An unsaved block the engine could not have seen** is covered the same way. A block made on this device and not
   yet saved may hold the order key an arriving block has. The save writes it; storage then refuses the arriving
   block, whose place is held; and the sync thread, reading again, finds both and repairs the keys ("Order keys").
+- **An unsaved notebook change is saved before every remote change.** Storage answers a change it writes with every
+  notebook as stored, which the library lists and names its open notebook by. A rename, a new notebook or a removed
+  one not yet saved would vanish from both, and a notebook then made under the name it held would meet it in one
+  save, which storage refuses whole (the generated runs of seeds 1044 and 1045). Such changes are rare, so the
+  extra save costs little. The script `an-unsaved-notebook-rename-outlasts-a-remote-change` shows it.
 - **Saving a note's edits, not every edit.** Typing in one note while a large pull applies to others forces no
   save. A change to the note being typed in forces one save for each remote change that names it, which is one
   save of the kind the app makes 800 ms after every edit, made sooner.
