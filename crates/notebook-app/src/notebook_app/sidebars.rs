@@ -342,6 +342,9 @@ impl NotebookApp {
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
             switcher.drain_requests(&mut self.requests);
         }
+        if let Some(header) = self.sidebars.notes_header.as_mut() {
+            header.drain_requests(&mut self.requests);
+        }
     }
 
     fn keep_sidebars_for_saving(&mut self) {

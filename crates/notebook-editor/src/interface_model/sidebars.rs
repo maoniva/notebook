@@ -1,3 +1,5 @@
+use notebook_model::NoteOrder;
+
 use super::InterfaceModel;
 
 /// How the sidebars lie beside the notebook view.
@@ -146,5 +148,18 @@ impl InterfaceModel {
     #[must_use]
     pub const fn dates_read(&self) -> DatesRead {
         self.dates_read
+    }
+
+    /// The same model with the notes in `note_order`, as the device last had it, in place of the written order.
+    #[must_use]
+    pub const fn with_note_order(mut self, note_order: NoteOrder) -> Self {
+        self.note_order = note_order;
+        self
+    }
+
+    /// The note order the notebook view and the note list show.
+    #[must_use]
+    pub const fn note_order(&self) -> NoteOrder {
+        self.note_order
     }
 }

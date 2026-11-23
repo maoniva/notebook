@@ -55,6 +55,7 @@ impl NotebookApp {
         let view = self.view_to_save();
         self.library.save(view, self.wall_time(time));
         self.ask_for_the_save_wake();
+        self.follow_moved_notes();
     }
 
     pub(super) fn save_on_leaving(&mut self, time: HostTime) {

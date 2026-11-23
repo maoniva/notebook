@@ -9,6 +9,7 @@ use crate::support::{
 
 fn previews(asker: &mut Asker) -> Vec<(NoteId, Option<String>)> {
     let request = LaunchRequest {
+        note_order: None,
         notebook: None,
         environment: ENVIRONMENT,
         blocks_before: 10,

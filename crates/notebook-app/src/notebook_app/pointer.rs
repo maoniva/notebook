@@ -175,7 +175,7 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.toolbar_contains(point) || self.notebook_menu_contains(point) {
+        if self.toolbar_contains(point) || self.open_menu_contains(point) {
             return HitKind::Toolbar;
         }
         if self.sidebars_hold(point) {

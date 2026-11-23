@@ -19,4 +19,4 @@ pub use notebook_switcher::{
     NOTEBOOK_SWITCHER, NOTEBOOK_SWITCHER_BAND, NotebookSwitcher, SwitcherPlace, SwitcherResponse,
     opens_menu,
 };
-pub use row_date::row_date;
+pub use row_date::{row_date, row_date_in_order};

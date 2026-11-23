@@ -1,5 +1,6 @@
-use notebook_model::Time;
-use notebook_notes_sidebar::row_date;
+use notebook_model::{Id, NoteId, NoteOrder, Time};
+use notebook_notes_sidebar::{row_date, row_date_in_order};
+use notebook_store::NoteSummary;
 
 const NOON_22_NOVEMBER_2026: Time = Time::from_unix_millis(1_795_348_800_000);
 
@@ -40,4 +41,43 @@ fn a_row_shows_the_year_of_a_note_from_another_year() {
     );
     let leap_day = Time::from_unix_millis(951_782_400_000);
     assert_eq!(row_date(leap_day, NOON_22_NOVEMBER_2026), "Feb 29, 2000");
+}
+
+const fn note_with_dates(written: Option<i32>) -> NoteSummary {
+    NoteSummary {
+        id: NoteId::new(Id::from_bytes([1; 16])),
+        created: hours_before_noon(24 * 3),
+        modified: hours_before_noon(2),
+        written,
+        block_count: 1,
+        text_bytes: 0,
+        large_heading_count: 0,
+        small_heading_count: 0,
+        height: None,
+        preview: None,
+    }
+}
+
+#[test]
+fn a_row_shows_the_date_of_the_note_order() {
+    let note = note_with_dates(None);
+    let dates = [NoteOrder::Written, NoteOrder::Created, NoteOrder::Modified]
+        .map(|order| row_date_in_order(&note, order, NOON_22_NOVEMBER_2026));
+    assert_eq!(dates, ["Nov 19", "Nov 19", "10:00 AM"]);
+}
+
+#[test]
+fn a_row_in_the_written_order_shows_the_written_day_when_the_note_has_one() {
+    let first_of_march_2024 = 19_783;
+    let note = note_with_dates(Some(first_of_march_2024));
+    assert_eq!(
+        row_date_in_order(&note, NoteOrder::Written, NOON_22_NOVEMBER_2026),
+        "Mar 1, 2024"
+    );
+    let today = 20_779;
+    let note = note_with_dates(Some(today));
+    assert_eq!(
+        row_date_in_order(&note, NoteOrder::Written, NOON_22_NOVEMBER_2026),
+        "Nov 22"
+    );
 }

@@ -1,6 +1,6 @@
 use host_contract::{ModifierKey, NamedKey};
 use notebook_editing::MoveDirection;
-use notebook_model::{Formats, Kind};
+use notebook_model::{Formats, Kind, NoteOrder};
 
 use crate::actions::{
     ActionRow, CaretMovement, NamedAction, NoteEnd, NotebookEnd, Sidebar, TextSizeChange,
@@ -353,6 +353,24 @@ pub const ACTIONS: &[ActionRow] = &[
     row(
         NamedAction::ToggleRelativeDates,
         "relative or full dates",
+        &[],
+        &[],
+    ),
+    row(
+        NamedAction::SetNoteOrder(NoteOrder::Written),
+        "order notes by written",
+        &[],
+        &[],
+    ),
+    row(
+        NamedAction::SetNoteOrder(NoteOrder::Created),
+        "order notes by created",
+        &[],
+        &[],
+    ),
+    row(
+        NamedAction::SetNoteOrder(NoteOrder::Modified),
+        "order notes by edited",
         &[],
         &[],
     ),

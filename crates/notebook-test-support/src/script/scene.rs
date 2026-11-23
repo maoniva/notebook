@@ -11,7 +11,7 @@ use crate::script::launch_time::utc_time;
 use crate::script::window_steps::app_area_size;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::written_library::{
-    DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNotebooks,
+    DEFAULT_NOTEBOOK_NAME, WrittenBlock, WrittenNote, WrittenNoteDates, WrittenNotebooks,
 };
 
 /// The hosts a script can run under, each reporting the abilities and preferences of that platform's host, and iOS's
@@ -187,7 +187,7 @@ impl SceneLines {
             SceneWord::Notebook => self
                 .notebooks
                 .push(values.word("the notebook's name")?.text.clone()),
-            SceneWord::Note => self.start_note(line),
+            SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
             SceneWord::Host => {
                 let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
                 while values.next_is(",") {
@@ -225,13 +225,14 @@ impl SceneLines {
         values.end()
     }
 
-    fn start_note(&mut self, line: usize) {
+    fn start_note(&mut self, line: usize, dates: WrittenNoteDates) {
         if self.notebooks.is_empty() {
             self.notebooks.push(DEFAULT_NOTEBOOK_NAME.to_owned());
         }
         self.notes.push(WrittenNote {
             line,
             notebook: self.notebooks.len() - 1,
+            dates,
             blocks: Vec::new(),
         });
     }
@@ -320,6 +321,26 @@ fn read_page(values: &mut Values<'_>) -> Result<ControlsPage, String> {
     let name = values.word("the name of a page of controls, such as list")?;
     ControlsPage::named(&name.text)
         .ok_or_else(|| format!("there is no page of controls named \"{}\"", name.text))
+}
+
+fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {
+    let mut dates = WrittenNoteDates::default();
+    if values.next_is("written") {
+        values.exactly("written")?;
+        let date = values.word("a written day as yyyy-mm-dd")?;
+        let millis = utc_time(&date.text, "00:00:00")?.unix_millis();
+        dates.written = Some(
+            i32::try_from(millis.div_euclid(86_400_000)).map_err(|error| {
+                format!("the written day {} is out of range: {error}", date.text)
+            })?,
+        );
+    }
+    if values.next_is("modified") {
+        values.exactly("modified")?;
+        values.exactly("at")?;
+        dates.modified = Some(read_launch_time(values)?);
+    }
+    Ok(dates)
 }
 
 fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {

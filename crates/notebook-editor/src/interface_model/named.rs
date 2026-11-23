@@ -34,6 +34,7 @@ impl InterfaceModel {
                 | NamedAction::ShowEditMenu
                 | NamedAction::ToggleSidebar(_)
                 | NamedAction::ToggleRelativeDates
+                | NamedAction::SetNoteOrder(_)
         ) {
             self.typing_format = None;
         }
@@ -75,9 +76,9 @@ impl InterfaceModel {
                 applying.ask(Ask::ShowEditMenu);
                 Ok(true)
             }
-            NamedAction::ToggleSidebar(_) | NamedAction::ToggleRelativeDates => {
-                Ok(self.apply_sidebar_action(action))
-            }
+            NamedAction::ToggleSidebar(_)
+            | NamedAction::ToggleRelativeDates
+            | NamedAction::SetNoteOrder(_) => Ok(self.apply_sidebar_action(action)),
         }
     }
 
@@ -85,6 +86,7 @@ impl InterfaceModel {
         match action {
             NamedAction::ToggleSidebar(sidebar) => self.toggle_sidebar(sidebar),
             NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
+            NamedAction::SetNoteOrder(note_order) => self.note_order = note_order,
             _ => return false,
         }
         true

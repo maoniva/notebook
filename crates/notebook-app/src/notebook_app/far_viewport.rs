@@ -27,6 +27,7 @@ impl NotebookApp {
             order: place.order,
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen * 2,
+            note_order: self.library.note_order(),
         });
         self.far_read_place = Some(place);
         self.kept_frame.bringing_in_far_place = true;

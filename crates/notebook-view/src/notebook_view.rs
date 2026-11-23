@@ -90,7 +90,7 @@ pub struct NotebookView {
     paper_above_first_note: u64,
     viewport_offset: u64,
     scrolled_distance: i64,
-    anchor: Option<ViewportAnchor>,
+    pub(crate) anchor: Option<ViewportAnchor>,
 }
 
 impl NotebookView {

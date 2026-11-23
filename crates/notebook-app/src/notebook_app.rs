@@ -44,6 +44,7 @@ mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod note_list;
+mod note_order;
 mod notebook_menu;
 mod notebook_view_scrolling;
 mod pointer;
@@ -316,6 +317,7 @@ impl NotebookApp {
         self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
+        self.take_note_order_at_open();
         let environment = self.text_layout_environment(state, text_size);
         self.launch_environment = Some(environment);
         self.open_toolbar(state);
@@ -324,6 +326,7 @@ impl NotebookApp {
         let blocks_per_screen = self.blocks_per_screen();
         self.library.read_at_launch(LaunchRequest {
             notebook: None,
+            note_order: None,
             environment: self.storage_environment(environment),
             blocks_before: blocks_per_screen,
             blocks_after: blocks_per_screen,
@@ -407,7 +410,7 @@ impl NotebookApp {
 
 impl NotebookApp {
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        if let Some(outcome) = self.notebook_menu_takes_event(event) {
+        if let Some(outcome) = self.open_menu_takes_event(event) {
             return Some(outcome);
         }
         if let HostEventKind::Pointer(pointer) = &event.kind {

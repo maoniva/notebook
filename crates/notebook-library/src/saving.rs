@@ -191,6 +191,7 @@ impl Saving {
             (None, None) => SavedChoices {
                 dates_read_as_relative: false,
                 current_notebook: None,
+                note_order: notebook_model::NoteOrder::Written,
             },
         }
     }
@@ -244,6 +245,15 @@ impl Saving {
         let text_size_change = self.unsaved_text_size.map(|(_, time)| time);
         let last_change = edit.max(text_size_change)?;
         Some(last_change.after(SAVE_DELAY)).max(self.retry_at)
+    }
+
+    /// Whether a block, note or notebook is unsaved, or sent and not answered yet.
+    pub fn holds_unsaved_content(&self) -> bool {
+        !self.unsaved.is_empty()
+            || self
+                .sent
+                .as_ref()
+                .is_some_and(|sent| !sent.changes.is_empty())
     }
 
     pub fn holds(&self, block: BlockId) -> bool {
@@ -427,5 +437,6 @@ fn note_to_put(notebook: &OpenNotebook, note: NoteId) -> Option<NoteToPut> {
         notebook: notebook.id,
         created: summary.created,
         modified: summary.modified,
+        written: summary.written,
     })
 }

@@ -91,6 +91,9 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("show or hide notes sidebar", &["Control+1"]),
     ("show or hide info sidebar", &["Control+2"]),
     ("relative or full dates", &[]),
+    ("order notes by written", &[]),
+    ("order notes by created", &[]),
+    ("order notes by edited", &[]),
 ];
 
 #[test]
@@ -170,6 +173,9 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("show or hide notes sidebar", &["Command+1"]),
     ("show or hide info sidebar", &["Command+2"]),
     ("relative or full dates", &[]),
+    ("order notes by written", &[]),
+    ("order notes by created", &[]),
+    ("order notes by edited", &[]),
 ];
 
 #[test]
