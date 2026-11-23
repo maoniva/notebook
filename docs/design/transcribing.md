@@ -20,9 +20,17 @@ kit's `Panel` and `Form`. `docs/design/sync.md`: the host's key store, the remot
 `docs/research/transcription-providers.md` (#179) and `docs/research/photos-from-a-rust-host.md` (#178). The first
 build ticket checks each against the code on `main` and corrects this note where they differ.
 
-**What it leaves to later notes.** The four record kinds, photo blobs, the generation run claim and deleting a
-transcription for good (4.4, #188); the alt popover, the date popover and Preselect Obvious Alts on a run already
-made (4.5, #191); the info sidebar's transcription row, its menu and the transcription viewer (4.6, #193).
+**What the later note asked of it.** The note on transcriptions across devices (4.4) was written after this one
+and listed what it needs here. What changes a column, a request or a rule that 4.3 builds anyway is in this note
+now, before any of it is built: the generation run claim's two columns and the claim each request that makes a
+run active takes, the open pausing the runs claimed here, a run reading forward, what `ReadRunQueue` answers, the
+commit's limit on a generation's size, and `RemoveRun` removing a transcription it leaves empty. What only a
+second device gives a meaning to is left to 4.4 by name, where it would go.
+
+**What it leaves to later notes.** The four record kinds, photo blobs, agreeing on the generation run claim between
+devices and deleting a transcription for good (4.4, #188); the alt popover, the date popover and Preselect Obvious
+Alts on a run already made (4.5, #191); the info sidebar's transcription row, its menu and the transcription viewer
+(4.6, #193).
 
 **No decision record.** Nothing here contradicts one. ADR 0006 is kept by the additions under "What the host
 contract gains", ADR 0008 by the provider calls running on threads of their own, ADR 0003 and ADR 0014 by a
@@ -107,6 +115,8 @@ kit:       … model-providers    model-providers-net
   hands it answers and takes back what to do next, and the grammar, the join rule, the queue and the carry stay
   behind that.
 
+`notebook-model` gains `ClaimId` and the most bytes a generation may hold ("From a generation to notes").
+
 ### The interface of `notebook-transcribing`
 
 A starting point for the tickets that build it; the split of what is behind it is the decision.
@@ -120,7 +130,8 @@ pub fn parse_reply(reply: &str, pages_sent: usize, generation: GenerationId, tod
 pub fn plan_request(next: &NextRequest, prompts: &Prompts, limits: &ProviderLimits) -> PlannedRequest;
 
 /// The notes and blocks a generation adds, from the run's tail as storage read it.
-pub fn plan_commit(answered: AnsweredRequest, tail: &RunTail, ids: &mut dyn MakeIds, time: Time) -> GenerationCommit;
+pub fn plan_commit(answered: AnsweredRequest, tail: &RunTail, ids: &mut dyn MakeIds, time: Time)
+    -> Result<GenerationCommit, GenerationTooLarge>;
 
 /// What a run will cost, by the same plan a run uses.
 pub fn estimate(pages: &[PageSize], continues: bool, options: &RunOptions, prices: &PriceTable) -> Estimate;
@@ -181,7 +192,7 @@ copied whole before every upgrade step.
   crash leaves at worst a file with no row. `ReadWaitingPages`, which the dialog sends as it opens, removes every
   file in `arrivals/` and every file of a waiting page's folder that no row names. Nothing is swept at launch.
 - **A page whose photo file is missing** is drawn as "Photo unavailable", and a run that reaches it pauses. 4.4
-  makes that an ordinary state: a photo not yet fetched.
+  makes that an ordinary state, a photo not yet fetched, and rewords reason 16's line for it.
 - **A waiting page whose row has no size** is one whose preparing did not finish. The dialog asks for it again when
   it opens.
 
@@ -244,6 +255,8 @@ CREATE TABLE generation_runs (
     created INTEGER NOT NULL,
     state INTEGER NOT NULL CHECK (state BETWEEN 0 AND 2),
     active_since INTEGER CHECK ((state = 0) = (active_since IS NOT NULL)),
+    claim_id BLOB CHECK (length(claim_id) = 16 AND (state = 0) = (claim_id IS NOT NULL)),
+    claimed_here INTEGER NOT NULL DEFAULT 0 CHECK (claimed_here IN (0, 1) AND (claimed_here = 0 OR state = 0)),
     pause_reason INTEGER CHECK ((state = 1) = (pause_reason IS NOT NULL)),
     pause_detail TEXT CHECK (pause_detail IS NULL OR state = 1),
     pause_until INTEGER CHECK (pause_until IS NULL OR state = 1),
@@ -257,7 +270,7 @@ CREATE TABLE generation_runs (
 ) STRICT;
 
 CREATE INDEX generation_runs_of_transcription ON generation_runs (transcription_row, created, id);
-CREATE INDEX generation_runs_active ON generation_runs (active_since, run_row) WHERE state = 0;
+CREATE INDEX generation_runs_claimed_here ON generation_runs (active_since, run_row) WHERE claimed_here = 1;
 
 CREATE TABLE transcription_pages (
     page_row INTEGER PRIMARY KEY,
@@ -285,7 +298,9 @@ CREATE TABLE page_crops (
 | Column | Why |
 |---|---|
 | `state` | 0 active, 1 paused, 2 finished. The numbers are fixed forever. |
-| `active_since` | When the run last became active, by Start, Continue, Add or Rerun. The sending run is the active run with the earliest; the rest wait in that order. |
+| `active_since` | When the run last became active, by Start, Continue, Add or Rerun. The sending run is the run claimed here with the earliest; the rest wait in that order. |
+| `claim_id` | The generation run claim: 16 random bytes made as an id is, new each time the run becomes active, and present exactly while it is, with `active_since` as its time. |
+| `claimed_here` | 1 while this device holds the claim. It is cleared with the claim. |
 | `pause_reason` | Why it is paused: a number of "Failures", fixed forever. |
 | `pause_detail` | The provider's or the parser's own words for the pause, with any key removed, at most 500 characters. |
 | `pause_until` | For a rate limit, the time before which the provider asked for no request. |
@@ -297,13 +312,19 @@ CREATE TABLE page_crops (
   the model and the thinking it was sent with (4.2), so a run's history is in its generations and the run holds
   only what comes next. Add uses the run's options as they stand, which are its last generation's unless a
   Continue changed them since (#193).
+- **The claim is stored before anything syncs.** 4.4 sends a run to other devices, where each time a run becomes
+  active must be unlike every other and a run this device sends must be told from one active elsewhere (its
+  note, "The generation run claim"). Both columns are written by the requests 4.3 builds, so they are in this
+  step and 4.4 makes no table again. Until then every claim is this device's: `claimed_here` is 1 exactly while
+  `state` is 0, and nothing reads `claim_id`. `generation_runs_claimed_here` is the index of the runs this device
+  is sending or keeping in turn.
 - **The prompts are not a run's.** Each request takes the two prompts as the settings hold them when it is built,
   and the generation records what was sent. A person who edits a prompt while a run is paused means the rest of
   the run to use it.
-- **Finished is stored and checked.** The commit that reads a run's last page stores 2. A run stored as finished
-  that has a page no generation of it names, because pages were added since, **reads as paused** with the reason
-  More pages. The store applies that to every read of a run, so no write has to visit other runs when pages are
-  added, and 4.4, where pages arrive from other devices, needs no rule of its own for it.
+- **Finished is stored and checked.** The commit that leaves a run no page ahead ("Storage's requests") stores 2. A
+  run stored as finished that has a page no generation of it names, because pages were added since, **reads as
+  paused** with the reason More pages. The store applies that to every read of a run, so no write has to visit other
+  runs when pages are added, and 4.4, where pages arrive from other devices, needs no rule of its own for it.
 - **Runs made before this step** (4.2's test libraries and the conversion of #184): finished when its generations
   name every page, and otherwise paused with the reason Set aside, which keeps it out of the progress strip. Its
   provider, model and thinking are its newest generation's, or empty; 8 pages a request, split on, the rest off.
@@ -326,7 +347,8 @@ CREATE TABLE page_crops (
 - **A page that does not wait and has no size** is one whose photo this device never had: a page the conversion of
   #184 made, until 4.4 brings its photo. The step sets `waiting` to 0 for the pages of a transcription that has a
   run and 1 for the rest, and `added` to the transcription's `created`.
-- 4.4's note adds the page photo's digest, which its record carries (#188).
+- **The page photo's digest**, which a page's record carries (#188), is not a column here. 4.4's note keeps it
+  with the sync engine, the one reader it has.
 
 ### `page_crops`
 
@@ -335,7 +357,8 @@ same photo is not searched twice. It stays on the device and is never rebuilt fr
 
 ### `transcriptions`
 
-Unchanged. `notebook_row` is where a transcription's notes are made: Start writes the current notebook into it,
+Unchanged. `showing_run_id` is written by Start, by a rerun that finishes and by `RemoveRun` ("The generation
+run"). `notebook_row` is where a transcription's notes are made: Start writes the current notebook into it,
 and every later commit makes its notes there. When that notebook is gone, the next Continue, Add or Rerun writes
 the current notebook.
 
@@ -795,7 +818,9 @@ text, which is a preamble and dropped.
 | A marker out of order, repeated or past `M` | `expected image 3 of 8, found image 4` |
 | The reply ends before `M` | `expected image 3 of 8, found the end of the reply` |
 | An alt, a date or, after an entry marker, text before `<!-- image 1 -->` | `text before image 1` |
-| The generation's text would pass 1 MiB | `the reply is too long` |
+
+A reply's length is not the parser's to refuse. The commit holds a generation to 1,000,000 bytes and pauses the
+run with `the reply is too long` ("From a generation to notes").
 
 ### Literal replies
 
@@ -875,7 +900,7 @@ fifth it leaves to this note by name.
 | The order of `ReadRunDates` is also what names a run's last note | 4.2's note, "A run's notes in page order", as one query of the store's | 4.2's ticket 9. Ticket 7 reads the last note through it |
 | The columns of `generation_runs` and `transcription_pages` under "Tables", and `page_crops` | 4.2's note names them under its two tables and leaves them to this one | 4.3's ticket 2, the one thing 4.3 adds to 4.2's tables |
 
-That note changed in four more ways that this one follows:
+That note changed in five more ways that this one follows:
 
 - **A written date annotation is 19 bytes**, its bytes 14 to 18 holding what the generation gave. The parser
   writes them equal to bytes 9 to 13 ("Literal replies"), and the commit's date carry leaves them as they are.
@@ -883,6 +908,8 @@ That note changed in four more ways that this one follows:
   auto-resolved. It is 4.3's to build ("From a generation to notes", rule 6).
 - **A note's summary names its generation run**, which every answer that writes blocks gives. `CommitGeneration`'s
   answer gives it for each note the commit made ("Writing it").
+- **Which run shows is an id**, `showing_run_id`, with no foreign key, as 4.4 asked of that note. `StartRun` and
+  the commit that finishes a rerun write a run's id, and `RemoveRun` clears it ("Pause, Continue and Cancel").
 - **The script form** of sources, annotations and a transcription in the scene is that note's "In scripts", which
   "Scripts" below builds on.
 
@@ -907,11 +934,15 @@ too long." under its part.
 | paused | Continue, Add | active |
 | finished | Add, on the showing run | active |
 
-- **Active is sending or waiting its turn.** The sending run is the active run with the earliest `active_since`,
-  then the smaller row. It sends one request at a time, and keeps its turn until it is paused or finished.
-- **Nothing calls a provider when the app reopens.** Opening a library file sets every active run to paused with
-  the reason The app closed, in the open's own transaction, by one `UPDATE` that the index `generation_runs_active`
-  answers and that writes nothing when no run was active.
+- **Active is sending or waiting its turn.** The sending run is the run claimed here with the earliest
+  `active_since`, then the smaller row. It sends one request at a time, and keeps its turn until it is paused or
+  finished.
+- **A run is active exactly while it has a claim.** Start, Continue, Add and Rerun each write a new `claim_id`
+  with `active_since` and set `claimed_here`. Pause, Cancel, a failure and a finish clear all three.
+- **Nothing calls a provider when the app reopens.** Opening a library file sets every run claimed here to paused
+  with the reason The app closed, in the open's own transaction, by one `UPDATE` that the index
+  `generation_runs_claimed_here` answers and that writes nothing when none was. Until 4.4 those are every active
+  run; from then on a run active on another device is left alone.
 
 ### Start, Add and Rerun
 
@@ -919,14 +950,17 @@ Each is one storage request, written in one transaction, and answers with the ru
 
 | Request | What it writes |
 |---|---|
-| `StartRun { transcription, notebook, options, time }` | The transcription's notebook; a run, active from `time`; `showing_run_row`; every waiting page of the transcription no longer waiting. Refused when the transcription has a run |
-| `AddPages { transcription, time }` | Every waiting page no longer waiting, at the end of the order; the showing run active from `time`. Refused when the showing run is not this device's to run, which until 4.4 never happens |
-| `Rerun { transcription, options, time }` | A run, active from `time`. `showing_run_row` stays, so its notes are hidden as they are made (4.2) |
+| `StartRun { transcription, notebook, options, claim, time }` | The transcription's notebook; a run, active from `time` under `claim`; `showing_run_id`, that run's id; every waiting page of the transcription no longer waiting. Refused when the transcription has a run |
+| `AddPages { transcription, claim, time }` | Every waiting page no longer waiting, at the end of the order; the showing run active from `time` under `claim`. Refused when the showing run is not this device's to run, which until 4.4 never happens |
+| `Rerun { transcription, options, claim, time }` | A run, active from `time` under `claim`. `showing_run_id` stays, so its notes are hidden as they are made (4.2) |
+
+- **`claim` is a `ClaimId`**, made by the sender of the request as an id is, and never used twice. `ContinueRun`
+  takes one too. 4.4 has `ContinueRun` and `AddPages` refuse a run that another device is transcribing.
 
 - **A waiting page keeps its place at the end.** `AddWaitingPages` gives each new page an order key after the last
   page of the transcription, waiting or not, so clearing the flag moves nothing.
 - **A rerun shows itself when it finishes** (#193): the commit that finishes a run, while an older run of its
-  transcription shows, also switches `showing_run_row` to it, by 4.2's "Switching which run shows". It is not an
+  transcription shows, also switches `showing_run_id` to it, by 4.2's "Switching which run shows". It is not an
   undo step, and the strip reads "Rerun finished · now showing" for four seconds.
 - **Add and Rerun are refused in the dialog** while the transcription has an active run, with "Wait for this
   transcription to finish, or pause it."
@@ -936,9 +970,9 @@ Each is one storage request, written in one transaction, and answers with the ru
 For the sending run, `RunQueue` asks for these in turn:
 
 1. **A save** of every unsaved edit, so that storage holds the notes as they read now.
-2. **`ReadNextRequest(run)`**: the run's options; its first 65 unread pages in order with their photo sizes and
-   whether each has a cropped photo; the context page; the pages read and the pages in all; and the previous text's
-   blocks. With no unread page the run is finished.
+2. **`ReadNextRequest(run)`**: the run's options; the first 65 unread pages ahead of it in order ("Storage's
+   requests") with their photo sizes and whether each has a cropped photo; the context page; the pages read and
+   the pages in all; and the previous text's blocks. With no page ahead the run is finished.
 3. **The key**, from `ProviderKeys`, after a `ReadSecrets` when none is held. With none the run pauses, No key.
 4. **Cropping**, for each page of the request that the run crops and that has no `page_crops` row.
 5. **The provider call**, `Read`, with the parts of "A request".
@@ -947,6 +981,9 @@ For the sending run, `RunQueue` asks for these in turn:
 8. Step 1 again while the run is the sending run.
 
 The 65th page only says that a page follows the request's largest size, which the estimate's count needs.
+
+4.4 adds three steps for a device that syncs: agreeing on the claim with the sync server before the first
+request and again before each commit, and fetching a page's photo that is not on the device.
 
 ### Pause, Continue and Cancel
 
@@ -958,11 +995,13 @@ The 65th page only says that a page follows the request's largest size, which th
     claim to another device (#188), which would otherwise read the same pages again. The cost is at most one
     request's pages paid for twice.
 - **Continue** opens the dialog at Options; its button writes the options and stores active from now
-  (`ContinueRun { run, options, time }`). The run goes on from its first unread page.
+  (`ContinueRun { run, options, claim, time }`). The run goes on from its first unread page.
 - **Cancel** asks "Stop this transcription? The notes it has made are kept." and stores paused, Set aside, which
   takes the run out of the strip. Its notes stay, and 4.6's menu can continue it.
 - **Cancel of a run with no generation removes the run.** A transcription left with no run is not started again,
-  its pages waiting, so "Transcribe Photos…" finds them and nothing is orphaned.
+  its pages waiting, so "Transcribe Photos…" finds them and nothing is orphaned. `RemoveRun` clears
+  `showing_run_id` when it names the run removed, since no foreign key does (4.2), and deletes a transcription
+  it leaves with no run and no page, in the same transaction, removing the folder after the commit.
 - An answer is the sending run's own only while the run is still sending and the answer's call id is the one the
   queue last asked for. Any other is dropped.
 
@@ -996,6 +1035,7 @@ sidebar's foot, 36 / 44 tall, and absent when `RunQueue::strip` gives none. It s
 - The strip is described as a `Group` labelled "Transcription progress", its line as text, so a script reads it.
 - `ReadRunQueue`, sent after the launch read and not waited for, gives the strip its runs: those active, and those
   paused but for the two reasons above.
+- 4.4 adds the lines for a run that waits for the sync server and for one active on another device.
 
 ## From a generation to notes
 
@@ -1050,8 +1090,14 @@ the last note of the run that holds a written date annotation, with its parts.
 8. **No correction is carried in** (#191): a generation's text arrives as the model wrote it.
 
 **What the plan gives** is a `GenerationCommit`: the generation's row and its pages; the notes to make; the blocks
-to put, the joined block among them; the run's state after it, finished when no unread page is left, and the
+to put, the joined block among them; the run's state after it, finished when no page is left ahead, and the
 switch of the showing run when a rerun finishes; and the tail it was planned against.
+
+**A generation over 1,000,000 bytes is refused.** When the generation's `prompt`, `raw_text` and `parsed`
+together are more than 1,000,000 bytes, `plan_commit` gives `GenerationTooLarge` in place of a commit, and the
+run pauses, Unreadable, with the detail `the reply is too long`. `notebook-model` holds the number. It is what
+lets 4.4 send every generation as one record: a record holds 1 MiB (`docs/design/sync.md`), and the rest of a
+generation, 64 pages named, is under 2,000 bytes.
 
 ### Writing it
 
@@ -1092,22 +1138,47 @@ reasons, and reuses its parts:
 | `MovePage { page, order_key }`, `RemovePages { pages }`, `ReplacePage { page, arrival file }` | Done; a removed page's files are removed |
 | `DiscardTranscription { transcription }` | Done. Refused when it has a run |
 | `StartRun`, `AddPages`, `Rerun`, `ContinueRun`, `PauseRun { run, reason, detail, until }`, `RemoveRun { run }` | The run as stored |
-| `ReadRunQueue` | Every run that is active or paused, with its pages read and in all |
+| `ReadRunQueue` | Every run that is active or paused, with its pages read and in all, `claimed_here`, `active_since` and the `created` of its newest generation. The last is for 4.4, which tells by it a run that has gone quiet on another device |
 | `ReadNextRequest(run)`, `ReadRunTail(run)` | As above |
 | `CommitGeneration(Box<GenerationCommit>)` | What was written, as `RemoteChangeWritten` gives it, or refused |
 
-The pages a run has not read, which `ReadNextRequest` and the stored-as-finished check both use:
+The pages a run has not read, which the stored-as-finished check and the count of pages read use:
 
 ```sql
 SELECT p.id, p.photo_bytes FROM transcription_pages p
 WHERE p.transcription_row = :transcription AND p.waiting = 0 AND NOT EXISTS (
     SELECT 1 FROM generation_pages gp JOIN generations g ON g.generation_row = gp.generation_row
     WHERE g.run_row = :run AND gp.page_id = p.id)
-ORDER BY p.order_key LIMIT 65;
+ORDER BY p.order_key;
 ```
 
 `generations_of_page` answers the inner part for each page, so the read is a walk of the transcription's pages in
 order.
+
+**A run reads forward.** `ReadNextRequest` gives the unread pages that sort after the last page the run has read
+since it last became active, and every unread page when it has read none since. `:active_since` is the run's:
+
+```sql
+SELECT p.id, p.photo_bytes FROM transcription_pages p
+WHERE p.transcription_row = :transcription AND p.waiting = 0
+    AND p.order_key > coalesce((
+        SELECT max(lp.order_key) FROM generations g
+            JOIN generation_pages gp ON gp.generation_row = g.generation_row
+            JOIN transcription_pages lp ON lp.id = gp.page_id
+        WHERE g.run_row = :run AND g.created >= :active_since), x'')
+    AND NOT EXISTS (
+        SELECT 1 FROM generation_pages gp JOIN generations g ON g.generation_row = gp.generation_row
+        WHERE g.run_row = :run AND gp.page_id = p.id)
+ORDER BY p.order_key LIMIT 65;
+```
+
+- **On one device these are the run's unread pages in order.** Pages are added at the end and a run reads them
+  in order, so it never has an unread page behind it. The rule is 4.4's, kept here because this read is built
+  here: a page that arrives from another device behind the last page read is passed over, and one that arrives
+  ahead of it joins the run.
+- **When no page is left ahead** the commit stores the run as finished, and a run with a page passed over then
+  reads as paused with the reason More pages ("Tables"). The next Continue or Add gives a new `active_since`, so
+  the read starts again from the transcription's first unread page.
 
 ## The cost estimate
 
@@ -1253,13 +1324,16 @@ By the spec's testing decisions, through the highest seam that shows each:
 - **`notebook-transcribing`**: the parser against "Literal replies" and its list; `plan_request` for the page
   counts, the byte limit, the context page and the previous text's cut; `plan_commit` for split on and off, the
   join and each condition that refuses it, confident alts at 95 and 94, a likelier reading listed second, reading
-  0 the most confident, the date carry, a second date; the
+  0 the most confident, the date carry, a second date, and a generation of 1,000,000 bytes and of one more; the
   estimate's literal; `RunQueue` stepped through a run, a failure of each kind, two runs in turn, Pause with an
   answer in flight, and Cancel with no generation.
 - **Storage**, on real files: the step from the version before, with a finished run, an unfinished one and a
   transcription with none; every request of "Storage's requests"; a commit refused when the tail moved; a run
-  stored as finished reading as paused after a page is added; opening a file pausing its active runs; files
-  removed with their rows and swept when no row names them.
+  stored as finished reading as paused after a page is added; a new claim written by Start, Continue, Add and
+  Rerun, and cleared by Pause and by a finish; opening a file pausing the runs claimed here and clearing their
+  claims; `ReadNextRequest` passing over an unread page written behind the last page read, until the run is
+  continued; `RemoveRun` clearing the showing run and deleting a transcription left with no run and no page;
+  files removed with their rows and swept when no row names them.
 - **Hosts**: `host-shared`'s preparing on literal photos, one for each Exif orientation, a large one and a HEIC
   file: sizes, orientation and refusals out. The Apple paths and cropping are checked on the Mac.
 - **Scripts on the test host**: choosing files, the grid's reorder, replace and remove, quitting and finding the
@@ -1319,11 +1393,11 @@ passing. Every ticket takes the spec's own blockers (#194): #185, #181 and #157.
 | 4. The kit's grid, concealed field, menu on a hold and progress strip | "What the interface kit gains", the pages of `ControlsApp` | 4.1's kit tickets for the panel and the form |
 | 5. The providers | `model-providers`: the five requests and replies, the failures, the lists of models, the limits, the price table, `remove_key`, the recorded provider; `model-providers-net` and its thread; a recorded reply of each provider through `tools/record-provider-reply` | |
 | 6. The reply grammar | The default prompts with their hashes, `parse_reply`, which sets the flag 4 that 4.2's ticket 4 stores and reads, "Literal replies" | 4.2's ticket 4 |
-| 7. A request | `plan_request`, the previous text, `ReadNextRequest`, the estimate | 2, 5, 6; 4.2's ticket 9 |
-| 8. From a generation to notes | `plan_commit`, `preselect_alts` in `notebook-editing`, `ReadRunTail`, `CommitGeneration`, the open library taking it in, the undo cut | 6, 7; 4.2's tickets 5, 7 and 9 |
+| 7. A request | `plan_request`, the previous text, `ReadNextRequest` reading forward, the estimate | 2, 5, 6; 4.2's ticket 9 |
+| 8. From a generation to notes | `plan_commit` with its limit on a generation's size, `preselect_alts` in `notebook-editing`, `ReadRunTail`, `CommitGeneration`, the open library taking it in, the undo cut | 6, 7; 4.2's tickets 5, 7 and 9 |
 | 9. Provider keys in settings | The section, the check on Save, the key store requests, `ProviderKeys`, a key never shown | 4, 5; 4.1's settings pane ticket; #157 |
 | 10. The prompt editor in settings | The two settings, the Development section, the editor, the field of many lines | 4.1's settings pane ticket |
-| 11. The run | The use of `generation_runs`' columns, `RunQueue`, Start, Pause, Continue, Cancel, the failures, the active runs paused at open, two runs in turn, `ReadRunQueue`, the strip in the notes sidebar and its details | 4, 8, 9 |
+| 11. The run | The use of `generation_runs`' columns, the claim written and cleared, `RunQueue`, Start, Pause, Continue, Cancel, `RemoveRun`, the failures, the runs claimed here paused at open, two runs in turn, `ReadRunQueue`, the strip in the notes sidebar and its details | 4, 8, 9 |
 | 12. The transcription dialog | The dialog's Pages and Options, the settings of "The choices", "Models", the estimate's line, the new note button's menu, the Mac's File menu, Discard | 3, 4, 7, 9, 11 |
 | 13. Add Pages and Rerun | `AddPages`, `Rerun`, the dialog's two other ways in, the rerun's switch | 11, 12 |
 | 14. Photos and cropping on the Mac and the iPhone | ImageIO's preparing, `NSOpenPanel`, the camera, the photo picker and Files, `CropPhoto`, `page_crops`, the dialog's Crop pages, the camera's `Info.plist` key | 1, 12 |
@@ -1341,7 +1415,7 @@ Tickets 2, 4, 5 and 6 block nothing of each other and are built side by side, as
 | 5 | Building the body of a request of 8 photos of 2 MiB: its time, and the most memory held, written into this note |
 | 6 | Parsing a reply of 8 pages, about 30 KB: its time |
 | 8 | Writing a commit of 40 blocks in 3 notes on the storage thread, and taking it in on the interface thread, each held to the budgets `docs/design/sync.md` gives a remote change: 95 in 100 within 4 ms and within 2 ms. Saving 3 unsaved blocks while a run commits stays within 3 ms |
-| 11 | `ReadRunQueue` and `ReadNextRequest` on a transcription of 3,000 pages with 400 generations: each within the 4 ms of a read of one screen. A frame with the strip showing costs what a frame without it does, within the scrolling budget |
+| 11 | `ReadRunQueue` and `ReadNextRequest`, reading forward, on a transcription of 3,000 pages with 400 generations: each within the 4 ms of a read of one screen. A frame with the strip showing costs what a frame without it does, within the scrolling budget |
 | 12 | The grid scrolling 180 thumbnails: no frame over 16.7 ms on the test host, with thumbnails decoded off the interface thread |
 | 14, 15 | On the owner's iPhone: a photo's preparing and cropping times, and how long a run goes on off screen before the system ends it |
 
@@ -1368,7 +1442,6 @@ Tickets 2, 4, 5 and 6 block nothing of each other and are built side by side, as
 | A cost for OpenRouter from its catalogue's own prices, and xAI's from the cost its reply states | 5 |
 | A provider's rate limit is not waited out by the app; the person continues | 11 |
 | The ChatGPT sign-in, audio and translation | 16 |
-| A transcription with no run and no pages left after its run was removed stays as an empty row, until 4.4 deletes transcriptions | 11 |
 
 `docs/architecture.md` gains the four crates and the two libraries with the tickets that add them,
 `docs/design/host-contract.md` and `docs/design/controls.md` each gain a pointer to this note with the ticket that
