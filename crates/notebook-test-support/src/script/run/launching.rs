@@ -21,6 +21,8 @@ use crate::script::steps::SavedAnchor;
 
 const RANDOM_SEED: u64 = 32;
 
+const SEEDS_OF_ONE_LAUNCH: u64 = 1 << 8;
+
 const SUBSET_OF_LINUX_EMOJI_FONT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/fonts/test/NotoColorEmoji-Subset.ttf"
@@ -32,6 +34,7 @@ pub(super) struct AppSettings {
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
+    pub launches_before: u64,
 }
 
 impl AppSettings {
@@ -41,6 +44,7 @@ impl AppSettings {
             default_text_size: scene.default_text_size,
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
             sidebars_at_first_launch: scene.sidebars_at_first_launch,
+            launches_before: 0,
         }
     }
 }
@@ -72,10 +76,11 @@ pub(super) fn launched_app(
     sync: LaunchedSync<'_>,
 ) -> Result<NotebookApp, String> {
     let cannot_start = |error: std::io::Error| format!("the storage thread cannot start: {error}");
-    let random_seed = match &sync {
-        LaunchedSync::Device(sync) => RANDOM_SEED + u64::from(sync.seed),
-        LaunchedSync::Nothing | LaunchedSync::Scripted(_) => RANDOM_SEED,
+    let device_seed = match &sync {
+        LaunchedSync::Device(sync) => u64::from(sync.seed),
+        LaunchedSync::Nothing | LaunchedSync::Scripted(_) => 0,
     };
+    let random_seed = RANDOM_SEED + device_seed + settings.launches_before * SEEDS_OF_ONE_LAUNCH;
     let (storage, engine_end) = match sync {
         LaunchedSync::Nothing => (start_storage_thread().map_err(cannot_start)?, None),
         LaunchedSync::Device(sync) => {
@@ -157,6 +162,7 @@ impl super::ScriptRun {
             write_library_file(save, &self.library_path)
                 .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
         }
+        self.app_settings.launches_before += 1;
         let scripted_wanted = self.scripted_sync.is_some();
         let sync =
             LaunchedSync::chosen(self.sync.as_mut(), scripted_wanted, &mut self.scripted_sync);
