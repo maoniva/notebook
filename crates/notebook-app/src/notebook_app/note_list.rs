@@ -148,6 +148,7 @@ impl NotebookApp {
         {
             self.sidebars.note_row_menu = None;
         }
+        self.sidebars.note_actions.advance(time);
         self.keep_note_list_in_place(time);
     }
 

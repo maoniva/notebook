@@ -28,6 +28,7 @@ mod read_first;
 mod sidebars;
 mod typing;
 mod window_focus;
+mod written_day;
 
 use applying::Applying;
 pub use ask::Ask;
@@ -197,6 +198,14 @@ pub enum Action {
     RestChrome,
     /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
     KeepSidebarInFull(Sidebar),
+    /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
+    /// Written Date do: an edit with no undo step that changes no block and keeps the note's modified time.
+    SetWrittenDay {
+        /// The note.
+        note: NoteId,
+        /// The written day, as days since the Unix epoch, or `None` to clear it.
+        day: Option<i32>,
+    },
 }
 
 impl Action {
@@ -272,6 +281,13 @@ pub enum ContentChange {
     Undo,
     /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
     Redo,
+    /// Set or clear the note's written day, with no undo step, changing no block and keeping its modified time.
+    SetWrittenDay {
+        /// The note.
+        note: NoteId,
+        /// The written day, as days since the Unix epoch, or `None` to clear it.
+        day: Option<i32>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -412,9 +428,7 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
-        if matches!(action, Action::Type { .. } | Action::Compose { .. }) {
-            changed.hide_chrome_for_typing();
-        }
+        changed.hide_chrome_for_typing(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
@@ -462,6 +476,7 @@ impl InterfaceModel {
             Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
             Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
             Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
+            Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
             Action::ShowChrome
             | Action::RestChrome
             | Action::KeepSidebarInFull(_)

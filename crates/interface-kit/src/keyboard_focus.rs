@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, NamedKey};
+use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey};
 
 use crate::list::drawing::rounded_path;
 use crate::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role, Theme};
@@ -80,6 +80,11 @@ impl KeyboardFocus {
             Key::Named(NamedKey::Tab) if control || !self.is_on_text_area(controls) => {
                 self.move_among(controls, backward);
                 true
+            }
+            Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight)
+                if key.modifiers == Modifiers::NONE =>
+            {
+                self.move_within_group(controls, key.key == Key::Named(NamedKey::ArrowLeft))
             }
             Key::Named(NamedKey::Escape)
                 if self.dialogs.is_empty() && self.focused != self.main =>
@@ -203,7 +208,8 @@ impl KeyboardFocus {
             return;
         }
         let count = stops.len();
-        let to = match stops.iter().position(|&stop| stop == self.focused) {
+        let at = self.group_holding_focus(controls).unwrap_or(self.focused);
+        let to = match stops.iter().position(|&stop| stop == at) {
             Some(place) if backward => (place + count - 1) % count,
             Some(place) => (place + 1) % count,
             None if backward => count - 1,
@@ -211,6 +217,54 @@ impl KeyboardFocus {
         };
         self.focused = stops[to];
         self.shows = true;
+    }
+
+    fn group_holding_focus(&self, controls: &ControlDescriptions) -> Option<ControlId> {
+        let all = controls.as_slice();
+        let parent = all
+            .iter()
+            .find(|description| description.id == self.focused)?
+            .parent?;
+        all.iter()
+            .find(|description| description.id == parent)
+            .filter(|group| is_group_of_buttons(group, all))
+            .map(|group| group.id)
+    }
+
+    fn move_within_group(&mut self, controls: &ControlDescriptions, backward: bool) -> bool {
+        let all = controls.as_slice();
+        let on_group = all.iter().any(|description| {
+            description.id == self.focused && is_group_of_buttons(description, all)
+        });
+        let Some(group) = on_group
+            .then_some(self.focused)
+            .or_else(|| self.group_holding_focus(controls))
+        else {
+            return false;
+        };
+        let parts: Vec<ControlId> = all
+            .iter()
+            .filter(|description| {
+                description.parent == Some(group)
+                    && is_stop(description)
+                    && description.rect.size.width > 0.0
+            })
+            .map(|description| description.id)
+            .collect();
+        let to = match (
+            parts.iter().position(|&part| part == self.focused),
+            backward,
+        ) {
+            (Some(place), true) => place.checked_sub(1).or(Some(place)),
+            (Some(place), false) => Some((place + 1).min(parts.len().saturating_sub(1))),
+            (None, true) => parts.len().checked_sub(1),
+            (None, false) => (!parts.is_empty()).then_some(0),
+        };
+        if let Some(to) = to {
+            self.focused = parts[to];
+            self.shows = true;
+        }
+        true
     }
 
     fn stops(&self, controls: &ControlDescriptions) -> Vec<ControlId> {

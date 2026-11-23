@@ -37,6 +37,13 @@ impl Dialog {
         if let Some(field) = self.field.as_ref() {
             field.describe(Some(self.id), self.problem.as_deref(), descriptions);
         }
+        if let Some(calendar) = self.calendar.as_ref() {
+            calendar.describe(
+                (Some(self.id), calendar.rect()),
+                self.focused == DialogPart::Calendar,
+                descriptions,
+            );
+        }
         for (index, placed_button) in self.placed_buttons.iter().enumerate() {
             let states = ControlStates::NONE
                 .with_if(ControlState::Disabled, !self.button_enabled(index))

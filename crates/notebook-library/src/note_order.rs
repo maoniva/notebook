@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use notebook_model::{BlockId, NoteBlock, NoteId, NoteOrder};
+use notebook_model::{BlockId, NoteBlock, NoteId, NoteOrder, Time};
 use notebook_store::{NoteSummary, SavedChoices};
 
 use crate::open_library::{AwaitedAnswer, NotesSinceSent, OpenLibrary};
@@ -21,6 +21,22 @@ impl OpenLibrary {
             note_order,
             ..choices
         });
+    }
+
+    /// Sets the day a person says `note` was written, or clears it with no `day`, at `time`: it changes no block,
+    /// is no undo step and keeps the note's modified time. The note is unsaved until a save is answered, after which
+    /// [`Self::put_notes_in_order`] moves it under the written order. Says whether the note is held.
+    pub fn set_written_day(&mut self, note: NoteId, day: Option<i32>, time: Time) -> bool {
+        let Some(summary) = self
+            .notebook
+            .as_mut()
+            .and_then(|notebook| notebook.notes.iter_mut().find(|summary| summary.id == note))
+        else {
+            return false;
+        };
+        summary.written = day;
+        self.saving.note_note_dates_change(note, time);
+        true
     }
 
     /// Puts the notes in the chosen note order, as their saved dates place them, and says whether any note moved.

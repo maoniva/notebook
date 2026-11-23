@@ -195,7 +195,7 @@ A list row, a menu item, a day and a button inside a row are not stops of their 
 | Tab, Shift+Tab | The focus is on any control but the `TextArea` | The next or the previous stop, going round from the last to the first |
 | Ctrl+Tab, Ctrl+Shift+Tab | Anywhere | The same, also out of the `TextArea`, where Tab indents. `NSTextView` and GTK's text view both leave a text view with these keys. |
 | Escape | The focus is on a control that does not take Escape itself | The focus returns to the main control |
-| Left, Right | A `Group` | The control before or after, stopping at the ends |
+| Left, Right | A `Group` | The control before or after, stopping at the ends; from the group itself, its first or its last (#132) |
 | Return, Space | A `Button`, a `MenuButton`, a `Segment` | Presses it. Space is not pressed again by a key's repeat. |
 | Down, Up | A `MenuButton` | Opens its menu with the first or the last item highlighted |
 
@@ -641,6 +641,17 @@ pub struct CalendarWords { pub months: [&'static str; 12], pub weekdays: [&'stat
   taken and cancels it. It comes and goes as a menu does.
 - **Described** as a `Calendar` labelled by what the day is for, with its days as `Day`s, each labelled in full, the
   chosen one `Marked` and today `On`, and its two buttons.
+
+As #132 built it: `Calendar::new(CalendarContent { id, label, chosen, today, words }, theme)`, then
+`lay_out_words(fonts)` before it is drawn and after an event that changed it; `handle_pointer` and `handle_key`
+answer a `CalendarResponse`, and `chosen()` gives the day. `CalendarDay` converts to and from days since the Unix
+epoch. The month and year are the calendar's value, as "November 2026", which a script reads. `CalendarPanel::open(
+content, CalendarPanelOpening { from, within, by_key, time }, theme, fonts)` is the mouse's panel; its response says
+`set: Option<CalendarDay>` or `cancelled`, and it closes itself on either. With a finger the calendar is the body of
+#130's `Dialog`, `DialogBody::Calendar(CalendarContent)`, whose `chosen_day()` its user reads when Set is pressed. The
+panel's buttons are drawn as a dialog's, with its sizes, `dialog_button_*`, and the calendar's own sizes are
+`calendar_day_size`, `calendar_header_height`, `calendar_weekday_height`, `calendar_circle_size`,
+`calendar_panel_padding` and `calendar_panel_corner_radius`.
 
 The kit works out the days of a month and their weekdays itself, by the Gregorian calendar, and holds no clock and
 no time zone: its user says which day is today.

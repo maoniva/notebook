@@ -53,6 +53,9 @@ impl NotebookApp {
     }
 
     pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        if let Some(outcome) = self.note_actions_take_event(event) {
+            return Some(outcome);
+        }
         if let Some(response) = self
             .sidebars
             .note_row_menu
@@ -165,6 +168,9 @@ impl NotebookApp {
 
     pub(super) fn close_open_menu(&mut self) {
         let time = self.last_event_time;
+        if self.sidebars.note_actions.close(time) {
+            self.requests.push(HostRequest::Frame);
+        }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut()
             && switcher.menu_is_open()
         {
@@ -186,10 +192,12 @@ impl NotebookApp {
     }
 
     pub(super) fn open_menu_contains(&self, point: Point) -> bool {
-        self.sidebars
-            .notebook_switcher
-            .as_ref()
-            .is_some_and(|switcher| switcher.menu_contains(point))
+        self.sidebars.note_actions.contains(point)
+            || self
+                .sidebars
+                .notebook_switcher
+                .as_ref()
+                .is_some_and(|switcher| switcher.menu_contains(point))
             || self
                 .sidebars
                 .notes_header
@@ -203,6 +211,7 @@ impl NotebookApp {
     }
 
     pub(super) fn draw_open_menu(&self, time: HostTime, display_list: &mut DisplayList) {
+        self.sidebars.note_actions.draw(time, display_list);
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.draw_menu(time, display_list);
         }

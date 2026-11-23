@@ -1,0 +1,81 @@
+# A note header's Note Actions menu holds Set Written Date and, disabled, the note's dates in full, with Written
+# "None" while it has no written day. Set Written Date opens the calendar beside the button, at the day the note was
+# created, with today on. Setting a day changes no block and keeps the modified time: the header reads WRITTEN in
+# place of CREATED, and under the written order the note moves at once, in the note list and the notebook view,
+# with its row reading the written day. The day is saved, and kept across a relaunch.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect list "Note List" holds list row "Alpha", list row "Bravo", list row "Charlie" marked
+click list row "Bravo"
+refresh
+expect group 2 "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+
+move pointer to menu button "Note Actions" in group 2 "Note Dates"
+click menu button "Note Actions" in group 2 "Note Dates"
+expect handled
+refresh
+expect menu button "Note Actions" in group 2 "Note Dates" is expanded
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+expect menu item "Created" reads "Jan 1, 2026 at 1:00 AM"
+expect menu item "Written" reads "None"
+expect menu item "Edited" reads "Jan 1, 2026 at 1:00 AM"
+expect frame like note-actions-menu
+
+click menu item "Set Written Date"
+expect handled
+refresh
+expect no menu "Note Actions"
+expect calendar "Written Date" in menu button "Note Actions" reads "January 2026"
+expect day "1 January 2026" is marked, focused
+expect day "6 January 2026" is on
+expect frame like written-date-calendar
+click button "Previous Month"
+refresh
+expect calendar "Written Date" reads "December 2025"
+click day "20 December 2025"
+click button "Set"
+expect handled
+refresh
+expect saves saved
+expect no calendar "Written Date"
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha", list row "Charlie"
+expect list row "Bravo" reads "Dec 20, 2025"
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+expect note 3 blocks body "Charlie"
+expect note 1 modified at 2026-01-01 01:00:00.000
+expect button "Written" in group 1 "Note Dates" reads "Dec 20, 2025"
+expect button "Edited" in group 1 "Note Dates" reads "Jan 1, 1:00 AM"
+expect group 1 "Note Dates" holds button "Written", button "Edited", menu button "Note Actions"
+
+click menu button "Note Actions" in group 1 "Note Dates"
+refresh
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Clear Written Date", menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+expect menu item "Written" reads "Dec 20, 2025"
+press key escape
+refresh
+wait 300 ms
+refresh
+
+close window
+expect window closes
+launch again
+refresh
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha", list row "Charlie"
+expect button "Written" in group 1 "Note Dates" reads "Dec 20, 2025"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

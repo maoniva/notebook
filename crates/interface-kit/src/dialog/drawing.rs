@@ -51,16 +51,7 @@ impl Dialog {
         if let Some((message, message_at)) = placed.message.as_ref() {
             message.draw(*message_at, colours(theme.secondary_ink, theme), &mut items);
         }
-        if let Some(field) = self.field.as_ref() {
-            field.draw(&mut items);
-            if let Some((_, problem)) = self.problem_layout.as_ref() {
-                problem.draw(
-                    Point::new(field.rect().origin.x, placed.problem_top),
-                    colours(theme.destructive, theme),
-                    &mut items,
-                );
-            }
-        }
+        self.draw_body(placed.problem_top, &mut items);
         for (index, placed_button) in self.placed_buttons.iter().enumerate() {
             self.draw_button(index, placed_button, &mut items);
         }
@@ -70,6 +61,23 @@ impl Dialog {
             }
         } else {
             display_list.push(DisplayItem::Faded { opacity, items });
+        }
+    }
+
+    fn draw_body(&self, problem_top: f32, items: &mut DisplayList) {
+        let theme = &self.theme;
+        if let Some(field) = self.field.as_ref() {
+            field.draw(items);
+            if let Some((_, problem)) = self.problem_layout.as_ref() {
+                problem.draw(
+                    Point::new(field.rect().origin.x, problem_top),
+                    colours(theme.destructive, theme),
+                    items,
+                );
+            }
+        }
+        if let Some(calendar) = self.calendar.as_ref() {
+            calendar.draw(items);
         }
     }
 

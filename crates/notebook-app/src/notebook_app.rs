@@ -29,6 +29,7 @@ mod caret;
 mod chrome_fading;
 mod clipboard;
 mod describing;
+mod dialogs;
 mod drawing;
 mod drawn_toolbar;
 mod editing;
@@ -43,10 +44,10 @@ mod list_dragging;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
+mod note_actions;
 mod note_deleting;
 mod note_list;
 mod note_order;
-mod notebook_dialogs;
 mod notebook_menu;
 mod notebook_view_scrolling;
 mod pointer;
@@ -412,7 +413,7 @@ impl NotebookApp {
 
 impl NotebookApp {
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.sidebars.open_dialog_time = self.sidebars.open_dialog_time.max(event.time);
+        self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
         if let Some(outcome) = self.dialog_takes_event(event) {
             return Some(outcome);
         }

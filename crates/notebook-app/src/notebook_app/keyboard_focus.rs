@@ -49,6 +49,16 @@ impl NotebookApp {
             self.open_note_order_menu(true, time);
             return Some(EventOutcome::Handled);
         }
+        let actions_of = self
+            .sidebars
+            .info
+            .as_ref()
+            .and_then(|info| info.note_of_actions_button(focused));
+        if let Some(note) = actions_of.filter(|_| opens_menu(key)) {
+            self.keyboard_focus.key_used();
+            self.open_note_actions_menu_by_key(note, time);
+            return Some(EventOutcome::Handled);
+        }
         let pressed = key.state == KeyState::Pressed
             && !key.repeat
             && match &key.key {

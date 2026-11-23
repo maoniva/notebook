@@ -32,21 +32,23 @@ pub fn place(dialog: &mut Dialog, (area, room): (Rect, Rect), fonts: &mut Fonts)
     let field_top = height + f32::from(sizes.dialog_message_gap);
     let field_height = f32::from(sizes.text_field_height);
     let problem_top = field_top + field_height + f32::from(sizes.dialog_problem_gap);
-    if dialog.field.is_some() {
-        height = problem_top + f32::from(sizes.problem_line.line_height);
+    if let Some(body_bottom) = body_bottom(dialog, problem_top, field_top) {
+        height = body_bottom;
     }
     let buttons_top = height + f32::from(sizes.dialog_buttons_gap);
     let button_height = f32::from(sizes.dialog_button_height);
     height = buttons_top + button_height + padding;
     let panel = centred_in(room, Size::new(width, height));
     let inner_left = panel.origin.x + padding;
+    let body = Rect::new(
+        Point::new(inner_left, panel.origin.y + field_top),
+        Size::new(inner_width, field_height),
+    );
     if let Some(field) = dialog.field.as_mut() {
-        field.place(Rect::new(
-            Point::new(inner_left, panel.origin.y + field_top),
-            Size::new(inner_width, field_height),
-        ));
+        field.place(body);
         field.lay_out(fonts);
     }
+    place_calendar(dialog, fonts, body);
     place_buttons(dialog, fonts, (panel, panel.origin.y + buttons_top));
     lay_out_problem(dialog, fonts, layout_width);
     dialog.placed = Some(Placed {
@@ -61,6 +63,29 @@ pub fn place(dialog: &mut Dialog, (area, room): (Rect, Rect), fonts: &mut Fonts)
         }),
         problem_top: panel.origin.y + problem_top,
     });
+}
+
+fn body_bottom(dialog: &Dialog, problem_top: f32, field_top: f32) -> Option<f32> {
+    let sizes = &dialog.theme.sizes;
+    if dialog.field.is_some() {
+        return Some(problem_top + f32::from(sizes.problem_line.line_height));
+    }
+    dialog
+        .calendar
+        .as_ref()
+        .map(|_| field_top + crate::Calendar::size(&dialog.theme).height)
+}
+
+fn place_calendar(dialog: &mut Dialog, fonts: &mut Fonts, body: Rect) {
+    let theme = dialog.theme;
+    if let Some(calendar) = dialog.calendar.as_mut() {
+        let width = crate::Calendar::size(&theme).width;
+        calendar.place(Point::new(
+            (body.origin.x + (body.size.width - width) / 2.0).round(),
+            body.origin.y,
+        ));
+        calendar.lay_out_words(fonts);
+    }
 }
 
 fn centred_in(room: Rect, size: Size) -> Rect {
