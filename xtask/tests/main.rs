@@ -1,5 +1,5 @@
 //! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace.
+//! workspace, and of `tools/sync-library-key.py`, run on folders under `/var/tmp`.
 
 mod comments;
 mod database_queries;
@@ -18,6 +18,7 @@ mod scroller_requests;
 mod source_size;
 mod speed;
 mod speed_while_pulling;
+mod sync_library_key;
 mod sync_engine;
 mod touches_sync;
 mod unsafe_folders;
