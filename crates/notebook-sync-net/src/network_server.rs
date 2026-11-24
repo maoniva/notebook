@@ -25,7 +25,10 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a request may take, from connecting to the end of its reply.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
-const LARGEST_REPLY_BYTES: u64 = 16 * 1024 * 1024;
+/// The most bytes a reply's body may hold, past which it is not read.
+pub const LARGEST_REPLY_BYTES: u64 = 16 * 1024 * 1024;
+
+const REPLY_CHARACTERS_KEPT_IN_A_FAILURE: usize = 200;
 
 /// The sync server over the network.
 ///
@@ -158,7 +161,7 @@ pub fn answer<T: DeserializeOwned>(status: u16, body: &str) -> ServerAnswer<T> {
         return parse_json(body).map_err(|error| ServerFailure::BrokeProtocol(error.to_string()));
     }
     let refusal: ErrorReply = parse_json(body).map_err(|error| {
-        ServerFailure::BrokeProtocol(format!("status {status}: {error}: {body}"))
+        ServerFailure::BrokeProtocol(format!("status {status}: {error}: {}", start_of(body)))
     })?;
     if refusal.http_status() == status {
         Err(ServerFailure::Refused(refusal))
@@ -166,6 +169,14 @@ pub fn answer<T: DeserializeOwned>(status: u16, body: &str) -> ServerAnswer<T> {
         Err(ServerFailure::BrokeProtocol(format!(
             "{refusal:?} came with status {status}"
         )))
+    }
+}
+
+/// The first characters of a reply's body, enough to say what came without keeping all of it.
+fn start_of(body: &str) -> String {
+    match body.char_indices().nth(REPLY_CHARACTERS_KEPT_IN_A_FAILURE) {
+        Some((end, _)) => format!("{}…", &body[..end]),
+        None => body.to_owned(),
     }
 }
 
