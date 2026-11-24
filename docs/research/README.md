@@ -37,3 +37,4 @@ The reports were written on 18 November 2026 and are not kept up to date. Each P
 here.
 | `emoji.md` | Issue #87: how emoji looked before, how Core Text sizes Apple Color Emoji beside text (measured at 341 sizes), the rule the app takes from it, and every difference left against `NSTextView` and `UITextView` |
 | `ios-caret-drag.md` | Issue #165: why a quick drag of the caret on the iPhone puts it back when the finger lifts (UIKit's tap recognizer takes the lift for a tap), measured against `UITextView` |
+| `reactive-libraries.md` | Issue #265: whether fine-grained reactivity comes from a library or a graph of our own: `reactive_graph` and six others read at source for executors, threads, dependencies and ownership, how GPUI keeps a view's drawing, three of them timed beside a hand-written graph, and a recommendation |
