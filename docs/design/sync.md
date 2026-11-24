@@ -563,7 +563,11 @@ its backoff. One round runs at a time; a reason that comes during a round starts
   app waits"), so a second delay would only add to the time a note takes to reach another device.
 - **Pull before push,** so a push meets as few conflicts as possible and merges happen against the newest copy.
 - **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
-  `retryAfter` the server gave; `internal` doubles from 30 s to 15 minutes. Coming to the front retries at once.
+  `retryAfter` the server gave; every other refusal, `internal` and `quotaExceeded` among them, and a reply that
+  breaks the protocol double from 30 s to 15 minutes, since the device can do nothing about any of them sooner. A
+  round that ends without a failure starts the doublings again, and a request answered in a round that then fails
+  does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
+  once.
 - **At `Background`** the round under way finishes its request, a push starts if the change queue holds rows, and the
   socket closes. A device syncs only while the app is open.
 
