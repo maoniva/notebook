@@ -150,6 +150,7 @@ impl Asker {
                 value: Some(content),
                 read_change_number: read.stored.change_number,
                 stays_queued: false,
+                written_with_next: false,
             });
         }
         let receipt = SyncReceipt {

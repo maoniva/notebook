@@ -616,7 +616,13 @@ not taken in.
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
      the tables, such as a block whose place another block holds or whose note is gone. Then it runs the receipt;
    - applies what storage wrote to the open library through its one applier, as a patch that is not an undo step,
-     cuts the undo history ("Undo"), and says which blocks changed.
+     cuts the undo history ("Undo"), and says which blocks changed. A block put that is loaded always replaces or
+     leaves the loaded blocks, whatever they reach: it replaces the loaded block where it is when it keeps its note
+     and its order key, and is removed from them when its new place is not one they reach. A loaded block left
+     holding what storage no longer holds would be saved back over the other device's text at the next keystroke in
+     it (#269; the scripts `remote-change-to-the-first-loaded-block-is-taken-in`,
+     `remote-change-to-the-last-loaded-block-is-taken-in` and
+     `remote-change-moving-the-first-loaded-block-out-of-reach-removes-it`).
 
    `notebook-app` then moves the selection by an action when the change moved its
    text; lays out the changed blocks that are loaded; updates the note heights it estimates; and tells the sync
@@ -889,7 +895,11 @@ slice holds a notebook, every notebook with its change number.
   stores nothing (`ReceiptRecord::Unchanged`): what was agreed for it does not change.
 - **The block that keeps this device's version** beside an overlapping edit is a new item, staying queued, before
   the block. Its id takes the time of the block whose version it keeps and random bytes from the rounds' source.
-  Its key comes after the block's, and before a block this device moved away from that key.
+  Its key comes after the block's, and before a block this device moved away from that key. The two are written
+  together or not at all (`RemoteItem::written_with_next`): storage refuses both when it refuses either, as when a
+  save just before the change put a new block at the kept block's key, so the server's text never replaces this
+  device's while this device's is refused. Both are then read and merged again, and the kept block takes a place
+  that is free (#267; the script `overlapping-edit-kept-when-an-unsaved-block-takes-its-place`).
 - **A clash with a record of the same slice is left to storage.** When the holder of a place or a name is itself in
   the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
   the slice as written.
@@ -939,6 +949,16 @@ every note in it has been. Every edit to a block changes its note's modified, so
 `conflict`, and the edit wins: the device puts the note back from the server's copy, puts back its blocks from their
 bases, drops the queued deletions of them and of its notebook, and the next pull brings the remote edits. Pushing
 the note first means the server never holds a block whose note it has deleted.
+
+Not every edit elsewhere changes the note's record, though: a merge keeps the later modified, so a device whose edit
+is the earlier one pushes no note, and when its text was kept as a new block beside an overlapping edit, no record
+the deleting device agreed has changed. So, as for a note moved to Recently Deleted ("A note's deleted state"), a
+pulled block another device changed or made, in a note this device deleted for good and still has queued, is an
+edit of the note, and the note comes back whole before that block: the note, its notebook when this device deleted
+that too, and every block agreed for it, each from the server's copy when the slice brings news of it and from its
+base otherwise, none staying queued (#268; the scripts `a-block-kept-beside-brings-back-a-note-deleted-for-good`,
+`...-after-a-crash` and `a-block-kept-beside-in-a-later-slice-brings-back-a-note-deleted-for-good`). The merge
+reads the note beside each pulled block, and, when it is gone here and queued, its notebook and its agreed blocks.
 
 **A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
 queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its

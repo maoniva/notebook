@@ -169,7 +169,9 @@ impl OpenLibrary {
 
     /// Applies to the open library what storage wrote of a remote change, as [`OpenLibrary::write_remote_change`]
     /// gave it: the notebooks, the summaries of its notes, and the blocks it puts and removes among the loaded
-    /// blocks, where the loaded blocks reach. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
+    /// blocks, where the loaded blocks reach. A loaded block the change puts is always replaced or removed: replaced
+    /// where it is when it keeps its note and its order key, and removed when its new place is not one the loaded
+    /// blocks reach, so no loaded block holds what storage no longer holds. Nothing it applies is unsaved, and it is no undo step: it cuts the undo
     /// history at the steps that name a block it wrote or a note the open notebook lost, as
     /// [`UndoSteps::cut_at_remote_change`] does.
     ///
@@ -235,18 +237,23 @@ impl OpenLibrary {
             })
             .map(|loaded| loaded.block.id())
             .collect();
+        let mut remove = remove;
         let mut kept: Vec<NoteBlock> = self
             .loaded_blocks
             .iter()
             .filter(|loaded| !remove.contains(&loaded.block.id()))
             .cloned()
             .collect();
-        let put: Vec<NoteBlock> = taken
-            .put
-            .iter()
-            .filter(|put| self.reaches_where_loaded(&mut kept, put, notes))
-            .cloned()
-            .collect();
+        let mut put = Vec::new();
+        for note_block in &taken.put {
+            if self.reaches_where_loaded(&mut kept, note_block, notes) {
+                put.push(note_block.clone());
+            } else if self.loaded_note_block(note_block.block.id()).is_some()
+                && !remove.contains(&note_block.block.id())
+            {
+                remove.push(note_block.block.id());
+            }
+        }
         let Some(any_block) = put
             .first()
             .or_else(|| self.loaded_blocks.first())
@@ -270,6 +277,15 @@ impl OpenLibrary {
         put: &NoteBlock,
         notes: &[NoteId],
     ) -> bool {
+        let in_place = loaded_after_puts.iter_mut().find(|loaded| {
+            loaded.block.id() == put.block.id()
+                && loaded.note == put.note
+                && loaded.block.order_key() == put.block.order_key()
+        });
+        if let Some(in_place) = in_place {
+            in_place.clone_from(put);
+            return true;
+        }
         loaded_after_puts.retain(|loaded| loaded.block.id() != put.block.id());
         let Some(note_place) = notes.iter().position(|note| *note == put.note) else {
             return false;

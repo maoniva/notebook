@@ -68,6 +68,7 @@ impl SyncRounds {
                 value: None,
                 read_change_number,
                 stays_queued: false,
+                written_with_next: false,
             })
             .collect();
         let change = RemoteChangeNumber(self.next_change);

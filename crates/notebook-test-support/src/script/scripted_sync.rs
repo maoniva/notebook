@@ -81,6 +81,7 @@ impl ScriptedSync {
             })),
             read_change_number: stored.change_number,
             stays_queued: false,
+            written_with_next: false,
         };
         self.changes_sent += 1;
         let message = ToApp::RemoteChange {

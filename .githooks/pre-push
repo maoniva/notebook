@@ -42,6 +42,16 @@ while read -r local_ref local_commit remote_ref remote_commit; do
     else
         echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
         livetree task verify
+        if changed_paths=$(changed_paths_of_push "$remote_commit" "$local_commit"); then
+            touches_sync=$(printf '%s\n' "$changed_paths" | cargo xtask touches-sync)
+        else
+            touches_sync="yes: the paths it changes, which could not be read"
+        fi
+        if [ "$touches_sync" != no ]; then
+            echo "pre-push: ${remote_ref#refs/heads/} changes sync code (${touches_sync#yes: } and perhaps more), so"
+            echo "running notebook-sync-net's tests against a local Worker: livetree task sync-worker-network-client"
+            livetree task sync-worker-network-client
+        fi
         verified_commit=$local_commit
     fi
 done

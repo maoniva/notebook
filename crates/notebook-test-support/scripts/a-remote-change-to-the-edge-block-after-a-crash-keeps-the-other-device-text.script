@@ -1,0 +1,81 @@
+# A remote change to the block at the edge of the loaded blocks is taken in after a crash, a lost push reply and two
+# notes brought back into the open notebook on this device. A's loaded blocks keep only the one block on screen, which
+# no longer reaches the start of the notebook; the next remote change puts B's text in that block and A's own as a new
+# block after it, and A then types in the block: B's ` b2.` is kept, and A's ` a3.` is held once. Found by the
+# generated run of seed 1063.
+devices A B
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: wait 7 ms
+on B: refresh
+on B: wait 14 ms
+on B: wait 50 ms
+on B: type " b1."
+on B: refresh
+on A: wait 50 ms
+on A: press key backspace
+on A: refresh
+on B: press keys for new note
+on B: refresh
+on B: wait 800 ms
+sync B and crash before its bases are stored
+on B: refresh
+sync A
+on A: refresh
+sync B losing its push reply
+on B: refresh
+on B: wait 50 ms
+on B: type " b2."
+on B: refresh
+on A: wait 800 ms
+on A: right click list row 1
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+on B: click list row 1
+on B: refresh
+on B: press keys for move to note end
+on B: refresh
+on A: wait 800 ms
+on A: right click list row 1
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+on A: wait 50 ms
+on A: type " a3."
+on A: refresh
+on B: wait 50 ms
+on B: press key return
+on B: refresh
+on B: wait 800 ms
+sync B
+on B: refresh
+sync A
+on A: refresh
+on A: wait 50 ms
+on A: type " a4."
+on A: refresh
+on A: wait 800 ms
+on B: wait 800 ms
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect every live note holds a block
+expect unique order keys and notebook names
+expect every library holds text "b2." in a live note

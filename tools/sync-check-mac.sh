@@ -7,6 +7,9 @@
 # `…test-device-key`, bundled under another identifier than the app's by `tools/bundle-mac-linux.sh --identifier`,
 # so it never reaches the owner's library key or the app the owner uses. It refuses a bundle of the app's identifier,
 # a library outside /var/tmp/notebook-rust/ or inside an app's data folder, and runs while no notebook-desktop runs.
+# It fails when the program ends before its seconds, as when it did not start. It needs livetree on the PATH, and
+# sources mac-env.sh beside it when it is not, so a folder it was copied into with mac-env.sh, mac-agent-display.sh
+# and in-login-session.sh runs it under nohup from an ssh shell.
 #
 # Usage: NOTEBOOK_SYNC_SERVER=<address> tools/sync-check-mac.sh <test bundle .app> <library file> <seconds> <frame log>
 set -eu
@@ -33,6 +36,11 @@ case "$library" in
     *) echo "Refused: $library is not under /var/tmp/notebook-rust/" >&2; exit 1 ;;
 esac
 
+if ! command -v livetree >/dev/null 2>&1 && [ -r "$here/mac-env.sh" ]; then
+    . "$here/mac-env.sh"
+fi
+command -v livetree >/dev/null 2>&1 ||
+    { echo "Refused: livetree is not on PATH; copy tools/mac-env.sh beside this script, which finds it" >&2; exit 1; }
 . "$here/mac-agent-display.sh"
 on_agent_display "$0" "$@"
 
@@ -41,7 +49,9 @@ if pgrep -x notebook-desktop >/dev/null; then
     exit 1
 fi
 "$here/in-login-session.sh" env HOST_WINDOW_REGION="$HOST_WINDOW_REGION" NOTEBOOK_SYNC_SERVER="$NOTEBOOK_SYNC_SERVER" \
-    NOTEBOOK_FRAME_LOG=1 sh -c '"$1" "$2" 2>"$3" & program=$!; sleep "$4"; kill "$program"; wait "$program" || true' \
+    NOTEBOOK_FRAME_LOG=1 sh -c '"$1" "$2" 2>"$3" & program=$!; sleep "$4"
+        kill "$program" || { echo "the program ended before its $4 seconds; see $3" >&2; exit 1; }
+        wait "$program" || true' \
     sh "$bundle/Contents/MacOS/notebook-desktop" "$library" "$frame_log" "$seconds"
 
 sqlite3 "file:$library?mode=ro" \

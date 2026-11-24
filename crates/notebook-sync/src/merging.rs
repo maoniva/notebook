@@ -5,9 +5,11 @@ use notebook_merge::{
 use notebook_model::{BlockId, Id, NoteBlock, NoteId, OrderKey};
 use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem};
 
+mod bringing_back;
 mod fields;
 mod recently_deleted;
 
+use bringing_back::notes_deleted_for_good_here;
 use fields::{named_notebook, note_fields, note_to_put, notebook_fields, time_of};
 use recently_deleted::{
     brought_back_from_recently_deleted, kept_from_recently_deleted, not_deleted,
@@ -24,7 +26,8 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// Each record is merged with the rules of `notebook-merge` against what was agreed and this device's copy as
 /// stored. A server's copy this device wrote is a push of its own whose reply it never stored, as when the reply
 /// was lost: that copy is the base, so this device's copy, changed only on top of it since, wins. A merge that
-/// differs from the server's copy stays queued, to be pushed: overlapping text kept as a second block, a notebook
+/// differs from the server's copy stays queued, to be pushed: overlapping text kept as a second block, written
+/// together with the server's text of the block or not at all, a notebook
 /// name numbered, an order key repaired. A notebook or block of this device's that the merge
 /// renames or moves is an item of its own, before the record that made it move. `random` gives the random bytes of
 /// a new block's id.
@@ -34,7 +37,9 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// bases, when this device deleted them too. A deletion the server sends of a record this device changed is not
 /// applied: the record stays queued, with nothing agreed, so that it is pushed against the server's tombstone, and
 /// so does a block of a note kept that way and a notebook still holding a note. A block another device changed, in
-/// a note this device moved to Recently Deleted, is an edit of that note, which is then not deleted.
+/// a note this device moved to Recently Deleted, is an edit of that note, which is then not deleted; and in a note
+/// this device deleted for good, brings the note back whole, as an edit of it does, even when that block alone
+/// shows the edit.
 /// `deleted_in_page` names what the server deleted in the page the slice is of.
 pub fn merged_slice(
     slice: &[PulledRecord],
@@ -49,7 +54,9 @@ pub fn merged_slice(
     let notes_edited_elsewhere: Vec<_> = (slice.iter())
         .filter_map(|pulled| note_edited_elsewhere(pulled, reading))
         .collect();
+    let notes_deleted_for_good = notes_deleted_for_good_here(reading, &notes_edited_elsewhere);
     let mut merging = SliceMerge {
+        notes_deleted_for_good,
         reading,
         deleted_in_page,
         in_slice: slice.iter().map(|pulled| pulled.id).collect(),
@@ -68,7 +75,11 @@ pub fn merged_slice(
             .collect(),
         random,
     };
-    for pulled in slice {
+    let notes_first = merging.bring_back_notes_deleted_for_good(slice);
+    for pulled in slice
+        .iter()
+        .filter(|pulled| !notes_first.contains(&pulled.id))
+    {
         if let Some(read) = reading.records.iter().find(|read| read.id == pulled.id) {
             merging.take(pulled, read);
         }
@@ -83,6 +94,7 @@ struct SliceMerge<'a> {
     arriving_places: Vec<(NoteId, OrderKey)>,
     merged_in_slice: Vec<ContentId>,
     notes_edited_elsewhere: Vec<NoteId>,
+    notes_deleted_for_good: Vec<NoteId>,
     notebooks: Vec<NamedNotebook>,
     items: Vec<(RemoteItem, ReceiptRecord)>,
     random: &'a mut dyn FnMut() -> [u8; 12],
@@ -119,7 +131,9 @@ impl SliceMerge<'_> {
         let local = read.stored.content.as_ref();
         let base = read.agreed.as_ref().map(|agreed| &agreed.base);
         let changed_here = changed_here(read);
-        let brought_back = local.is_none() && changed_here && base != Some(&copy.payload);
+        let brought_back = local.is_none()
+            && changed_here
+            && (base != Some(&copy.payload) || self.of_a_note_deleted_for_good(read.id, copy));
         let merged = match local {
             Some(local) if changed_here => merged_content(read, local, &copy.content),
             None if changed_here && !brought_back => Merged::Value(None),
@@ -151,60 +165,8 @@ impl SliceMerge<'_> {
         }
     }
 
-    fn bring_back_parent(&mut self, content: &Content) {
-        let Some(parent) = sync_parent(content) else {
-            return;
-        };
-        if let Some((id, value, change_number)) = self.deleted_here(parent) {
-            self.push_brought_back(id, value, change_number);
-        }
-    }
-
-    fn bring_back_blocks(&mut self, note: NoteId) {
-        let blocks: Vec<_> = (self.reading.related.iter())
-            .filter_map(|related| self.deleted_here(related.id))
-            .filter(|(_, value, _)| {
-                matches!(value, Content::Block(note_block) if note_block.note == note)
-            })
-            .collect();
-        for (id, value, change_number) in blocks {
-            self.push_brought_back(id, value, change_number);
-        }
-    }
-
-    fn deleted_here(&self, id: ContentId) -> Option<(ContentId, Content, Option<ChangeNumber>)> {
-        if self.merged_in_slice.contains(&id) {
-            return None;
-        }
-        let related = self.related(id)?;
-        let change_number = related.stored.change_number?;
-        if related.stored.content.is_some() {
-            return None;
-        }
-        let base = &related.agreed.as_ref()?.base;
-        let value = content_from_payload(id, base).ok()?;
-        Some((id, value, Some(change_number)))
-    }
-
     fn related(&self, id: ContentId) -> Option<&ReadRecord> {
         self.reading.related.iter().find(|related| related.id == id)
-    }
-
-    fn push_brought_back(
-        &mut self,
-        id: ContentId,
-        value: Content,
-        read_change_number: Option<ChangeNumber>,
-    ) {
-        self.items.push((
-            RemoteItem {
-                id,
-                value: Some(value),
-                read_change_number,
-                stays_queued: false,
-            },
-            ReceiptRecord::Unchanged,
-        ));
     }
 
     fn push(&mut self, read: &ReadRecord, value: Option<Content>, copy: &ServerCopy) {
@@ -219,6 +181,7 @@ impl SliceMerge<'_> {
                 value,
                 read_change_number: read.stored.change_number,
                 stays_queued,
+                written_with_next: false,
             },
             receipt,
         ));
@@ -238,6 +201,7 @@ impl SliceMerge<'_> {
                     value: Some(local.clone()),
                     read_change_number: read.stored.change_number,
                     stays_queued: true,
+                    written_with_next: false,
                 },
                 ReceiptRecord::Gone,
             ));
@@ -294,6 +258,7 @@ impl SliceMerge<'_> {
                 value,
                 read_change_number,
                 stays_queued: false,
+                written_with_next: false,
             },
             ReceiptRecord::Gone,
         ));
@@ -385,6 +350,9 @@ impl SliceMerge<'_> {
         let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
         let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
+        if let Some((kept_item, _)) = self.items.last_mut() {
+            kept_item.written_with_next = true;
+        }
         server
     }
 
@@ -400,6 +368,7 @@ impl SliceMerge<'_> {
                 value: Some(value),
                 read_change_number,
                 stays_queued: true,
+                written_with_next: false,
             },
             ReceiptRecord::Unchanged,
         ));

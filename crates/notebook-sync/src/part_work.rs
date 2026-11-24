@@ -7,6 +7,10 @@ use notebook_store::{
 };
 use sync_protocol::{Cursor, Version};
 
+mod reading_beside;
+
+use reading_beside::read_beside;
+
 use crate::payloads::content_from_payload;
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
@@ -250,58 +254,6 @@ fn deletion_held_back(
     };
     Ok(transaction.read_content(parent)?.content.is_none()
         && read_agreed(transaction, parent)?.is_some())
-}
-
-fn read_related(
-    transaction: &mut PartTransaction<'_>,
-    reading: &mut MergeReading,
-    id: ContentId,
-) -> Result<(), StoreError> {
-    if reading.related.iter().any(|related| related.id == id) {
-        return Ok(());
-    }
-    let stored = transaction.read_content(id)?;
-    let agreed = read_agreed(transaction, id)?;
-    reading.related.push(ReadRecord { id, stored, agreed });
-    Ok(())
-}
-
-fn read_beside(
-    transaction: &mut PartTransaction<'_>,
-    reading: &mut MergeReading,
-    record: &RecordToRead,
-    stored: &StoredContent,
-) -> Result<(), StoreError> {
-    match (record.id, &stored.content, record.deleted_on_server) {
-        (ContentId::Block(_), Some(Content::Block(note_block)), true) => {
-            read_related(transaction, reading, ContentId::Note(note_block.note))?;
-        }
-        (ContentId::Block(_), _, false) => {
-            if let Some(note) = record.server_parent {
-                read_related(transaction, reading, note)?;
-            }
-        }
-        (ContentId::Note(note), Some(_), true) => {
-            for block in transaction.read_note_blocks(note)? {
-                read_related(transaction, reading, ContentId::Block(block.id()))?;
-            }
-        }
-        (ContentId::Notebook(notebook), Some(_), true) => {
-            if transaction.read_notebook_holds_notes(notebook)? {
-                reading.notebooks_holding_notes.push(notebook);
-            }
-        }
-        (ContentId::Note(_), None, false) if stored.change_number.is_some() => {
-            if let Some(notebook) = record.server_parent {
-                read_related(transaction, reading, notebook)?;
-            }
-            for (block, _) in read_agreed_children(transaction, record.id, u32::MAX)? {
-                read_related(transaction, reading, block)?;
-            }
-        }
-        _ => {}
-    }
-    Ok(())
 }
 
 fn read_for_merge(

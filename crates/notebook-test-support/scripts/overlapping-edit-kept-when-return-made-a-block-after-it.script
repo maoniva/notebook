@@ -1,0 +1,39 @@
+# Overlapping edits keep both versions when the device that merges has saved an empty block after the block, made
+# by Return just before it synced: the empty block holds the key the kept version is first given, so storage refuses
+# the kept version and with it the server's text of the block, and the merge read again keeps A's text at a free
+# place. Found by the generated run of seed 1096 once its first fault was fixed.
+devices A B
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: wait 7 ms
+on B: refresh
+on B: wait 14 ms
+on B: wait 50 ms
+on B: type " b1."
+on B: refresh
+on B: wait 800 ms
+sync B
+on A: wait 50 ms
+on A: type " a2."
+on A: refresh
+on A: wait 800 ms
+on A: wait 50 ms
+on A: press key return
+on A: refresh
+sync A
+on A: expect note 2 blocks body "Plan the launch", body "Book the hall b1.", body "Book the hall a2.", body ""
+on B: wait 800 ms
+sync all
+expect every library holds the same rows
+on A: refresh
+on B: refresh

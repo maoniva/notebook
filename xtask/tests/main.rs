@@ -1,4 +1,5 @@
-//! Tests of `cargo xtask check` and `cargo xtask speed`, each run on a small fixture workspace.
+//! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
+//! workspace.
 
 mod comments;
 mod database_queries;
@@ -18,4 +19,5 @@ mod source_size;
 mod speed;
 mod speed_while_pulling;
 mod sync_engine;
+mod touches_sync;
 mod unsafe_folders;

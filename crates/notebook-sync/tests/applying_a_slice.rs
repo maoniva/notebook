@@ -106,6 +106,7 @@ fn the_other_devices_change(read_change_number: Option<ChangeNumber>) -> (Remote
         value: Some(Content::Block(arriving.clone())),
         read_change_number,
         stays_queued: false,
+        written_with_next: false,
     };
     let receipt = SyncReceipt {
         records: vec![(
