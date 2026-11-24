@@ -2749,6 +2749,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "prototype-function-components-sidebar"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-vello",
+ "geometry",
+ "host",
+ "host-contract",
+ "interface-kit",
+ "rusqlite",
+ "taffy",
+ "text-layout",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4938,6 +4953,7 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "proc-macro2",
+ "quote",
  "ra-ap-rustc_lexer",
  "serde",
  "serde_json",
