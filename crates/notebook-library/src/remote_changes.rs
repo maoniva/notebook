@@ -84,7 +84,9 @@ impl OpenLibrary {
 
     pub(crate) fn take_in_remote_written(&mut self, answer: Result<StorageAnswer, StoreError>) {
         self.remote_written = Some(match answer {
-            Ok(StorageAnswer::RemoteChangeWritten(written)) => RemoteChangeAnswer::Written(*written),
+            Ok(StorageAnswer::RemoteChangeWritten(written)) => {
+                RemoteChangeAnswer::Written(*written)
+            }
             Ok(_) | Err(_) => RemoteChangeAnswer::NotWritten,
         });
     }

@@ -26,6 +26,31 @@ const LAYOUT_ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedText
     layout_fingerprint: *b"measured",
 };
 
+/// [`time_slice_writes`] as a program on a device runs it, to `slice-writing.sqlite` in `data_folder`: it writes each
+/// line to standard error after `program`'s name, and gives the exit code the program ends with.
+#[must_use]
+pub fn report_slice_writes(
+    data_folder: Option<&std::path::Path>,
+    program: &str,
+) -> std::process::ExitCode {
+    let Some(data_folder) = data_folder else {
+        eprintln!("{program}: there is no data folder");
+        return std::process::ExitCode::FAILURE;
+    };
+    let mut lines = Vec::new();
+    let measured = time_slice_writes(data_folder.join("slice-writing.sqlite"), &mut lines);
+    for line in String::from_utf8_lossy(&lines).lines() {
+        eprintln!("{program}: {line}");
+    }
+    match measured {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{program}: measure slice writing: {message}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
 /// Times applying remote changes of changed blocks on the storage thread, as `measure-slice-writing` does.
 ///
 /// For each of [`MEASURED_SLICE_SIZES`] it sends 100 `ApplyRemoteChange` requests, each with as many blocks and the
