@@ -1,0 +1,23 @@
+[package]
+name = "prototype-component-tree-sidebar"
+description = "PROTOTYPE, never merged: the notes sidebar with search as a component tree (issue 287)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "prototype-component-tree-sidebar"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+drawing = { path = "../../crates/drawing" }
+drawing-vello = { path = "../../crates/drawing-vello" }
+geometry = { path = "../../crates/geometry" }
+host = { path = "../../crates/host" }
+host-contract = { path = "../../crates/host-contract" }
+text-layout = { path = "../../crates/text-layout" }
+interface-kit = { path = "../../crates/interface-kit" }
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+taffy = { version = "=0.15.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "content_size"] }
