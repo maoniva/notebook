@@ -65,6 +65,7 @@ impl ScriptRun {
             | SyncStep::ExpectServerLibraries(_)
             | SyncStep::ExpectEveryDeviceOnTheOldestLibrary
             | SyncStep::ServerDeletesEveryLibrary
+            | SyncStep::ServerStartsNextGenerations
             | SyncStep::ExpectSyncsTwiceWithNothingNew
             | SyncStep::ExpectSameRows
             | SyncStep::ExpectLiveNotesHoldBlocks

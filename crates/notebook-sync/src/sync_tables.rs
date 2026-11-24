@@ -226,6 +226,82 @@ pub fn write_cursor(
     Ok(())
 }
 
+/// Sets the pull cursor to the start of `generation` and every record agreed unconfirmed, forgetting every version
+/// while keeping every base when `forget_versions` says so, for a pull from the start that confirms each record it
+/// sees.
+pub fn start_pull_from_start(
+    transaction: &mut PartTransaction<'_>,
+    generation: Generation,
+    forget_versions: bool,
+) -> Result<(), StoreError> {
+    transaction.database().run(
+        "UPDATE sync_library SET generation = :generation, cursor_seq = 0, cursor_floor = 0",
+        &[(":generation", stored_number(generation.get()))],
+    )?;
+    let statement = if forget_versions {
+        "UPDATE sync_records SET unconfirmed = 1, version = NULL"
+    } else {
+        "UPDATE sync_records SET unconfirmed = 1"
+    };
+    transaction.database().run(statement, &[])?;
+    Ok(())
+}
+
+/// Marks each of `records` as seen by a pull from the start: the server holds it.
+pub fn confirm_records(
+    transaction: &mut PartTransaction<'_>,
+    records: &[ContentId],
+) -> Result<(), StoreError> {
+    for record in records {
+        let (kind, id) = kind_and_id(*record);
+        transaction.database().run(
+            "UPDATE sync_records SET unconfirmed = 0 WHERE record_kind = :kind AND id = :id AND unconfirmed = 1",
+            &[(":kind", Value::Integer(kind)), (":id", id)],
+        )?;
+    }
+    Ok(())
+}
+
+/// Up to `count` records still unconfirmed, after `after` in their order: blocks first, then notes, then notebooks,
+/// each kind by id.
+pub fn read_unconfirmed(
+    transaction: &mut PartTransaction<'_>,
+    after: Option<ContentId>,
+    count: u32,
+) -> Result<Vec<ContentId>, StoreError> {
+    let (after_kind, after_id) = after.map_or((3, Value::Bytes(Vec::new())), kind_and_id);
+    let rows = transaction.database().run(
+        "SELECT record_kind, id FROM sync_records WHERE unconfirmed = 1 \
+         AND (record_kind < :kind OR (record_kind = :kind AND id > :id)) \
+         ORDER BY record_kind DESC, id LIMIT :count",
+        &[
+            (":kind", Value::Integer(after_kind)),
+            (":id", after_id),
+            (":count", Value::Integer(i64::from(count))),
+        ],
+    )?;
+    rows.iter()
+        .map(|row| content_of_row(&row[0], &row[1]))
+        .collect()
+}
+
+fn content_of_row(kind: &Value, id: &Value) -> Result<ContentId, StoreError> {
+    let Value::Bytes(id) = id else {
+        return Err(bad_row("a record's id is not bytes"));
+    };
+    let id = notebook_model::Id::from_bytes(
+        id.as_slice()
+            .try_into()
+            .map_err(|_wrong_length| bad_row("a record's id is not 16 bytes"))?,
+    );
+    match kind {
+        Value::Integer(0) => Ok(ContentId::Notebook(notebook_model::NotebookId::new(id))),
+        Value::Integer(1) => Ok(ContentId::Note(notebook_model::NoteId::new(id))),
+        Value::Integer(2) => Ok(ContentId::Block(notebook_model::BlockId::new(id))),
+        _ => Err(bad_row("a record's kind is not 0, 1 or 2")),
+    }
+}
+
 /// What this device and the server last agreed on for `content`, if anything.
 pub fn read_agreed(
     transaction: &mut PartTransaction<'_>,

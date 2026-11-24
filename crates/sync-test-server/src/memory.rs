@@ -110,6 +110,14 @@ impl MemoryServer {
         }
     }
 
+    /// Moves `library` to its next generation, keeping its records, as the owner resetting it by hand would: every
+    /// cursor and push of the generation before is then refused with `generationMismatch`.
+    pub fn start_next_generation_by_hand(&mut self, library: LibraryId) {
+        if let Some(LibraryState::Active(active)) = self.libraries.get_mut(&library) {
+            active.records.start_next_generation();
+        }
+    }
+
     /// Every library the server holds and has not deleted, smallest id first.
     #[must_use]
     pub fn active_libraries(&self) -> Vec<LibraryId> {
@@ -194,7 +202,10 @@ impl MemoryServer {
         match self.libraries.get(&library) {
             Some(LibraryState::Deleted) => Err(ErrorReply::NotFound),
             Some(LibraryState::Active(active)) if active.access.knows(request.device.device_id) => {
-                Ok(reply)
+                Ok(LibraryReply {
+                    generation: active.records.generation(),
+                    ..reply
+                })
             }
             Some(LibraryState::Active(_)) => Err(ErrorReply::LibraryExists),
             None => {
@@ -314,9 +325,9 @@ impl SyncServer for MemoryServer {
     }
 
     fn prepare(&mut self, signed: SignedIn) -> ServerAnswer<PrepareReply> {
-        let outcome = self.signed(signed).map(|(_, device_id)| PrepareReply {
+        let outcome = self.signed(signed).map(|(active, device_id)| PrepareReply {
             library: signed.library,
-            generation: Generation::SMALLEST,
+            generation: active.records.generation(),
             device_id,
         });
         self.answer(outcome)

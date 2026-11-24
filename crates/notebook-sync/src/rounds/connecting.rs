@@ -38,6 +38,14 @@ impl SyncRounds {
                 self.reconnect(Joining::sign_in_again);
                 return;
             }
+            ServerFailure::Refused(ErrorReply::CursorExpired) => {
+                self.pull_from_start(self.generation, false);
+                return;
+            }
+            ServerFailure::Refused(ErrorReply::GenerationMismatch { generation }) => {
+                self.pull_from_start(*generation, true);
+                return;
+            }
             ServerFailure::Refused(_)
             | ServerFailure::NoReply
             | ServerFailure::BrokeProtocol(_) => {}

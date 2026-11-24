@@ -34,6 +34,8 @@ pub enum SyncStep {
     ExpectEveryDeviceOnTheOldestLibrary,
     /// The server deletes every library it holds, as the owner emptying it by hand would.
     ServerDeletesEveryLibrary,
+    /// The server moves every library it holds to its next generation, as the owner resetting it by hand would.
+    ServerStartsNextGenerations,
     /// A round on every device in turn, twice over, changes nothing.
     ExpectSyncsTwiceWithNothingNew,
     /// Every device's library file holds the same notebooks, notes and blocks.
@@ -55,6 +57,9 @@ pub enum ServerStep {
     IsFull,
     /// The library is counted as holding no bytes, so pushes fit again.
     HasRoom,
+    /// The server's clock is this many days after the harness's start, so that a push then forgets the deletions
+    /// older than the tombstones are kept.
+    ClockDaysOn(u32),
 }
 
 const SYNC_STATUSES: &[(&str, SyncStatus)] = &[
@@ -103,6 +108,16 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("server deletes every library", |_| {
         Ok(Step::Sync(SyncStep::ServerDeletesEveryLibrary))
+    }),
+    ("server starts the next generation of every library", |_| {
+        Ok(Step::Sync(SyncStep::ServerStartsNextGenerations))
+    }),
+    ("server clock is", |values| {
+        let days = count(values)?;
+        values.exactly("days")?;
+        values.exactly("on")?;
+        let days = u32::try_from(days).map_err(|_too_many| "too many days".to_owned())?;
+        Ok(Step::Sync(SyncStep::Server(ServerStep::ClockDaysOn(days))))
     }),
     ("expect every device syncs twice with nothing new", |_| {
         Ok(Step::Sync(SyncStep::ExpectSyncsTwiceWithNothingNew))

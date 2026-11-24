@@ -355,6 +355,8 @@ oldest.
 | `server is full` | The library is counted as holding as many bytes as the server's quota, so a push that adds any is refused and the engine says sync is unavailable |
 | `server has room` | The library is counted as holding no bytes, so pushes fit again |
 | `server deletes every library` | The server deletes every library it holds, as the owner emptying it by hand would, so every route of each answers `notFound` |
+| `server starts the next generation of every library` | The server moves every library it holds to its next generation and keeps its records, as the owner resetting it by hand would, so every cursor and push of the generation before is refused with `generationMismatch`. It needs the in-memory server |
+| `server clock is <n> days on` | The server's clock is that many days after the scene's server time, such as `server clock is 91 days on`, so the next push forgets the deletions older than the 90 days tombstones are kept, and a pull from before them is refused with `cursorExpired` |
 | `library keys reach every device` | From now on every device's key store shares its library keys with every other's, as when each device is signed in to one account, and each device reads its key store again at its next round |
 | `expect libraries on the server <count>` | How many libraries the server holds, those deleted left out |
 | `expect every device on the oldest library` | Every device is signed in to one library, the oldest any device was signed in to during the run |

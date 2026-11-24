@@ -26,8 +26,9 @@ enum Write {
     Delete(RecordName),
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Records {
+    generation: Generation,
     next_seq: u64,
     tombstone_floor: u64,
     used_bytes: u64,
@@ -43,11 +44,6 @@ fn sequence(seq: u64) -> Sequence {
     Sequence::new(seq).unwrap_or(Sequence::LARGEST)
 }
 
-const fn generation_mismatch() -> ErrorReply {
-    ErrorReply::GenerationMismatch {
-        generation: Generation::SMALLEST,
-    }
-}
 
 fn server_record(name: &RecordName, stored: &StoredRecord) -> ServerRecord {
     ServerRecord {
@@ -73,6 +69,7 @@ struct PushPlan {
 impl Records {
     pub const fn new() -> Self {
         Self {
+            generation: Generation::SMALLEST,
             next_seq: 1,
             tombstone_floor: 0,
             used_bytes: 0,
@@ -85,9 +82,23 @@ impl Records {
         self.used_bytes = bytes;
     }
 
+    pub const fn generation(&self) -> Generation {
+        self.generation
+    }
+
+    pub fn start_next_generation(&mut self) {
+        self.generation = Generation::new(self.generation.get() + 1).unwrap_or(Generation::LARGEST);
+    }
+
+    const fn generation_mismatch(&self) -> ErrorReply {
+        ErrorReply::GenerationMismatch {
+            generation: self.generation,
+        }
+    }
+
     fn cursor(&self, seq: u64) -> Cursor {
         Cursor {
-            generation: Generation::SMALLEST,
+            generation: self.generation,
             seq: sequence(seq),
             floor: sequence(self.tombstone_floor),
         }
@@ -203,8 +214,8 @@ impl Records {
         now: Timestamp,
         settings: &ServerSettings,
     ) -> Result<(PushReply, Option<Cursor>), ErrorReply> {
-        if request.generation() != Generation::SMALLEST {
-            return Err(generation_mismatch());
+        if request.generation() != self.generation {
+            return Err(self.generation_mismatch());
         }
         let mut plan = PushPlan {
             results: Vec::new(),
@@ -260,8 +271,8 @@ impl Records {
 
     /// The page of changes after the cursor, or why there is none.
     pub fn pull(&self, cursor: Cursor) -> Result<PullReply, ErrorReply> {
-        if cursor.generation != Generation::SMALLEST {
-            return Err(generation_mismatch());
+        if cursor.generation != self.generation {
+            return Err(self.generation_mismatch());
         }
         let seq = cursor.seq.get();
         let behind_floor = seq < self.tombstone_floor && cursor.floor.get() != self.tombstone_floor;
@@ -294,8 +305,8 @@ impl Records {
 
     /// What is held under each name asked for, until the page's bytes are reached.
     pub fn fetch(&self, request: &FetchRequest) -> Result<FetchReply, ErrorReply> {
-        if request.generation() != Generation::SMALLEST {
-            return Err(generation_mismatch());
+        if request.generation() != self.generation {
+            return Err(self.generation_mismatch());
         }
         let mut results = Vec::new();
         let mut total = 0;

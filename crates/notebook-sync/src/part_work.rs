@@ -5,7 +5,7 @@ use notebook_store::{
     ChangeNumber, Content, ContentId, NotebookToPut, PartTransaction, PartWork, QueuedChange,
     RemoteChangeReceipt, StoreError, StoredContent,
 };
-use sync_protocol::{Cursor, Version};
+use sync_protocol::{Cursor, Generation, Version};
 
 mod reading_beside;
 
@@ -14,9 +14,10 @@ use reading_beside::read_beside;
 use crate::payloads::content_from_payload;
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
-    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, forget_agreed, forget_left_library,
-    parent_of, point_at_library, read_agreed, read_agreed_children, read_cursor, read_sync_library,
-    write_agreed, write_cursor, write_session, write_version,
+    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, forget_agreed,
+    forget_left_library, parent_of, point_at_library, read_agreed, read_agreed_children, read_cursor,
+    read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed, write_cursor,
+    write_session, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -52,6 +53,23 @@ pub enum SyncPartWork {
     ForgetLeftLibrary,
     /// Read what dropping the untouched starter notebook removes, now that the library pulled is in the file.
     ReadStarterToDrop(NotebookId),
+    /// Start a pull from the start of `generation`: the cursor at 0 and every record agreed unconfirmed, with every
+    /// version forgotten and every base kept when `forget_versions` says so.
+    StartPullFromStart {
+        /// The library's generation.
+        generation: Generation,
+        /// Whether every version is forgotten, as when the library moved to another generation.
+        forget_versions: bool,
+    },
+    /// Mark the records of a page pulled from the start as held by the server.
+    ConfirmRecords(Vec<ContentId>),
+    /// Read up to `count` records still unconfirmed after `after`, blocks first, then notes, then notebooks.
+    ReadUnconfirmed {
+        /// The record to read after, or `None` for the first.
+        after: Option<ContentId>,
+        /// How many at most.
+        count: u32,
+    },
 }
 
 /// What the server did with one queued record, as the engine stores it.
@@ -171,6 +189,8 @@ pub enum PartWorkAnswer {
     },
     /// What dropping the starter notebook removes, blocks first, each with its change number; nothing to keep it.
     StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
+    /// The records still unconfirmed, in order.
+    Unconfirmed(Vec<ContentId>),
 }
 
 impl SyncPartWork {
@@ -232,6 +252,20 @@ impl SyncPartWork {
             }
             Self::ReadStarterToDrop(starter) => Ok(PartWorkAnswer::StarterToDrop(
                 starter_notebook_to_drop(transaction, *starter)?,
+            )),
+            Self::StartPullFromStart {
+                generation,
+                forget_versions,
+            } => {
+                start_pull_from_start(transaction, *generation, *forget_versions)?;
+                Ok(PartWorkAnswer::Done)
+            }
+            Self::ConfirmRecords(records) => {
+                confirm_records(transaction, records)?;
+                Ok(PartWorkAnswer::Done)
+            }
+            Self::ReadUnconfirmed { after, count } => Ok(PartWorkAnswer::Unconfirmed(
+                read_unconfirmed(transaction, *after, *count)?,
             )),
         }
     }

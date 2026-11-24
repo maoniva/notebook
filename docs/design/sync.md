@@ -581,7 +581,17 @@ equals the stored one.
   `sync_records` row set `unconfirmed`. When the pull ends, each row still unconfirmed is a record deleted on the
   server and is treated as a pulled deletion.
 - **`generationMismatch`**: nothing in this client resets a library, so it means the server was reset by hand; pull
-  from 0 as for an expired cursor, after forgetting every version and keeping the bases.
+  from 0 as for an expired cursor, after forgetting every version and keeping the bases, in the generation the
+  refusal names. A push refused this way does the same.
+- **How a pull from 0 confirms.** One piece of part work points the cursor at 0 of the generation and sets every
+  row `unconfirmed` (and, for a generation, forgets every version). Each page's records are then marked as held,
+  by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
+  equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
+  rows still unconfirmed are read 64 at a time, blocks first, then notes, then notebooks, and applied as pulled
+  deletions; only then is the cursor stored. **Every pull that starts from 0 does this**, a first pull after joining
+  too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
+  through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
+  pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
 - **`notFound` on the library** means the library is gone ("When a device's library is gone").
 
 ### Applying a slice

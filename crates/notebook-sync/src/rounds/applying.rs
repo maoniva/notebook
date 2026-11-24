@@ -1,0 +1,163 @@
+use notebook_store::ContentId;
+use notebook_sync_contract::{RemoteChangeNumber, ToApp};
+use notebook_store::RemoteChange;
+use sync_protocol::Cursor;
+
+use super::{AfterApplying, Applying, Awaited, RoundState, RoundStep, SLICE_ATTEMPTS, SyncRounds};
+use crate::merging::{merged_slice, record_to_read};
+use crate::part_work::{MergeReading, PartWorkAnswer, SyncPartWork, SyncReceipt};
+use crate::pulling::{PulledRecord, slice_length};
+use notebook_sync_contract::SyncStatus;
+
+impl SyncRounds {
+    pub(super) fn start_applying(
+        &mut self,
+        records: Vec<PulledRecord>,
+        cursor: Option<Cursor>,
+        then: AfterApplying,
+    ) {
+        let applying = Applying {
+            deleted_in_page: records
+                .iter()
+                .filter(|pulled| pulled.copy.is_none())
+                .map(|pulled| pulled.id)
+                .collect(),
+            waiting: records,
+            slice: Vec::new(),
+            attempts: 0,
+            cursor,
+            cursor_stored: false,
+            then,
+            awaited: Awaited::ReadForMerge,
+        };
+        self.next_slice(applying);
+    }
+
+    pub(super) fn next_slice(&mut self, mut applying: Applying) {
+        if applying.waiting.is_empty() {
+            self.finish_page(applying);
+            return;
+        }
+        let rest = applying.waiting.split_off(slice_length(&applying.waiting));
+        applying.slice = std::mem::replace(&mut applying.waiting, rest);
+        applying.attempts = 0;
+        self.read_slice(applying);
+    }
+
+    pub(super) fn read_slice(&mut self, mut applying: Applying) {
+        let records = applying.slice.iter().map(record_to_read).collect();
+        applying.awaited = Awaited::ReadForMerge;
+        self.state = RoundState::Applying(applying);
+        self.steps
+            .push_back(RoundStep::RunPartWork(SyncPartWork::ReadForMerge(records)));
+    }
+
+    pub(super) fn take_applying_answer(&mut self, mut applying: Applying, answer: PartWorkAnswer) {
+        match (applying.awaited, answer) {
+            (Awaited::ReadForMerge, PartWorkAnswer::ForMerge(reading)) => {
+                self.send_remote_change(applying, &reading);
+            }
+            (Awaited::CursorWritten, PartWorkAnswer::Done) => {
+                applying.cursor_stored = true;
+                self.after_page(applying.then);
+            }
+            _ => self.end_round(SyncStatus::Unavailable),
+        }
+    }
+
+    pub(super) fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
+        let mut items = Vec::new();
+        let mut records = Vec::new();
+        let sources = &mut self.sources;
+        let mut nonce = || {
+            let mut nonce = [0; 12];
+            sources.fill_random(&mut nonce);
+            nonce
+        };
+        for (item, receipt) in merged_slice(
+            &applying.slice,
+            reading,
+            &applying.deleted_in_page,
+            &mut nonce,
+        ) {
+            records.push((item.id, receipt));
+            items.push(item);
+        }
+        if items.is_empty() {
+            self.next_slice(applying);
+            return;
+        }
+        let ends_page = applying.waiting.is_empty();
+        let cursor = applying
+            .cursor
+            .filter(|_| ends_page && !self.cursor_waits());
+        let change = RemoteChangeNumber(self.next_change);
+        self.next_change += 1;
+        applying.awaited = Awaited::ChangeApplied(change);
+        applying.cursor_stored = cursor.is_some();
+        self.state = RoundState::Applying(applying);
+        self.steps.push_back(RoundStep::Tell(ToApp::RemoteChange {
+            change,
+            remote_change: RemoteChange {
+                items,
+                receipt: Box::new(SyncReceipt { records, cursor }),
+            },
+        }));
+    }
+
+    pub(super) fn take_change_applied(&mut self, change: RemoteChangeNumber, refused: &[ContentId]) {
+        if matches!(self.state, RoundState::DroppingStarter { change: Some(dropped), .. } if dropped == change)
+            && let RoundState::DroppingStarter { page, .. } =
+                std::mem::replace(&mut self.state, RoundState::Resting)
+        {
+            self.applied_starter_drop(page);
+            return;
+        }
+        let RoundState::Applying(applying) = &self.state else {
+            return;
+        };
+        if applying.awaited != Awaited::ChangeApplied(change) {
+            return;
+        }
+        let RoundState::Applying(mut applying) =
+            std::mem::replace(&mut self.state, RoundState::Resting)
+        else {
+            return;
+        };
+        if refused.is_empty() {
+            self.next_slice(applying);
+            return;
+        }
+        applying.cursor_stored = false;
+        applying.attempts += 1;
+        applying.slice.retain(|pulled| refused.contains(&pulled.id));
+        if applying.attempts >= SLICE_ATTEMPTS {
+            self.cursor_held_back = true;
+            self.next_slice(applying);
+            return;
+        }
+        self.read_slice(applying);
+    }
+
+    pub(super) fn finish_page(&mut self, mut applying: Applying) {
+        match applying.cursor {
+            Some(cursor) if !applying.cursor_stored && !self.cursor_waits() => {
+                applying.awaited = Awaited::CursorWritten;
+                self.state = RoundState::Applying(applying);
+                self.steps
+                    .push_back(RoundStep::RunPartWork(SyncPartWork::WriteCursor(cursor)));
+            }
+            _ => self.after_page(applying.then),
+        }
+    }
+
+    pub(super) fn after_page(&mut self, then: AfterApplying) {
+        match then {
+            AfterApplying::PullNext(cursor) => self.pull(cursor),
+            AfterApplying::Push(pass) => self.start_push_pass(pass),
+            AfterApplying::DeleteUnconfirmed { after, cursor } => {
+                self.read_unconfirmed(after, cursor);
+            }
+        }
+    }
+}

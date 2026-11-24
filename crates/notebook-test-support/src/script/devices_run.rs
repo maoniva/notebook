@@ -6,12 +6,13 @@ use crate::script::scene::Scene;
 use crate::script::steps::Step;
 use crate::script::sync_steps::{ServerStep, SyncStep};
 use crate::script::{Failure, OpenScriptHost};
-use crate::sync_harness::{HarnessServer, RoundEnd};
+use crate::sync_harness::{HARNESS_START, HarnessServer, RoundEnd};
 use host_test::TestKeyStore;
-use sync_protocol::LibraryId;
+use sync_protocol::{LibraryId, Timestamp};
 use sync_test_server::{MemoryServer, ServerSettings};
 
 const SYNC_ALL_TURNS: usize = 8;
+const MILLISECONDS_IN_A_DAY: u64 = 86_400_000;
 
 pub(in crate::script) struct DevicesRun {
     server: HarnessServer,
@@ -185,6 +186,13 @@ impl DevicesRun {
                 }
                 Ok(())
             }
+            Step::Sync(SyncStep::ServerStartsNextGenerations) => {
+                let server = self.memory_server()?;
+                for library in server.active_libraries() {
+                    server.start_next_generation_by_hand(library);
+                }
+                Ok(())
+            }
             Step::Sync(SyncStep::ExpectServerLibraries(expected)) => {
                 let held = self.memory_server()?.active_libraries().len();
                 if held == *expected {
@@ -213,9 +221,18 @@ impl DevicesRun {
 
     fn take_server_step(&mut self, server_step: ServerStep) -> Result<(), String> {
         let server = self.server.contract();
-        if server_step == ServerStep::LosesTheNextReply {
-            server.lose_next_reply();
-            return Ok(());
+        match server_step {
+            ServerStep::LosesTheNextReply => {
+                server.lose_next_reply();
+                return Ok(());
+            }
+            ServerStep::ClockDaysOn(days) => {
+                let now = Timestamp::new(HARNESS_START + u64::from(days) * MILLISECONDS_IN_A_DAY)
+                    .ok_or("the server's clock is out of range")?;
+                server.set_clock(now);
+                return Ok(());
+            }
+            ServerStep::IsFull | ServerStep::HasRoom => {}
         }
         let library = self
             .devices
@@ -224,7 +241,7 @@ impl DevicesRun {
             .ok_or("the first device is signed in to no library")?;
         let bytes = match server_step {
             ServerStep::IsFull => ServerSettings::DEPLOYED.quota_bytes,
-            ServerStep::HasRoom | ServerStep::LosesTheNextReply => 0,
+            ServerStep::HasRoom | ServerStep::LosesTheNextReply | ServerStep::ClockDaysOn(_) => 0,
         };
         server.set_used_bytes(library, bytes);
         Ok(())
