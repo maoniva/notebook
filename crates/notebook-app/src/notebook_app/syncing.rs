@@ -76,7 +76,8 @@ impl NotebookApp {
         match lifecycle {
             Lifecycle::Foreground => {
                 self.come_to_foreground();
-                self.tell_engine_in_front_or_close_where_no_secrets_are_kept();
+                self.close_engine_where_no_secrets_are_kept();
+                self.tell_engine(ToEngine::Foreground);
             }
             Lifecycle::Background => {
                 self.save_on_leaving(time);
@@ -86,15 +87,13 @@ impl NotebookApp {
         }
     }
 
-    pub(super) fn tell_engine_in_front_or_close_where_no_secrets_are_kept(&mut self) {
+    pub(super) fn close_engine_where_no_secrets_are_kept(&mut self) {
         let keeps_no_secrets = self
             .host_state
             .is_some_and(|state| state.abilities.secrets == Secrets::Unavailable);
         if keeps_no_secrets {
             self.tell_engine(ToEngine::Close);
             self.sync.engine = None;
-        } else {
-            self.tell_engine(ToEngine::Foreground);
         }
     }
 
