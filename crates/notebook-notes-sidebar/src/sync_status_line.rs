@@ -6,12 +6,12 @@ use interface_kit::{
 use notebook_sync_contract::SyncStatus;
 use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
 
+use crate::theme::{SYNC_STATUS_LEFT_ROOM, SYNC_STATUS_ROOM_BELOW};
+
 /// The sync status line's id.
 pub const SYNC_STATUS_LINE: ControlId = ControlId::new("sync status", 0);
 
 const LABEL: &str = "Sync Status";
-const LEFT_ROOM: f32 = 18.0;
-const ROOM_BELOW: f32 = 8.0;
 
 /// The words the notes sidebar shows for `status`, with typographic punctuation.
 #[must_use]
@@ -77,8 +77,8 @@ impl SyncStatusLine {
         let (left, room, bottom) = place.strip_foot.map_or_else(
             || {
                 (
-                    content.origin.x + LEFT_ROOM,
-                    LEFT_ROOM.mul_add(-2.0, content.size.width),
+                    content.origin.x + SYNC_STATUS_LEFT_ROOM,
+                    SYNC_STATUS_LEFT_ROOM.mul_add(-2.0, content.size.width),
                     content.origin.y + content.size.height,
                 )
             },
@@ -96,7 +96,7 @@ impl SyncStatusLine {
         };
         let height = pixels_from_whole_u32(laid_out.height());
         let rect = Rect::new(
-            Point::new(left, bottom - ROOM_BELOW - height),
+            Point::new(left, bottom - SYNC_STATUS_ROOM_BELOW - height),
             Size::new(laid_out.width().ceil(), height),
         );
         self.shown = Some(Shown {
@@ -119,7 +119,7 @@ impl SyncStatusLine {
     pub fn band(&self) -> f32 {
         self.shown
             .as_ref()
-            .map_or(0.0, |shown| shown.rect.size.height + ROOM_BELOW)
+            .map_or(0.0, |shown| shown.rect.size.height + SYNC_STATUS_ROOM_BELOW)
     }
 
     /// Adds its words to a display list, clipped to what shows of the sidebar.
