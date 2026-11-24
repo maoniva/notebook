@@ -17,11 +17,15 @@ use std::cell::RefCell;
 
 #[cfg(target_os = "ios")]
 pub use controller::show_screen;
-pub use plan::{LinkRates, Part, Step, self_driving_steps};
+pub use plan::{
+    FRAMES_OF_EACH_PART, HandStep, LinkRates, Part, Step, TestMode, kept_frame_shown,
+    self_driving_steps, sliding_shift,
+};
 pub use posting::post_json;
 pub use records::{
-    FrameParts, Section, begin_section, end_section, frames_in_section, json_of_post, json_string,
-    note_cause, note_event_time, note_frame, note_layout_pass, note_tick, note_touch,
+    FrameParts, Section, Tick, begin_section, end_section, fill_graphics_card_times,
+    frames_in_section, json_of_post, json_string, note_cause, note_event_time, note_frame,
+    note_frame_unchanged, note_frame_wanted, note_layout_pass, note_tick, note_touch,
     text_of_summaries,
 };
 

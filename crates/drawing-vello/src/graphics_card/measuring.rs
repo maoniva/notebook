@@ -2,10 +2,15 @@
 //! for the graphics card to finish it when asked for, and throwaway drawing that keeps a frame as a texture and
 //! composes kept textures onto a surface, to learn whether composing fits a refresh.
 //!
-//! Metal's own times for a frame, `GPUStartTime` and `GPUEndTime`, are not read: the graphics library gives a
-//! command encoder's Metal command buffer only to an encoder it records nothing into itself.
+//! Metal's own times for a frame, `GPUStartTime` and `GPUEndTime`, are not read: the graphics library gives no
+//! Metal command buffer of a frame it encoded. With the feature `measuring-metal`, each drawing commits an empty
+//! command buffer of its own, a [`Marker`], on the same Metal queue straight after the frame's commands, and the
+//! time until Metal calls its completed handler is how long the graphics card took to finish the frame, queueing
+//! included, with nothing on the main thread waiting for it.
 
 use std::cell::{Cell, RefCell};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameSize};
@@ -19,8 +24,47 @@ use super::{
 };
 use crate::display_list_drawing::draw_display_list;
 
+#[cfg(feature = "measuring-metal")]
+mod metal;
+mod plain_composing;
+#[cfg(feature = "measuring-skia")]
+pub mod skia;
+#[cfg(feature = "measuring-metal")]
+pub mod skia_metal;
+
+pub use plain_composing::PlainComposing;
+
+/// The name of one frame's commands on the graphics card, whose finishing [`take_finished_markers`] reports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Marker(pub u64);
+
+static NEXT_MARKER: AtomicU64 = AtomicU64::new(1);
+static FINISHED_MARKERS: Mutex<Vec<(Marker, Duration)>> = Mutex::new(Vec::new());
+
+/// A marker no drawing has yet.
+#[must_use]
+pub fn new_marker() -> Marker {
+    Marker(NEXT_MARKER.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Notes, from any thread, that the graphics card finished the commands of `marker`, `after` they were submitted.
+pub fn finish_marker(marker: Marker, after: Duration) {
+    if let Ok(mut finished) = FINISHED_MARKERS.lock() {
+        finished.push((marker, after));
+    }
+}
+
+/// Every marker finished since the last call, with how long after its commands were submitted.
+#[must_use]
+pub fn take_finished_markers() -> Vec<(Marker, Duration)> {
+    FINISHED_MARKERS
+        .lock()
+        .map(|mut finished| std::mem::take(&mut *finished))
+        .unwrap_or_default()
+}
+
 /// How long each part of drawing one display list onto one target took.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DrawnParts {
     /// Waiting for the surface's next texture.
     pub next_texture: Duration,
@@ -32,6 +76,8 @@ pub struct DrawnParts {
     pub submit_and_present: Duration,
     /// Waiting for the graphics card to finish, when [`wait_for_graphics_card`] asked for it.
     pub waited_for_graphics_card: Option<Duration>,
+    /// The marker committed after the drawing's commands, where the platform has one.
+    pub marker: Option<Marker>,
 }
 
 thread_local! {
@@ -43,6 +89,17 @@ thread_local! {
 #[must_use]
 pub fn take_drawn_parts() -> Vec<DrawnParts> {
     DRAWN.with_borrow_mut(std::mem::take)
+}
+
+/// Adds the parts of a drawing made outside the renderer, such as one a host made with the platform's own layers.
+pub fn note_drawn_parts(parts: DrawnParts) {
+    DRAWN.with_borrow_mut(|drawn| drawn.push(parts));
+}
+
+/// Whether drawings wait for the graphics card, as [`wait_for_graphics_card`] last said.
+#[must_use]
+pub fn waits_for_graphics_card() -> bool {
+    WAITS.get()
 }
 
 /// From now on, waits or does not wait for the graphics card to finish each drawing before presenting it, and
@@ -85,7 +142,13 @@ impl PartsTimer {
     }
 
     /// Called after the commands are submitted and before the texture is presented.
-    pub(super) fn submitted(&mut self, device: &wgpu::Device) {
+    pub(super) fn submitted(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        #[cfg(feature = "measuring-metal")]
+        {
+            self.parts.marker = metal::commit_marker_after(queue);
+        }
+        #[cfg(not(feature = "measuring-metal"))]
+        let _ = queue;
         if WAITS.get() {
             let submit = self.lap();
             let _ = device.poll(wgpu::PollType::wait_indefinitely());
@@ -254,7 +317,7 @@ impl GraphicsCardRenderer {
         timer.rendered();
         target.keep_readable(&mut encoder, texture.texture());
         self.queue.submit([encoder.finish()]);
-        timer.submitted(&self.device);
+        timer.submitted(&self.device, &self.queue);
         texture.present(&self.queue);
         timer.presented();
         Ok(())

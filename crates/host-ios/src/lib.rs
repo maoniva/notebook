@@ -25,6 +25,12 @@ mod layout_pass_work;
 mod line_tokenizer;
 #[cfg(feature = "measuring")]
 pub mod measuring;
+#[cfg(all(
+    feature = "measuring",
+    target_os = "ios",
+    not(feature = "measuring-metal")
+))]
+compile_error!("on iOS the measuring build needs the feature `measuring-metal`");
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;

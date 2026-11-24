@@ -14,6 +14,7 @@
 
 unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/driver",
+    "crates/drawing-vello/src/graphics_card/measuring",
     "crates/drawing-vello/src/graphics_card/platform_surface",
     "crates/host-apple/src",
     "crates/host-driving/src/macos",
@@ -69,7 +70,7 @@ crates = ["host-driving", "host-linux", "drawing-vello"]
 
 [[heavy]]
 kind = "renderer"
-libraries = ["vello", "vello_*", "glifo"]
+libraries = ["vello", "vello_*", "glifo", "skia-safe", "skia-bindings"]
 crates = ["drawing-vello"]
 
 [[heavy]]

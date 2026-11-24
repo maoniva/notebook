@@ -16,7 +16,7 @@ test = false
 workspace = true
 
 [features]
-measuring = ["host-ios/measuring"]
+measuring = ["host-ios/measuring-metal"]
 
 [dependencies]
 host-ios = { path = "../../crates/host-ios" }

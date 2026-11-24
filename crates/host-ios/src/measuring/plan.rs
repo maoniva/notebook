@@ -41,6 +41,128 @@ impl Part {
     }
 }
 
+/// A test draw the pass that drives itself makes in place of the app's frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestMode {
+    /// A kept frame drawn again whole from its display lists by the renderer, as the app draws every frame today.
+    Redraw,
+    /// The kept textures composed at moving offsets by the renderer, as images of its scene.
+    Compose,
+    /// The kept textures composed at moving offsets by one render pass of our own, a textured rectangle each.
+    PlainCompose,
+    /// A kept frame drawn again whole by Skia's Ganesh engine on Metal, onto the same layer.
+    SkiaRedraw,
+    /// Three images Skia keeps on the graphics card, composed at moving offsets by Skia onto the same layer.
+    SkiaCompose,
+    /// Three layers of the platform's, each drawn once, then only moved: nothing is drawn or presented.
+    PlatformLayers,
+}
+
+impl TestMode {
+    /// What the mode measures, as its section's label begins and as the screen shows while it runs.
+    #[must_use]
+    pub const fn words(self) -> &'static str {
+        match self {
+            Self::Redraw => "full redraw of the app area with nothing kept",
+            Self::Compose => "composing 3 kept full-screen textures at moving offsets",
+            Self::PlainCompose => {
+                "plain pass of our own: composing 3 kept full-screen textures at moving offsets"
+            }
+            Self::SkiaRedraw => "Skia: full redraw of the app area with nothing kept",
+            Self::SkiaCompose => "Skia: composing 3 kept full-screen images at moving offsets",
+            Self::PlatformLayers => {
+                "platform layers: 3 layers drawn once, then only moved by the system, whose graphics card time \
+                 is not ours to read"
+            }
+        }
+    }
+
+    /// Whether the mode shows the three parts side by side, sliding, rather than one part at a time.
+    #[must_use]
+    pub const fn slides(self) -> bool {
+        !matches!(self, Self::Redraw | Self::SkiaRedraw)
+    }
+
+    /// Whether the mode draws with Skia.
+    #[must_use]
+    pub const fn is_skia(self) -> bool {
+        matches!(self, Self::SkiaRedraw | Self::SkiaCompose)
+    }
+}
+
+/// How many frames a mode that shows one part at a time shows each part for, so that the screen is steady.
+pub const FRAMES_OF_EACH_PART: u32 = 100;
+
+/// The kept frame a redraw shows at its frame `frame`, of `kept` frames: each for [`FRAMES_OF_EACH_PART`] frames,
+/// in turn.
+#[must_use]
+pub const fn kept_frame_shown(frame: u32, kept: usize) -> usize {
+    if kept == 0 {
+        return 0;
+    }
+    (frame / FRAMES_OF_EACH_PART) as usize % kept
+}
+
+/// How far right, in widths of the screen, the three parts lie `seconds` into a mode that slides them: from the
+/// third part alone at -1, through the second at 0, to the first at 1, and back, at 0.8 of a width a second.
+#[must_use]
+pub fn sliding_shift(seconds: f64) -> f64 {
+    const WIDTHS_A_SECOND: f64 = 0.8;
+    let along = (WIDTHS_A_SECOND * seconds.max(0.0)) % 4.0;
+    if along <= 2.0 {
+        along - 1.0
+    } else {
+        3.0 - along
+    }
+}
+
+/// One step of the pass by hand, which the person does and then presses Next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandStep {
+    /// Swiping the notes sidebar open and closed.
+    NotesSidebarPans,
+    /// Swiping the info sidebar open and closed.
+    InfoSidebarPans,
+    /// Scrolling the notebook view.
+    NotebookScroll,
+    /// Scrolling the note list, with the notes sidebar open.
+    NoteListScroll,
+}
+
+impl HandStep {
+    /// The steps, in the order the person does them.
+    pub const ALL: [Self; 4] = [
+        Self::NotesSidebarPans,
+        Self::InfoSidebarPans,
+        Self::NotebookScroll,
+        Self::NoteListScroll,
+    ];
+
+    /// The step's section label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::NotesSidebarPans => "by hand: the strip's pans to the notes sidebar and back",
+            Self::InfoSidebarPans => "by hand: the strip's pans to the info sidebar and back",
+            Self::NotebookScroll => "by hand: scrolling the notebook view",
+            Self::NoteListScroll => "by hand: scrolling the note list",
+        }
+    }
+
+    /// What the screen asks the person to do.
+    #[must_use]
+    pub const fn asks(self) -> &'static str {
+        match self {
+            Self::NotesSidebarPans => "Swipe the notes sidebar open and closed ten times.",
+            Self::InfoSidebarPans => "Swipe the info sidebar open and closed ten times.",
+            Self::NotebookScroll => "Scroll the notebook up and down for ten seconds.",
+            Self::NoteListScroll => {
+                "Open the notes sidebar and scroll the note list for ten seconds."
+            }
+        }
+    }
+}
+
 /// One step of the pass that drives itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
@@ -68,20 +190,23 @@ pub enum Step {
     ScrollNoteList(f64),
     /// Draws each kept frame once into a full-screen texture.
     DrawKeptTextures,
-    /// Composes the kept textures at moving offsets for this many frames, drawing no display list.
-    Compose {
+    /// Makes this many test draws of one mode, one at each refresh, in place of the app's frames.
+    Draw {
+        /// What is drawn.
+        mode: TestMode,
         /// How many frames.
         frames: u32,
         /// Whether each frame waits for the graphics card to finish before it is presented.
         waits_for_graphics_card: bool,
     },
-    /// Draws a kept frame again whole for this many frames, as the app draws every frame today.
-    Redraw {
-        /// How many frames.
-        frames: u32,
-        /// Whether each frame waits for the graphics card to finish before it is presented.
-        waits_for_graphics_card: bool,
-    },
+    /// Makes the three layers of the platform's and draws a kept frame onto each, once.
+    DrawPlatformLayers,
+    /// Lets go of the platform's layers.
+    DropPlatformLayers,
+    /// Makes Skia's context and has Skia keep an image of each kept frame.
+    StartSkia,
+    /// Lets go of Skia's context and images.
+    EndSkia,
     /// Holds this many full-screen textures in all, drawing each new one.
     HoldTextures(usize),
     /// Lets go of every texture held.
@@ -91,6 +216,29 @@ pub enum Step {
 }
 
 const ROUNDS: usize = 2;
+
+const fn draw(mode: TestMode, waits_for_graphics_card: bool) -> Step {
+    Step::Draw {
+        mode,
+        frames: 300,
+        waits_for_graphics_card,
+    }
+}
+
+/// Two pans that lift part of the way to the info sidebar and part of the way back, so that the strip has something
+/// left to settle: a pan across 0.7 of the width carries the strip the whole 0.6 the info sidebar is wide, and leaves none.
+fn short_info_pans() -> [Step; 2] {
+    let pan = |to, from_fraction, to_fraction| Step::Pan {
+        to,
+        from_fraction,
+        to_fraction,
+        rates: LinkRates::Moving,
+    };
+    [
+        pan(Part::InfoSidebar, 0.75, 0.35),
+        pan(Part::NotebookView, 0.25, 0.65),
+    ]
+}
 
 fn pans(rates: LinkRates) -> [Step; 4] {
     let pan = |to, from_fraction, to_fraction| Step::Pan {
@@ -108,9 +256,10 @@ fn pans(rates: LinkRates) -> [Step; 4] {
 }
 
 /// The steps of the pass that drives itself, in order: the strip's pan each way with each display link, scrolling
-/// the notebook view and the note list, a full redraw, composing kept textures, memory with textures held, and
-/// last the two again waiting for the graphics card, each posted as it ends, so that what is surest is recorded and
-/// posted first.
+/// the notebook view and the note list, a full redraw, composing kept textures, memory with textures held, the
+/// two again waiting for the graphics card, and then what the second round added: short pans to the info sidebar,
+/// a plain pass of our own composing, the platform's layers, and Skia. Each is posted as it ends, so that what is
+/// surest is recorded and posted first, and the first round's sections come in the first round's order.
 #[must_use]
 pub fn self_driving_steps() -> Vec<Step> {
     let mut steps = vec![Step::Rest(1.5), Step::Footprint("at rest")];
@@ -143,16 +292,10 @@ pub fn self_driving_steps() -> Vec<Step> {
         Step::ScrollNoteList(300.0),
         pans(LinkRates::Moving)[1],
         Step::PostSoFar,
-        Step::Redraw {
-            frames: 300,
-            waits_for_graphics_card: false,
-        },
+        draw(TestMode::Redraw, false),
         Step::PostSoFar,
         Step::DrawKeptTextures,
-        Step::Compose {
-            frames: 300,
-            waits_for_graphics_card: false,
-        },
+        draw(TestMode::Compose, false),
         Step::PostSoFar,
         Step::Rest(0.5),
         Step::Footprint("with 3 full-screen textures held"),
@@ -166,15 +309,36 @@ pub fn self_driving_steps() -> Vec<Step> {
         Step::Rest(0.5),
         Step::Footprint("with 3 full-screen textures held again"),
         Step::PostSoFar,
-        Step::Redraw {
-            frames: 300,
-            waits_for_graphics_card: true,
-        },
+        draw(TestMode::Redraw, true),
         Step::PostSoFar,
-        Step::Compose {
-            frames: 300,
-            waits_for_graphics_card: true,
-        },
+        draw(TestMode::Compose, true),
+        Step::PostSoFar,
+    ]);
+    steps.extend(short_info_pans());
+    steps.extend([
+        Step::PostSoFar,
+        draw(TestMode::PlainCompose, false),
+        draw(TestMode::PlainCompose, true),
+        Step::PostSoFar,
+        Step::Rest(1.0),
+        Step::DrawPlatformLayers,
+        draw(TestMode::PlatformLayers, false),
+        Step::Footprint("with 3 textures and 3 platform layers held"),
+        Step::DropPlatformLayers,
+        Step::PostSoFar,
+        Step::Rest(1.0),
+        Step::StartSkia,
+        Step::PostSoFar,
+        Step::Rest(1.0),
+        draw(TestMode::SkiaRedraw, false),
+        Step::PostSoFar,
+        draw(TestMode::SkiaCompose, false),
+        Step::PostSoFar,
+        draw(TestMode::SkiaRedraw, true),
+        draw(TestMode::SkiaCompose, true),
+        Step::Footprint("with 3 textures and 3 Skia images held"),
+        Step::EndSkia,
+        Step::PostSoFar,
         Step::DropTextures,
         Step::Rest(0.5),
         Step::Footprint("at rest after the textures were let go"),

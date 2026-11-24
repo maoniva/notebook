@@ -25,6 +25,8 @@ pub use child_scroll_views::{ChildScrollView, ChildScrollViews};
 pub use key_rule::{KeyFacts, KeyTaker};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::LayerDrawing;
+#[cfg(all(feature = "measuring", any(target_os = "macos", target_os = "ios")))]
+pub use layer_drawing::MovedLayers;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]

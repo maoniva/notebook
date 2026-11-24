@@ -71,3 +71,45 @@ fn kept_textures_are_composed_at_their_offsets_with_each_part_timed() {
     assert_eq!(parts.len(), 1);
     assert!(parts[0].waited_for_graphics_card.is_some());
 }
+
+#[test]
+fn kept_textures_composed_by_the_plain_pass_land_where_the_renderer_composes_them() {
+    let mut renderer = RendererPreparation::start_with(PreparationSettings::default())
+        .finish()
+        .unwrap();
+    let red = renderer
+        .draw_into_kept_texture(
+            &page_filled_with(Colour::opaque(255, 0, 0)),
+            Scale(1.0),
+            SIZE,
+        )
+        .unwrap();
+    let blue = renderer
+        .draw_into_kept_texture(
+            &page_filled_with(Colour::opaque(0, 0, 255)),
+            Scale(1.0),
+            SIZE,
+        )
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(SIZE);
+    let mut composing = renderer.plain_composing();
+    let _ = take_drawn_parts();
+
+    for _ in 0..2 {
+        renderer
+            .compose_kept_textures_plainly(
+                &mut composing,
+                &[(&red, -44.0), (&blue, 20.0)],
+                &mut surface,
+            )
+            .unwrap();
+    }
+
+    let image = surface.read_last_frame().unwrap();
+    let pixels = image.premultiplied_rgba();
+    assert_eq!(pixel(pixels, 10, 16), [255, 0, 0, 255]);
+    assert_eq!(pixel(pixels, 19, 31), [255, 0, 0, 255]);
+    assert_eq!(pixel(pixels, 20, 0), [0, 0, 255, 255]);
+    assert_eq!(pixel(pixels, 63, 31), [0, 0, 255, 255]);
+    assert_eq!(take_drawn_parts().len(), 2);
+}

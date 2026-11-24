@@ -185,7 +185,7 @@ impl FrameRenderer for GraphicsCardRenderer {
         target.keep_readable(&mut encoder, texture.texture());
         self.queue.submit([encoder.finish()]);
         #[cfg(feature = "measuring")]
-        timer.submitted(&self.device);
+        timer.submitted(&self.device, &self.queue);
         texture.present(&self.queue);
         #[cfg(feature = "measuring")]
         timer.presented();

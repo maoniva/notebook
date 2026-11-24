@@ -111,6 +111,10 @@ impl FrameDrawing {
         let frame_wanted = (host_wants_frame || self.frame_owed) && !self.holds_frames_back();
         #[cfg(feature = "measuring")]
         let frame_wanted = frame_wanted || self.test_draw_waits();
+        #[cfg(feature = "measuring")]
+        if frame_wanted {
+            crate::measuring::note_frame_wanted();
+        }
         let work = LayoutPassWork::choose(&mut self.presents, frame_wanted);
         if work == LayoutPassWork::WaitForNextRefresh {
             self.frame_owed = true;
@@ -154,6 +158,8 @@ impl FrameDrawing {
             if let Some(frame_log) = frame_log {
                 frame_log.happening("frame already presented", "");
             }
+            #[cfg(feature = "measuring")]
+            crate::measuring::note_frame_unchanged();
             return true;
         }
         let frame_drawn = Instant::now();

@@ -12,5 +12,7 @@ mod paragraph;
 mod rounded_rect;
 mod rounded_rect_shadow;
 mod scaled;
+#[cfg(feature = "measuring-skia")]
+mod skia_display_list;
 mod stored_image;
 mod stroke_and_clip;

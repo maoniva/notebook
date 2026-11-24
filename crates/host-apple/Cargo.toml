@@ -20,6 +20,7 @@ workspace = true
 
 [features]
 measuring = ["drawing-vello/measuring"]
+measuring-metal = ["measuring", "drawing-vello/measuring-metal", "objc2-quartz-core/objc2-metal"]
 
 [dependencies]
 drawing = { path = "../drawing" }

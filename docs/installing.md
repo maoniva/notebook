@@ -217,18 +217,46 @@ tools/iphone-measuring.sh share
   compiled, and is shared from a folder (`/var/tmp/notebook-rust/share-iphone-measuring/`), a Serve port (47444 to
   `127.0.0.1:47481`) and a unit (`notebook-rust-share-iphone-measuring`) of its own, so the app's shared build stays
   shared. `share --stop` takes it down and `share --status` prints its link again.
-- **On the phone**, with Tailscale connected: open the link in Safari, Install, open Measuring. **Run by itself**
-  feeds the app the strip's pans and scrolls from a display link, draws 300 frames whole and 300 composed from kept
-  full-screen textures, holds 3, 6 and 9 textures for the footprint, and posts each part as it ends and the whole at
-  the end, in about two minutes. **Run by hand** records every frame and touch until Done is pressed. The screen
-  then says whether the numbers were sent, and Copy the numbers puts the whole post on the pasteboard.
-- **What a post holds**: the device's model, system version, screen and highest refresh rate; footprints; and for each
-  section every frame's parts in milliseconds (the app's events, the display list, the wait for the layer's texture,
-  the scene, `render`, submitting and presenting, the whole layout pass), what asked for the frame, the display
-  link's time and refresh length, each touch's time, and a summary. Numbers and labels only.
-- **Not read**: Metal's `GPUStartTime` and `GPUEndTime`. wgpu gives an encoder's Metal command buffer only to an
-  encoder it records nothing into itself. The nearest measure is two sections that wait for the graphics card to
-  finish each frame before presenting it (`waited_for_graphics_card_ms`).
+- **On the phone**, with Tailscale connected: open the link in Safari, Install, open Measuring. The first screen
+  says when Low Power Mode is on and asks for it to be turned off; a pass runs either way and records which it was.
+  **Run by itself** feeds the app the strip's pans and scrolls from a display link, then shows its test modes, each
+  named at the top of the screen while it runs, posts each part as it ends and the whole at the end, in about three
+  minutes. **Run by hand** has four steps, named at the top of the screen, each its own section: the strip's pans to
+  the notes sidebar, its pans to the info sidebar, scrolling the notebook view and scrolling the note list. Next ends
+  a step and Done the last. The screen then says whether the numbers were sent, and Copy the numbers puts the whole
+  post on the pasteboard.
+- **The test modes**, 300 frames each, and each again waiting for the graphics card before presenting. A full redraw
+  shows the notes sidebar, the notebook view and the info sidebar for 100 frames each; a composing mode slides the
+  three side by side, as the strip does.
+  - *Full redraw of the app area with nothing kept*: the renderer draws a kept frame's display lists whole.
+  - *Composing 3 kept full-screen textures at moving offsets*: the renderer draws the textures as images of its scene.
+  - *Plain pass of our own*: the same textures as one textured rectangle each, in one render pass of a pipeline of
+    ours, with none of the renderer's scene.
+  - *Platform layers*: three `CAMetalLayer`s, each drawn once, then only their frames set at each refresh, inside a
+    transaction with its actions off, in the layout pass. Nothing is drawn or presented. The time recorded is the
+    main thread's; the graphics card's time is the system's compositor's and is not ours to read.
+  - *Skia*: the same full redraw and the same composing with Skia's Ganesh engine on Metal, onto the same
+    `CAMetalLayer`. Skia is given the Metal device and queue the graphics library draws with, takes the layer's next
+    drawable itself, and presents it as the graphics library does with the transaction. The layer's textures are let
+    be read as well as drawn onto while Skia draws, as Skia's own example sets a layer up. Glyphs are drawn by their
+    ids at their places from the font's own bytes, by Core Text's rasteriser, so they are close to vello's and not
+    equal; the post holds how many glyphs each kept frame has and how many Skia drew.
+- **What a post holds**: the device's model, system version, screen and highest refresh rate; whether Low Power Mode
+  was on and the thermal state as the pass began; footprints; and for each section every frame's parts in
+  milliseconds (the app's events, the display list, the wait for the layer's texture, the scene, `render`, submitting
+  and presenting, the whole layout pass, the graphics card), what asked for the frame, each touch's time, and a
+  summary. Numbers and labels only.
+- **Every refresh**: a section holds each call of the pass's display link, in the pass by hand too, with its time,
+  the refresh's length, whether a layout pass wanted a frame that differs from the one on screen, and whether a frame
+  was presented. The summary counts the ticks at which a frame was wanted and none was presented, the ticks at which
+  none was wanted, and the refreshes between two ticks at which the link was not called at all, which is the main
+  thread too busy to take the call. A frame presented late by the graphics card is not seen by either count.
+- **The graphics card's time**, in every section (`graphics_card_finished_after_submit_ms`): straight after a frame's
+  commands are submitted, an empty command buffer of our own is committed on the same Metal queue, and Metal calls
+  its completed handler once the commands before it have finished. The time between is how long the graphics card
+  took to finish the frame, with its wait in the queue, and with nothing on the main thread waiting for it. It is not
+  Metal's `GPUStartTime` and `GPUEndTime`: the graphics library gives no command buffer of a frame it encoded. The
+  sections that wait for the graphics card record both this and the wait, so one run shows whether they agree.
 
 ## By hand
 

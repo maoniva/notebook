@@ -25,6 +25,7 @@ measuring = [
     "objc2-ui-kit/UIButton",
     "objc2-ui-kit/UILabel",
 ]
+measuring-metal = ["measuring", "drawing-vello/measuring-metal", "host-apple/measuring-metal"]
 
 [dependencies]
 drawing = { path = "../drawing" }

@@ -150,3 +150,21 @@ pub fn device_json() -> (String, f64) {
     );
     (json, 1000.0 / screen.most_refreshes_a_second.max(1.0))
 }
+
+/// Whether Low Power Mode is on now, and the thermal state, from 0 for nominal to 3 for critical, or -1 when the
+/// system does not say.
+pub fn low_power_and_heat() -> (bool, isize) {
+    let Some(class) = AnyClass::get(c"NSProcessInfo") else {
+        return (false, -1);
+    };
+    // SAFETY: `+[NSProcessInfo processInfo]` takes no arguments and returns the process's information, an object.
+    let info: Option<Retained<AnyObject>> = unsafe { msg_send![class, processInfo] };
+    let Some(info) = info else {
+        return (false, -1);
+    };
+    // SAFETY: `isLowPowerModeEnabled` takes no arguments and returns a `BOOL`.
+    let low_power: bool = unsafe { msg_send![&*info, isLowPowerModeEnabled] };
+    // SAFETY: `thermalState` takes no arguments and returns an `NSInteger`.
+    let heat: isize = unsafe { msg_send![&*info, thermalState] };
+    (low_power, heat)
+}

@@ -23,12 +23,33 @@ graphics-card = ["dep:pollster", "dep:vello_gpu", "dep:wgpu"]
 metal = ["graphics-card", "wgpu/metal"]
 vulkan = ["graphics-card", "wgpu/vulkan"]
 measuring = ["graphics-card"]
+measuring-skia = ["measuring", "dep:skia-safe"]
+measuring-metal = [
+    "measuring-skia",
+    "metal",
+    "dep:block2",
+    "dep:objc2",
+    "dep:objc2-metal",
+    "skia-safe/ganesh",
+    "skia-safe/metal",
+]
 
 [dependencies]
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
+block2 = { version = "=0.6.2", optional = true }
 lzfse_rust = "=0.2.1"
+objc2 = { version = "=0.6.5", optional = true }
+objc2-metal = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "MTLCommandBuffer",
+    "MTLCommandQueue",
+    "MTLDevice",
+    "MTLDrawable",
+], optional = true }
 pollster = { version = "=0.4.0", optional = true }
+skia-safe = { version = "=0.157.0", optional = true }
 vello_cpu = "=0.4.0"
 vello_gpu = { version = "=0.4.0", default-features = false, features = ["blurred_rounded_rect", "full_image_support", "std", "text", "wgpu"], optional = true }
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl"], optional = true }
