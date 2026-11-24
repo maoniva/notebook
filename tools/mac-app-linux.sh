@@ -7,7 +7,9 @@
 #   target/aarch64-apple-darwin/release/Notebook.app: for development with the owner's Mac profile when the
 #   signing folder holds one (tools/mac-signing-profile-wizard.sh), so that it reaches iCloud Keychain, and ad hoc
 #   otherwise. It needs no connection to the Mac. `--binary <file>` takes
-#   a notebook-desktop already built.
+#   a notebook-desktop already built. `--with-sync-server` builds in the sync server's address from
+#   config/sync-server (tools/built-in-sync-server.sh), never printing it, so the app syncs the library it opens with
+#   the owner's real library key; without it the app has no address and syncs nothing.
 # - `copy` copies that bundle over `ssh` into /var/tmp/notebook-rust/mac-app-from-linux/ on the Mac (NOTEBOOK_MAC_HOST,
 #   avinoam.local unless set), with the tools the next two steps run there, replacing what an earlier copy left, and
 #   checks it there with `codesign --verify --strict` and by the binary's checksum.
@@ -25,7 +27,7 @@
 #   library keys, reads it back and deletes it, and prints each call and its answer without the key's bytes. It fails
 #   unless the check passed.
 #
-# Usage: tools/mac-app-linux.sh build [--binary <file>]
+# Usage: tools/mac-app-linux.sh build [--with-sync-server] [--binary <file>]
 #        tools/mac-app-linux.sh copy
 #        tools/mac-app-linux.sh install [--replace-library] <library file>
 #        tools/mac-app-linux.sh first-frame <library file>
@@ -35,7 +37,7 @@ set -eu
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
 
-usage="usage: $0 build [--binary <file>] | copy | install [--replace-library] <library file> | first-frame <library file> | key-store-check"
+usage="usage: $0 build [--with-sync-server] [--binary <file>] | copy | install [--replace-library] <library file> | first-frame <library file> | key-store-check"
 bundle="$repository_root/target/aarch64-apple-darwin/release/Notebook.app"
 mac_folder=/var/tmp/notebook-rust/mac-app-from-linux
 mac_bundle="$mac_folder/Notebook.app"
@@ -47,6 +49,11 @@ step=${1:-}
 
 build() {
     binary=""
+    with_sync_server=""
+    if [ "${1:-}" = --with-sync-server ]; then
+        with_sync_server=--with-sync-server
+        shift
+    fi
     if [ "${1:-}" = --binary ] && [ $# -eq 2 ]; then
         binary=$2
     elif [ $# -ne 0 ]; then
@@ -61,7 +68,7 @@ build() {
     if [ -z "$binary" ]; then
         branch=$(git symbolic-ref --quiet --short HEAD || echo "(no branch)")
         echo "Building notebook-desktop for the Mac from $branch at $(git rev-parse --short HEAD)"
-        livetree task --heavy -- tools/build-apple-linux.sh macos
+        livetree task --heavy -- tools/build-apple-linux.sh $with_sync_server macos
         binary=target/aarch64-apple-darwin/release/notebook-desktop
     fi
     [ -f "$binary" ] || { echo "$binary is not a file" >&2; exit 1; }

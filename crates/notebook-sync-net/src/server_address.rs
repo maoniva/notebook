@@ -6,8 +6,8 @@ use std::fmt;
 /// `livetree task sync-worker-dev` starts.
 pub const SERVER_ADDRESS_VARIABLE: &str = "NOTEBOOK_SYNC_SERVER";
 
-/// The environment variable a build reads the address to build in from, which the bundle and install scripts set
-/// from `config/sync-server` only when they are asked to build with it.
+/// The environment variable a build reads the address to build in from, which `tools/built-in-sync-server.sh` sets
+/// from `config/sync-server` only for a build asked for it with `--with-sync-server` (`docs/installing.md`).
 pub const BUILT_IN_ADDRESS_VARIABLE: &str = "NOTEBOOK_BUILT_IN_SYNC_SERVER";
 
 const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVER");

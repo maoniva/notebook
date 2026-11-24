@@ -282,17 +282,20 @@ The Worker has no secrets, so nothing is put with `wrangler secret put`. Running
 Each program is built with no server address and syncs nothing, so the shipped program has none until the owner
 runs the wizard and asks for a build with it (`docs/design/sync.md`, the protocol):
 
-- A build asked for the address builds in the one in `config/sync-server`. The bundle and install scripts build with
-  no address unless they are asked for one, so the owner's real library on the Mac is first synced only when the
-  owner says so.
+- A build asked for the address builds in the one in `config/sync-server`, with `--with-sync-server`:
+  `tools/mac-app-linux.sh build --with-sync-server` for the Mac, `tools/share-iphone.sh --with-sync-server` for the
+  iPhone, and `tools/build-apple-linux.sh --with-sync-server ios|macos` beneath both. Without it a build has no
+  address, whatever the environment holds, so the owner's real library on the Mac is first synced only when the
+  owner says so. The bundle and install scripts build nothing: they take a binary already built, with or without
+  the address.
 - A developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the Worker that
   `livetree task sync-worker-dev` starts, and syncs with it through the test key stores
   (`com.maoniva.notebook.test-library-key` and `…test-device-key`), never the app's, so a developer's run never
   touches the person's real library key (`docs/design/sync.md`, "The host's key store").
-- A build takes the address to build in from `NOTEBOOK_BUILT_IN_SYNC_SERVER`, set to the contents of
-  `config/sync-server`, such as `NOTEBOOK_BUILT_IN_SYNC_SERVER=$(cat config/sync-server)` before the build; the
-  bundle and install scripts do not set it yet (`docs/not-yet.md`). `NOTEBOOK_SYNC_SERVER` is read at launch, and
-  only by a debug build.
+- The option reads the file's first line in `tools/built-in-sync-server.sh` and hands it to the build as
+  `NOTEBOOK_BUILT_IN_SYNC_SERVER`, which `notebook-sync-net` builds in. It refuses a missing file or one with no
+  `http://` or `https://` address, and never prints the address. `NOTEBOOK_SYNC_SERVER` is read at launch, and only
+  by a debug build.
 - A program with an address joins on its own: it reads the library keys in its key store, joins the oldest, or
   starts a library at once when there is none and writes its key there. On the Mac and the iPhone that is iCloud
   Keychain, so a program with the address built in syncs the library it opens with the person's real library key. On
