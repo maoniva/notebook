@@ -235,7 +235,8 @@ Nothing compares values: `notify` is called by hand after a change, and a change
 new.
 
 **Observers.** `cx.observe(&entity, callback)` stores a callback under the entity's id (`app.rs:1476-1554`). The
-notify effect, when it is applied, calls every observer of the entity (`app.rs:2400-2406`). An observer typically updates its own entity and calls `notify` on it, which is how a
+notify effect, when it is applied, calls every observer of the entity (`app.rs:2400-2406`). An observer typically
+updates its own entity and calls `notify` on it, which is how a
 change in a model reaches the view that shows it.
 
 **Which windows follow which entities.** After each draw the window hands the app the set of entities accessed
