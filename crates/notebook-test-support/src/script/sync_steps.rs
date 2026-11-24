@@ -15,6 +15,8 @@ pub enum SyncStep {
     },
     /// The words of the sync status line, or none.
     ExpectSyncStatus(Option<String>),
+    /// Each status the device's engine told its app in its last round, in order.
+    ExpectRoundStatuses(Vec<SyncStatus>),
     /// The scripted sync engine sends the app this status.
     EngineSendsStatus(SyncStatus),
     /// Something done to the server of a script of several devices.
@@ -83,6 +85,7 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     ("sync", read_sync),
     ("on", read_on),
     ("expect sync status", read_expect_sync_status),
+    ("expect sync statuses told in the last round", read_expect_round_statuses),
     ("sync engine sends status", |values| {
         Ok(Step::Sync(SyncStep::EngineSendsStatus(values.one_of(
             "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
@@ -178,10 +181,35 @@ fn read_expect_sync_status(values: &mut Values) -> Result<Step, String> {
     ))))
 }
 
+fn read_expect_round_statuses(values: &mut Values) -> Result<Step, String> {
+    let mut statuses = Vec::new();
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::Sync(SyncStep::ExpectRoundStatuses(statuses)));
+    }
+    loop {
+        statuses.push(values.one_of(
+            "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
+            SYNC_STATUSES,
+        )?);
+        if values.rest_is_empty() {
+            return Ok(Step::Sync(SyncStep::ExpectRoundStatuses(statuses)));
+        }
+        values.exactly(",")?;
+    }
+}
+
 fn read_sync(values: &mut Values) -> Result<Step, String> {
     let device = values.word("a device's name")?.text.clone();
     let end = if values.rest_is_empty() {
         RoundEnd::AtRest
+    } else if values.next_is("with") {
+        for word in ["with", "each", "request", "taking"] {
+            values.exactly(word)?;
+        }
+        let milliseconds = values.number("a number of milliseconds")?;
+        values.exactly("ms")?;
+        RoundEnd::AtRestWithRequestsTaking(milliseconds)
     } else if values.next_is("losing") {
         for word in ["losing", "its", "push", "reply"] {
             values.exactly(word)?;

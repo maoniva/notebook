@@ -1409,6 +1409,12 @@ first in this table is shown:
 
 - **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the line flicker.
   While it waits, the line keeps what it showed.
+- **How the engine tells it.** A round tells nothing as it starts. It tells `Syncing` at its first step once it has
+  pulled a page that holds records or deletions, or sent a push, and `SYNCING_TOLD_AFTER_MILLISECONDS` (1,000) have
+  passed on the engine's clock since it started; at once when it points the file at a library it joins or starts
+  (`JoinLibrary`); and the state it ends in when it ends. So "Offline" and "Sync unavailable" stay until a round has
+  had a request answered and either ended or synced for a second. The step comes after a request is answered, so a
+  single request that takes longer shows "Syncing…" only once it is answered (`docs/not-yet.md`).
 - **The punctuation is typographic**: the dash is U+2013 with a space each side, the ellipsis U+2026, the
   apostrophe U+2019.
 - The status is part of what a script reads: `expect sync status "Up to date"`.

@@ -4,6 +4,7 @@ use sync_protocol::{ErrorReply, ServerAnswer, ServerFailure};
 use super::{AccountReply, RoundState, RoundStep, SyncRounds};
 use crate::access::SyncAccess;
 use crate::joining::{JoinOutcome, JoinStep, Joining};
+use crate::part_work::SyncPartWork;
 
 const RECONNECTS_IN_A_ROUND: u32 = 2;
 
@@ -87,6 +88,10 @@ impl SyncRounds {
             JoinOutcome::Next(step) => {
                 let step = match step {
                     JoinStep::KeyStore(request) => RoundStep::Tell(ToApp::AskKeyStore(request)),
+                    JoinStep::PartWork(work @ SyncPartWork::JoinLibrary(_)) => {
+                        self.tell_status(SyncStatus::Syncing);
+                        RoundStep::RunPartWork(work)
+                    }
                     JoinStep::PartWork(work) => RoundStep::RunPartWork(work),
                     JoinStep::Account(request) => RoundStep::Account(request),
                 };

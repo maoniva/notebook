@@ -60,6 +60,20 @@ impl ScriptRun {
                 Ok(())
             }
             SyncStep::ExpectLibraryKeys(expected) => self.check_library_keys(*expected),
+            SyncStep::ExpectRoundStatuses(expected) => {
+                let told = &self
+                    .sync
+                    .as_ref()
+                    .ok_or("the scene names no devices, so no device syncs")?
+                    .last_round_statuses;
+                if told == expected {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "expected the last round to tell the statuses {expected:?}, but it told {told:?}"
+                    ))
+                }
+            }
             SyncStep::Sync { .. }
             | SyncStep::KeysReachEveryDevice
             | SyncStep::ExpectServerLibraries(_)
@@ -95,6 +109,9 @@ impl ScriptRun {
             host.answer_key_store_requests();
         };
         let done = engine.run_round(server, &mut AppSide::Woken(&mut pass_wakes), end)?;
+        if let Some(sync) = self.sync.as_mut() {
+            sync.last_round_statuses.clone_from(&done.statuses);
+        }
         self.take_requests();
         if done.crashed {
             self.launch_again(None)?;

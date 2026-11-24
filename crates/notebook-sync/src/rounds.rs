@@ -6,7 +6,7 @@ use notebook_store::{ContentId, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
     Cursor, Generation, LibraryId, PullReply, PullRequest, PushRequest, Sequence, ServerAnswer,
-    ServerRecord, SignedIn,
+    ServerRecord, SignedIn, Timestamp,
 };
 
 use crate::access::SyncAccess;
@@ -35,6 +35,10 @@ pub const QUEUE_ROWS_READ: u32 = 64;
 
 /// The most pushes a round makes before it yields to another (`docs/design/sync.md`, "Pushing").
 pub const PUSH_PASSES: u32 = 8;
+
+/// How long a round moves records before the engine tells `Syncing`, so that a short round, such as the push after a
+/// save, leaves the status line as it was (`docs/design/sync.md`, "The sync status").
+pub const SYNCING_TOLD_AFTER_MILLISECONDS: u64 = 1_000;
 
 /// How many times the records of a slice storage refused are read and merged again within a round.
 pub const SLICE_ATTEMPTS: u32 = 3;
@@ -93,6 +97,8 @@ pub struct SyncRounds {
     cursor_held_back: bool,
     pulled_from_start: bool,
     pulled_from_start_in_round: bool,
+    round_started_at: Timestamp,
+    records_moved: bool,
 }
 
 impl fmt::Debug for SyncRounds {
@@ -192,6 +198,8 @@ impl SyncRounds {
             cursor_held_back: false,
             pulled_from_start: false,
             pulled_from_start_in_round: false,
+            round_started_at: Timestamp::default(),
+            records_moved: false,
         }
     }
 
@@ -241,6 +249,9 @@ impl SyncRounds {
         if self.lifecycle == EngineLifecycle::Closed {
             return RoundStep::Rest;
         }
+        if !matches!(self.state, RoundState::Resting) {
+            self.tell_syncing_when_due();
+        }
         if let Some(step) = self.steps.pop_front() {
             return step;
         }
@@ -260,7 +271,8 @@ impl SyncRounds {
         self.pulled_from_start = false;
         self.pulled_from_start_in_round = false;
         self.reconnects = 0;
-        self.tell_status(SyncStatus::Syncing);
+        self.round_started_at = self.sources.now();
+        self.records_moved = false;
         if self.access.is_none() || self.connect_wanted {
             self.connect_wanted = false;
             self.connect();
@@ -286,6 +298,24 @@ impl SyncRounds {
         self.cursor_held_back || self.pulled_from_start
     }
 
+    /// Tells `Syncing` once the round has moved records for [`SYNCING_TOLD_AFTER_MILLISECONDS`], ahead of the steps
+    /// waiting, since the next may be a request that takes a while.
+    fn tell_syncing_when_due(&mut self) {
+        let syncing_for = self
+            .sources
+            .now()
+            .get()
+            .saturating_sub(self.round_started_at.get());
+        if self.records_moved
+            && syncing_for >= SYNCING_TOLD_AFTER_MILLISECONDS
+            && self.status != Some(SyncStatus::Syncing)
+        {
+            self.status = Some(SyncStatus::Syncing);
+            self.steps
+                .push_front(RoundStep::Tell(ToApp::Status(SyncStatus::Syncing)));
+        }
+    }
+
     fn tell_status(&mut self, status: SyncStatus) {
         if self.status != Some(status) {
             self.status = Some(status);
@@ -300,6 +330,7 @@ impl SyncRounds {
         }
         match answer {
             Ok(reply) => {
+                self.records_moved |= !reply.records.is_empty() || !reply.deletions.is_empty();
                 self.generation = reply.cursor.generation;
                 let then = match (reply.more_coming, self.pulled_from_start) {
                     (true, _) => AfterApplying::PullNext(reply.cursor),

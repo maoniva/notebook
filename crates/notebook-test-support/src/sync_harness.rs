@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::mpsc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -84,10 +85,11 @@ impl HarnessServer {
 
 /// A device's clock and random bytes in the harness, so a device makes the same library ids, keys and nonces every run.
 ///
-/// The clock stays at [`HARNESS_START`] and the device's seed in milliseconds, and the bytes come from the seed.
+/// The clock starts at [`HARNESS_START`] and the device's seed in milliseconds, and moves only as a round whose
+/// requests take time says; the bytes come from the seed.
 #[derive(Debug)]
 pub struct HarnessSources {
-    now: Timestamp,
+    now: Arc<AtomicU64>,
     numbers: SeededNumbers,
 }
 
@@ -96,7 +98,7 @@ impl HarnessSources {
     #[must_use]
     pub fn of_device(seed: u8) -> Self {
         Self {
-            now: Timestamp::new(HARNESS_START + u64::from(seed)).unwrap_or_default(),
+            now: Arc::new(AtomicU64::new(HARNESS_START + u64::from(seed))),
             numbers: SeededNumbers::new(u64::from(seed) * 7919),
         }
     }
@@ -104,7 +106,7 @@ impl HarnessSources {
 
 impl EngineSources for HarnessSources {
     fn now(&mut self) -> Timestamp {
-        self.now
+        Timestamp::new(self.now.load(Ordering::Relaxed)).unwrap_or_default()
     }
 
     fn fill_random(&mut self, bytes: &mut [u8]) {
@@ -171,6 +173,7 @@ impl std::fmt::Debug for AppSide<'_> {
 #[derive(Debug)]
 pub struct DeviceEngine {
     rounds: SyncRounds,
+    clock: Arc<AtomicU64>,
     queues: Arc<Mutex<Queues>>,
     part_work: PartWorkSender,
     next_request: u64,
@@ -182,12 +185,15 @@ impl DeviceEngine {
     /// app's end of it.
     #[must_use]
     pub fn new(part_work: PartWorkSender, seed: u8) -> (Self, SyncEngine) {
-        let rounds = SyncRounds::new(HarnessSources::of_device(seed));
+        let sources = HarnessSources::of_device(seed);
+        let clock = Arc::clone(&sources.now);
+        let rounds = SyncRounds::new(sources);
         let queues = Arc::new(Mutex::new(Queues::default()));
         let link = HarnessLink(Arc::clone(&queues));
         (
             Self {
                 rounds,
+                clock,
                 queues,
                 part_work,
                 next_request: 1,
@@ -236,7 +242,11 @@ impl DeviceEngine {
             for message in messages {
                 self.rounds.take_message(message);
             }
-            match self.rounds.next_step() {
+            let step = self.rounds.next_step();
+            if let (RoundEnd::AtRestWithRequestsTaking(milliseconds), RoundStep::Pull(..) | RoundStep::Push(..) | RoundStep::Account(_)) = (end, &step) {
+                self.clock.fetch_add(milliseconds, Ordering::Relaxed);
+            }
+            match step {
                 RoundStep::Pull(signed, request) => {
                     let answer = server.pull(signed, &request);
                     self.rounds.take_pull_answer(answer);

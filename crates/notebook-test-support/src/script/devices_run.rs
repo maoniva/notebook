@@ -79,6 +79,7 @@ impl DevicesRun {
                     seed: u8::try_from(index + 1).unwrap_or(u8::MAX),
                     key_store: Some(key_store),
                     engine: None,
+                    last_round_statuses: Vec::new(),
                 },
                 server: server.contract(),
                 holds_the_library_first: index == 0,

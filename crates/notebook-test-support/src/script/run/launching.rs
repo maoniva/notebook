@@ -7,6 +7,7 @@ use notebook_app::{KeyStoreServices, NotebookApp};
 use notebook_model::Time;
 use notebook_store_sqlite::{start_storage_thread, start_storage_thread_with_file_parts};
 use notebook_sync::SYNC_FILE_PART;
+use notebook_sync_contract::SyncStatus;
 
 use crate::sync_harness::DeviceEngine;
 
@@ -138,6 +139,7 @@ pub struct DeviceSync {
     pub seed: u8,
     pub key_store: Option<TestKeyStore>,
     pub engine: Option<DeviceEngine>,
+    pub last_round_statuses: Vec<SyncStatus>,
 }
 
 impl super::ScriptRun {

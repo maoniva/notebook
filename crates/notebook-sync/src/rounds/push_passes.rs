@@ -80,6 +80,7 @@ impl SyncRounds {
                 .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(settled)));
             return;
         }
+        self.records_moved = true;
         let request = batch.request(self.generation);
         let signed = self.syncing_access().signed;
         self.state = RoundState::Pushing { pass, batch };
