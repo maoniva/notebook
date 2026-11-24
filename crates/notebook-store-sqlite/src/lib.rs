@@ -45,17 +45,11 @@ pub fn start_storage_thread_with_file_parts(
     Ok((storage, part_work))
 }
 
-/// One connection to a library file, which runs what `notebook-store` gives it.
 #[derive(Debug)]
-pub struct SqliteDatabase(Connection);
+struct SqliteDatabase(Connection);
 
 impl SqliteDatabase {
-    /// Opens the database file at `path`, making it when it does not exist.
-    ///
-    /// # Errors
-    ///
-    /// Returns SQLite's failure to open the file.
-    pub fn open(path: &Path) -> Result<Self, DatabaseError> {
+    fn open(path: &Path) -> Result<Self, DatabaseError> {
         Connection::open(path).map(Self).map_err(database_error)
     }
 }

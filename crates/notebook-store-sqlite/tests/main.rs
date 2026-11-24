@@ -1,6 +1,7 @@
 //! Tests of `notebook-store-sqlite` through its public interface: requests to the storage thread, answered on real
 //! SQLite.
 
+mod block_writing_statements;
 mod change_queue;
 mod checkpoints;
 mod choices;

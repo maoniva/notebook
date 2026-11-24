@@ -1,15 +1,14 @@
-use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use notebook_model::{Block, NoteBlock};
+use notebook_store::storage_link;
 use notebook_store::{
     ChangeNumber, Content, ContentId, NoteSummary, NoteToPut, PartTransaction, RemoteChange,
     RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, Save, StorageAnswer, StorageRequest,
     StoreError, StoredContent, StoredNote,
 };
-use notebook_store::{Database, DatabaseError, Row, Value, storage_link};
-use notebook_store_sqlite::SqliteDatabase;
+
+use crate::block_writing_statements::{BlockWrites, BlockWritingStatements};
 
 use crate::support::{
     Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
@@ -311,49 +310,6 @@ fn the_answer_gives_each_note_a_written_item_names_as_stored_now() {
     assert_eq!(notebooks[0].note_count, 3);
 }
 
-#[derive(Clone, Default)]
-struct BlockWrites(Arc<AtomicUsize>);
-
-impl BlockWrites {
-    fn count(&self) -> usize {
-        self.0.load(Ordering::SeqCst)
-    }
-}
-
-struct CountingDatabase {
-    database: SqliteDatabase,
-    block_writes: BlockWrites,
-}
-
-impl Database for CountingDatabase {
-    fn run_batch(&mut self, sql: &str) -> Result<(), DatabaseError> {
-        self.database.run_batch(sql)
-    }
-
-    fn run(&mut self, sql: &str, values: &[(&str, Value)]) -> Result<Vec<Row>, DatabaseError> {
-        if sql.starts_with("INSERT INTO blocks ") {
-            self.block_writes.0.fetch_add(1, Ordering::SeqCst);
-        }
-        self.database.run(sql, values)
-    }
-
-    fn read_pragma(&mut self, name: &str) -> Result<Value, DatabaseError> {
-        self.database.read_pragma(name)
-    }
-
-    fn set_pragma(&mut self, name: &str, value: Value) -> Result<(), DatabaseError> {
-        self.database.set_pragma(name, value)
-    }
-
-    fn copy_file(&mut self, copy: &Path) -> Result<(), DatabaseError> {
-        self.database.copy_file(copy)
-    }
-
-    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
-        self.database.log_bytes()
-    }
-}
-
 fn library_counting_block_writes() -> (Asker, BlockWrites, ScratchLibrary) {
     let library = new_library();
     let block_writes = BlockWrites::default();
@@ -361,12 +317,7 @@ fn library_counting_block_writes() -> (Asker, BlockWrites, ScratchLibrary) {
     let part_work = server.part_work_sender();
     let counted = block_writes.clone();
     std::thread::spawn(move || {
-        server.serve(move |path| {
-            Ok(CountingDatabase {
-                database: SqliteDatabase::open(path)?,
-                block_writes: counted.clone(),
-            })
-        });
+        server.serve(move |path| BlockWritingStatements::open(path, counted.clone()));
     });
     let mut asker = Asker::over(storage, part_work);
     assert_eq!(
@@ -473,7 +424,11 @@ fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_tim
         .map(|note_block| block_item(note_block, None))
         .collect();
     let (answer, _) = apply(&mut asker, items, false);
-    assert_eq!(block_writes.count() - before, 5);
+    let the_run_then_each_block_but_the_refused_one = 4;
+    assert_eq!(
+        block_writes.count() - before,
+        the_run_then_each_block_but_the_refused_one
+    );
     let written = written(answer);
     assert_eq!(written.refused, [ContentId::Block(block_id(40))]);
     assert_eq!(
@@ -634,7 +589,12 @@ fn an_item_to_be_written_with_the_next_that_comes_last_refuses_the_whole_change(
         ..block_item(changed, None)
     };
     let (answer, seen) = apply(&mut asker, vec![lone], false);
-    assert_eq!(answer, Err(StoreError::UnpairedRemoteItem(ContentId::Block(block_id(0)))));
+    assert_eq!(
+        answer,
+        Err(StoreError::UnpairedRemoteItem(ContentId::Block(block_id(
+            0
+        ))))
+    );
     assert_eq!(seen, Vec::<Vec<ContentId>>::new());
     assert_eq!(stored(&asker, ContentId::Block(block_id(0))), before);
 }
