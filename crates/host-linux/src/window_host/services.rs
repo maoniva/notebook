@@ -5,7 +5,6 @@ use host_shared::{PlatformClipboard, PlatformKeyStore, PlatformServices, service
 
 impl<A: App> WindowHost<A> {
     /// Answers the app's clipboard requests from `clipboard` from now on, in place of answering them unavailable.
-    ///
     pub fn use_clipboard(&mut self, clipboard: Box<dyn PlatformClipboard>) {
         self.clipboard = Some(clipboard);
     }

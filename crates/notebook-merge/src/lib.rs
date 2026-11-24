@@ -2,7 +2,8 @@
 //! server, this device's copy and the server's copy to one result, the same on every device and every run.
 //!
 //! A plain field takes the side that changed it, and the server's copy when both did ([`merge_plain`]). A block's
-//! text merges three ways and keeps both versions when the edits overlap, and its formats merge for each character
+//! text merges three ways, one edit from each side, and keeps both versions when the edits overlap or when the places
+//! a smallest character diff of either change could lie overlap; its formats merge for each character
 //! ([`merge_block`]). A note's modified time is the later one and an edit wins against a move to Recently Deleted
 //! ([`merge_note`]). Two notebooks of one name have the later numbered ([`unique_notebook_names`]), and two blocks at
 //! one order key have the smaller id keep it ([`order_key_clash`]). Only `notebook-sync` uses this crate.

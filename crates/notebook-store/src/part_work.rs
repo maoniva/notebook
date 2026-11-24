@@ -33,7 +33,9 @@ pub trait PartWork: Send {
 /// What part work is given inside its transaction: the [`Database`] interface for the part's own statements on its
 /// own tables, and storage's own reads of notebooks, notes, blocks and the change queue.
 ///
-/// It gives no way to write a notebook, note or block.
+/// It gives no write of a notebook, note or block of storage's own. The [`Database`] it hands out could run any
+/// statement, and the check `database-queries` keeps a part's statements to its own module, whose tables start with
+/// its name.
 pub struct PartTransaction<'a> {
     database: &'a mut dyn Database,
 }

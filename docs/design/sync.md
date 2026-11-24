@@ -258,7 +258,8 @@ A device that holds a library's key and is not yet one of its devices admits its
    library does not exist.
 
 The device that starts a library claims it with `POST /lib/:id/claim {device, verifier: SHA-256(P_0)}`, which
-answers `{libraryID, generation: 1}`, and answers the same to the same device again, so a lost reply is retried.
+answers `{libraryID, generation: 1}`, and answers the same again to any device the library has admitted, the one
+that made it among them, so a lost reply is retried; a device it has not admitted is refused `libraryExists`.
 
 **Each proof works once.** Every device with the key can work out every `P_n`, so a device is never shut out; but a
 proof that crosses the network, or lands in a log, cannot admit anyone after it is used. This is the Worker's
@@ -543,7 +544,10 @@ to the storage thread, as one request of storage's own did in this note's first 
 
 - **Part work carries its own way to answer**, the engine's channel, so storage has no reply type for it and still
   has one caller of its requests, the interface thread.
-- **Part work never writes a notebook, note or block.** `PartTransaction` gives no way to. Content from another
+- **Part work never writes a notebook, note or block.** `PartTransaction` gives no write of storage's own for them.
+  The `Database` it hands out could run any statement, so what keeps the part to its own tables is rule 4: the check
+  `database-queries` allows statements only in its module of statements, `sync_tables.rs`, which names no table of
+  storage's. Content from another
   device is written by storage's own request, `ApplyRemoteChange` ("Applying a slice"), which the interface thread
   sends.
 - **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
@@ -1483,7 +1487,7 @@ What went with the cut, found while making it (#148):
 |---|---|---|
 | `workers_dev = true` | `wrangler.toml` | Otherwise the Worker has no public address |
 | `QUOTA_BYTES = "500000000"` | `wrangler.toml` | The free plan stores 1 GB per object; 5 GiB would fail as `SQLITE_FULL` before `quotaExceeded` |
-| `prepare` writes no row | `src/RecordRoutes.ts`: the `prepare` case no longer calls `touchDevice`, which is removed from `src/Devices.ts`; `last_seen_at` is still set when a session opens | Once the free plan's rows written are used up for the day, a write fails; a `prepare` that writes would then stop pulls too, and only pushes should stop. Nothing reads `last_seen_at` now that the device list is cut |
+| `prepare` writes no row | `src/RecordRoutes.ts`: the `prepare` case no longer calls `touchDevice`, which is removed from `src/Devices.ts`; `last_seen_at` is still written at each sign-in, when a session opens | Once the free plan's rows written are used up for the day, a write fails; a `prepare` that writes would then stop pulls too, and only pushes should stop. The write at each sign-in stays, a row a session, though nothing reads `last_seen_at` now that the device list is cut |
 | A save against a tombstone | `src/Records.ts`, `Protocol/Records.ts` | Below |
 
 **A save against a tombstone.** Today `Batch.save` reads only live rows: a save with a version against a deleted

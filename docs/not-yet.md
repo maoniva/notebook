@@ -329,6 +329,11 @@ shows each line:
 |---|---|
 | "Some changes couldn’t be read" and its newer format's words from the engine. Nothing is held in `sync_held` (the row above), so the engine never sends `SomeUnreadable` or `NewerFormat` | `notebook-sync`, with `sync_held` |
 | "Syncing…" during one request that takes more than a second. The engine sees its clock only between steps, and the sync thread waits in each request, so the line changes once the request is answered | `notebook-sync-net`'s `sync_thread.rs`, with requests off the sync thread |
+
+Left out by the sync of deletions (#155):
+
+| Missing | Where it plugs in |
+|---|---|
 | Reading a deleted note's blocks within the 64 rows of part work. A pulled deletion of a note reads every block it still holds, and a note this device deleted that the server's copy brings back reads every block agreed for it, in the one `ReadForMerge` of the slice, however many there are | `notebook-sync`'s `part_work.rs`, reading them in pieces of their own before the slice (#155) |
 | A block brought back with its note whose place another block now holds. Storage refuses it, the slice reads again only its own records, and the block's queued deletion is pushed once its note's is answered, so the block is lost | `notebook-sync`'s `rounds.rs`, reading a refused item beside the slice again and repairing its key ("Order keys") (#155) |
 | A pull between the two passes of a permanent delete. A device that pulls a note's deletion before the deleting device has sent its blocks' keeps the note it edited, but the deletions of the blocks it left alone then arrive with the note live, and those blocks are removed | `notebook-sync`, keeping a block's deletion whose note was kept in an earlier round (#155) |
