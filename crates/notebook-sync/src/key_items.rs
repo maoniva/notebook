@@ -1,3 +1,4 @@
+use notebook_model::{Id, Time};
 use notebook_sync_contract::{KeyStore, KeyStoreRequest, SecretBytes};
 use sync_protocol::{AdmissionCounter, AdmissionProof, DeviceKey, LibraryId, LibraryKey};
 
@@ -49,14 +50,8 @@ pub fn device_key_of(value: &SecretBytes) -> Option<DeviceKey> {
 /// A new library id: a UUID of version 7, its first 48 bits the time in milliseconds and the rest random, so the
 /// smallest id is the earliest made.
 pub fn new_library_id(sources: &mut dyn EngineSources) -> LibraryId {
-    let now = sources.now().get();
+    let now = i64::try_from(sources.now().get()).unwrap_or(i64::MAX);
     let mut random = [0; 10];
     sources.fill_random(&mut random);
-    let mut bytes = [0; 16];
-    bytes[..6].copy_from_slice(&now.to_be_bytes()[2..]);
-    bytes[6] = 0x70 | (random[0] & 0x0f);
-    bytes[7] = random[1];
-    bytes[8] = 0x80 | (random[2] & 0x3f);
-    bytes[9..].copy_from_slice(&random[3..]);
-    LibraryId::new(bytes)
+    LibraryId::new(Id::new(Time::from_unix_millis(now), random).to_bytes())
 }

@@ -1,5 +1,4 @@
 use notebook_merge::{NamedNotebook, NoteFields, NotebookFields};
-use notebook_model::{BlockId, Time};
 use notebook_store::{NoteToPut, NotebookToPut};
 
 pub fn named_notebook(notebook: &NotebookToPut) -> NamedNotebook {
@@ -38,9 +37,4 @@ pub const fn note_to_put(remote: &NoteToPut, merged: &NoteFields) -> NoteToPut {
     }
 }
 
-pub fn time_of(id: BlockId) -> Time {
-    let bytes = id.id().to_bytes();
-    let mut millis = [0; 8];
-    millis[2..].copy_from_slice(&bytes[..6]);
-    Time::from_unix_millis(i64::from_be_bytes(millis))
-}
+

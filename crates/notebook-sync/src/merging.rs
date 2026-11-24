@@ -10,7 +10,7 @@ mod fields;
 mod recently_deleted;
 
 use bringing_back::notes_deleted_for_good_here;
-use fields::{named_notebook, note_fields, note_to_put, notebook_fields, time_of};
+use fields::{named_notebook, note_fields, note_to_put, notebook_fields};
 use recently_deleted::{
     brought_back_from_recently_deleted, kept_from_recently_deleted, not_deleted,
     note_edited_elsewhere,
@@ -347,7 +347,7 @@ impl SliceMerge<'_> {
             .cloned();
         let random = (self.random)();
         let id_random: [u8; 10] = random[..10].try_into().unwrap_or_default();
-        let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
+        let id = BlockId::new(Id::new(local.block.id().id().time(), id_random));
         let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
         if let Some((kept_item, _)) = self.items.last_mut() {
