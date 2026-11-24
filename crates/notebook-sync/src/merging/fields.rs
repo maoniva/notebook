@@ -36,5 +36,3 @@ pub const fn note_to_put(remote: &NoteToPut, merged: &NoteFields) -> NoteToPut {
         deleted: merged.deleted,
     }
 }
-
-

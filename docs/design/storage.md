@@ -1327,13 +1327,13 @@ So storage switches SQLite's own checkpoint off (`wal_autocheckpoint = 0`) when 
 thread checkpoints between requests, with `PRAGMA wal_checkpoint(TRUNCATE)`, which also empties the log file:
 
 - **With nothing to do.** When nothing has arrived for 50 ms since its last request or part work (`IDLE_AFTER`) and
-  the log is over 4 MiB (`IDLE_LOG_LIMIT`, SQLite's 1,000 pages of 4 KiB), it checkpoints. A request that arrives
+  the log is over 4 MiB (`IDLE_WRITE_AHEAD_LOG_LIMIT`, SQLite's 1,000 pages of 4 KiB), it checkpoints. A request that arrives
   meanwhile waits for it. The 50 ms is there because requests come in pairs: the sync engine's `ApplyRemoteChange`
   follows its `ReadForMerge` within a few milliseconds, and when the thread counted itself idle the moment its queue
   was empty, a checkpoint begun between the two held the write up for 15 to 17 ms about once in 37 changes, as
   measured.
 - **While work keeps arriving**, as during a long pull, the thread is never idle, so it checkpoints between two
-  arrivals all the same once the log is over 16 MiB (`BUSY_LOG_LIMIT`). That bounds the log, at the cost of one wait
+  arrivals all the same once the log is over 16 MiB (`BUSY_WRITE_AHEAD_LOG_LIMIT`). That bounds the log, at the cost of one wait
   of a checkpoint about every 16 MiB written: a few hundred slices.
 - **Closing** checkpoints too: SQLite does it when the last connection closes.
 

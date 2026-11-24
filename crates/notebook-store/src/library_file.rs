@@ -62,18 +62,18 @@ pub fn open_library_file(database: &mut impl Database, path: &Path) -> Result<()
 
 /// How large the write-ahead log may grow before the storage thread, with nothing else to do, moves it into the file:
 /// SQLite's own default of 1,000 pages of 4 KiB.
-pub const IDLE_LOG_LIMIT: u64 = 4 * 1024 * 1024;
+pub const IDLE_WRITE_AHEAD_LOG_LIMIT: u64 = 4 * 1024 * 1024;
 
 /// How large the log may grow while requests keep arriving, before the storage thread moves it into the file between
 /// two of them all the same.
-pub const BUSY_LOG_LIMIT: u64 = 16 * 1024 * 1024;
+pub const BUSY_WRITE_AHEAD_LOG_LIMIT: u64 = 16 * 1024 * 1024;
 
 /// Moves the write-ahead log into the file and empties it, when it has passed `limit` bytes.
 ///
 /// SQLite's own checkpoint is switched off when the file opens, because it runs inside the commit that passes its
 /// limit, so a request the interface waits for would wait for it too.
 pub fn checkpoint_past(database: &mut impl Database, limit: u64) -> Result<(), StoreError> {
-    if database.log_bytes()? > limit {
+    if database.write_ahead_log_bytes()? > limit {
         database.run("PRAGMA wal_checkpoint(TRUNCATE)", &[])?;
     }
     Ok(())

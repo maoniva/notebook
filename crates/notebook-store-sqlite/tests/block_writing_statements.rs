@@ -128,7 +128,7 @@ impl Database for BlockWritingStatements {
         Err(DatabaseError::new("the tests' connection keeps no copies"))
     }
 
-    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
+    fn write_ahead_log_bytes(&self) -> Result<u64, DatabaseError> {
         Ok(0)
     }
 }

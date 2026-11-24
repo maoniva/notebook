@@ -134,7 +134,7 @@ impl Database for SqliteDatabase {
             .map_err(|error| DatabaseError::new(format!("the copy cannot be written: {error}")))
     }
 
-    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
+    fn write_ahead_log_bytes(&self) -> Result<u64, DatabaseError> {
         let path = self
             .0
             .path()
