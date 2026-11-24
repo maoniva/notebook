@@ -37,3 +37,4 @@ The reports were written on 18 November 2026 and are not kept up to date. Each P
 here.
 | `emoji.md` | Issue #87: how emoji looked before, how Core Text sizes Apple Color Emoji beside text (measured at 341 sizes), the rule the app takes from it, and every difference left against `NSTextView` and `UITextView` |
 | `ios-caret-drag.md` | Issue #165: why a quick drag of the caret on the iPhone puts it back when the finger lifts (UIKit's tap recognizer takes the lift for a tap), measured against `UITextView` |
+| `interface-kit-as-components.md` | Issue #265: how far the interface kit and the app's use of it are from a component tree, where a part could be kept or become a frame layer, and the smallest and the larger change that would let the kit decide |
