@@ -81,7 +81,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         )?),
         Err(_unset) => None,
     };
-    let opened = ProgramApp::open(
+    let (opened, sync_refused) = ProgramApp::open(
         storage,
         std::env::args_os(),
         ProgramPlaces {
@@ -92,6 +92,9 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         program_started,
     )?
     .syncing_through(sync_engine, KeyStoreServices::of_tests());
+    if let Some(refused) = sync_refused {
+        eprintln!("notebook-ios-scenarios: {refused}");
+    }
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: scenario()?.map(scene_watcher),

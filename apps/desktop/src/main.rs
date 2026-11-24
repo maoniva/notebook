@@ -65,7 +65,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         Some(AddressSource::TheEnvironment) => KeyStoreServices::of_tests(),
         Some(AddressSource::BuiltIn) | None => KeyStoreServices::of_the_app(),
     };
-    let opened = ProgramApp::open(
+    let (opened, sync_refused) = ProgramApp::open(
         storage,
         std::env::args_os(),
         ProgramPlaces {
@@ -76,6 +76,9 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         program_started,
     )?
     .syncing_through(sync.map(|sync| sync.engine), key_store_services);
+    if let Some(refused) = sync_refused {
+        eprintln!("notebook-desktop: {refused}");
+    }
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
