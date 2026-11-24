@@ -842,6 +842,9 @@ of that format's bit at that character. Then the spans are put in canonical form
 **Created** is a plain field. A note's created never changes after it is made, so the rule is only there for a copy
 that is wrong.
 
+A notebook's created is a plain field by the same rule, and it is stored as merged: a remote change writes a
+notebook's name and created both, so the base its receipt records is what the file holds.
+
 **Modified** is the later of the two copies, always. It says when a person last changed the note on any device, and
 that is the later one; it means the merged note sorts where the latest edit puts it, under the Edited order, on
 every device. A merge is not a person's change, so it never sets modified to now.

@@ -597,3 +597,29 @@ fn a_block_kept_beside_and_the_block_after_it_are_written_together() {
         Some(Content::Block(from_the_other_device))
     );
 }
+
+#[test]
+fn a_notebook_from_the_other_device_is_stored_with_its_name_and_its_created() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let notebook = notebook_store::NotebookToPut {
+        id: notebook_id(),
+        name: "Renamed elsewhere".to_owned(),
+        created: notebook_model::Time::from_unix_millis(CREATED - 60_000),
+    };
+    let item = RemoteItem {
+        id: ContentId::Notebook(notebook.id),
+        value: Some(Content::Notebook(notebook.clone())),
+        read_change_number: None,
+        stays_queued: false,
+        written_with_next: false,
+    };
+    let (answer, _) = apply(&mut asker, vec![item], false);
+    assert_eq!(written(answer).refused, []);
+    assert_eq!(
+        stored(&asker, ContentId::Notebook(notebook.id)),
+        StoredContent {
+            content: Some(Content::Notebook(notebook)),
+            change_number: None,
+        }
+    );
+}
