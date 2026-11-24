@@ -48,7 +48,11 @@ impl NotebookApp {
         self.sync.status.map(sync_status_words)
     }
 
-    pub(super) fn place_sync_status_line(&mut self, place: Option<SidebarPlace>) -> f32 {
+    pub(super) fn place_sync_status_line(
+        &mut self,
+        place: Option<SidebarPlace>,
+        strip_foot: Option<geometry::Rect>,
+    ) -> f32 {
         let status = self.sync.status;
         let Some(line) = self.sidebars.sync_status_line.as_mut() else {
             return 0.0;
@@ -59,6 +63,7 @@ impl NotebookApp {
                     content: place.content,
                     shown: place.shown,
                     status,
+                    strip_foot,
                 },
                 &mut self.fonts,
             ),

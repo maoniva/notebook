@@ -63,13 +63,24 @@ impl NotebookApp {
             return;
         }
         self.sidebars.notes_sidebar_put_away = stays_put_away;
-        let switcher_place = self.notes_sidebar_place().filter(|_| shows);
-        let sync_status_band = self.place_sync_status_line(switcher_place);
-        self.place_notebook_switcher(switcher_place, sync_status_band, time);
         let Some(place) = self.notes_sidebar_place() else {
+            self.place_sync_status_line(None, None);
+            self.place_notebook_switcher(None, 0.0, time);
             return;
         };
         let on_strip = self.notes_sidebar_on_strip(place.content, time);
+        let switcher_place = Some(place).filter(|_| shows);
+        let sync_status_band =
+            self.place_sync_status_line(switcher_place, on_strip.map(|room| room.foot()));
+        let on_strip = on_strip.map(|room| NotesSidebarOnStrip {
+            sync_status_band,
+            ..room
+        });
+        self.place_notebook_switcher(
+            switcher_place,
+            if on_strip.is_some() { 0.0 } else { sync_status_band },
+            time,
+        );
         self.place_notes_header_and_search_field((place, on_strip), shows, time);
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
@@ -352,6 +363,7 @@ impl NotebookApp {
             covered_bottom: area.covered.bottom,
             keyboard: geometry::pixels_from_f64(rising.value(time)),
             trailing_gutter: strip_trailing_gutter(&theme_for(state)),
+            sync_status_band: 0.0,
         })
     }
 

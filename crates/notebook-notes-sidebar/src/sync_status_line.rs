@@ -37,6 +37,9 @@ pub struct SyncStatusPlace {
     pub shown: Rect,
     /// The newest sync status, or `None` on a device that syncs nothing or was told none yet.
     pub status: Option<SyncStatus>,
+    /// On a phone's strip, where its foot lies ([`NotesSidebarOnStrip::foot`](crate::NotesSidebarOnStrip::foot)):
+    /// the line then sits above the foot, as wide as it, in place of at the sidebar's very foot.
+    pub strip_foot: Option<Rect>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,7 +74,14 @@ impl SyncStatusLine {
             return;
         };
         let content = place.content;
-        let room = LEFT_ROOM.mul_add(-2.0, content.size.width);
+        let (left, room, bottom) = place.strip_foot.map_or(
+            (
+                content.origin.x + LEFT_ROOM,
+                LEFT_ROOM.mul_add(-2.0, content.size.width),
+                content.origin.y + content.size.height,
+            ),
+            |foot| (foot.origin.x, foot.size.width, foot.origin.y),
+        );
         let text_width = u16::try_from(whole_pixels_at_most(room).max(1)).unwrap_or(1);
         let laid_out = match self.shown.take() {
             Some(shown) if shown.status == status && shown.text_width == text_width => {
@@ -84,10 +94,7 @@ impl SyncStatusLine {
         };
         let height = pixels_from_whole_u32(laid_out.height());
         let rect = Rect::new(
-            Point::new(
-                content.origin.x + LEFT_ROOM,
-                content.origin.y + content.size.height - ROOM_BELOW - height,
-            ),
+            Point::new(left, bottom - ROOM_BELOW - height),
             Size::new(laid_out.width().ceil(), height),
         );
         self.shown = Some(Shown {
