@@ -93,7 +93,8 @@ pub struct RemoteChangeWritten {
 }
 
 /// Writes `change` in one transaction: each item whose change number is still the one read, refusing the rest and
-/// any whose write breaks a rule of the tables; then the receipt.
+/// any whose write breaks a rule of the tables; then the receipt. A change whose last item is to be written with the
+/// next is refused whole, with nothing written ([`StoreError::UnpairedRemoteItem`]).
 pub fn write_remote_change(
     database: &mut impl Database,
     change: RemoteChange,
@@ -106,9 +107,10 @@ pub fn write_remote_change(
         let mut items = items.into_iter().peekable();
         while let Some(item) = items.next() {
             notes.extend(notes_of(database, &item)?);
-            if item.written_with_next
-                && let Some(next) = items.next()
-            {
+            if item.written_with_next {
+                let next = items
+                    .next()
+                    .ok_or(StoreError::UnpairedRemoteItem(item.id))?;
                 notes.extend(notes_of(database, &next)?);
                 write_pair(database, [item, next], &mut written, &mut refused)?;
                 continue;

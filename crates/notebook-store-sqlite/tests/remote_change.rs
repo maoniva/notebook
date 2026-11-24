@@ -623,3 +623,18 @@ fn a_notebook_from_the_other_device_is_stored_with_its_name_and_its_created() {
         }
     );
 }
+
+#[test]
+fn an_item_to_be_written_with_the_next_that_comes_last_refuses_the_whole_change() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let before = stored(&asker, ContentId::Block(block_id(0)));
+    let changed = block_with_text(0, 0, "written alone");
+    let lone = RemoteItem {
+        written_with_next: true,
+        ..block_item(changed, None)
+    };
+    let (answer, seen) = apply(&mut asker, vec![lone], false);
+    assert_eq!(answer, Err(StoreError::UnpairedRemoteItem(ContentId::Block(block_id(0)))));
+    assert_eq!(seen, Vec::<Vec<ContentId>>::new());
+    assert_eq!(stored(&asker, ContentId::Block(block_id(0))), before);
+}

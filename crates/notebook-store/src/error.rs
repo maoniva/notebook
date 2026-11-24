@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::library_file::OLDEST_UPGRADABLE_VERSION;
-use crate::{DatabaseError, LIBRARY_FILE_VERSION};
+use crate::{ContentId, DatabaseError, LIBRARY_FILE_VERSION};
 
 /// Why storage could not do what it was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,6 +40,8 @@ pub enum StoreError {
     UnknownNote,
     /// A request named a notebook that is not in the library.
     UnknownNotebook,
+    /// A remote change's item is to be written only with the item after it, and is its last.
+    UnpairedRemoteItem(ContentId),
 }
 
 impl fmt::Display for StoreError {
@@ -69,6 +71,10 @@ impl fmt::Display for StoreError {
             Self::UnknownBlock => f.write_str("the block is not in the library"),
             Self::UnknownNote => f.write_str("the note is not in the library"),
             Self::UnknownNotebook => f.write_str("the notebook is not in the library"),
+            Self::UnpairedRemoteItem(id) => write!(
+                f,
+                "the remote change's item {id:?} is to be written with the item after it, and none comes after it"
+            ),
         }
     }
 }
