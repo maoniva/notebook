@@ -20,7 +20,7 @@ typed_text="Synced through the Worker"
 largest_wait_seconds=5
 
 cd "$repository_root"
-cargo build --locked -p notebook-desktop --bin notebook-desktop
+livetree task --heavy -- cargo build --locked -p notebook-desktop --bin notebook-desktop
 
 rm -rf "$output_folder"
 mkdir -p "$output_folder/first/data" "$output_folder/second/data"
