@@ -29,10 +29,12 @@ impl SyncRounds {
         }
     }
 
+    /// Starts a pass of pushing. The pull has applied every page by then, so a starter notebook that no page dropped
+    /// is forgotten: the library joined brought no other notebook.
     pub(super) fn start_push_pass(&mut self, pass: u32) {
+        self.starter = None;
         if pass > PUSH_PASSES {
             self.state = RoundState::Resting;
-            self.starter = None;
             return;
         }
         self.read_queue(pass, PushBatch::default(), ChangeNumber(0));

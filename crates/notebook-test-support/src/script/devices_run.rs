@@ -186,6 +186,10 @@ impl DevicesRun {
                 }
                 Ok(())
             }
+            Step::Sync(SyncStep::ServerLosesTheNextPullReply) => {
+                self.memory_server()?.lose_next_pull_reply();
+                Ok(())
+            }
             Step::Sync(SyncStep::ServerStartsNextGenerations) => {
                 let server = self.memory_server()?;
                 for library in server.active_libraries() {

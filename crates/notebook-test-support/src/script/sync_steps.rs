@@ -36,6 +36,8 @@ pub enum SyncStep {
     ServerDeletesEveryLibrary,
     /// The server moves every library it holds to its next generation, as the owner resetting it by hand would.
     ServerStartsNextGenerations,
+    /// The reply to the next pull any device sends is lost, whatever requests come before it.
+    ServerLosesTheNextPullReply,
     /// A round on every device in turn, twice over, changes nothing.
     ExpectSyncsTwiceWithNothingNew,
     /// Every device's library file holds the same notebooks, notes and blocks.
@@ -108,6 +110,9 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("server deletes every library", |_| {
         Ok(Step::Sync(SyncStep::ServerDeletesEveryLibrary))
+    }),
+    ("server loses the reply to the next pull", |_| {
+        Ok(Step::Sync(SyncStep::ServerLosesTheNextPullReply))
     }),
     ("server starts the next generation of every library", |_| {
         Ok(Step::Sync(SyncStep::ServerStartsNextGenerations))

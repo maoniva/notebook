@@ -1,0 +1,38 @@
+# Two devices start apart with no library key, and A writes in the note of its starter notebook while B leaves its
+# own untouched. B joins A's older library, and the reply to its first pull is lost. The round fails offline, but B
+# keeps in mind the starter notebook it found at joining: its next round drops it before A's notebook arrives, so no
+# device shows a second "Notebook" or a number after one.
+
+devices A B apart
+library empty
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: window gains focus
+on A: type "Written on A"
+on A: wait 1000 ms
+on B: refresh
+on B: wait 1000 ms
+
+sync A
+sync B
+library keys reach every device
+sync A
+server loses the reply to the next pull
+sync B
+on B: expect sync status "Offline – changes will sync when you’re connected"
+
+sync all
+expect libraries on the server 1
+expect every device on the oldest library
+on A: expect library notebooks "Notebook" with 1 note
+on B: expect library notebooks "Notebook" with 1 note
+on B: expect note 1 blocks body "Written on A"
+on B: expect sync status "Up to date"
+expect unique order keys and notebook names
+
+on A: refresh
+on B: refresh

@@ -277,7 +277,6 @@ impl SyncRounds {
 
     fn end_round(&mut self, status: SyncStatus) {
         self.state = RoundState::Resting;
-        self.starter = None;
         self.tell_status(status);
     }
 

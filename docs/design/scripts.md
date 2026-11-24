@@ -355,6 +355,7 @@ oldest.
 | `server is full` | The library is counted as holding as many bytes as the server's quota, so a push that adds any is refused and the engine says sync is unavailable |
 | `server has room` | The library is counted as holding no bytes, so pushes fit again |
 | `server deletes every library` | The server deletes every library it holds, as the owner emptying it by hand would, so every route of each answers `notFound` |
+| `server loses the reply to the next pull` | The reply to the next pull any device sends is lost after the server has done its work, whatever requests of joining or signing in come before it; the engine says it is offline. It needs the in-memory server |
 | `server starts the next generation of every library` | The server moves every library it holds to its next generation and keeps its records, as the owner resetting it by hand would, so every cursor and push of the generation before is refused with `generationMismatch`. It needs the in-memory server |
 | `server clock is <n> days on` | The server's clock is that many days after the scene's server time, such as `server clock is 91 days on`, so the next push forgets the deletions older than the 90 days tombstones are kept, and a pull from before them is refused with `cursorExpired` |
 | `library keys reach every device` | From now on every device's key store shares its library keys with every other's, as when each device is signed in to one account, and each device reads its key store again at its next round |

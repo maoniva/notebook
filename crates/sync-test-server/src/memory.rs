@@ -66,6 +66,7 @@ pub struct MemoryServer {
     sockets: Vec<MemorySocket>,
     entropy: Entropy,
     lose_next_reply: bool,
+    lose_next_pull_reply: bool,
 }
 
 impl MemoryServer {
@@ -80,6 +81,7 @@ impl MemoryServer {
             sockets: Vec::new(),
             entropy: Entropy::seeded(seed),
             lose_next_reply: false,
+            lose_next_pull_reply: false,
         }
     }
 
@@ -96,6 +98,11 @@ impl MemoryServer {
     /// Loses the reply to the next request, after the server has done its work.
     pub const fn lose_next_reply(&mut self) {
         self.lose_next_reply = true;
+    }
+
+    /// Loses the reply to the next pull, after the server has done its work, whatever requests come before it.
+    pub const fn lose_next_pull_reply(&mut self) {
+        self.lose_next_pull_reply = true;
     }
 
     /// Deletes `library` as the owner emptying the server by hand would: every route then answers `notFound`, and
@@ -337,6 +344,9 @@ impl SyncServer for MemoryServer {
         let outcome = self
             .signed(signed)
             .and_then(|(active, _)| active.records.pull(request.cursor));
+        if std::mem::take(&mut self.lose_next_pull_reply) {
+            return Err(ServerFailure::NoReply);
+        }
         self.answer(outcome)
     }
 

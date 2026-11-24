@@ -1093,6 +1093,8 @@ multi-device harness run the same machine. What it settles:
   remote change of its own that removes the starter notebook's blocks, notes and notebook, none of them staying
   queued, and the app switches to the first notebook listed once the open one is gone. A starter notebook that the
   server holds as a record of the library joined, or that was written in or renamed since joining, is kept.
+  The engine keeps the starter notebook in mind until a page drops it or the pull has applied every page, so a round
+  that fails before then, offline or refused, leaves it to be dropped by the next.
 - **Leaving** happens at the end of a round whose push found nothing left to send: sign in to the younger library,
   `DELETE` it, delete its key, and clear `left_library_id`, so a crash leaves it to the next round.
 - **A library that is gone** is found by `notFound` on a pull or a push, or on signing in to the file's own library:
