@@ -18,6 +18,9 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+[features]
+measuring = ["drawing-vello/measuring"]
+
 [dependencies]
 drawing = { path = "../drawing" }
 drawing-vello = { path = "../drawing-vello" }

@@ -18,6 +18,8 @@ use objc2_ui_kit::{
 mod child_scroll_views;
 mod held_frames;
 mod layout_pass;
+#[cfg(feature = "measuring")]
+mod measured;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
@@ -112,6 +114,8 @@ define_class!(
         #[unsafe(method(presentHeldFrame:))]
         fn present_held_frame(&self, _display_link: &CADisplayLink) {
             self.ivars().held_frame_refresh.stop();
+            #[cfg(feature = "measuring")]
+            crate::measuring::note_cause("frame held from the commit before");
             self.need_layout();
         }
     }
@@ -121,6 +125,8 @@ define_class!(
     unsafe impl UIScrollViewDelegate for HostScrollView {
         #[unsafe(method(scrollViewDidScroll:))]
         fn did_scroll(&self, _scroll_view: &UIScrollView) {
+            #[cfg(feature = "measuring")]
+            crate::measuring::note_cause("scroll");
             self.need_layout();
         }
 
@@ -296,6 +302,8 @@ impl HostScrollView {
             frame_log.happening("woken by a thread", "");
         }
         if let Some(host) = running.host.as_mut() {
+            #[cfg(feature = "measuring")]
+            crate::measuring::note_cause("woken by a thread");
             host.pass_thread_wakes(now);
             if host.wants_layout() {
                 self.need_layout();
@@ -323,7 +331,11 @@ impl HostScrollView {
         let mut running = self.ivars().running.try_borrow_mut().ok()?;
         let now = HostTime(running.timing.started.elapsed());
         let host = running.host.as_mut()?;
+        #[cfg(feature = "measuring")]
+        let call_started = Instant::now();
         let answer = call(host, now);
+        #[cfg(feature = "measuring")]
+        crate::measuring::note_event_time(call_started.elapsed());
         if host.wants_layout() {
             self.need_layout();
         }

@@ -12,6 +12,9 @@ use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use host_apple::{LayerDrawing, ScrollerHost};
 use host_shared::FrameLog;
 
+#[cfg(feature = "measuring")]
+pub mod measured;
+
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
 /// the view laid over the scroll view, over UIKit's selection views.
@@ -106,6 +109,8 @@ impl FrameDrawing {
     /// frame after one was presented in this commit owes it to a pass at the next refresh.
     pub fn begin_layout_pass(&mut self, host_wants_frame: bool) -> LayoutPassWork {
         let frame_wanted = (host_wants_frame || self.frame_owed) && !self.holds_frames_back();
+        #[cfg(feature = "measuring")]
+        let frame_wanted = frame_wanted || self.test_draw_waits();
         let work = LayoutPassWork::choose(&mut self.presents, frame_wanted);
         if work == LayoutPassWork::WaitForNextRefresh {
             self.frame_owed = true;
@@ -163,6 +168,8 @@ impl FrameDrawing {
             }
         }
         let was_presented = presented.is_ok();
+        #[cfg(feature = "measuring")]
+        crate::measuring::note_frame(frame_drawn.duration_since(frame_started), was_presented);
         if was_presented {
             self.presents.note_presented();
         }

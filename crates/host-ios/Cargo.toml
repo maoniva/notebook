@@ -18,6 +18,14 @@ path = "tests/main.rs"
 [lints]
 workspace = true
 
+[features]
+measuring = [
+    "drawing-vello/measuring",
+    "host-apple/measuring",
+    "objc2-ui-kit/UIButton",
+    "objc2-ui-kit/UILabel",
+]
+
 [dependencies]
 drawing = { path = "../drawing" }
 drawing-vello = { path = "../drawing-vello" }

@@ -130,6 +130,8 @@ impl TextInputView {
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
     /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+        #[cfg(feature = "measuring")]
+        note_touch_for_measuring(event);
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
         let rest = self.take_watched_touches_the_app_wants(rest, event);
         if !rest.is_empty() {
@@ -147,6 +149,8 @@ impl TextInputView {
         } else {
             PointerPhase::Up
         };
+        #[cfg(feature = "measuring")]
+        note_touch_for_measuring(event);
         self.send_watched_touch_ends(touches, phase);
         let rest = self.send_app_touches(touches, phase, true);
         if rest.is_empty() {
@@ -378,6 +382,14 @@ fn where_gesture_started(recognizer: &UIGestureRecognizer, view: &UIView) -> CGP
             let moved_by = pan.translationInView(Some(view));
             CGPoint::new(place_now.x - moved_by.x, place_now.y - moved_by.y)
         })
+}
+
+#[cfg(feature = "measuring")]
+fn note_touch_for_measuring(event: Option<&UIEvent>) {
+    crate::measuring::note_cause("touch");
+    if let Some(event) = event {
+        crate::measuring::note_touch(event.timestamp());
+    }
 }
 
 fn touch_id(touch: &UITouch) -> usize {

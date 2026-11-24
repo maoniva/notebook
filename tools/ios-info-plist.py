@@ -1,6 +1,8 @@
 """Writes the Info.plist of the iOS app bundle, for tools/bundle-ios.sh on the Mac and tools/bundle-ios-linux.sh.
 
-It merges in the partial Info.plist that actool wrote for the icon, so both machines write the same keys.
+It merges in the partial Info.plist that actool wrote for the icon, so both machines write the same keys. A bundle
+identifier that ends in `.measuring` is the measuring build's (tools/iphone-measuring.sh): it is named "Measuring" on
+the Home Screen and says why it reaches the local network, in case iOS asks before it posts its numbers.
 
 Usage: python3 tools/ios-info-plist.py <Info.plist to write> <bundle identifier> <build number>
        <iPhoneOS|iPhoneSimulator> <actool's partial Info.plist>
@@ -36,6 +38,9 @@ def main():
             },
         },
     }
+    if identifier.endswith(".measuring"):
+        info["CFBundleDisplayName"] = "Measuring"
+        info["NSLocalNetworkUsageDescription"] = "Posts frame timings to the listener on the tailnet."
     with open(icon_plist, "rb") as icon_file:
         info.update(plistlib.load(icon_file))
     with open(info_plist, "wb") as info_file:

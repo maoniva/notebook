@@ -6,10 +6,12 @@
 # NOTEBOOK_SIGNING_FOLDER names another): signing.p12, its password in p12-password, and the provisioning profiles
 # there, chosen by tools/bundle-ios.sh's rules. rcodesign's output, which names the certificate, goes only to
 # signing.log in that folder. With --starter-library, the bundle carries that library file as
-# starter-library.sqlite, which the app copies into its data folder when it starts with no library there.
+# starter-library.sqlite, which the app copies into its data folder when it starts with no library there. With
+# --measuring first, the bundle is the measuring build's, com.maoniva.notebook.measuring, which installs beside the
+# app (tools/iphone-measuring.sh).
 #
-# Usage: tools/bundle-ios-linux.sh [--build-number <n>] [--starter-library <library file>] <notebook-ios binary>
-#        <app bundle to make, ending in .app>
+# Usage: tools/bundle-ios-linux.sh [--measuring] [--build-number <n>] [--starter-library <library file>]
+#        <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
 app_identifier=com.maoniva.notebook
@@ -20,6 +22,10 @@ umask 077
 usage="usage: $0 [--build-number <n>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
 build_number=0
 starter_library=""
+if [ "${1:-}" = "--measuring" ]; then
+    app_identifier=com.maoniva.notebook.measuring
+    shift
+fi
 if [ "${1:-}" = "--build-number" ] && [ $# -ge 2 ]; then
     build_number=$2
     shift 2

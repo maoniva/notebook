@@ -155,3 +155,45 @@ unsafe fn surface_on(
     // thread.
     unsafe { renderer.surface_on_core_animation_layer(layer_pointer, FIRST_SURFACE_SIZE) }
 }
+
+#[cfg(feature = "measuring")]
+impl LayerDrawing {
+    /// Draws `frame`'s display list into a new kept texture of `size` device pixels, for measuring.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotPresented`] when the renderer refused the display list.
+    pub fn keep_texture_of(
+        &mut self,
+        frame: &Frame,
+        size: FrameSize,
+    ) -> Result<drawing_vello::measuring::KeptTexture, NotPresented> {
+        self.renderer
+            .draw_into_kept_texture(&frame.display_list, frame.scale, size)
+    }
+
+    /// Composes `placed`, each a kept texture with how far right its left edge goes in device pixels, onto the layer
+    /// at `size` device pixels and presents it with the commit that follows, with the layer over the selection
+    /// hidden, for measuring.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotPresented`] when the frame did not reach the layer.
+    pub fn compose_kept_textures(
+        &mut self,
+        placed: &[(&drawing_vello::measuring::KeptTexture, f64)],
+        size: FrameSize,
+    ) -> Result<(), NotPresented> {
+        self.surface.set_size(size);
+        CATransaction::begin();
+        CATransaction::setDisableActions(true);
+        if let Some(over) = self.over_selection.as_ref() {
+            over.layer.setHidden(true);
+        }
+        let composed = self
+            .renderer
+            .compose_kept_textures(placed, &mut self.surface);
+        CATransaction::commit();
+        composed
+    }
+}

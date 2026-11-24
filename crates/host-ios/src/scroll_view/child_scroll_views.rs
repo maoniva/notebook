@@ -184,3 +184,15 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     parent.addSubview(&view);
     view
 }
+
+/// The scroll view of the tallest child that scrolls up and down, for the measuring pass.
+#[cfg(feature = "measuring")]
+pub fn tallest_child_scrolling_up_and_down(
+    children: &ChildScrollViews,
+) -> Option<Retained<UIScrollView>> {
+    children
+        .with_regions()
+        .filter(|(child, _)| child.axis == ScrollAxis::Vertical)
+        .max_by(|(_, one), (_, other)| one.size.height.total_cmp(&other.size.height))
+        .map(|(child, _)| Retained::into_super(child.view.clone()))
+}

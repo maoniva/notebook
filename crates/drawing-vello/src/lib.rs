@@ -12,6 +12,8 @@ mod image;
 mod processor;
 mod sbix;
 
+#[cfg(feature = "measuring")]
+pub use graphics_card::measuring;
 #[cfg(feature = "graphics-card")]
 pub use graphics_card::{
     Adapter, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, KeptPipelines,

@@ -1,4 +1,6 @@
 mod driver;
+#[cfg(feature = "measuring")]
+pub mod measuring;
 mod platform_surface;
 mod preparation;
 mod surface;
@@ -136,7 +138,11 @@ impl FrameRenderer for GraphicsCardRenderer {
         scale: Scale,
         target: &mut GraphicsCardSurface,
     ) -> Result<(), NotPresented> {
+        #[cfg(feature = "measuring")]
+        let mut timer = measuring::PartsTimer::start();
         let texture = target.next_texture()?;
+        #[cfg(feature = "measuring")]
+        timer.got_texture();
         let view = texture
             .texture()
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -159,6 +165,8 @@ impl FrameRenderer for GraphicsCardRenderer {
         };
         let _skipped_glyph_count =
             draw_display_list(&mut canvas, &mut self.fonts, display_list, scale);
+        #[cfg(feature = "measuring")]
+        timer.built_scene();
         self.renderer
             .render(
                 &self.scene,
@@ -172,9 +180,15 @@ impl FrameRenderer for GraphicsCardRenderer {
                 vello_gpu::RenderOptions::default(),
             )
             .map_err(|error| NotPresented::Refused(error.to_string()))?;
+        #[cfg(feature = "measuring")]
+        timer.rendered();
         target.keep_readable(&mut encoder, texture.texture());
         self.queue.submit([encoder.finish()]);
+        #[cfg(feature = "measuring")]
+        timer.submitted(&self.device);
         texture.present(&self.queue);
+        #[cfg(feature = "measuring")]
+        timer.presented();
         Ok(())
     }
 }

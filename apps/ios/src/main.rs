@@ -5,6 +5,8 @@
 //! data folder holds no library yet. It shows its notebook in the app's one scene. It never opens a file inside another app's data
 //! folder. With `NOTEBOOK_FRAME_LOG` set, it writes a line to standard error for each step of opening and for each
 //! frame it presents, with the times, for measuring. On any platform other than iOS it stops at once with an error.
+//! Built with the feature `measuring`, it opens under the measuring screen of `host_ios::measuring`, and posts its
+//! numbers to the listener `NOTEBOOK_MEASURING_LISTENER` named when it was built, or names when it runs.
 //! The text input scenarios run `notebook-ios-scenarios` instead, which this program does not contain.
 
 use std::error::Error;
@@ -38,6 +40,18 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         },
         program_started,
     )?;
+    #[cfg(feature = "measuring")]
+    host_ios::measuring::configure(host_ios::measuring::MeasuringOptions {
+        listener: std::env::var("NOTEBOOK_MEASURING_LISTENER").unwrap_or_else(|_| {
+            option_env!("NOTEBOOK_MEASURING_LISTENER")
+                .unwrap_or("127.0.0.1:47490")
+                .to_owned()
+        }),
+        build: option_env!("NOTEBOOK_MEASURING_BUILD")
+            .unwrap_or("a build that was not named")
+            .to_owned(),
+        starts_itself: std::env::var_os("NOTEBOOK_MEASURING_STARTS_ITSELF").is_some(),
+    });
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,

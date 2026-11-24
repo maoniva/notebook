@@ -23,6 +23,8 @@ mod keyboard_following;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
+#[cfg(feature = "measuring")]
+pub mod measuring;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;

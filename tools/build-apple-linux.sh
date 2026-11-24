@@ -7,7 +7,8 @@
 # iOS and AppKit decide from that version which of their older behaviours the app gets. The lowest system version is
 # the one a build on the Mac records: 17.0 for iOS, which tools/bundle-ios.sh builds with, and Rust's own default for
 # macOS, since the Mac's build sets none. A second argument names another program of the workspace to build for the
-# platform in place of the app, such as notebook-script-driver for macOS, at the same place under its own name. Run
+# platform in place of the app, such as notebook-script-driver for macOS, at the same place under its own name.
+# NOTEBOOK_BUILD_FEATURES names cargo features to build the iPhone app with, such as `measuring`. Run
 # it through livetree, as `livetree task --heavy -- <this> <platform> [program]`.
 #
 # Usage: tools/build-apple-linux.sh ios|macos [program]
@@ -41,7 +42,8 @@ if [ "$apple_platform" = ios ]; then
         CARGO_TARGET_AARCH64_APPLE_IOS_LINKER=$linker \
         CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS="-C linker-flavor=ld64.lld -C link-arg=-platform_version \
 -C link-arg=ios -C link-arg=$minimum_ios -C link-arg=$sdk_version" \
-        cargo build --locked --release -p "$program" --bin "$program" --target aarch64-apple-ios
+        cargo build --locked --release -p "$program" --bin "$program" --target aarch64-apple-ios \
+        ${NOTEBOOK_BUILD_FEATURES:+--features "$NOTEBOOK_BUILD_FEATURES"}
 else
     minimum_macos=$(env -u MACOSX_DEPLOYMENT_TARGET rustc --print deployment-target --target aarch64-apple-darwin \
         | sed -n 's/^MACOSX_DEPLOYMENT_TARGET=//p')

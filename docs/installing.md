@@ -196,6 +196,40 @@ version table). The four cases, as the code behaves on every host and as tried w
 The install page says this, with the library file version the build reads. Telling the person why a library was
 refused is not built (`docs/not-yet.md`).
 
+## The measuring build
+
+A build of the iPhone app that measures its own drawing on the phone and posts the numbers to Linux, for the frame
+layers map (#279). It is `notebook-ios` built with the cargo feature `measuring`, bundled as
+`com.maoniva.notebook.measuring` and named "Measuring", so it installs beside the app, in a container of its own, and
+opens only the large generated library it carries. The app built without the feature holds none of it. The branch
+`measure/iphone-drawing` holds it and is not merged.
+
+```sh
+tools/iphone-measuring.sh listen
+tools/iphone-measuring.sh share
+```
+
+- **`listen`** starts `tools/iphone-measuring-listener.py` as the systemd user unit `notebook-rust-iphone-measuring`,
+  on this machine's tailnet address, port 47490, over plain HTTP. Each post is written to
+  `/var/tmp/notebook-rust/iphone-measuring/<UTC time>-<run>-<pass>-<part>.json`. `stop` stops it, `status` lists what
+  it stored. It does not come back after a restart.
+- **`share`** runs `tools/share-iphone.sh --measuring <listener>`: the build is told the listener's address as it is
+  compiled, and is shared from a folder (`/var/tmp/notebook-rust/share-iphone-measuring/`), a Serve port (47444 to
+  `127.0.0.1:47481`) and a unit (`notebook-rust-share-iphone-measuring`) of its own, so the app's shared build stays
+  shared. `share --stop` takes it down and `share --status` prints its link again.
+- **On the phone**, with Tailscale connected: open the link in Safari, Install, open Measuring. **Run by itself**
+  feeds the app the strip's pans and scrolls from a display link, draws 300 frames whole and 300 composed from kept
+  full-screen textures, holds 3, 6 and 9 textures for the footprint, and posts each part as it ends and the whole at
+  the end, in about two minutes. **Run by hand** records every frame and touch until Done is pressed. The screen
+  then says whether the numbers were sent, and Copy the numbers puts the whole post on the pasteboard.
+- **What a post holds**: the device's model, system version, screen and highest refresh rate; footprints; and for each
+  section every frame's parts in milliseconds (the app's events, the display list, the wait for the layer's texture,
+  the scene, `render`, submitting and presenting, the whole layout pass), what asked for the frame, the display
+  link's time and refresh length, each touch's time, and a summary. Numbers and labels only.
+- **Not read**: Metal's `GPUStartTime` and `GPUEndTime`. wgpu gives an encoder's Metal command buffer only to an
+  encoder it records nothing into itself. The nearest measure is two sections that wait for the graphics card to
+  finish each frame before presenting it (`waited_for_graphics_card_ms`).
+
 ## By hand
 
 - The iPhone must be paired with the Mac, with Developer Mode on, and unlocked for `devicectl` to launch the app.
