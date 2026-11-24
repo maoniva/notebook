@@ -74,12 +74,14 @@ impl SyncStatusLine {
             return;
         };
         let content = place.content;
-        let (left, room, bottom) = place.strip_foot.map_or(
-            (
-                content.origin.x + LEFT_ROOM,
-                LEFT_ROOM.mul_add(-2.0, content.size.width),
-                content.origin.y + content.size.height,
-            ),
+        let (left, room, bottom) = place.strip_foot.map_or_else(
+            || {
+                (
+                    content.origin.x + LEFT_ROOM,
+                    LEFT_ROOM.mul_add(-2.0, content.size.width),
+                    content.origin.y + content.size.height,
+                )
+            },
             |foot| (foot.origin.x, foot.size.width, foot.origin.y),
         );
         let text_width = u16::try_from(whole_pixels_at_most(room).max(1)).unwrap_or(1);

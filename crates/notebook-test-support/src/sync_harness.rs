@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::path::Path;
-use std::sync::mpsc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -243,9 +243,7 @@ impl DeviceEngine {
                 self.rounds.take_message(message);
             }
             let step = self.rounds.next_step();
-            if let (RoundEnd::AtRestWithRequestsTaking(milliseconds), RoundStep::Pull(..) | RoundStep::Push(..) | RoundStep::Account(_)) = (end, &step) {
-                self.clock.fetch_add(milliseconds, Ordering::Relaxed);
-            }
+            self.let_requests_take_time(end, &step);
             match step {
                 RoundStep::Pull(signed, request) => {
                     let answer = server.pull(signed, &request);
@@ -296,6 +294,16 @@ impl DeviceEngine {
                 RoundStep::Wait => self.wait_for_the_app(app)?,
                 RoundStep::Rest => return Ok(done),
             }
+        }
+    }
+
+    fn let_requests_take_time(&self, end: RoundEnd, step: &RoundStep) {
+        if let (
+            RoundEnd::AtRestWithRequestsTaking(milliseconds),
+            RoundStep::Pull(..) | RoundStep::Push(..) | RoundStep::Account(_),
+        ) = (end, step)
+        {
+            self.clock.fetch_add(milliseconds, Ordering::Relaxed);
         }
     }
 

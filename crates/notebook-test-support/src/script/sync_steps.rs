@@ -85,7 +85,10 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     ("sync", read_sync),
     ("on", read_on),
     ("expect sync status", read_expect_sync_status),
-    ("expect sync statuses told in the last round", read_expect_round_statuses),
+    (
+        "expect sync statuses told in the last round",
+        read_expect_round_statuses,
+    ),
     ("sync engine sends status", |values| {
         Ok(Step::Sync(SyncStep::EngineSendsStatus(values.one_of(
             "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",

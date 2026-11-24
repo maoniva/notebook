@@ -15,9 +15,9 @@ use crate::payloads::content_from_payload;
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
     Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, forget_agreed,
-    forget_left_library, parent_of, point_at_library, read_agreed, read_agreed_children, read_cursor,
-    read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed, write_cursor,
-    write_session, write_version,
+    forget_left_library, parent_of, point_at_library, read_agreed, read_agreed_children,
+    read_cursor, read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed,
+    write_cursor, write_session, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -210,23 +210,9 @@ impl SyncPartWork {
                 transaction,
                 records,
             )?)),
-            Self::ReadChangeQueue { after, count } => {
-                let changes = transaction.read_change_queue(*after, *count)?;
-                let mut queued = Vec::with_capacity(changes.len());
-                for change in changes {
-                    let agreed = read_agreed(transaction, change.id)?;
-                    let held_back = match (&change.content, &agreed) {
-                        (None, Some(agreed)) => deletion_held_back(transaction, change.id, agreed)?,
-                        _ => false,
-                    };
-                    queued.push(QueuedRecord {
-                        change,
-                        agreed,
-                        held_back,
-                    });
-                }
-                Ok(PartWorkAnswer::ChangeQueue(queued))
-            }
+            Self::ReadChangeQueue { after, count } => Ok(PartWorkAnswer::ChangeQueue(
+                read_queued_records(transaction, *after, *count)?,
+            )),
             Self::RecordsPushed(pushed) => {
                 for record in pushed {
                     store_pushed(transaction, record)?;
@@ -269,6 +255,28 @@ impl SyncPartWork {
             )),
         }
     }
+}
+
+fn read_queued_records(
+    transaction: &mut PartTransaction<'_>,
+    after: ChangeNumber,
+    count: u32,
+) -> Result<Vec<QueuedRecord>, StoreError> {
+    let changes = transaction.read_change_queue(after, count)?;
+    let mut queued = Vec::with_capacity(changes.len());
+    for change in changes {
+        let agreed = read_agreed(transaction, change.id)?;
+        let held_back = match (&change.content, &agreed) {
+            (None, Some(agreed)) => deletion_held_back(transaction, change.id, agreed)?,
+            _ => false,
+        };
+        queued.push(QueuedRecord {
+            change,
+            agreed,
+            held_back,
+        });
+    }
+    Ok(queued)
 }
 
 fn deletion_held_back(

@@ -1,6 +1,6 @@
 use notebook_store::ContentId;
-use notebook_sync_contract::{RemoteChangeNumber, ToApp};
 use notebook_store::RemoteChange;
+use notebook_sync_contract::{RemoteChangeNumber, ToApp};
 use sync_protocol::Cursor;
 
 use super::{AfterApplying, Applying, Awaited, RoundState, RoundStep, SLICE_ATTEMPTS, SyncRounds};
@@ -105,7 +105,11 @@ impl SyncRounds {
         }));
     }
 
-    pub(super) fn take_change_applied(&mut self, change: RemoteChangeNumber, refused: &[ContentId]) {
+    pub(super) fn take_change_applied(
+        &mut self,
+        change: RemoteChangeNumber,
+        refused: &[ContentId],
+    ) {
         if matches!(self.state, RoundState::DroppingStarter { change: Some(dropped), .. } if dropped == change)
             && let RoundState::DroppingStarter { page, .. } =
                 std::mem::replace(&mut self.state, RoundState::Resting)
@@ -132,7 +136,7 @@ impl SyncRounds {
         applying.attempts += 1;
         applying.slice.retain(|pulled| refused.contains(&pulled.id));
         if applying.attempts >= SLICE_ATTEMPTS {
-            self.cursor_held_back = true;
+            self.progress.cursor_held_back = true;
             self.next_slice(applying);
             return;
         }

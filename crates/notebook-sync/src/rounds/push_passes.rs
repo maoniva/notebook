@@ -29,8 +29,6 @@ impl SyncRounds {
         }
     }
 
-    /// Starts a pass of pushing. The pull has applied every page by then, so a starter notebook that no page dropped
-    /// is forgotten: the library joined brought no other notebook.
     pub(super) fn start_push_pass(&mut self, pass: u32) {
         self.starter = None;
         if pass > PUSH_PASSES {
@@ -80,7 +78,7 @@ impl SyncRounds {
                 .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(settled)));
             return;
         }
-        self.records_moved = true;
+        self.progress.records_moved = true;
         let request = batch.request(self.generation);
         let signed = self.syncing_access().signed;
         self.state = RoundState::Pushing { pass, batch };

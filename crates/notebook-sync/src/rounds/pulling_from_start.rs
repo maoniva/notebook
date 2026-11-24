@@ -3,10 +3,13 @@ use notebook_sync_contract::SyncStatus;
 use sync_protocol::{Cursor, Generation};
 
 use super::{
-    AfterApplying, Applying, Awaited, FIRST_CURSOR, QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds,
+    AfterApplying, Applying, Awaited, FIRST_CURSOR, QUEUE_ROWS_READ, RoundState, RoundStep,
+    SyncRounds,
 };
 use crate::part_work::{PartWorkAnswer, SyncPartWork};
 use crate::pulling::PulledRecord;
+
+const PULLS_FROM_START_IN_A_ROUND: u32 = 1;
 
 /// A page pulled from the start, whose records are marked as held by the server before it is applied.
 #[derive(Debug)]
@@ -34,14 +37,12 @@ impl PageToConfirm {
 }
 
 impl SyncRounds {
-    /// Pulls from the start of `generation` once in a round, as a refusal of the cursor (`cursorExpired`) or of the
-    /// generation (`generationMismatch`) asks, after marking every record agreed unconfirmed.
     pub(super) fn pull_from_start(&mut self, generation: Generation, forget_versions: bool) {
-        if self.pulled_from_start_in_round {
+        if self.progress.refusals_pulled_from_start >= PULLS_FROM_START_IN_A_ROUND {
             self.end_round(SyncStatus::Unavailable);
             return;
         }
-        self.pulled_from_start_in_round = true;
+        self.progress.refusals_pulled_from_start += 1;
         self.generation = generation;
         self.state = RoundState::StartingPullFromStart;
         self.steps
@@ -51,14 +52,13 @@ impl SyncRounds {
             }));
     }
 
-    pub(super) fn start_cursor(&self) -> Cursor {
+    pub(super) const fn start_cursor(&self) -> Cursor {
         Cursor {
             generation: self.generation,
             ..FIRST_CURSOR
         }
     }
 
-    /// Marks the page's records as held by the server, 64 at a time, then applies it.
     pub(super) fn confirm_page(&mut self, mut page: PageToConfirm) {
         if page.unconfirmed.is_empty() {
             self.apply_page(page.records, page.cursor, page.then);
@@ -69,10 +69,11 @@ impl SyncRounds {
         let confirmed = std::mem::replace(&mut page.unconfirmed, rest);
         self.state = RoundState::ConfirmingPage(page);
         self.steps
-            .push_back(RoundStep::RunPartWork(SyncPartWork::ConfirmRecords(confirmed)));
+            .push_back(RoundStep::RunPartWork(SyncPartWork::ConfirmRecords(
+                confirmed,
+            )));
     }
 
-    /// Reads the next records still unconfirmed once a pull from the start has seen every page.
     pub(super) fn read_unconfirmed(&mut self, after: Option<ContentId>, cursor: Cursor) {
         self.state = RoundState::ReadingUnconfirmed(cursor);
         self.steps
@@ -82,15 +83,13 @@ impl SyncRounds {
             }));
     }
 
-    /// Applies each record still unconfirmed as a deletion pulled, since the server no longer holds it; with none
-    /// left, stores the cursor the pull ended at and pushes.
     pub(super) fn take_unconfirmed(&mut self, cursor: Cursor, answer: PartWorkAnswer) {
         let PartWorkAnswer::Unconfirmed(unconfirmed) = answer else {
             self.end_round(SyncStatus::Unavailable);
             return;
         };
         let Some(last) = unconfirmed.last().copied() else {
-            self.pulled_from_start = false;
+            self.progress.pulled_from_start = false;
             self.finish_page(Applying {
                 deleted_in_page: Vec::new(),
                 waiting: Vec::new(),

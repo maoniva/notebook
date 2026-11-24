@@ -172,7 +172,6 @@ pub fn answer<T: DeserializeOwned>(status: u16, body: &str) -> ServerAnswer<T> {
     }
 }
 
-/// The first characters of a reply's body, enough to say what came without keeping all of it.
 fn start_of(body: &str) -> String {
     match body.char_indices().nth(REPLY_CHARACTERS_KEPT_IN_A_FAILURE) {
         Some((end, _)) => format!("{}…", &body[..end]),

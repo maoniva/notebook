@@ -3,6 +3,6 @@
 //! network client keeping the contract and two sync threads syncing through it.
 
 mod backoff;
-mod replies_of_a_bad_server;
 mod real_worker;
+mod replies_of_a_bad_server;
 mod server_address;

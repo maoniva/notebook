@@ -14,8 +14,8 @@ use crate::account::{AccountReply, AccountRequest};
 use crate::joining::Joining;
 use crate::part_work::{PartWorkAnswer, SyncPartWork};
 use crate::pulling::{PulledRecord, opened_records};
-use crate::record_names::content_of_record_name;
 use crate::pushing::PushBatch;
+use crate::record_names::content_of_record_name;
 use crate::sources::EngineSources;
 
 mod applying;
@@ -94,11 +94,16 @@ pub struct SyncRounds {
     state: RoundState,
     next_change: u64,
     generation: Generation,
+    progress: RoundProgress,
+}
+
+#[derive(Debug, Default)]
+struct RoundProgress {
+    started_at: Timestamp,
+    records_moved: bool,
     cursor_held_back: bool,
     pulled_from_start: bool,
-    pulled_from_start_in_round: bool,
-    round_started_at: Timestamp,
-    records_moved: bool,
+    refusals_pulled_from_start: u32,
 }
 
 impl fmt::Debug for SyncRounds {
@@ -195,11 +200,7 @@ impl SyncRounds {
             state: RoundState::Resting,
             next_change: 1,
             generation: Generation::SMALLEST,
-            cursor_held_back: false,
-            pulled_from_start: false,
-            pulled_from_start_in_round: false,
-            round_started_at: Timestamp::default(),
-            records_moved: false,
+            progress: RoundProgress::default(),
         }
     }
 
@@ -267,12 +268,11 @@ impl SyncRounds {
 
     fn start_round(&mut self) {
         self.round_wanted = false;
-        self.cursor_held_back = false;
-        self.pulled_from_start = false;
-        self.pulled_from_start_in_round = false;
         self.reconnects = 0;
-        self.round_started_at = self.sources.now();
-        self.records_moved = false;
+        self.progress = RoundProgress {
+            started_at: self.sources.now(),
+            ..RoundProgress::default()
+        };
         if self.access.is_none() || self.connect_wanted {
             self.connect_wanted = false;
             self.connect();
@@ -292,21 +292,17 @@ impl SyncRounds {
         self.tell_status(status);
     }
 
-    /// Whether the cursor of a page waits: storage refused a record of the round, or the pull started from the start
-    /// and treats what it did not see as deleted only once it has seen every page.
     const fn cursor_waits(&self) -> bool {
-        self.cursor_held_back || self.pulled_from_start
+        self.progress.cursor_held_back || self.progress.pulled_from_start
     }
 
-    /// Tells `Syncing` once the round has moved records for [`SYNCING_TOLD_AFTER_MILLISECONDS`], ahead of the steps
-    /// waiting, since the next may be a request that takes a while.
     fn tell_syncing_when_due(&mut self) {
         let syncing_for = self
             .sources
             .now()
             .get()
-            .saturating_sub(self.round_started_at.get());
-        if self.records_moved
+            .saturating_sub(self.progress.started_at.get());
+        if self.progress.records_moved
             && syncing_for >= SYNCING_TOLD_AFTER_MILLISECONDS
             && self.status != Some(SyncStatus::Syncing)
         {
@@ -330,9 +326,10 @@ impl SyncRounds {
         }
         match answer {
             Ok(reply) => {
-                self.records_moved |= !reply.records.is_empty() || !reply.deletions.is_empty();
+                self.progress.records_moved |=
+                    !reply.records.is_empty() || !reply.deletions.is_empty();
                 self.generation = reply.cursor.generation;
-                let then = match (reply.more_coming, self.pulled_from_start) {
+                let then = match (reply.more_coming, self.progress.pulled_from_start) {
                     (true, _) => AfterApplying::PullNext(reply.cursor),
                     (false, true) => AfterApplying::DeleteUnconfirmed {
                         after: None,
@@ -342,7 +339,7 @@ impl SyncRounds {
                 };
                 let records =
                     opened_records(self.syncing_access(), &reply.records, &reply.deletions);
-                if self.pulled_from_start {
+                if self.progress.pulled_from_start {
                     let held = reply
                         .records
                         .iter()
@@ -415,7 +412,7 @@ impl SyncRounds {
     }
 
     fn pull(&mut self, cursor: Cursor) {
-        self.pulled_from_start |= cursor.seq == Sequence::SMALLEST;
+        self.progress.pulled_from_start |= cursor.seq == Sequence::SMALLEST;
         self.state = RoundState::Pulling;
         let signed = self.syncing_access().signed;
         self.steps

@@ -180,24 +180,11 @@ impl DevicesRun {
             Step::Sync(SyncStep::ExpectEveryDeviceOnTheOldestLibrary) => {
                 self.check_every_device_on_the_oldest_library()
             }
-            Step::Sync(SyncStep::ServerDeletesEveryLibrary) => {
-                let server = self.memory_server()?;
-                for library in server.active_libraries() {
-                    server.delete_library_by_hand(library);
-                }
-                Ok(())
-            }
-            Step::Sync(SyncStep::ServerLosesTheNextPullReply) => {
-                self.memory_server()?.lose_next_pull_reply();
-                Ok(())
-            }
-            Step::Sync(SyncStep::ServerStartsNextGenerations) => {
-                let server = self.memory_server()?;
-                for library in server.active_libraries() {
-                    server.start_next_generation_by_hand(library);
-                }
-                Ok(())
-            }
+            Step::Sync(
+                step @ (SyncStep::ServerDeletesEveryLibrary
+                | SyncStep::ServerLosesTheNextPullReply
+                | SyncStep::ServerStartsNextGenerations),
+            ) => self.take_memory_server_step(step),
             Step::Sync(SyncStep::ExpectServerLibraries(expected)) => {
                 let held = self.memory_server()?.active_libraries().len();
                 if held == *expected {
@@ -216,6 +203,24 @@ impl DevicesRun {
                     .to_owned(),
             ),
         }
+    }
+
+    fn take_memory_server_step(&mut self, step: &SyncStep) -> Result<(), String> {
+        let server = self.memory_server()?;
+        match step {
+            SyncStep::ServerLosesTheNextPullReply => server.lose_next_pull_reply(),
+            SyncStep::ServerStartsNextGenerations => {
+                for library in server.active_libraries() {
+                    server.start_next_generation_by_hand(library);
+                }
+            }
+            _ => {
+                for library in server.active_libraries() {
+                    server.delete_library_by_hand(library);
+                }
+            }
+        }
+        Ok(())
     }
 
     fn memory_server(&mut self) -> Result<&mut MemoryServer, String> {

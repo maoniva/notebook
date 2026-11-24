@@ -60,20 +60,7 @@ impl ScriptRun {
                 Ok(())
             }
             SyncStep::ExpectLibraryKeys(expected) => self.check_library_keys(*expected),
-            SyncStep::ExpectRoundStatuses(expected) => {
-                let told = &self
-                    .sync
-                    .as_ref()
-                    .ok_or("the scene names no devices, so no device syncs")?
-                    .last_round_statuses;
-                if told == expected {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the last round to tell the statuses {expected:?}, but it told {told:?}"
-                    ))
-                }
-            }
+            SyncStep::ExpectRoundStatuses(expected) => self.check_round_statuses(expected),
             SyncStep::Sync { .. }
             | SyncStep::KeysReachEveryDevice
             | SyncStep::ExpectServerLibraries(_)
@@ -121,6 +108,24 @@ impl ScriptRun {
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
         self.names.follow(&notes, app.loaded_run());
         Ok(done)
+    }
+
+    fn check_round_statuses(
+        &self,
+        expected: &[notebook_sync_contract::SyncStatus],
+    ) -> Result<(), String> {
+        let told = &self
+            .sync
+            .as_ref()
+            .ok_or("the scene names no devices, so no device syncs")?
+            .last_round_statuses;
+        if told == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected the last round to tell the statuses {expected:?}, but it told {told:?}"
+            ))
+        }
     }
 
     pub(super) fn hand_over_key_store(&mut self) -> Result<(), String> {

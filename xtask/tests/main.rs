@@ -18,7 +18,7 @@ mod scroller_requests;
 mod source_size;
 mod speed;
 mod speed_while_pulling;
-mod sync_library_key;
 mod sync_engine;
+mod sync_library_key;
 mod touches_sync;
 mod unsafe_folders;

@@ -60,13 +60,11 @@ impl Backoff {
     /// How long to wait after a round that ended in `failure`, or `None` after one that ended without failure,
     /// which starts both doublings again.
     pub fn wait_after_round(&mut self, failure: Option<&ServerFailure>) -> Option<Duration> {
-        match failure {
-            Some(failure) => Some(self.wait_after(failure)),
-            None => {
-                self.start_again();
-                None
-            }
+        if let Some(failure) = failure {
+            return Some(self.wait_after(failure));
         }
+        self.start_again();
+        None
     }
 
     /// Starts both doublings again, when the app comes to the front.

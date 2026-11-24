@@ -56,7 +56,11 @@ fn a_key_is_copied_into_a_folder_and_a_file_the_user_alone_reads_and_never_over_
 
     let first = copy_keys(&from, &to);
     let again = copy_keys(&from, &to);
-    fs::write(from.join("library-keys/AAECAwQFBgcICQoLDA0ODw"), b"another key").expect("a key");
+    fs::write(
+        from.join("library-keys/AAECAwQFBgcICQoLDA0ODw"),
+        b"another key",
+    )
+    .expect("a key");
     let other = copy_keys(&from, &to);
 
     assert_eq!(
@@ -67,7 +71,10 @@ fn a_key_is_copied_into_a_folder_and_a_file_the_user_alone_reads_and_never_over_
     assert_eq!(mode(&to.join("library-keys/AAECAwQFBgcICQoLDA0ODw")), 0o600);
     assert_eq!(
         (again.succeeded, again.output.as_str()),
-        (true, "sync-library-key: AAECAwQFBgcICQoLDA0ODw is there already\n")
+        (
+            true,
+            "sync-library-key: AAECAwQFBgcICQoLDA0ODw is there already\n"
+        )
     );
     assert!(!other.succeeded);
     assert_eq!(

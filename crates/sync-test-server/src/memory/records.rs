@@ -44,7 +44,6 @@ fn sequence(seq: u64) -> Sequence {
     Sequence::new(seq).unwrap_or(Sequence::LARGEST)
 }
 
-
 fn server_record(name: &RecordName, stored: &StoredRecord) -> ServerRecord {
     ServerRecord {
         name: name.clone(),
