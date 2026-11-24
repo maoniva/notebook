@@ -35,6 +35,25 @@ pub struct RemoteItem {
     pub written_with_next: bool,
 }
 
+impl RemoteItem {
+    /// An item written on its own, not only with the item after it.
+    #[must_use]
+    pub const fn alone(
+        id: ContentId,
+        value: Option<Content>,
+        read_change_number: Option<ChangeNumber>,
+        stays_queued: bool,
+    ) -> Self {
+        Self {
+            id,
+            value,
+            read_change_number,
+            stays_queued,
+            written_with_next: false,
+        }
+    }
+}
+
 /// Work of the sync engine's that storage runs in the transaction that writes a remote change, after its items, told
 /// which were written. An error rolls the whole transaction back, items and all.
 pub trait RemoteChangeReceipt: Send {

@@ -63,13 +63,7 @@ impl SyncRounds {
             .collect();
         let items = removed
             .into_iter()
-            .map(|(id, read_change_number)| RemoteItem {
-                id,
-                value: None,
-                read_change_number,
-                stays_queued: false,
-                written_with_next: false,
-            })
+            .map(|(id, read_change_number)| RemoteItem::alone(id, None, read_change_number, false))
             .collect();
         let change = RemoteChangeNumber(self.next_change);
         self.next_change += 1;

@@ -27,13 +27,13 @@ pub fn brought_back_from_recently_deleted(
         .map(|(read, note)| {
             let value = Content::Note(not_deleted(note));
             let base = read.agreed.as_ref().map(|agreed| &agreed.base);
-            let item = RemoteItem {
-                id: read.id,
-                stays_queued: base != Some(&payload(&value)),
-                written_with_next: false,
-                value: Some(value),
-                read_change_number: read.stored.change_number,
-            };
+            let stays_queued = base != Some(&payload(&value));
+            let item = RemoteItem::alone(
+                read.id,
+                Some(value),
+                read.stored.change_number,
+                stays_queued,
+            );
             (item, ReceiptRecord::Unchanged)
         })
         .collect()

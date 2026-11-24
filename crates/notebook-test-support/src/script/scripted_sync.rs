@@ -73,16 +73,12 @@ impl ScriptedSync {
         text.clone_into(&mut parts.text);
         parts.spans = Vec::new();
         let block = Block::new(parts).map_err(|error| error.to_string())?;
-        let item = RemoteItem {
-            id: ContentId::Block(block.id()),
-            value: Some(Content::Block(NoteBlock {
-                note: note_block.note,
-                block,
-            })),
-            read_change_number: stored.change_number,
-            stays_queued: false,
-            written_with_next: false,
-        };
+        let id = ContentId::Block(block.id());
+        let value = Content::Block(NoteBlock {
+            note: note_block.note,
+            block,
+        });
+        let item = RemoteItem::alone(id, Some(value), stored.change_number, false);
         self.changes_sent += 1;
         let message = ToApp::RemoteChange {
             change: RemoteChangeNumber(self.changes_sent),

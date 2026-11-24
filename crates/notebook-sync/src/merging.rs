@@ -176,13 +176,7 @@ impl SliceMerge<'_> {
         });
         let stays_queued = value.as_ref().map(payload).as_ref() != Some(&copy.payload);
         self.items.push((
-            RemoteItem {
-                id: read.id,
-                value,
-                read_change_number: read.stored.change_number,
-                stays_queued,
-                written_with_next: false,
-            },
+            RemoteItem::alone(read.id, value, read.stored.change_number, stays_queued),
             receipt,
         ));
     }
@@ -196,13 +190,12 @@ impl SliceMerge<'_> {
         };
         if self.kept_from_deletion(read, local) {
             self.items.push((
-                RemoteItem {
-                    id: pulled.id,
-                    value: Some(local.clone()),
-                    read_change_number: read.stored.change_number,
-                    stays_queued: true,
-                    written_with_next: false,
-                },
+                RemoteItem::alone(
+                    pulled.id,
+                    Some(local.clone()),
+                    read.stored.change_number,
+                    true,
+                ),
                 ReceiptRecord::Gone,
             ));
             return;
@@ -253,13 +246,7 @@ impl SliceMerge<'_> {
         read_change_number: Option<ChangeNumber>,
     ) {
         self.items.push((
-            RemoteItem {
-                id,
-                value,
-                read_change_number,
-                stays_queued: false,
-                written_with_next: false,
-            },
+            RemoteItem::alone(id, value, read_change_number, false),
             ReceiptRecord::Gone,
         ));
     }
@@ -363,13 +350,7 @@ impl SliceMerge<'_> {
         read_change_number: Option<notebook_store::ChangeNumber>,
     ) {
         self.items.push((
-            RemoteItem {
-                id,
-                value: Some(value),
-                read_change_number,
-                stays_queued: true,
-                written_with_next: false,
-            },
+            RemoteItem::alone(id, Some(value), read_change_number, true),
             ReceiptRecord::Unchanged,
         ));
     }

@@ -170,13 +170,12 @@ impl Asker {
                     base: payload(&content),
                 }),
             ));
-            items.push(RemoteItem {
-                id: read.id,
-                value: Some(content),
-                read_change_number: read.stored.change_number,
-                stays_queued: false,
-                written_with_next: false,
-            });
+            items.push(RemoteItem::alone(
+                read.id,
+                Some(content),
+                read.stored.change_number,
+                false,
+            ));
         }
         let receipt = SyncReceipt {
             records,

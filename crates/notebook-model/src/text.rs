@@ -122,7 +122,24 @@ impl Formats {
     /// Highlight.
     pub const HIGHLIGHT: Self = Self(16);
 
-    const ALL_BITS: u8 = 31;
+    /// Each format, alone.
+    pub const EACH: [Self; 5] = [
+        Self::BOLD,
+        Self::ITALIC,
+        Self::UNDERLINE,
+        Self::STRIKETHROUGH,
+        Self::HIGHLIGHT,
+    ];
+
+    const ALL_BITS: u8 = {
+        let mut bits = 0;
+        let mut format = 0;
+        while format < Self::EACH.len() {
+            bits |= Self::EACH[format].0;
+            format += 1;
+        }
+        bits
+    };
 
     /// These formats and `other` together.
     #[must_use]

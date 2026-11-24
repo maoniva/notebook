@@ -27,7 +27,7 @@ impl Edit<'_> {
     }
 
     const fn overlaps(&self, other: &Self) -> bool {
-        self.start == other.start || (self.start < other.end && other.start < self.end)
+        stretches_overlap((self.start, self.end), (other.start, other.end))
     }
 
     const fn place_of_kept(&self, base_place: usize) -> usize {
@@ -131,8 +131,12 @@ struct Reach {
 
 impl Reach {
     const fn overlaps(&self, other: &Self) -> bool {
-        self.start == other.start || (self.start < other.end && other.start < self.end)
+        stretches_overlap((self.start, self.end), (other.start, other.end))
     }
+}
+
+const fn stretches_overlap(one: (usize, usize), other: (usize, usize)) -> bool {
+    one.0 == other.0 || (one.0 < other.1 && other.0 < one.1)
 }
 
 impl FormattedText {
@@ -301,8 +305,8 @@ fn same_text_merged(
 }
 
 fn merge_formats(base: Option<Formats>, local: Formats, remote: Formats) -> Formats {
-    let bits = (0..5).fold(0, |bits, bit| {
-        let of = |formats: Formats| formats.bits() & (1 << bit);
+    let bits = Formats::EACH.into_iter().fold(0, |bits, format| {
+        let of = |formats: Formats| formats.bits() & format.bits();
         bits | merge_plain(base.map(of).as_ref(), &of(local), &of(remote))
     });
     Formats::from_bits(bits).unwrap_or(remote)
