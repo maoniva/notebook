@@ -328,6 +328,7 @@ fn insert(name: &'static str, made_at: &'static Location<'static>, entry: Rc<dyn
 
 #[track_caller]
 fn entry(id: Id) -> Rc<dyn Node> {
+    let read_at = Location::caller();
     ARENA.with(|arena| {
         let slots = arena.slots.borrow();
         let slot = &slots[id.index as usize];
@@ -336,7 +337,6 @@ fn entry(id: Id) -> Rc<dyn Node> {
         {
             return Rc::clone(entry);
         }
-        let read_at = Location::caller();
         if slot.generation == id.generation {
             let scope = arena.scopes.borrow()[slot.scope as usize].name.clone();
             panic!(

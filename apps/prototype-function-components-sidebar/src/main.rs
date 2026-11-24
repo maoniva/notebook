@@ -289,6 +289,7 @@ fn main() {
             host::window::run(app, window).expect("window");
         }
         "measure" => measure(&library, &options),
+        "measure-reads" => measure_reads(),
         other => panic!("unknown mode {other}"),
     }
 }
@@ -531,4 +532,33 @@ fn repeated(driver: &mut Driver) {
     );
     println!("taffy nodes alive: {}", driver.app.tree.taffy_node_count());
     println!("arena values alive: {}; derived values alive: {}", reactive::live_values(), reactive::derived_alive());
+}
+
+fn measure_reads() {
+    use crate::graph::{Readable, rc};
+    const READS: u32 = 1_000_000;
+    let (arena, shared) = reactive::setting_up(|| (reactive::Reactive::new("measured", 7_i64), rc::Reactive::new(7_i64)));
+    let arena_derived = reactive::setting_up(|| reactive::derived("measured derived", move || arena.get() + 1));
+    let shared_derived = { let shared = shared.clone(); rc::Derived::new("measured derived", move || shared.get() + 1) };
+    for round in 0..3 {
+        let time = |read: &dyn Fn() -> i64| {
+            let started = Instant::now();
+            let mut sum = 0;
+            for _ in 0..READS {
+                sum += std::hint::black_box(read());
+            }
+            std::hint::black_box(sum);
+            started.elapsed().as_secs_f64() * 1e9 / f64::from(READS)
+        };
+        let tracked = |read: &dyn Fn() -> i64| reactive::run_recording(|| time(read)).0;
+        println!(
+            "round {round}: ns per read, untracked arena {:.1}, shared {:.1}; inside a derived run, arena {:.1}, shared {:.1}; derived value, arena {:.1}, shared {:.1}",
+            time(&|| arena.get()),
+            time(&|| shared.get()),
+            tracked(&|| arena.get()),
+            tracked(&|| shared.get()),
+            time(&|| arena_derived.get()),
+            time(&|| shared_derived.get()),
+        );
+    }
 }

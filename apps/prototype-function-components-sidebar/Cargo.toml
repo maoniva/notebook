@@ -11,6 +11,11 @@ name = "prototype-function-components-sidebar"
 path = "src/main.rs"
 test = false
 
+[[bin]]
+name = "prototype-lifetimes"
+path = "src/lifetimes.rs"
+test = false
+
 [dependencies]
 drawing = { path = "../../crates/drawing" }
 drawing-vello = { path = "../../crates/drawing-vello" }
@@ -27,6 +32,10 @@ strict = []
 mistake-handle-in-value = []
 mistake-cell-in-props = []
 mistake-leaked-cell = []
+b-row-handle-up = []
+b-handle-to-thread = []
+b-handle-in-action = []
+b-value-in-handler = []
 mistake-handle-to-thread = []
 mistake-handle-in-action = []
 mistake-rc-handle-to-thread = []
