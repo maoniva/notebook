@@ -125,7 +125,7 @@ pub struct OpenLibrary {
     pub(crate) saving: Saving,
     pub(crate) note_order: NoteOrder,
     pub(crate) wanted_note_order: NoteOrder,
-    pub(crate) remote_written: Option<Result<notebook_store::RemoteChangeWritten, StoreError>>,
+    pub(crate) remote_written: Option<crate::remote_changes::RemoteChangeAnswer>,
     pub(crate) searching: Searching,
 }
 
