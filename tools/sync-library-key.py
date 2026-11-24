@@ -15,7 +15,8 @@ never overwritten. A key already there with the same bytes is left as it is; one
 the tool exits with failure.
 
 It refuses data folders outside `/var/tmp`, and any path through a folder of `com.avinoam.notebook` or
-`com.avinoam.notebook2`, which belong to the old apps and hold the owner's real notes. It never prints a key.
+`com.avinoam.notebook2`, which belong to the old apps, or of `com.avinoam.notebook-rust`, this app's folder from before
+its identifier changed: each holds the owner's real notes. It never prints a key.
 """
 
 import argparse
@@ -24,7 +25,7 @@ import sys
 from pathlib import Path
 
 SCRATCH_ROOT = Path("/var/tmp")
-OLD_APP_FOLDERS = ("com.avinoam.notebook", "com.avinoam.notebook2")
+OTHER_APP_FOLDERS = ("com.avinoam.notebook", "com.avinoam.notebook2", "com.avinoam.notebook-rust")
 FOLDER_MODE = 0o700
 FILE_MODE = 0o600
 
@@ -34,20 +35,20 @@ class Refused(Exception):
 
 
 def checked_data_folder(given: str) -> Path:
-    """The data folder `given`, resolved, once it is under `/var/tmp` and not an old app's."""
-    refuse_old_app_folder(given, Path(given).absolute())
+    """The data folder `given`, resolved, once it is under `/var/tmp` and not another app's."""
+    refuse_other_app_folder(given, Path(given).absolute())
     resolved = Path(given).resolve()
-    refuse_old_app_folder(given, resolved)
+    refuse_other_app_folder(given, resolved)
     if not resolved.is_relative_to(SCRATCH_ROOT) or resolved == SCRATCH_ROOT:
         raise Refused(f"{given} is not under {SCRATCH_ROOT}")
     return resolved
 
 
-def refuse_old_app_folder(given: str, path: Path) -> None:
-    """Refuses `given` when `path` passes through a folder of the old apps."""
+def refuse_other_app_folder(given: str, path: Path) -> None:
+    """Refuses `given` when `path` passes through a folder of another app that holds the owner's real notes."""
     for part in path.parts:
-        if part in OLD_APP_FOLDERS:
-            raise Refused(f"{given} is in {part}, which holds the old apps' real notes")
+        if part in OTHER_APP_FOLDERS:
+            raise Refused(f"{given} is in {part}, which holds the owner's real notes")
 
 
 def is_plain_file_name(name: str) -> bool:

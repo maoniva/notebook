@@ -37,6 +37,12 @@ struct Changed {
     remove_notes: Vec<NoteId>,
 }
 
+#[derive(Debug)]
+pub enum RemoteChangeAnswer {
+    Written(RemoteChangeWritten),
+    NotWritten,
+}
+
 impl OpenLibrary {
     /// Takes in a change from another device: saves first, as an ordinary save with what `view` holds, any unsaved
     /// edit to a note or block the change names, and any unsaved notebook change, since storage answers a change it
@@ -63,8 +69,8 @@ impl OpenLibrary {
         );
         self.wait_for_replies();
         match self.remote_written.take() {
-            Some(Ok(written)) => self.remote_patch(written),
-            Some(Err(_)) | None => RemoteChangeTaken {
+            Some(RemoteChangeAnswer::Written(written)) => self.remote_patch(written),
+            Some(RemoteChangeAnswer::NotWritten) | None => RemoteChangeTaken {
                 refused: ids,
                 put: Vec::new(),
                 remove: Vec::new(),
@@ -77,12 +83,12 @@ impl OpenLibrary {
     }
 
     pub(crate) fn take_in_remote_written(&mut self, answer: Result<StorageAnswer, StoreError>) {
-        self.remote_written = Some(answer.and_then(|answer| match answer {
-            StorageAnswer::RemoteChangeWritten(written) => Ok(*written),
-            other => Err(StoreError::BadRow(format!(
-                "storage answered {other:?} to a remote change"
-            ))),
-        }));
+        self.remote_written = Some(match answer {
+            Ok(StorageAnswer::RemoteChangeWritten(written)) => {
+                RemoteChangeAnswer::Written(*written)
+            }
+            Ok(_) | Err(_) => RemoteChangeAnswer::NotWritten,
+        });
     }
 
     fn unsaved_meets(&self, change: &RemoteChange) -> bool {

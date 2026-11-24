@@ -15,7 +15,9 @@ use tungstenite::handshake::HandshakeError;
 use tungstenite::http::HeaderValue;
 use tungstenite::{Message, WebSocket};
 
-use crate::network_server::{CONNECT_TIMEOUT, REQUEST_TIMEOUT, USER_AGENT, answer};
+use crate::network_server::{
+    CONNECT_TIMEOUT, LARGEST_REPLY_BYTES, REQUEST_TIMEOUT, USER_AGENT, answer,
+};
 use crate::server_address::SyncServerAddress;
 use crate::tls::socket_tls_config;
 
@@ -158,8 +160,14 @@ fn refused_upgrade(
                 .headers()
                 .get("content-length")
                 .and_then(|length| length.to_str().ok())
-                .and_then(|length| length.trim().parse::<usize>().ok())
+                .and_then(|length| length.trim().parse::<u64>().ok())
                 .unwrap_or(0);
+            if length > LARGEST_REPLY_BYTES {
+                return ServerFailure::BrokeProtocol(format!(
+                    "the refused socket's reply claims {length} bytes, more than {LARGEST_REPLY_BYTES}"
+                ));
+            }
+            let length = usize::try_from(length).unwrap_or(usize::MAX);
             let mut body = response.body().clone().unwrap_or_default();
             if body.len() < length {
                 let mut rest = vec![0; length - body.len()];

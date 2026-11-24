@@ -50,19 +50,39 @@ pub enum LibraryAction {
     Socket,
 }
 
-const LIBRARY_ACTIONS: [(LibraryAction, Method, &str); 11] = [
-    (LibraryAction::Claim, Method::Post, "claim"),
-    (LibraryAction::Delete, Method::Delete, ""),
-    (LibraryAction::Prepare, Method::Get, "prepare"),
-    (LibraryAction::Challenge, Method::Post, "auth/challenge"),
-    (LibraryAction::Session, Method::Post, "auth/session"),
-    (LibraryAction::Pull, Method::Post, "pull"),
-    (LibraryAction::FetchRecords, Method::Post, "records"),
-    (LibraryAction::Push, Method::Post, "push"),
-    (LibraryAction::RecoveryCounter, Method::Get, "recovery"),
-    (LibraryAction::Recover, Method::Post, "recover"),
-    (LibraryAction::Socket, Method::Get, "socket"),
+const LIBRARY_ACTIONS: [LibraryAction; 11] = [
+    LibraryAction::Claim,
+    LibraryAction::Delete,
+    LibraryAction::Prepare,
+    LibraryAction::Challenge,
+    LibraryAction::Session,
+    LibraryAction::Pull,
+    LibraryAction::FetchRecords,
+    LibraryAction::Push,
+    LibraryAction::RecoveryCounter,
+    LibraryAction::Recover,
+    LibraryAction::Socket,
 ];
+
+impl LibraryAction {
+    /// The action's method, and its path after `/lib/:id/`, empty for the library itself.
+    #[must_use]
+    pub const fn method_and_path(self) -> (Method, &'static str) {
+        match self {
+            Self::Claim => (Method::Post, "claim"),
+            Self::Delete => (Method::Delete, ""),
+            Self::Prepare => (Method::Get, "prepare"),
+            Self::Challenge => (Method::Post, "auth/challenge"),
+            Self::Session => (Method::Post, "auth/session"),
+            Self::Pull => (Method::Post, "pull"),
+            Self::FetchRecords => (Method::Post, "records"),
+            Self::Push => (Method::Post, "push"),
+            Self::RecoveryCounter => (Method::Get, "recovery"),
+            Self::Recover => (Method::Post, "recover"),
+            Self::Socket => (Method::Get, "socket"),
+        }
+    }
+}
 
 /// A request the server answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,11 +117,7 @@ impl Route {
                 path: "/health".to_owned(),
             },
             Self::Library { library, action } => {
-                let (_, method, rest) = LIBRARY_ACTIONS
-                    .iter()
-                    .find(|(known, _, _)| known == action)
-                    .copied()
-                    .unwrap_or(LIBRARY_ACTIONS[0]);
+                let (method, rest) = action.method_and_path();
                 let library = library.to_text();
                 let path = if rest.is_empty() {
                     format!("/lib/{library}")
@@ -122,14 +138,12 @@ impl Route {
         let after_lib = path.strip_prefix("/lib/")?;
         let (library, rest) = after_lib.split_once('/').unwrap_or((after_lib, ""));
         let library = LibraryId::parse(library)?;
-        let found = LIBRARY_ACTIONS
-            .iter()
-            .find(|(_, known_method, known_rest)| {
-                known_method.as_str() == method && *known_rest == rest
-            });
-        found.map(|(action, _, _)| Self::Library {
-            library,
-            action: *action,
-        })
+        LIBRARY_ACTIONS
+            .into_iter()
+            .find(|action| {
+                let (known_method, known_rest) = action.method_and_path();
+                known_method.as_str() == method && known_rest == rest
+            })
+            .map(|action| Self::Library { library, action })
     }
 }

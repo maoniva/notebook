@@ -179,20 +179,17 @@ impl SyncThread {
 
     fn note_answer<T>(&mut self, answer: &ServerAnswer<T>) {
         self.round_under_way = true;
-        match answer {
-            Ok(_) => self.round_backoff.start_again(),
-            Err(failure) => self.round_failure = Some(failure.clone()),
-        }
+        self.round_failure = answer.as_ref().err().cloned();
     }
 
     fn round_rested(&mut self) {
         if !std::mem::take(&mut self.round_under_way) {
             return;
         }
-        if let Some(failure) = self.round_failure.take()
-            && self.in_front
-        {
-            self.round_retry_at = Some(Instant::now() + self.round_backoff.wait_after(&failure));
+        let failure = self.round_failure.take();
+        let wait = self.round_backoff.wait_after_round(failure.as_ref());
+        if let Some(wait) = wait.filter(|_| self.in_front) {
+            self.round_retry_at = Some(Instant::now() + wait);
         }
     }
 

@@ -82,7 +82,7 @@ pub fn put_notebook(
 ) -> Result<(), StoreError> {
     database.run(
         "INSERT INTO notebooks (id, name, created) VALUES (:id, :name, :created) \
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name",
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, created = excluded.created",
         &[
             (":id", id_value(notebook.id.id())),
             (":name", Value::Text(notebook.name.clone())),

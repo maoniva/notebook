@@ -35,6 +35,25 @@ pub struct RemoteItem {
     pub written_with_next: bool,
 }
 
+impl RemoteItem {
+    /// An item written on its own, not only with the item after it.
+    #[must_use]
+    pub const fn alone(
+        id: ContentId,
+        value: Option<Content>,
+        read_change_number: Option<ChangeNumber>,
+        stays_queued: bool,
+    ) -> Self {
+        Self {
+            id,
+            value,
+            read_change_number,
+            stays_queued,
+            written_with_next: false,
+        }
+    }
+}
+
 /// Work of the sync engine's that storage runs in the transaction that writes a remote change, after its items, told
 /// which were written. An error rolls the whole transaction back, items and all.
 pub trait RemoteChangeReceipt: Send {
@@ -93,7 +112,8 @@ pub struct RemoteChangeWritten {
 }
 
 /// Writes `change` in one transaction: each item whose change number is still the one read, refusing the rest and
-/// any whose write breaks a rule of the tables; then the receipt.
+/// any whose write breaks a rule of the tables; then the receipt. A change whose last item is to be written with the
+/// next is refused whole, with nothing written ([`StoreError::UnpairedRemoteItem`]).
 pub fn write_remote_change(
     database: &mut impl Database,
     change: RemoteChange,
@@ -106,9 +126,10 @@ pub fn write_remote_change(
         let mut items = items.into_iter().peekable();
         while let Some(item) = items.next() {
             notes.extend(notes_of(database, &item)?);
-            if item.written_with_next
-                && let Some(next) = items.next()
-            {
+            if item.written_with_next {
+                let next = items
+                    .next()
+                    .ok_or(StoreError::UnpairedRemoteItem(item.id))?;
                 notes.extend(notes_of(database, &next)?);
                 write_pair(database, [item, next], &mut written, &mut refused)?;
                 continue;

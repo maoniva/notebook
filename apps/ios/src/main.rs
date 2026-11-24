@@ -22,40 +22,25 @@ use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync_net::{AddressSource, SYNC_FILE_PART, start_program_sync};
+use notebook_sync_net::{ProgramSync, SYNC_FILE_PART, start_program_sync};
 
 const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
 
 fn main() -> ExitCode {
     if std::env::var_os(KEY_STORE_CHECK_VARIABLE).is_some() {
-        return check_the_key_store();
+        return match check_key_store(&KeyStoreServices::of_tests().library_keys_store()) {
+            Ok(check) => check.report("notebook-ios"),
+            Err(not_ios) => {
+                eprintln!("notebook-ios: {not_ios}");
+                ExitCode::FAILURE
+            }
+        };
     }
     match open_notebook() {
         Ok(not_ios) => eprintln!("notebook-ios: {not_ios}"),
         Err(error) => eprintln!("notebook-ios: {error}"),
     }
     ExitCode::FAILURE
-}
-
-fn check_the_key_store() -> ExitCode {
-    match check_key_store() {
-        Ok(check) => {
-            for line in check.lines() {
-                eprintln!("notebook-ios: key store check: {line}");
-            }
-            let verdict = if check.passed { "passed" } else { "failed" };
-            eprintln!("notebook-ios: key store check {verdict}");
-            if check.passed {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
-        }
-        Err(not_ios) => {
-            eprintln!("notebook-ios: {not_ios}");
-            ExitCode::FAILURE
-        }
-    }
 }
 
 fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
@@ -68,11 +53,11 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         eprintln!("notebook-ios: {refused}");
         None
     });
-    let key_store_services = match sync.as_ref().map(|sync| sync.address_source) {
-        Some(AddressSource::TheEnvironment) => KeyStoreServices::of_tests(),
-        Some(AddressSource::BuiltIn) | None => KeyStoreServices::of_the_app(),
-    };
-    let opened = ProgramApp::open(
+    let key_store_services = KeyStoreServices::for_program(
+        sync.as_ref()
+            .is_some_and(ProgramSync::has_a_developers_address),
+    );
+    let (opened, sync_refused) = ProgramApp::open(
         storage,
         std::env::args_os(),
         ProgramPlaces {
@@ -83,6 +68,9 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         program_started,
     )?
     .syncing_through(sync.map(|sync| sync.engine), key_store_services);
+    if let Some(refused) = sync_refused {
+        eprintln!("notebook-ios: {refused}");
+    }
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,

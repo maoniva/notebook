@@ -272,7 +272,7 @@ fn the_desktop_key_store_check_keeps_its_throwaway_key_in_the_test_library_keys_
 {
     let data_folder = empty_data_folder("desktop-key-store-check");
 
-    let check = host_linux::check_key_store(Some(&data_folder));
+    let check = host_linux::check_key_store(Some(&data_folder), &library_keys());
 
     assert!(check.passed);
     assert_eq!(
@@ -289,7 +289,7 @@ fn the_desktop_key_store_check_keeps_its_throwaway_key_in_the_test_library_keys_
 
 #[test]
 fn the_desktop_key_store_check_fails_with_no_data_folder() {
-    let check = host_linux::check_key_store(None);
+    let check = host_linux::check_key_store(None, &library_keys());
 
     assert!(!check.passed);
     assert_eq!(

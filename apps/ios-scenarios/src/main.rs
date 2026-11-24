@@ -23,21 +23,21 @@ use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
 };
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync_net::{
-    SERVER_ADDRESS_VARIABLE, SYNC_FILE_PART, SyncServerAddress, start_sync_thread,
-};
-use notebook_test_support::time_slice_writes;
+use notebook_sync_net::{SYNC_FILE_PART, start_test_program_sync};
+use notebook_test_support::report_slice_writes;
 
 const SCENARIO_VARIABLE: &str = "NOTEBOOK_SCENARIO";
 const TEXT_VIEW_REFERENCE_VARIABLE: &str = "NOTEBOOK_TEXT_VIEW_REFERENCE";
 const TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE: &str =
     "NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD";
 const MEASURE_SLICE_WRITING_VARIABLE: &str = "NOTEBOOK_MEASURE_SLICE_WRITING";
-const SLICE_WRITING_LIBRARY_FILE_NAME: &str = "slice-writing.sqlite";
 
 fn main() -> ExitCode {
     if std::env::var_os(MEASURE_SLICE_WRITING_VARIABLE).is_some() {
-        return measure_slice_writing();
+        return report_slice_writes(
+            data_folder(APP_IDENTIFIER).as_deref(),
+            "notebook-ios-scenarios",
+        );
     }
     match open_notebook() {
         Ok(not_ios) => eprintln!("notebook-ios-scenarios: {not_ios}"),
@@ -46,42 +46,14 @@ fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn measure_slice_writing() -> ExitCode {
-    let Some(data_folder) = data_folder(APP_IDENTIFIER) else {
-        eprintln!("notebook-ios-scenarios: there is no data folder");
-        return ExitCode::FAILURE;
-    };
-    let mut lines = Vec::new();
-    let measured = time_slice_writes(
-        data_folder.join(SLICE_WRITING_LIBRARY_FILE_NAME),
-        &mut lines,
-    );
-    for line in String::from_utf8_lossy(&lines).lines() {
-        eprintln!("notebook-ios-scenarios: {line}");
-    }
-    match measured {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("notebook-ios-scenarios: measure slice writing: {message}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
 fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
     let data_folder = data_folder(APP_IDENTIFIER);
     let emoji_font = emoji_font();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
-    let sync_engine = match std::env::var(SERVER_ADDRESS_VARIABLE) {
-        Ok(address) => Some(start_sync_thread(
-            SyncServerAddress::parse(&address)?,
-            part_work,
-        )?),
-        Err(_unset) => None,
-    };
-    let opened = ProgramApp::open(
+    let sync_engine = start_test_program_sync(part_work)?;
+    let (opened, sync_refused) = ProgramApp::open(
         storage,
         std::env::args_os(),
         ProgramPlaces {
@@ -92,6 +64,9 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         program_started,
     )?
     .syncing_through(sync_engine, KeyStoreServices::of_tests());
+    if let Some(refused) = sync_refused {
+        eprintln!("notebook-ios-scenarios: {refused}");
+    }
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: scenario()?.map(scene_watcher),

@@ -9,6 +9,8 @@ pub enum RoundEnd {
     CrashBeforeBasesAreStored,
     /// When the engine rests, the reply to its first push lost after the server did its work.
     AtRestLosingThePushReply,
+    /// When the engine rests, each request it sent taking this many milliseconds of the device's clock.
+    AtRestWithRequestsTaking(u64),
 }
 
 /// What a round the harness stepped did.

@@ -86,7 +86,7 @@ scenario!(
 );
 
 scenario!(
-    "30: a claim retried by the device that made it answers the same, and another device's claim is `libraryExists`.",
+    "30: a claim retried by a device the library has admitted answers the same, and the claim of a device it has not admitted is `libraryExists`.",
     fn scenario_30_a_claim_retried_by_its_device_answers_the_same_and_another_device_is_refused(run, 30) {
         let library = run.library;
         let retried = claim(run.server, library, &device(1));

@@ -4,4 +4,5 @@
 
 mod backoff;
 mod real_worker;
+mod replies_of_a_bad_server;
 mod server_address;

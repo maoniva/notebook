@@ -66,6 +66,7 @@ pub struct MemoryServer {
     sockets: Vec<MemorySocket>,
     entropy: Entropy,
     lose_next_reply: bool,
+    lose_next_pull_reply: bool,
 }
 
 impl MemoryServer {
@@ -80,6 +81,7 @@ impl MemoryServer {
             sockets: Vec::new(),
             entropy: Entropy::seeded(seed),
             lose_next_reply: false,
+            lose_next_pull_reply: false,
         }
     }
 
@@ -98,6 +100,11 @@ impl MemoryServer {
         self.lose_next_reply = true;
     }
 
+    /// Loses the reply to the next pull, after the server has done its work, whatever requests come before it.
+    pub const fn lose_next_pull_reply(&mut self) {
+        self.lose_next_pull_reply = true;
+    }
+
     /// Deletes `library` as the owner emptying the server by hand would: every route then answers `notFound`, and
     /// its sockets close with `libraryDeleted`.
     pub fn delete_library_by_hand(&mut self, library: LibraryId) {
@@ -107,6 +114,14 @@ impl MemoryServer {
         self.libraries.insert(library, LibraryState::Deleted);
         for socket in self.library_sockets(library) {
             socket.refuse(ServerFrame::LibraryDeleted, LIBRARY_DELETED_CLOSE_CODE);
+        }
+    }
+
+    /// Moves `library` to its next generation, keeping its records, as the owner resetting it by hand would: every
+    /// cursor and push of the generation before is then refused with `generationMismatch`.
+    pub fn start_next_generation_by_hand(&mut self, library: LibraryId) {
+        if let Some(LibraryState::Active(active)) = self.libraries.get_mut(&library) {
+            active.records.start_next_generation();
         }
     }
 
@@ -194,7 +209,10 @@ impl MemoryServer {
         match self.libraries.get(&library) {
             Some(LibraryState::Deleted) => Err(ErrorReply::NotFound),
             Some(LibraryState::Active(active)) if active.access.knows(request.device.device_id) => {
-                Ok(reply)
+                Ok(LibraryReply {
+                    generation: active.records.generation(),
+                    ..reply
+                })
             }
             Some(LibraryState::Active(_)) => Err(ErrorReply::LibraryExists),
             None => {
@@ -314,9 +332,9 @@ impl SyncServer for MemoryServer {
     }
 
     fn prepare(&mut self, signed: SignedIn) -> ServerAnswer<PrepareReply> {
-        let outcome = self.signed(signed).map(|(_, device_id)| PrepareReply {
+        let outcome = self.signed(signed).map(|(active, device_id)| PrepareReply {
             library: signed.library,
-            generation: Generation::SMALLEST,
+            generation: active.records.generation(),
             device_id,
         });
         self.answer(outcome)
@@ -326,6 +344,9 @@ impl SyncServer for MemoryServer {
         let outcome = self
             .signed(signed)
             .and_then(|(active, _)| active.records.pull(request.cursor));
+        if std::mem::take(&mut self.lose_next_pull_reply) {
+            return Err(ServerFailure::NoReply);
+        }
         self.answer(outcome)
     }
 

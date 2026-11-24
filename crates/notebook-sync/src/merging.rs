@@ -10,7 +10,7 @@ mod fields;
 mod recently_deleted;
 
 use bringing_back::notes_deleted_for_good_here;
-use fields::{named_notebook, note_fields, note_to_put, notebook_fields, time_of};
+use fields::{named_notebook, note_fields, note_to_put, notebook_fields};
 use recently_deleted::{
     brought_back_from_recently_deleted, kept_from_recently_deleted, not_deleted,
     note_edited_elsewhere,
@@ -176,13 +176,7 @@ impl SliceMerge<'_> {
         });
         let stays_queued = value.as_ref().map(payload).as_ref() != Some(&copy.payload);
         self.items.push((
-            RemoteItem {
-                id: read.id,
-                value,
-                read_change_number: read.stored.change_number,
-                stays_queued,
-                written_with_next: false,
-            },
+            RemoteItem::alone(read.id, value, read.stored.change_number, stays_queued),
             receipt,
         ));
     }
@@ -196,13 +190,12 @@ impl SliceMerge<'_> {
         };
         if self.kept_from_deletion(read, local) {
             self.items.push((
-                RemoteItem {
-                    id: pulled.id,
-                    value: Some(local.clone()),
-                    read_change_number: read.stored.change_number,
-                    stays_queued: true,
-                    written_with_next: false,
-                },
+                RemoteItem::alone(
+                    pulled.id,
+                    Some(local.clone()),
+                    read.stored.change_number,
+                    true,
+                ),
                 ReceiptRecord::Gone,
             ));
             return;
@@ -253,13 +246,7 @@ impl SliceMerge<'_> {
         read_change_number: Option<ChangeNumber>,
     ) {
         self.items.push((
-            RemoteItem {
-                id,
-                value,
-                read_change_number,
-                stays_queued: false,
-                written_with_next: false,
-            },
+            RemoteItem::alone(id, value, read_change_number, false),
             ReceiptRecord::Gone,
         ));
     }
@@ -347,7 +334,7 @@ impl SliceMerge<'_> {
             .cloned();
         let random = (self.random)();
         let id_random: [u8; 10] = random[..10].try_into().unwrap_or_default();
-        let id = BlockId::new(Id::new(time_of(local.block.id()), id_random));
+        let id = BlockId::new(Id::new(local.block.id().id().time(), id_random));
         let kept = block_kept_beside(local, id, after, next.as_ref());
         self.push_beside(ContentId::Block(id), Content::Block(kept), None);
         if let Some((kept_item, _)) = self.items.last_mut() {
@@ -363,13 +350,7 @@ impl SliceMerge<'_> {
         read_change_number: Option<notebook_store::ChangeNumber>,
     ) {
         self.items.push((
-            RemoteItem {
-                id,
-                value: Some(value),
-                read_change_number,
-                stays_queued: true,
-                written_with_next: false,
-            },
+            RemoteItem::alone(id, Some(value), read_change_number, true),
             ReceiptRecord::Unchanged,
         ));
     }

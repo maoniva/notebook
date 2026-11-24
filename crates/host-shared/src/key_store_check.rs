@@ -2,20 +2,6 @@ use host_contract::{Secret, SecretBytes, SecretStore, ServiceFailure, ServiceRes
 
 use crate::{PlatformKeyStore, SecretWrite};
 
-/// The service of the store the check writes its throwaway key in: the test library keys, which no library uses.
-///
-/// So the check never touches the owner's real library key. Its items sync through iCloud Keychain as library keys do.
-pub const KEY_STORE_CHECK_SERVICE: &str = "com.maoniva.notebook.test-library-key";
-
-/// The store [`check_key_store`] is given on a device: [`KEY_STORE_CHECK_SERVICE`], shared as a library key is.
-#[must_use]
-pub fn key_store_check_store() -> SecretStore {
-    SecretStore {
-        service: KEY_STORE_CHECK_SERVICE.to_owned(),
-        shared: true,
-    }
-}
-
 /// The key store of a host that keeps no secrets: every request is answered unavailable.
 #[derive(Debug, Default)]
 pub struct UnavailableKeyStore;
@@ -64,6 +50,22 @@ impl KeyStoreCheck {
     #[must_use]
     pub fn lines(&self) -> &[String] {
         &self.lines
+    }
+
+    /// Writes each line and then whether the check passed to standard error, each after `program`'s name, and gives
+    /// the exit code a program that ran it ends with.
+    #[must_use]
+    pub fn report(&self, program: &str) -> std::process::ExitCode {
+        for line in &self.lines {
+            eprintln!("{program}: key store check: {line}");
+        }
+        let verdict = if self.passed { "passed" } else { "failed" };
+        eprintln!("{program}: key store check {verdict}");
+        if self.passed {
+            std::process::ExitCode::SUCCESS
+        } else {
+            std::process::ExitCode::FAILURE
+        }
     }
 
     fn said(&mut self, line: String, as_expected: bool) {

@@ -344,7 +344,8 @@ impl NotebookApp {
             now: self.wall_clock.launch_time,
         });
         self.requests.push(HostRequest::Frame);
-        self.tell_engine_in_front_or_close_where_no_secrets_are_kept();
+        self.close_engine_where_no_secrets_are_kept();
+        self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
     }
 
     fn change_state(&mut self, state: HostState, time: HostTime) {

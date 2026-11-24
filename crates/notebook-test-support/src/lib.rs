@@ -58,4 +58,4 @@ pub use script::{
 };
 pub use search_times::{SEARCHES, time_search};
 pub use sidebar_times::time_sidebars;
-pub use slice_writing_times::time_slice_writes;
+pub use slice_writing_times::{report_slice_writes, time_slice_writes};

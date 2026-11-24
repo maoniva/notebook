@@ -104,13 +104,7 @@ impl SliceMerge<'_> {
         read_change_number: Option<ChangeNumber>,
     ) {
         self.items.push((
-            RemoteItem {
-                id,
-                value: Some(value),
-                read_change_number,
-                stays_queued: false,
-                written_with_next: false,
-            },
+            RemoteItem::alone(id, Some(value), read_change_number, false),
             ReceiptRecord::Unchanged,
         ));
     }

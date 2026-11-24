@@ -1,0 +1,36 @@
+# The note order and which sidebars are open are kept on each device, never synced: A chooses the Edited order and
+# hides its notes sidebar, and once both sync B still lists the notes in the Written order with its sidebar open,
+# while the notes themselves are the same on both.
+devices A B
+note modified at 2026-11-17 09:00:00
+  body "Alpha"
+note
+  body "Bravo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: expect list "Note List" holds list row "Alpha", list row "Bravo" marked
+on A: click menu button "Note Order"
+on A: refresh
+on A: click menu item "Edited"
+on A: refresh
+on A: expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+on A: press keys for show or hide notes sidebar
+on A: wait 800 ms
+on A: refresh
+sync all
+expect every library holds the same rows
+on B: refresh
+on B: expect list "Note List" holds list row "Alpha", list row "Bravo" marked
+on B: click menu button "Note Order"
+on B: refresh
+on B: expect menu "Note Order" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+on B: press key escape
+on B: wait 400 ms
+on B: refresh
+on A: wait 400 ms
+on A: refresh

@@ -22,7 +22,9 @@ pub enum BlockMerge {
 /// agreed.
 ///
 /// The place, the note and the order key together, is a plain field, as are the kind, checked and indent. The text
-/// merges as one edit from each side, and the formats for each character and each format.
+/// merges as one edit from each side, the longest common start and end against the base, and keeps both versions
+/// when the edits overlap, or when the places a smallest character diff of each side's change could lie overlap
+/// (`docs/design/sync.md`, "A block's text"); the formats merge for each character and each format.
 #[must_use]
 pub fn merge_block(base: Option<&NoteBlock>, local: &NoteBlock, remote: &NoteBlock) -> BlockMerge {
     let place = merge_plain(

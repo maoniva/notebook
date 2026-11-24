@@ -4,6 +4,7 @@ use sync_protocol::{ErrorReply, ServerAnswer, ServerFailure};
 use super::{AccountReply, RoundState, RoundStep, SyncRounds};
 use crate::access::SyncAccess;
 use crate::joining::{JoinOutcome, JoinStep, Joining};
+use crate::part_work::SyncPartWork;
 
 const RECONNECTS_IN_A_ROUND: u32 = 2;
 
@@ -36,6 +37,14 @@ impl SyncRounds {
             }
             ServerFailure::Refused(ErrorReply::Unauthorized) => {
                 self.reconnect(Joining::sign_in_again);
+                return;
+            }
+            ServerFailure::Refused(ErrorReply::CursorExpired) => {
+                self.pull_from_start(self.generation, false);
+                return;
+            }
+            ServerFailure::Refused(ErrorReply::GenerationMismatch { generation }) => {
+                self.pull_from_start(*generation, true);
                 return;
             }
             ServerFailure::Refused(_)
@@ -79,6 +88,10 @@ impl SyncRounds {
             JoinOutcome::Next(step) => {
                 let step = match step {
                     JoinStep::KeyStore(request) => RoundStep::Tell(ToApp::AskKeyStore(request)),
+                    JoinStep::PartWork(work @ SyncPartWork::JoinLibrary(_)) => {
+                        self.tell_status(SyncStatus::Syncing);
+                        RoundStep::RunPartWork(work)
+                    }
                     JoinStep::PartWork(work) => RoundStep::RunPartWork(work),
                     JoinStep::Account(request) => RoundStep::Account(request),
                 };

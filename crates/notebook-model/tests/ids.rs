@@ -50,3 +50,8 @@ fn an_id_is_written_as_a_uuid() {
         "01901234-5678-7000-8000-000000000000"
     );
 }
+
+#[test]
+fn an_id_says_the_time_it_was_made() {
+    assert_eq!(Id::new(TIME, RANDOM).time(), TIME);
+}

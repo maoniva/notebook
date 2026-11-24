@@ -33,6 +33,23 @@ impl KeyStoreServices {
         }
     }
 
+    /// The names a program syncs through: the tests' with a developer's server address, so that a developer's run
+    /// never reaches the person's real library key, and the app's own otherwise.
+    #[must_use]
+    pub fn for_program(address_is_a_developers: bool) -> Self {
+        if address_is_a_developers {
+            Self::of_tests()
+        } else {
+            Self::of_the_app()
+        }
+    }
+
+    /// The store of the library keys, which reach the person's other devices.
+    #[must_use]
+    pub fn library_keys_store(&self) -> SecretStore {
+        self.store(KeyStore::LibraryKeys)
+    }
+
     fn store(&self, store: KeyStore) -> SecretStore {
         match store {
             KeyStore::LibraryKeys => SecretStore {

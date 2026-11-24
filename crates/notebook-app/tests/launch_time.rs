@@ -131,3 +131,58 @@ fn with_the_clock_standing_still_typing_is_saved_a_pause_after_the_last_key() {
         )
     );
 }
+
+#[derive(Clone, Debug, Default)]
+struct MessagesSent(std::sync::Arc<std::sync::Mutex<Vec<notebook_sync_contract::ToEngine>>>);
+
+impl notebook_sync_contract::SyncEngineLink for MessagesSent {
+    fn send(
+        &self,
+        message: notebook_sync_contract::ToEngine,
+    ) -> Result<(), notebook_sync_contract::SyncEngineEnded> {
+        self.0.lock().expect("the messages").push(message);
+        Ok(())
+    }
+
+    fn try_receive(&self) -> Option<notebook_sync_contract::ToApp> {
+        None
+    }
+
+    fn wake_on_message(&self, _wake: notebook_sync_contract::EngineWake) {}
+}
+
+#[test]
+fn a_program_whose_clock_stands_still_closes_its_sync_engine_and_says_why() {
+    let test_folder = crate::support::new_test_folder();
+    let storage = notebook_test_support::start_storage_that_answers_at_once()
+        .expect("the storage thread starts");
+    let app = notebook_app::NotebookApp::new(
+        storage,
+        test_folder.path().join("library.sqlite"),
+        LAUNCH_TIME,
+        0,
+    )
+    .with_clock_standing_still();
+    let sent = MessagesSent::default();
+    let (_program, refused) = notebook_app::ProgramApp {
+        app,
+        frame_log: None,
+    }
+    .syncing_through(
+        Some(notebook_sync_contract::SyncEngine::over(sent.clone())),
+        notebook_app::KeyStoreServices::of_tests(),
+    );
+
+    assert_eq!(
+        refused.map(|refused| refused.to_string()),
+        Some(
+            "sync is off: the clock stands still at NOTEBOOK_LAUNCH_TIME, so new ids are numbered 1, 2, 3 as on \
+             any other device whose clock stands still, and would clash"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        *sent.0.lock().expect("the messages"),
+        [notebook_sync_contract::ToEngine::Close]
+    );
+}

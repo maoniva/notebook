@@ -70,7 +70,8 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
 
 - Run builds, tests and other heavy commands through `livetree task`, on Linux and on the Mac, for example
   `livetree task --heavy -- cargo test`. It queues work so the machine stays usable. `docs/machines.md` has the rest.
-- iOS means the simulator.
+- iOS means the simulator, but for the iPhone checks of `docs/installing.md`, such as `tools/sync-check-iphone.sh`,
+  which drive the paired iPhone.
 - Scratch data and generated libraries go under `/var/tmp`.
 - Use free services only.
 - The app's data folder is named `com.maoniva.notebook`. The folders of `com.avinoam.notebook` and

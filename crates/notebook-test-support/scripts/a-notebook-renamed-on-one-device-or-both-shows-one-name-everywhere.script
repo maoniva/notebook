@@ -1,0 +1,58 @@
+# A notebook renamed on A shows its new name on B once both sync. Renamed on both before either syncs, the name is a
+# plain field changed on both sides, so the copy the server holds first wins: A syncs first, and B shows A's name.
+devices A B
+notebook "Journal"
+note
+  body "Groceries"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: click menu button "Journal"
+on A: refresh
+on A: click menu item "Rename Notebook…"
+on A: refresh
+on A: type "Travel"
+on A: press key return
+on A: refresh
+on A: wait 800 ms
+on A: expect saves saved
+sync all
+on B: refresh
+on B: expect notebook named "Travel"
+on B: expect library notebooks "Travel" with 1 note
+
+on A: click menu button "Travel"
+on A: refresh
+on A: click menu item "Rename Notebook…"
+on A: refresh
+on A: type "Trips"
+on A: press key return
+on A: refresh
+on A: wait 800 ms
+on B: click menu button "Travel"
+on B: refresh
+on B: click menu item "Rename Notebook…"
+on B: refresh
+on B: type "Holidays"
+on B: press key return
+on B: refresh
+on B: wait 800 ms
+sync A
+sync B
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect unique order keys and notebook names
+on A: refresh
+on B: refresh
+on A: expect notebook named "Trips"
+on B: expect notebook named "Trips"
+
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

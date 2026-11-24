@@ -30,7 +30,8 @@ pub use part_work::{
 pub use payloads::{PAYLOAD_FORMAT, PayloadProblem, content_from_payload, payload};
 pub use record_names::{content_of_record_name, record_kind, record_name};
 pub use rounds::{
-    PUSH_PASSES, QUEUE_ROWS_READ, RoundStep, SLICE_ATTEMPTS, SLICE_RECORDS, SyncRounds,
+    PUSH_PASSES, QUEUE_ROWS_READ, RoundStep, SLICE_ATTEMPTS, SLICE_RECORDS,
+    SYNCING_TOLD_AFTER_MILLISECONDS, SyncRounds,
 };
 pub use sources::EngineSources;
 pub use starter::STARTER_NOTEBOOK_NAME;

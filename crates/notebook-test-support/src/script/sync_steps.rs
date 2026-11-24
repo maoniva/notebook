@@ -15,6 +15,8 @@ pub enum SyncStep {
     },
     /// The words of the sync status line, or none.
     ExpectSyncStatus(Option<String>),
+    /// Each status the device's engine told its app in its last round, in order.
+    ExpectRoundStatuses(Vec<SyncStatus>),
     /// The scripted sync engine sends the app this status.
     EngineSendsStatus(SyncStatus),
     /// Something done to the server of a script of several devices.
@@ -34,6 +36,10 @@ pub enum SyncStep {
     ExpectEveryDeviceOnTheOldestLibrary,
     /// The server deletes every library it holds, as the owner emptying it by hand would.
     ServerDeletesEveryLibrary,
+    /// The server moves every library it holds to its next generation, as the owner resetting it by hand would.
+    ServerStartsNextGenerations,
+    /// The reply to the next pull any device sends is lost, whatever requests come before it.
+    ServerLosesTheNextPullReply,
     /// A round on every device in turn, twice over, changes nothing.
     ExpectSyncsTwiceWithNothingNew,
     /// Every device's library file holds the same notebooks, notes and blocks.
@@ -55,6 +61,9 @@ pub enum ServerStep {
     IsFull,
     /// The library is counted as holding no bytes, so pushes fit again.
     HasRoom,
+    /// The server's clock is this many days after the harness's start, so that a push then forgets the deletions
+    /// older than the tombstones are kept.
+    ClockDaysOn(u32),
 }
 
 const SYNC_STATUSES: &[(&str, SyncStatus)] = &[
@@ -76,6 +85,10 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     ("sync", read_sync),
     ("on", read_on),
     ("expect sync status", read_expect_sync_status),
+    (
+        "expect sync statuses told in the last round",
+        read_expect_round_statuses,
+    ),
     ("sync engine sends status", |values| {
         Ok(Step::Sync(SyncStep::EngineSendsStatus(values.one_of(
             "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
@@ -103,6 +116,19 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("server deletes every library", |_| {
         Ok(Step::Sync(SyncStep::ServerDeletesEveryLibrary))
+    }),
+    ("server loses the reply to the next pull", |_| {
+        Ok(Step::Sync(SyncStep::ServerLosesTheNextPullReply))
+    }),
+    ("server starts the next generation of every library", |_| {
+        Ok(Step::Sync(SyncStep::ServerStartsNextGenerations))
+    }),
+    ("server clock is", |values| {
+        let days = count(values)?;
+        values.exactly("days")?;
+        values.exactly("on")?;
+        let days = u32::try_from(days).map_err(|_too_many| "too many days".to_owned())?;
+        Ok(Step::Sync(SyncStep::Server(ServerStep::ClockDaysOn(days))))
     }),
     ("expect every device syncs twice with nothing new", |_| {
         Ok(Step::Sync(SyncStep::ExpectSyncsTwiceWithNothingNew))
@@ -158,10 +184,35 @@ fn read_expect_sync_status(values: &mut Values) -> Result<Step, String> {
     ))))
 }
 
+fn read_expect_round_statuses(values: &mut Values) -> Result<Step, String> {
+    let mut statuses = Vec::new();
+    if values.next_is("none") {
+        values.exactly("none")?;
+        return Ok(Step::Sync(SyncStep::ExpectRoundStatuses(statuses)));
+    }
+    loop {
+        statuses.push(values.one_of(
+            "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
+            SYNC_STATUSES,
+        )?);
+        if values.rest_is_empty() {
+            return Ok(Step::Sync(SyncStep::ExpectRoundStatuses(statuses)));
+        }
+        values.exactly(",")?;
+    }
+}
+
 fn read_sync(values: &mut Values) -> Result<Step, String> {
     let device = values.word("a device's name")?.text.clone();
     let end = if values.rest_is_empty() {
         RoundEnd::AtRest
+    } else if values.next_is("with") {
+        for word in ["with", "each", "request", "taking"] {
+            values.exactly(word)?;
+        }
+        let milliseconds = values.number("a number of milliseconds")?;
+        values.exactly("ms")?;
+        RoundEnd::AtRestWithRequestsTaking(milliseconds)
     } else if values.next_is("losing") {
         for word in ["losing", "its", "push", "reply"] {
             values.exactly(word)?;

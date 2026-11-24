@@ -30,9 +30,9 @@ impl SyncRounds {
     }
 
     pub(super) fn start_push_pass(&mut self, pass: u32) {
+        self.starter = None;
         if pass > PUSH_PASSES {
             self.state = RoundState::Resting;
-            self.starter = None;
             return;
         }
         self.read_queue(pass, PushBatch::default(), ChangeNumber(0));
@@ -78,6 +78,7 @@ impl SyncRounds {
                 .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(settled)));
             return;
         }
+        self.progress.records_moved = true;
         let request = batch.request(self.generation);
         let signed = self.syncing_access().signed;
         self.state = RoundState::Pushing { pass, batch };

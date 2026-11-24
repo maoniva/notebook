@@ -258,7 +258,8 @@ A device that holds a library's key and is not yet one of its devices admits its
    library does not exist.
 
 The device that starts a library claims it with `POST /lib/:id/claim {device, verifier: SHA-256(P_0)}`, which
-answers `{libraryID, generation: 1}`, and answers the same to the same device again, so a lost reply is retried.
+answers `{libraryID, generation: 1}`, and answers the same again to any device the library has admitted, the one
+that made it among them, so a lost reply is retried; a device it has not admitted is refused `libraryExists`.
 
 **Each proof works once.** Every device with the key can work out every `P_n`, so a device is never shut out; but a
 proof that crosses the network, or lands in a log, cannot admit anyone after it is used. This is the Worker's
@@ -543,7 +544,10 @@ to the storage thread, as one request of storage's own did in this note's first 
 
 - **Part work carries its own way to answer**, the engine's channel, so storage has no reply type for it and still
   has one caller of its requests, the interface thread.
-- **Part work never writes a notebook, note or block.** `PartTransaction` gives no way to. Content from another
+- **Part work never writes a notebook, note or block.** `PartTransaction` gives no write of storage's own for them.
+  The `Database` it hands out could run any statement, so what keeps the part to its own tables is rule 4: the check
+  `database-queries` allows statements only in its module of statements, `sync_tables.rs`, which names no table of
+  storage's. Content from another
   device is written by storage's own request, `ApplyRemoteChange` ("Applying a slice"), which the interface thread
   sends.
 - **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
@@ -563,7 +567,11 @@ its backoff. One round runs at a time; a reason that comes during a round starts
   app waits"), so a second delay would only add to the time a note takes to reach another device.
 - **Pull before push,** so a push meets as few conflicts as possible and merges happen against the newest copy.
 - **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
-  `retryAfter` the server gave; `internal` doubles from 30 s to 15 minutes. Coming to the front retries at once.
+  `retryAfter` the server gave; every other refusal, `internal` and `quotaExceeded` among them, and a reply that
+  breaks the protocol double from 30 s to 15 minutes, since the device can do nothing about any of them sooner. A
+  round that ends without a failure starts the doublings again, and a request answered in a round that then fails
+  does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
+  once.
 - **At `Background`** the round under way finishes its request, a push starts if the change queue holds rows, and the
   socket closes. A device syncs only while the app is open.
 
@@ -581,7 +589,17 @@ equals the stored one.
   `sync_records` row set `unconfirmed`. When the pull ends, each row still unconfirmed is a record deleted on the
   server and is treated as a pulled deletion.
 - **`generationMismatch`**: nothing in this client resets a library, so it means the server was reset by hand; pull
-  from 0 as for an expired cursor, after forgetting every version and keeping the bases.
+  from 0 as for an expired cursor, after forgetting every version and keeping the bases, in the generation the
+  refusal names. A push refused this way does the same.
+- **How a pull from 0 confirms.** One piece of part work points the cursor at 0 of the generation and sets every
+  row `unconfirmed` (and, for a generation, forgets every version). Each page's records are then marked as held,
+  by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
+  equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
+  rows still unconfirmed are read 64 at a time, blocks first, then notes, then notebooks, and applied as pulled
+  deletions; only then is the cursor stored. **Every pull that starts from 0 does this**, a first pull after joining
+  too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
+  through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
+  pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
 - **`notFound` on the library** means the library is gone ("When a device's library is gone").
 
 ### Applying a slice
@@ -827,6 +845,9 @@ of that format's bit at that character. Then the spans are put in canonical form
 
 **Created** is a plain field. A note's created never changes after it is made, so the rule is only there for a copy
 that is wrong.
+
+A notebook's created is a plain field by the same rule, and it is stored as merged: a remote change writes a
+notebook's name and created both, so the base its receipt records is what the file holds.
 
 **Modified** is the later of the two copies, always. It says when a person last changed the note on any device, and
 that is the later one; it means the merged note sorts where the latest edit puts it, under the Edited order, on
@@ -1083,6 +1104,8 @@ multi-device harness run the same machine. What it settles:
   remote change of its own that removes the starter notebook's blocks, notes and notebook, none of them staying
   queued, and the app switches to the first notebook listed once the open one is gone. A starter notebook that the
   server holds as a record of the library joined, or that was written in or renamed since joining, is kept.
+  The engine keeps the starter notebook in mind until a page drops it or the pull has applied every page, so a round
+  that fails before then, offline or refused, leaves it to be dropped by the next.
 - **Leaving** happens at the end of a round whose push found nothing left to send: sign in to the younger library,
   `DELETE` it, delete its key, and clear `left_library_id`, so a crash leaves it to the next round.
 - **A library that is gone** is found by `notFound` on a pull or a push, or on signing in to the file's own library:
@@ -1397,6 +1420,12 @@ first in this table is shown:
 
 - **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the line flicker.
   While it waits, the line keeps what it showed.
+- **How the engine tells it.** A round tells nothing as it starts. It tells `Syncing` at its first step once it has
+  pulled a page that holds records or deletions, or sent a push, and `SYNCING_TOLD_AFTER_MILLISECONDS` (1,000) have
+  passed on the engine's clock since it started; at once when it points the file at a library it joins or starts
+  (`JoinLibrary`); and the state it ends in when it ends. So "Offline" and "Sync unavailable" stay until a round has
+  had a request answered and either ended or synced for a second. The step comes after a request is answered, so a
+  single request that takes longer shows "Syncing…" only once it is answered (`docs/not-yet.md`).
 - **The punctuation is typographic**: the dash is U+2013 with a space each side, the ellipsis U+2026, the
   apostrophe U+2019.
 - The status is part of what a script reads: `expect sync status "Up to date"`.
@@ -1458,7 +1487,7 @@ What went with the cut, found while making it (#148):
 |---|---|---|
 | `workers_dev = true` | `wrangler.toml` | Otherwise the Worker has no public address |
 | `QUOTA_BYTES = "500000000"` | `wrangler.toml` | The free plan stores 1 GB per object; 5 GiB would fail as `SQLITE_FULL` before `quotaExceeded` |
-| `prepare` writes no row | `src/RecordRoutes.ts`: the `prepare` case no longer calls `touchDevice`, which is removed from `src/Devices.ts`; `last_seen_at` is still set when a session opens | Once the free plan's rows written are used up for the day, a write fails; a `prepare` that writes would then stop pulls too, and only pushes should stop. Nothing reads `last_seen_at` now that the device list is cut |
+| `prepare` writes no row | `src/RecordRoutes.ts`: the `prepare` case no longer calls `touchDevice`, which is removed from `src/Devices.ts`; `last_seen_at` is still written at each sign-in, when a session opens | Once the free plan's rows written are used up for the day, a write fails; a `prepare` that writes would then stop pulls too, and only pushes should stop. The write at each sign-in stays, a row a session, though nothing reads `last_seen_at` now that the device list is cut |
 | A save against a tombstone | `src/Records.ts`, `Protocol/Records.ts` | Below |
 
 **A save against a tombstone.** Today `Batch.save` reads only live rows: a save with a version against a deleted

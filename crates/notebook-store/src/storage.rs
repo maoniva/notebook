@@ -10,7 +10,9 @@ use crate::database::{Database, DatabaseError};
 use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
 use crate::file_parts::{FilePart, open_file_parts};
-use crate::library_file::{BUSY_LOG_LIMIT, IDLE_LOG_LIMIT, checkpoint_past, open_library_file};
+use crate::library_file::{
+    BUSY_WRITE_AHEAD_LOG_LIMIT, IDLE_WRITE_AHEAD_LOG_LIMIT, checkpoint_past, open_library_file,
+};
 use crate::part_work::{Arrival, PartWorkSender, run_part_work};
 use crate::read::{read_at_launch, read_blocks, read_note};
 use crate::read_around::read_around;
@@ -267,11 +269,11 @@ impl StorageServer {
             }
             next_arrival = match arrivals.recv_timeout(IDLE_AFTER) {
                 Ok(arrived) => {
-                    checkpoint_between(library.as_mut(), BUSY_LOG_LIMIT);
+                    checkpoint_between(library.as_mut(), BUSY_WRITE_AHEAD_LOG_LIMIT);
                     Some(arrived)
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    checkpoint_between(library.as_mut(), IDLE_LOG_LIMIT);
+                    checkpoint_between(library.as_mut(), IDLE_WRITE_AHEAD_LOG_LIMIT);
                     arrivals.recv().ok()
                 }
                 Err(RecvTimeoutError::Disconnected) => None,

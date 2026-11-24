@@ -11,21 +11,30 @@
 # a package's several programs is named with its package, as notebook-test-support/measure-slice-writing. Run it
 # through livetree, as `livetree task --heavy -- <this> <platform> [program]`. With --debug it builds a developer
 # build in place of the release, under target/<target>/debug, which reads NOTEBOOK_SYNC_SERVER at launch and so
-# syncs through the test key stores.
+# syncs through the test key stores. With --with-sync-server it builds in the sync server's address from
+# config/sync-server (tools/built-in-sync-server.sh), so the program syncs through the app's own key stores; without
+# it the build has no address built in, whatever the environment holds.
 #
-# Usage: tools/build-apple-linux.sh [--debug] ios|macos [program]
+# Usage: tools/build-apple-linux.sh [--debug] [--with-sync-server] ios|macos [program]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
+. "$repository_root/tools/built-in-sync-server.sh"
 
+usage="usage: $0 [--debug] [--with-sync-server] ios|macos [program]"
 profile=--release
 if [ "${1:-}" = "--debug" ]; then
     profile=
     shift
 fi
-[ $# -eq 1 ] || [ $# -eq 2 ] || { echo "usage: $0 [--debug] ios|macos [program]" >&2; exit 2; }
-choose_apple_platform "$1" "usage: $0 [--debug] ios|macos [program]"
+with_sync_server=no
+if [ "${1:-}" = "--with-sync-server" ]; then
+    with_sync_server=yes
+    shift
+fi
+[ $# -eq 1 ] || [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
+choose_apple_platform "$1" "$usage"
 if [ "$apple_platform" = ios ]; then
     program=${2:-notebook-ios}
 else
@@ -39,6 +48,12 @@ esac
 for command in clang llvm-ar; do
     command -v "$command" >/dev/null || { echo "$command is missing: run tools/setup-linux.sh" >&2; exit 1; }
 done
+
+if [ "$with_sync_server" = yes ]; then
+    use_built_in_sync_server
+else
+    use_no_built_in_sync_server
+fi
 
 cd "$repository_root"
 sdk=$(cd "$sdk_link" && pwd -P)

@@ -24,7 +24,13 @@
 # checkout's generate-library. Either must be a library of the version the build reads. The install page then says
 # to delete the app first, since a phone with the app installed keeps its library.
 #
+# With --with-sync-server, the build has the sync server's address from config/sync-server built in
+# (tools/built-in-sync-server.sh), never printed, so the app on the phone syncs the library it opens with the owner's
+# real library key in iCloud Keychain; without it the build has no address and syncs nothing. It changes nothing for
+# a binary --binary names.
+#
 # Usage: tools/share-iphone.sh [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large]
+#                              [--with-sync-server]
 #        tools/share-iphone.sh --stop
 #        tools/share-iphone.sh --status
 set -eu
@@ -41,7 +47,8 @@ case "$machine" in
 esac
 tailscale=${NOTEBOOK_TAILSCALE:-$tailscale}
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] | --stop | --status"
+. "$repository_root/tools/built-in-sync-server.sh"
+usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] [--with-sync-server] | --stop | --status"
 umask 077
 
 serve_status() {
@@ -181,8 +188,10 @@ esac
 expires=7d
 binary=""
 library=""
+with_sync_server=""
 while [ $# -gt 0 ]; do
     case "$1" in
+        --with-sync-server) with_sync_server=--with-sync-server; shift ;;
         --library) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; library=$2; shift 2 ;;
         --expires) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; expires=$2; shift 2 ;;
         --binary) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; binary=$2; shift 2 ;;
@@ -226,10 +235,15 @@ build_number=$(( $(date +%s) / 60 ))
 if [ -z "$binary" ]; then
     echo "Building notebook-ios for an iPhone from $branch at $(git rev-parse --short HEAD)"
     if [ "$machine" = Darwin ]; then
+        if [ -n "$with_sync_server" ]; then
+            use_built_in_sync_server
+        else
+            use_no_built_in_sync_server
+        fi
         IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
             cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
     else
-        livetree task --heavy -- tools/build-apple-linux.sh ios
+        livetree task --heavy -- tools/build-apple-linux.sh $with_sync_server ios
     fi
     binary=target/aarch64-apple-ios/release/notebook-ios
 fi

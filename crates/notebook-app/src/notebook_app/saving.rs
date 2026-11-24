@@ -44,6 +44,12 @@ impl NotebookApp {
         self
     }
 
+    /// Whether the clock stands still ([`Self::with_clock_standing_still`]).
+    #[must_use]
+    pub const fn clock_stands_still(&self) -> bool {
+        self.wall_clock.stands_still
+    }
+
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
         if self.wall_clock.stands_still {
             self.wall_clock.launch_time

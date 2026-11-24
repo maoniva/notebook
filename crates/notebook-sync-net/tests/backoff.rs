@@ -61,3 +61,20 @@ fn starting_again_brings_back_the_first_waits() {
         (Duration::from_secs(2), Duration::from_secs(30))
     );
 }
+
+#[test]
+fn rounds_that_each_pull_and_are_then_refused_wait_ever_longer_until_one_ends_without_failure() {
+    let mut backoff = Backoff::default();
+    let refused = ServerFailure::Refused(ErrorReply::QuotaExceeded);
+    let seen: Vec<Option<u64>> = [
+        Some(&refused),
+        Some(&refused),
+        Some(&refused),
+        None,
+        Some(&refused),
+    ]
+    .into_iter()
+    .map(|failure| backoff.wait_after_round(failure).map(|wait| wait.as_secs()))
+    .collect();
+    assert_eq!(seen, vec![Some(30), Some(60), Some(120), None, Some(30)]);
+}

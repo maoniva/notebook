@@ -87,7 +87,7 @@ pub trait Database {
     /// # Errors
     ///
     /// Returns the operating system's failure to read the log's size.
-    fn log_bytes(&mut self) -> Result<u64, DatabaseError>;
+    fn write_ahead_log_bytes(&self) -> Result<u64, DatabaseError>;
 }
 
 impl<D: Database + ?Sized> Database for &mut D {
@@ -111,7 +111,7 @@ impl<D: Database + ?Sized> Database for &mut D {
         (**self).copy_file(copy)
     }
 
-    fn log_bytes(&mut self) -> Result<u64, DatabaseError> {
-        (**self).log_bytes()
+    fn write_ahead_log_bytes(&self) -> Result<u64, DatabaseError> {
+        (**self).write_ahead_log_bytes()
     }
 }

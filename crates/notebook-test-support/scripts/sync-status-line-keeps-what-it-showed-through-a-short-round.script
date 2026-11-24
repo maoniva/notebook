@@ -1,0 +1,42 @@
+# The engine tells "Syncing…" all through joining, and otherwise only once a round has moved records for a second,
+# so a round that takes no time, as the push after a save does, tells no status but the one it ends in, and the line
+# does not flicker. "Offline" holds through the next round until that round ends, rather than giving way to
+# "Syncing…" as it starts.
+
+devices A B apart
+library empty
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: window gains focus
+on A: type "Written on A"
+on A: wait 1000 ms
+on B: refresh
+
+sync A
+on A: expect sync statuses told in the last round syncing, up to date
+sync B
+library keys reach every device
+sync B
+on B: expect sync statuses told in the last round syncing, up to date
+on B: expect sync status "Up to date"
+
+on A: type " again"
+on A: wait 800 ms
+sync A
+on A: expect sync statuses told in the last round none
+on A: expect sync status "Up to date"
+
+on A: type " and again"
+on A: wait 800 ms
+server loses the next reply
+sync A
+on A: expect sync statuses told in the last round offline
+sync A
+on A: expect sync statuses told in the last round up to date
+
+on A: refresh
+on B: refresh
