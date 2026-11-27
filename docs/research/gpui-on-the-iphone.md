@@ -138,6 +138,24 @@ Time from the start of a frame's refresh (the display link's timestamp) to the f
   frames.
 - Nothing here reached one refresh.
 
+**Skia's first use on a later launch.** The measuring build was deleted, installed again and run three times, the
+third after other apps had been opened in between (`20261127T232501Z`, `232703Z` and `232909Z`, each
+`-itself-whole.json`). The build has no cache of Skia's own switched on and no warm-up frame, so what a later
+launch gains is what Metal keeps on disk by itself.
+
+| | Skia starts and keeps 3 images | Skia's first composing frame | Our plain pass's first frame |
+|---|---|---|---|
+| First launch after the install | 131.8 | 57.0 | 125.6 |
+| Second launch | 37.4 | 4.2 | 9.4 |
+| Third launch, other apps opened in between | 50.2 | 5.8 | 13.3 |
+
+- A later launch starts Skia in about a third of the time, and the 55 ms composing frame goes.
+- Opening other apps in between did not take the gain away. The third launch is a little slower than the second
+  in every column, which one run of each cannot tell from chance.
+- The first launch after an install still pays in full. Only a warm-up frame hides that.
+- In the second and third launches, two early frames of Skia's waiting full redraw took 20 and 16 ms, which the
+  first launch did not show. Not looked into.
+
 ## Results on the Mac and in the simulator
 
 Neither says much about the phone; they show the app and the patch work.
