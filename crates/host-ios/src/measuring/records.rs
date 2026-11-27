@@ -3,13 +3,15 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::time::{Duration, Instant};
 
-use drawing_vello::measuring::{Marker, take_drawn_parts, take_finished_markers};
+use drawing_vello::measuring::{
+    Marker, take_drawn_parts, take_finished_markers, take_presented_markers,
+};
 
 const NO_CAUSE: &str = "other";
 /// A gap between two frames at least this long is a pause between two motions, not a slow frame.
 const PAUSE_MS: f64 = 250.0;
 const TICK_COLUMNS: [&str; 4] = ["at_ms", "refresh_ms", "frame_wanted", "frame_presented"];
-const FRAME_COLUMNS: [&str; 14] = [
+const FRAME_COLUMNS: [&str; 15] = [
     "at_ms",
     "cause",
     "events_ms",
@@ -24,6 +26,7 @@ const FRAME_COLUMNS: [&str; 14] = [
     "tick_ms",
     "refresh_ms",
     "graphics_card_finished_after_submit_ms",
+    "presented_ms",
 ];
 
 /// One frame presented while a section recorded, with each part in milliseconds.
@@ -59,6 +62,10 @@ pub struct FrameParts {
     pub graphics_card_ms: Option<f64>,
     /// The markers committed after the frame's commands that are not yet known to have finished.
     pub markers: Vec<Marker>,
+    /// The marker of the frame's last layer, whose drawable says when it reached the screen.
+    pub presented_marker: Option<Marker>,
+    /// When the frame reached the screen, on the clock of `tick`, where the drawable said; 0 when it never did.
+    pub presented_ms: Option<f64>,
 }
 
 impl FrameParts {
@@ -263,6 +270,8 @@ pub fn note_frame(display_list: Duration, presented: bool) {
             tick,
             graphics_card_ms: None,
             markers: parts.iter().filter_map(|parts| parts.marker).collect(),
+            presented_marker: parts.iter().filter_map(|parts| parts.marker).last(),
+            presented_ms: None,
         });
         recorder.frame_in_layout_pass = true;
     });
@@ -284,11 +293,25 @@ pub fn note_layout_pass(spent: Duration) {
 
 thread_local! {
     static FINISHED: RefCell<HashMap<Marker, Duration>> = RefCell::new(HashMap::new());
+    static PRESENTED: RefCell<HashMap<Marker, f64>> = RefCell::new(HashMap::new());
+}
+
+fn fill_presented_times(sections: &mut [Section]) {
+    PRESENTED.with_borrow_mut(|presented| {
+        presented.extend(take_presented_markers());
+        for frame in sections.iter_mut().flat_map(|section| &mut section.frames) {
+            if let Some(at) = frame.presented_marker.and_then(|marker| presented.remove(&marker)) {
+                frame.presented_ms = Some(at);
+                frame.presented_marker = None;
+            }
+        }
+    });
 }
 
 /// Gives each frame of `sections` whose markers have all finished the time the graphics card took to finish its
 /// commands: the longest of its markers' times, since a frame's layers are drawn one after another.
 pub fn fill_graphics_card_times(sections: &mut [Section]) {
+    fill_presented_times(sections);
     FINISHED.with_borrow_mut(|finished| {
         finished.extend(take_finished_markers());
         for frame in sections.iter_mut().flat_map(|section| &mut section.frames) {
@@ -370,7 +393,7 @@ fn summary_of(section: &Section, shortest_refresh_ms: f64) -> Summary {
     let column = |value: fn(&FrameParts) -> Option<f64>| -> Vec<f64> {
         section.frames.iter().filter_map(value).collect()
     };
-    let columns: [(&'static str, Vec<f64>); 11] = [
+    let columns: [(&'static str, Vec<f64>); 12] = [
         ("events_ms", column(|frame| Some(frame.events_ms))),
         (
             "display_list_ms",
@@ -395,6 +418,13 @@ fn summary_of(section: &Section, shortest_refresh_ms: f64) -> Summary {
         (
             "graphics_card_finished_after_submit_ms",
             column(|frame| frame.graphics_card_ms),
+        ),
+        (
+            "on_screen_after_tick_ms",
+            column(|frame| {
+                let presented = frame.presented_ms.filter(|presented| *presented > 0.0)?;
+                Some(presented - frame.tick?.0)
+            }),
         ),
         ("since_last_frame_ms", moving.clone()),
     ];
@@ -509,6 +539,7 @@ fn json_of_frame(frame: &FrameParts) -> String {
         json_optional(frame.tick.map(|tick| tick.0)),
         json_optional(frame.tick.map(|tick| tick.1)),
         json_optional(frame.graphics_card_ms),
+        json_optional(frame.presented_ms),
     ];
     format!("[{}]", cells.join(","))
 }

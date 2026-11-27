@@ -63,6 +63,25 @@ pub fn take_finished_markers() -> Vec<(Marker, Duration)> {
         .unwrap_or_default()
 }
 
+static PRESENTED_MARKERS: Mutex<Vec<(Marker, f64)>> = Mutex::new(Vec::new());
+
+/// Notes, from any thread, that the drawable of `marker`'s frame reached the screen at `presented_ms`, on the clock
+/// of the display link; 0 when it never did.
+pub fn note_presented(marker: Marker, presented_ms: f64) {
+    if let Ok(mut presented) = PRESENTED_MARKERS.lock() {
+        presented.push((marker, presented_ms));
+    }
+}
+
+/// Every marker whose drawable was presented since the last call, with when, on the clock of the display link.
+#[must_use]
+pub fn take_presented_markers() -> Vec<(Marker, f64)> {
+    PRESENTED_MARKERS
+        .lock()
+        .map(|mut presented| std::mem::take(&mut *presented))
+        .unwrap_or_default()
+}
+
 /// How long each part of drawing one display list onto one target took.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DrawnParts {

@@ -68,7 +68,7 @@ fn a_post_is_json_with_every_frame_and_a_summary_of_each_section() {
     );
     assert!(
         json.contains(
-            ",\"scroll\",0.000,2.000,0.000,0.000,0.000,0.000,null,0,null,null,null,null]"
+            ",\"scroll\",0.000,2.000,0.000,0.000,0.000,0.000,null,0,null,null,null,null,null]"
         )
     );
     let text = text_of_summaries(&[], &[section], 16.667);
@@ -146,7 +146,7 @@ fn a_frame_gets_the_graphics_cards_time_once_every_marker_of_its_layers_has_fini
     assert!(json.contains(
         "\"graphics_card_finished_after_submit_ms\":{\"median\":6.000,\"95_in_100\":6.000,\"slowest\":6.000}"
     ));
-    assert!(json.contains(",null,null,6.000]"));
+    assert!(json.contains(",null,null,6.000,null]"));
 }
 
 #[test]

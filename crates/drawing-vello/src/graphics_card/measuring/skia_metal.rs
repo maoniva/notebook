@@ -16,7 +16,7 @@ use skia_safe::{AlphaType, Color, ColorType, Image, ImageInfo, Surface};
 
 use super::metal::{marker_buffer, metal_device, metal_queue};
 use super::skia::{SkiaDrawn, SkiaFonts, draw_display_list};
-use super::{DrawnParts, note_drawn_parts, waits_for_graphics_card};
+use super::{DrawnParts, note_drawn_parts, note_presented, waits_for_graphics_card};
 use crate::graphics_card::GraphicsCardRenderer;
 
 /// What Skia draws onto a drawable.
@@ -224,6 +224,21 @@ impl SkiaOnMetal {
         }
         // SAFETY: the caller promises the pointer is to a live drawable, used here on the main thread.
         let drawable: &ProtocolObject<dyn MTLDrawable> = unsafe { target.drawable.cast().as_ref() };
+        let presented = block2::RcBlock::new(
+            move |drawable: NonNull<ProtocolObject<dyn MTLDrawable>>| {
+                // SAFETY: Metal passes the live drawable that was presented.
+                let presented_s = unsafe { drawable.as_ref() }.presentedTime();
+                note_presented(marker, presented_s * 1000.0);
+            },
+        );
+        // SAFETY: every object answers `respondsToSelector:`, and the simulator's drawables have no such handler.
+        let tells_when_presented: bool = unsafe {
+            objc2::msg_send![drawable, respondsToSelector: objc2::sel!(addPresentedHandler:)]
+        };
+        if tells_when_presented {
+            // SAFETY: Metal copies the block and calls it once, on a thread of its own; it captures plain data.
+            unsafe { drawable.addPresentedHandler(block2::RcBlock::as_ptr(&presented)) };
+        }
         drawable.present();
         parts.submit_and_present += lap();
         note_drawn_parts(parts);
