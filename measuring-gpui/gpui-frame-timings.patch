@@ -1,0 +1,379 @@
+diff --git a/crates/gpui/src/frame_timing.rs b/crates/gpui/src/frame_timing.rs
+new file mode 100644
+index 0000000..36f11de
+--- /dev/null
++++ b/crates/gpui/src/frame_timing.rs
+@@ -0,0 +1,157 @@
++//! Frame timings for Notebook's measuring build. This file is a patch and is not part of GPUI.
++//!
++//! One `Tick` is one call of the window's frame request, on the main thread. The renderer adds what it timed, and
++//! Metal's completed and presented handlers add theirs from their own threads, joined to a tick by `frame`.
++
++use std::cell::{Cell, RefCell};
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++use std::sync::{Mutex, OnceLock};
++use std::time::Instant;
++
++static RECORDING: AtomicBool = AtomicBool::new(false);
++static WAITING_FOR_GRAPHICS_CARD: AtomicBool = AtomicBool::new(false);
++static NEXT_FRAME: AtomicU64 = AtomicU64::new(1);
++static EPOCH: OnceLock<Instant> = OnceLock::new();
++static TICKS: Mutex<Vec<Tick>> = Mutex::new(Vec::new());
++static FINISHED: Mutex<Vec<Finished>> = Mutex::new(Vec::new());
++static PRESENTED: Mutex<Vec<Presented>> = Mutex::new(Vec::new());
++
++thread_local! {
++    static CURRENT: RefCell<Option<Tick>> = const { RefCell::new(None) };
++    static DISPLAY_LINK: Cell<Option<(f64, f64)>> = const { Cell::new(None) };
++}
++
++/// One call of the window's frame request.
++#[derive(Clone, Debug, Default)]
++pub struct Tick {
++    pub began_s: f64,
++    pub ended_s: f64,
++    pub display_link_timestamp_s: Option<f64>,
++    pub display_link_target_s: Option<f64>,
++    pub draw_ms: Option<f64>,
++    pub present_ms: Option<f64>,
++    pub frame: Option<u64>,
++    pub next_drawable_ms: Option<f64>,
++    pub encode_ms: Option<f64>,
++    pub commit_ms: Option<f64>,
++    pub wait_ms: Option<f64>,
++    pub committed_s: Option<f64>,
++    pub glyphs: usize,
++    /// Which section of the measuring pass drew this tick's frame, set by the app as it renders; 0 for none.
++    pub section: u32,
++    pub quads: usize,
++}
++
++/// What Metal said when a frame's command buffer completed.
++#[derive(Clone, Debug)]
++pub struct Finished {
++    pub frame: u64,
++    pub graphics_card_ms: f64,
++    pub kernel_ms: f64,
++    pub completed_s: f64,
++}
++
++/// When a frame's drawable reached the screen, on the display link's clock; 0 when it never did.
++#[derive(Clone, Debug)]
++pub struct Presented {
++    pub frame: u64,
++    pub presented_time_s: f64,
++}
++
++/// Everything recorded since the last `take`.
++#[derive(Clone, Debug, Default)]
++pub struct Recorded {
++    pub ticks: Vec<Tick>,
++    pub finished: Vec<Finished>,
++    pub presented: Vec<Presented>,
++}
++
++pub fn seconds_now() -> f64 {
++    EPOCH.get_or_init(Instant::now).elapsed().as_secs_f64()
++}
++
++pub fn set_recording(on: bool) {
++    seconds_now();
++    RECORDING.store(on, Ordering::Relaxed);
++}
++
++pub fn recording() -> bool {
++    RECORDING.load(Ordering::Relaxed)
++}
++
++/// Whether the renderer waits for the graphics card to finish a frame before it presents it.
++pub fn set_waiting_for_graphics_card(on: bool) {
++    WAITING_FOR_GRAPHICS_CARD.store(on, Ordering::Relaxed);
++}
++
++pub fn waiting_for_graphics_card() -> bool {
++    WAITING_FOR_GRAPHICS_CARD.load(Ordering::Relaxed)
++}
++
++pub fn take() -> Recorded {
++    Recorded {
++        ticks: std::mem::take(&mut *TICKS.lock().unwrap()),
++        finished: std::mem::take(&mut *FINISHED.lock().unwrap()),
++        presented: std::mem::take(&mut *PRESENTED.lock().unwrap()),
++    }
++}
++
++pub fn display_link(timestamp_s: f64, target_s: f64) {
++    DISPLAY_LINK.with(|link| link.set(Some((timestamp_s, target_s))));
++}
++
++pub struct TickGuard(bool);
++
++impl TickGuard {
++    pub fn begin() -> Self {
++        if !recording() {
++            return Self(false);
++        }
++        let link = DISPLAY_LINK.with(Cell::take);
++        CURRENT.with(|current| {
++            *current.borrow_mut() = Some(Tick {
++                began_s: seconds_now(),
++                display_link_timestamp_s: link.map(|link| link.0),
++                display_link_target_s: link.map(|link| link.1),
++                ..Tick::default()
++            });
++        });
++        Self(true)
++    }
++}
++
++impl Drop for TickGuard {
++    fn drop(&mut self) {
++        if !self.0 {
++            return;
++        }
++        if let Some(mut tick) = CURRENT.with(|current| current.borrow_mut().take()) {
++            tick.ended_s = seconds_now();
++            TICKS.lock().unwrap().push(tick);
++        }
++    }
++}
++
++pub fn with_tick(change: impl FnOnce(&mut Tick)) {
++    CURRENT.with(|current| {
++        if let Some(tick) = current.borrow_mut().as_mut() {
++            change(tick);
++        }
++    });
++}
++
++pub fn milliseconds_since(began: Instant) -> f64 {
++    began.elapsed().as_secs_f64() * 1000.0
++}
++
++pub fn next_frame() -> u64 {
++    NEXT_FRAME.fetch_add(1, Ordering::Relaxed)
++}
++
++pub fn finished(finished: Finished) {
++    FINISHED.lock().unwrap().push(finished);
++}
++
++pub fn presented(presented: Presented) {
++    PRESENTED.lock().unwrap().push(presented);
++}
+diff --git a/crates/gpui/src/gpui.rs b/crates/gpui/src/gpui.rs
+index abd966d..283ca51 100644
+--- a/crates/gpui/src/gpui.rs
++++ b/crates/gpui/src/gpui.rs
+@@ -21,6 +21,8 @@ pub extern crate subsecond;
+ extern crate self as gpui;
+ 
+ pub mod colors;
++#[allow(missing_docs)]
++pub mod frame_timing;
+ pub mod prelude;
+ pub mod profiler;
+ 
+diff --git a/crates/gpui/src/window.rs b/crates/gpui/src/window.rs
+index 0ff98bb..ab70de4 100644
+--- a/crates/gpui/src/window.rs
++++ b/crates/gpui/src/window.rs
+@@ -1914,6 +1914,7 @@ impl Window {
+             let mut deferred_force_render = false;
+             let mut frame_pacer = FramePacer::default();
+             move |request_frame_options| {
++                let _tick = crate::frame_timing::TickGuard::begin();
+                 #[cfg(feature = "profiler")]
+                 let (_foreground_turn, window_id) = {
+                     let foreground_turn = profiler::journal::foreground_turn();
+@@ -2083,7 +2084,12 @@ impl Window {
+                                     // atlas tile references after a GPU device recovery.
+                                     window.refresh();
+                                 }
++                                let draw_began = Instant::now();
+                                 let arena_clear_needed = window.draw(cx);
++                                crate::frame_timing::with_tick(|tick| {
++                                    tick.draw_ms =
++                                        Some(crate::frame_timing::milliseconds_since(draw_began));
++                                });
+                                 window.advance_scene_animations(cx);
+                                 window.present();
+                                 arena_clear_needed.clear(cx);
+@@ -4041,7 +4047,15 @@ impl Window {
+         let _foreground_turn = profiler::journal::foreground_turn();
+         #[cfg(feature = "profiler")]
+         let present_start = Instant::now();
++        let present_began = Instant::now();
+         self.platform_window.draw(&self.rendered_frame.scene);
++        crate::frame_timing::with_tick(|tick| {
++            tick.present_ms = Some(crate::frame_timing::milliseconds_since(present_began));
++            tick.glyphs = self.rendered_frame.scene.monochrome_sprites.len()
++                + self.rendered_frame.scene.subpixel_sprites.len()
++                + self.rendered_frame.scene.polychrome_sprites.len();
++            tick.quads = self.rendered_frame.scene.quads.len();
++        });
+         #[cfg(feature = "profiler")]
+         self.window_profiler.record_present(
+             present_start,
+diff --git a/crates/gpui_apple/Cargo.toml b/crates/gpui_apple/Cargo.toml
+index 82fc825..ccd657f 100644
+--- a/crates/gpui_apple/Cargo.toml
++++ b/crates/gpui_apple/Cargo.toml
+@@ -50,6 +50,7 @@ objc2-metal = { version = "0.3.2", default-features = false, features = [
+     "std",
+     "block2",
+     "dispatch2",
++    "objc2-core-foundation",
+     "MTLAllocation",
+     "MTLBlitCommandEncoder",
+     "MTLBuffer",
+@@ -76,7 +77,7 @@ pathfinder_geometry = { workspace = true, optional = true }
+ smallvec.workspace = true
+ thiserror.workspace = true
+ 
+-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.build-dependencies]
++[build-dependencies]
+ cbindgen.workspace = true
+ 
+ [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+diff --git a/crates/gpui_apple/build.rs b/crates/gpui_apple/build.rs
+index 47c0e41..86c7380 100644
+--- a/crates/gpui_apple/build.rs
++++ b/crates/gpui_apple/build.rs
+@@ -1,11 +1,13 @@
+ #![allow(clippy::disallowed_methods, reason = "build scripts are exempt")]
+ 
+ fn main() {
+-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+-    apple_build::run();
++    // Notebook's measuring build: decide by the target, not the host, so the crate builds for Apple on Linux.
++    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
++    if target_os == "macos" || target_os == "ios" {
++        apple_build::run();
++    }
+ }
+ 
+-#[cfg(any(target_os = "macos", target_os = "ios"))]
+ mod apple_build {
+     #[cfg(not(feature = "runtime_shaders"))]
+     use std::ffi::OsString;
+diff --git a/crates/gpui_apple/src/metal_renderer.rs b/crates/gpui_apple/src/metal_renderer.rs
+index 60144de..1849933 100644
+--- a/crates/gpui_apple/src/metal_renderer.rs
++++ b/crates/gpui_apple/src/metal_renderer.rs
+@@ -471,6 +471,8 @@ impl MetalRenderer {
+             self.shows_native_views = shows_native_views;
+             layer.setOpaque(self.opaque && !shows_native_views);
+         }
++        let timing = gpui::frame_timing::recording();
++        let draw_began = std::time::Instant::now();
+         let Some(drawable) = layer.nextDrawable() else {
+             log::error!(
+                 "failed to retrieve next drawable, drawable size: {:?}",
+@@ -478,6 +480,7 @@ impl MetalRenderer {
+             );
+             return;
+         };
++        let got_drawable = std::time::Instant::now();
+         // The drawable was sized when the layer handed it out, which can be
+         // before a resize the layer has since taken.
+         let texture = drawable.texture();
+@@ -494,7 +497,59 @@ impl MetalRenderer {
+             }
+         };
+ 
+-        if self.presents_with_transaction {
++        let encoded = std::time::Instant::now();
++        let frame = gpui::frame_timing::next_frame();
++        if timing {
++            let completed = RcBlock::new(
++                move |command_buffer: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
++                    // SAFETY: Metal passes the live command buffer that completed.
++                    let command_buffer = unsafe { command_buffer.as_ref() };
++                    gpui::frame_timing::finished(gpui::frame_timing::Finished {
++                        frame,
++                        graphics_card_ms: (command_buffer.GPUEndTime()
++                            - command_buffer.GPUStartTime())
++                            * 1000.0,
++                        kernel_ms: (command_buffer.kernelEndTime()
++                            - command_buffer.kernelStartTime())
++                            * 1000.0,
++                        completed_s: gpui::frame_timing::seconds_now(),
++                    });
++                },
++            );
++            let presented = RcBlock::new(
++                move |drawable: ptr::NonNull<ProtocolObject<dyn objc2_metal::MTLDrawable>>| {
++                    // SAFETY: Metal passes the live drawable that was presented.
++                    let drawable = unsafe { drawable.as_ref() };
++                    gpui::frame_timing::presented(gpui::frame_timing::Presented {
++                        frame,
++                        presented_time_s: drawable.presentedTime(),
++                    });
++                },
++            );
++            // The iOS simulator's drawables have no presented handler.
++            // SAFETY: every object answers `respondsToSelector:`.
++            let tells_when_presented: bool = unsafe {
++                objc2::msg_send![&*drawable, respondsToSelector: objc2::sel!(addPresentedHandler:)]
++            };
++            // SAFETY: Metal copies each block and calls it once.
++            unsafe {
++                command_buffer.addCompletedHandler(RcBlock::as_ptr(&completed));
++                if tells_when_presented {
++                    objc2_metal::MTLDrawable::addPresentedHandler(
++                        &*drawable,
++                        RcBlock::as_ptr(&presented),
++                    );
++                }
++            }
++        }
++        let mut wait_ms = None;
++        if timing && gpui::frame_timing::waiting_for_graphics_card() {
++            command_buffer.commit();
++            let wait_began = std::time::Instant::now();
++            command_buffer.waitUntilCompleted();
++            wait_ms = Some(gpui::frame_timing::milliseconds_since(wait_began));
++            drawable.present();
++        } else if self.presents_with_transaction {
+             command_buffer.commit();
+             command_buffer.waitUntilScheduled();
+             drawable.present();
+@@ -502,6 +557,20 @@ impl MetalRenderer {
+             command_buffer.presentDrawable(ProtocolObject::from_ref(&*drawable));
+             command_buffer.commit();
+         }
++        if timing {
++            let committed_s = gpui::frame_timing::seconds_now();
++            gpui::frame_timing::with_tick(|tick| {
++                tick.frame = Some(frame);
++                tick.next_drawable_ms =
++                    Some((got_drawable - draw_began).as_secs_f64() * 1000.0);
++                tick.encode_ms = Some((encoded - got_drawable).as_secs_f64() * 1000.0);
++                tick.commit_ms = Some(
++                    gpui::frame_timing::milliseconds_since(encoded) - wait_ms.unwrap_or(0.0),
++                );
++                tick.wait_ms = wait_ms;
++                tick.committed_s = Some(committed_s);
++            });
++        }
+     }
+ 
+     fn render_frame(
+diff --git a/crates/gpui_ios/src/ios/application.rs b/crates/gpui_ios/src/ios/application.rs
+index addd040..7def915 100644
+--- a/crates/gpui_ios/src/ios/application.rs
++++ b/crates/gpui_ios/src/ios/application.rs
+@@ -289,7 +289,11 @@ define_class!(
+         }
+ 
+         #[unsafe(method(renderFrame:))]
+-        fn render_frame(&self, _display_link: &CADisplayLink) {
++        fn render_frame(&self, display_link: &CADisplayLink) {
++            gpui::frame_timing::display_link(
++                display_link.timestamp(),
++                display_link.targetTimestamp(),
++            );
+             if let Some(platform) = self.ivars().upgrade() {
+                 platform.application.with_windows(IosWindowState::request_frame);
+             }

@@ -1,0 +1,26 @@
+[package]
+name = "notebook-measuring-gpui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "notebook-measuring-gpui"
+path = "src/main.rs"
+
+[dependencies]
+gpui = { path = "../zed/crates/gpui" }
+gpui_platform = { path = "../zed/crates/gpui_platform", features = ["runtime_shaders", "font-kit", "x11", "wayland"] }
+libc = "0.2"
+serde_json = "1"
+
+[patch.crates-io]
+async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
+async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
+calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

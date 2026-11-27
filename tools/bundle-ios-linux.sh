@@ -8,7 +8,8 @@
 # signing.log in that folder. With --starter-library, the bundle carries that library file as
 # starter-library.sqlite, which the app copies into its data folder when it starts with no library there. With
 # --measuring first, the bundle is the measuring build's, com.maoniva.notebook.measuring, which installs beside the
-# app (tools/iphone-measuring.sh).
+# app (tools/iphone-measuring.sh). With --measuring-gpui first, it is the GPUI measuring app's,
+# com.maoniva.notebook.measuring.gpui (tools/gpui-measuring.sh), whose binary is kept under the name notebook-ios.
 #
 # Usage: tools/bundle-ios-linux.sh [--measuring] [--build-number <n>] [--starter-library <library file>]
 #        <notebook-ios binary> <app bundle to make, ending in .app>
@@ -24,6 +25,9 @@ build_number=0
 starter_library=""
 if [ "${1:-}" = "--measuring" ]; then
     app_identifier=com.maoniva.notebook.measuring
+    shift
+elif [ "${1:-}" = "--measuring-gpui" ]; then
+    app_identifier=com.maoniva.notebook.measuring.gpui
     shift
 fi
 if [ "${1:-}" = "--build-number" ] && [ $# -ge 2 ]; then

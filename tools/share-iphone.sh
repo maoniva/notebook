@@ -30,6 +30,10 @@
 # names another. That share has a folder, a Serve port (47444 to 127.0.0.1:47481) and a unit of its own, so it
 # leaves the app's shared build alone; `--measuring - --stop` and `--measuring - --status` act on it.
 #
+# With `--measuring-gpui <listener host:port>` first and `--binary`, on Linux, it shares the GPUI measuring app
+# (tools/gpui-measuring.sh) as com.maoniva.notebook.measuring.gpui, with a folder, a Serve port (47445 to
+# 127.0.0.1:47482) and a unit of its own; `--measuring-gpui - --stop` and `--measuring-gpui - --status` act on it.
+#
 # Usage: tools/share-iphone.sh [--measuring <listener host:port>] [--expires <n>d|<n>h]
 #            [--binary <notebook-ios binary>] [--library <file>|large]
 #        tools/share-iphone.sh [--measuring -] --stop
@@ -51,6 +55,7 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 usage="usage: $0 [--measuring <listener host:port>] [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] | --stop | --status"
 umask 077
 measuring_listener=""
+gpui_listener=""
 app_title=Notebook
 if [ "${1:-}" = --measuring ]; then
     [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
@@ -63,6 +68,17 @@ if [ "${1:-}" = --measuring ]; then
     serve_port=47444
     local_port=47481
     server_unit=notebook-rust-share-iphone-measuring
+elif [ "${1:-}" = --measuring-gpui ]; then
+    [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+    [ "$machine" = Linux ] || { echo "The GPUI measuring app is shared from Linux" >&2; exit 1; }
+    gpui_listener=$2
+    shift 2
+    app_identifier=com.maoniva.notebook.measuring.gpui
+    app_title="GPUI measuring"
+    share_folder=/var/tmp/notebook-rust/share-iphone-measuring-gpui
+    serve_port=47445
+    local_port=47482
+    server_unit=notebook-rust-share-iphone-measuring-gpui
 fi
 
 serve_status() {
@@ -321,8 +337,13 @@ if [ "$machine" = Darwin ]; then
     codesign --verify --strict "$bundle"
     security cms -D -i "$bundle/embedded.mobileprovision" > "$next/profile.plist"
 else
-    [ -z "$measuring_listener" ] || set -- --measuring --build-number "$build_number" "$@"
-    [ -n "$measuring_listener" ] || set -- --build-number "$build_number" "$@"
+    if [ -n "$measuring_listener" ]; then
+        set -- --measuring --build-number "$build_number" "$@"
+    elif [ -n "$gpui_listener" ]; then
+        set -- --measuring-gpui --build-number "$build_number" "$@"
+    else
+        set -- --build-number "$build_number" "$@"
+    fi
     tools/bundle-ios-linux.sh "$@" "$binary" "$bundle"
     openssl smime -verify -noverify -inform der -in "$bundle/embedded.mobileprovision" -out "$next/profile.plist" \
         2>/dev/null
@@ -353,10 +374,10 @@ fi
 token=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 python3 - "$next/build" "$host:$serve_port" "$token" "$app_identifier" "$build_number" "$branch" "$commit" \
     "$commit_subject" "$uncommitted" "$library_file_version" "$expiry" "$starter_description" "$app_title" \
-    "$measuring_listener" <<'PYTHON'
+    "$measuring_listener" "$gpui_listener" <<'PYTHON'
 import html, pathlib, sys, time, urllib.parse
 (folder, address, token, identifier, build_number, branch, commit, subject, uncommitted, library_version,
-    expiry, starter, title, measuring_listener) = sys.argv[1:]
+    expiry, starter, title, measuring_listener, gpui_listener) = sys.argv[1:]
 folder = pathlib.Path(folder)
 base = f"https://{address}/{token}/"
 (folder / "manifest.plist").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -422,6 +443,12 @@ if measuring_listener:
 <code>{html.escape(measuring_listener)}</code> on the tailnet. Keep Tailscale connected on this phone. Open it,
 choose Run by itself and leave the phone still for about two minutes; then choose Run by hand and follow what the
 screen says.</p>"""
+if gpui_listener:
+    measuring_text = f"""<p><strong>This is the GPUI measuring app.</strong> It installs beside Notebook as "GPUI",
+holds no library, and posts frame timings, numbers and labels only, to <code>{html.escape(gpui_listener)}</code> on
+the tailnet. Keep Tailscale connected on this phone and turn Low Power Mode off. Open it, choose Run by itself and
+leave the phone still for about 45 seconds; then choose Type by hand and follow what the screen says.</p>"""
+    library_text = ""
 (folder / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <head>
