@@ -10,10 +10,11 @@ decision to switch. The branch `measure/iphone-gpui` holds it and is never merge
 counted the same way.** That is about 1.1 ms less, or a third. Both leave most of a 16.7 ms refresh free, and
 neither missed a refresh in the full redraw. vello took 13.7 ms.
 
-**But GPUI's iPhone backend, as it is, shows each frame about 50 ms after it began to draw it**, three refreshes,
-and holds the main thread for about 16 ms of every refresh while it waits for the layer's next drawable. The work
-is cheap; the pacing is not tuned. The earlier build did not record when a frame reached the screen, so there is no
-Skia number to set beside the 50 ms.
+**GPUI's iPhone backend, as it is, shows each frame 50 ms after its refresh began**, three refreshes, and holds the
+main thread for about 16 ms of every refresh while it waits for the layer's next drawable. Our host with Skia shows
+a frame 33 ms after, two refreshes, when it waits for the graphics card before presenting, and the same 50 ms when
+it does not. So the best seen is two refreshes, GPUI is one behind it, and it is pacing in both, not the cost of
+drawing.
 
 ## What was measured
 
@@ -59,6 +60,7 @@ the sections that wait):
 |---|---|---|---|---|
 | vello (23 November) | 5.2 (8.0) | 8.5 (14.7) | 13.7 | 32 of 301 |
 | Skia Ganesh (23 November) | 1.3 (1.4) | 2.2 (2.7, 2.8) | 3.5 | 0 of 301 |
+| Skia Ganesh (27 November, thermal state serious) | 1.1 (1.3, 1.3) | 2.3 (3.2, 3.3) | 3.4 | 0 of 301 |
 | **GPUI (27 November)** | **0.54 (0.65, 0.82)** | **1.88 (1.99, 2.08)** | **2.4** | **0 of 300** |
 
 Metal's own time for GPUI's frame on the graphics card is 1.31 (1.37, 1.38); the wait is longer by the time to
@@ -87,7 +89,7 @@ each refresh inside `nextDrawable`, and Metal's presented time is 50.7 ms after 
 median (48.9 in the waiting sections). GPUI draws at every tick of its display link and presents through the
 command buffer, so the layer's drawables fill and each new frame waits behind two others. Two things follow. The
 main thread has almost no time left in a refresh for anything else, although the work is 0.6 ms. And a touch or a
-key shows three refreshes later, where a host that draws for the next refresh shows it one or two later. On the Mac
+key shows three refreshes later, where our host with Skia shows it two later at its best (the table below). On the Mac
 and in the simulator the same wait is 0.04 ms.
 
 **First frame and first use.**
@@ -112,9 +114,29 @@ characters with the system keyboard, in 32 edits, over 39 frames.
   glyphs. Drawn only when something changes, the wait for the drawable is 0.05 ms: the 16 ms wait above comes only
   with a frame at every refresh.
 
-**Skia was not run again on the same day.** The earlier build is still shared and still works, but only the GPUI
-runs were made. The Skia and vello rows above are the recorded numbers of 23 November 2026, from the same phone on
-the same iOS version, with Low Power Mode off.
+**Skia again on the same day, and its time to the screen.** The measuring build was given Metal's presented time
+for each Skia frame and run again 17 minutes after the GPUI run
+(`20261127T231235Z-run-1795821043-itself-whole.json`, Low Power Mode off). The phone reported thermal state 2,
+serious, where the GPUI run reported nominal; Skia's numbers still match 23 November's, so the heat changed little.
+Skia's first use took 151 ms again. The vello rows are the recorded numbers of 23 November.
+
+Time from the start of a frame's refresh (the display link's timestamp) to the frame on the screen, median (95 in
+100):
+
+| | As it presents | Waiting for the graphics card first |
+|---|---|---|
+| Skia, full redraw | 49.9 (50.0), and 4 of 300 frames never shown | 33.3 (33.4) |
+| Skia, composing 3 kept images | 33.3 (33.4) | 33.2 (33.3) |
+| GPUI, full redraw | 50.0 (50.1) | 50.0 (50.0) |
+| GPUI, scrolling | 49.9 (50.0) | 49.9 (50.1) |
+| GPUI, typing | 50.0 (50.1) | 33.4 (49.9) |
+
+- Every number is a whole count of refreshes: 33.3 ms is two and 50 ms is three.
+- Our host reaches two refreshes with Skia. It falls to three in the one mode where the graphics card finishes a
+  frame's commands 19 ms after they are submitted, behind the screen's refresh, and four frames are then dropped.
+- GPUI sits at three, and reached two only in the last section, where its wait for the drawable went away for most
+  frames.
+- Nothing here reached one refresh.
 
 ## Results on the Mac and in the simulator
 
@@ -190,8 +212,8 @@ They do not show:
   lists glyph by glyph; GPUI's 0.5 ms includes its own layout and paint of a virtual list, with shaped lines kept
   from the frame before. The two are close in kind but not the same work.
 - **The same glyphs.** 899 against 921, 1 to 19 shapes against 40, and Core Text shaping against ours.
-- **The same day for Skia.** Its numbers are four days older.
+- **The same phone state for both.** Skia ran 17 minutes after GPUI, on a phone that had grown hot.
 - **A 120 hertz phone**, Low Power Mode on, or a hot phone.
-- **What the 50 ms to the screen costs to fix.** It looks like pacing in a young backend, not something the
-  renderer needs, but that was not tried.
+- **What the third refresh costs to remove**, in GPUI or in our own plain Skia mode. It is pacing, not something
+  either renderer needs, but that was not tried. Nor was it tried whether one refresh can be reached.
 - **Composing kept textures, platform layers or memory**, which the earlier build measured and this one did not.
