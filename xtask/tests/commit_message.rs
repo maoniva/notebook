@@ -253,6 +253,17 @@ fn a_renamed_script_counts_as_the_one_it_was_and_a_new_one_does_not() {
 }
 
 #[test]
+fn a_deleted_script_needs_no_line() {
+    let repository = Repository::new("script-deleted");
+    fs::remove_file(repository.root.join("scripts/caret.script")).expect("it goes");
+
+    let deleted = repository.commit(&["-m", "Drop the caret script"]);
+
+    assert_eq!(outcome(&deleted), (true, ""));
+    repository.remove();
+}
+
+#[test]
 fn a_changed_rust_assertion_is_left_to_the_reviewer() {
     let repository = Repository::new("rust-assertion");
 
