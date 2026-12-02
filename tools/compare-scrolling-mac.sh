@@ -21,8 +21,8 @@ output_root=${NOTEBOOK_SCROLL_TRACES:-/var/tmp/notebook-rust/scroll-traces}
 
 cd "$repository_root"
 . tools/mac-agent-display.sh
-cargo build --locked --release -j 2 -p notebook-script-driver --bin notebook-script-driver \
-    -p notebook-test-support --bin generate-library
+livetree task --medium -- cargo build --locked --release -j 2 -p notebook-script-driver \
+    --bin notebook-script-driver -p notebook-test-support --bin generate-library
 large_library=$(target/release/generate-library large --if-missing)
 
 if [ "$#" -eq 0 ]; then

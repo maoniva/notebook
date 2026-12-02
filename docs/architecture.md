@@ -180,6 +180,13 @@ the sync engine.
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
+13. A script under `tools/` or `.githooks/` runs a heavy cargo command (`build`, `check`, `clippy`, `doc`, `run`,
+    `test`, `bench`, `nextest`, `xtask`, `rustc`, `rustdoc`, `fix`, `install`, `miri`, and their one-letter
+    forms) only inside livetree's queue, so no build of a script takes the machine from the other agents. A command
+    is inside it when it is given to `livetree task ... --`, when its script is the command of a task in `.ltconf`
+    or is run only by scripts inside it, or when its script refuses to run outside a livetree job with
+    `[ -n "${LIVETREE_JOB_TOKEN:-}" ] || ...`, as one meant to be run by hand through `livetree task` does. A
+    `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
 14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
     or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
     a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,
