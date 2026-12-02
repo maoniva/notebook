@@ -69,7 +69,7 @@ impl OpenLibrary {
         );
         self.wait_for_replies();
         match self.remote_written.take() {
-            Some(RemoteChangeAnswer::Written(written)) => self.remote_patch(written),
+            Some(RemoteChangeAnswer::Written(written)) => self.patch_of_remote_change(written),
             Some(RemoteChangeAnswer::NotWritten) | None => RemoteChangeTaken {
                 refused: ids,
                 put: Vec::new(),
@@ -112,7 +112,7 @@ impl OpenLibrary {
                 })
     }
 
-    fn remote_patch(&self, written: RemoteChangeWritten) -> RemoteChangeTaken {
+    fn patch_of_remote_change(&self, written: RemoteChangeWritten) -> RemoteChangeTaken {
         let mut patch = Changed::default();
         let mut changed_notes = Vec::new();
         if let Some(notebook) = self.notebook.as_ref() {

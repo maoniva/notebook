@@ -2,7 +2,13 @@ use std::io::Read as _;
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
+use notebook_app::program_words_or_usage;
+
 use crate::GeneratedRun;
+
+const OPTIONS: [&str; 2] = ["--once", "--shrunk"];
+
+const USAGE: &str = "usage: run-generated-runs [<first-seed> <seeds> <length>] | --once <seed> <length> | --shrunk <seed> <length>";
 
 const DEFAULT_SEEDS: [u64; 3] = [1000, 300, 60];
 
@@ -22,6 +28,9 @@ enum Ended {
 /// says, and gives the exit code: 2 for arguments it does not take.
 #[must_use]
 pub fn run_generated_runs(arguments: &[String]) -> ExitCode {
+    if let Err(code) = program_words_or_usage(arguments.to_vec(), &OPTIONS, USAGE) {
+        return code;
+    }
     match arguments.first().map(String::as_str) {
         Some(mode @ ("--once" | "--shrunk")) => run_one_seed(mode, &arguments[1..]),
         _ => run_seeds(arguments),

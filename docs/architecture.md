@@ -237,6 +237,12 @@ the sync engine.
     no check here and there shares a name for. A decision record or open question number taken twice in this tree
     fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves
     out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`).
+22. No identifier in the workspace's Rust holds words that a `GLOSSARY.md` entry lists under `_Not in code_`, as
+    whole words in any case form (`SearchMatch`, `search_match`, `SEARCH_MATCH`) or with an `s` or `es` on a word,
+    so `SearchResults` fails for "search result" while `ResearchMatch` passes for "search match". The field holds
+    only the avoided words that have no right sense in code; the rest of `_Avoid_` is left to review. Comments,
+    string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
+    break it.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

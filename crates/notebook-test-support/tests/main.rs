@@ -12,6 +12,7 @@ mod saving_while_a_pull_is_applied;
 mod scratch_folders;
 mod small_library;
 mod support;
+mod unknown_options;
 
 mod scripts {
     include!(concat!(env!("OUT_DIR"), "/scripts.rs"));
