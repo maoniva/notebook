@@ -43,7 +43,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
 - A self-report is a finding: an expectation that says what the app drew, or a test that checks a drawing, by
   reading a record the app keeps of what it meant to draw, so that the app's belief about itself is checked against
   itself. It reads the frame's display list. In the script runner `cargo xtask check drawn-expectations` (rule 13 of
-  `docs/architecture.md`) catches the records it names; a reviewer catches the rest, such as a new record.
+  `docs/architecture.md`) catches a record named with `drawn`; a reviewer catches the rest, such as a record named
+  otherwise.
 
 ## Style
 

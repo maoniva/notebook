@@ -22,7 +22,7 @@ mod platform_key_store;
 mod thread_wakes;
 
 pub use fallback_preferences::fallback_preferences;
-pub use frame_log::FrameLog;
+pub use frame_log::{FrameLog, FramesDrawnBy};
 pub use key_store_check::{
     KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, UnavailableKeyStore, check_key_store,
 };

@@ -38,6 +38,7 @@ mod slice_writing_times;
 pub mod sync_harness;
 mod text;
 mod timing_host;
+mod watched_app;
 
 pub use content::notes_of_lines;
 pub use drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
@@ -62,3 +63,6 @@ pub use search_times::{SEARCHES, time_search};
 pub use sidebar_times::time_sidebars;
 pub use slice_writing_times::{report_slice_writes, time_slice_writes};
 pub use stored_images::{DrawnOn, StoredImageUpdate};
+pub use watched_app::{
+    FrameWatch, LastFrameKept, WatchedApp, WatchedNotebook, why_a_driven_window_does_not_run,
+};

@@ -3,8 +3,7 @@ use host_contract::{InputOffset, InputRange, TextInputDocument};
 
 use super::ScriptRun;
 use crate::drawn_items::drawn_items;
-use crate::script::drawn_fills::fills_of;
-use crate::script::drawn_in_steps::theme_colour;
+use crate::script::drawn_fills::{fill_colour, fills_of};
 use crate::script::steps::DrawnFill;
 
 impl ScriptRun {
@@ -71,12 +70,7 @@ impl ScriptRun {
                 "expected {what} drawn, but no frame has been drawn"
             ));
         };
-        let colour_name = match fill {
-            DrawnFill::Selection => "selection",
-            DrawnFill::FoundWord => "found word",
-        };
-        let colour = theme_colour(colour_name, self.host.state().preferences.appearance)
-            .ok_or_else(|| format!("no theme names a colour \"{colour_name}\""))?;
+        let colour = fill_colour(fill, self.host.state().preferences.appearance);
         let drawn = fills_of(&drawn_items(frame), colour);
         if drawn == expected {
             return Ok(());

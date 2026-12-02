@@ -4,7 +4,9 @@ use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use host_contract::{Appearance, Frame};
 
-use crate::drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
+use crate::drawn_items::{
+    DrawnFont, DrawnItem, DrawnShape, DrawnText, SAME_PLACE_SLACK, drawn_items,
+};
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
@@ -84,16 +86,17 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("panel shadow", |_, kit| kit.panel_shadow),
 ];
 
-/// The colour a theme names `name` in `appearance`.
-pub fn theme_colour(name: &str, appearance: Appearance) -> Option<Colour> {
+fn theme_colour(name: &str, appearance: Appearance) -> Result<Colour, String> {
     let (notebook, kit) = themes(appearance);
     COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS
         .iter()
         .find(|(named, _)| *named == name)
         .map(|(_, colour)| colour(&notebook, &kit))
+        .ok_or_else(|| format!("no theme names a colour \"{name}\""))
 }
 
-const fn themes(appearance: Appearance) -> (notebook_drawing::Theme, interface_kit::Theme) {
+/// The notebook's theme and the kit's in `appearance`.
+pub const fn themes(appearance: Appearance) -> (notebook_drawing::Theme, interface_kit::Theme) {
     match appearance {
         Appearance::Light => (notebook_drawing::Theme::LIGHT, interface_kit::Theme::LIGHT),
         Appearance::Dark => (notebook_drawing::Theme::DARK, interface_kit::Theme::DARK),
@@ -184,8 +187,7 @@ fn resolved(items: &[ExpectedItem], appearance: Appearance) -> Result<Vec<DrawnI
         .map(|item| {
             let colour = match item.colour {
                 ColourWords::Channels(colour) => colour,
-                ColourWords::Named(name) => theme_colour(name, appearance)
-                    .ok_or_else(|| format!("no theme names a colour \"{name}\""))?,
+                ColourWords::Named(name) => theme_colour(name, appearance)?,
             };
             Ok(DrawnItem {
                 shape: item.shape.clone(),
@@ -203,21 +205,14 @@ fn is_in_order_among(expected: &[DrawnItem], drawn: &[DrawnItem]) -> bool {
         .all(|wanted| drawn.any(|item| alike(wanted, item)))
 }
 
-const WRITTEN_PRECISION: f32 = 0.006;
-
 fn near(a: f32, b: f32) -> bool {
-    (a - b).abs() <= WRITTEN_PRECISION
-}
-
-fn near_rect(a: Rect, b: Rect) -> bool {
-    near(a.origin.x, b.origin.x)
-        && near(a.origin.y, b.origin.y)
-        && near(a.size.width, b.size.width)
-        && near(a.size.height, b.size.height)
+    (a - b).abs() <= SAME_PLACE_SLACK
 }
 
 fn alike(a: &DrawnItem, b: &DrawnItem) -> bool {
-    a.colour == b.colour && near_rect(a.bounds, b.bounds) && alike_shapes(&a.shape, &b.shape)
+    a.colour == b.colour
+        && a.bounds.near(b.bounds, SAME_PLACE_SLACK)
+        && alike_shapes(&a.shape, &b.shape)
 }
 
 fn alike_shapes(a: &DrawnShape, b: &DrawnShape) -> bool {

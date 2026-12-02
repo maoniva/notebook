@@ -10,7 +10,7 @@ use host_contract::Frame;
 use winit::window::Window;
 
 use super::RunError;
-use host_shared::FrameLog;
+use host_shared::{FrameLog, FramesDrawnBy};
 
 /// The app's frames drawn on the graphics card onto a window's surface, each presented when it is drawn.
 ///
@@ -151,7 +151,7 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
     let adapter = renderer.adapter();
     let times = renderer.preparation_times();
     frame_log.graphics_card_ready(
-        adapter.is_software_driver,
+        FramesDrawnBy::adapter(adapter.is_software_driver),
         (times.device, times.shaders),
         &format!(
             "adapter=\"{}\" driver=\"{}\" kept_pipelines={}",

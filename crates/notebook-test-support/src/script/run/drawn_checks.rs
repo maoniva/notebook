@@ -8,7 +8,7 @@ use notebook_drawing::Typography;
 use crate::drawn_items::{drawn_items, placed_glyph_runs};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::carets_of;
-use crate::script::drawn_in_steps::theme_colour;
+use crate::script::drawn_in_steps::themes;
 
 impl ScriptRun {
     pub(super) fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {
@@ -25,7 +25,7 @@ impl ScriptRun {
             ));
         };
         let appearance = self.host.state().preferences.appearance;
-        let ink = theme_colour("ink", appearance).ok_or("no theme names a colour \"ink\"")?;
+        let ink = themes(appearance).0.ink;
         let caret_width =
             f32::from(Typography::at_text_size(self.host.app().text_size()).caret_width);
         let carets: Vec<Point> = carets_of(&drawn_items(frame), ink, caret_width)
@@ -100,7 +100,7 @@ impl ScriptRun {
         let Some(frame) = self.host.last_frame() else {
             return Err("expected blocks drawn, but no frame has been drawn".to_owned());
         };
-        if DrawnBlockTexts::of(frame).text_corners().is_empty() {
+        if DrawnBlockTexts::of(frame).texts().is_empty() {
             return Err("expected blocks drawn, but the last frame drew none".to_owned());
         }
         Ok(())
@@ -191,11 +191,11 @@ const SCREEN_PIXEL_SLACK: f32 = 0.001;
 fn list_numbers_drawn(frame: &Frame) -> Vec<u32> {
     let runs = placed_glyph_runs(frame);
     DrawnBlockTexts::of(frame)
-        .text_corners()
+        .texts()
         .iter()
-        .filter_map(|(label, text_corner)| {
+        .filter_map(|drawn| {
             runs.iter()
-                .filter(|run| run.label == Some(*label) && run.origin.x < text_corner.x)
+                .filter(|run| run.label == Some(drawn.label) && run.origin.x < drawn.text_corner.x)
                 .find_map(|marker| marker.characters().strip_suffix('.')?.parse().ok())
         })
         .collect()

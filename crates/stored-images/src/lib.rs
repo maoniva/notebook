@@ -160,7 +160,12 @@ fn write_drawn_image(drawn: DrawnImage<'_>) -> Result<PathBuf, String> {
     Ok(drawn_path)
 }
 
-type PngPixels = (u32, u32, png::ColorType, Vec<u8>);
+struct PngPixels {
+    width: u32,
+    height: u32,
+    colour_type: png::ColorType,
+    channels: Vec<u8>,
+}
 
 /// Whether the frame `drawn_png` matches the stored image `stored_png`, by the rule for the renderer that drew it.
 ///
@@ -171,10 +176,9 @@ pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
     let (Some(stored), Some(drawn)) = (pixels_of_png(stored_png), pixels_of_png(drawn_png)) else {
         return false;
     };
-    let (stored_width, stored_height, stored_colour, stored_channels) = stored;
-    let (drawn_width, drawn_height, drawn_colour, drawn_channels) = drawn;
-    (stored_width, stored_height, stored_colour) == (drawn_width, drawn_height, drawn_colour)
-        && channels_alike(&stored_channels, &drawn_channels, drawn_on)
+    (stored.width, stored.height, stored.colour_type)
+        == (drawn.width, drawn.height, drawn.colour_type)
+        && channels_alike(&stored.channels, &drawn.channels, drawn_on)
 }
 
 /// Whether the channels `drawn` match the channels `stored`, of two images of the same size and layout, by the rule
@@ -194,5 +198,10 @@ fn pixels_of_png(bytes: &[u8]) -> Option<PngPixels> {
     let mut pixels = vec![0; reader.output_buffer_size()?];
     let frame = reader.next_frame(&mut pixels).ok()?;
     pixels.truncate(frame.buffer_size());
-    Some((frame.width, frame.height, frame.color_type, pixels))
+    Some(PngPixels {
+        width: frame.width,
+        height: frame.height,
+        colour_type: frame.color_type,
+        channels: pixels,
+    })
 }

@@ -20,9 +20,9 @@ struct BlocksOnScreen {
 impl BlocksOnScreen {
     fn of(frame: &Frame, app: &NotebookApp) -> Self {
         let mut text_tops: Vec<(u128, f32)> = DrawnBlockTexts::of(frame)
-            .text_corners()
+            .texts()
             .iter()
-            .map(|(label, corner)| (*label, corner.y))
+            .map(|drawn| (drawn.label, drawn.text_corner.y))
             .collect();
         text_tops.sort_by(|(_, one), (_, other)| one.total_cmp(other));
         Self {

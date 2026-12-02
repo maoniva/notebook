@@ -12,10 +12,31 @@ use text_layout::{Fonts, Paragraph, TextColours};
 /// Where the menu page's menu button lies.
 pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
 
+/// How far the menu page's low menu button lies above the bottom of the page, from its own bottom.
+pub const LOW_MENU_BUTTON_ABOVE_BOTTOM: f32 = 20.0;
+
 const CHOSEN_LINE: Point = Point::new(20.0, 60.0);
-const BUTTON_ID: ControlId = ControlId::new("fruit button", 0);
 const CHOSEN_ID: ControlId = ControlId::new("chosen", 0);
-const LABEL: &str = "Fruit";
+const FRUIT: MenuButton = MenuButton {
+    id: ControlId::new("fruit button", 0),
+    label: "Fruit",
+};
+const LOW_FRUIT: MenuButton = MenuButton {
+    id: ControlId::new("low fruit button", 0),
+    label: "Low Fruit",
+};
+
+#[derive(Clone, Copy, Debug)]
+enum MenuPlace {
+    Button(MenuButton),
+    Point(Point),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MenuButton {
+    id: ControlId,
+    label: &'static str,
+}
 
 fn fruit() -> Vec<MenuItem<&'static str>> {
     vec![
@@ -35,11 +56,13 @@ fn fruit() -> Vec<MenuItem<&'static str>> {
     ]
 }
 
-/// The menu page: a menu button labelled "Fruit" that opens a menu of fruit, a context menu of the same items at a
-/// secondary press anywhere else, and a line that says which item was chosen last.
+/// The menu page: a menu button labelled "Fruit" that opens a menu of fruit, another labelled "Low Fruit" near the
+/// bottom of the page that opens the same items, a context menu of them at a secondary press anywhere else, and a
+/// line that says which item was chosen last.
 #[derive(Debug)]
 pub struct MenuPage {
     menu: Option<Menu<&'static str>>,
+    opened_from: Option<MenuButton>,
     chosen: Option<&'static str>,
     theme: Theme,
     within: Rect,
@@ -50,6 +73,7 @@ impl MenuPage {
     pub const fn new() -> Self {
         Self {
             menu: None,
+            opened_from: None,
             chosen: None,
             theme: Theme::LIGHT,
             within: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
@@ -76,7 +100,7 @@ impl MenuPage {
         }
         match &event.kind {
             HostEventKind::Key(key) if opens_menu(key) => {
-                self.open(MenuFrom::Control(MENU_BUTTON), true, fonts);
+                self.open(MenuPlace::Button(FRUIT), true, fonts);
                 (true, true)
             }
             HostEventKind::Pointer(pointer) => self.take_pointer(pointer, fonts),
@@ -89,21 +113,50 @@ impl MenuPage {
             return (false, false);
         }
         if pointer.button == Some(PointerButton::Secondary) {
-            self.open(MenuFrom::Point(pointer.position), false, fonts);
+            self.open(MenuPlace::Point(pointer.position), false, fonts);
             return (true, true);
         }
-        if MENU_BUTTON.contains(pointer.position) {
-            self.open(MenuFrom::Control(MENU_BUTTON), false, fonts);
+        let pressed = [FRUIT, LOW_FRUIT]
+            .into_iter()
+            .find(|button| self.button_rect(*button).contains(pointer.position));
+        if let Some(button) = pressed {
+            self.open(MenuPlace::Button(button), false, fonts);
             return (true, true);
         }
         (false, false)
     }
 
-    fn open(&mut self, from: MenuFrom, by_key: bool, fonts: &mut Fonts) {
+    fn low_menu_button(&self) -> Rect {
+        let bottom = self.within.origin.y + self.within.size.height;
+        Rect::new(
+            Point::new(
+                MENU_BUTTON.origin.x,
+                bottom - LOW_MENU_BUTTON_ABOVE_BOTTOM - MENU_BUTTON.size.height,
+            ),
+            MENU_BUTTON.size,
+        )
+    }
+
+    fn button_rect(&self, button: MenuButton) -> Rect {
+        if button == LOW_FRUIT {
+            self.low_menu_button()
+        } else {
+            MENU_BUTTON
+        }
+    }
+
+    fn open(&mut self, place: MenuPlace, by_key: bool, fonts: &mut Fonts) {
+        let (from, button) = match place {
+            MenuPlace::Button(button) => {
+                (MenuFrom::Control(self.button_rect(button)), Some(button))
+            }
+            MenuPlace::Point(point) => (MenuFrom::Point(point), None),
+        };
+        self.opened_from = button;
         self.menu = Some(Menu::open(
             MenuContent {
                 id: ControlId::new("fruit menu", 0),
-                label: LABEL.to_owned(),
+                label: button.unwrap_or(FRUIT).label.to_owned(),
                 items: fruit(),
             },
             MenuOpening {
@@ -128,7 +181,9 @@ impl MenuPage {
     }
 
     pub fn contains(&self, point: Point) -> bool {
-        MENU_BUTTON.contains(point) || self.menu.as_ref().is_some_and(|menu| menu.contains(point))
+        MENU_BUTTON.contains(point)
+            || self.low_menu_button().contains(point)
+            || self.menu.as_ref().is_some_and(|menu| menu.contains(point))
     }
 
     pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
@@ -146,22 +201,25 @@ impl MenuPage {
 
     pub fn draw(&self, fonts: &mut Fonts, display_list: &mut DisplayList) {
         let theme = &self.theme;
-        display_list.push(DisplayItem::FillRoundedRect {
-            rect: MENU_BUTTON,
-            corner_radius: f32::from(theme.sizes.menu_highlight_corner_radius),
-            colour: theme.on_fill,
-        });
         let colours = TextColours {
             ink: theme.ink,
             highlight: theme.label_highlight,
         };
         let style = theme.sizes.menu_item;
-        let label = fonts.lay_out_paragraph(Paragraph::plain(LABEL, style), u16::MAX);
-        label.draw(
-            Point::new(MENU_BUTTON.origin.x + 10.0, MENU_BUTTON.origin.y + 5.0),
-            colours,
-            display_list,
-        );
+        for button in [FRUIT, LOW_FRUIT] {
+            let rect = self.button_rect(button);
+            display_list.push(DisplayItem::FillRoundedRect {
+                rect,
+                corner_radius: f32::from(theme.sizes.menu_highlight_corner_radius),
+                colour: theme.on_fill,
+            });
+            let label = fonts.lay_out_paragraph(Paragraph::plain(button.label, style), u16::MAX);
+            label.draw(
+                Point::new(rect.origin.x + 10.0, rect.origin.y + 5.0),
+                colours,
+                display_list,
+            );
+        }
         let chosen =
             fonts.lay_out_paragraph(Paragraph::plain(&self.chosen_words(), style), u16::MAX);
         chosen.draw(CHOSEN_LINE, colours, display_list);
@@ -171,18 +229,22 @@ impl MenuPage {
     }
 
     pub fn describe(&self, descriptions: &mut ControlDescriptions) {
-        let expanded = self.menu.as_ref().is_some_and(Menu::is_open);
-        descriptions.push(ControlDescription {
-            id: BUTTON_ID,
-            parent: None,
-            role: Role::MenuButton,
-            label: LABEL.to_owned(),
-            value: None,
-            rect: MENU_BUTTON,
-            states: ControlStates::NONE.with_if(ControlState::Expanded, expanded),
-            place_in_set: None,
-            problem: None,
-        });
+        let open = self.menu.as_ref().is_some_and(Menu::is_open);
+        let parent = self.opened_from.unwrap_or(FRUIT);
+        for button in [FRUIT, LOW_FRUIT] {
+            descriptions.push(ControlDescription {
+                id: button.id,
+                parent: None,
+                role: Role::MenuButton,
+                label: button.label.to_owned(),
+                value: None,
+                rect: self.button_rect(button),
+                states: ControlStates::NONE
+                    .with_if(ControlState::Expanded, open && parent == button),
+                place_in_set: None,
+                problem: None,
+            });
+        }
         descriptions.push(ControlDescription {
             id: CHOSEN_ID,
             parent: None,
@@ -195,7 +257,7 @@ impl MenuPage {
             problem: None,
         });
         if let Some(menu) = self.menu.as_ref() {
-            menu.describe(Some(BUTTON_ID), descriptions);
+            menu.describe(Some(parent.id), descriptions);
         }
     }
 }

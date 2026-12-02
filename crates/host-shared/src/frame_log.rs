@@ -2,6 +2,27 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// What draws a host's frames: the graphics card, or the software driver that stands in for one on the processor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FramesDrawnBy {
+    /// The graphics card.
+    GraphicsCard,
+    /// The software driver.
+    SoftwareDriver,
+}
+
+impl FramesDrawnBy {
+    /// What draws the frames of an adapter that `is_software_driver` or not, as the renderer reports it.
+    #[must_use]
+    pub const fn adapter(is_software_driver: bool) -> Self {
+        if is_software_driver {
+            Self::SoftwareDriver
+        } else {
+            Self::GraphicsCard
+        }
+    }
+}
+
 /// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
 /// since the program started and the wall clock.
 pub struct FrameLog {
@@ -104,19 +125,20 @@ impl FrameLog {
         ));
     }
 
-    /// Writes that the graphics card is ready, with whether the frames are drawn on its `software_driver`, and how
-    /// long making its `device` and compiling its `shaders` took.
+    /// Writes that the graphics card is ready, with what the frames are `drawn_by`, and how long making its `device`
+    /// and compiling its `shaders` took.
     ///
     /// The field `software_driver=true|false` comes right after the times, written here whatever renderer the host
     /// draws with: `livetree task input-method` reads it there to tell frames drawn on the graphics card from frames
     /// drawn on the software driver.
     pub fn graphics_card_ready(
         &self,
-        software_driver: bool,
+        drawn_by: FramesDrawnBy,
         (device, shaders): (Duration, Duration),
         details: &str,
     ) {
         let separator = if details.is_empty() { "" } else { " " };
+        let software_driver = drawn_by == FramesDrawnBy::SoftwareDriver;
         self.happening(
             "graphics card ready",
             &format!(

@@ -1,0 +1,24 @@
+# A menu opened from a control with room for it above the control but not below opens above it, its bottom 4 above
+# the control's top and its leading edge at the control's. The page's "Low Fruit" button lies 20 above the bottom of
+# the app area, with 20 below it, too little for the menu's 176.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+expect menu button "Low Fruit" at 20 252, 120 by 28
+click menu button "Low Fruit"
+expect handled
+refresh
+expect menu button "Low Fruit" is expanded
+expect menu button "Fruit" is plain
+expect menu "Low Fruit" in menu button "Low Fruit" at 20 72, 180 by 176
+move pointer to menu item "Apricots"
+click menu item "Apricots"
+expect handled
+refresh
+expect text "Chose Apricots" is plain
+expect no menu "Low Fruit"
+expect menu button "Low Fruit" is plain
+wait 300 ms
+refresh

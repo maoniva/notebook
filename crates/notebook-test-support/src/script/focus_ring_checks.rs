@@ -2,12 +2,10 @@ use geometry::Rect;
 use host_contract::{Appearance, Frame};
 use interface_kit::ControlDescription;
 
-use crate::drawn_items::{DrawnShape, drawn_items};
+use crate::drawn_items::{DrawnShape, SAME_PLACE_SLACK, drawn_items};
 use crate::script::described_steps::ControlName;
-use crate::script::drawn_in_steps::theme_colour;
+use crate::script::drawn_in_steps::themes;
 use crate::script::run::described_checks::{check_focus_on, one_control, rect_words};
-
-const COMPARED_TO: f32 = 0.005;
 
 pub(in crate::script) fn check_focus_drawn(
     described: &[ControlDescription],
@@ -24,10 +22,10 @@ pub(in crate::script) fn check_focus_drawn(
     let Some(frame) = frame else {
         return Err(format!("{expected}, but no frame was drawn"));
     };
-    let ring_colour = theme_colour("focus ring", appearance);
+    let ring_colour = themes(appearance).1.focus_ring;
     let rings: Vec<(Rect, f32)> = drawn_items(frame)
         .into_iter()
-        .filter(|item| Some(item.colour) == ring_colour)
+        .filter(|item| item.colour == ring_colour)
         .filter_map(|item| match item.shape {
             DrawnShape::Stroke { width } => Some((item.bounds, width)),
             _ => None,
@@ -50,7 +48,7 @@ pub(in crate::script) fn check_focus_drawn(
 }
 
 fn ring_lies_within_its_pen_of(ring: Rect, width: f32, control: Rect) -> bool {
-    let near = |drawn: f32, edge: f32| (drawn - edge).abs() <= width + COMPARED_TO;
+    let near = |drawn: f32, edge: f32| (drawn - edge).abs() <= width + SAME_PLACE_SLACK;
     near(ring.origin.x, control.origin.x)
         && near(ring.origin.y, control.origin.y)
         && near(

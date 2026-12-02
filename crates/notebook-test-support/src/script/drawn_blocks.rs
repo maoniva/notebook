@@ -1,6 +1,7 @@
 use geometry::Point;
 use host_contract::Frame;
 use notebook_app::NotebookApp;
+use notebook_drawing::glyph_run_label;
 use notebook_model::{BlockId, Kind};
 
 use crate::drawn_items::placed_glyph_runs;
@@ -13,7 +14,16 @@ use crate::drawn_items::placed_glyph_runs;
 /// origin, and its x the rightmost origin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DrawnBlockTexts {
-    text_corners: Vec<(u128, Point)>,
+    texts: Vec<DrawnBlockText>,
+}
+
+/// One block's text as a frame drew it: the label of its glyph runs and the top left corner of its text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnBlockText {
+    /// The label the viewport gave the block's glyph runs.
+    pub label: u128,
+    /// The top left corner of the block's text on screen.
+    pub text_corner: Point,
 }
 
 /// Where a block's top left corner lies on screen in a frame, or why the frame shows none.
@@ -40,31 +50,34 @@ impl BlockCorner {
 impl DrawnBlockTexts {
     /// The text corners of the blocks `frame` drew, in the order their first runs were drawn.
     pub fn of(frame: &Frame) -> Self {
-        let mut text_corners: Vec<(u128, Point)> = Vec::new();
+        let mut texts: Vec<DrawnBlockText> = Vec::new();
         for placed in placed_glyph_runs(frame) {
             let (Some(label), origin) = (placed.label, placed.origin) else {
                 continue;
             };
-            match text_corners.iter_mut().find(|(drawn, _)| *drawn == label) {
-                Some((_, corner)) => corner.x = corner.x.max(origin.x),
-                None => text_corners.push((label, origin)),
+            match texts.iter_mut().find(|drawn| drawn.label == label) {
+                Some(drawn) => drawn.text_corner.x = drawn.text_corner.x.max(origin.x),
+                None => texts.push(DrawnBlockText {
+                    label,
+                    text_corner: origin,
+                }),
             }
         }
-        Self { text_corners }
+        Self { texts }
     }
 
-    /// The labels of the blocks drawn, each with the top left corner of its text, in the order drawn.
-    pub fn text_corners(&self) -> &[(u128, Point)] {
-        &self.text_corners
+    /// The texts of the blocks drawn, in the order drawn.
+    pub fn texts(&self) -> &[DrawnBlockText] {
+        &self.texts
     }
 
     /// The top left corner of the text of `block`, or `None` when the frame drew no glyph of it.
     pub fn text_corner(&self, block: BlockId) -> Option<Point> {
-        let label = label_of(block);
-        self.text_corners
+        let label = glyph_run_label(block);
+        self.texts
             .iter()
-            .find(|(drawn, _)| *drawn == label)
-            .map(|(_, corner)| *corner)
+            .find(|drawn| drawn.label == label)
+            .map(|drawn| drawn.text_corner)
     }
 
     /// Where `block` lies on screen by its glyphs, its text corner moved back by where its text sits in it, with
@@ -83,11 +96,6 @@ impl DrawnBlockTexts {
             BlockCorner::NotDrawn
         }
     }
-}
-
-/// The label the notebook's drawing gives the glyph runs of `block`.
-pub const fn label_of(block: BlockId) -> u128 {
-    u128::from_be_bytes(block.id().to_bytes())
 }
 
 fn draws_no_glyphs(app: &NotebookApp, block: BlockId) -> bool {

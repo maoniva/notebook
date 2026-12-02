@@ -3,7 +3,7 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use host_shared::FrameLog;
+use host_shared::{FrameLog, FramesDrawnBy};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -38,11 +38,11 @@ impl WrittenLines {
     }
 }
 
-fn graphics_card_ready_lines(software_driver: bool, details: &str) -> Vec<String> {
+fn graphics_card_ready_lines(drawn_by: FramesDrawnBy, details: &str) -> Vec<String> {
     let written = WrittenLines::default();
     let frame_log = FrameLog::writing_to(Instant::now(), Box::new(written.clone()));
     frame_log.graphics_card_ready(
-        software_driver,
+        drawn_by,
         (Duration::from_millis(12), Duration::from_micros(3_500)),
         details,
     );
@@ -52,7 +52,7 @@ fn graphics_card_ready_lines(software_driver: bool, details: &str) -> Vec<String
 #[test]
 fn graphics_card_ready_says_frames_are_drawn_on_the_graphics_card_right_after_its_times() {
     assert_eq!(
-        graphics_card_ready_lines(false, "adapter=\"Intel(R) Graphics\""),
+        graphics_card_ready_lines(FramesDrawnBy::GraphicsCard, "adapter=\"Intel(R) Graphics\""),
         [
             "graphics card ready: software_driver=false adapter=\"Intel(R) Graphics\" device_ms=12.000 \
              shaders_ms=3.500"
@@ -63,7 +63,7 @@ fn graphics_card_ready_says_frames_are_drawn_on_the_graphics_card_right_after_it
 #[test]
 fn graphics_card_ready_says_frames_are_drawn_on_the_software_driver_with_no_details() {
     assert_eq!(
-        graphics_card_ready_lines(true, ""),
+        graphics_card_ready_lines(FramesDrawnBy::SoftwareDriver, ""),
         ["graphics card ready: software_driver=true device_ms=12.000 shaders_ms=3.500"]
     );
 }

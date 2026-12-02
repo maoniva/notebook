@@ -20,7 +20,7 @@ use super::host_view::{HostContentView, Starting, Timing};
 use super::window_placing::frame_top_left;
 use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
-use host_shared::FrameLog;
+use host_shared::{FrameLog, FramesDrawnBy};
 
 struct Launch {
     app: Box<dyn App>,
@@ -255,7 +255,7 @@ impl AppDelegate {
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
             let times = renderer.preparation_times();
             frame_log.graphics_card_ready(
-                renderer.adapter().is_software_driver,
+                FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
                 (times.device, times.shaders),
                 "",
             );
