@@ -40,8 +40,17 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   accessor that only tests call is a finding; where the behaviour cannot be seen from outside, the smallest such
   accessor stays and the test says why.
 - Expected values are literals, not worked out in the test or captured earlier in the same run.
+- A change to what an existing test, script or stored image expects is a finding unless its commit says why the old
+  value was wrong. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
 
 ## Style
 
 - The Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines, beyond what clippy enforces.
 - Small duplication that has a natural shared home is a finding; say where it should live.
+
+## Tickets and design notes
+
+- Tickets that can be built at the same time name the seams they share (a version number, a piece of the test
+  harness, a type of a protocol), and one blocks the other where both would change the same seam.
+- Design notes written at the same time are read against each other and against the tickets before code starts:
+  two that decide the same thing differently, or one that changes what a ticket asks, is a finding for the owner.

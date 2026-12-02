@@ -27,6 +27,17 @@ when written; check it still holds before relying on it, and fix this file when 
   another worktree's `drive` and removed the folders of the scripts it was running, which then failed with "the library
   cannot be made" and "cannot be removed".
 
+### Stopping what you started
+
+- Stop a job you queued or started with `livetree jobs stop <token>`; `livetree jobs` lists them with their tokens.
+- Stop a process you started by its id, or by its process group when it starts others (`kill -- -<group id>`),
+  never by a pattern: `pkill -f` matches its own shell, which then exits with 144, and any other agent's process
+  of the same name, such as another worktree's `wrangler dev`.
+- A queued job builds the tree as it is when the job starts, not when it was queued: leave the sources whole while
+  a job of yours waits, or it compiles a half-written edit.
+- `gdb` and `strace` cannot attach to a running process, because `kernel.yama.ptrace_scope` is 1: start the
+  program under them instead.
+
 ## The Linux machine
 
 - 12 cores, 15 GB of memory, Intel UHD 630 graphics. `sudo` needs no password. `tools/setup-linux.sh` installs what
