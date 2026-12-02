@@ -10,9 +10,11 @@ use super::statistics::{Sorted, whole_count};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "scrolling",
-    summary: "turns the wheel fast from the end of the large generated library to its start",
+    summary: "turns the wheel fast from the end of the large generated library to its start, with the info \
+              sidebar open",
     take,
     report,
+    in_each_note_order: true,
 };
 
 const LOG_FILE: &str = "scrolling.log";
@@ -30,20 +32,23 @@ const MOST_TURNS: u32 = 1000;
 const WAIT_FOR_A_LATE_FRAME: Duration = Duration::from_millis(250);
 const BUSY_APP_MILLISECONDS: f64 = 1.0;
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
+const OPEN_INFO_SIDEBAR: &str = "ctrl+2";
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     let mut screen = VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;
     let program = screen.launch(root, &library, &folder.join(LOG_FILE))?;
     program.wait_for_first_frame()?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
+    screen.point_at_the_window()?;
+    screen.send_input(&format!("keys {OPEN_INFO_SIDEBAR}"))?;
+    thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     program.write_to_log(&format!(
         "{WHEEL_STARTED}: unix_ms={:.3}",
         measuring::unix_milliseconds()
     ))?;
-    screen.point_at_the_window()?;
     let (clicks, reached_start) = turn_wheel_to_the_start(&mut screen, &program)?;
     program.write_to_log(&format!(
         "{WHEEL_STOPPED}: unix_ms={:.3} clicks={clicks} reached_start={}",

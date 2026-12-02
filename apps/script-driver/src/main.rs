@@ -1,4 +1,4 @@
-//! Runs one script against the real Notebook Rust program, in a real window that it drives itself, and records
+//! Runs one script against the real Notebook program, in a real window that it drives itself, and records
 //! and compares traces of scrolling on macOS.
 //!
 //! `notebook-script-driver <script> <output-folder>` opens the script's library with the program's storage thread,
@@ -21,7 +21,8 @@
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
 //! when the arguments are wrong, and 3 when it does not run: a script that runs under host abilities this host does
-//! not have, or a trace on a platform other than macOS.
+//! not have or takes a step only the test host can, a script with a step the driven window cannot take as the platform
+//! would, such as a scroll view moved past an end on macOS, or a trace on a platform other than macOS.
 
 mod driven_host;
 mod presented_frames;
@@ -29,15 +30,17 @@ mod scroll_traces;
 mod timed_typing;
 mod traced_app;
 
+use std::cell::RefCell;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::rc::Rc;
 
 use host_contract::HostState;
 use notebook_app::NotebookApp;
 use notebook_test_support::run_script_file_on;
 
-use crate::driven_host::{HOST_ABILITIES, open_driven_host};
+use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
 use crate::scroll_traces::{Traced, print_comparison, trace};
 use crate::timed_typing::type_into;
 
@@ -79,17 +82,43 @@ fn main() -> ExitCode {
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {
     let mut not_run = None;
     let mut ran_under_a_host = false;
-    let mut open_host = |app: NotebookApp, state: HostState, host_words: &str| {
+    let driven = DrivenScript {
+        script,
+        output_folder,
+        step_not_taken: Rc::new(RefCell::new(None)),
+    };
+    let mut open_host = |app: NotebookApp,
+                         state: HostState,
+                         host_words: &str,
+                         test_host_step: Option<&str>| {
         if state.abilities != HOST_ABILITIES {
             not_run = Some(format!(
                 "the script runs under the host abilities of {host_words}, which this host does not have"
             ));
             return Ok(None);
         }
+        if let Some(step) = test_host_step {
+            not_run = Some(format!(
+                "the script's step \"{step}\" is one only the test host can take"
+            ));
+            return Ok(None);
+        }
         ran_under_a_host = true;
-        open_driven_host(app, state, script, output_folder).map(Some)
+        open_driven_host(app, state, &driven).map(Some)
     };
     let result = run_script_file_on(script, &mut open_host);
+    if let Some(why) = driven.step_not_taken.take() {
+        let said = format!("{}: not run: {why}", script.display());
+        append_to_report(output_folder, &said);
+        println!("{said}");
+        return ExitCode::from(NOT_RUN);
+    }
+    if result.is_ok() && !ran_under_a_host && not_run.is_none() {
+        not_run = Some(
+            "the script runs on a page of the kit's controls, which only the test host shows"
+                .to_owned(),
+        );
+    }
     if let Some(why) = not_run.filter(|_| !ran_under_a_host) {
         println!("{}: not run: {why}", script.display());
         return ExitCode::from(NOT_RUN);

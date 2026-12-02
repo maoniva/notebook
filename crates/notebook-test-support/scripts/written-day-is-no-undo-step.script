@@ -1,0 +1,43 @@
+# Setting a written day is no undo step: after typing in a note and then setting its written day, Undo takes back
+# the typing and leaves the day set, and the note where the day puts it.
+note
+  body "Alpha"
+note
+  body "Bravo"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+window gains focus
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click list row "Bravo"
+refresh
+type "Typed "
+refresh
+expect note 2 blocks body "Typed Bravo"
+click menu button "Note Actions" in group 2 "Note Dates"
+refresh
+click menu item "Set Written Date"
+refresh
+click button "Previous Month"
+click day "20 December 2025"
+click button "Set"
+refresh
+expect saves saved
+expect note 1 blocks body "Typed Bravo"
+expect button "Written" in group 1 "Note Dates" reads "Dec 20, 2025"
+
+press keys for undo
+expect handled
+refresh
+expect note 1 blocks body "Bravo"
+expect note 2 blocks body "Alpha"
+expect button "Written" in group 1 "Note Dates" reads "Dec 20, 2025"
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

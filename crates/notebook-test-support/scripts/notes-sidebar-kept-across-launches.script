@@ -1,0 +1,26 @@
+# The notes sidebar's width and whether it is open are saved on the device when the window closes, and come back at
+# the next launch.
+library small
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press at 250 400
+move pointer to 300 400
+release at 300 400
+close window
+expect window closes
+launch again
+refresh
+expect notes sidebar shown 0 0 300 by 800 progress 1
+expect text column 300 0 688 by 800
+
+press keys for show or hide notes sidebar
+wait 600 ms
+close window
+launch again
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect text column 256 0 688 by 800

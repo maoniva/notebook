@@ -1,11 +1,11 @@
 #!/bin/sh
-# Makes the iOS app bundle "Notebook Rust" (com.avinoam.notebook-rust) from a notebook-ios binary, with the icon
+# Makes the iOS app bundle "Notebook" (com.maoniva.notebook) from a notebook-ios binary, with the icon
 # from assets/icon. Without --device the bundle is for the simulator and signed ad hoc. With --device it is for an
 # iPhone and signed for development with an Xcode-managed provisioning profile whose application identifier covers
-# com.avinoam.notebook-rust, and the certificate in the keychain that the profile names. The build number,
+# com.maoniva.notebook, and the certificate in the keychain that the profile names. The build number,
 # CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
 # update of an installed one. With --identifier the bundle takes another identifier, such as
-# com.avinoam.notebook-rust.scenarios for the text input scenarios, so that it is installed beside the app and never
+# com.maoniva.notebook.scenarios for the text input scenarios, so that it is installed beside the app and never
 # over it; that bundle is made from a notebook-ios-scenarios binary, which holds the hooks the scenarios drive, and
 # the binary goes into the bundle under the name notebook-ios either way. With --starter-library, the bundle carries that library file as starter-library.sqlite, which the app
 # copies into its data folder when it starts with no library there.
@@ -14,7 +14,7 @@
 #        [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 profiles_folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 

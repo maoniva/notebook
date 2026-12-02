@@ -28,6 +28,9 @@ pub struct AppArea {
     pub covered: Insets,
     /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows.
     pub keyboard: Option<Rect>,
+    /// Where the platform draws the window's own buttons over the app area, such as the three at the top left of a
+    /// macOS window, or `None` where it draws none there. The app keeps its own controls clear of it.
+    pub window_buttons: Option<Rect>,
 }
 
 /// What the host does itself, which shared code asks about instead of asking which platform it runs on.
@@ -55,6 +58,20 @@ pub struct HostAbilities {
     pub paste_control: PasteControl,
     /// What the platform shows in the band it covers at the top of the app area.
     pub covered_top: CoveredTop,
+    /// Whether the host can widen its window when the app asks, with
+    /// [`HostRequest::GrowWindow`](crate::HostRequest::GrowWindow), and on which side.
+    pub window_growth: WindowGrowth,
+}
+
+/// Whether a host can widen its window when the app asks, and on which side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WindowGrowth {
+    /// It can move either side edge of the window outwards and keep the other where it is on the screen.
+    EitherSide,
+    /// It can move only the right edge outwards, since the platform does not let a program move its window.
+    RightSide,
+    /// It cannot: there is no window, or it is maximised, tiled or full screen.
+    Never,
 }
 
 /// What the platform shows in the band it covers at the top of the app area, `AppArea::covered`'s top.

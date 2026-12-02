@@ -12,6 +12,13 @@ pub struct SelectionHeadNote {
     note: NoteId,
 }
 
+impl SelectionHeadNote {
+    /// The note of `block`, when it is the block remembered.
+    pub fn note_of(self, block: BlockId) -> Option<NoteId> {
+        (self.block == block).then_some(self.note)
+    }
+}
+
 impl NotebookApp {
     pub(super) fn remember_selection_head_note(&mut self) {
         let Some(head) = self.model.selection().map(|selection| selection.head.block) else {

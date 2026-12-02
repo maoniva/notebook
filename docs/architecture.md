@@ -2,7 +2,7 @@
 
 How the Rust code is divided, and the rules that keep it that way. `GLOSSARY.md` defines the words for what Notebook
 is, `docs/adr/` records why the large choices were made, `docs/roadmap.md` holds the phases, and `docs/not-yet.md`
-lists what is deliberately unbuilt. This document covers Phases 0 and 1 only.
+lists what is deliberately unbuilt. This document covers Phases 0 and 1, and the crates Phase 2 adds.
 
 ## What we are building
 
@@ -67,7 +67,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
-| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). | Notebook types |
+| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
@@ -77,6 +77,8 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
 | `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
 | `notebook-toolbar` | The toolbar, built from interface kit controls that name actions | Another part's state |
+| `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface kit controls that name actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
+| `notebook-info-sidebar` | What the info sidebar shows: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
 | `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
 
@@ -93,7 +95,7 @@ A crate depends only on crates in a lower layer.
 ```
 6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
 5  notebook-app
-4  notebook-toolbar
+4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
 3  notebook-editor     notebook-drawing     interface-kit
 2  notebook-library    notebook-view        text-layout     host-contract
 1  notebook-editing    notebook-store       drawing
@@ -243,20 +245,27 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
   `notebook-store`.
 - Text offsets are stored as UTF-8 bytes (ADR 0004).
 - A version number is stored in the file and raised by hand whenever the tables change. A test fails if the tables
-  change and the number does not. A file with a different number is refused, never misread. There are no upgrades
-  from one version to the next until real data exists (`docs/not-yet.md`).
-- Only the tables that Phase 1 uses are created.
+  change and the number does not. A file of an older number is upgraded in place, one step per version, after a
+  copy of it is kept; a file of a newer number is refused, never misread.
+- Only the tables and columns that the code uses are created. The note preview (#127) made `notes` again with all four of
+  Phase 2's columns, as `docs/design/storage.md` asks.
 - Anything worked out from blocks, such as a saved note height, can be rebuilt from the blocks.
 
 ## Identity
 
-- **Name shown to people:** "Notebook Rust" while it is in development.
-- **Identifier:** `com.avinoam.notebook-rust`.
+- **Name shown to people:** "Notebook". Where a text must tell it from the Swift app, "the Rust app".
+- **Identifier:** `com.maoniva.notebook`.
 - **Data folder:** named after the identifier, in each platform's usual place: `~/.local/share/` on Linux and
   `~/Library/Application Support/` on the Mac.
 
 The identifier is new on purpose. `com.avinoam.notebook` belongs to the Swift app and holds the owner's real notes,
 and `com.avinoam.notebook2` belongs to the TypeScript editor. This app never reads or writes either folder.
+
+Until 23 November 2026 the identifier was `com.avinoam.notebook-rust`. The owner's free personal team made a Mac
+profile for it, and an identifier belongs to one team only, so the paid team, which signs the iPhone app, could not
+make the Mac profile that iCloud Keychain needs (#162, #192). Its folder keeps the copy of the owner's notes from
+before the change, and the app treats it as another app's: any folder whose name starts with `com.avinoam.` or
+`com.maoniva.`, other than the app's own, is one.
 
 ## Libraries
 
@@ -306,8 +315,9 @@ the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on t
 reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
-speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar` and `speed-saving` measure one
-each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key press to its frame. They run
+speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`,
+`speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
+press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
 stops every other job on the machine. The command reads its budgets from this table, by the start of the first cell.
 
@@ -338,6 +348,11 @@ other than the scroll.
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 240 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs |
 | Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 4 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing |
 | Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing |
+| Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 99 in 100 within 2 ms | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured |
+| Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 95 in 100 within 12 ms | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured |
+| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | 95 in 100 within 50 ms | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured |
+| Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | 95 in 100 within 50 ms | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured |
+| Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | 99 in 100 within 2 ms | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
@@ -356,7 +371,11 @@ other than the scroll.
 - The provisional budget for a key press to its frame was the next screen refresh. Xvfb has no refresh to wait for,
   so the budget stood for one at 60 Hz with 16.7 ms until ticket #79 set it to 36 ms for the graphics card (the
   last bullet), and it asks that each key is presented in one frame: the frame drawn after a key holds the edit and
-  the caret together, so a key in one frame never shows its glyph without its caret. It lets 1 key in 100 over the
+  the caret together, so a key in one frame never shows its glyph without its caret. A key's own frame is the first
+  presented after it whose work started after the key arrived, since the app handles a key and draws on one thread;
+  the key is in one frame when no frame drawn before it was presented first. The time to its frame is to its own
+  frame, and frames after it belong to other animations, such as the chrome fading as typing hides it (#138), so
+  they are not counted against the key. It lets 1 key in 100 over the
   budget, because drawing and presenting are most of the time and a frame the platform is slow to take would
   otherwise fail the check on noise; on the processor the slowest of 1,000 keys took 15.0 ms.
 - The provisional budget for saving was 5 ms. The measured budget is tighter for 95 saves in 100 and lets 5 in 100
@@ -398,6 +417,11 @@ other than the scroll.
   measured with the atlas. The app's own part grew in every run with the atlas, though it does not touch it: the
   edit by about 0.4 ms for 95 keys in 100, and the longest app part while scrolling to 18 to 21 ms
   (`docs/research/key-to-glass.md`, "Linux, with the glyph atlas").
+- With the info sidebar open (ticket #128). Since then the scrolling measurement opens the info sidebar with
+  Ctrl+2 before the wheel turns, so every frame also places and draws a header of dates beside each note in view.
+  On 22 November 2026, with other work on the machine, one run of 6,144 frames had 1.97 in 100 over 16.7 ms, the
+  median frame 5.8 ms and the app's part 18.7 ms at the longest; a run the same hour with the key arriving after the
+  wheel had started had 1.04 in 100. Every budget holds.
 - What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
   reading, a real reboot and screens beyond 1200 × 900.
 - The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22

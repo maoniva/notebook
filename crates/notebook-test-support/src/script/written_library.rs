@@ -12,11 +12,32 @@ const FIRST_NOTE_CREATED: Time = Time::from_unix_millis(1_767_225_600_000);
 const HOUR_MILLIS: i64 = 3_600_000;
 const SEED: u64 = 24;
 
+/// The name of the notebook that holds the notes a script writes before it names a notebook.
+pub const DEFAULT_NOTEBOOK_NAME: &str = "Notebook written in a script";
+
+/// The notebooks a script writes, in the order it names them, and their notes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WrittenNotebooks {
+    pub names: Vec<String>,
+    pub notes: Vec<WrittenNote>,
+}
+
 /// A note written in a script, from the line that starts it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WrittenNote {
     pub line: usize,
+    /// Which of the script's notebooks holds it.
+    pub notebook: usize,
+    pub dates: WrittenNoteDates,
     pub blocks: Vec<WrittenBlock>,
+}
+
+/// The dates a script gives a note on the line that starts it: a written day, and when it was modified when that is
+/// not when it was created.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WrittenNoteDates {
+    pub written: Option<i32>,
+    pub modified: Option<Time>,
 }
 
 /// A block written in a script, on its own line.
@@ -29,20 +50,17 @@ pub struct WrittenBlock {
     pub spans: Vec<SpanLine>,
 }
 
-/// The library that `notes` describe, as one save: one notebook whose notes are created an hour apart, with fixed
-/// ids and order keys.
-pub fn written_library(notes: &[WrittenNote]) -> Result<Save, Failure> {
+/// The library that `written` describes, as one save: its notebooks, whose notes are created an hour apart in the
+/// order the script writes them, with fixed ids and order keys.
+pub fn written_library(written: &WrittenNotebooks) -> Result<Save, Failure> {
     let mut numbers = SeededNumbers::new(SEED);
-    let notebook = NotebookId::new(Id::new(FIRST_NOTE_CREATED, numbers.bytes()));
     let mut save = Save {
-        notebooks: vec![NotebookToPut {
-            id: notebook,
-            name: "Notebook written in a script".to_owned(),
-            created: FIRST_NOTE_CREATED,
-        }],
+        notebooks: notebooks_to_put(&written.names, &mut numbers),
         ..Save::default()
     };
-    for (hours_after_first, note) in (0..).zip(notes) {
+    let notebooks: Vec<NotebookId> = save.notebooks.iter().map(|notebook| notebook.id).collect();
+    for (hours_after_first, note) in (0..).zip(&written.notes) {
+        let notebook = notebooks[note.notebook];
         let created = Time::from_unix_millis(
             FIRST_NOTE_CREATED.unix_millis() + hours_after_first * HOUR_MILLIS,
         );
@@ -51,7 +69,9 @@ pub fn written_library(notes: &[WrittenNote]) -> Result<Save, Failure> {
             id,
             notebook,
             created,
-            modified: created,
+            modified: note.dates.modified.unwrap_or(created),
+            written: note.dates.written,
+            deleted: None,
         });
         let block_count =
             u32::try_from(note.blocks.len()).expect("a note of fewer than 2^32 blocks");
@@ -91,4 +111,15 @@ pub fn written_library(notes: &[WrittenNote]) -> Result<Save, Failure> {
         }
     }
     Ok(save)
+}
+
+fn notebooks_to_put(names: &[String], numbers: &mut SeededNumbers) -> Vec<NotebookToPut> {
+    names
+        .iter()
+        .map(|name| NotebookToPut {
+            id: NotebookId::new(Id::new(FIRST_NOTE_CREATED, numbers.bytes())),
+            name: name.clone(),
+            created: FIRST_NOTE_CREATED,
+        })
+        .collect()
 }

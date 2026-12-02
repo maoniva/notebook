@@ -28,10 +28,7 @@ impl InterfaceModel {
         if let Some(selection) = reads.beside_selection {
             applying.read_beside(selection)?;
         }
-        if !matches!(
-            action,
-            NamedAction::ToggleFormat(_) | NamedAction::ShowEditMenu
-        ) {
+        if !action.keeps_typing_format() {
             self.typing_format = None;
         }
         match action {
@@ -63,14 +60,42 @@ impl InterfaceModel {
             | NamedAction::Outdent
             | NamedAction::MoveBlocks(_) => self.change_blocks(action, applying),
             NamedAction::NewNote => self.new_note(applying),
-            NamedAction::Cancel => Ok(self.hide_toolbar_on_cancel()),
+            NamedAction::Cancel => Ok(self
+                .cancel_with_sidebars()
+                .unwrap_or_else(|| self.hide_toolbar_on_cancel())),
             NamedAction::ChangeTextSize(change) => Ok(self.change_text_size(change)),
             NamedAction::ShowEditMenu => {
                 self.toolbar = ToolbarShowing::Hidden;
                 applying.ask(Ask::ShowEditMenu);
                 Ok(true)
             }
+            NamedAction::ToggleSidebar(_)
+            | NamedAction::ToggleRelativeDates
+            | NamedAction::SetNoteOrder(_)
+            | NamedAction::StartSearch
+            | NamedAction::ShowRecentlyDeleted
+            | NamedAction::ShowNotes => Ok(self.apply_sidebar_action(action, applying)),
         }
+    }
+
+    fn apply_sidebar_action(
+        &mut self,
+        action: NamedAction,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
+        match action {
+            NamedAction::StartSearch => return self.start_search(applying),
+            NamedAction::ToggleSidebar(sidebar) => self.toggle_sidebar(sidebar),
+            NamedAction::ToggleRelativeDates => self.dates_read = self.dates_read.toggled(),
+            NamedAction::SetNoteOrder(note_order) => self.note_order = note_order,
+            NamedAction::ShowRecentlyDeleted => {
+                self.note_list_shows = super::NoteListShows::RecentlyDeleted;
+                self.search_text.clear();
+            }
+            NamedAction::ShowNotes => self.note_list_shows = super::NoteListShows::Notes,
+            _ => return false,
+        }
+        true
     }
 
     pub(super) fn apply_named_by_control(

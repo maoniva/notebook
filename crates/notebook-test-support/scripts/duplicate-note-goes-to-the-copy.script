@@ -1,0 +1,45 @@
+# With one notebook a row's menu has no Move to Notebook or Copy to Notebook: it holds Duplicate and Delete.
+# Duplicate makes a note like it in this notebook, with the note's created time and a later id, so in the written
+# order it stands right after the note, and goes to it: its row glides in marked, and the caret is at its start. It
+# is saved at once, so the library file holds it.
+note
+  body "Monday"
+note
+  small heading "Tuesday"
+  bullet "Buy paper" bold 0 to 3
+  bullet indent 1 "From the shop" italic 5 to 13
+note
+  body "Wednesday"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Tuesday"
+expect handled
+refresh
+expect menu "Tuesday" holds menu item "Duplicate", menu item "Delete" destructive
+click menu item "Duplicate"
+expect handled
+refresh
+expect no menu "Tuesday"
+expect list "Note List" holds list row "Monday", list row "Tuesday", list row "Tuesday" marked, list row "Wednesday"
+expect note count 4
+expect caret at note 3 block 1 offset 0
+expect note 3 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13
+expect note 3 created at 2026-01-01 01:00:00.000
+expect note 3 modified at 2026-01-01 12:00:00.000
+expect note 2 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13
+expect library notebooks "Notebook written in a script" with 4 notes
+wait 300 ms
+refresh
+
+launch again
+refresh
+expect list "Note List" holds list row "Monday", list row "Tuesday", list row "Tuesday" marked, list row "Wednesday"
+expect note 3 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

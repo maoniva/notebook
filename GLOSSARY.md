@@ -180,8 +180,12 @@ _Avoid_: Command, shortcut
 
 **Interface model**:
 What the app holds about what the person is doing that is not content: the selection, the typing format, composing
-text, whether the toolbar shows, a list item being dragged, the text size and whether the window has the keyboard's
-focus. It changes only when an action is applied.
+text, whether the toolbar shows, a list item being dragged, the text size, whether the window has the keyboard's
+focus, whether the notebook view has it, which sidebars are open and whether they lie beside the notebook view or
+on a phone's strip with it, whether the info sidebar's dates read as relative or in full, whether typing or Escape
+hid the chrome, a scroll rested it and which sidebars show in full, the current notebook, the note order, whether
+the note list shows the notebook's notes or Recently Deleted, and the search text. It changes only when an action is
+applied.
 _Avoid_: UI model, view model, session
 
 ### On screen
@@ -263,6 +267,12 @@ The platform's own menu of editing commands beside a selection, such as the one 
 the person asks for it from the toolbar.
 _Avoid_: Callout, context menu (for this menu)
 
+**Menu bar**:
+The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note and the items that
+show or hide each sidebar there, each naming an action. A menu the kit draws inside the window is a menu, not the
+menu bar.
+_Avoid_: Main menu, app menu (for the whole bar), commands
+
 **New note control**:
 The control at the end of a notebook view that makes a new note. Under a mouse it shows inside the last note's
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
@@ -285,13 +295,41 @@ The sidebar on the right, showing the dates of each note beside it.
 _Avoid_: Right sidebar, info pane, inspector
 
 **Note list**:
-The list of the current notebook's notes in the notes sidebar, one row for each note.
+The list of the current notebook's notes in the notes sidebar, one row for each note, or of its notes in Recently
+Deleted while it shows them.
 _Avoid_: Notes list, table of contents
+
+**Recently Deleted**:
+Where a deleted note goes, with its blocks as they were, until the person restores it to its notebook or deletes it
+permanently; nothing removes it by its age. Each notebook has its own, which the note list shows in place of the
+notebook's notes. A note in Recently Deleted is in no notebook view, no search and no count of a notebook's notes.
+A blank note is deleted permanently at once and never goes there.
+_Avoid_: Trash, bin, archive
+
+**Current notebook**:
+The notebook the notebook view and the note list show. A device keeps it, and the app opens in it at launch.
+_Avoid_: Active notebook, selected notebook, open notebook
 
 **Notebook switcher**:
 The control in the notes sidebar that shows the current notebook and changes it. It also makes, renames and deletes
 notebooks.
 _Avoid_: Notebook picker, notebook menu
+
+**Search text**:
+What the person typed into the notes sidebar's search field, which the current notebook's notes are searched for.
+While there is any, the note list shows the search hits in place of every note.
+_Avoid_: Query, search query, search term
+
+**Search hit**:
+A note of the current notebook that holds every word of the search text, each as the start of a word, with the
+first of its blocks that holds any of them and where the words are in that block.
+_Avoid_: Result, match, search result
+
+**Found word**:
+A word of a search hit's block that a word of the search text starts. The note list cuts a hit's snippet around
+its first found word, and opening the hit selects it and fills behind it in the notebook view until the search text
+changes.
+_Avoid_: Match, search match, highlight
 
 **Note preview**:
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note

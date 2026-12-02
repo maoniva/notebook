@@ -1,11 +1,12 @@
 # Installing on the owner's Mac and iPhone
 
-How the walking skeleton is installed as "Notebook Rust" (`com.avinoam.notebook-rust`) on the Mac and on the paired
+How the walking skeleton is installed as "Notebook" (`com.maoniva.notebook`) on the Mac and on the paired
 iPhone, each showing the large generated library. Everything runs on the Mac, from a checkout under
 `/var/tmp/notebook-rust/` made by `tools/sync-mac.sh`, with the `PATH` that `. tools/mac-env.sh` sets.
 
-The old apps, `com.avinoam.notebook` and `com.avinoam.notebook2`, hold the owner's real notes. The scripts refuse a
-bundle with any other identifier than `com.avinoam.notebook-rust`, print it before installing, and touch no other
+The old apps, `com.avinoam.notebook` and `com.avinoam.notebook2`, hold the owner's real notes, and so does
+`com.avinoam.notebook-rust`, this app's identifier until 23 November 2026 (`docs/architecture.md`). The scripts refuse a
+bundle with any other identifier than `com.maoniva.notebook`, print it before installing, and touch no other
 app, data folder or container.
 
 ## Steps
@@ -17,8 +18,8 @@ IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked -
     --target aarch64-apple-ios
 target/release/generate-library large --path /var/tmp/notebook-rust/generated-libraries/large.sqlite
 
-tools/bundle-mac.sh target/release/notebook-desktop "/var/tmp/notebook-rust/bundles/Notebook Rust.app"
-tools/install-mac.sh "/var/tmp/notebook-rust/bundles/Notebook Rust.app" \
+tools/bundle-mac.sh target/release/notebook-desktop "/var/tmp/notebook-rust/bundles/Notebook.app"
+tools/install-mac.sh "/var/tmp/notebook-rust/bundles/Notebook.app" \
     /var/tmp/notebook-rust/generated-libraries/large.sqlite
 
 tools/in-login-session.sh tools/bundle-ios.sh --device target/aarch64-apple-ios/release/notebook-ios \
@@ -40,13 +41,13 @@ tools/install-iphone.sh /var/tmp/notebook-rust/bundles/NotebookRust-device.app \
 
 | | macOS | iPhone |
 |---|---|---|
-| The app | `/Applications/Notebook Rust.app`, or `~/Applications` when `/Applications` is not writable | installed by `xcrun devicectl device install app` |
-| The library | `~/Library/Application Support/com.avinoam.notebook-rust/library.sqlite` | `Library/Application Support/com.avinoam.notebook-rust/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.avinoam.notebook-rust` |
-| Signing | ad hoc, by `codesign` on the Mac or `rcodesign` on Linux | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.avinoam.notebook-rust` (the team's wildcard profile if there is no exact one) and lists the phone |
+| The app | `/Applications/Notebook.app`, or `~/Applications` when `/Applications` is not writable; a `Notebook Rust.app` there, the name before #214, is removed when it holds `com.maoniva.notebook` | installed by `xcrun devicectl device install app` |
+| The library | `~/Library/Application Support/com.maoniva.notebook/library.sqlite` | `Library/Application Support/com.maoniva.notebook/library.sqlite` in the app's own data container, copied by `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier com.maoniva.notebook` |
+| Signing | ad hoc, by `codesign` on the Mac or `rcodesign` on Linux | Apple Development, with the Xcode-managed profile in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` that covers `com.maoniva.notebook` (the team's wildcard profile if there is no exact one) and lists the phone |
 | The icon | `assets/icon/AppIcon.icon`, compiled by `actool` | the same |
 
 Each script keeps a library already in place, so a later install keeps what the app wrote there. `--replace-library`
-copies the library in again; on the iPhone it does so by removing `com.avinoam.notebook-rust` and its container
+copies the library in again; on the iPhone it does so by removing `com.maoniva.notebook` and its container
 first, since `devicectl` cannot delete a file in a container.
 
 ## The Mac app, built on Linux
@@ -56,15 +57,15 @@ checkout of the branch to install:
 
 ```sh
 tools/mac-app-linux.sh build
-tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/version-<n>/large.sqlite
+tools/mac-app-linux.sh install /var/tmp/notebook-rust/generated-libraries/version-<n>-<tables>/large.sqlite
 ```
 
 - **`build`** needs no connection to the Mac. It builds `notebook-desktop` for `aarch64-apple-darwin` with
   `tools/build-apple-linux.sh macos`, as a heavy `livetree` task, into this checkout's `target` folder, recording the
   SDK's version in the binary as a build on the Mac does. `tools/bundle-mac-linux.sh` then makes
-  `target/aarch64-apple-darwin/release/Notebook Rust.app` as `tools/bundle-mac.sh` does, with the same `Info.plist`
+  `target/aarch64-apple-darwin/release/Notebook.app` as `tools/bundle-mac.sh` does, with the same `Info.plist`
   (both write it with `tools/mac-info-plist.py`) and the icon compiled on the Mac, and signs it ad hoc with
-  `rcodesign`. Linux checks that the signature is ad hoc, names `com.avinoam.notebook-rust` and seals the
+  `rcodesign`. Linux checks that the signature is ad hoc, names `com.maoniva.notebook` and seals the
   `Info.plist` and the resources; `rcodesign verify` itself fails on any ad hoc signature, so the full check is the
   Mac's. A first build takes a few minutes, and one after a small change a few seconds.
 - **`install <library>`** copies the bundle, with the library file and the tools it runs there, into
@@ -123,7 +124,7 @@ build reads.
 - **Each machine shares its own build**, under its own name on the tailnet: a share from Linux leaves the Mac's
   alone, and the other way round.
 - **An update.** Each build has a higher build number than the one before and is signed by the same team for
-  `com.avinoam.notebook-rust`, so iOS installs it over the app already there and keeps the app's data container.
+  `com.maoniva.notebook`, so iOS installs it over the app already there and keeps the app's data container.
 - What it keeps is in `/var/tmp/notebook-rust/share-iphone/` on the machine that shares, readable only by its owner:
   the package, the token, the server's log and its process id. Both machines run the same server,
   `tools/share-iphone-server.py`.
@@ -140,7 +141,7 @@ Linux machine, outside the repository (`docs/research/iphone-builds-without-the-
 - **The signing folder** is `~/.config/notebook-rust-signing/`, at mode 700: the key and certificate exported from
   the Mac's keychain as `signing.p12`, its password in `p12-password`, and the team's provisioning profiles as
   `*.mobileprovision`. The profile is chosen by `tools/bundle-ios.sh`'s rules: for iOS, in date, listing the
-  certificate in `signing.p12`, and covering `com.avinoam.notebook-rust` exactly, or else by the team's wildcard.
+  certificate in `signing.p12`, and covering `com.maoniva.notebook` exactly, or else by the team's wildcard.
   When the profile expires, Xcode on the Mac makes a new one (below): copy it from
   `~/Library/Developer/Xcode/UserData/Provisioning Profiles` into the signing folder.
 - **Nothing secret leaves it.** `rcodesign` names the certificate in its output, so its output goes only to
@@ -171,7 +172,7 @@ tools/share-iphone.sh --library large
 It takes the option on Linux and on the Mac alike; on the Mac, `generate-library` is built there for the Mac.
 
 When the app starts and its data folder holds no library, it copies the starter library there and opens it. A
-library already in place is never touched, so **the phone gets the starter only when Notebook Rust is not installed
+library already in place is never touched, so **the phone gets the starter only when this app is not installed
 yet**: to try it on a phone that has the app, touch and hold the app on the Home Screen, Remove App, Delete App
 (which deletes its library), and then install from the link. The install page says so, and names the starter library
 with its counts of notes and blocks. The command refuses a file that is not a library or is of another version than
@@ -182,17 +183,18 @@ first note. `tools/bundle-ios.sh` and `tools/bundle-ios-linux.sh` take the same 
 
 An install from a link cannot copy a library file into the app's container, as `tools/install-iphone.sh` does, but
 it can carry a starter library (above). What the app opens is the file already in its own data folder,
-`Library/Application Support/com.avinoam.notebook-rust/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
-version table). The three cases, as the code behaves on every host and as tried with the Linux program:
+`Library/Application Support/com.maoniva.notebook/library.sqlite`, which `NotebookApp` opens through storage while the window opens (`docs/design/storage.md`, the
+version table). The four cases, as the code behaves on every host and as tried with the Linux program:
 
 | On the phone before installing | What the app shows | What the owner does |
 |---|---|---|
-| No Notebook Rust | The build's starter library, copied into the app's data folder; without one, a new library is made there, with a notebook and one empty note to write in | Nothing: read and write |
-| Notebook Rust with a library of the version the build reads | That library, as it was | Nothing: read and write |
-| Notebook Rust with a library of another version, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
+| This app not installed | The build's starter library, copied into the app's data folder; without one, a new library is made there, with a notebook and one empty note to write in | Nothing: read and write |
+| This app with a library of the version the build reads | That library, as it was | Nothing: read and write |
+| This app with a library of an older version, from version 4 on | That library, upgraded in place after a copy named with its old version is kept beside it (`docs/design/storage.md`, "Upgrading a file") | Nothing: read and write |
+| This app with a library of version 3 or older, or newer than the build reads, such as the large generated library of Phase 0 | A blank page. Storage refuses the file, the app shows no notebook and says nothing, and the file is left untouched | Touch and hold the app on the Home Screen, Remove App, Delete App (which deletes its library), and install from the link again; or, with the phone connected, `tools/install-iphone.sh --replace-library` with a library of the right version |
 
-The install page says this, with the library file version the build reads. Upgrading a library from one version to
-the next, and telling the person why a library was refused, are not built (`docs/not-yet.md`).
+The install page says this, with the library file version the build reads. Telling the person why a library was
+refused is not built (`docs/not-yet.md`).
 
 ## By hand
 

@@ -44,7 +44,7 @@ pub struct TextInputIvars {
     content_type: Cell<Option<InputContentType>>,
     app_touches: RefCell<Vec<usize>>,
     toolbar_touches: RefCell<Vec<usize>>,
-    paper_touches: RefCell<Vec<usize>>,
+    watched_touches: RefCell<Vec<usize>>,
     app_keys: RefCell<Vec<isize>>,
     edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
     tap_watch: OnceCell<Retained<TapWatch>>,

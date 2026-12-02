@@ -67,8 +67,9 @@ impl<A: App> DrivenWindow<A> {
     /// Sends the scroll view under the mouse a scroll event of the platform's, made in process: lines from a wheel
     /// that clicks, or points from a trackpad, where `delta` is in device pixels. The scroll view moves as the
     /// platform would move it, a child handing what is across its axis to the window's scroll view, on the event
-    /// loop, which this turns until the scroll views stop moving; the app hears of the move at the next refresh, so
-    /// this gives `Ignored`.
+    /// loop, which this turns until the scroll views stop moving; the app hears of the move at the next refresh. What
+    /// the window's scroll view leaves to the app across its axis, such as a sideways swipe, is passed on at once, and
+    /// this gives what the app answered; otherwise `Ignored`.
     pub fn turn_wheel(&mut self, delta: WheelDelta, phase: ScrollPhase) -> EventOutcome {
         let scale = f64::from(self.host.state().area.scale.0);
         let (unit, delta) = match delta {
@@ -88,7 +89,13 @@ impl<A: App> DrivenWindow<A> {
             .map_or(&*self.views.scroll_view, |child| child.scroll_view());
         send_scroll_event(scroll_view, unit, delta, gesture);
         self.turn_event_loop_until_scrollers_rest();
-        EventOutcome::Ignored
+        let mut outcome = EventOutcome::Ignored;
+        for scroll in self.views.scroll_view.take_passed_on() {
+            if self.host.pass_on_scroll(scroll, self.time) == EventOutcome::Handled {
+                outcome = EventOutcome::Handled;
+            }
+        }
+        outcome
     }
 
     fn turn_event_loop_until_scrollers_rest(&mut self) {

@@ -169,12 +169,12 @@ fn a_scene_line_after_the_first_step_is_refused() {
 }
 
 #[test]
-fn trackpad_input_on_a_host_that_owns_its_scrollers_is_refused() {
+fn trackpad_input_on_a_host_with_no_trackpad_is_refused() {
     let text = "library small\nhost ios\napp area 480 by 360\nlaunched at 2026-09-21 14:13:20\nrefresh\nfingers down\n";
 
     assert_eq!(
         failure_of("fingers-on-ios", text),
-        "6: a host that owns its scrollers sends no trackpad input; move the scroller instead"
+        "6: a host whose pointer is a finger has no trackpad; pan a finger instead"
     );
 }
 
@@ -333,4 +333,16 @@ fn a_script_that_fails_keeps_its_library_and_says_where() {
         )
     );
     remove_kept_library(&failure);
+}
+
+#[test]
+fn a_control_that_reads_otherwise_names_what_it_reads() {
+    let text = format!(
+        "{SCENE}refresh\nexpect text area \"Notebook\" reads nothing\nexpect text area \"Notebook\" reads \"Groceries\"\n"
+    );
+
+    assert_eq!(
+        failure_of("wrong-value", &text),
+        "7: expected text area \"Notebook\" reads \"Groceries\", but it reads nothing"
+    );
 }

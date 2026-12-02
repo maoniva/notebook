@@ -12,6 +12,7 @@ fn save(asker: &mut Asker, save: Save) {
 
 fn place(note: u32, order: u64, blocks_before: u32, blocks_after: u32) -> PlaceRequest {
     PlaceRequest {
+        note_order: notebook_model::NoteOrder::Created,
         note: note_id(note),
         order,
         blocks_before,

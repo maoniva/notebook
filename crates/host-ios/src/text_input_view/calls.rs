@@ -27,7 +27,7 @@ impl TextInputView {
             content_type: Cell::new(None),
             app_touches: RefCell::new(Vec::new()),
             toolbar_touches: RefCell::new(Vec::new()),
-            paper_touches: RefCell::new(Vec::new()),
+            watched_touches: RefCell::new(Vec::new()),
             app_keys: RefCell::new(Vec::new()),
             edit_menu: OnceCell::new(),
             tap_watch: OnceCell::new(),

@@ -1,0 +1,56 @@
+# Typing hides the chrome, a pointer move brings it back at 0.3, in full under the pointer, and a sidebar the pointer
+# has entered stays in full until the next typing. Each region fades over 400 ms, easing in and out, so 100 ms into
+# a fade it has gone 0.0625 of the way: 1 to 0 reads 0.94, 0.3 to 0 reads 0.28 and 0 to 0.3 reads 0.02.
+#
+# The notes sidebar is 250 wide on the left and the info sidebar 230 wide on the right, from 970; the notes
+# sidebar's button is at 12 12, 28 by 26, and the info sidebar's at 1160 12. The point 600 400 is over the text column.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect opacity of notes sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect opacity of notes sidebar 1, info sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+
+type "a"
+wait 100 ms
+refresh
+expect opacity of notes sidebar 0.94, info sidebar 0.94, notes sidebar button 0.28, info sidebar button 0.28
+wait 300 ms
+refresh
+expect opacity of notes sidebar 0, info sidebar 0, notes sidebar button 0, info sidebar button 0
+refresh
+expect no frame
+
+move pointer to 600 400
+wait 100 ms
+refresh
+expect opacity of notes sidebar 0.02, info sidebar 0.02, notes sidebar button 0.02, info sidebar button 0.02
+wait 300 ms
+refresh
+expect opacity of notes sidebar 0.3, info sidebar 0.3, notes sidebar button 0.3, info sidebar button 0.3
+
+move pointer to 26 25
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, info sidebar 0.3, notes sidebar button 1, info sidebar button 0.3
+
+move pointer to 600 400
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, info sidebar 0.3, notes sidebar button 0.3, info sidebar button 0.3
+
+move pointer to 1174 25
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, info sidebar 1, notes sidebar button 0.3, info sidebar button 1
+
+type "b"
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0, info sidebar 0, notes sidebar button 0, info sidebar button 0

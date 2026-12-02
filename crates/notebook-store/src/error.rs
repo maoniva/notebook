@@ -1,15 +1,21 @@
 use std::error::Error;
 use std::fmt;
 
+use crate::library_file::OLDEST_UPGRADABLE_VERSION;
 use crate::{DatabaseError, LIBRARY_FILE_VERSION};
 
 /// Why storage could not do what it was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreError {
-    /// The file is a database, but not a Notebook Rust library.
+    /// The file is a database, but not a Notebook library.
     NotALibrary,
-    /// The file is a Notebook Rust library of a version this app does not read.
-    OtherVersion {
+    /// The file is a Notebook library of a version newer than this app reads.
+    NewerVersion {
+        /// The version number in the file.
+        file_version: i64,
+    },
+    /// The file is a Notebook library of a version older than every upgrade step.
+    TooOldToUpgrade {
         /// The version number in the file.
         file_version: i64,
     },
@@ -23,21 +29,28 @@ pub enum StoreError {
     UnknownBlock,
     /// A request named a note that is not in the library.
     UnknownNote,
+    /// A request named a notebook that is not in the library.
+    UnknownNotebook,
 }
 
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotALibrary => f.write_str("the file is not a Notebook Rust library"),
-            Self::OtherVersion { file_version } => write!(
+            Self::NotALibrary => f.write_str("the file is not a Notebook library"),
+            Self::NewerVersion { file_version } => write!(
                 f,
-                "the library file is version {file_version}, and this app reads only version {LIBRARY_FILE_VERSION}"
+                "the library file is version {file_version}, newer than version {LIBRARY_FILE_VERSION}, the newest this app reads"
+            ),
+            Self::TooOldToUpgrade { file_version } => write!(
+                f,
+                "the library file is version {file_version}, and this app upgrades only from version {OLDEST_UPGRADABLE_VERSION}"
             ),
             Self::Database(error) => error.fmt(f),
             Self::BadRow(reason) => write!(f, "a row of the library file cannot be read: {reason}"),
             Self::NotOpen => f.write_str("no library file is open"),
             Self::UnknownBlock => f.write_str("the block is not in the library"),
             Self::UnknownNote => f.write_str("the note is not in the library"),
+            Self::UnknownNotebook => f.write_str("the notebook is not in the library"),
         }
     }
 }

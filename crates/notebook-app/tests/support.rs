@@ -19,13 +19,31 @@ pub fn new_test_folder() -> ScratchFolder {
 /// The app on the test host, opening a new copy of the small generated library in a window of `size`, and the
 /// library's folder, which goes when the test passes.
 pub fn open_small_library(size: Size) -> (TestHost<NotebookApp>, ScratchFolder) {
+    open_small_library_with(size, |app| app)
+}
+
+/// As [`open_small_library`], with the app changed by `change` before the host opens it.
+pub fn open_small_library_with(
+    size: Size,
+    change: impl FnOnce(NotebookApp) -> NotebookApp,
+) -> (TestHost<NotebookApp>, ScratchFolder) {
     let test_folder = new_test_folder();
     let path = test_folder.path().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
+    (open_library_file(&path, size, change), test_folder)
+}
+
+/// The app on the test host, opening the library file at `path` in a window of `size`, changed by `change`.
+pub fn open_library_file(
+    path: &std::path::Path,
+    size: Size,
+    change: impl FnOnce(NotebookApp) -> NotebookApp,
+) -> TestHost<NotebookApp> {
     let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
-    let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
-        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE);
-    (TestHost::new(app, linux_desktop_state(size)), test_folder)
+    let app = NotebookApp::new(storage, path.to_path_buf(), LAUNCH_TIME, 0)
+        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE)
+        .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default());
+    TestHost::new(change(app), linux_desktop_state(size))
 }
 
 /// The place of a block of the small library in notebook order, counted from 0.
@@ -65,6 +83,7 @@ pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
             | drawing::DisplayItem::StrokePath { .. }
             | drawing::DisplayItem::Clip { .. }
             | drawing::DisplayItem::FillRectFadingDown { .. }
+            | drawing::DisplayItem::FillRectFadingUp { .. }
             | drawing::DisplayItem::Faded { .. }
             | drawing::DisplayItem::Scaled { .. } => None,
         })

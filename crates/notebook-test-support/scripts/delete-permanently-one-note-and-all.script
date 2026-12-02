@@ -1,0 +1,99 @@
+# In Recently Deleted, Delete Permanently on a row asks first and cannot be undone, and its confirming button removes
+# the note for good. Delete All… in the note order menu asks the same of every deleted note. Back to Notes shows the
+# notebook's notes again, which neither touched.
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+note
+  body "Book the hall"
+note
+  body "Call the printer"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Plan the launch"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+right click list row "Book the hall"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+right click list row "Groceries"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect list "Note List" holds list row "Call the printer" marked
+wait 300 ms
+refresh
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Plan the launch", list row "Book the hall", list row "Groceries"
+expect menu button "Notebook written in a script" reads "3 deleted notes"
+click button "Delete Permanently" in list row "Book the hall"
+expect handled
+refresh
+expect dialog "Permanently Delete “Book the hall”?" holds text "This cannot be undone.", button "Cancel" focused, button "Delete Permanently" destructive
+click button "Delete Permanently"
+refresh
+expect no dialog "Permanently Delete “Book the hall”?"
+expect list "Note List" holds list row "Plan the launch", list row "Groceries"
+expect menu button "Notebook written in a script" reads "2 deleted notes"
+wait 300 ms
+refresh
+
+right click list row "Groceries"
+refresh
+expect menu "Groceries" holds menu item "Restore", menu item "Delete Permanently…" destructive
+press key escape
+refresh
+click menu button "Note Order"
+refresh
+expect menu "Note Order" holds menu item "Back to Notes", menu item "Delete All…" destructive
+click menu item "Delete All…"
+refresh
+expect dialog "Permanently Delete All?" holds text "This cannot be undone.", button "Cancel" focused, button "Delete All" destructive
+click button "Delete All"
+refresh
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+wait 300 ms
+refresh
+
+click menu button "Note Order"
+refresh
+expect menu "Note Order" holds menu item "Back to Notes"
+click menu item "Back to Notes"
+refresh
+expect list "Note List" holds list row "Call the printer" marked
+expect note count 1
+expect library notebooks "Notebook written in a script" with 1 note
+
+launch again
+refresh
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

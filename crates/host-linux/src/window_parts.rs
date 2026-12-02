@@ -2,10 +2,10 @@ use drawing::FrameSize;
 use geometry::{Size, device_pixels_covering};
 use host_contract::{Frame, PointerShape, WindowPlace};
 use winit::cursor::CursorIcon;
-use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::window::{Window, WindowAttributes};
 
-use super::window_host::SurfaceSize;
+use super::window_host::{SurfaceSize, WindowChange};
 use host_shared::FrameLog;
 
 /// The attributes a window of the host opens with: `attributes` at `place`, or at `default_size` where the app
@@ -68,5 +68,50 @@ pub const fn cursor_icon(shape: PointerShape) -> CursorIcon {
         PointerShape::Hand => CursorIcon::Pointer,
         PointerShape::Grab => CursorIcon::Grab,
         PointerShape::Grabbing => CursorIcon::Grabbing,
+        PointerShape::ResizeSideways => CursorIcon::EwResize,
+    }
+}
+
+/// Makes `changes` to `window` at once, as one resize.
+///
+/// Each least size is set, and the window is enlarged to the last one when it is under it after the growths; each
+/// growth widens it, moving it left by as much as it grows on the left, in the same turn of the event loop.
+pub fn change_window(window: &dyn Window, changes: &[WindowChange]) {
+    if changes.is_empty() {
+        return;
+    }
+    let scale = window.scale_factor();
+    let surface = window.surface_size();
+    let mut width = f64::from(surface.width) / scale;
+    let mut height = f64::from(surface.height) / scale;
+    let mut moved_left = 0.0;
+    let mut least = None;
+    for change in changes {
+        match *change {
+            WindowChange::LeastSize(size) => {
+                window.set_min_surface_size(Some(
+                    LogicalSize::new(f64::from(size.width), f64::from(size.height)).into(),
+                ));
+                least = Some(size);
+            }
+            WindowChange::Grow { left, right } => {
+                width += f64::from(left + right);
+                moved_left += f64::from(left);
+            }
+        }
+    }
+    if let Some(least) = least {
+        width = width.max(f64::from(least.width));
+        height = height.max(f64::from(least.height));
+    }
+    let wanted = PhysicalSize::new((width * scale).round(), (height * scale).round());
+    if wanted.width > f64::from(surface.width) || wanted.height > f64::from(surface.height) {
+        let _resized_at_once = window.request_surface_size(wanted.into());
+    }
+    if moved_left > 0.0
+        && let Ok(position) = window.outer_position()
+    {
+        let x = f64::from(position.x) - (moved_left * scale).round();
+        window.set_outer_position(PhysicalPosition::new(x, f64::from(position.y)).into());
     }
 }

@@ -5,7 +5,6 @@ use notebook_drawing::lay_out_block;
 use text_layout::TextLayoutEnvironment;
 
 use crate::block_layouts::LayingOut;
-use crate::environment::text_layout_environment;
 use host_contract::HostRequest;
 use notebook_editor::Action;
 
@@ -33,7 +32,7 @@ impl NotebookApp {
         } else {
             laying_out
         };
-        let environment = text_layout_environment(state, self.model.text_size());
+        let environment = self.text_layout_environment(state, self.model.text_size());
         if self.far_read_has_come() {
             match (laying_out, self.layout_amount_left_in_frame) {
                 (LayingOut::EveryLoadedBlock, _) => {
@@ -52,6 +51,7 @@ impl NotebookApp {
             view.set_laid_out_run(run);
         } else {
             self.view = self.open_view(environment, run);
+            self.note_current_notebook();
         }
         if self.model.selection().is_none() {
             let caret = self
@@ -61,6 +61,9 @@ impl NotebookApp {
                 self.apply_action(Action::PlaceCaretAtLaunch(caret), self.last_event_time);
             }
             self.start_text_input();
+        }
+        if brought_blocks {
+            self.follow_moved_notes();
         }
         brought_blocks
     }
@@ -123,6 +126,7 @@ impl NotebookApp {
         if self.library.take_in_ready_replies() {
             self.requests.push(HostRequest::Frame);
         }
+        self.take_in_search_answer();
     }
 
     pub(super) fn paper_in_place_of_blocks(&self) -> u32 {

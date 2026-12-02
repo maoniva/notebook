@@ -88,6 +88,15 @@ const KEYS_UNDER_THE_CONTROL_KEY: &[(&str, &[&str])] = &[
     ("smaller text size", &["Control+-", "Shift+Control+_"]),
     ("default text size", &["Control+0"]),
     ("show edit menu", &[]),
+    ("show or hide notes sidebar", &["Control+1"]),
+    ("show or hide info sidebar", &["Control+2"]),
+    ("relative or full dates", &[]),
+    ("search", &["Control+F"]),
+    ("order notes by written", &[]),
+    ("order notes by created", &[]),
+    ("order notes by edited", &[]),
+    ("show recently deleted", &[]),
+    ("show notes", &[]),
 ];
 
 #[test]
@@ -164,6 +173,15 @@ const KEYS_UNDER_THE_COMMAND_KEY: &[(&str, &[&str])] = &[
     ("smaller text size", &["Command+-", "Shift+Command+_"]),
     ("default text size", &["Command+0"]),
     ("show edit menu", &[]),
+    ("show or hide notes sidebar", &["Command+1"]),
+    ("show or hide info sidebar", &["Command+2"]),
+    ("relative or full dates", &[]),
+    ("search", &["Command+F"]),
+    ("order notes by written", &[]),
+    ("order notes by created", &[]),
+    ("order notes by edited", &[]),
+    ("show recently deleted", &[]),
+    ("show notes", &[]),
 ];
 
 #[test]
@@ -271,6 +289,7 @@ fn a_letter_names_its_action_in_either_case_and_only_with_its_modifier_keys() {
 #[test]
 fn a_digit_names_its_action_as_the_digit_or_as_what_shift_types_with_it_on_a_us_layout() {
     use ModifierKey::{Command, Control, Shift};
+    use notebook_editor::Sidebar;
     let character = |text: &str, held: &[ModifierKey]| KeyEvent {
         key: Key::Character(text.to_owned()),
         ..pressed(NamedKey::Enter, held)
@@ -298,7 +317,7 @@ fn a_digit_names_its_action_as_the_digit_or_as_what_shift_types_with_it_on_a_us_
             Some(NamedAction::SetKind(Kind::Body)),
             Some(NamedAction::ToggleListKind(Kind::Bullet)),
             Some(NamedAction::ToggleListKind(Kind::Numbered)),
-            None,
+            Some(NamedAction::ToggleSidebar(Sidebar::Notes)),
             None,
             Some(NamedAction::ToggleListKind(Kind::Checkbox {
                 checked: false

@@ -18,6 +18,9 @@ pub struct Theme {
     pub separator: Colour,
     /// The fill behind selected text.
     pub selection: Colour,
+    /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35 over
+    /// the paper, as the Swift app filled it on the iPhone.
+    pub found_word: Colour,
 }
 
 impl Theme {
@@ -29,6 +32,7 @@ impl Theme {
         highlight: Colour::opaque(255, 236, 153),
         separator: Colour::opaque(226, 223, 216),
         selection: Colour::opaque(199, 220, 250),
+        found_word: Colour::opaque(255, 237, 164),
     };
 
     /// Light ink on dark paper.
@@ -39,6 +43,7 @@ impl Theme {
         highlight: Colour::opaque(94, 80, 24),
         separator: Colour::opaque(60, 58, 54),
         selection: Colour::opaque(42, 70, 110),
+        found_word: Colour::opaque(101, 87, 15),
     };
 
     pub(crate) const fn text_colours(self, checked: bool) -> TextColours {
@@ -79,6 +84,9 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     room_above_short_note_percent: 40,
 };
 
+/// How much wider than the found word's text, on each side, the fill behind it is drawn, in whole pixels.
+pub const FOUND_WORD_OVERHANG: u16 = 1;
+
 /// The text sizes a person can choose among, in whole pixels, smallest first.
 pub const TEXT_SIZES: [u16; 11] = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
 
@@ -90,6 +98,37 @@ pub const LONGEST_TEXT_WIDTH: u16 = 640;
 
 /// The least room between the text and each side of the app area, in pixels.
 pub const SIDE_MARGIN: u16 = 24;
+
+/// The widths a sidebar beside the notebook view opens at first and may be dragged between, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SidebarWidths {
+    /// The width at a first launch.
+    pub first: u16,
+    /// The least it may be dragged to.
+    pub least: u16,
+    /// The most it may be dragged to.
+    pub most: u16,
+}
+
+/// The widths of the notes sidebar.
+pub const NOTES_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
+    first: 250,
+    least: 230,
+    most: 400,
+};
+
+/// The widths of the info sidebar.
+pub const INFO_SIDEBAR_WIDTHS: SidebarWidths = SidebarWidths {
+    first: 230,
+    least: 230,
+    most: 500,
+};
+
+/// The least width the text column asks the window to keep for it beside the open sidebars, in pixels.
+pub const LEAST_TEXT_COLUMN_WIDTH: u16 = 440;
+
+/// The least height of a desktop window's inside, in pixels.
+pub const LEAST_WINDOW_HEIGHT: u16 = 360;
 
 /// The height of the new note control's place, the end of the last note view's bottom margin, in whole pixels.
 ///

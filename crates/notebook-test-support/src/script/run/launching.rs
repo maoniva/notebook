@@ -7,7 +7,7 @@ use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 
 use crate::script::recorded_storage::RecordedStorage;
-use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize};
+use crate::script::scene::{BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch};
 
 const RANDOM_SEED: u64 = 32;
 
@@ -20,6 +20,7 @@ const SUBSET_OF_LINUX_EMOJI_FONT: &str = concat!(
 pub(super) struct AppSettings {
     pub default_text_size: DefaultTextSize,
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
+    pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
 }
 
 pub(super) fn launched_app(
@@ -43,6 +44,12 @@ pub(super) fn launched_app(
     let app = match settings.default_text_size {
         DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
         DefaultTextSize::TheApps => app,
+    };
+    let app = match settings.sidebars_at_first_launch {
+        SidebarsAtFirstLaunch::Closed => {
+            app.with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default())
+        }
+        SidebarsAtFirstLaunch::TheApps => app,
     };
     Ok(match settings.blocks_laid_out_in_a_frame {
         BlocksLaidOutInAFrame::Every => app.with_blocks_laid_out_in_a_frame(usize::MAX),

@@ -149,7 +149,10 @@ fn draw_items(
                 canvas.fill_rect(&kurbo_rect(*rect));
             }
             DisplayItem::FillRectFadingDown { rect, colour } => {
-                fill_rect_fading_down(canvas, *rect, *colour, scaling);
+                fill_rect_fading(canvas, *rect, (*colour, Fading::Down), scaling);
+            }
+            DisplayItem::FillRectFadingUp { rect, colour } => {
+                fill_rect_fading(canvas, *rect, (*colour, Fading::Up), scaling);
             }
             DisplayItem::FillRoundedRect {
                 rect,
@@ -338,20 +341,29 @@ fn kurbo_rect(rect: Rect) -> kurbo::Rect {
     )
 }
 
-fn fill_rect_fading_down(
+#[derive(Clone, Copy)]
+enum Fading {
+    Down,
+    Up,
+}
+
+fn fill_rect_fading(
     canvas: &mut impl VelloCanvas,
     rect: Rect,
-    colour: Colour,
+    (colour, fading): (Colour, Fading),
     scaling: Affine,
 ) {
     let x = f64::from(rect.origin.x);
     let top = f64::from(rect.origin.y);
     let bottom = top + f64::from(rect.size.height);
     let clear = Colour { alpha: 0, ..colour };
+    let stops = match fading {
+        Fading::Down => [paint_of(colour), paint_of(clear)],
+        Fading::Up => [paint_of(clear), paint_of(colour)],
+    };
     canvas.set_transform(scaling);
     canvas.set_gradient(
-        peniko::Gradient::new_linear((x, top), (x, bottom))
-            .with_stops([paint_of(colour), paint_of(clear)].as_slice()),
+        peniko::Gradient::new_linear((x, top), (x, bottom)).with_stops(stops.as_slice()),
     );
     canvas.fill_rect(&kurbo_rect(rect));
 }

@@ -7,7 +7,6 @@ use notebook_model::{BlockId, NoteId, Time};
 
 use super::NotebookApp;
 use crate::block_layouts::LayingOut;
-use crate::environment::text_layout_environment;
 
 impl NotebookApp {
     pub(super) fn report_own_change(&mut self, text: bool) {
@@ -54,7 +53,7 @@ impl NotebookApp {
         self.ask_for_the_save_wake();
         if let Some(state) = self.host_state {
             self.lay_out_loaded_blocks(
-                text_layout_environment(state, self.model.text_size()),
+                self.text_layout_environment(state, self.model.text_size()),
                 LayingOut::EveryLoadedBlock,
             );
         }
@@ -63,16 +62,18 @@ impl NotebookApp {
                 *height_changes.entry(put.note).or_default() += i64::from(layout.height());
             }
         }
+        let run = self.laid_out_run();
         let notes = self
             .library
             .notebook()
-            .map(|notebook| notebook.notes.clone())
-            .unwrap_or_default();
-        let run = self.laid_out_run();
+            .map_or(&[][..], |notebook| notebook.notes.as_slice());
         if let Some(view) = self.view.as_mut() {
             for put_note in &patch.put_notes {
                 if let Some(index) = notes.iter().position(|summary| summary.id == put_note.note) {
                     view.insert_note(index, put_note.note);
+                    if let Some(note_list) = self.sidebars.note_list.as_mut() {
+                        note_list.glide_in(index, self.last_event_time);
+                    }
                 }
             }
             for (note, height_change) in height_changes {

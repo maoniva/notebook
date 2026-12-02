@@ -2,7 +2,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing_vello::GraphicsCardRenderer;
-use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName, TextInputRequest};
+use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -17,6 +17,7 @@ use objc2_ui_kit::{
 
 mod child_scroll_views;
 mod held_frames;
+mod layout_pass;
 mod moving_refreshes;
 mod notebook_pan;
 mod platform_following;
@@ -32,9 +33,7 @@ use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
-use host_apple::{
-    MainThreadWake, ScrollViewPlace, ScrollerHost, StartingState, ViewSize, WakeTimer,
-};
+use host_apple::{MainThreadWake, ScrollerHost, StartingState, ViewSize, WakeTimer};
 use host_shared::FrameLog;
 use moving_refreshes::MovingRefreshes;
 use platform_following::ios_preferences;
@@ -74,15 +73,6 @@ pub struct ScrollViewIvars {
     before_commits: OnceCell<CommitEnds>,
 }
 
-struct AfterLayout {
-    text_input: Vec<TextInputRequest>,
-    edit_menu_wanted: bool,
-    pasted_formats: Option<Vec<String>>,
-    content_moved: bool,
-    wake_at: Option<HostTime>,
-    now: HostTime,
-}
-
 define_class!(
     #[unsafe(super(UIScrollView, UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
@@ -93,7 +83,7 @@ define_class!(
     impl HostScrollView {
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            self.lets_pan_begin_off_the_toolbar(recognizer)
+            self.lets_pan_begin_where_the_notebook_takes_it(recognizer)
         }
 
         #[unsafe(method(traitCollectionDidChange:))]
@@ -341,85 +331,6 @@ impl HostScrollView {
         drop(running);
         self.set_wake_timer(wake_at, now);
         Some(answer)
-    }
-
-    pub fn lay_out(&self) {
-        let Some(after) = self.lay_out_pass() else {
-            return;
-        };
-        self.set_wake_timer(after.wake_at, after.now);
-        if let Some(view) = self.text_input_view() {
-            if after.content_moved {
-                view.redraw_selection();
-            }
-            view.follow(after.text_input);
-            if let Some(formats) = after.pasted_formats {
-                view.accept_pasted_formats(&formats);
-            }
-            if after.edit_menu_wanted {
-                view.show_edit_menu();
-            }
-        }
-    }
-
-    fn lay_out_pass(&self) -> Option<AfterLayout> {
-        let mut running = self.ivars().running.try_borrow_mut().ok()?;
-        let bounds = self.bounds();
-        if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
-            return None;
-        }
-        let now = HostTime(running.timing.started.elapsed());
-        let view = self.view_size();
-        let running = &mut *running;
-        self.start_or_update_host(running, view, now)?;
-        let host = running.host.as_mut()?;
-        let offset = self.contentOffset().y;
-        let motion = self.motion();
-        if let Some(frame_log) = running.timing.frame_log.as_ref() {
-            frame_log.happening(
-                "scroller moved",
-                &format!("offset={offset:.3} motion={motion:?}"),
-            );
-        }
-        if let Some(name) = self.ivars().scroller.get() {
-            let place = ScrollViewPlace {
-                scroller: name,
-                scroller_offset: offset,
-                motion,
-            };
-            host.move_scroller(place, now);
-        }
-        self.ivars().children.borrow().report(host, now);
-        running
-            .drawing
-            .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
-        let changes = host.take_scroller_changes();
-        let mut content_moved = false;
-        for change in changes {
-            content_moved |= self.apply(change, running.timing.frame_log.as_ref());
-        }
-        self.ivars().children.borrow().place(self.contentOffset());
-        host.end_layout_pass(now);
-        let text_input = host.take_text_input_requests();
-        let frame_waits =
-            running.drawing.holds_frames_back() || running.drawing.holds_frame_for_next_refresh();
-        if host.wants_layout() && !(frame_waits && host.wants_frame()) {
-            self.need_layout();
-        }
-        self.cover_content_with_text_input_view();
-        if let Some(paste_control) = self.ivars().paste_control.get()
-            && !running.drawing.frame_owed()
-        {
-            paste_control.place(host.paste_control());
-        }
-        Some(AfterLayout {
-            text_input,
-            edit_menu_wanted: host.take_edit_menu_wanted(),
-            pasted_formats: host.take_pasted_formats(),
-            content_moved,
-            wake_at: host.wake_at(),
-            now,
-        })
     }
 
     fn start_or_update_host(

@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use geometry::Size;
+
 use crate::{HostTime, Scroller, ScrollerName};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
@@ -31,6 +35,59 @@ pub enum HostRequest {
     },
     /// Close the window, after [`Lifecycle::CloseRequested`](crate::Lifecycle::CloseRequested).
     Close,
+    /// The least size of the window's inside, in pixels as [`AppArea::size`](crate::AppArea) counts, in place of the
+    /// one before. A window under it is enlarged at once, keeping its top left corner; a lower one never shrinks it.
+    SetMinimumWindowSize(Size),
+    /// Widen the window's inside by `left` on its left side and `right` on its right, keeping the rest of it where
+    /// it is on the screen. Sent only for a side [`HostAbilities::window_growth`](crate::HostAbilities) allows. The
+    /// room arrives as a `StateChanged`, as for any resize, and may be less than asked.
+    GrowWindow {
+        /// How far to move the left edge outwards, in pixels.
+        left: f32,
+        /// How far to move the right edge outwards, in pixels.
+        right: f32,
+        /// How the app would like the growth made.
+        motion: WindowGrowthMotion,
+    },
+    /// The menus the app puts in the platform's menu bar, after the platform's own, in place of the ones before. A
+    /// host with no menu bar ignores it. Choosing an item sends
+    /// [`HostEventKind::MenuBarItemChosen`](crate::HostEventKind::MenuBarItemChosen) with its action.
+    SetMenuBar(Vec<MenuBarMenu>),
+}
+
+/// A menu of the menu bar: its title and its items, in order.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MenuBarMenu {
+    /// The title shown in the menu bar, such as "File".
+    pub title: String,
+    /// Its items, from the top.
+    pub items: Vec<MenuBarItem>,
+}
+
+/// An item of a menu of the menu bar, which names an action of the app's.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MenuBarItem {
+    /// What the item reads, such as "New Note".
+    pub label: String,
+    /// The key that chooses it with the platform's command modifier held, such as `n` for Command-N on macOS.
+    pub key: Option<char>,
+    /// The action it names, which comes back when it is chosen.
+    pub action: String,
+}
+
+/// How the app would like a window's growth made.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WindowGrowthMotion {
+    /// In one step.
+    AtOnce,
+    /// Along a spring: the time one undamped swing takes, and the share of the damping that would just stop an
+    /// overshoot.
+    Spring {
+        /// The time one undamped swing takes.
+        response: Duration,
+        /// The share of critical damping.
+        damping: f32,
+    },
 }
 
 /// The shape of the pointer.
@@ -46,6 +103,8 @@ pub enum PointerShape {
     Grab,
     /// A closed hand, while dragging.
     Grabbing,
+    /// Arrows left and right, over an edge that drags sideways.
+    ResizeSideways,
 }
 
 /// A change to text input.
@@ -212,7 +271,7 @@ impl ClipboardContent {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClipboardRepresentation {
     /// The format's name: [`PLAIN_TEXT_FORMAT`], another MIME type, or an app's own name such as
-    /// `com.avinoam.notebook-rust.fragment`.
+    /// `com.maoniva.notebook.fragment`.
     pub format: String,
     /// The content in that format.
     pub bytes: Vec<u8>,

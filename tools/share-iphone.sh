@@ -29,7 +29,7 @@
 #        tools/share-iphone.sh --status
 set -eu
 
-app_identifier=com.avinoam.notebook-rust
+app_identifier=com.maoniva.notebook
 share_folder=/var/tmp/notebook-rust/share-iphone
 serve_port=47443
 local_port=47480
@@ -349,7 +349,7 @@ base = f"https://{address}/{token}/"
                 <key>kind</key>
                 <string>software</string>
                 <key>title</key>
-                <string>Notebook Rust</string>
+                <string>Notebook</string>
             </dict>
         </dict>
     </array>
@@ -362,28 +362,30 @@ changes = (f"<p>Built with changes not committed in: <code>{html.escape(uncommit
 expires = time.strftime("%d %B %Y at %H:%M", time.localtime(int(expiry)))
 if starter:
     library_text = f"""<p>This build carries a starter library, {html.escape(starter)}. The phone gets it only when
-Notebook Rust is not installed yet: the app copies it into place when it starts and finds no library of its own.</p>
-<p><strong>If Notebook Rust is already on this phone, delete it first:</strong> touch and hold the app on the Home
+this app is not installed yet: the app copies it into place when it starts and finds no library of its own.</p>
+<p><strong>If this app is already on this phone, delete it first:</strong> touch and hold the app on the Home
 Screen, choose Remove App, then Delete App, which deletes its library. Then install from this page.</p>
 <ul>
-<li>No Notebook Rust on this phone: it opens the starter library.</li>
-<li>A Notebook Rust already installed: it keeps its own library and the starter is never used.</li>
+<li>This app not on this phone yet: it opens the starter library.</li>
+<li>This app already installed: it keeps its own library and the starter is never used.</li>
 </ul>"""
 else:
     library_text = f"""<p>The library on this phone stays as it is: an install from a link cannot put one there.</p>
 <ul>
-<li>No Notebook Rust on this phone yet: it opens a new library with one empty note to write in.</li>
-<li>A Notebook Rust whose library is of version {library_version}: it opens that library as it was.</li>
-<li>A Notebook Rust whose library is of an older version: it shows a blank page, refuses that library and leaves
-it untouched. To start again, touch and hold the app on the Home Screen, choose Remove App, then Delete App, which
-deletes its library, and install from this page again.</li>
+<li>This app not on this phone yet: it opens a new library with one empty note to write in.</li>
+<li>This app installed with a library of version {library_version}: it opens that library as it was.</li>
+<li>This app installed with a library of an older version, from version 4 on: it keeps a copy of that library
+beside it, upgrades it to version {library_version} and opens it.</li>
+<li>This app installed with a library of version 3 or older, or newer than {library_version}: it shows a blank page,
+refuses that library and leaves it untouched. To start again, touch and hold the app on the Home Screen, choose
+Remove App, then Delete App, which deletes its library, and install from this page again.</li>
 </ul>"""
 (folder / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notebook Rust</title>
+<title>Notebook</title>
 <style>
 body {{ font: 17px -apple-system, sans-serif; margin: 32px 20px; line-height: 1.4; }}
 a.install {{ display: block; text-align: center; background: #0a84ff; color: #fff; padding: 14px;
@@ -392,7 +394,7 @@ small {{ color: #666; }}
 </style>
 </head>
 <body>
-<h2>Notebook Rust</h2>
+<h2>Notebook</h2>
 <p>Branch <code>{html.escape(branch)}</code>, commit <code>{commit[:7]}</code>: {html.escape(subject)}</p>
 {changes}
 <p>Build {build_number}. It reads library files of version {library_version}.</p>
@@ -439,7 +441,7 @@ expiry_text=$(python3 -c '
 import sys, time
 print(time.strftime("%d %B %Y at %H:%M", time.localtime(int(sys.argv[1]))))' "$expiry")
 cat > "$share_folder/published" <<PUBLISHED
-Shared: Notebook Rust build $build_number, branch $branch, commit $commit
+Shared: Notebook build $build_number, branch $branch, commit $commit
 Starter library: ${starter_description:-none}
 Expires: $expiry_text
 PUBLISHED

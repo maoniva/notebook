@@ -1,0 +1,71 @@
+# Ctrl+Tab takes the keyboard's focus out of the notebook view, where Tab indents, to the next stop among the
+# controls, and Tab goes on from stop to stop: the buttons that open the sidebars, the notes sidebar's note order
+# and New Note buttons, the search field, which text input follows in and out, the note list, whose rows the arrow
+# keys then move among without moving the caret, and the notebook switcher. While the focus is off the notebook
+# view, it is not focused and draws no caret, and text input stops. Return on the notebook switcher opens its menu
+# with its first item highlighted, and choosing in it leaves the focus on the switcher. A key the focused control
+# does not take, such as Delete, does nothing to the notes. Escape gives the focus back to the notebook view, and
+# text input starts again.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect text area "Notebook" is focused
+expect caret at note 1 block 1 offset 6
+expect text input requests start, changed geometry
+
+press key control tab
+expect handled
+expect text input requests stop
+refresh
+expect text area "Notebook" is plain
+expect no caret drawn
+expect button "Show Notes Sidebar" is on, focused
+press key tab
+expect button "Show Info Sidebar" is focused
+press key tab
+expect menu button "Note Order" is focused
+press key tab
+expect button "New Note" in group "Notes Sidebar" is focused
+press key tab
+expect text field "Search" is focused
+expect text input requests start, raise keyboard
+press key tab
+expect list "Note List" is focused
+expect text input requests stop
+press key down
+expect list row "Monday" is marked, focused
+expect caret at note 1 block 1 offset 6
+press key tab
+expect menu button "Journal" is focused
+
+press key backspace
+expect note 1 blocks body "Monday"
+press key return
+expect handled
+refresh
+expect menu "Journal" holds menu item "Journal" on focused, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key down
+press key return
+refresh
+expect menu button "Work" is focused
+expect note 1 blocks body "Plan the launch"
+wait 300 ms
+refresh
+
+press key escape
+expect handled
+expect text input requests start, changed text and selection
+refresh
+expect text area "Notebook" is focused
+expect caret drawn at 402 346

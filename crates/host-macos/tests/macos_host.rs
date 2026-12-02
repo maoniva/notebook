@@ -21,6 +21,7 @@ const WINDOW: ViewSize = ViewSize {
     width: 1200.0,
     height: 900.0,
     scale: 2.0,
+    window_buttons: None,
     covered: Insets {
         top: 28.0,
         right: 0.0,
@@ -76,6 +77,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                     left: 0.0,
                 },
                 keyboard: None,
+                window_buttons: None,
             },
             abilities: HostAbilities {
                 primary_pointer: PointerKind::Mouse,
@@ -88,6 +90,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 edit_menu: host_contract::EditMenu::None,
                 paste_control: host_contract::PasteControl::Drawn,
                 covered_top: host_contract::CoveredTop::Backed,
+                window_growth: host_contract::WindowGrowth::EitherSide,
             },
             preferences: PREFERENCES,
         })]

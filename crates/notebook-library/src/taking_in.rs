@@ -33,6 +33,12 @@ impl OpenLibrary {
             (AwaitedAnswer::TextSize, StorageAnswer::TextSize(text_size)) => {
                 self.saving.take_in_saved_text_size(text_size);
             }
+            (AwaitedAnswer::Sidebars, StorageAnswer::Sidebars(sidebars)) => {
+                self.saving.take_in_sidebars(sidebars);
+            }
+            (AwaitedAnswer::Choices, StorageAnswer::Choices(choices)) => {
+                self.saving.take_in_choices(choices);
+            }
             (
                 AwaitedAnswer::Launch {
                     blocks_before,
@@ -50,14 +56,23 @@ impl OpenLibrary {
                     self.saving.take_in_launch(notebook, Some(environment));
                 }
             }
+            (AwaitedAnswer::DeletedNotes, StorageAnswer::DeletedNotes(deleted)) => {
+                self.deleted_notes = Some(deleted);
+            }
+            (AwaitedAnswer::WholeNote, StorageAnswer::Blocks(read)) => {
+                self.whole_note = Some(read.blocks);
+            }
             (AwaitedAnswer::Blocks(request), StorageAnswer::Blocks(read)) => {
                 self.take_in_blocks(request, read);
             }
             (AwaitedAnswer::LoadedNote(request), StorageAnswer::Blocks(read)) => {
                 self.take_in_loaded_note(request, read);
             }
-            (AwaitedAnswer::Around(request), StorageAnswer::BlocksAround(around)) => {
-                self.take_in_blocks_around(request, around);
+            (AwaitedAnswer::Around(request, notes_since), StorageAnswer::BlocksAround(around)) => {
+                self.take_in_blocks_around((request, notes_since), around);
+            }
+            (AwaitedAnswer::Search(search), StorageAnswer::SearchHits(hits)) => {
+                self.take_in_search_hits(search, hits);
             }
             (_, answer) => unreachable!("storage answered {answer:?} to {awaited:?}"),
         }
@@ -80,6 +95,9 @@ impl OpenLibrary {
         let read_after = launched.blocks.len() - read_before;
         self.reaches_start = read_before < count_as_usize(blocks_before);
         self.reaches_end = read_after < count_as_usize(blocks_after);
+        self.notebooks = launched.notebooks;
+        self.note_order = launched.note_order;
+        self.wanted_note_order = launched.note_order;
         self.loaded_blocks = launched.blocks;
         self.list_numbering_before_loaded = launched.list_numbering;
         self.notebook = Some(OpenNotebook {

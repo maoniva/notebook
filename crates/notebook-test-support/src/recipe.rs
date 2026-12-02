@@ -9,6 +9,15 @@ pub struct LongNote {
     pub block_count: u32,
 }
 
+/// A notebook of a recipe beside its first, of short notes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OtherNotebook {
+    /// Its name.
+    pub name: &'static str,
+    /// How many notes it holds.
+    pub note_count: u32,
+}
+
 /// The fixed instructions for one generated library. The same recipe always gives the same library.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recipe {
@@ -16,16 +25,18 @@ pub struct Recipe {
     pub name: &'static str,
     /// The seed every made-up value comes from.
     pub seed: u64,
-    /// The name of the library's one notebook.
+    /// The name of the library's first notebook.
     pub notebook_name: &'static str,
-    /// How many notes the notebook holds.
+    /// How many notes the first notebook holds.
     pub note_count: u32,
     /// The fewest blocks in a note that is not a long note.
     pub fewest_blocks: u32,
     /// The most blocks in a note that is not a long note.
     pub most_blocks: u32,
-    /// The notes that are longer than the rest.
+    /// The notes of the first notebook that are longer than the rest.
     pub long_notes: &'static [LongNote],
+    /// The notebooks beside the first, each of short notes.
+    pub other_notebooks: &'static [OtherNotebook],
 }
 
 impl Recipe {
@@ -39,6 +50,7 @@ impl Recipe {
         fewest_blocks: 6,
         most_blocks: 12,
         long_notes: &[],
+        other_notebooks: &[],
     };
 
     /// A large library for speed checks: 240 notes, most of them short, three long and one of 8,200 blocks. Its
@@ -64,10 +76,33 @@ impl Recipe {
                 block_count: 3_000,
             },
         ],
+        other_notebooks: &[],
+    };
+
+    /// A library of three notebooks for tests: "Journal" of three short notes, which opens first by name, "Recipes"
+    /// of two and "Work" of four.
+    pub const NOTEBOOKS: Self = Self {
+        name: "notebooks",
+        seed: 129,
+        notebook_name: "Journal",
+        note_count: 3,
+        fewest_blocks: 1,
+        most_blocks: 4,
+        long_notes: &[],
+        other_notebooks: &[
+            OtherNotebook {
+                name: "Work",
+                note_count: 4,
+            },
+            OtherNotebook {
+                name: "Recipes",
+                note_count: 2,
+            },
+        ],
     };
 
     /// Every recipe.
-    pub const ALL: [Self; 2] = [Self::SMALL, Self::LARGE];
+    pub const ALL: [Self; 3] = [Self::SMALL, Self::LARGE, Self::NOTEBOOKS];
 
     /// The recipe called `name`.
     #[must_use]
@@ -76,11 +111,16 @@ impl Recipe {
     }
 
     /// Where the `generate-library` program writes this recipe's library unless told otherwise: in a folder for the
-    /// library file version, so a library made before the version was raised is never opened in its place.
+    /// library file version and the tables a new file is made with, so a library made before the version was
+    /// raised, or by another branch that took the same version for other tables, is never opened in its place.
     #[must_use]
     pub fn default_path(&self) -> PathBuf {
         PathBuf::from("/var/tmp/notebook-rust/generated-libraries")
-            .join(format!("version-{}", notebook_store::LIBRARY_FILE_VERSION))
+            .join(format!(
+                "version-{}-{:08x}",
+                notebook_store::LIBRARY_FILE_VERSION,
+                notebook_store::library_file_tables_fingerprint()
+            ))
             .join(format!("{}.sqlite", self.name))
     }
 

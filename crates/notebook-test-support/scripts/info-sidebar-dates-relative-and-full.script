@@ -1,0 +1,39 @@
+# The info sidebar's dates read in full until a press on one switches every date to how long ago, worked out again
+# each minute; the choice is saved on the device and kept across a relaunch, and a second press switches them back.
+note
+  body "Lunch with Sam"
+host linux desktop, macos desktop
+app area 900 by 400
+launched at 2026-11-22 09:00:00
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect button "Created" in group 1 "Note Dates" reads "Jan 1, 12:00 AM"
+expect button "Edited" in group 1 "Note Dates" reads "Jan 1, 12:00 AM"
+
+click button "Edited" in group 1 "Note Dates"
+expect handled
+refresh
+expect button "Created" in group 1 "Note Dates" reads "10 months ago"
+expect button "Edited" in group 1 "Note Dates" reads "10 months ago"
+
+window gains focus
+type "!"
+refresh
+expect button "Edited" in group 1 "Note Dates" reads "Just now"
+wait 60000 ms
+refresh
+expect button "Edited" in group 1 "Note Dates" reads "1m ago"
+expect button "Created" in group 1 "Note Dates" reads "10 months ago"
+
+close window
+expect window closes
+launch again
+refresh
+expect info sidebar shown 688 0 230 by 400 progress 1
+expect button "Created" in group 1 "Note Dates" reads "10 months ago"
+
+click button "Created" in group 1 "Note Dates"
+refresh
+expect button "Created" in group 1 "Note Dates" reads "Jan 1, 12:00 AM"

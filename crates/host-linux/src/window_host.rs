@@ -17,6 +17,7 @@ use super::linux;
 
 mod input_method;
 mod services;
+mod window_changes;
 
 use super::window_placing::WindowPlacing;
 use host_shared::PlatformClipboard;
@@ -28,6 +29,7 @@ pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
     SurroundingText, surrounding_text, winit_sends,
 };
+pub use window_changes::WindowChange;
 
 /// The size of a window's drawing surface, in device pixels, and how many device pixels make one pixel.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,6 +76,7 @@ pub struct WindowHost<A: App> {
     text_input: Option<InputContentType>,
     input_method: InputMethodPushes,
     kept_requests: Option<Vec<HostRequest>>,
+    window_changes: Vec<WindowChange>,
     pub(crate) placing: WindowPlacing,
     thread_wakes: Arc<ThreadWakes>,
 }
@@ -118,6 +121,7 @@ impl<A: App> WindowHost<A> {
             text_input: None,
             input_method: InputMethodPushes::default(),
             kept_requests,
+            window_changes: Vec::new(),
             placing: WindowPlacing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
@@ -437,10 +441,17 @@ impl<A: App> WindowHost<A> {
                     self.input_method.stale = true;
                 }
                 HostRequest::TextInput(TextInputRequest::EndComposing) => end_composing = true,
+                HostRequest::SetMinimumWindowSize(size) => {
+                    self.window_changes.push(WindowChange::LeastSize(size));
+                }
+                HostRequest::GrowWindow { left, right, .. } => {
+                    self.window_changes.push(WindowChange::Grow { left, right });
+                }
                 HostRequest::Service { .. }
                 | HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
                 | HostRequest::SetScroller(_)
                 | HostRequest::RemoveScroller(_)
+                | HostRequest::SetMenuBar(_)
                 | HostRequest::ShowEditMenu => {}
             }
         }
@@ -461,5 +472,6 @@ fn app_area(surface: SurfaceSize) -> AppArea {
         scale: Scale(pixels_from_f64(scale_factor)),
         covered: Insets::ZERO,
         keyboard: None,
+        window_buttons: None,
     }
 }

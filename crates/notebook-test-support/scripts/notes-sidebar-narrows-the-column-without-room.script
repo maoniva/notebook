@@ -1,0 +1,40 @@
+# Where the window cannot grow, the text column takes the room left beside the notes sidebar as it starts to open,
+# laid out once; a drag of the edge narrows it, never under 440; and where the host gives less room than asked, the
+# sidebar covers the column's edge until it settles, and the column then narrows.
+library small
+host linux desktop
+app area 900 by 600
+launched at 2026-11-22 09:00:00
+
+window grows never
+refresh
+expect text column 106 0 688 by 600
+press keys for show or hide notes sidebar
+expect window growths none
+expect text column 250 0 650 by 600
+wait 600 ms
+refresh
+expect notes sidebar shown 0 0 250 by 600 progress 1
+press at 250 300
+move pointer to 600 300
+release at 600 300
+refresh
+expect notes sidebar shown 0 0 400 by 600 progress 1
+expect text column 400 0 500 by 600
+
+press keys for show or hide notes sidebar
+wait 600 ms
+app area 900 by 600
+window grows on either side
+widest app area 900
+app area 800 by 600
+expect text column 56 0 688 by 600
+press keys for show or hide notes sidebar
+expect window growths 288 left 0 right
+wait 200 ms
+refresh
+expect text column 212 0 688 by 600
+wait 400 ms
+refresh
+expect notes sidebar shown 0 0 400 by 600 progress 1
+expect text column 400 0 500 by 600

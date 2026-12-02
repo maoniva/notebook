@@ -12,10 +12,11 @@ use notebook_model::{
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
+mod notebooks;
 mod text_input;
 mod toolbar;
 
-const STEPS: TextSizeSteps = TextSizeSteps {
+pub const STEPS: TextSizeSteps = TextSizeSteps {
     sizes: &[11, 13, 15],
     default: 13,
 };
@@ -35,7 +36,7 @@ pub fn block_id(number: u8) -> BlockId {
     BlockId::new(id(number))
 }
 
-fn note_id(number: u8) -> NoteId {
+pub fn note_id(number: u8) -> NoteId {
     NoteId::new(id(100 + number))
 }
 

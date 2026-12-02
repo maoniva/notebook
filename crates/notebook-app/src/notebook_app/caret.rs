@@ -6,7 +6,6 @@ use notebook_model::Selection;
 
 use super::NotebookApp;
 use crate::caret_placing::{NotesShift, PlacingCaret};
-use crate::environment::picture;
 
 impl NotebookApp {
     /// The selection, or `None` until the notebook view opens with a block to put the caret in.
@@ -43,7 +42,7 @@ impl NotebookApp {
             view: self.view.as_ref()?,
             layouts: &self.layouts,
             library: &self.library,
-            text_left: picture(self.host_state?).text_left,
+            text_left: self.picture(self.host_state?).text_left,
             shift,
         })
     }
@@ -87,7 +86,8 @@ impl NotebookApp {
         let lifted = self.wakes.list_drag_hold_is_due(time) && self.lift_held_list_item(time);
         let blink = self.wakes.caret_blink_is_due(time);
         let scrolled = self.wake_scroll_views(time);
-        if lifted || blink || scrolled {
+        let dates = self.relative_dates_are_due(time);
+        if lifted || blink || scrolled || dates {
             self.requests.push(HostRequest::Frame);
             EventOutcome::Handled
         } else {

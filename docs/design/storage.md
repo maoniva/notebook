@@ -7,6 +7,27 @@ note heights for each text layout environment, the viewport anchor that a notebo
 The design is fresh (ADR 0001). `docs/research/ts-editor.md` describes how the TypeScript editor stored the same
 things; where this note agrees with it, the reason given here is the reason.
 
+## What Phase 2 adds
+
+Phase 2, the sidebars (spec #121), adds the following, designed here before any of it is built (ticket #124). Each
+ticket that builds a part raises the library file version, adds its upgrade step and a saved file of the version
+before it ("Upgrading a file"). Until a part is built, `schema.sql` in `notebook-store` says what a file
+holds; this note says what it will hold when the phase lands.
+
+| Added | Where in this note |
+|---|---|
+| Notebook names unique without regard to case, and listed by name | `notebooks`, "Reading the notebooks" |
+| A note's written day, its deleted state and its note preview | `notes`, "Deleted notes", "The note preview" |
+| The note order, by written, created or modified, in every read | "The note order" |
+| The search index over blocks | `block_search`, "Searching" |
+| The choices and sidebars a device keeps | `saved_choices`, `saved_sidebars` |
+| Moving, copying and duplicating a note, and deleting a notebook | "Moving, copying and duplicating a note", "Writing" |
+| The upgrade steps for all of the above | "Phase 2's upgrade steps" |
+| What Phase 3's sync will need of these tables | "What sync will need" |
+
+`docs/research/old-app-library.md` describes how the Swift app did the same things. Where this note differs from
+it, it says so and why.
+
 ## The file
 
 - **One SQLite file per library**, named `library.sqlite` in the data folder (`docs/architecture.md`, "Identity").
@@ -43,7 +64,12 @@ they belong to and in every table that refers to it.
 ## Times
 
 **Created** and **modified** are whole milliseconds since the Unix epoch, in UTC, stored as `INTEGER`. The time is
-passed in from outside, never read by the store, so a test with a fixed clock writes fixed rows.
+passed in from outside, never read by the store, so a test with a fixed clock writes fixed rows. The time a note
+was moved to Recently Deleted is stored the same way.
+
+**A day**, such as a note's written day, is a whole number of days since 1 January 1970, stored as `INTEGER`. It
+names a day on the calendar and has no time zone: the day a person picks is that day wherever the note is read.
+22 November 2026 is day 20,779.
 
 ## Tables
 
@@ -59,17 +85,35 @@ CREATE TABLE notebooks (
     name TEXT NOT NULL,
     created INTEGER NOT NULL
 ) STRICT;
+
+CREATE UNIQUE INDEX notebooks_by_name ON notebooks (name COLLATE NOCASE);
 ```
 
 | Column | Why |
 |---|---|
 | `notebook_row` | The small key that notes refer to. |
 | `id` | The notebook's id made on the device. |
-| `name` | A notebook is a named collection (`GLOSSARY.md`). Names need not be unique: nothing in Phase 1 looks a notebook up by name. |
-| `created` | When the notebook was made. Nothing in Phase 1 shows it, but it cannot be recovered later, and sync will need it to order notebooks the same way on every device. |
+| `name` | A notebook is a named collection (`GLOSSARY.md`). |
+| `created` | When the notebook was made. Nothing shows it, but it cannot be recovered later, and sync needs it to say which of two notebooks with one name is the later (`docs/design/sync.md`, "Notebook names"). |
 
-Phase 1 opens one notebook. Launch opens the notebook with the smallest `notebook_row`. A library with none is
-given one by `notebook-library` with an ordinary save (see `docs/not-yet.md`).
+**Names are unique without regard to case.** `notebooks_by_name` refuses a second notebook whose name differs from
+another's only in the case of its letters, and gives the notebooks in the order the notebook switcher lists them,
+with no sort ("Reading the notebooks").
+
+- **The comparison is SQLite's `NOCASE`:** the 26 letters A to Z equal their lower case, and every other character
+  equals only itself. So `Journal` and `journal` are one name, and `Élan` and `élan` are two (`docs/not-yet.md`).
+  SQLite has no comparison of its own that folds other letters, and one registered by the program would make the
+  file unreadable by every other tool and by an older build. Hebrew, Arabic and the other scripts without case
+  lose nothing.
+- **`notebook-model` holds the same comparison** as one function, bytes compared with ASCII letters folded, for
+  the dialog that refuses a name before a save is sent, and for sync's merge. The index is the backstop: a save that
+  would break it fails whole, like any refused save.
+- **What else a name may be** (not empty, not only whitespace) is `notebook-model`'s rule, as for a block's text.
+- **The index is separate from the column** so that the upgrade step that brings it is one `CREATE INDEX` and
+  makes no table again.
+
+A library with no notebook is given one by `notebook-library` with an ordinary save (see `docs/not-yet.md`). Which
+notebook opens is in `saved_choices`.
 
 ### `notes`
 
@@ -83,33 +127,164 @@ CREATE TABLE notes (
     block_count INTEGER NOT NULL DEFAULT 0,
     text_bytes INTEGER NOT NULL DEFAULT 0,
     large_heading_count INTEGER NOT NULL DEFAULT 0,
-    small_heading_count INTEGER NOT NULL DEFAULT 0
+    small_heading_count INTEGER NOT NULL DEFAULT 0,
+    written INTEGER CHECK (written BETWEEN -2147483648 AND 2147483647),
+    deleted INTEGER,
+    preview TEXT,
+    written_or_created_day INTEGER GENERATED ALWAYS AS (coalesce(written, created / 86400000)) VIRTUAL
 ) STRICT;
 
-CREATE INDEX notes_in_order ON notes (notebook_row, created, id);
+CREATE INDEX notes_in_written_order ON notes (notebook_row, written_or_created_day, created, id)
+    WHERE deleted IS NULL;
+CREATE INDEX notes_in_created_order ON notes (notebook_row, created, id) WHERE deleted IS NULL;
+CREATE INDEX notes_in_modified_order ON notes (notebook_row, modified, id) WHERE deleted IS NULL;
+CREATE INDEX deleted_notes ON notes (notebook_row, deleted, id) WHERE deleted IS NOT NULL;
 ```
+
+The four columns after `small_heading_count` are Phase 2's.
 
 | Column | Why |
 |---|---|
 | `note_row` | The small key that blocks and saved heights refer to. |
 | `id` | The note's id made on the device. |
-| `notebook_row` | The notebook the note is in. |
-| `created` | Notes appear in a notebook in the order they were created (`GLOSSARY.md`). |
-| `modified` | When a person last changed the note. Written by every save that changes one of its blocks. |
+| `notebook_row` | The notebook the note is in. Moving a note to another notebook changes this and nothing else. |
+| `created` | When a person began the note (`GLOSSARY.md`). |
+| `modified` | When a person last changed the note. Written by every save that changes one of its blocks. Setting the written day, moving the note to Recently Deleted or back, and moving it to another notebook leave it as it is. |
+| `written` | The day a person says the note was written (`GLOSSARY.md`), or null when they have set none. Set and cleared by hand only. The `CHECK` keeps it within the 32 bits sync's payload gives it. |
+| `deleted` | Null for a note in its notebook. For a note in Recently Deleted, when it was moved there. See "Deleted notes". |
+| `preview` | **Rebuildable.** The note preview, or null for a blank note. Kept by triggers. See "The note preview". |
+| `written_or_created_day` | Worked out by SQLite from `written` and `created` whenever it is read, and stored only in `notes_in_written_order`: the day that places the note in the written order. See "The note order". |
 | `block_count` | **Rebuildable.** How many blocks the note holds. With `text_bytes`, it lets `notebook-view` estimate a note height that has not been saved, without reading the note's blocks. Kept by triggers. |
 | `text_bytes` | **Rebuildable.** The total length in bytes of the note's block texts. Kept by triggers. |
 | `large_heading_count`, `small_heading_count` | **Rebuildable.** How many of the note's blocks are large headings (`kind` 1) and small headings (`kind` 2). A heading is set larger, with more space around it, than a body block, so the estimate adds what each heading's one line and spacing take beyond a body line's. List items and section breaks are as tall as body blocks of the same text, near enough, so no other kind is counted. Kept by triggers. |
-
-The order of notes in a notebook is `created`, then `id` to break a tie, so two notes made in the same millisecond
-still have one order on every device. `notes_in_order` serves that order, and finds the next or previous note of a
-note with one seek.
 
 A note always holds at least one block (`GLOSSARY.md`). That is a rule of the edits, not of the tables: a check in
 SQLite would need a trigger on every delete, and a save that removes a note's last block in the same transaction
 as it adds the next would trip it halfway.
 
-A note has no title, preview or blank flag in storage. Those are defined when the list of notes is planned
-(`docs/not-yet.md`).
+A note has no title (`GLOSSARY.md`). Whether it is a blank note is read from its preview: a note is blank exactly
+when `preview IS NULL`.
+
+#### The note order
+
+The note order is the order of a notebook's notes, earliest first, by written, created or modified as the person
+chooses (`GLOSSARY.md`). Each order is a list of columns, ending in `id` so that two notes equal in everything
+before it still have one order on every device:
+
+| Note order | Stored as | Ordered by | Index |
+|---|---|---|---|
+| Written | 0 | `written_or_created_day`, `created`, `id` | `notes_in_written_order` |
+| Created | 1 | `created`, `id` | `notes_in_created_order` |
+| Modified | 2 | `modified`, `id` | `notes_in_modified_order` |
+
+The numbers are fixed forever once a library holds them, as a block's kinds are. Written is the order when the
+person has chosen none.
+
+- **Each order has an index,** so the notes of a notebook are read in order with no sort, and the note after or
+  before any note is one seek ("Reading at launch", step 5). Three indexes cost a few bytes a note; a save that
+  changes a block rewrites one entry of `notes_in_modified_order`, since it changes `modified`.
+- **Every index leaves deleted notes out** (`WHERE deleted IS NULL`), so a read in order cannot return one, and
+  Recently Deleted costs the notebook's reads nothing however full it is. SQLite uses such an index only for a
+  statement that itself says `deleted IS NULL`, so every read of a notebook says it ("Deleted notes").
+- **The written order's day** is the written day, or for a note with none the day it was created, then the created
+  time, then the id, as the owner decided. `written_or_created_day` is that day. The day a note was created is
+  counted in UTC, `created / 86400000`, because a column an index holds must come out the same whenever and
+  wherever it is worked out. A note created in the first hours after midnight, by the clock of a place east of
+  Greenwich, therefore counts as the day before among notes whose written day was set by hand
+  (`docs/not-yet.md`). Notes with no written day are in created order among themselves whatever the time zone,
+  since the day never runs against the created time.
+- **`notebook-model` holds the same three orders** as one function from a note's written, created, modified and
+  id to its place, comparing ids byte by byte as SQLite compares `BLOB`s. The app keeps its notes in the chosen
+  order with it and never asks storage for the order again ("The note order in every read").
+
+Measured on 22 November 2026 on the Linux machine with the bundled SQLite 3.54.1, with other builds running, on
+the large generated library (240 notes, 20,152 blocks) after Phase 2's upgrade steps, and on a generated notebook
+of 20,000 notes:
+
+| Read | Written | Created | Modified |
+|---|---|---|---|
+| Every note of the notebook in order, with its preview and saved height, 240 notes: the median, and 95 in 100 within | 0.28 ms, 0.32 ms | 0.29 ms, 0.31 ms | 0.30 ms, 0.33 ms |
+| The note after a note | 0.03 ms, 0.05 ms | 0.04 ms, 0.06 ms | 0.03 ms, 0.04 ms |
+| The last block of the last note, where a first launch opens | 0.07 ms, 0.09 ms | 0.07 ms, 0.09 ms | 0.05 ms, 0.06 ms |
+| Every note of a notebook of 20,000 notes in order | 13.3 ms, 22.4 ms | 11.1 ms, 19.5 ms | 20.9 ms, 34.2 ms |
+| The note after a note, among 20,000 | 0.05 ms, 0.06 ms | 0.03 ms, 0.04 ms | 0.03 ms, 0.04 ms |
+
+So the three orders cost the same, and no read of a notebook is slower for being in an order other than created.
+Reading every note grows with the number of notes, about 0.6 to 1 µs a note; the modified order is the slowest of
+the three in a large notebook because its index visits the notes' rows in no order of the file.
+
+#### Deleted notes
+
+A note in Recently Deleted is its row with `deleted` set to the time it was moved there, and its blocks as they
+were. Restoring it sets `deleted` back to null. Nothing else changes either way: not a block, not `modified`, not a
+saved height. A deleted note stays until a person restores it or deletes it for good; nothing removes it by its age.
+
+- **A column, not a table of deleted notes.** A restored note must come back with its id, its blocks and their
+  ids, so that sync sees one record whose deleted state changed (`docs/design/sync.md`, "A note's deleted state"),
+  and moving 8,200 blocks to another table and back would cost what the column gives for nothing.
+- **The time, not a flag,** because Recently Deleted lists notes by when they were deleted, and sync carries it.
+- **Deleting a note for good** removes its row, and its blocks and saved heights with it, as a save's "notes to
+  remove" always did. A blank note that vanishes when it is left is removed this way and never passes through
+  Recently Deleted.
+
+**Every read of a notebook leaves deleted notes out**, by saying `deleted IS NULL` wherever it reads `notes`:
+
+| Read | How a deleted note is left out |
+|---|---|
+| The notes of a notebook, and the walk from note to note | The statement says `deleted IS NULL` and reads one of the three indexes, none of which holds a deleted note |
+| The blocks beside a block, and around a place in a note | Finding the block's or the place's note says `deleted IS NULL`; a deleted note is answered as an unknown block or note |
+| The saved viewport anchor | Used only when its block's note is in the notebook and not deleted; otherwise launch falls back as when the block is gone |
+| Search | The hits are joined to `notes` with `deleted IS NULL` |
+| A notebook's count of notes | Counted through `notes_in_created_order` |
+
+Reading a note by its id ("Reading a note") reads a deleted note too. It is not a read of a notebook: it stays
+inside the note, and the app needs it to show or undo into a note it names.
+
+The note list's Recently Deleted is read by a request of its own, which names the notebook,
+`StorageRequest::ReadDeletedNotes`, answered with each note's summary as a notebook's read gives it, with no saved
+height, and when it was deleted (`DeletedNote`, #133):
+
+```sql
+SELECT id, deleted, created, modified, written, preview FROM notes
+WHERE notebook_row = :notebook_row AND deleted IS NOT NULL
+ORDER BY deleted, id;
+```
+
+`deleted_notes` gives that order with no sort, the note deleted longest ago first, as every list in the app is
+earliest first. Recently Deleted is the current notebook's: a note is restored into the notebook it was deleted
+from, and deleting a notebook removes its deleted notes with it.
+
+#### The note preview
+
+The note preview is the text that stands for a note in its note list row: the note's first line that is not blank,
+cut short (`GLOSSARY.md`). A block's text holds no line break, so that is the text of the note's first block that
+holds something other than whitespace:
+
+```sql
+SELECT substr(trim(text, :whitespace), 1, 60) FROM blocks
+WHERE note_row = :note_row AND trim(text, :whitespace) <> ''
+ORDER BY order_key LIMIT 1;
+```
+
+- **Whitespace** is the 25 characters Unicode gives the property `White_Space`, which is what Rust's
+  `char::is_whitespace` tests and what makes a note blank (`GLOSSARY.md`). In the triggers it is written out as
+  `char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202,
+  8232, 8233, 8239, 8287, 12288)`, since SQLite's `trim` takes off only spaces unless it is told otherwise. A test
+  in `notebook-store-sqlite` checks the list against `char::is_whitespace` for every character.
+- **Cut at 60 characters**, as the spec assumes, counted as SQLite's `substr` and Rust's `chars` both count them.
+  A note list row is one line and is cut again to its width when it is drawn. The cut at 60 can fall inside a
+  letter made of several characters, such as a flag (`docs/not-yet.md`).
+- **Null for a blank note.** The row then reads "New Note", which is the note list's wording, not storage's.
+
+**A column kept by triggers, not a query when the list is read.** The launch read already returns one row for
+each note and reads no block for them; with the preview a column, it still does. Measured as above, reading the
+id and preview of the 240 notes took 0.05 ms from the column and 0.44 ms from the query, which seeks the first
+block of every note; in a notebook of 20,000 notes the query would add about 30 ms to the read that opens it.
+The column costs a save one more seek for each block it writes ("Triggers"), and 60 characters a note.
+
+`notebook-model` holds the same rule as one function from a note's blocks to its preview. The note list shows
+the stored preview, except for a note whose first blocks are loaded and changed since the last save, where it
+shows what that function makes of the loaded blocks, so that a row follows the typing without waiting for a save.
 
 ### `blocks`
 
@@ -229,7 +404,7 @@ of in a column on `notebooks`.
 | Column | Why |
 |---|---|
 | `notebook_row` | One saved anchor per notebook. |
-| `block_row` | The anchor's block. If the block is deleted it becomes null, and launch falls back as described below. |
+| `block_row` | The anchor's block. If the block is deleted it becomes null, and launch falls back as described below. It falls back too when the block's note is in Recently Deleted or has moved to another notebook: the row stays as it is, so restoring the note brings the place back unless the anchor was saved again meanwhile. |
 | `distance_below_viewport_top` | How far the block's top sits below the top of the viewport, in whole pixels. Negative when the block starts above the viewport. |
 | `height_above_in_note` | **Rebuildable.** The total height of the blocks before the anchor's block in its note, in `environment_row`. With the saved note heights, it gives the anchor's block top at launch without reading the blocks above it. |
 | `environment_row` | The environment `height_above_in_note` was measured in. |
@@ -289,6 +464,85 @@ or a row of its own when it comes.
 | `x`, `y` | Where the top left corner of the window's frame is, in the platform's screen coordinates, which only the host reads. Null together where the platform does not tell a program where its window is, as on Wayland. |
 | `maximised` | `1` when the window was maximised. |
 
+### `block_search`
+
+```sql
+CREATE VIRTUAL TABLE block_search USING fts5 (
+    text,
+    content = 'blocks',
+    content_rowid = 'block_row',
+    tokenize = 'unicode61 remove_diacritics 2'
+);
+```
+
+The search index: SQLite's FTS5, with one entry for each block, named by the block's row number. Every value in it
+is **rebuildable** from `blocks` ("Rebuilding"). "Searching" has the query.
+
+- **FTS5 is in the SQLite the app ships.** `notebook-store-sqlite` builds SQLite in through rusqlite's `bundled`
+  feature (`docs/architecture.md`, "Libraries"), and the build script of `libsqlite3-sys` 0.40.0 compiles it with
+  `-DSQLITE_ENABLE_FTS5`. The version built in is 3.54.1, and the measurements in this note ran on it through
+  rusqlite 0.43.0. A test in `notebook-store-sqlite` makes a library and searches it, so a build without FTS5
+  fails there.
+- **It holds no text of its own** (`content = 'blocks'`): FTS5 reads a block's text from `blocks` when it needs it,
+  so the text is stored once. The index is 1.3 MB for the large generated library, whose file was 6.4 MB.
+- **One entry for each block, of every note,** deleted or not, in every notebook. Search leaves out what it must
+  not show when it reads ("Searching"), so moving a note to Recently Deleted, restoring it or moving it to another
+  notebook writes nothing to the index, where the Swift app rewrote an entry for each of the note's blocks.
+- **`unicode61 remove_diacritics 2`** splits text into words at whatever is not a letter or a digit, and compares
+  them without regard to case or to accents, so `resume` finds `Résumé`. It is the tokenizer the Swift app used.
+  It knows nothing of languages written without spaces between words (`docs/not-yet.md`).
+- **One column.** The Swift app indexed a note's title beside its text and ranked a match in the title higher. A
+  note has no title, and results are not ranked ("Searching").
+
+FTS5 keeps the index in tables of its own, `block_search_data`, `block_search_idx`, `block_search_docsize` and
+`block_search_config`. Nothing reads or writes them but FTS5, and sync leaves them alone.
+
+### `saved_choices`
+
+```sql
+CREATE TABLE saved_choices (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    note_order INTEGER NOT NULL CHECK (note_order BETWEEN 0 AND 2),
+    current_notebook_row INTEGER REFERENCES notebooks (notebook_row) ON DELETE SET NULL,
+    dates_read_as_relative INTEGER NOT NULL CHECK (dates_read_as_relative IN (0, 1))
+) STRICT;
+```
+
+What a person chose in the sidebars on this device. Like the text size it is the person's own state on one device,
+not content, so it is in a table that sync will leave alone, with at most one row, and none until the person first
+changes one of the three. The app then writes all three, the other two as they stand.
+
+| Column | Why |
+|---|---|
+| `only_row` | Makes a second row impossible. |
+| `note_order` | The chosen note order, by the numbers of "The note order". One for the whole library on this device, as the owner decided. With no row the order is Written. |
+| `current_notebook_row` | The notebook the person was last in, which the app reopens in. Null, or no row, opens the first notebook by name. Deleting the notebook makes it null. |
+| `dates_read_as_relative` | `1` when the info sidebar's dates read as "3 days ago", `0` when they read as full dates. With no row the app uses its default. |
+
+One table for the three, where the text size and the window's place have a table each, because they are written
+together by one part of the app and read together when a notebook is opened. The text size stays where it is:
+it is read alone, before a notebook can be opened, and moving a value that is built gains nothing.
+
+### `saved_sidebars`
+
+```sql
+CREATE TABLE saved_sidebars (
+    sidebar INTEGER PRIMARY KEY CHECK (sidebar IN (0, 1)),
+    width INTEGER NOT NULL CHECK (width > 0),
+    open INTEGER NOT NULL CHECK (open IN (0, 1))
+) STRICT;
+```
+
+Each sidebar's width and whether it is open, on this device: the person's own state, in a table sync will leave
+alone. A row for each sidebar, `0` the notes sidebar and `1` the info sidebar, and none for a sidebar the person
+has never opened, closed or resized.
+
+| Column | Why |
+|---|---|
+| `sidebar` | Which sidebar. The two are the same shape, so they are two rows and not two sets of columns. |
+| `width` | Its width, in whole pixels. Which widths a sidebar may have is the app's rule, not storage's: a width out of the range the app now allows is read back, and the app takes the nearest it allows. |
+| `open` | `1` when it was open. |
+
 ### Triggers
 
 The rebuildable values are kept by triggers, so that no write path can forget them:
@@ -328,6 +582,58 @@ CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
         WHERE environment_row IS NOT NULL;
 END;
 ```
+
+Phase 2 adds six more, three for the note preview and three for the search index. They are triggers of their
+own, beside the three above, so that the upgrade step that brings each is a `CREATE TRIGGER` and the three above
+keep their text:
+
+```sql
+CREATE TRIGGER note_preview_after_block_added AFTER INSERT ON blocks BEGIN
+    UPDATE notes SET preview = (
+        SELECT substr(trim(text, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197,
+                8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288)), 1, 60)
+        FROM blocks WHERE blocks.note_row = notes.note_row
+            AND trim(text, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197,
+                8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288)) <> ''
+        ORDER BY order_key LIMIT 1)
+    WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER block_search_after_block_added AFTER INSERT ON blocks BEGIN
+    INSERT INTO block_search (rowid, text) VALUES (NEW.block_row, NEW.text);
+END;
+
+CREATE TRIGGER block_search_after_block_removed AFTER DELETE ON blocks BEGIN
+    INSERT INTO block_search (block_search, rowid, text) VALUES ('delete', OLD.block_row, OLD.text);
+END;
+
+CREATE TRIGGER block_search_after_block_changed AFTER UPDATE OF text ON blocks WHEN OLD.text <> NEW.text BEGIN
+    INSERT INTO block_search (block_search, rowid, text) VALUES ('delete', OLD.block_row, OLD.text);
+    INSERT INTO block_search (rowid, text) VALUES (NEW.block_row, NEW.text);
+END;
+```
+
+- **The preview's other two triggers** hold the same `UPDATE`: `note_preview_after_block_removed`, `AFTER DELETE`,
+  for `OLD.note_row`; and `note_preview_after_block_changed`, `AFTER UPDATE OF text, order_key, note_row`, only
+  `WHEN` one of the three differs from before, for both `OLD.note_row` and `NEW.note_row`, since a block can move
+  to another note. Each works the preview out again from the note's first blocks rather than reasoning about the
+  block that changed: one seek in `blocks_in_order` and, in a note that does not start with blank blocks, one row.
+- **A row of the search index is taken out with the text it was put in with** (`'delete'` with `OLD.text`): FTS5
+  holds no text, so it needs the old words to find their entries. The `WHEN` matters because a save writes every
+  column of a block it puts, so the trigger would otherwise rewrite the entry of a block whose kind alone changed.
+- **Removing a note or a notebook runs them too.** SQLite runs a table's `DELETE` triggers for the rows a foreign
+  key's `ON DELETE CASCADE` removes, so the index loses the entries of a removed note's blocks. Measured: after a
+  copy of the 8,200-block note was added and removed for good, the index held its 20,152 entries again and FTS5's
+  `integrity-check` passed. The `UPDATE`s of `notes` in the triggers then find no row, the note being gone.
+
+What they cost a save, measured as in "The note order": saving 3 blocks with changed text in the 8,200-block note,
+300 saves, took 0.12 ms at the median and 0.13 ms for 95 in 100 before, and 0.34 ms and 0.61 ms with the six
+triggers; the budget is 95 in 100 within 3 ms (`docs/architecture.md`). Nearly all of it is the search index, and
+it is a cost for each statement more than for each block: a block added by a statement of its own cost about
+0.07 ms more with the search trigger than without, and about 0.02 ms more with the preview trigger, where the
+8,200 blocks of a note added by one statement cost about 0.01 ms each for both. A save writes each block with a
+statement of its own. The slowest of the 300 saves took 36 ms against 16 ms before; what made either slow was not
+looked into.
 
 `length(CAST(text AS BLOB))` counts bytes; `length(text)` would count characters. A change to any column of a block
 clears the note's heights, because kind, indent, text and formats all change how tall a block is, and an order key
@@ -458,7 +764,10 @@ window exists and the app area's size is known.
 ## Reading at launch
 
 Launch makes one request to the storage thread, which answers in one read transaction, so everything comes from one
-moment of the file. The request carries:
+moment of the file. Changing to another notebook sends the same request, naming the notebook and the note order;
+at launch it names neither, and the read takes both from `saved_choices`. Ticket #129 built the notebook's part:
+`LaunchRequest::notebook` is `Some` when the app switches, after a save of what is unsaved, and the answer's
+`notebooks` lists every notebook as "Reading the notebooks" says. The request carries:
 
 - the text layout environment: `text_width`, `text_size` and `layout_fingerprint`;
 - `blocks_before` and `blocks_after`: how many blocks to read on each side of the anchor's block. The caller works
@@ -469,25 +778,31 @@ moment of the file. The request carries:
 
 The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs these steps:
 
-1. **The notebook.** `SELECT notebook_row, id, name FROM notebooks ORDER BY notebook_row LIMIT 1`. None means an
-   empty library, and the answer says so.
+1. **The choices, the notebooks and the notebook.** The row of `saved_choices`, if there is one, and every notebook
+   ("Reading the notebooks"). None means an empty library, and the answer says so. The notebook to open is the one
+   the request names; at launch, the one `current_notebook_row` names; and when that is null or there is no row,
+   the first by name. A request that names a notebook the file does not hold is refused, naming it as unknown.
+   The note order is the one the request names, or at launch the saved one, or Written.
 2. **The environment.** Find the row with the three values, or insert it. Set its `last_used`. If there are now
    more than four, clear the saved anchors that refer to the oldest, then delete it (its heights go with it).
 3. **The notes.** One row per note, in order, with its saved height in this environment if it has one:
 
    ```sql
-   SELECT n.id, n.created, n.modified, n.block_count, n.text_bytes, n.large_heading_count,
-          n.small_heading_count, h.height
+   SELECT n.id, n.created, n.modified, n.written, n.preview, n.block_count, n.text_bytes,
+          n.large_heading_count, n.small_heading_count, h.height
    FROM notes AS n
    LEFT JOIN note_heights AS h ON h.note_row = n.note_row AND h.environment_row = :environment_row
-   WHERE n.notebook_row = :notebook_row
-   ORDER BY n.created, n.id;
+   WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
+   ORDER BY n.written_or_created_day, n.created, n.id;
    ```
 
-   This walks `notes_in_order` and looks each height up by its key. It reads one row per note and no block.
+   This is the statement for the written order; the created and modified orders differ only in `ORDER BY` ("The
+   note order in every read"). It walks the order's index and looks each height up by its key. It reads one row per note and no
+   block, and it is everything the note list shows: a row's preview and its dates.
 4. **The anchor.** The notebook's row in `saved_viewport_anchors`, with the block's id, its note and its order key.
    `height_above_in_note` is returned only when its `environment_row` is this one. If there is no saved anchor, or
-   its block is gone, the anchor is the last block of the newest note, with no distance: `notebook-view` then moves
+   its block is gone, or its block's note is deleted or no longer in this notebook, the anchor is the last block
+   of the last note in the note order, with no distance: `notebook-view` then moves
    the viewport to the end of the notebook view, so that block is the last one seen, above its note's bottom
    margin. That is where a first launch opens.
 5. **One screen of blocks.** Starting at the anchor's block, read up to `blocks_after` blocks forward and up to
@@ -499,10 +814,11 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    WHERE note_row = :note_row AND order_key >= :order_key
    ORDER BY order_key LIMIT :remaining;
 
-   -- when the note runs out before :remaining does: the next note
+   -- when the note runs out before :remaining does: the next note in the note order, here the written order
    SELECT note_row, id FROM notes
-   WHERE notebook_row = :notebook_row AND (created, id) > (:created, :note_id)
-   ORDER BY created, id LIMIT 1;
+   WHERE notebook_row = :notebook_row AND deleted IS NULL
+       AND (written_or_created_day, created, id) > (:written_or_created_day, :created, :note_id)
+   ORDER BY written_or_created_day, created, id LIMIT 1;
 
    -- and its blocks from the start
    SELECT id, order_key, kind, checkbox_checked, indent, text, spans FROM blocks
@@ -512,9 +828,215 @@ The transaction is `BEGIN IMMEDIATE`, because it may add an environment. It runs
    Backward is the same with `<`, `>` turned round and `DESC`. Each statement is one seek in an index and then
    reads only the rows it returns, so the cost depends on the size of a screen, not of the notebook.
 
-The answer holds the notebook's id and name, the notes in order, the anchor, and the blocks read, each tagged with
-its note's id, in notebook order. These are statements that Phase 1 reuses: scrolling asks for more blocks with the
-same step 5 from another block.
+The answer holds the notebooks, the notebook's id and name, the notes in order, the anchor, and the blocks read,
+each tagged with its note's id, in notebook order. The choices are read before it ("Reading the choices"), since
+the read at launch takes the note order and the current notebook as values. Scrolling asks
+for more blocks with the same step 5 from another block.
+
+## The note order in every read
+
+Every read that goes from note to note takes the note order as a value in its request: the read at launch, the
+blocks beside a block, the blocks around a place, and search. `notebook-store` holds, for each of the three orders,
+the columns of "The note order", and writes them into the two places a statement names an order: the `ORDER BY` of
+the notes, and the comparison that finds the next or previous note. For the written order the walk's statement is
+the one of "Reading at launch", step 5; for the created order it is `(created, id) > (:created, :note_id)` with
+`ORDER BY created, id`, and for the modified order `(modified, id) > (:modified, :note_id)` with
+`ORDER BY modified, id`. The values a
+walk compares with are the note's own, read from its row inside the read's transaction, never passed in: the app
+may hold a modified time that is not saved yet, and the order storage walks is always the order of what is stored.
+
+**The order is in the request, not read from `saved_choices`,** because the app changes the order by sorting what
+it holds, at once, and the row that remembers the choice is written by a save that may come later or be refused.
+Only the read at launch, which has nothing yet to sort, takes the saved order.
+
+**The app's order is the stored order.** The app holds every note of the notebook from the read at launch, with its
+written, created and modified, and keeps them sorted with `notebook-model`'s function. It changes that order at
+three moments, and tells storage nothing but what it would save anyway:
+
+| When | What the app does | What storage is asked |
+|---|---|---|
+| A save is answered that changed a note's `modified`, under the modified order, or its `written`, under the written order | Moves the note to its new place among the notes it holds, in the notebook view and the note list at once | Nothing: the save was the write, and the new place follows from the values saved |
+| The person chooses another note order | Saves what is unsaved, then sorts the notes it holds by the new order, as `notebook-library`'s `put_notes_in_order` does after every save | Nothing to read: the save writes `saved_choices` too |
+| A note is added, deleted, restored or moved to another notebook | Puts it in, or takes it out of, the notes it holds | The save that writes it |
+
+A note moves when its save is answered and not when the person types, as the owner decided, so the order on screen
+is the order a read would walk. Replies are taken in in the order their requests were sent ("When the app
+waits"), so a read answered before the save is taken in before the note moves, and a read sent after it walks the
+new order. A read that walked an order the app has since changed is not taken as it came: ticket #131 built this by
+moments rather than by naming the order in the reply. When notes move, `notebook-library` stops waiting for the reads
+of more blocks at either end, so their replies are not taken in, and a read around a far place answered after the
+move keeps only the run beside its place that is one run in the new order. Notes move only while no block, note or
+notebook is unsaved, since their place follows from what is stored; a save that is refused leaves them where they
+are until one is answered.
+
+Measured on 22 November 2026 on the Linux machine, with `livetree task speed` in each order
+(`NOTEBOOK_SPEED_NOTE_ORDER`) on the large generated library: the cold open on a library file took 130.1 ms
+(written), 127.5 ms (created) and 125.8 ms (edited) against 150 ms, and scrolling fast through 200 notes had 2.85,
+1.78 and 2.61 frames in 100 over 16.7 ms against 12, with no drift and no paper in place of blocks in any.
+
+**What a note moving does to what is stored: nothing.**
+
+- **Saved note heights** belong to a note and a text layout environment, not to a place among notes. A note is as
+  tall wherever it stands, so every saved height stays true, and the notebook height, which is the sum of the note
+  views and the separators between them, does not change when the order does.
+- **The viewport anchor** is a block and its distance below the viewport top. `notebook-view` works the viewport
+  offset out again from the anchor against the heights of the notes now above it, so the anchor's block stays
+  where it is on screen: under the modified order, the note being typed in keeps its place on screen while it
+  moves to the end of the notebook view, and after a change of order the block being read does not move.
+  `height_above_in_note` is a height inside the anchor's note, which no reordering touches.
+- **The loaded blocks** are one run in notebook order. After a move, the blocks that are no longer beside the
+  anchor's note in the new order are let go of (under the modified order, the note of the block under the caret
+  while the viewport shows it), and the blocks now beside it are read by the next frame's reads
+  ahead, as after any scroll, with the request "the blocks beside a block", which now walks the new order.
+
+## Reading the notebooks
+
+The notebook switcher lists every notebook by name, and the dialog that deletes one says how many notes it holds.
+Step 1 of the read at launch runs this, and the app holds the answer and keeps it right as it saves notebooks and
+notes:
+
+```sql
+SELECT id, name, created,
+       (SELECT count(*) FROM notes WHERE notes.notebook_row = notebooks.notebook_row AND deleted IS NULL)
+FROM notebooks ORDER BY name COLLATE NOCASE, id;
+```
+
+`notebooks_by_name` gives the order with no sort, and the count reads `notes_in_created_order` alone. Measured as
+in "The note order": 0.013 ms at the median for the large generated library's one notebook.
+
+## Reading the sidebars
+
+One request with no arguments, sent right after the file is opened, with the read of the text size:
+
+```sql
+SELECT sidebar, width, open FROM saved_sidebars;
+```
+
+The answer is at most two rows. It is a request of its own, before the read at launch, because an open sidebar
+takes its width from the app area, and the width left for text is part of the text layout environment the read at
+launch names. The app waits for it where it waits for the text size.
+
+## Reading the choices
+
+One request with no arguments, sent with the read of the sidebars, and waited for where it is:
+
+```sql
+SELECT c.dates_read_as_relative, n.id FROM saved_choices AS c
+LEFT JOIN notebooks AS n ON n.notebook_row = c.current_notebook_row WHERE c.only_row = 1;
+```
+
+No row answers that the person never changed a choice. A save of the choices inserts the row with the note order
+at its default, Written, and otherwise updates only the columns it carries, so the ticket that builds one choice
+never writes over another. Ticket #128 built how dates read and #129 the current notebook, which the save names by
+its id and writes as `(SELECT notebook_row FROM notebooks WHERE id = :current_notebook)`; the note order joins the
+request and the save with the ticket that builds it. The app keeps the choices it read and changes one field at a
+time (`OpenLibrary::keep_current_notebook`), so a save always carries the others as they stand.
+
+## Searching
+
+Search finds the first 100 notes of one notebook that hold every word the person typed, and for each the first block that
+holds one of them, with where in the block the words are.
+
+**The request** carries the typed text, the notebook's id and the note order. It is a read like any other on the
+storage thread, never waited for; a reply to a search whose text the person has since changed is not taken in.
+The app sends its unsaved blocks to be saved before a search, without waiting, as it does before a read that
+starts at a note, so that the index holds what is on screen.
+
+**The terms.** `notebook-store` splits the typed text at every character that is not a letter or a digit
+(`char::is_alphanumeric`), drops a term it already has, keeps the first 8, since each term that many blocks hold costs as much again
+("What it costs", below, and `docs/not-yet.md`), and writes each as `"term"*`: the word in
+quotation marks, so that nothing a person types is read as FTS5's syntax, and the star so that it matches the
+start of a word, as a search that runs on every key must. Typed text with no letter or digit asks nothing and is
+answered with no hits.
+
+**The hits**, in one statement, with the terms as a JSON array of strings in `:terms`:
+
+```sql
+WITH terms (term) AS (SELECT value FROM json_each(:terms)),
+first_block_holding_term (term, note_row, order_key) AS (
+    SELECT terms.term, b.note_row, min(b.order_key)
+    FROM terms JOIN block_search ON block_search MATCH terms.term
+    JOIN blocks AS b ON b.block_row = block_search.rowid
+    GROUP BY terms.term, b.note_row),
+hits (note_row, order_key) AS (
+    SELECT note_row, min(order_key) FROM first_block_holding_term
+    GROUP BY note_row HAVING count(*) = (SELECT count(*) FROM terms))
+SELECT n.id, b.id, b.block_row, b.text,
+    (SELECT count(*) FROM blocks AS above
+     WHERE above.note_row = hits.note_row AND above.order_key < hits.order_key)
+FROM hits CROSS JOIN notes AS n ON n.note_row = hits.note_row
+CROSS JOIN blocks AS b ON b.note_row = hits.note_row AND b.order_key = hits.order_key
+WHERE n.notebook_row = :notebook_row AND n.deleted IS NULL
+ORDER BY n.written_or_created_day, n.created, n.id
+LIMIT 100;
+```
+
+- `first_block_holding_term` has a row for each term and each note that holds it, with the order key of the first
+  of the note's blocks that does.
+- `hits` keeps the notes that have a row for every term, so the words may be in different blocks of a note, as in
+  the Swift app; the hit's block is the first in the note that holds any of them.
+- The count is how many of the note's blocks come before the hit's block, over `blocks_in_order`, so that opening
+  a hit whose block is not loaded can read around it as a read at a place does (#137).
+- The last part leaves out other notebooks and deleted notes and gives the hits in the note order; the `ORDER BY`
+  is the request's order, as in every read. `CROSS JOIN` makes SQLite start from the hits: left to choose, it
+  walked every block of the notebook and looked each up among the hits, which took 5 ms to find nothing.
+
+**Where the words are**, in a second statement in the same transaction, for the blocks the first one found:
+
+```sql
+SELECT block_search.rowid, highlight(block_search, 0, char(64976), char(64977))
+FROM block_search
+WHERE block_search MATCH :any_term AND +block_search.rowid IN (SELECT value FROM json_each(:block_rows));
+```
+
+`:any_term` is the terms joined by ` OR `. FTS5's `highlight` gives the block's text with a mark before and after
+each matched word, by the same rules that matched it, so `resume` marks `Résumé`; a matcher of our own in Rust
+would need FTS5's folding of case and accents to agree with it. The marks are U+FDD0 and U+FDD1, two code points
+Unicode sets aside as never standing for a character. `notebook-store` reads the marked text against the block's
+own text and gives each match as a range of text offsets (ADR 0004). A block whose own text holds either code
+point is given with no ranges rather than with wrong ones. The `+` keeps SQLite walking the matches once and
+testing each row number; without it SQLite looked each block up by itself and matched afresh each time, 390 ms
+for 237 hits. `highlight` cannot be called in the first statement, which groups rows.
+
+**The answer** is, for each note found, in the note order: the note's id, the hit's block id, the block's text, its
+place in the note and the ranges of the matches in it. The note list cuts the words around the first match to fit its row, and opening
+a hit selects the first range. The Swift app showed ten words around the match and filled them out from the
+blocks beside it; here the words come from the hit's block alone (`docs/not-yet.md`).
+
+**Not ranked, and cut at the first 100.** The Swift app ordered hits by FTS5's `bm25` rank, a match in the title
+counting five times, and kept the best 100. Here the hits are the note list with the other notes left out, in the
+same note order as everything else, and the first 100 of them (`LIMIT 100` after the `ORDER BY`), so that a word
+half the library holds gives a list of the length the Swift app's had:
+
+- a note has no title to weigh;
+- one order for the note list was the owner's decision, and a list that reorders itself on each key is harder to
+  read than one that only thins;
+- ranking is the costly part. On the large generated library, ranking the 10,812 blocks that hold a word starting
+  with `a` took 27 ms on top of the 2 ms of finding them (this one measured from Python, on SQLite 3.46.1).
+
+**What it costs**, measured as in "The note order" on the large generated library. Its text is made from 63
+words, so every word but the last below is in a quarter to a half of its 20,152 blocks, which is the worst case
+for search and not what a person's notes are like; `dentist` was added to 5 blocks for the measurement:
+
+| Typed | Notes found | The hits, median | Where the words are, median |
+|---|---|---|---|
+| `dentist` | 5 | 0.30 ms | 0.11 ms |
+| `zzzz` | 0 | 0.25 ms | none to ask for |
+| `the` | 231 | 9.7 ms | not measured |
+| `a` | 237 | 13 to 22 ms over three runs | 4.9 ms |
+| `dent morning` | 5 | 9.1 ms | not measured |
+| `e t a` | 235 | 44 ms | 11 ms |
+
+A word few blocks hold costs a fraction of a millisecond. A term that half the library matches costs 10 to 20 ms,
+nearly all of it gathering the matches by note, and each further such term as much again. The cost follows the
+number of blocks in the library that match, not the size of the notebook searched. An index from a block's row to
+its note, tried for that gathering, saved a quarter at most and was left out.
+
+The storage thread answers one request at a time, so a save or a read sent during a search waits for it. A search
+is sent when the person types in the search field, when no key is being typed into the notebook view, and the one
+save that can meet it is the one 800 ms after the last edit. Ticket #136 set the budget in `docs/architecture.md`,
+"Searching": 95 in 100 letters typed reach the frame that shows their answer within 50 ms, measured at 25 to 35 ms
+on the large generated library (`docs/not-yet.md` has the row on a long search holding the storage thread).
 
 ## Reading a note
 
@@ -630,8 +1152,8 @@ When a note is laid out in full, its height becomes exact and the next save carr
 A save is one request with one write transaction (`BEGIN IMMEDIATE`). It carries what `notebook-library` has not yet
 saved, as values named by id:
 
-- notebooks to put (id, name, created);
-- notes to put (id, notebook id, created, modified) and notes to remove (id);
+- notebooks to put (id, name, created) and notebooks to remove (id);
+- notes to put (id, notebook id, created, modified, written, deleted) and notes to remove (id);
 - blocks to put (id, note id, order key, kind, whether a checkbox list item is checked, indent, text, spans) and blocks to remove (id);
 - exact note heights for the current environment (note id, height), with that environment's three values and the
   time of the save;
@@ -639,11 +1161,16 @@ saved, as values named by id:
   in its note when that is exact);
 - the text size, if the person changed it since it was last saved.
 - the window's place, if it changed since the last save.
+- the choices (the note order, the current notebook's id, whether dates read as relative), if one changed;
+- a sidebar's width and whether it is open, for each sidebar that changed.
 
 The steps run in this order, each for its reason:
 
 1. **Put notebooks, then notes**, with `INSERT ... ON CONFLICT (id) DO UPDATE`, so the blocks that follow have a note
-   to refer to.
+   to refer to. A put writes every value the save gives for the note, so the same statement sets and clears the
+   written day, moves a note to Recently Deleted and back, and moves it to another notebook. A save that renames
+   two notebooks so that one takes the name the other had fails at `notebooks_by_name`, since the first put meets
+   the name before the second frees it; the notebook switcher renames one notebook at a time.
 2. **Remove blocks**, and free the place of every block this save puts at another note or order key, by removing
    its row too (`DELETE FROM blocks WHERE id = :id AND (order_key <> :order_key OR note_row <> ...)`). Before any
    block is put, so that a block put by this save can take the place of a block this save removes or moves without
@@ -665,6 +1192,7 @@ The steps run in this order, each for its reason:
    An edit never gives a block an order key that another block of its note holds once the edit is made (see "Order
    keys"), and step 2 freed every place that changes hands, so no put conflicts with a row.
 4. **Remove notes.** After the blocks, so that a block moved out of a removed note in the same save survives.
+   Notebooks are removed last of all (step 11).
 5. **Save note heights**, with `INSERT OR REPLACE`. After the blocks, because the triggers in steps 2 and 3 cleared
    the old ones. The environment is found, or added when the file
    lacks it, as step 2 of the launch read does, and its `last_used` is set to the time of the save: the window may
@@ -675,6 +1203,50 @@ The steps run in this order, each for its reason:
    It refers to nothing, so its place is free; it goes last with the other state of the person's own.
 8. **Save the window's place**, with `INSERT OR REPLACE` into row 1. It touches no other table, so its place
    in the order does not matter.
+9. **Save the choices**, with `INSERT OR REPLACE` into row 1, turning the current notebook's id into its row number
+   in the statement. After the notebooks are put and removed, so that it can name a notebook this save made and
+   cannot name one it removed.
+10. **Save the sidebars**, with `INSERT OR REPLACE`, one row for each sidebar the save carries.
+11. **Remove notebooks** (#130). Last, so that a note moved out of one in the same save survives, and so that the
+    save that removes a notebook may still carry its viewport anchor and its notes' heights, as the app's does: it
+    saves what the open notebook holds before it opens another. Removing a notebook removes the notes still in it,
+    deleted ones too, with their blocks, their saved heights and its saved viewport anchor, and makes
+    `current_notebook_row` null if it named it. The app offers it only while there is more than one notebook;
+    storage does not check that.
+
+A put of a notebook the file holds writes its name and keeps the time it was made, so a rename needs no read of it.
+
+A save is safe to send twice. Every put names its row by id and writes whole values, and every removal names an
+id, so a save replayed after a lost reply leaves the rows it left the first time.
+
+## Moving, copying and duplicating a note
+
+None of the three is an undo step, and none needs a request of its own: each is an ordinary save.
+
+- **Moving a note to another notebook** puts the note with the other notebook's id. Its blocks refer to the note,
+  not the notebook, so no block is written, the search index is not touched, and `modified` stays, since the text
+  did not change. (The Swift app set it to the time of the move.) A saved viewport anchor in the notebook it left
+  that names one of its blocks is no longer used there ("Reading at launch", step 4).
+- **Copying a note to another notebook** makes a new note there: a new id for the note and for each block, and
+  each block's order key, kind, checked state, indent, text and spans as they are. The copy keeps the note's
+  `created` and its `written`, so it stands in the written and the created order where the note stands, and its
+  `modified` is the time of the copy. It starts with no saved height.
+- **Duplicating a note** is copying it into its own notebook. The duplicate has the note's `created` and a later
+  id, and ids are compared last, so in the written and the created order it stands right after the note; the
+  Swift app gave it a created time made up to fall just after the note's. Under the modified order it stands last.
+
+The app makes a copy from the note's blocks. It sends what is unsaved to be saved, reads the whole note ("Reading
+a note"), gives the note and each block a new id with `notebook-model`, and saves them. Storage has no statement
+that copies a note, because ids are made by `notebook-model` from a time and random bytes that are passed in, and
+because a second way to write blocks would be a second place to keep the counts, the preview, the search index
+and sync's queue right.
+
+Measured as in "The note order", for the 8,200-block note, the longest in the large generated library: reading it
+whole took 13 to 20 ms, saving its copy a block at a time 0.78 to 0.92 s (0.14 s in a file without the preview
+and search triggers), and deleting the copy for good 0.19 s. That is 0.1 ms a block, so a note of 100 blocks is copied
+in about 10 ms. The storage thread does nothing else meanwhile (`docs/not-yet.md`). Deleting the whole notebook,
+240 notes and 20,152 blocks, took 0.37 s; the app can remove the notes over several saves and the notebook in the
+last, with no change to a table.
 
 A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
@@ -694,8 +1266,9 @@ implements the interface on rusqlite and runs the storage thread. The thread tak
 answers each on another channel, in the order they came, with the number the caller gave the request, so nothing
 waits on the storage thread except by choice (ADR 0008).
 
-The requests are: open a library file, read the text size, read the window's place, the launch read, read blocks
-forward or backward from a block, read a note, read around a place in a note, save, and close.
+The requests are: open a library file, read the text size, read the window's place, read the sidebars, the launch
+read, read blocks forward or backward from a block, read a note, read around a place in a note, read the deleted
+notes of a notebook, search, save, and close.
 
 The caller's end, `Storage`, sends without waiting and gives the next reply either without waiting (`try_reply`,
 `None` when none has come) or by waiting for it (`wait_for_reply`). It can be given a function to call each time a
@@ -800,10 +1373,10 @@ over the stored ones.
 
 The file says what it is in two numbers that SQLite keeps in the file's header:
 
-- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook Rust library,
+- `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -814,11 +1387,120 @@ a file that may not be ours:
 |---|---|---|---|
 | 0 | 0 | none | A new library: in one transaction, run the SQL text and set both numbers. Then set the pragmas. |
 | `0x4E625273` | `LIBRARY_FILE_VERSION` | any | Set the pragmas and open it. |
-| `0x4E625273` | another number | any | Refuse: the file is a library of another version, and the error names both numbers. |
-| anything else | anything | any | Refuse: the file is not a Notebook Rust library. |
+| `0x4E625273` | an older number | any | Keep a copy, upgrade it in place (below), then set the pragmas and open it. |
+| `0x4E625273` | a newer number | any | Refuse: the file is a library of a newer version, and the error names both numbers. |
+| anything else | anything | any | Refuse: the file is not a Notebook library. |
 
-A file that SQLite cannot read as a database is refused with SQLite's own message. Nothing is upgraded from one
-version to another until real data exists (`docs/not-yet.md`).
+A file that SQLite cannot read as a database is refused with SQLite's own message.
+
+### Upgrading a file
+
+The owner's library holds real notes, so a change to the tables upgrades a file instead of refusing it.
+
+- **One step per version.** `notebook-store` holds a list of upgrade steps, each the version it upgrades from and one
+  SQL text, in `src/upgrades/from_version_<n>.sql`, that turns a file of that version into one of the next. Raising
+  `LIBRARY_FILE_VERSION` adds a step; no step is ever edited. A file runs every step from its own version on.
+- **A copy first.** Before the first step, the file is copied beside itself, named with the version it had:
+  `library.sqlite` of version 4 is kept as `library-version-4.sqlite`. The log is moved into the file first
+  (`PRAGMA wal_checkpoint(TRUNCATE)`), so the copy holds every save and is the file byte for byte. A copy left by an
+  earlier try is written over, since a failed try leaves the file as it was.
+- **One transaction.** Every step, and setting `user_version` after each, runs in one immediate transaction. A step
+  that fails rolls all of them back, so the file stays a file of its old version, the library is refused with
+  SQLite's message, and the next launch tries again.
+- **Too old.** The first step upgrades from version 4. A file of an older version is refused, and the error names its
+  version and 4: no real notes were ever kept in one (`docs/not-yet.md`).
+- **A step must build what a new file has.** A test opens a saved file of every version from 4 on, kept in
+  `notebook-store-sqlite/tests/library-files/version-<n>.sqlite`, reads its notes back, and checks that its
+  `sqlite_schema` is the same text as a new file's. So a step writes each `CREATE` exactly as `schema.sql` does,
+  since SQLite keeps the text it was given; a column added with `ALTER TABLE` gives another text than a table made
+  with it, and such a change makes the new table and copies the rows into it instead.
+- **Saving the file of the version before.** A change that raises the version saves a file of the version it starts
+  from: a library made by the current code, with two notes of three blocks written through a save as
+  `notebook_save(2, 3)` writes them, closed so its log is empty, then `VACUUM`ed. The version 4 file was made that
+  way from a file of version 5 with `saved_window_places` dropped, and its tables hash to version 4's line in the
+  test that guards the number.
+
+### Phase 2's upgrade steps
+
+Each ticket of Phase 2 that changes a table adds its step by the rules above. What this note's changes ask of a
+step:
+
+- **`notes` is made again**, since its new columns would otherwise be added with `ALTER TABLE`, which leaves
+  another text in `sqlite_schema` than `schema.sql` gives a new file:
+
+  ```sql
+  CREATE TABLE notes_before AS SELECT * FROM notes;
+  DROP TABLE notes;
+  CREATE TABLE notes ( ... ) STRICT;  -- the text of schema.sql
+  INSERT INTO notes (note_row, id, notebook_row, created, modified, block_count, text_bytes,
+          large_heading_count, small_heading_count)
+      SELECT note_row, id, notebook_row, created, modified, block_count, text_bytes,
+          large_heading_count, small_heading_count FROM notes_before;
+  DROP TABLE notes_before;
+  ```
+
+  then the indexes, the statement that fills `preview`, and the preview's triggers. Tried on the large generated
+  library: the 240 notes and 20,152 blocks were all there after it, `PRAGMA foreign_key_check` found nothing, the
+  stored text of `notes` equalled the text given, and the block triggers, which name `notes`, still ran.
+- **Foreign keys are off while steps run**: the upgrade turns them off before its transaction, since the bundled
+  SQLite starts every connection with them on and a transaction cannot change them, and the steps rely on it: with
+  them on, `DROP TABLE notes` would remove every block, by `ON DELETE CASCADE`. The rows keep their `note_row`, so
+  the blocks, saved heights and anchors that refer to a note still do. The test of a saved file's upgrade runs
+  `PRAGMA foreign_key_check` on the result.
+- **A ticket that adds one of the four columns of `notes` adds the table as this note has it,** all four, so that
+  `notes` is made again once and the columns' order does not depend on which ticket lands first. The indexes,
+  triggers and reads of a column come with the ticket that uses it.
+- **A step fills what it adds**: `preview` by the statement "Rebuilding" gives, and the search index by FTS5's
+  `'rebuild'`, so a file is whole when its step ends.
+- **Everything else is a `CREATE`** written as `schema.sql` writes it: the indexes, the triggers, `block_search`,
+  `saved_choices` and `saved_sidebars`. `notes_in_order` is dropped, since `notes_in_created_order` holds the same
+  columns and leaves deleted notes out.
+- **The copy kept before an upgrade stays** after the upgrade succeeds. It is the only way back if a step that
+  succeeded turns out to have been wrong, which only the person reading their notes can find out. Nothing removes
+  the copies yet (`docs/not-yet.md`).
+
+**What the steps cost.** Every change of this note run as one batch on the large generated library took 138 ms
+with the columns added by `ALTER TABLE`, 79 ms of it building the search index; making `notes` again in their
+place took 30 ms (that one measured from Python, on SQLite 3.46.1). The copy doubles the library's size on disk,
+6.4 MB here.
+
+For Recently Deleted, the step is `from_version_10.sql`: ticket #133 built the read of a notebook's deleted notes
+with the index it reads, `deleted_notes`, as library file version 11, after #130's version 10. The column it indexes
+came with #127's version 7, and only the index is new:
+
+```sql
+CREATE INDEX deleted_notes ON notes (notebook_row, deleted, id) WHERE deleted IS NOT NULL;
+```
+
+Its saved file of version 10 is #130's file of version 9 upgraded, with its notebooks `Journal` and `journal 2`.
+
+For notebook names, the step makes the names unique before it makes the index, by sync's rule. It is
+`from_version_9.sql`: ticket #130 built the index with the dialogs that rename a notebook, as library file version
+10, after #131's version 9, and its saved file of version 9 holds a second notebook named `journal`, made after
+`Journal`, which the step names `journal 2`. The rule
+(`docs/design/sync.md`, "Notebook names"): of two notebooks with one name, the one created later, or with the
+larger id when they were created together, takes the name followed by a space and a number.
+
+```sql
+UPDATE notebooks SET name = name || ' ' || numbered.place
+    FROM (SELECT notebook_row, row_number() OVER (
+              PARTITION BY name COLLATE NOCASE ORDER BY created, id) AS place
+          FROM notebooks) AS numbered
+    WHERE numbered.notebook_row = notebooks.notebook_row AND numbered.place > 1;
+CREATE UNIQUE INDEX notebooks_by_name ON notebooks (name COLLATE NOCASE);
+```
+
+The numbers are read from the names as they were before the statement changed any, so three notebooks of one
+name become that name, the name with 2 and the name with 3. A library with `Journal`, `journal` and `Journal 2`
+would still fail at the index, and be refused with its file unchanged. No build has let a person make a second
+notebook, and the Swift app's names, which the import brought, were already unique by this comparison, so no file
+is known to hold two notebooks of one name.
+
+The search index is `from_version_11.sql`: ticket #136 built it with search, as library file version 12, after
+#133's 11. The step is
+`block_search` and its three triggers, written as `schema.sql` writes them, then FTS5's `'rebuild'`, which fills
+the index from every block the file holds. Its saved file of version 11 is searched once upgraded, and finds what
+its blocks hold, as is every older saved file.
 
 **The test that guards the number.** A test in `notebook-store-sqlite`, the crate that can open a real file, creates a
 new library and reads back what SQLite holds:
@@ -840,7 +1522,10 @@ not count as a change to the tables.
 Every rebuildable value can be thrown away and made again from blocks, with no loss:
 
 ```sql
+INSERT INTO block_search (block_search) VALUES ('rebuild');
 UPDATE notes SET
+    preview = (SELECT substr(trim(text, :whitespace), 1, 60) FROM blocks
+        WHERE blocks.note_row = notes.note_row AND trim(text, :whitespace) <> '' ORDER BY order_key LIMIT 1),
     block_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row),
     text_bytes = (SELECT coalesce(sum(length(CAST(text AS BLOB))), 0) FROM blocks WHERE blocks.note_row = notes.note_row),
     large_heading_count = (SELECT count(*) FROM blocks WHERE blocks.note_row = notes.note_row AND kind = 1),
@@ -851,7 +1536,114 @@ DELETE FROM layout_environments;
 ```
 
 Saved heights then come back as notes are laid out. A storage test writes generated blocks through saves, runs
-these statements, and checks that `block_count`, `text_bytes` and the heading counts are what the triggers had kept.
+these statements, and checks that `block_count`, `text_bytes`, the heading counts and the previews are what the
+triggers had kept, and that a search finds what it found before. `:whitespace` stands for the list of characters
+in "The note preview". Rebuilding the search index of the large generated library took 79 ms.
+
+## What sync will need
+
+Sync is Phase 3 (`docs/design/sync.md`, spec #147). Nothing is built for it in Phase 2. This section goes through
+what `docs/research/old-app-sync-transcription.md`, section 11, says the model, ids, tables and engine must get
+right, and says for each point whether the tables carry it once Phase 2 lands, and if not, why it can wait:
+whether adding it later would mean making these tables again.
+
+| Point of section 11 | After Phase 2 | If not carried, why it can wait |
+|---|---|---|
+| 1. Ids made on the device, stable, never a row number | Carried: every notebook, note and block has a 16-byte id of version 7, and row numbers never leave `notebook-store`. A copy of a note has new ids; a moved, deleted or restored note keeps its own | |
+| 2. The block is the unit, with its whole content and its times | Carried, but for the times: one row a block, written whole. A block has no created or modified | `docs/design/sync.md` sends none ("A block carries no times"): a note's `modified` says when it changed. Were they wanted, each is a column, added by a step that makes `blocks` again |
+| 3. Order is a key per block, unique in its note, with a repair for duplicates | Carried: `order_key` and `blocks_in_order`. A block that moves changes `note_row` or `order_key` | The repair is sync's merge ("Order keys"), an ordinary patch; no table changes |
+| 4. Notes and notebooks hold fields that merge; title, dates found in text, blank and search are worked out | Carried: `notes.created`, `modified`, `written`, `deleted`, `notebook_row`; `notebooks.name`, `created`. The preview, blankness (`preview IS NULL`) and `block_search` are rebuildable | `hidden`, for the notes of a capture's other versions, is transcription's: a column added with it |
+| 5. Marks on text are runs at offsets inside the block's content | Carried for the five formats: `spans`, at UTF-8 byte offsets (ADR 0004), in the block's row | Uncertain words, a capture's source and dates are transcription's; they need a wider `spans` record or a second column, which a step can add, since a block is read and written whole |
+| 6. One writer, which queues what it changed in the same transaction | The one writer is carried: the storage thread's one connection, every write a transaction. The queue is not | Sync adds `sync_outbox` and its triggers on `notebooks`, `notes` and `blocks` in its own step; triggers see every write whenever they are added. Telling a person's edit from a repair is not in sync's design |
+| 7. Room for the last agreed copy of each record, and a payload rebuilt from rows the same way every time | Not carried | `sync_records` is sync's table, named by id, beside these. A payload is rebuilt from columns that are all here: a note's five fields, a block's row |
+| 8. Writes from outside the editor under an open library, with undo that survives them | Not storage's | `docs/design/sync.md`, "Applying a slice" and "Undo". An undo step names blocks by id, and undo is not stored (`docs/not-yet.md`) |
+| 9. Large writes in slices, so typing never waits long | The tables allow it; nothing slices yet | A save holds what it is given, so a long delete or a long copy can be sent as several saves with no change to a table. Measured: 0.1 ms a block written, 0.02 ms a block deleted ("Moving, copying and duplicating a note") |
+| 10. A save that can be sent twice | Carried: puts by id of whole values, removals by id ("Writing") | |
+| 11. Blank notes can be told, and the first notebook is not doubled | Carried: `preview IS NULL` is a blank note, read from the note's row alone | The starter notebook is sync's rule ("Joining", step 4), read from names and previews |
+| 12. Deleting is soft first; deleting for good is a separate step an edit elsewhere can undo | Carried: `deleted`, and removing the row. Neither changes `modified` | Bringing back a note deleted for good is sync's ("Deleting"); it puts rows back under their ids, which a save does |
+| 13. Records written once, for captures | Not carried | Transcription's tables, beside these |
+| 14. Photos behind an interface of their own | Not carried | Transcription's, and not in the library file |
+| 15. Settings and secrets as named records | Not carried, on purpose | The owner decided that what a device keeps stays on the device: `saved_choices`, `saved_sidebars`, `saved_text_size`, `saved_window_places` and `saved_viewport_anchors` are tables sync leaves alone. A setting that should sync later gets a table of its own then |
+| 16. Worked out values can be rebuilt; what syncs can be made again from records | Carried: "Rebuilding" covers every such value, the preview and the search index among them | |
+| 17. The provider's types stay out of the engine | Not storage's | Nothing here names a server; a record's name is made from the id |
+
+So nothing sync needs would mean making Phase 2's tables again. What it adds is four tables beside them and
+triggers on three of them, in a step of its own.
+
+**What `docs/design/sync.md` assumes of these tables** ("What this note assumes of Phase 2's tables") holds, point
+by point:
+
+- a note's deleted state is `notes.deleted`, null or the time in milliseconds, and setting or clearing it changes
+  no block and not `modified`;
+- the written day is `notes.written`, null or a day counted from 1 January 1970, within 32 bits, and setting it
+  changes no block and not `modified`;
+- deleting for good removes the note's row and its blocks;
+- notebook names are unique without regard to case by one comparison, SQLite's `NOCASE`, which folds the letters A
+  to Z only; `notebook-merge` must compare with `notebook-model`'s function for it, not with a comparison that
+  folds other letters, or it would number a notebook the index allows, or miss one it refuses;
+- moving a note changes `notes.notebook_row` and nothing else; a copy and a duplicate have new ids;
+- the chosen note order, the current notebook and whether dates read as relative are in `saved_choices`, and the
+  sidebars in `saved_sidebars`.
+
+**What the team building sync should know beyond that:**
+
+- **The columns are named as sync's trigger names them**: `AFTER UPDATE OF notebook_row, created, modified,
+  written, deleted ON notes` fires for none of `preview`, `block_count`, `text_bytes` and the heading counts,
+  which block triggers write.
+- **A save's put names every column** (`ON CONFLICT (id) DO UPDATE SET ...`), so an `AFTER UPDATE OF` trigger
+  fires for a note or a block that a save put without changing. The queue then holds a record equal to its base,
+  which a push drops ("Pushing", step 2); a `WHEN` that compares `OLD` with `NEW`, as
+  `block_search_after_block_changed` has, would keep it out.
+- **Removing a note or a notebook runs the `DELETE` triggers of the rows it cascades to**, so a trigger on
+  `blocks` queues each block of a note deleted for good.
+- **A block written costs more than it did.** With the search and preview triggers a block written by a statement
+  of its own costs about 0.1 ms, so `ApplyRemote` writing a slice of 32 blocks is about 3 ms against the 1 ms
+  budget the sync note sets for it, before sync's own trigger is added. Either the slice is smaller, or its
+  blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers").
+- **Remote changes need no care for the preview, the counts or the search index**: they are written through the
+  same tables, and the triggers keep all three.
+- **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them
+  sent; "Rebuilding" makes them.
+- **The orders agree across devices**: each ends in the id, and the written order's day is counted in UTC, so two
+  devices holding the same notes show them in the same order under the same choice.
+- **Sync's step comes after Phase 2's**, as one more version by the rules of "Upgrading a file". A step that
+  adds a column to `notebooks`, `notes` or `blocks` makes the table again, as "Phase 2's upgrade steps" does for
+  `notes`; sync's four tables and its triggers are plain `CREATE`s.
+
+## What Phase 2 builds from this
+
+| Ticket's subject | What it takes from this note |
+|---|---|
+| The note list, deleting and Recently Deleted | `notes.deleted` and `preview` with their indexes and triggers, "Deleted notes", "The note preview" |
+| The note order | "The note order", "The note order in every read", `saved_choices.note_order` |
+| The written day | `notes.written`, the save's note values |
+| Notebooks | `notebooks_by_name`, "Reading the notebooks", removing a notebook in a save, `saved_choices.current_notebook_row` |
+| Moving, copying and duplicating | "Moving, copying and duplicating a note" |
+| Search | `block_search`, its triggers, "Searching" |
+| The sidebars and the info sidebar's dates | `saved_sidebars`, "Reading the sidebars", `saved_choices.dates_read_as_relative` |
+
+Each has storage tests in `notebook-store-sqlite` against a real file, with literal values and a fixed clock, and
+its step and saved file. Beyond what the sections above name: a note in Recently Deleted is in no read of its
+notebook and in the read of deleted notes; the three orders give the literal order of generated notes, ties
+included, and `notebook-model`'s function gives the same; a preview follows a block added, changed, removed and
+moved to another note; a search finds a word after its block is saved and not after the block is removed, in this
+notebook only; and two notebooks named `Journal` and `journal` are refused.
+
+**Rows of `docs/not-yet.md` that Phase 2 removes**, each by the ticket that builds the thing:
+
+| Row | Removed by |
+|---|---|
+| Storage: "Choosing which notebook opens at launch when a library holds several" | the notebooks ticket, with `current_notebook_row` |
+| Content: "A title or a preview for a note" | the note list ticket, with `notes.preview`; a note still has no title |
+
+`docs/architecture.md`, "Storage", says that only the tables Phase 1 uses are created; the first ticket that adds
+one of Phase 2's changes that point.
+
+**Rows this note adds**, for what its design leaves out, under "Storage": comparing notebook names beyond the
+letters A to Z; the written order's day in the person's own time zone; a preview cut inside a letter of several
+characters; search that ranks its hits, shows words from the blocks beside a hit, and splits languages written
+without spaces; a long search, copy or delete holding the storage thread; and removing the copies kept before an
+upgrade.
 
 ## What #14 builds from this
 

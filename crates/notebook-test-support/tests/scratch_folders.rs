@@ -67,3 +67,38 @@ fn making_a_scratch_folder_sweeps_its_area_of_folders_more_than_a_day_old() {
     assert!(folder.path().is_dir());
     std::fs::remove_dir_all(&an_hour_old).expect("the recent folder is removed");
 }
+
+#[test]
+fn a_scratch_folder_leaves_a_folder_of_the_same_name_from_an_earlier_process() {
+    let area = Path::new("/var/tmp/notebook-rust/tests/notebook-test-support-reused-process-ids");
+    let earlier_process_folders: Vec<PathBuf> = (0..100)
+        .map(|n| area.join(format!("{}-{n}", std::process::id())))
+        .collect();
+    for folder in &earlier_process_folders {
+        std::fs::create_dir_all(folder).expect("the earlier process's folder is made");
+        std::fs::write(folder.join("library.sqlite"), "kept").expect("its library is written");
+    }
+
+    let folder = ScratchFolder::new("tests/notebook-test-support-reused-process-ids")
+        .expect("the folder is made");
+
+    for earlier in &earlier_process_folders {
+        assert!(
+            earlier.join("library.sqlite").is_file(),
+            "{} was removed",
+            earlier.display()
+        );
+    }
+    assert!(!earlier_process_folders.contains(&folder.path().to_path_buf()));
+    assert!(
+        folder
+            .path()
+            .read_dir()
+            .expect("the folder is read")
+            .next()
+            .is_none()
+    );
+    for earlier in &earlier_process_folders {
+        std::fs::remove_dir_all(earlier).expect("the earlier folder is removed");
+    }
+}

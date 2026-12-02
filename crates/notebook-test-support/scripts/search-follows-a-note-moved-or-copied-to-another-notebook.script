@@ -1,0 +1,61 @@
+# A note moved to another notebook is found by a search only there, and a copy of it is found in both notebooks: the
+# search index has an entry for each block of every note, and a search reads which notebook a note is in when it
+# runs. Switching notebooks keeps the search text, so each notebook is searched in turn.
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Crossing"
+  body "Saw a zebra at the park"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Crossing"
+refresh
+move pointer to menu item "Move to Notebook"
+wait 200 ms
+refresh
+click menu item "Work"
+refresh
+expect list "Note List" holds list row "Monday" marked
+
+click text field "Search"
+type "zebra"
+refresh
+expect list "Note List" counts 0 rows
+expect menu button "Journal" reads "No Matches"
+click menu button "Journal"
+refresh
+click menu item "Work"
+refresh
+expect text field "Search" reads "zebra"
+expect list "Note List" holds list row "Crossing"
+expect list row "Crossing" reads "Saw a zebra at the park"
+expect menu button "Work" reads "1 result"
+
+right click list row "Crossing"
+refresh
+move pointer to menu item "Copy to Notebook"
+wait 200 ms
+refresh
+click menu item "Journal"
+refresh
+expect library notebooks "Journal" with 2 notes, "Work" with 2 notes
+expect list "Note List" holds list row "Crossing"
+expect menu button "Work" reads "1 result"
+click menu button "Work"
+refresh
+click menu item "Journal"
+refresh
+expect text field "Search" reads "zebra"
+expect list "Note List" holds list row "Crossing"
+expect menu button "Journal" reads "1 result"
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

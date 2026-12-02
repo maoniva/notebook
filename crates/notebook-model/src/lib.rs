@@ -1,5 +1,6 @@
 //! The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions,
-//! selections and fragments.
+//! selections and fragments, the note preview that stands for a note, the note order, and what a notebook may be
+//! named.
 //!
 //! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
 //! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
@@ -9,6 +10,9 @@ mod block;
 mod fragment;
 mod id;
 mod list_numbering;
+mod note_order;
+mod note_preview;
+mod notebook_name;
 mod order_key;
 mod selection;
 mod text;
@@ -17,6 +21,9 @@ pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
 pub use id::{BlockId, Id, NoteId, NotebookId, Time};
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
+pub use note_order::{NoteDates, NoteOrder};
+pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
+pub use notebook_name::{NotebookNameProblem, notebook_name, same_notebook_name};
 pub use order_key::{OrderKey, OrderKeyError};
 pub use selection::{Affinity, Selection, TextPosition};
 pub use text::{Formats, Indent, IndentError, Span, TextOffset, TextOffsetError};

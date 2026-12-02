@@ -5,24 +5,77 @@
 //! rounded bar of glass, says which control a point hits, follows the pointer to hover, hold and activate them,
 //! scrolls sideways inside the bar when it is narrower than its controls, slides the raised fill of a segmented control
 //! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
-//! scroller where the host has scrollers and with momentum of its own where it has none. Every size, colour and timing comes from its [`Theme`], whose
-//! [`ControlSizes`] depend on the pointer.
+//! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
+//! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
+//! narrower by their inner edges, and ask the host for a wider window when there is no room. A [`List`] shows rows of one
+//! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButton`] is a
+//! button with a picture and no bar, as a sidebar's header holds. A [`Calendar`] shows a month to choose a day from, and a
+//! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
+//! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
+//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod bar_motion;
 mod button;
+mod calendar;
+mod calendar_panel;
+mod centring;
+mod describing;
+mod dialog;
+mod eased;
 mod easing;
 mod fade;
+mod header_button;
+mod keyboard_focus;
+mod list;
+mod menu;
+mod outline;
 mod picture;
 mod plus;
 mod row;
 mod scroll_view;
+mod sidebar_strip;
+mod sidebars;
+mod spring_value;
+mod text_field;
 mod theme;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
-pub use button::{Button, ButtonShape};
+pub use button::{Button, ButtonShape, Letters};
+pub use calendar::{
+    Calendar, CalendarContent, CalendarDay, CalendarResponse, CalendarWords, Weekday,
+};
+pub use calendar_panel::{CalendarPanel, CalendarPanelOpening, CalendarPanelResponse};
+pub use describing::{
+    CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
+    ControlStates, DescribesControls, PlaceInSet, Role,
+};
+pub use dialog::{
+    Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogResponse,
+};
+pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
+pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
+pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
+pub use list::{
+    List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
+    RowSwipeAction, cut_to_width,
+};
+pub use menu::{
+    Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
+};
+pub use outline::rounded_path;
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
+pub use sidebar_strip::{SidebarStrip, StripResponse, StripRoom};
+pub use sidebars::{
+    OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
+    Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,
+};
+pub use spring_value::{SpringTimes, SpringValue};
+pub use text_field::{
+    FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldLook, TextFieldResponse,
+    TextFieldShape,
+};
 pub use theme::{ControlSizes, Theme};

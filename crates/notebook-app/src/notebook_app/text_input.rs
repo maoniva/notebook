@@ -298,6 +298,7 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn replace_range(&mut self, range: InputRange, text: &str) {
+        self.close_open_menu();
         let Some(range) = self.input_range_after_reading_selection(range) else {
             return;
         };
@@ -316,6 +317,7 @@ impl TextInputDocument for NotebookApp {
     }
 
     fn set_composing(&mut self, composition: Composition) {
+        self.close_open_menu();
         let Some(range) = self.input_range_after_reading_selection(composition.range) else {
             return;
         };

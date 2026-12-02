@@ -1,0 +1,122 @@
+# The notebook switcher sits at the foot of the notes sidebar, 12 in from its sides and 10 above its foot, 28 tall:
+# a menu button labelled with the current notebook's name, whose value is its note count. Its menu opens above it,
+# where there is room, and lists every notebook by name with a check mark on the current one. Choosing another
+# notebook opens it in one step, with no frame between: its note list, and the notebook view at its viewport anchor,
+# here the end of its newest note since none was saved, with the caret placed as at launch. Going back opens the
+# first notebook at the place it was left, its first block, with the caret at its start.
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+  body "Line 41"
+  body "Line 42"
+  body "Line 43"
+  body "Line 44"
+  body "Line 45"
+  body "Line 46"
+  body "Line 47"
+  body "Line 48"
+  body "Line 49"
+  body "Line 50"
+  body "Line 51"
+  body "Line 52"
+  body "Line 53"
+  body "Line 54"
+  body "Line 55"
+  body "Line 56"
+  body "Line 57"
+  body "Line 58"
+  body "Line 59"
+  body "Line 60"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+note
+  body "Order paper"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect menu button "Journal" in group "Notes Sidebar" at 12 762, 226 by 28
+expect menu button "Journal" reads "2 notes"
+expect list "Note List" counts 2 rows
+press keys for "move to notebook start"
+refresh
+expect caret at note 1 block 1 offset 0
+expect viewport anchor at note 1 block 1, 346 pixels below the viewport top
+
+click menu button "Journal"
+expect handled
+refresh
+expect menu button "Journal" is expanded
+expect menu "Journal" in menu button "Journal" at 12 607, 180 by 151
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+
+click menu item "Work"
+expect handled
+refresh
+expect frame
+expect paper in place of blocks 0 pixels
+expect menu button "Work" reads "3 notes"
+expect list "Note List" counts 3 rows
+expect list "Note List" holds list row "Plan the launch", list row "Call the printer", list row "Order paper" marked
+expect caret at note 3 block 1 offset 11
+expect note 3 blocks body "Order paper"
+expect no menu "Journal"
+
+click menu button "Work"
+refresh
+expect menu "Work" holds menu item "Journal", menu item "Work" on, menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+click menu item "Journal"
+refresh
+expect menu button "Journal" reads "2 notes"
+expect note 1 blocks body "Monday"
+expect viewport anchor at note 1 block 1, 346 pixels below the viewport top
+expect caret at note 1 block 1 offset 0
+wait 300 ms
+refresh

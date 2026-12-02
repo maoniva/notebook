@@ -1,0 +1,39 @@
+# A blank note vanishes once the caret leaves it for another note: from the note list, from the notebook view and,
+# once saved, from the library file. It goes for good, as the Swift app's did, and never into Recently Deleted.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notebook height 1601
+press keys for new note
+expect note count 3
+expect note 3 blocks body ""
+refresh
+expect list "Note List" counts 3 rows
+
+click list row 1
+expect handled
+expect note count 2
+expect caret at note 1 block 1 offset 0
+expect note 2 blocks body "Milk"
+refresh
+expect list "Note List" counts 2 rows
+expect notebook height 1601
+wait 1000 ms
+expect saves saved
+
+launch again
+refresh
+expect note count 2
+expect note 2 blocks body "Milk"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

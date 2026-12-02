@@ -1,0 +1,58 @@
+# The keyboard alone sets a written day: the focus reaches a header as one stop, Right moves into it from button to
+# button, stopping at the last, the Note Actions button, where Return opens its menu with
+# its first item highlighted, Return on Set Written Date opens the calendar with the focus on it, the arrow keys
+# move the chosen day, and Return sets it.
+note
+  body "Alpha"
+note
+  body "Bravo"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+window gains focus
+press keys for show or hide info sidebar
+wait 600 ms
+move pointer to 600 100
+refresh
+expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+press key control tab
+press key control tab
+press key control tab
+press key control tab
+press key control tab
+press key control tab
+press key control tab
+press key control tab
+expect focus on group "Note Dates"
+press key right
+expect focus on button "Created"
+press key right
+press key right
+press key right
+expect focus on menu button "Note Actions"
+press key return
+expect handled
+refresh
+expect menu button "Note Actions" is focused, expanded
+expect menu item "Set Written Date" is focused
+press key return
+expect handled
+refresh
+expect calendar "Written Date" is focused
+expect day "1 January 2026" is marked, focused
+press key up
+press key left
+expect day "24 December 2025" is marked, focused
+press key return
+expect handled
+refresh
+expect saves saved
+expect no calendar "Written Date"
+expect list "Note List" holds list row "Bravo" marked, list row "Alpha"
+expect button "Written" in group 1 "Note Dates" reads "Dec 24, 2025"
+
+# The calendar finishes fading and the chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

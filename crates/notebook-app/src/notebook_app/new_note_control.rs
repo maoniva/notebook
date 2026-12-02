@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
-use interface_kit::{Button, Fade, Row};
+use interface_kit::{Button, ControlDescriptions, ControlId, Fade, Row};
 use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
 use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
@@ -13,6 +13,8 @@ use super::toolbar::theme_for;
 use crate::caret_placing::NotesShift;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
+
+const NEW_NOTE_CONTROL: &str = "new note";
 
 #[derive(Debug, Default)]
 pub struct NewNoteControl {
@@ -53,7 +55,7 @@ impl NotebookApp {
     }
 
     pub(super) fn new_note_row(state: HostState) -> Row {
-        let mut row = Row::new(vec![Button::plus()], theme_for(state));
+        let mut row = Row::new(vec![Button::plus("New Note")], theme_for(state));
         row.set_device_scale(state.area.scale);
         row
     }
@@ -136,10 +138,26 @@ impl NotebookApp {
         Some((NEW_NOTE_ACTION_NAME, rect))
     }
 
+    pub(super) fn describe_new_note_control(&self, descriptions: &mut ControlDescriptions) {
+        let Some(control) = self.new_note_control.shown.as_ref() else {
+            return;
+        };
+        if control.drawn.is_none() {
+            return;
+        }
+        if let Some(description) =
+            control
+                .row
+                .control_description(0, ControlId::new(NEW_NOTE_CONTROL, 0), None)
+        {
+            descriptions.push(description);
+        }
+    }
+
     fn fade_new_note_control(&mut self, time: HostTime, shift: NotesShift) -> bool {
         let place = self
             .control_place_on_screen(shift)
-            .filter(|_| !self.toolbar_shown());
+            .filter(|_| !self.toolbar_shown() && !self.dialog_shows());
         let Some(state) = self.host_state else {
             return false;
         };

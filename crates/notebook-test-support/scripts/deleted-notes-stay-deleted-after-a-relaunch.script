@@ -1,0 +1,50 @@
+# Deleted notes are kept in the library file: after the app is launched again they are still in Recently Deleted
+# and still absent from the notebook view and the note list.
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+move pointer to list row "Groceries"
+refresh
+click button "Delete Note" in list row "Groceries"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+move pointer to list row "Plan the launch"
+refresh
+click button "Delete Note" in list row "Plan the launch"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+
+close window
+expect window closes
+launch again
+refresh
+expect note count 1
+expect note 1 blocks body "Call the printer"
+expect list "Note List" holds list row "Call the printer" marked
+expect library notebooks "Notebook written in a script" with 1 note
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Groceries", list row "Plan the launch"
+expect menu button "Notebook written in a script" reads "2 deleted notes"
+expect note count 1
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

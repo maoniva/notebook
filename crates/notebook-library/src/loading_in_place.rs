@@ -3,7 +3,7 @@ use notebook_store::{
     BlocksAround, BlocksRead, Direction, NotePart, NoteRequest, PlaceRequest, StorageRequest,
 };
 
-use crate::open_library::{AwaitedAnswer, OpenLibrary, count_as_usize};
+use crate::open_library::{AwaitedAnswer, NotesSinceSent, OpenLibrary, count_as_usize};
 
 impl OpenLibrary {
     /// Asks for the blocks of `part` of `note`, which take the place of the loaded blocks when they come. A read of
@@ -17,13 +17,17 @@ impl OpenLibrary {
         );
     }
 
-    /// Asks for the blocks around the place `request` names, which take the place of the loaded blocks when they
-    /// come, as [`Self::load_note`]'s do. Once they are taken in, [`Self::block_at_place`] names the block at the
-    /// place.
+    /// Asks for the blocks around the place `request` names, crossing from note to note in the note order the
+    /// library holds, which take the place of the loaded blocks when they come, as [`Self::load_note`]'s do. Once
+    /// they are taken in, [`Self::block_at_place`] names the block at the place.
     pub fn load_around(&mut self, request: PlaceRequest) {
+        let request = PlaceRequest {
+            note_order: self.note_order,
+            ..request
+        };
         self.load_in_place_of_loaded(
             StorageRequest::ReadAround(request),
-            AwaitedAnswer::Around(request),
+            AwaitedAnswer::Around(request, NotesSinceSent::Unmoved),
         );
     }
 
@@ -138,7 +142,11 @@ impl OpenLibrary {
         self.block_at_place = None;
     }
 
-    pub(crate) fn take_in_blocks_around(&mut self, request: PlaceRequest, around: BlocksAround) {
+    pub(crate) fn take_in_blocks_around(
+        &mut self,
+        (request, notes_since): (PlaceRequest, NotesSinceSent),
+        around: BlocksAround,
+    ) {
         let BlocksAround {
             mut blocks,
             place_index,
@@ -153,6 +161,9 @@ impl OpenLibrary {
         self.saving.put_over_stored(&mut blocks);
         self.loaded_blocks = blocks;
         self.list_numbering_before_loaded = list_numbering;
+        if let (NotesSinceSent::Moved, Some(at_place)) = (notes_since, self.block_at_place) {
+            self.keep_run_beside(at_place);
+        }
     }
 }
 

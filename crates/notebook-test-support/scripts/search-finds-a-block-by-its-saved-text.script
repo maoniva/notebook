@@ -1,0 +1,49 @@
+# The search follows what is saved: once an edited block is saved, a search for its old words no longer finds its
+# note and a search for its new words does. What is unsaved is saved before the first search, so that the search
+# index holds what is on screen. The search text stays while the person edits in the notebook view, and the note
+# list shows the new answer after the save.
+note
+  body "Groceries"
+  body "Eggs and milk"
+note
+  body "Dentist"
+  body "Call about the cleaning"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click text field "Search"
+type "dentist"
+expect saves saved
+refresh
+expect list "Note List" holds list row "Dentist" marked
+
+click list row "Dentist"
+refresh
+expect selection from note 2 block 1 offset 0 to note 2 block 1 offset 7
+click at 300 345
+expect text area "Notebook" is focused
+press key home
+press key shift end
+type "Orthodontist"
+refresh
+expect note 2 blocks body "Orthodontist", body "Call about the cleaning"
+expect text field "Search" reads "dentist"
+wait 800 ms
+refresh
+expect saves saved
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "No Matches"
+
+click text field "Search"
+press key control "a"
+type "orth"
+refresh
+expect list "Note List" holds list row "Orthodontist" marked
+expect list row "Orthodontist" reads "Orthodontist"
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

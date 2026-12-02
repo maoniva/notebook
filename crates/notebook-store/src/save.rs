@@ -1,11 +1,13 @@
 use notebook_model::{BlockId, NoteBlock, NoteId};
 
+use crate::choices::save_choices;
 use crate::database::{Database, Value};
 use crate::environments::use_environment;
 use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::requests::{NoteToPut, NotebookToPut, Save, ViewportAnchorToSave};
 use crate::rows::{block_values, id_value, number_value, time_value};
+use crate::sidebars::save_sidebars;
 use crate::text_size::save_text_size;
 use crate::window_place::save_window_place;
 
@@ -48,6 +50,18 @@ pub fn write_save(database: &mut impl Database, save: &Save) -> Result<(), Store
         if let Some(place) = &save.window_place {
             save_window_place(database, place)?;
         }
+        if let Some(sidebars) = &save.sidebars {
+            save_sidebars(database, sidebars)?;
+        }
+        if let Some(choices) = save.choices {
+            save_choices(database, choices)?;
+        }
+        for &notebook in &save.notebooks_to_remove {
+            database.run(
+                "DELETE FROM notebooks WHERE id = :id",
+                &[(":id", id_value(notebook.id()))],
+            )?;
+        }
         Ok(())
     })
 }
@@ -65,7 +79,7 @@ const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, chec
 fn put_notebook(database: &mut impl Database, notebook: &NotebookToPut) -> Result<(), StoreError> {
     database.run(
         "INSERT INTO notebooks (id, name, created) VALUES (:id, :name, :created) \
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name, created = excluded.created",
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name",
         &[
             (":id", id_value(notebook.id.id())),
             (":name", Value::Text(notebook.name.clone())),
@@ -77,15 +91,22 @@ fn put_notebook(database: &mut impl Database, notebook: &NotebookToPut) -> Resul
 
 fn put_note(database: &mut impl Database, note: &NoteToPut) -> Result<(), StoreError> {
     database.run(
-        "INSERT INTO notes (id, notebook_row, created, modified) \
-         VALUES (:id, (SELECT notebook_row FROM notebooks WHERE id = :notebook_id), :created, :modified) \
+        "INSERT INTO notes (id, notebook_row, created, modified, written, deleted) \
+         VALUES (:id, (SELECT notebook_row FROM notebooks WHERE id = :notebook_id), :created, :modified, :written, \
+         :deleted) \
          ON CONFLICT (id) DO UPDATE SET \
-         notebook_row = excluded.notebook_row, created = excluded.created, modified = excluded.modified",
+         notebook_row = excluded.notebook_row, created = excluded.created, modified = excluded.modified, \
+         written = excluded.written, deleted = excluded.deleted",
         &[
             (":id", id_value(note.id.id())),
             (":notebook_id", id_value(note.notebook.id())),
             (":created", time_value(note.created)),
             (":modified", time_value(note.modified)),
+            (
+                ":written",
+                note.written.map_or(Value::Null, number_value),
+            ),
+            (":deleted", note.deleted.map_or(Value::Null, time_value)),
         ],
     )?;
     Ok(())

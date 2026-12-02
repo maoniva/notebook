@@ -1,12 +1,14 @@
 use std::time::{Duration, Instant};
 
 use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
-use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName};
+use geometry::{Point, Rect, Size, pixels_from_f64};
+use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName, WindowGrowth};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSAutoresizingMaskOptions, NSEvent, NSView, NSWorkspace,
+    NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowButton, NSWindowStyleMask,
+    NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSRect};
 
@@ -126,8 +128,9 @@ impl HostViews {
 
 /// One layout pass of the host. Gives whether a frame was presented.
 ///
-/// It tells the app where the scroll view is, draws and presents a frame if the app asked for one or the last one
-/// asked for was not presented, hands over the move of the scroll view the app asked for, and ends the pass.
+/// It passes on to the app the gestures across the window's scroll view's axis that it left, tells the app where the
+/// scroll view is, draws and presents a frame if the app asked for one or the last one asked for was not presented,
+/// hands over the move of the scroll view the app asked for, and ends the pass.
 ///
 /// A frame is not presented while the window cannot be seen, as when it is on another Space: the graphics card
 /// gives no drawable then. It is owed, and drawn at the next layout pass, such as the one that follows the window
@@ -138,6 +141,15 @@ pub fn lay_out_pass<A: App>(
     now: HostTime,
     frame_log: Option<&mut FrameLog>,
 ) -> bool {
+    for scroll in views.scroll_view.take_passed_on() {
+        if let Some(frame_log) = frame_log.as_deref() {
+            frame_log.happening(
+                "scroll passed on",
+                &format!("phase={:?} delta={:?}", scroll.phase, scroll.delta),
+            );
+        }
+        let _ = host.pass_on_scroll(scroll, now);
+    }
     let clip_bounds = views.scroll_view.contentView().bounds();
     fit_width(&views.document_view, clip_bounds.size.width);
     let offset = clip_bounds.origin.y;
@@ -182,7 +194,44 @@ pub fn view_size_of(view: &NSView) -> Option<ViewSize> {
         height: bounds.size.height,
         scale: if scale > 0.0 { scale } else { 1.0 },
         covered: covered_by_title_bar(bounds.size.height, window.contentLayoutRect().size.height),
+        window_buttons: window_buttons_in(view, &window),
     })
+}
+
+/// Whether `view`'s window can grow when the app asks: on either side, and not at all in full screen.
+pub fn window_growth_of(view: &NSView) -> WindowGrowth {
+    match view.window() {
+        Some(window) if window.styleMask().contains(NSWindowStyleMask::FullScreen) => {
+            WindowGrowth::Never
+        }
+        _ => WindowGrowth::EitherSide,
+    }
+}
+
+fn window_buttons_in(view: &NSView, window: &NSWindow) -> Option<Rect> {
+    if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
+        return None;
+    }
+    let in_view = |kind| {
+        let button = window.standardWindowButton(kind)?;
+        Some(button.convertRect_toView(button.bounds(), Some(view)))
+    };
+    let close = in_view(NSWindowButton::CloseButton)?;
+    let zoom = in_view(NSWindowButton::ZoomButton).unwrap_or(close);
+    let left = close.origin.x.min(zoom.origin.x);
+    let right = (close.origin.x + close.size.width).max(zoom.origin.x + zoom.size.width);
+    let low = close.origin.y.min(zoom.origin.y);
+    let high = (close.origin.y + close.size.height).max(zoom.origin.y + zoom.size.height);
+    let (top, bottom) = if view.isFlipped() {
+        (low, high)
+    } else {
+        let height = view.bounds().size.height;
+        (height - high, height - low)
+    };
+    Some(Rect::new(
+        Point::new(pixels_from_f64(left), pixels_from_f64(top)),
+        Size::new(pixels_from_f64(right - left), pixels_from_f64(bottom - top)),
+    ))
 }
 
 /// The preferences the platform is set to, as `view` sees its appearance.

@@ -1,0 +1,52 @@
+# The kit's text field takes typing through its text input document, as the notebook view does: each key the field
+# does not take is typed by the host over the selection. The arrow keys move the caret by a character, with the word
+# key by a word and with Shift they move the selection head; Home and End go to the ends. Backspace deletes a
+# character, or the selection. Return asks its user to finish and leaves the text as it is; Escape cancels. The field
+# shows its placeholder while it holds no text, and its clear button, labelled "Clear", while it holds some.
+controls field
+host linux desktop
+app area 400 by 300
+
+refresh
+expect text field "Name" at 20 20, 240 by 28
+expect text field "Name" is focused
+expect text field "Name" reads ""
+expect no button "Clear"
+expect field selection 0 to 0
+
+type "Fresh figs"
+expect text field "Name" reads "Fresh figs"
+expect field selection 10 to 10
+expect button "Clear" in text field "Name" at 238 26, 16 by 16
+
+press key left
+press key left
+expect field selection 8 to 8
+press key control left
+expect field selection 6 to 6
+press key shift control left
+expect field selection 6 to 0
+press key backspace
+expect text field "Name" reads "figs"
+expect field selection 0 to 0
+press key end
+type " and dates"
+expect text field "Name" reads "figs and dates"
+press key shift home
+expect field selection 14 to 0
+press key right
+expect field selection 14 to 14
+
+press key return
+expect handled
+expect text "Submitted figs and dates" is plain
+expect text field "Name" reads "figs and dates"
+press key escape
+expect text "Cancelled" is plain
+
+# A press on the clear button empties the field and keeps the focus in it.
+click button "Clear"
+expect text field "Name" reads ""
+expect text field "Name" is focused
+expect no button "Clear"
+refresh

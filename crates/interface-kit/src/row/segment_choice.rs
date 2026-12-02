@@ -5,7 +5,7 @@ use geometry::{Point, Rect, pixels_from_f64};
 use host_contract::HostTime;
 
 use super::Row;
-use super::bar_drawing::inset;
+use crate::outline::inset;
 use crate::{ButtonShape, Easing, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

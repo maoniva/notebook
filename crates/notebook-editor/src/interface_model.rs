@@ -1,16 +1,20 @@
-use host_contract::{ClipboardContent, ComposingClause, InputRange, PointerButton};
+use host_contract::{ComposingClause, InputRange, PointerButton};
 use notebook_editing::{LoadedRun, PlannedEdit, StepJoining};
 use notebook_model::{
-    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, Selection, TextOffset,
-    TextPosition,
+    Block, BlockId, Formats, Fragment, Indent, NoteBlock, NoteId, NoteOrder, NotebookId, Selection,
+    TextOffset, TextPosition,
 };
 
-use crate::actions::{NamedAction, NotebookEnd};
+use crate::actions::{NamedAction, Sidebar};
 use crate::caret_movement::SelectionWithCaretGoal;
 use crate::text_size::TextSizeSteps;
 use crate::typing::typing_formats;
 
 mod applying;
+mod ask;
+mod blank_notes;
+mod caret_placing;
+mod chrome;
 mod composing;
 mod following;
 mod gestures;
@@ -18,17 +22,31 @@ mod loaded_notebook;
 mod named;
 mod new_note;
 mod note_ends;
+mod notebooks;
 mod platform_selection_drag;
+mod read_first;
+mod search;
+mod sidebars;
 mod typing;
+mod window_focus;
+mod written_day;
 
 use applying::Applying;
+pub use ask::{Ask, TextInputChange};
+pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
+pub use read_first::{BlockInNote, ReadFirst};
+pub use search::SearchHitPlace;
+pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
+pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
 ///
 /// It holds the selection with its caret goal, the typing format, an input method's composing text, whether the
-/// toolbar shows, the list item a list drag lifted, the text size and whether the window has the keyboard's focus.
+/// toolbar shows, the list item a list drag lifted, the text size, whether the window has the keyboard's focus,
+/// which sidebars are open, how the info sidebar's dates read, how the chrome shows and what the note list is
+/// searched for.
 /// It changes only when an action is applied, through [`InterfaceModel::apply`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceModel {
@@ -42,6 +60,15 @@ pub struct InterfaceModel {
     text_size: u16,
     text_size_steps: TextSizeSteps,
     window_focused: bool,
+    open_sidebars: OpenSidebars,
+    current_notebook: Option<NotebookId>,
+    notebook_view_focused: bool,
+    sidebar_arrangement: SidebarArrangement,
+    dates_read: DatesRead,
+    note_order: NoteOrder,
+    note_list_shows: NoteListShows,
+    chrome: ChromeShowing,
+    search_text: String,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
@@ -152,11 +179,41 @@ pub enum Action {
     /// The finger that dragged the selection lifted or was taken away. The toolbar shows again when it showed as the
     /// drag started and the selection holds characters, or when the platform wanted its edit menu during the drag.
     EndPlatformSelectionDrag,
+    /// Goes to the note, as a press on its note list row does, with the caret at its start and the toolbar hidden. On
+    /// the strip it closes the notes sidebar, and raises the keyboard for a blank note.
+    GoToNote(NoteId),
+    /// Opens another notebook in the notebook view and the note list, reading it first: lets go of the selection,
+    /// the typing format and a dragged list item and hides the toolbar, so that a caret is placed as at launch.
+    SwitchNotebook(NotebookId),
+    /// The keyboard's focus moved onto the notebook view, or off it to another control.
+    FocusNotebookView(bool),
+    /// Leaves open the sidebars a finger's pan or a swipe settled on.
+    SettleSidebars(OpenSidebars),
     /// The keyboard begins floating the caret, as the person holds its space bar and drags: until it ends, the platform
     /// moving the selection leaves the toolbar as it was, as iOS leaves its edit menu.
     StartKeyboardCaretFloat,
     /// The finger on the keyboard lifted, and the caret no longer floats.
     EndKeyboardCaretFloat,
+    /// Brings back the chrome that typing hid or a scroll rested, as a pointer move does: at 0.3, and in full under
+    /// the pointer.
+    ShowChrome,
+    /// Rests the chrome at 0.3, as a scroll of the notebook view by the person does, apart from the sidebars shown in
+    /// full.
+    RestChrome,
+    /// Keeps the sidebar in full until the next typing, as the pointer entering it does.
+    KeepSidebarInFull(Sidebar),
+    /// Sets what the note list is searched for, as the search field's text changes; empty when it is not searched.
+    Search(String),
+    /// Opens a search hit, as a press on its row does: selects its match and asks for its block a third down.
+    OpenSearchHit(SearchHitPlace),
+    /// Sets the day a person says the note was written, or clears it with no day, as the calendar's Set and Clear
+    /// Written Date do: an edit with no undo step that changes no block and keeps the note's modified time.
+    SetWrittenDay {
+        /// The note.
+        note: NoteId,
+        /// The written day, as days since the Unix epoch, or `None` to clear it.
+        day: Option<i32>,
+    },
 }
 
 impl Action {
@@ -168,24 +225,6 @@ impl Action {
             _ => None,
         }
     }
-}
-
-/// Whether the window gained or lost the keyboard's focus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowFocus {
-    /// The window has the keyboard's focus.
-    Gained,
-    /// Another window has it.
-    Lost,
-}
-
-/// What changed that the platform's text input is told of.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextInputChange {
-    /// The selection, and not the text.
-    Selection,
-    /// The text, and with it the selection.
-    TextAndSelection,
 }
 
 /// A stretch of text between two text positions, from `start` to `end` in notebook order.
@@ -230,6 +269,9 @@ pub enum ContentChange {
     },
     /// Apply the planned edit without recording an undo step, as adding a note does.
     EditWithoutUndo(PlannedEdit),
+    /// Apply the planned edit, which removes a blank note for good, without recording an undo step, and let go of
+    /// the undo steps that change the note.
+    RemoveBlankNote(PlannedEdit),
     /// End the open undo step.
     EndUndoStep,
     /// Join the latest undo step to the one before it.
@@ -238,55 +280,13 @@ pub enum ContentChange {
     Undo,
     /// Apply the patch that [`LoadedNotebook::step_to_redo`] gave.
     Redo,
-}
-
-/// What an applied action asks of the host or of the notebook view.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Ask {
-    /// Move the viewport as little as it must to show the text position, above an on-screen keyboard.
-    Reveal(TextPosition),
-    /// Jump the viewport to the start or the end of the notebook.
-    JumpToNotebookEnd(NotebookEnd),
-    /// Jump the viewport so that the note's view starts at its top.
-    JumpToNoteView(NoteId),
-    /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
-    WriteClipboard {
-        /// What to write.
-        content: ClipboardContent,
-        /// The selection a cut deletes.
-        cut: Option<Selection>,
+    /// Set or clear the note's written day, with no undo step, changing no block and keeping its modified time.
+    SetWrittenDay {
+        /// The note.
+        note: NoteId,
+        /// The written day, as days since the Unix epoch, or `None` to clear it.
+        day: Option<i32>,
     },
-    /// Read the clipboard, to paste what it holds.
-    ReadClipboard,
-    /// Show the platform's edit menu.
-    ShowEditMenu,
-    /// Tell the platform the composition ended, when the app ended it.
-    EndPlatformComposing,
-    /// Tell the platform's text input that the selection changed, or the text and the selection.
-    TellTextInput(TextInputChange),
-    /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
-    RaiseKeyboard,
-}
-
-/// Blocks an action needs that are not loaded, which the app reads before applying it again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ReadFirst {
-    /// The blocks the selection is in, which were let go of while the person scrolled away.
-    Selection,
-    /// A screen of blocks past the loaded ones, when the text position is in the first or last loaded block.
-    BlocksBeside(TextPosition),
-    /// The first screen of the notebook, in place of the loaded blocks.
-    NotebookStart,
-    /// The last screen of the notebook, in place of the loaded blocks.
-    NotebookEnd,
-    /// The whole of a note, in place of the loaded blocks.
-    WholeNote(NoteId),
-    /// The rest of the notes the selection is in, added to the loaded blocks.
-    RestOfNotes(Selection),
-    /// The notes of the step to undo.
-    UndoStep,
-    /// The notes of the step to redo.
-    RedoStep,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -296,8 +296,8 @@ enum HeadMove {
 }
 
 impl InterfaceModel {
-    /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden and the window without the
-    /// keyboard's focus.
+    /// A model at `text_size`, with no selection, no typing format, no composition, the toolbar hidden, the window without the
+    /// keyboard's focus, the sidebars open at a first launch and dates read in full.
     #[must_use]
     pub const fn new(text_size: u16, text_size_steps: TextSizeSteps) -> Self {
         Self {
@@ -311,6 +311,15 @@ impl InterfaceModel {
             text_size,
             text_size_steps,
             window_focused: false,
+            open_sidebars: OpenSidebars::AT_FIRST_LAUNCH,
+            current_notebook: None,
+            notebook_view_focused: true,
+            sidebar_arrangement: SidebarArrangement::Beside,
+            dates_read: DatesRead::Full,
+            note_order: NoteOrder::Written,
+            note_list_shows: NoteListShows::Notes,
+            chrome: ChromeShowing::with_open(OpenSidebars::AT_FIRST_LAUNCH),
+            search_text: String::new(),
         }
     }
 
@@ -419,6 +428,7 @@ impl InterfaceModel {
     ) -> Result<Applied, ReadFirst> {
         let mut changed = self.clone();
         let mut applying = Applying::new(notebook);
+        changed.hide_chrome_for_typing(&action);
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
@@ -437,21 +447,9 @@ impl InterfaceModel {
             Action::PutBackListItem => changed.dragged_list_item.take().is_some(),
             Action::SelectFromPlatform(selection) => changed.select_from_platform(selection),
             Action::Type { over, text } => changed.type_text(over, &text, &mut applying)?,
-            Action::Compose {
-                over,
-                text,
-                selection_in_text,
-                clauses,
-            } => changed.compose(
-                over,
-                composing::ComposingText {
-                    text,
-                    selection_in_text,
-                    clauses,
-                    finishes_deletion: false,
-                },
-                &mut applying,
-            )?,
+            compose @ Action::Compose { .. } => {
+                changed.compose_from_platform(compose, &mut applying)?
+            }
             Action::EndComposing => changed.end_composition(&mut applying)?,
             Action::FinishComposing => changed.finish_composition(&mut applying)?,
             Action::PasteArrived(fragment) => changed.put_fragment(fragment, &mut applying)?,
@@ -459,31 +457,28 @@ impl InterfaceModel {
             Action::EditMenuWanted { after_tap_in_place } => {
                 changed.edit_menu_wanted(after_tap_in_place)
             }
-            Action::StartPlatformSelectionDrag => changed.start_platform_selection_drag(),
-            Action::EndPlatformSelectionDrag => changed.end_platform_selection_drag(),
-            Action::StartKeyboardCaretFloat => changed.float_caret_by_keyboard(true),
-            Action::EndKeyboardCaretFloat => changed.float_caret_by_keyboard(false),
+            Action::StartPlatformSelectionDrag
+            | Action::EndPlatformSelectionDrag
+            | Action::StartKeyboardCaretFloat
+            | Action::EndKeyboardCaretFloat => changed.apply_platform_gesture(&action),
+            Action::GoToNote(note) => changed.go_to_note(note, &mut applying)?,
+            Action::SwitchNotebook(notebook) => changed.switch_notebook(notebook, &applying)?,
+            Action::FocusNotebookView(focused) => changed.focus_notebook_view(focused),
+            Action::Search(text) => changed.search(text),
+            Action::OpenSearchHit(found) => changed.open_search_hit(found, &mut applying)?,
+            Action::SetWrittenDay { note, day } => written_day::set(note, day, &mut applying),
+            Action::ShowChrome
+            | Action::RestChrome
+            | Action::KeepSidebarInFull(_)
+            | Action::SettleSidebars(_) => changed.apply_chrome_action(&action),
         };
-        let applied = applying.finish(taken);
+        changed.remove_blank_note_left(self.selection(), &mut applying);
         *self = changed;
-        Ok(applied)
-    }
-
-    const fn focus_window(&mut self, focus: WindowFocus) -> bool {
-        self.window_focused = matches!(focus, WindowFocus::Gained);
-        true
+        Ok(applying.finish(taken))
     }
 
     const fn set_toolbar(&mut self, toolbar: ToolbarShowing) -> bool {
         self.toolbar = toolbar;
-        true
-    }
-
-    const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
-        if self.selection.is_some() {
-            return false;
-        }
-        self.set_selection(Selection::caret(caret));
         true
     }
 

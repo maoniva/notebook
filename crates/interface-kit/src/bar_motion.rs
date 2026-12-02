@@ -1,4 +1,4 @@
-use geometry::{pixels_from_f64, whole_pixels_nearest};
+use geometry::pixels_from_f64;
 use host_contract::HostTime;
 
 use crate::{Fade, FadeTimes};
@@ -124,9 +124,9 @@ impl BarAppearance {
             BarMotion::Grow(times) => {
                 let grown = self.grown(time, times);
                 let smallest = f64::from(times.smallest_percent) / 100.0;
-                let opacity = whole_pixels_nearest(grown.clamp(0.0, 1.0) * 255.0);
+                let opacity = geometry::opacity_nearest(grown * 255.0);
                 BarLook {
-                    opacity: u8::try_from(opacity.clamp(0, 255)).unwrap_or(u8::MAX),
+                    opacity,
                     scale: pixels_from_f64((1.0 - smallest).mul_add(grown, smallest)),
                 }
             }

@@ -1,0 +1,58 @@
+# A row's menu holds Move to Notebook and Copy to Notebook, each a submenu of the other notebooks, then Duplicate and
+# Delete. Moving a note takes it out of this notebook, and the person stays here, at the note that took its place.
+# In the other notebook it stands where the note order places it, with its blocks, kinds, indents and formats as they
+# were, and its created and modified times unchanged. Both notebooks' rows in the library file count it once.
+notebook "Journal"
+note
+  body "Monday"
+note
+  small heading "Tuesday"
+  bullet "Buy paper" bold 0 to 3
+  bullet indent 1 "From the shop" italic 5 to 13
+  checkbox checked "Call the printer"
+note
+  body "Wednesday"
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body "Order paper"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Tuesday"
+expect caret at note 2 block 1 offset 0
+right click list row "Tuesday"
+expect handled
+refresh
+expect menu "Tuesday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
+move pointer to menu item "Move to Notebook"
+wait 200 ms
+refresh
+expect menu "Move to Notebook" holds menu item "Work"
+click menu item "Work"
+expect handled
+refresh
+expect no menu "Tuesday"
+expect list "Note List" holds list row "Monday", list row "Wednesday" marked
+expect note count 2
+expect caret at note 2 block 1 offset 0
+expect menu button "Journal" reads "2 notes"
+expect library notebooks "Journal" with 2 notes, "Work" with 3 notes
+
+click menu button "Journal"
+refresh
+click menu item "Work"
+refresh
+expect list "Note List" holds list row "Tuesday", list row "Plan the launch", list row "Order paper" marked
+expect menu button "Work" reads "3 notes"
+expect note 1 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13, checkbox checked "Call the printer"
+expect note 1 created at 2026-01-01 01:00:00.000
+expect note 1 modified at 2026-01-01 01:00:00.000
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

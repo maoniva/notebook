@@ -14,7 +14,6 @@ use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookApp;
-use crate::environment::picture;
 use crate::new_ids::NewIds;
 
 struct AppNotebook<'a> {
@@ -153,16 +152,18 @@ impl NotebookApp {
         action: Action,
         reads_made: &[ReadFirst],
     ) -> Result<Applied, ReadFirst> {
+        let text_left = self
+            .host_state
+            .map(|state| geometry::pixels_from_whole(self.picture(state).text_left));
+        let made_at = self.wall_time(self.last_event_time);
         let mut notebook = AppNotebook {
             library: &self.library,
             layouts: &self.layouts,
-            text_left: self
-                .host_state
-                .map(|state| f32::from(picture(state).text_left)),
+            text_left,
             notes: OnceCell::new(),
             reads_made,
             new_ids: &mut self.new_ids,
-            made_at: self.launch_time.after(self.last_event_time.0),
+            made_at,
         };
         self.model.apply(action, &mut notebook)
     }
@@ -177,7 +178,14 @@ impl NotebookApp {
             ReadFirst::BlocksBeside(position) => self.load_blocks_beside(position),
             ReadFirst::NotebookStart | ReadFirst::NotebookEnd => self.read_notebook_end(read),
             ReadFirst::WholeNote(note) => self.take_in_note(note, NotePart::Whole),
+            ReadFirst::NoteStart(note) => {
+                let count = self.blocks_per_screen();
+                self.take_in_note(note, NotePart::First(count));
+                self.bring_view_up_to_date();
+            }
+            ReadFirst::AroundBlock(block) => self.read_around_search_hit(block),
             ReadFirst::RestOfNotes(selection) => self.read_rest_of_notes(selection),
+            ReadFirst::Notebook(notebook) => self.read_other_notebook(notebook),
             ReadFirst::UndoStep => {
                 if self.library.read_to_undo() {
                     self.take_in_read_note();
@@ -257,6 +265,7 @@ impl NotebookApp {
             })
             .flatten()
             .collect();
+        self.let_go_of_found_word_edited(&put);
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
@@ -293,6 +302,11 @@ impl NotebookApp {
                     library.apply(&planned.patch, time);
                 });
             }
+            ContentChange::RemoveBlankNote(planned) => {
+                self.apply_with_layout(&planned.patch, |library, time| {
+                    library.apply_removing_notes(&planned, time);
+                });
+            }
             ContentChange::EndUndoStep => self.library.end_undo_step(),
             ContentChange::JoinLatestUndoSteps => self.library.join_latest_undo_steps(),
             ContentChange::Undo => {
@@ -303,6 +317,16 @@ impl NotebookApp {
             ContentChange::Redo => {
                 if let Some(patch) = self.library.patch_to_redo().cloned() {
                     self.apply_with_layout(&patch, OpenLibrary::redo);
+                }
+            }
+            ContentChange::SetWrittenDay { note, day } => {
+                let time = self.last_event_time;
+                if self
+                    .library
+                    .set_written_day(note, day, self.wall_time(time))
+                {
+                    self.save(time);
+                    self.requests.push(HostRequest::Frame);
                 }
             }
         }
@@ -327,6 +351,17 @@ impl NotebookApp {
             self.caret_blink.restart(time);
             self.requests.push(HostRequest::Frame);
         }
+        self.follow_open_sidebars(before.model.open_sidebars(), time);
+        if before.model.current_notebook().is_some()
+            && self.model.current_notebook() != before.model.current_notebook()
+        {
+            self.follow_switched_notebook();
+        }
+        self.follow_dates_read(before.model.dates_read());
+        self.follow_note_order(before.model.note_order(), time);
+        self.follow_search_text(before.model.search_text());
+        self.follow_note_list_shows(before.model.note_list_shows(), time);
+        self.follow_chrome();
         self.start_text_input();
     }
 
@@ -355,6 +390,13 @@ impl NotebookApp {
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::RaiseKeyboard => self.raise_keyboard(),
+            Ask::FocusSearchField => {
+                self.keep_note_list_in_place(time);
+                self.focus_search_field(interface_kit::FocusCause::App, time);
+            }
+            Ask::ShowSearchHit { block, found_word } => {
+                self.show_search_hit(block, &found_word);
+            }
             Ask::TellTextInput(change) => {
                 self.caret_blink.restart(time);
                 self.requests.push(HostRequest::Frame);

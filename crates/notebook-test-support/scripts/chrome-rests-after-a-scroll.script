@@ -1,0 +1,37 @@
+# A scroll of the notebook view rests the chrome at 0.3, apart from a sidebar shown in full, and after typing it brings
+# the chrome back that far. Under the pointer a button stays at 0.3 until the pointer moves. The point 600 400 is over
+# the text column, and the notes sidebar's button is at 12 12, 28 by 26.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+scroll 3 lines down at 600 400
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, notes sidebar button 0.3, info sidebar button 0.3
+
+type "a"
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0, notes sidebar button 0, info sidebar button 0
+
+scroll 3 lines down at 600 400
+wait 100 ms
+refresh
+expect opacity of notes sidebar 0.02, notes sidebar button 0.02, info sidebar button 0.02
+wait 300 ms
+refresh
+expect opacity of notes sidebar 0.3, notes sidebar button 0.3, info sidebar button 0.3
+
+move pointer to 26 25
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, notes sidebar button 1, info sidebar button 0.3
+
+scroll 3 lines up at 26 25
+wait 400 ms
+refresh
+expect opacity of notes sidebar 1, notes sidebar button 0.3, info sidebar button 0.3

@@ -7,6 +7,16 @@ pub struct PlatformSelectionDrag {
 }
 
 impl InterfaceModel {
+    pub(super) fn apply_platform_gesture(&mut self, action: &super::Action) -> bool {
+        match action {
+            super::Action::StartPlatformSelectionDrag => self.start_platform_selection_drag(),
+            super::Action::EndPlatformSelectionDrag => self.end_platform_selection_drag(),
+            super::Action::StartKeyboardCaretFloat => self.float_caret_by_keyboard(true),
+            super::Action::EndKeyboardCaretFloat => self.float_caret_by_keyboard(false),
+            _ => false,
+        }
+    }
+
     pub(super) const fn start_platform_selection_drag(&mut self) -> bool {
         self.platform_selection_drag = Some(PlatformSelectionDrag {
             toolbar_shown_at_start: matches!(self.toolbar, ToolbarShowing::Shown),
@@ -51,6 +61,15 @@ impl InterfaceModel {
             ToolbarShowing::Shown
         };
         true
+    }
+
+    /// Whether a selection owns a finger's drag: the platform's selection drag, the keyboard's caret float or a
+    /// dragged list item, so that the drag moves nothing else.
+    #[must_use]
+    pub const fn selection_owns_the_drag(&self) -> bool {
+        self.platform_selection_drag.is_some()
+            || self.keyboard_caret_float
+            || self.dragged_list_item.is_some()
     }
 
     /// Whether the keyboard floats the caret, from the start of its float to its end.

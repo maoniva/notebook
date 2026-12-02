@@ -18,7 +18,18 @@ pub struct FingerInMargin {
 
 impl NotebookApp {
     pub(super) fn handle_pointer(&mut self, pointer: PointerEvent, time: HostTime) -> EventOutcome {
-        if let Some(outcome) = self.toolbar_takes_pointer(&pointer, time) {
+        if let Some(outcome) = self.strip_takes_pointer(&pointer, time) {
+            return outcome;
+        }
+        self.handle_pointer_beside_the_strip(pointer, time)
+    }
+
+    pub(super) fn handle_pointer_beside_the_strip(
+        &mut self,
+        pointer: PointerEvent,
+        time: HostTime,
+    ) -> EventOutcome {
+        if let Some(outcome) = self.chrome_or_toolbar_takes_pointer(&pointer, time) {
             return outcome;
         }
         let toolbar_shown_at_down = self.model.toolbar() == ToolbarShowing::Shown;
@@ -75,6 +86,16 @@ impl NotebookApp {
             }
             _ => EventOutcome::Ignored,
         }
+    }
+
+    fn chrome_or_toolbar_takes_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+    ) -> Option<EventOutcome> {
+        self.follow_pointer_with_chrome(pointer, time);
+        self.toolbar_takes_pointer(pointer, time)
+            .or_else(|| self.sidebars_take_pointer(pointer, time))
     }
 
     fn tap_in_margin_takes_pointer(
@@ -154,8 +175,21 @@ impl NotebookApp {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        if self.toolbar_contains(point) {
+        if self.dialog_shows() {
+            return if self.dialog_text_contains(point) {
+                HitKind::Text
+            } else {
+                HitKind::Toolbar
+            };
+        }
+        if self.toolbar_contains(point) || self.open_menu_contains(point) {
             return HitKind::Toolbar;
+        }
+        if self.search_field_text_contains(point) {
+            return HitKind::Text;
+        }
+        if self.sidebars_hold(point) {
+            return HitKind::Control;
         }
         if self.new_note_control_contains(point)
             || self.list_marker_at(point, self.primary_pointer()).is_some()

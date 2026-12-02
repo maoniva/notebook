@@ -1,10 +1,23 @@
 //! Small apps that the hosts' tests run through each host's public interface.
 //!
 //! [`RecordingApp`] records every event its host sends it and answers with the requests a test gives;
-//! [`DocumentApp`] holds one line of text as its text input document, for the hosts' text input.
+//! [`DocumentApp`] holds one line of text as its text input document, for the hosts' text input; [`ControlsApp`] shows
+//! one page of the interface kit's controls, for each control's own scripts.
 
+mod calendar_page;
+mod controls_app;
+mod dialog_page;
 mod document_app;
+mod field_page;
+mod menu_page;
 mod recording_app;
 
+pub use calendar_page::CALENDAR_BUTTON;
+pub use controls_app::{
+    ControlsApp, ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,
+};
+pub use dialog_page::{RENAME_BUTTON, THROW_AWAY_BUTTON};
 pub use document_app::DocumentApp;
+pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
+pub use menu_page::MENU_BUTTON;
 pub use recording_app::RecordingApp;

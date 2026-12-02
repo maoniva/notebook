@@ -889,8 +889,8 @@ keep secrets.
 
 | | iPhone, and the Mac once signed with a profile | Linux | The Mac signed ad hoc |
 |---|---|---|---|
-| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.avinoam.notebook-rust.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and renamed | `Failed(Unavailable)` |
-| The device key | The same calls with the service `com.avinoam.notebook-rust.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-key` in the data folder, 0600 | `Failed(Unavailable)` |
+| Library keys (`shared`) | `kSecClassGenericPassword`, service `com.maoniva.notebook.library-key`, account the library id, `kSecAttrSynchronizable` true, `kSecUseDataProtectionKeychain` true, `kSecAttrAccessibleAfterFirstUnlock`; write `SecItemAdd`, where `errSecDuplicateItem` answers `SecretAlreadyThere` with the stored bytes; read `SecItemCopyMatching` without an account, `kSecReturnAttributes`, `kSecMatchLimitAll`, then each item; delete `SecItemDelete`, which removes it on every device; no update (`docs/research/apple-synced-keychain.md`) | A file per library, `library-keys/<library id>`, in the data folder; the folder mode 0700, each file 0600, written to a new name and renamed | `Failed(Unavailable)` |
+| The device key | The same calls with the service `com.maoniva.notebook.device-key`, `kSecAttrSynchronizable` false and `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | `device-key` in the data folder, 0600 | `Failed(Unavailable)` |
 
 The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Mac once signed), `DeviceOnly`
 (Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
@@ -900,7 +900,7 @@ place (`tools/sync-library-key.py`), and joining from the app on Linux is a row 
 
 On Linux the service names the folder or file: `library-keys` for `…library-key`, `device-key` for `…device-key`.
 The app passes the service names, and every test that runs on the Mac or the iPhone passes
-`com.avinoam.notebook-rust.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
+`com.maoniva.notebook.test-library-key` and `…test-device-key`, so no test reads, writes or deletes the owner's
 real library key.
 
 - **No device name.** The label is the empty name sealed ("The device key and the session"), so no host service

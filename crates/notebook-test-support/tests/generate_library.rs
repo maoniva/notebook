@@ -41,7 +41,7 @@ fn an_unknown_recipe_is_refused_with_the_usage() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "usage: generate-library <small|large> [--path <file> | --if-missing] | --text <text-file>... --path <file>\n"
+        "usage: generate-library <small|large|notebooks> [--path <file> | --if-missing] | --text <text-file>... --path <file>\n"
     );
 }
 
@@ -50,7 +50,7 @@ fn the_program_refuses_an_apps_data_folder() {
     let test_folder = new_test_folder();
     let path = test_folder
         .path()
-        .join("com.avinoam.notebook-rust/library.sqlite");
+        .join("com.maoniva.notebook/library.sqlite");
 
     let output = generate_library(&["small", "--path", path.to_str().expect("a UTF-8 path")]);
 

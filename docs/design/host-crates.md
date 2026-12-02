@@ -65,7 +65,7 @@ And one program:
 
 | Program | Purpose | Depends on | In `layers.toml` |
 |---|---|---|---|
-| `apps/ios-scenarios` (`notebook-ios-scenarios`) | The iPhone program the scenario scripts install, as `com.avinoam.notebook-rust.scenarios`: the notebook with the scenario hooks | `host-ios`, `host-ios-scenarios`, `notebook-app`, `notebook-store-sqlite` | tool |
+| `apps/ios-scenarios` (`notebook-ios-scenarios`) | The iPhone program the scenario scripts install, as `com.maoniva.notebook.scenarios`: the notebook with the scenario hooks | `host-ios`, `host-ios-scenarios`, `notebook-app`, `notebook-store-sqlite` | tool |
 
 Every crate stays far under the limit: the largest, `host-ios`, holds about 4,560 lines of source and 1,050 of
 tests.
@@ -162,7 +162,7 @@ growth of an interface in the split, about a dozen items.
 ### `host-ios`
 
 Kept: `run`, `IOS_ABILITIES`, `NotIos`, `data_folder`, `bundle_folder`, `EdgeScrolling`, `SeenSpan` and the
-handle constants, `OnePresentPerCommit`, `AfterCommit`, `PresentChoice`, `RefreshRates`, `MOVING_REFRESH_RATES`.
+handle constants, `OnePresentPerCommit`, `AfterCommit`, `PresentChoice`, `LayoutPassWork`, `RefreshRates`, `MOVING_REFRESH_RATES`.
 
 Changed: `IosOptions` loses `scenario` and gains `scene_watcher: Option<Box<dyn SceneWatcher>>`; `Scenario` moves to
 `host-ios-scenarios`. New: `SceneWatcher` and `AppScene` (see "The hooks that stay"), and `IOS_BODY_TEXT_SIZE`,
@@ -246,6 +246,15 @@ scenario program turns on.
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
   `docs/architecture.md` are set on, so it belongs to the shipped apps.
+- **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and
+  place after a frame that changed them, so `livetree task end-to-end` presses the real program's controls by their
+  labels, as a script does, and finds no place from the screen. It is a variable of its own because describing every
+  control after each frame would weigh on the frames the speed budgets measure.
+- **The launch time** (`NOTEBOOK_LAUNCH_TIME`): `livetree task end-to-end` compares the real program's screens with
+  stored frames, and the note list shows a new note's time from the clock; the variable stands the app's clock still
+  at the time it gives (`NotebookApp::with_clock_standing_still`), so every time the app reads, as when a note is
+  made or edited, is that time however long the run takes, and changes nothing else. Saves still wait for a pause in
+  typing, since that wait is counted in the host's time.
 - **`HOST_WINDOW_REGION`**: the Mac's tools place the real program on the display they lease with it
   (`tools/speed-mac.sh`, `tools/first-frame-mac.sh`), so it stays in `host-macos`.
 - **`WindowHost` on Linux and `ScrollerHost` on Apple**: the driven windows feed them as the platform does. They are

@@ -1,0 +1,58 @@
+# Restore on a row of Recently Deleted brings the note back into the notebook with its blocks as they were, where the
+# note order places it, goes back to the notebook's notes and goes to the note: the viewport anchor is its first
+# block, and its row is marked. Recently Deleted no longer holds it.
+note
+  body "Groceries"
+note
+  small heading "Plan the launch"
+  body "Print the posters"
+  bullet "Book the hall"
+note
+  body "Call the printer"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Plan the launch"
+expect handled
+refresh
+expect menu "Plan the launch" holds menu item "Duplicate", menu item "Delete" destructive
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect list "Note List" holds list row "Groceries", list row "Call the printer" marked
+expect note count 2
+wait 300 ms
+refresh
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Plan the launch"
+expect list row "Plan the launch" holds button "Restore", button "Delete Permanently" destructive
+click button "Restore" in list row "Plan the launch"
+expect handled
+refresh
+expect list "Note List" holds list row "Groceries", list row "Plan the launch" marked, list row "Call the printer"
+expect menu button "Notebook written in a script" reads "3 notes"
+expect note count 3
+expect note 2 blocks small heading "Plan the launch", body "Print the posters", bullet "Book the hall"
+expect viewport anchor at note 2 block 1, 315 pixels below the viewport top
+expect caret at note 2 block 1 offset 0
+expect library notebooks "Notebook written in a script" with 3 notes
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", text "No Recently Deleted Notes", menu button "Notebook written in a script"
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

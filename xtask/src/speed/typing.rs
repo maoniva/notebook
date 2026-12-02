@@ -11,9 +11,10 @@ use super::statistics::Sorted;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "typing",
-    summary: "types into the 8,200-block note of the large generated library, then selects all of it",
+    summary: "types into the 8,200-block note of the large generated library with both sidebars open, then selects all of it",
     take,
     report,
+    in_each_note_order: false,
 };
 
 const LOG_FILE: &str = "typing.log";
@@ -24,6 +25,7 @@ const TYPING_STOPPED: &str = "typing stopped";
 const SELECT_ALL_STARTED: &str = "select all started";
 const SELECT_ALL_STOPPED: &str = "select all stopped";
 const KEY_PRESSED: &str = "key pressed";
+const OPEN_INFO_SIDEBAR: &str = "ctrl+2";
 const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
 const KEYS: usize = 200;
 const MILLISECONDS_BETWEEN_KEYS: u32 = 50;
@@ -34,9 +36,9 @@ const WAIT_FOR_THE_SAVE: Duration = Duration::from_secs(2);
 const LONGEST_WAIT_FOR_SELECT_ALL: Duration = Duration::from_secs(30);
 const WAIT_AFTER_SELECT_ALL: Duration = Duration::from_millis(500);
 
-fn take(root: &Path, folder: &Path) -> Result<(), String> {
+fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
-    measuring::copy_large_library(root, &library)?;
+    measuring::copy_large_library(root, &library, note_order)?;
     measuring::save_viewport_anchor(root, &library, LONG_NOTE, BLOCK_IN_LONG_NOTE)?;
     let mut screen = VirtualScreen::start(root, folder)?;
     let quiet = measuring::QuietLease::acquire()?;
@@ -44,6 +46,8 @@ fn take(root: &Path, folder: &Path) -> Result<(), String> {
     program.wait_for_first_frame()?;
     thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     thread::sleep(WAIT_AFTER_FOCUS);
+    screen.send_input(&format!("keys {OPEN_INFO_SIDEBAR}"))?;
+    thread::sleep(WAIT_AFTER_THE_FIRST_FRAME);
     type_keys(&mut screen, &program)?;
     thread::sleep(WAIT_FOR_THE_SAVE);
     select_all(&mut screen, &program)?;
@@ -96,27 +100,32 @@ struct KeyPress {
 
 pub struct TypedKey {
     handled: f64,
-    frames: Vec<PresentedFrame>,
+    frames_before_its_own: usize,
+    its_frame: Option<PresentedFrame>,
     arrived_at: f64,
 }
 
 impl TypedKey {
     pub fn work(&self) -> Option<f64> {
-        self.frames.first().map(|frame| self.handled + frame.app)
+        self.its_frame.map(|frame| self.handled + frame.app)
     }
 
     pub fn app_part(&self) -> Option<f64> {
-        self.frames.first().map(|frame| frame.app)
+        self.its_frame.map(|frame| frame.app)
     }
 
     pub fn drawing(&self) -> Option<f64> {
-        self.frames.first().map(|frame| frame.drawing)
+        self.its_frame.map(|frame| frame.drawing)
     }
 
     pub fn to_its_frame(&self) -> Option<f64> {
-        self.frames
-            .first()
+        self.its_frame
             .map(|frame| frame.presented_at - self.arrived_at)
+    }
+
+    /// Whether the first frame presented after the key is its own, holding its text and its caret.
+    pub const fn in_one_frame(&self) -> bool {
+        self.its_frame.is_some() && self.frames_before_its_own == 0
     }
 }
 
@@ -140,7 +149,10 @@ fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
     )
 }
 
-/// The keys pressed between `started` and `stopped`, each with the frames presented after it and before the next.
+/// The keys pressed between `started` and `stopped`, each with its own frame: the first presented after it and
+/// before the next whose work started after the key arrived, and so after the app handled it, since the app handles
+/// a key and draws a frame on one thread. Frames presented before it were drawn before the key, and frames after it,
+/// such as those of the chrome fading, belong to other animations.
 pub fn keys_between(log: &Log, started: f64, stopped: f64) -> Result<Vec<TypedKey>, String> {
     let presses = key_presses(log, started, stopped)?;
     let frames = log.presented_frames()?;
@@ -152,14 +164,21 @@ pub fn keys_between(log: &Log, started: f64, stopped: f64) -> Result<Vec<TypedKe
     Ok(presses
         .iter()
         .zip(ends)
-        .map(|(key, end)| TypedKey {
-            handled: key.handled,
-            frames: frames
+        .map(|(key, end)| {
+            let after_key: Vec<PresentedFrame> = frames
                 .iter()
                 .filter(|frame| frame.presented_at > key.arrived_at && frame.presented_at <= end)
                 .copied()
-                .collect(),
-            arrived_at: key.arrived_at,
+                .collect();
+            let own = after_key
+                .iter()
+                .position(|frame| frame.started_at() >= key.arrived_at);
+            TypedKey {
+                handled: key.handled,
+                frames_before_its_own: own.unwrap_or(after_key.len()),
+                its_frame: own.map(|place| after_key[place]),
+                arrived_at: key.arrived_at,
+            }
         })
         .collect())
 }
@@ -172,11 +191,11 @@ pub fn print_key_times(keys: &[TypedKey]) {
     let parts: [KeyPart; 5] = [
         ("Handling the key: the edit", |key| Some(key.handled)),
         ("The frame's app part: layout and display list", |key| {
-            key.frames.first().map(|frame| frame.app)
+            key.its_frame.map(|frame| frame.app)
         }),
         ("The work for one keystroke", TypedKey::work),
         ("Drawing on the graphics card and presenting", |key| {
-            key.frames.first().map(|frame| frame.drawing)
+            key.its_frame.map(|frame| frame.drawing)
         }),
         ("A key press to its frame", TypedKey::to_its_frame),
     ];
@@ -206,7 +225,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         log.value(TYPING_STARTED, "milliseconds_apart")?
     );
     print_key_times(&keys);
-    let in_one_frame = keys.iter().filter(|key| key.frames.len() == 1).count();
+    let in_one_frame = keys.iter().filter(|key| key.in_one_frame()).count();
     println!(
         "\nKeys: {}, of which {in_one_frame} were presented in one frame each\n",
         keys.len()

@@ -5,9 +5,9 @@ use rusqlite::Connection;
 
 use crate::support::{Asker, new_library};
 
-const NOTEBOOK_RUST_APPLICATION_ID: i64 = 0x4E62_5273;
+pub const NOTEBOOK_RUST_APPLICATION_ID: i64 = 0x4E62_5273;
 
-fn header_numbers(path: &std::path::Path) -> (i64, i64) {
+pub fn header_numbers(path: &std::path::Path) -> (i64, i64) {
     let connection = Connection::open(path).expect("the file opens");
     let read = |name: &str| -> i64 {
         connection
@@ -17,7 +17,7 @@ fn header_numbers(path: &std::path::Path) -> (i64, i64) {
     (read("application_id"), read("user_version"))
 }
 
-fn sqlite_file(path: &std::path::Path, application_id: i64, user_version: i64) {
+pub fn sqlite_file(path: &std::path::Path, application_id: i64, user_version: i64) {
     let connection = Connection::open(path).expect("the file opens");
     connection
         .execute_batch("CREATE TABLE something (value INTEGER);")
@@ -30,7 +30,7 @@ fn sqlite_file(path: &std::path::Path, application_id: i64, user_version: i64) {
         .expect("the user version is set");
 }
 
-fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
+pub fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
     Asker::start().ask(StorageRequest::Open(path.to_path_buf()))
 }
 
@@ -38,8 +38,8 @@ fn open(path: &std::path::Path) -> Result<StorageAnswer, StoreError> {
 fn a_new_library_file_is_marked_with_its_application_id_and_version() {
     let path = new_library();
     Asker::open(&path).close();
-    assert_eq!(LIBRARY_FILE_VERSION, 5);
-    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 5));
+    assert_eq!(LIBRARY_FILE_VERSION, 12);
+    assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 12));
 }
 
 #[test]
@@ -47,18 +47,6 @@ fn a_library_file_opens_again() {
     let path = new_library();
     Asker::open(&path).close();
     Asker::open(&path).close();
-}
-
-#[test]
-fn a_library_file_of_another_version_is_refused() {
-    let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 2);
-    let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::OtherVersion { file_version: 2 }));
-    assert_eq!(
-        refusal.unwrap_err().to_string(),
-        "the library file is version 2, and this app reads only version 5"
-    );
 }
 
 #[test]
@@ -71,7 +59,7 @@ fn a_sqlite_file_that_is_not_a_library_is_refused() {
     assert_eq!(open(&unmarked), Err(StoreError::NotALibrary));
     assert_eq!(
         StoreError::NotALibrary.to_string(),
-        "the file is not a Notebook Rust library"
+        "the file is not a Notebook library"
     );
 }
 
@@ -89,12 +77,19 @@ fn a_file_that_is_not_a_database_is_refused_with_sqlites_message() {
     assert_eq!(error.to_string(), "file is not a database");
 }
 
-const SCHEMA_HASHES: [(i64, &str); 5] = [
+const SCHEMA_HASHES: [(i64, &str); 12] = [
     (1, "fa4a50df18f3a4ec"),
     (2, "bce2ca78d6165632"),
     (3, "e6f3fd0ad3d61921"),
     (4, "a6ebf59966f082e4"),
     (5, "47455a28176a84bc"),
+    (6, "e3815d79804e3960"),
+    (7, "c792fa35a489eca8"),
+    (8, "1b33a049c1e8ec99"),
+    (9, "efbb0edab01c8116"),
+    (10, "f754d46b7d1f2d4e"),
+    (11, "9c3cc1cd28908021"),
+    (12, "da8eb596d12a7e6b"),
 ];
 
 fn fnv1a_64(text: &str) -> u64 {
@@ -103,7 +98,7 @@ fn fnv1a_64(text: &str) -> u64 {
     })
 }
 
-fn schema_text(path: &std::path::Path) -> String {
+pub fn schema_text(path: &std::path::Path) -> String {
     let connection = Connection::open(path).expect("the file opens");
     let mut statement = connection
         .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")

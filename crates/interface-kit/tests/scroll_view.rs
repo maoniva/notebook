@@ -23,6 +23,7 @@ fn state(scrolling: Scrolling) -> HostState {
             scale: Scale(1.0),
             covered: Insets::default(),
             keyboard: None,
+            window_buttons: None,
         },
         abilities: HostAbilities {
             primary_pointer: PointerKind::Finger,
@@ -35,6 +36,7 @@ fn state(scrolling: Scrolling) -> HostState {
             edit_menu: EditMenu::None,
             paste_control: PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
+            window_growth: host_contract::WindowGrowth::EitherSide,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

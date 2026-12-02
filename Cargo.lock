@@ -957,6 +957,8 @@ dependencies = [
  "drawing",
  "geometry",
  "host-contract",
+ "interface-kit",
+ "text-layout",
 ]
 
 [[package]]
@@ -1572,8 +1574,10 @@ dependencies = [
  "notebook-drawing",
  "notebook-editing",
  "notebook-editor",
+ "notebook-info-sidebar",
  "notebook-library",
  "notebook-model",
+ "notebook-notes-sidebar",
  "notebook-store",
  "notebook-test-support",
  "notebook-toolbar",
@@ -1624,6 +1628,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-info-sidebar"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-contract",
+ "interface-kit",
+ "notebook-editor",
+ "notebook-model",
+ "text-layout",
+]
+
+[[package]]
 name = "notebook-ios"
 version = "0.0.0"
 dependencies = [
@@ -1656,6 +1673,20 @@ name = "notebook-model"
 version = "0.0.0"
 dependencies = [
  "proptest",
+]
+
+[[package]]
+name = "notebook-notes-sidebar"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-contract",
+ "interface-kit",
+ "notebook-editor",
+ "notebook-model",
+ "notebook-store",
+ "text-layout",
 ]
 
 [[package]]
@@ -1698,6 +1729,8 @@ dependencies = [
  "geometry",
  "host-contract",
  "host-test",
+ "host-test-apps",
+ "interface-kit",
  "notebook-app",
  "notebook-editing",
  "notebook-editor",

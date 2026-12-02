@@ -184,6 +184,28 @@ impl UndoSteps {
         }
     }
 
+    /// Lets go of the steps that could no longer be undone or redone once `note` is removed with no undo step, as a
+    /// blank note is when it is left. A step that changes that note alone goes, and the others are still whole,
+    /// since it changed no block of theirs. A step that changes it and other notes goes with every step before it,
+    /// since those were recorded on blocks that step changed.
+    pub fn forget_note(&mut self, note: NoteId) {
+        let reaches_others = |step: &UndoStep| {
+            let notes = step.notes();
+            notes.contains(&note) && notes.len() > 1
+        };
+        if let Some(latest) = self.done.iter().rposition(reaches_others) {
+            self.done.drain(..=latest);
+        }
+        self.done.retain(|step| !step.notes().contains(&note));
+        if self.undone.iter().any(reaches_others) {
+            self.undone.clear();
+        }
+        self.undone.retain(|step| !step.notes().contains(&note));
+        if self.open_typing == Some(note) {
+            self.open_typing = None;
+        }
+    }
+
     /// Records that the step to redo was made again, so Undo can reverse it.
     pub fn redone(&mut self) {
         self.end_step();

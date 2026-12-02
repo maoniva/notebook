@@ -1,39 +1,141 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use host_contract::{HostTime, PointerShape, TextInputRequest, WindowPlace};
+use host_contract::{HostTime, PointerShape, TextInputRequest, WindowGrowthMotion, WindowPlace};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{AnyThread, DefinedClass};
-use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions};
-use objc2_foundation::NSRect;
+use objc2::{AnyThread, DefinedClass, MainThreadOnly, sel};
+use objc2_app_kit::{NSCursor, NSTrackingArea, NSTrackingAreaOptions, NSWindow};
+use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSTimer};
+
+use crate::WindowGrowing;
+use crate::menu_bar::set_app_menus;
 
 use super::HostContentView;
 use super::input::unmark;
-use host_apple::{ScrollerHost, WakeTimer};
+use host_apple::{ScrollerHost, WakeTimer, WindowChange};
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
-/// that wakes the app and the pointer's shape, with the window's place before it was zoomed.
+/// that wakes the app and the pointer's shape, with the window's place before it was zoomed, and a growth of the
+/// window under way with the timer that steps it.
 #[derive(Debug, Default)]
 pub struct Following {
     pub text_input_started: bool,
     pub before_zoomed: Option<WindowPlace>,
     wake_timer: WakeTimer,
     pointer_shape: Option<PointerShape>,
+    growing: Option<(WindowGrowing, Instant)>,
+    growth_timer: Option<Retained<NSTimer>>,
 }
+
+const GROWTH_STEP: Duration = Duration::from_millis(8);
 
 impl HostContentView {
     pub(super) fn follow_app(&self) {
-        let Some((requests, pointer_shape, wake_at, now)) = self.take_what_to_follow() else {
+        let Some((requests, pointer_shape, window_changes, menu_bar, (wake_at, now))) =
+            self.take_what_to_follow()
+        else {
             return;
         };
+        if let Some(menus) = menu_bar {
+            let target: &AnyObject = self.as_ref();
+            // SAFETY: the content view answers `menuBarItemChosen:` with the item as its one argument on the main
+            // thread, and lives as long as the program's one window, whose menus these are.
+            unsafe { set_app_menus(self.mtm(), &menus, target) };
+        }
         for request in requests {
             self.follow_text_input(request);
+        }
+        if let Some(window) = self.window() {
+            for change in window_changes {
+                self.change_window(&window, change);
+            }
         }
         if let Some(shape) = pointer_shape {
             self.ivars().following.borrow_mut().pointer_shape = Some(shape);
             self.show_pointer_shape();
         }
         self.set_wake_timer(wake_at, now);
+    }
+
+    fn change_window(&self, window: &NSWindow, change: WindowChange) {
+        match change {
+            WindowChange::LeastSize(least) => {
+                if let Some(frame) = least_size_frame(window, least) {
+                    window.setFrame_display(frame, true);
+                }
+            }
+            WindowChange::Grow {
+                left,
+                right,
+                motion,
+            } => self.grow_window(window, (left, right), motion),
+        }
+    }
+
+    fn grow_window(
+        &self,
+        window: &NSWindow,
+        (left, right): (f32, f32),
+        motion: WindowGrowthMotion,
+    ) {
+        let mut following = self.ivars().following.borrow_mut();
+        let goal = following
+            .growing
+            .map_or_else(|| frame_edges(window), |(growing, _)| growing.goal());
+        let (left, right) = growth_within_screen(window, goal, left, right);
+        let growing = match following.growing {
+            Some((growing, started)) => growing.widened(started.elapsed(), left, right),
+            None => WindowGrowing::new(frame_edges(window), left, right, motion),
+        };
+        if growing.is_done_at(Duration::ZERO) {
+            following.growing = None;
+            drop(following);
+            set_frame_edges(window, growing.goal());
+            return;
+        }
+        following.growing = Some((growing, Instant::now()));
+        if following.growth_timer.is_none() {
+            let target: &AnyObject = self.as_ref();
+            // SAFETY: the timer is made with an interval, the content view as its target, which answers
+            // `windowGrowthStep:` with the timer as its one argument on the main thread and which the timer holds
+            // until it is invalidated, no user info, and repeating.
+            let timer = unsafe {
+                NSTimer::timerWithTimeInterval_target_selector_userInfo_repeats(
+                    GROWTH_STEP.as_secs_f64(),
+                    target,
+                    sel!(windowGrowthStep:),
+                    None,
+                    true,
+                )
+            };
+            // SAFETY: `NSRunLoopCommonModes` is a constant Foundation defines before any code runs and never frees,
+            // and the timer is a valid, retained `NSTimer` that the run loop retains in turn.
+            unsafe { NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes) };
+            following.growth_timer = Some(timer);
+        }
+    }
+
+    pub(super) fn step_window_growth(&self) {
+        let step = {
+            let mut following = self.ivars().following.borrow_mut();
+            let Some((growing, started)) = following.growing else {
+                if let Some(timer) = following.growth_timer.take() {
+                    timer.invalidate();
+                }
+                return;
+            };
+            let elapsed = started.elapsed();
+            if growing.is_done_at(elapsed) {
+                following.growing = None;
+                if let Some(timer) = following.growth_timer.take() {
+                    timer.invalidate();
+                }
+            }
+            growing.edges_at(elapsed)
+        };
+        if let Some(window) = self.window() {
+            set_frame_edges(&window, step);
+        }
     }
 
     pub(super) fn wake_app(&self) {
@@ -90,8 +192,9 @@ impl HostContentView {
         Some((
             host.take_text_input_requests(),
             host.take_pointer_shape(),
-            host.wake_at(),
-            now,
+            host.take_window_changes(),
+            host.take_menu_bar(),
+            (host.wake_at(), now),
         ))
     }
 
@@ -140,8 +243,9 @@ impl HostContentView {
 type WhatToFollow = (
     Vec<TextInputRequest>,
     Option<PointerShape>,
-    Option<HostTime>,
-    HostTime,
+    Vec<WindowChange>,
+    Option<Vec<host_contract::MenuBarMenu>>,
+    (Option<HostTime>, HostTime),
 );
 
 fn cursor_of(shape: PointerShape) -> Retained<NSCursor> {
@@ -151,5 +255,51 @@ fn cursor_of(shape: PointerShape) -> Retained<NSCursor> {
         PointerShape::Hand => NSCursor::pointingHandCursor(),
         PointerShape::Grab => NSCursor::openHandCursor(),
         PointerShape::Grabbing => NSCursor::closedHandCursor(),
+        PointerShape::ResizeSideways => NSCursor::columnResizeCursor(),
     }
+}
+
+fn least_size_frame(window: &NSWindow, least: geometry::Size) -> Option<NSRect> {
+    let content = window.contentRectForFrameRect(window.frame());
+    let least = NSSize::new(f64::from(least.width), f64::from(least.height));
+    window.setContentMinSize(least);
+    let width = content.size.width.max(least.width);
+    let height = content.size.height.max(least.height);
+    if width <= content.size.width && height <= content.size.height {
+        return None;
+    }
+    Some(window.frameRectForContentRect(NSRect::new(
+        NSPoint::new(
+            content.origin.x,
+            content.origin.y + content.size.height - height,
+        ),
+        NSSize::new(width, height),
+    )))
+}
+
+fn growth_within_screen(window: &NSWindow, edges: (f64, f64), left: f32, right: f32) -> (f64, f64) {
+    let mut left = f64::from(left);
+    let mut right = f64::from(right);
+    if let Some(screen) = window.screen() {
+        let visible = screen.visibleFrame();
+        left = left.min((edges.0 - visible.origin.x).max(0.0));
+        right = right.min((visible.origin.x + visible.size.width - edges.1).max(0.0));
+    }
+    (left, right)
+}
+
+fn set_frame_edges(window: &NSWindow, (left, right): (f64, f64)) {
+    let frame = window.frame();
+    window.setFrame_display(
+        NSRect::new(
+            NSPoint::new(left, frame.origin.y),
+            NSSize::new(right - left, frame.size.height),
+        ),
+        true,
+    );
+}
+
+fn frame_edges(window: &NSWindow) -> (f64, f64) {
+    let frame = window.frame();
+    (frame.origin.x, frame.origin.x + frame.size.width)
 }

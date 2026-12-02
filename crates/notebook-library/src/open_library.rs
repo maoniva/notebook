@@ -4,7 +4,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use notebook_editing::{LoadedRun, Patch, UndoSteps};
-use notebook_model::{BlockId, ListNumbering, NoteBlock, NotebookId, Time};
+use notebook_model::{BlockId, ListNumbering, NoteBlock, NoteOrder, NotebookId, Time};
 use notebook_store::{
     BlocksRequest, Direction, FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest,
     NoteRequest, NoteSummary, PlaceRequest, ReplyWake, RequestNumber, Storage, StorageRequest,
@@ -12,7 +12,8 @@ use notebook_store::{
 };
 
 use crate::saving::{Saving, ViewToSave};
-use crate::summaries::{AppliedPatch, change_summaries, mark_modified};
+use crate::search::Searching;
+use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,22 +60,43 @@ pub enum AwaitedAnswer {
     Opened,
     WindowPlace,
     TextSize,
+    Sidebars,
+    Choices,
     Launch {
         blocks_before: u32,
         blocks_after: u32,
         environment: FingerprintedTextLayoutEnvironment,
     },
     Saved,
+    DeletedNotes,
+    WholeNote,
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
-    Around(PlaceRequest),
+    Around(PlaceRequest, NotesSinceSent),
+    Search(u64),
+}
+
+/// Whether notes moved in the note order since a read that crosses from note to note was sent, so that it walked an
+/// order the library no longer holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotesSinceSent {
+    Unmoved,
+    Moved,
 }
 
 impl AwaitedAnswer {
     pub const fn brings_blocks(&self) -> bool {
         match self {
-            Self::Opened | Self::WindowPlace | Self::TextSize | Self::Saved => false,
-            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(_) => true,
+            Self::Opened
+            | Self::WindowPlace
+            | Self::TextSize
+            | Self::Sidebars
+            | Self::Choices
+            | Self::Search(_)
+            | Self::Saved
+            | Self::DeletedNotes
+            | Self::WholeNote => false,
+            Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
 }
@@ -86,21 +108,27 @@ pub struct OpenLibrary {
     next_request_number: u64,
     pub(crate) awaited: Vec<(RequestNumber, AwaitedAnswer)>,
     pub(crate) notebook: Option<OpenNotebook>,
+    pub(crate) notebooks: Vec<notebook_store::NotebookSummary>,
     pub(crate) loaded_blocks: Vec<NoteBlock>,
     pub(crate) list_numbering_before_loaded: ListNumbering,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
-    removed_notes: Vec<NoteSummary>,
+    pub(crate) removed_notes: Vec<NoteSummary>,
+    pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
+    pub(crate) whole_note: Option<Vec<NoteBlock>>,
     pub(crate) block_at_place: Option<BlockId>,
     pub(crate) found_no_notebook: bool,
     failure: Option<LibraryError>,
     pub(crate) undo_steps: UndoSteps,
     pub(crate) saving: Saving,
+    pub(crate) note_order: NoteOrder,
+    pub(crate) wanted_note_order: NoteOrder,
+    pub(crate) searching: Searching,
 }
 
 impl OpenLibrary {
-    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read its text size,
-    /// without waiting.
+    /// Asks the storage thread at the end of `storage` to open the library file at `path` and read the window's place,
+    /// the text size, the sidebars and the person's choices in them, without waiting.
     #[must_use]
     pub fn open(storage: Storage, path: PathBuf) -> Self {
         let mut library = Self {
@@ -108,20 +136,28 @@ impl OpenLibrary {
             next_request_number: 1,
             awaited: Vec::new(),
             notebook: None,
+            notebooks: Vec::new(),
             loaded_blocks: Vec::new(),
             list_numbering_before_loaded: ListNumbering::default(),
             reaches_start: false,
             reaches_end: false,
             removed_notes: Vec::new(),
+            deleted_notes: None,
+            whole_note: None,
             block_at_place: None,
             found_no_notebook: false,
             failure: None,
             undo_steps: UndoSteps::default(),
             saving: Saving::default(),
+            note_order: NoteOrder::Written,
+            wanted_note_order: NoteOrder::Written,
+            searching: Searching::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
         library.send(StorageRequest::ReadWindowPlace, AwaitedAnswer::WindowPlace);
         library.send(StorageRequest::ReadTextSize, AwaitedAnswer::TextSize);
+        library.send(StorageRequest::ReadSidebars, AwaitedAnswer::Sidebars);
+        library.send(StorageRequest::ReadChoices, AwaitedAnswer::Choices);
         library
     }
 
@@ -153,6 +189,7 @@ impl OpenLibrary {
             from,
             direction,
             count,
+            note_order: self.note_order,
         };
         self.send(
             StorageRequest::ReadBlocks(request),
@@ -256,7 +293,7 @@ impl OpenLibrary {
         self.awaited.iter().any(|(_, awaited)| {
             matches!(
                 awaited,
-                AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(_)
+                AwaitedAnswer::LoadedNote(_) | AwaitedAnswer::Around(..)
             )
         })
     }
@@ -312,7 +349,7 @@ impl OpenLibrary {
     }
 
     /// Applies a planned patch made at `time` to the loaded blocks, and keeps the summaries of their notes in step
-    /// with them: the block count, the text bytes and the heading counts, no saved note height, since the one saved
+    /// with them: the block count, the text bytes, the heading counts and the note preview, no saved note height, since the one saved
     /// is no longer the note's, and `time` as when the note was modified. The blocks and notes it changes, puts or
     /// removes are unsaved until a save is answered.
     ///
@@ -336,7 +373,7 @@ impl OpenLibrary {
             .filter(|old| removed_ids.contains(&old.block.id()))
             .cloned()
             .collect();
-        self.saving.note_edit(patch, &removed, time);
+        self.saving.keep_edit(patch, &removed, time);
         if let Some(notebook) = self.notebook.as_mut() {
             let applied = AppliedPatch {
                 patch,
@@ -345,6 +382,12 @@ impl OpenLibrary {
             };
             change_summaries(&mut notebook.notes, &mut self.removed_notes, &applied);
             mark_modified(&mut notebook.notes, patch, &before, time);
+            let run = LoadedRun {
+                blocks: &self.loaded_blocks,
+                reaches_start: self.reaches_start,
+                reaches_end: self.reaches_end,
+            };
+            follow_previews(&mut notebook.notes, patch, &before, run);
         }
     }
 

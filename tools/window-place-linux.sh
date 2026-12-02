@@ -56,7 +56,7 @@ launch() {
         [ "$waited" -lt 100 ] || { echo "the program presented no frame" >&2; exit 1; }
     done
     sleep 0.5
-    window_id=$(DISPLAY="$display" xdotool search --name "^Notebook Rust$" | head -n 1)
+    window_id=$(DISPLAY="$display" xdotool search --name "^Notebook$" | head -n 1)
 }
 
 close() {

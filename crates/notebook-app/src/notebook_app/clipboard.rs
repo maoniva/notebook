@@ -11,6 +11,7 @@ use super::NotebookApp;
 #[derive(Debug, Default)]
 pub struct ClipboardRequests {
     paste: Option<RequestId>,
+    pub(super) field_paste: Option<RequestId>,
     cut: Option<(RequestId, Selection)>,
 }
 
@@ -49,6 +50,19 @@ impl NotebookApp {
         result: ServiceResult,
         time: HostTime,
     ) -> EventOutcome {
+        if self.clipboard.field_paste == Some(id) {
+            self.clipboard.field_paste = None;
+            if let ServiceResult::ClipboardRead(content) = &result
+                && let Some(text) = content.plain_text()
+            {
+                if self.dialog_shows() {
+                    self.paste_into_dialog(text);
+                } else {
+                    self.paste_into_search_field(text);
+                }
+            }
+            return EventOutcome::Handled;
+        }
         if self.take_clipboard_check(id, &result)
             || self.finish_cut(id, &result, time)
             || self.clipboard.paste != Some(id)

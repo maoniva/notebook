@@ -31,6 +31,36 @@ test = false
 doctest = false
 
 [[bin]]
+name = "save-note-order"
+path = "src/bin/save_note_order.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-note-list"
+path = "src/bin/measure_note_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-notebook-switching"
+path = "src/bin/measure_notebook_switching.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-sidebars"
+path = "src/bin/measure_sidebars.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "measure-search"
+path = "src/bin/measure_search.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-saving"
 path = "src/bin/measure_saving.rs"
 test = false
@@ -46,6 +76,8 @@ drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-test = { path = "../host-test" }
+host-test-apps = { path = "../host-test-apps" }
+interface-kit = { path = "../interface-kit" }
 notebook-app = { path = "../notebook-app" }
 notebook-editing = { path = "../notebook-editing" }
 notebook-editor = { path = "../notebook-editor" }

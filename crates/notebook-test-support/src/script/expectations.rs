@@ -56,13 +56,19 @@ pub enum Expectation {
         rect: geometry::Rect,
     },
     SelectionRectsAnswered(Vec<geometry::Rect>),
-    SelectionDrawn(Vec<geometry::Rect>),
+    FillsDrawn(DrawnFill, Vec<geometry::Rect>),
     NoteCount(usize),
     PaperInPlaceOfBlocks(u32),
     ListDrag(ListDragExpectation),
     NoteBlockCount(usize, usize),
     Control(&'static str, Option<Rect>),
     ControlInk(&'static str, DevicePixelRect),
+    /// The colours of the device pixels the last frame drew in a row from a device pixel rightwards.
+    DevicePixels {
+        x: u32,
+        y: u32,
+        colours: Vec<[u8; 3]>,
+    },
     NotebookHeight(u64),
     BlocksDrawn,
     Haptics(Vec<PlayedHaptic>),
@@ -81,6 +87,7 @@ pub enum SavingExpectation {
     ViewportAnchor(SavedAnchor),
     NoteCreated { note: usize, time: Time },
     NotebookName(String),
+    LibraryNotebooks(Vec<(String, u64)>),
 }
 
 /// An expectation about the window's place.
@@ -88,4 +95,10 @@ pub enum SavingExpectation {
 pub enum WindowExpectation {
     WindowOpens(Option<WindowPlace>),
     SavedWindowPlace(Option<WindowPlace>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawnFill {
+    Selection,
+    FoundWord,
 }

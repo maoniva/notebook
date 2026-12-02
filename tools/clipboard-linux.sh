@@ -64,7 +64,7 @@ clipboard() {
     DISPLAY="$display" xclip -selection clipboard -o "$@"
 }
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook Rust$" windowfocus --sync
+DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
 keys ctrl+n
 DISPLAY="$display" xdotool type --delay 50 "$typed_text"
 keys ctrl+a ctrl+c
@@ -89,7 +89,7 @@ if [ "$copied_out" != "$typed_text" ]; then
     echo "xclip read \"$copied_out\" from the clipboard, not \"$typed_text\"" >&2
     failed=1
 fi
-if ! echo "$copied_targets" | grep -qx "com.avinoam.notebook-rust.fragment"; then
+if ! echo "$copied_targets" | grep -qx "com.maoniva.notebook.fragment"; then
     echo "The app's own format was not offered beside the plain text" >&2
     failed=1
 fi

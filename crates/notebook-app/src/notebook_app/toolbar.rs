@@ -258,6 +258,12 @@ impl NotebookApp {
         self.toolbar = shown;
     }
 
+    pub(super) const fn stop_toolbar_scrolling(&mut self) {
+        if let Some(toolbar) = self.toolbar.toolbar.as_mut() {
+            toolbar.stop_scrolling();
+        }
+    }
+
     pub(super) fn draw_toolbar(&self, display_list: &mut DisplayList) {
         if let Some(toolbar) = self.toolbar.toolbar.as_ref() {
             let coming = &self.toolbar.coming_and_going;
@@ -277,6 +283,7 @@ impl NotebookApp {
         self.wakes.momentum = [
             self.notebook_view_scrolling.scroll_view().wake_at(),
             toolbar_wake,
+            self.note_list_wake_at(),
         ]
         .into_iter()
         .flatten()
@@ -289,12 +296,13 @@ impl NotebookApp {
             kind: HostEventKind::Wake,
         };
         let toolbar_woken = self.toolbar_takes_scroll(&wake);
+        let note_list_woken = self.note_list_takes_event(&wake).is_some();
         let notebook_woken = self
             .notebook_view_scrolling
             .scroll_view_mut()
             .handle_event(&wake)
             .taken;
-        toolbar_woken || notebook_woken
+        toolbar_woken || notebook_woken || note_list_woken
     }
 
     pub(super) fn toolbar_takes_scroll(&mut self, event: &HostEvent) -> bool {
@@ -430,7 +438,7 @@ impl NotebookApp {
     fn caret_rect_on_screen(&self, position: TextPosition) -> Option<Rect> {
         let block_top = self.block_top_on_screen(position.block)?;
         let rect = self.layouts.get(&position.block)?.caret_rect(position);
-        let text_left = f32::from(crate::environment::picture(self.host_state?).text_left);
+        let text_left = geometry::pixels_from_whole(self.picture(self.host_state?).text_left);
         Some(Rect::new(
             Point::new(rect.origin.x + text_left, rect.origin.y + block_top),
             rect.size,
@@ -454,9 +462,12 @@ impl NotebookApp {
                 Size::new(right - start.origin.x, bottom - start.origin.y),
             ));
         }
-        let picture = crate::environment::picture(self.host_state?);
+        let picture = self.picture(self.host_state?);
         Some(Rect::new(
-            Point::new(f32::from(picture.text_left), start.origin.y),
+            Point::new(
+                geometry::pixels_from_whole(picture.text_left),
+                start.origin.y,
+            ),
             Size::new(f32::from(picture.text_width), bottom - start.origin.y),
         ))
     }

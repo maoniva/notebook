@@ -7,7 +7,6 @@ use notebook_store::{NoteHeight, NoteSummary, ViewportAnchorToSave};
 use notebook_view::{NotebookView, ViewportAnchor};
 
 use super::NotebookApp;
-use crate::environment::text_layout_environment;
 
 const CLOSE_SAVE_RETRY_INTERVAL: Duration = Duration::from_millis(500);
 const CLOSE_SAVE_RETRY_LIMIT: Duration = Duration::from_secs(5);
@@ -34,15 +33,31 @@ impl NotebookApp {
         self.view.as_ref().and_then(NotebookView::viewport_anchor)
     }
 
+    /// The app with its clock standing still at the launch time: every time it reads, as when a note was made or
+    /// edited, is the launch time. A run that compares what it shows from the clock, such as a note list row's time,
+    /// with stored frames then shows the same however long it takes. New ids are numbered in the order they are
+    /// made, so that notes edited at the one time keep the order they were made in under the edited order.
+    #[must_use]
+    pub const fn with_clock_standing_still(mut self) -> Self {
+        self.wall_clock.stands_still = true;
+        self.new_ids = crate::new_ids::NewIds::numbered_in_order();
+        self
+    }
+
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
-        self.launch_time.after(time.0)
+        if self.wall_clock.stands_still {
+            self.wall_clock.launch_time
+        } else {
+            self.wall_clock.launch_time.after(time.0)
+        }
     }
 
     pub(super) fn ask_for_the_save_wake(&mut self) {
-        let launch = self.launch_time.unix_millis();
+        let now = self.last_event_time;
+        let wall_now = self.wall_time(now).unix_millis();
         self.wakes.save = self.library.save_due().map(|due| {
-            let since_launch = u64::try_from(due.unix_millis().saturating_sub(launch)).unwrap_or(0);
-            HostTime(Duration::from_millis(since_launch))
+            let from_now = u64::try_from(due.unix_millis().saturating_sub(wall_now)).unwrap_or(0);
+            HostTime(now.0 + Duration::from_millis(from_now))
         });
     }
 
@@ -54,8 +69,11 @@ impl NotebookApp {
 
     pub(super) fn save(&mut self, time: HostTime) {
         let view = self.view_to_save();
-        self.library.save(view, self.wall_time(time));
+        if self.library.save(view, self.wall_time(time)) {
+            self.search_again();
+        }
         self.ask_for_the_save_wake();
+        self.follow_moved_notes();
     }
 
     pub(super) fn save_on_leaving(&mut self, time: HostTime) {
@@ -97,7 +115,7 @@ impl NotebookApp {
         let state = self.host_state?;
         let view = self.view.as_ref()?;
         let environment =
-            self.storage_environment(text_layout_environment(state, self.model.text_size()));
+            self.storage_environment(self.text_layout_environment(state, self.model.text_size()));
         let note_heights = view
             .notes()
             .iter()
@@ -149,5 +167,20 @@ impl NotebookApp {
         let note_top = top_of(loaded[first_in_note].block.id())?;
         let viewport_anchor_top = top_of(viewport_anchor.block)?;
         u32::try_from(viewport_anchor_top.checked_sub(note_top)?).ok()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallClock {
+    pub(super) launch_time: Time,
+    pub(super) stands_still: bool,
+}
+
+impl WallClock {
+    pub(super) const fn running_from(launch_time: Time) -> Self {
+        Self {
+            launch_time,
+            stands_still: false,
+        }
     }
 }

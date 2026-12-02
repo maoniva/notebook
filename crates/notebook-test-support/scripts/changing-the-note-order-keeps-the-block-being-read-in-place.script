@@ -1,0 +1,133 @@
+# Changing the note order while reading the middle of a notebook puts its notes in the new order with no read of the
+# notes, and the viewport anchor's block keeps its place on screen. The notes were edited in the order opposite to the
+# one they were created in, so the edited order turns the notebook round, and the notes that come beside the one being
+# read in the new order are read as after any scroll, filling the screen.
+note modified at 2026-01-05 09:00:00
+  body "A 1"
+  body "A 2"
+  body "A 3"
+  body "A 4"
+  body "A 5"
+  body "A 6"
+  body "A 7"
+  body "A 8"
+  body "A 9"
+  body "A 10"
+  body "A 11"
+  body "A 12"
+  body "A 13"
+  body "A 14"
+  body "A 15"
+  body "A 16"
+  body "A 17"
+  body "A 18"
+  body "A 19"
+  body "A 20"
+note modified at 2026-01-04 09:00:00
+  body "B 1"
+  body "B 2"
+  body "B 3"
+  body "B 4"
+  body "B 5"
+  body "B 6"
+  body "B 7"
+  body "B 8"
+  body "B 9"
+  body "B 10"
+  body "B 11"
+  body "B 12"
+  body "B 13"
+  body "B 14"
+  body "B 15"
+  body "B 16"
+  body "B 17"
+  body "B 18"
+  body "B 19"
+  body "B 20"
+note modified at 2026-01-03 09:00:00
+  body "C 1"
+  body "C 2"
+  body "C 3"
+  body "C 4"
+  body "C 5"
+  body "C 6"
+  body "C 7"
+  body "C 8"
+  body "C 9"
+  body "C 10"
+  body "C 11"
+  body "C 12"
+  body "C 13"
+  body "C 14"
+  body "C 15"
+  body "C 16"
+  body "C 17"
+  body "C 18"
+  body "C 19"
+  body "C 20"
+note modified at 2026-01-02 09:00:00
+  body "D 1"
+  body "D 2"
+  body "D 3"
+  body "D 4"
+  body "D 5"
+  body "D 6"
+  body "D 7"
+  body "D 8"
+  body "D 9"
+  body "D 10"
+  body "D 11"
+  body "D 12"
+  body "D 13"
+  body "D 14"
+  body "D 15"
+  body "D 16"
+  body "D 17"
+  body "D 18"
+  body "D 19"
+  body "D 20"
+note modified at 2026-01-01 09:00:00
+  body "E 1"
+  body "E 2"
+  body "E 3"
+  body "E 4"
+  body "E 5"
+  body "E 6"
+  body "E 7"
+  body "E 8"
+  body "E 9"
+  body "E 10"
+  body "E 11"
+  body "E 12"
+  body "E 13"
+  body "E 14"
+  body "E 15"
+  body "E 16"
+  body "E 17"
+  body "E 18"
+  body "E 19"
+  body "E 20"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+scroll 1400 pixels up
+refresh
+expect viewport anchor at note 4 block 1, 239 pixels below the viewport top
+
+click menu button "Note Order"
+refresh
+click menu item "Edited"
+expect handled
+refresh
+expect no drift
+expect list "Note List" holds list row "E 1", list row "D 1" marked, list row "C 1", list row "B 1", list row "A 1"
+expect viewport anchor at note 2 block 1, 239 pixels below the viewport top
+refresh
+expect paper in place of blocks 0 pixels
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

@@ -21,16 +21,20 @@ expect viewport offset 0
 
 fn loaded_at_each_frame(text: &str) -> Vec<Vec<BlockId>> {
     let loaded = Rc::new(RefCell::new(Vec::new()));
-    let result = run_script_on(Path::new("reading.script"), text, &mut |app, state, _| {
-        let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
-            host: TestHost::new(app, state),
-            steps: Rc::default(),
-            loaded_at_each_frame: Rc::clone(&loaded),
-            finish_failure: None,
-            drawn_image: None,
-        });
-        Ok(Some(host))
-    });
+    let result = run_script_on(
+        Path::new("reading.script"),
+        text,
+        &mut |app, state, _, _| {
+            let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
+                host: TestHost::new(app, state),
+                steps: Rc::default(),
+                loaded_at_each_frame: Rc::clone(&loaded),
+                finish_failure: None,
+                drawn_image: None,
+            });
+            Ok(Some(host))
+        },
+    );
     assert_eq!(result.map_err(|failure| failure.to_string()), Ok(()));
     loaded.take()
 }

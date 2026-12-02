@@ -1,6 +1,7 @@
 # When the newest note is blank, holding nothing but whitespace, the new note action goes to it instead of adding
 # another: the caret goes to the start of its first block and its note view to the top of the viewport. A new note
-# that holds nothing yet is the blank newest note the next time.
+# that holds nothing yet is the blank newest note the next time, and once the caret leaves it, it is gone and the
+# next New Note makes another.
 
 note
   body "Eggs"
@@ -32,10 +33,18 @@ press keys for new note
 expect note count 3
 expect note 3 blocks body ""
 expect caret at note 3 block 1 offset 0
+press keys for new note
+expect note count 3
+expect caret at note 3 block 1 offset 0
 press keys for move up
 expect caret at note 2 block 2 offset 0
+expect note count 2
 press keys for new note
 expect handled
 expect note count 3
 expect caret at note 3 block 1 offset 0
+refresh
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
 refresh

@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, Frame, FrameRequest, HostState, HostTime};
 use notebook_drawing::{
     ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
@@ -21,6 +21,7 @@ pub(super) struct LastFrame {
     pub(super) shift: NotesShift,
     pub(super) caret: Option<Rect>,
     pub(super) selection_rects: Vec<Rect>,
+    pub(super) found_word_rects: Vec<Rect>,
     pub(super) blocks_at: Vec<(BlockId, Point)>,
     pub(super) lifted_item: Option<Point>,
 }
@@ -70,10 +71,7 @@ impl NotebookApp {
         let picture = self.bounced_picture(state);
         let list_drag = &self.list_drag.frame;
         let moved = block_moves(list_drag);
-        let contents = ViewportContents {
-            selection: self.drawn_selection(),
-            moved: &moved,
-        };
+        let contents = self.viewport_contents(&moved);
         let (mut display_list, places, blocks) = self.view.as_ref().map_or_else(
             || (draw_paper(picture), Vec::new(), Vec::new()),
             |view| {
@@ -83,6 +81,7 @@ impl NotebookApp {
             },
         );
         let selection_rects = filled_with(&display_list, picture.theme.selection);
+        let found_word_rects = filled_with(&display_list, picture.theme.found_word);
         let lifted_item = list_drag.lifted_item.and_then(|item| {
             places
                 .iter()
@@ -99,7 +98,7 @@ impl NotebookApp {
         }
         self.draw_new_note_control(state, time, &mut display_list);
         self.draw_new_note_pull(&mut display_list);
-        let over_selection = self.draw_over_notes(state, picture, &mut display_list);
+        let over_selection = self.draw_over_notes(state, (picture, time), &mut display_list);
         Drawing::Drawn {
             frame: Frame {
                 size: state.area.size,
@@ -118,16 +117,25 @@ impl NotebookApp {
                 shift: NotesShift::of(picture),
                 caret,
                 selection_rects,
+                found_word_rects,
                 blocks_at: places,
                 lifted_item,
             },
         }
     }
 
+    fn viewport_contents<'a>(&'a self, moved: &'a [(BlockId, Vector)]) -> ViewportContents<'a> {
+        ViewportContents {
+            selection: self.drawn_selection(),
+            found_word: self.found_word_drawn(),
+            moved,
+        }
+    }
+
     fn draw_over_notes(
         &self,
         state: HostState,
-        picture: ViewportPicture,
+        (picture, time): (ViewportPicture, HostTime),
         display_list: &mut DisplayList,
     ) -> DisplayList {
         let mut over_selection = DisplayList::new();
@@ -136,14 +144,27 @@ impl NotebookApp {
         } else {
             display_list
         };
+        self.draw_strip_bottom_fade(picture.theme.paper, over_notes);
+        self.draw_sidebars(picture.theme.paper, over_notes);
         self.draw_toolbar(over_notes);
+        if self.keyboard_focus.shows() && !self.dialog_shows() {
+            let theme = super::toolbar::theme_for(state);
+            let controls = interface_kit::DescribesControls::control_descriptions(self);
+            self.keyboard_focus.draw(&controls, &theme, over_notes);
+        }
+        self.draw_open_menu(time, over_notes);
+        self.draw_dialog(time, over_notes);
         draw_fade_under_covered_top(state, picture, over_notes);
         over_selection
     }
 
     pub(super) fn caret_to_draw(&self) -> Option<Rect> {
-        self.caret_in_viewport()
-            .filter(|_| self.model.window_focused() && !self.list_drag.dragging.moves_blocks())
+        self.caret_in_viewport().filter(|_| {
+            self.model.window_focused()
+                && self.model.notebook_view_focused()
+                && !self.list_drag.dragging.moves_blocks()
+                && !self.dialog_shows()
+        })
     }
 
     pub(super) const fn started_state(&self) -> HostState {

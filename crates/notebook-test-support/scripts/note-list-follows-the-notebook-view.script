@@ -1,0 +1,23 @@
+# The marked row of the note list follows the note being read as the notebook view scrolls: the note of the viewport
+# anchor's block.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 1
+refresh
+expect list row 1 is marked
+scroll 15 lines down at 700 400
+refresh
+expect viewport anchor at note 1 block 6, -8 pixels below the viewport top
+expect list row 1 is marked
+scroll 10 lines down at 700 400
+refresh
+expect viewport anchor at note 2 block 3, -53 pixels below the viewport top
+expect list row 2 is marked
+expect list row 1 is plain
+wait 200 ms
+refresh

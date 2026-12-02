@@ -41,10 +41,12 @@ fn new_note_summary(note: NoteId, note_before: Option<&NoteSummary>, time: Time)
         id: note,
         created: just_after_note_before.map_or(time, |after| after.max(time)),
         modified: time,
+        written: None,
         block_count: 0,
         text_bytes: 0,
         large_heading_count: 0,
         small_heading_count: 0,
         height: None,
+        preview: None,
     }
 }

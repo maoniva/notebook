@@ -1,0 +1,49 @@
+# The kit's calendar opens in a panel 4 below the control it opens from, its leading edge at the control's: 220 wide,
+# with 12 between its edge and what it holds. It shows the month of the chosen day, seven days of 28 a week from
+# Sunday below a header of 28 and the weekdays' row of 18, the chosen day marked and today on. Its two buttons show
+# the month before and after without choosing a day; a press and release on a day chooses it, and Set gives that day
+# and closes the panel.
+controls calendar
+host linux desktop
+app area 400 by 400
+
+refresh
+expect text "Day 10 November 2026" is plain
+click button "Choose Day"
+expect handled
+refresh
+expect calendar "Day" in button "Choose Day" at 20 52, 220 by 278
+expect calendar "Day" reads "November 2026"
+expect button "Previous Month" at 172 64, 28 by 28
+expect button "Next Month" at 200 64, 28 by 28
+expect day "1 November 2026" at 32 110, 28 by 28
+expect day "10 November 2026" at 88 138, 28 by 28
+expect day "10 November 2026" is marked, focused
+expect day "22 November 2026" is on
+expect day "30 November 2026" at 60 222, 28 by 28
+expect no day "31 November 2026"
+
+click button "Next Month"
+expect handled
+refresh
+expect calendar "Day" reads "December 2026"
+expect day "1 December 2026" at 88 110, 28 by 28
+expect day "1 December 2026" is plain
+click button "Previous Month"
+click button "Previous Month"
+refresh
+expect calendar "Day" reads "October 2026"
+expect day "1 October 2026" at 144 110, 28 by 28
+click day "5 October 2026"
+expect handled
+refresh
+expect day "5 October 2026" is marked, focused
+expect text "Day 10 November 2026" is plain
+
+click button "Set"
+expect handled
+refresh
+expect no calendar "Day"
+expect text "Day 5 October 2026" is plain
+wait 300 ms
+refresh

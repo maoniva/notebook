@@ -25,6 +25,7 @@ const WINDOW: ViewSize = ViewSize {
     width: 800.0,
     height: 600.0,
     scale: 2.0,
+    window_buttons: None,
     covered: Insets {
         top: 32.0,
         right: 0.0,
@@ -89,7 +90,7 @@ fn clipboard_requests_are_answered_from_the_platform_s_clipboard_when_the_layout
                 id: RequestId(2),
                 service: ServiceRequest::ReadClipboard {
                     formats: vec![
-                        "com.avinoam.notebook-rust.fragment".to_owned(),
+                        "com.maoniva.notebook.fragment".to_owned(),
                         "text/plain;charset=utf-8".to_owned(),
                     ],
                 },
