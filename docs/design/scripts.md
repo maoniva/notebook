@@ -457,8 +457,8 @@ Every step means what it means on the test host, with these differences:
   On 22 November 2026 a colour emoji's picture in `emoji-are-whole-characters` differed by 3 at two pixels of its
   edge on the software driver, and an `sbix` picture drawn smaller than its size by 4 at two pixels in the check
   `graphics-card-pixels`, which raised the number from 2 to 4.
-  `livetree task graphics-card-pixels` holds its own drawing to the same number, on the Intel card
-  and on the software driver. A stored image is drawn on the processor and never stored from the graphics card.
+  `livetree task graphics-card-pixels` holds its own drawing to the same rule, `stored_images::alike`, on the Intel
+  card and on the software driver in one test, after checking the frame read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest. The test host fails too when, after the last step, the app asks for a frame
   that differs from the one it last drew, so that a script whose last step changes what is drawn ends with a

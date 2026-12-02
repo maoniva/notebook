@@ -2,3 +2,4 @@
 
 mod data_folder;
 mod emoji_font;
+mod frame_log;

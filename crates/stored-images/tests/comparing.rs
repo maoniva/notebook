@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use stored_images::{DrawnImage, DrawnOn, StoredImageUpdate, StoredImages};
+use stored_images::{DrawnImage, DrawnOn, StoredImageUpdate, StoredImages, channels_alike};
 
 fn grey_png(level: u8) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -151,4 +151,24 @@ fn the_rule_s_number_is_printed_for_tools_outside_rust() {
 
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "4\n");
+}
+
+#[test]
+fn channels_drawn_on_the_graphics_card_are_alike_within_four_and_only_when_as_many() {
+    let stored = [100, 100, 100, 255, 10, 20, 30, 255];
+    assert!(channels_alike(
+        &stored,
+        &[104, 96, 100, 255, 10, 20, 30, 255],
+        DrawnOn::GraphicsCard
+    ));
+    assert!(!channels_alike(
+        &stored,
+        &[105, 100, 100, 255, 10, 20, 30, 255],
+        DrawnOn::GraphicsCard
+    ));
+    assert!(!channels_alike(
+        &stored,
+        &[100, 100, 100, 255],
+        DrawnOn::GraphicsCard
+    ));
 }
