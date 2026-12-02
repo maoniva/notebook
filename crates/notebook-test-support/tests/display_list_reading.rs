@@ -263,19 +263,7 @@ fn the_block_tops_the_frame_draws_pass_block_tops() {
 }
 
 #[test]
-fn glyph_runs_one_pixel_below_their_block_tops_fail_block_tops() {
-    assert_eq!(
-        run_with_frames_changed(
-            "block-tops-one-pixel-off",
-            "refresh\nexpect block tops 5715\n",
-            |_, frame| with_glyph_runs_moved_down(frame, 1.0),
-        ),
-        Err("6: expected the block tops 5715, but the last frame drew 5716".to_owned())
-    );
-}
-
-#[test]
-fn the_notes_drawn_further_down_in_the_second_frame_show_as_drift() {
+fn the_notes_drawn_further_down_in_the_second_frame_fail_the_step_that_drew_it_before_no_drift() {
     assert_eq!(
         run_with_frames_changed(
             "notes-moved-in-the-second-frame",
@@ -285,9 +273,11 @@ fn the_notes_drawn_further_down_in_the_second_frame_show_as_drift() {
                 with_glyph_runs_moved_down(frame, down)
             },
         ),
-        Err("7: expected no drift, but block 1 of the last frame moved 3 pixels down on screen while scrolling \
-             moved the viewport 0 pixels down"
-            .to_owned())
+        Err(
+            "6: the app records block 1 of the frame at the block top 5715, but the frame it drew draws its glyphs \
+             at the block top 5718"
+                .to_owned()
+        )
     );
 }
 

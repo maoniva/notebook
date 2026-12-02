@@ -53,7 +53,7 @@ impl ScriptRun {
             .map_err(|why| format!("{said}, but {why}"))?
             .ok_or_else(|| format!("{said}, but no frame has been drawn"))?;
         self.host.force_frame()?;
-        self.note_frame_drawn();
+        self.note_frame_drawn()?;
         let again = self
             .host
             .last_frame_image()
@@ -181,7 +181,7 @@ impl ScriptRun {
     }
 }
 
-fn block_top_of(screen_y: f32, viewport_offset: u64, bounce: i32) -> u64 {
+pub(super) fn block_top_of(screen_y: f32, viewport_offset: u64, bounce: i32) -> u64 {
     let screen_top = -i64::from(whole_pixels_at_most(SCREEN_PIXEL_SLACK - screen_y));
     let block_top = i128::from(screen_top) + i128::from(viewport_offset) + i128::from(bounce);
     u64::try_from(block_top).unwrap_or(0)
