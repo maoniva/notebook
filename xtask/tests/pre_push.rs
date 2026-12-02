@@ -215,3 +215,33 @@ fn a_new_phase_branch_has_no_remote_tip_and_is_checked() {
     assert_eq!(pushed.livetree_runs, "task check -- --docs\n");
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_push_of_a_commit_whose_message_keeps_the_conflict_list_is_refused_before_any_task_runs() {
+    let folder = scratch("conflict-list");
+    let (work, _other) = remote_and_clones(&folder);
+    let file = work.join("crates/notebook-model/src/lib.rs");
+    fs::create_dir_all(file.parent().expect("a folder")).expect("the file's folder");
+    fs::write(file, "pub struct Note;\n").expect("the file");
+    git(&work, &["add", "."]);
+    git(
+        &work,
+        &[
+            "commit",
+            "--quiet",
+            "--no-verify",
+            "--cleanup=verbatim",
+            "-m",
+            "Merge the note\n\n# Conflicts:\n#\tcrates/notebook-model/src/lib.rs\n",
+        ],
+    );
+
+    let refused = push(&work, &["main"]);
+
+    assert!(!refused.succeeded);
+    assert_eq!(
+        hook_lines(&refused.errors).last().copied(),
+        Some("message is refused above; reword it with git rebase and push again")
+    );
+    assert_eq!(refused.livetree_runs, "");
+}

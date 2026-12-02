@@ -51,12 +51,24 @@ refuse_unless_push_lands() {
     fi
 }
 
+refuse_unchecked_commit_messages() {
+    commit_message_tool=$(dirname "$0")/../tools/check-commit-message.py
+    for commit in $(git rev-list --no-merges "$1" --not --remotes); do
+        if ! python3 "$commit_message_tool" --commit "$commit" </dev/null; then
+            echo "pre-push: commit $(git rev-parse --short "$commit") was made without the commit-msg hook and its" >&2
+            echo "message is refused above; reword it with git rebase and push again" >&2
+            exit 1
+        fi
+    done
+}
+
 push_lines=$(cat)
 
 while read -r local_ref local_commit remote_ref remote_commit; do
     is_checked_branch "$remote_ref" || continue
     [ "$local_commit" = "$zero_commit" ] && continue
     refuse_unless_push_lands "$remote_ref" "$local_commit"
+    refuse_unchecked_commit_messages "$local_commit"
 done <<PUSH_LINES
 $push_lines
 PUSH_LINES
