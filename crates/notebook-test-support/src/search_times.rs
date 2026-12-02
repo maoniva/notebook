@@ -7,6 +7,7 @@ use host_test::TestHost;
 use interface_kit::Role;
 use notebook_app::NotebookApp;
 
+use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{FRAME_INTERVAL, click, control_rect, open_app, settle};
 
 const MOST_WAITS_FOR_AN_ANSWER: u32 = 10_000;
@@ -27,8 +28,9 @@ pub const SEARCHES: [&str; 5] = ["rendezvous", "a", "the", "garden kept", "resum
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, the search field never shows or a search is never answered.
+/// Returns why when the library file lies in a protected data folder, when storage fails, the search field never shows or a search is never answered.
 pub fn time_search(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
     let field = labelled(&host, Role::TextField, "Search")?;

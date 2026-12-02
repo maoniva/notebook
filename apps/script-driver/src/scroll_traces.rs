@@ -9,7 +9,7 @@ use host_driving::scroll_trace::{
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::Recipe;
+use notebook_test_support::{Recipe, refuse_protected_data_folder};
 
 use crate::NOT_RUN;
 use crate::traced_app::{TracedApp, TracedNotebook};
@@ -112,6 +112,7 @@ fn trace_native(recipe_name: &str, options: ScrollTraceOptions) -> Result<(), Un
 
 fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Untraced> {
     let program_started = Instant::now();
+    refuse_protected_data_folder(library_file).map_err(Untraced::Setup)?;
     let library_file = prepare_library_file(None, Some(library_file))
         .map_err(|error| Untraced::Setup(error.to_string()))?;
     let storage = start_storage_thread().map_err(|error| Untraced::Setup(error.to_string()))?;

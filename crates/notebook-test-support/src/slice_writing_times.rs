@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use crate::generated_library::refuse_protected_data_folder;
 use notebook_app::wall_clock;
 use notebook_model::{Block, NoteBlock};
 use notebook_store::{
@@ -63,9 +64,10 @@ pub fn report_slice_writes(
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, the library holds no notebook, fewer blocks than the largest size are read from
+/// Returns why when the library file lies in a protected data folder, when storage fails, the library holds no notebook, fewer blocks than the largest size are read from
 /// its saved viewport anchor on, or storage refuses an item.
 pub fn time_slice_writes(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     let largest = MEASURED_SLICE_SIZES.into_iter().max().unwrap_or(0);
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
         .map_err(|error| error.to_string())?;

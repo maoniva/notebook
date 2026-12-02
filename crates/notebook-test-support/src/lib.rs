@@ -40,7 +40,9 @@ mod timing_host;
 
 pub use content::notes_of_lines;
 pub use generate_command::generate_library;
-pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
+pub use generated_library::{
+    GeneratedLibraryError, make_generated_library, make_library_file, refuse_protected_data_folder,
+};
 pub use generated_runs_command::run_generated_runs;
 pub use library_rows::LibraryRows;
 pub use note_list_times::time_note_list;

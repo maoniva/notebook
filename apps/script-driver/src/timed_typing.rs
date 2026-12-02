@@ -8,6 +8,7 @@ use host_contract::{Appearance, Key, ModifierKey, Modifiers};
 use host_driving::driven::{DrivenWindow, DrivenWindowOptions};
 use notebook_app::{NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
+use notebook_test_support::refuse_protected_data_folder;
 
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
@@ -39,6 +40,7 @@ pub fn type_into(library_file: &Path, log_file: &Path) -> ExitCode {
 }
 
 fn typing(library_file: &Path, log_file: &Path) -> Result<(), String> {
+    refuse_protected_data_folder(library_file)?;
     let library_file =
         prepare_library_file(None, Some(library_file)).map_err(|error| error.to_string())?;
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
