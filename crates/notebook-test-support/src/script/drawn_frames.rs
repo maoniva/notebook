@@ -94,6 +94,9 @@ pub const DRAWN_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Expect(Expectation::BlocksDrawn))
     }),
     ("expect list numbers", read_list_numbers),
+    ("expect drawing again gives the same frame", |_| {
+        Ok(Step::Expect(Expectation::SameFrameDrawnAgain))
+    }),
     ("expect device pixels", read_device_pixels),
     (
         "expect paper in place of blocks",

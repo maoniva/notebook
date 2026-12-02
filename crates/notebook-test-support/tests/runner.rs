@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use notebook_test_support::run_script;
+use notebook_test_support::{StoredImageUpdate, run_script, run_script_with_stored_image_update};
 
-use crate::support::remove_kept_library;
+use crate::support::{new_test_folder, remove_kept_library};
 
 const SCENE: &str = "library small
 host linux desktop
@@ -114,9 +114,73 @@ fn a_frame_unlike_its_stored_image_names_both_images() {
         failure_of("unlike-image", &text),
         format!(
             "6: the last frame differs from the stored image {}; it is drawn at \
-             /var/tmp/notebook-rust/drawn-images/small-library-six-clicks-up.png. Run with UPDATE_STORED_IMAGES=1 \
-             to store it",
+             /var/tmp/notebook-rust/drawn-images/small-library-six-clicks-up.png. Run with \
+             UPDATE_STORED_IMAGES=unlike-image to store it",
             stored.display()
+        )
+    );
+}
+
+const FIRST_FRAME_STEPS: &str = "refresh\nexpect frame like small-library-first-frame\n";
+
+#[test]
+fn update_stored_images_that_names_no_script_is_refused() {
+    let path = script_path("refused-update");
+    let text = format!("{SCENE}{FIRST_FRAME_STEPS}");
+
+    let failure = run_script_with_stored_image_update(
+        &path,
+        &text,
+        StoredImageUpdate::from_variable(Some("1")),
+    )
+    .expect_err("the script fails");
+    remove_kept_library(&failure);
+
+    assert_eq!(failure.line, 6);
+    assert_eq!(
+        failure.message,
+        format!(
+            "UPDATE_STORED_IMAGES=1 is refused: it names the scripts whose stored images to write, such as \
+             UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold, and 1 is no script in {}",
+            path.parent().expect("a script is in a folder").display()
+        )
+    );
+}
+
+#[test]
+fn update_stored_images_writes_only_the_images_of_the_scripts_it_names() {
+    let folder = new_test_folder();
+    std::fs::create_dir(folder.path().join("stored-images")).expect("the folder is made");
+    let named = folder.path().join("named.script");
+    let other = folder.path().join("other.script");
+    let named_text = format!("{SCENE}refresh\nexpect frame like named-frame\n");
+    let other_text = format!("{SCENE}refresh\nexpect frame like other-frame\n");
+    std::fs::write(&named, &named_text).expect("the script is written");
+    std::fs::write(&other, &other_text).expect("the script is written");
+    let update = || StoredImageUpdate::from_variable(Some("named"));
+
+    let named_result = run_script_with_stored_image_update(&named, &named_text, update());
+    let other_failure = run_script_with_stored_image_update(&other, &other_text, update())
+        .expect_err("the script that is not named compares");
+    remove_kept_library(&other_failure);
+
+    assert_eq!(named_result, Ok(()));
+    assert!(
+        folder
+            .path()
+            .join("stored-images/named-frame.png")
+            .is_file()
+    );
+    assert!(!folder.path().join("stored-images/other-frame.png").exists());
+    assert_eq!(
+        other_failure.message,
+        format!(
+            "there is no stored image {}; it is drawn at /var/tmp/notebook-rust/drawn-images/other-frame.png. Run \
+             with UPDATE_STORED_IMAGES=other to store it",
+            folder
+                .path()
+                .join("stored-images/other-frame.png")
+                .display()
         )
     );
 }
@@ -391,5 +455,54 @@ fn text_no_library_holds_fails_on_the_first_device_without_it() {
     assert_eq!(
         failure_of("missing-text", &text),
         "12: on B: no live note holds the text \"and bread\""
+    );
+}
+
+#[test]
+fn a_scene_asks_for_reduced_motion_once() {
+    let text = format!("{SCENE}reduced motion\nreduced motion\nrefresh\n");
+
+    assert_eq!(
+        failure_of("reduced-motion-twice", &text),
+        "6: the scene names reduced motion already"
+    );
+}
+
+const MACOS: &str = "note
+  body \"Call the bank\"
+host macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+";
+
+#[test]
+fn a_scroller_that_shows_a_scroll_bar_fails_the_expectation_of_none() {
+    let text = format!("{MACOS}refresh\nexpect scroller notebook shows none\n");
+
+    assert_eq!(
+        failure_of("scroll-bar-shown", &text),
+        "7: expected the scroller \"notebook\" to show no scroll bar, but it shows one"
+    );
+}
+
+#[test]
+fn drawing_again_before_any_frame_fails() {
+    let text = format!("{SCENE}expect drawing again gives the same frame\n");
+
+    assert_eq!(
+        failure_of("drawing-again-first", &text),
+        "5: expected drawing again to give the same frame, but no frame has been drawn"
+    );
+}
+
+#[test]
+fn drawing_again_after_the_caret_blinked_away_fails_naming_how_much_differs() {
+    let text = format!(
+        "{SCENE}window gains focus\nrefresh\nwait 600 ms\nexpect drawing again gives the same frame\n"
+    );
+
+    assert_eq!(
+        failure_of("drawing-again-blinked", &text),
+        "8: expected drawing again to give the same frame, but 52 pixels differ"
     );
 }

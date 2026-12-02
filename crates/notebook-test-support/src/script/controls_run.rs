@@ -35,7 +35,7 @@ impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
         let app = ControlsApp::new(page);
-        let state = host.state_at(scene.app_area, scene.scale);
+        let state = scene.host_state(host);
         let mut run = Self {
             host: TestHost::new(app, state),
             last_refresh_drew: None,

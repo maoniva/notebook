@@ -1,0 +1,29 @@
+[package]
+name = "stored-images"
+description = "Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, and which scripts' stored images UPDATE_STORED_IMAGES writes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+autobins = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "graphics-card-channel-difference"
+path = "src/bin/graphics_card_channel_difference.rs"
+test = false
+doctest = false
+
+[[test]]
+name = "stored-images"
+path = "tests/main.rs"
+
+[dependencies]
+png = "=0.18.1"
+
+[lints]
+workspace = true

@@ -171,7 +171,7 @@ which the `UITextView` reference is shown at.
 ### `host-driving`
 
 Its interface is what the script driver uses today, under its own names: `driven::{DrivenWindow,
-DrivenWindowOptions, DrivenWindowError, HOST_ABILITIES, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta}`, and
+DrivenWindowOptions, DrivenWindowError, HOST_ABILITIES, InputMethodEvent, WheelDelta}`, and
 on macOS `scroll_trace::{trace_scrolling, trace_native_scrolling, note_frame_contents, FrameContents, compare,
 named_scroll, ...}`, every item moved from `host-macos` above. The script driver's `use host::...` lines change and
 nothing else of it.

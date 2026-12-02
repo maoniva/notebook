@@ -12,6 +12,7 @@ mod runner;
 mod saving_while_a_pull_is_applied;
 mod scratch_folders;
 mod small_library;
+mod stored_images;
 mod support;
 
 mod scripts {
