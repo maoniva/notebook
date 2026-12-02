@@ -2,8 +2,9 @@
 # Opens the real program on the small generated library on the graphics card, under a headless GNOME session on
 # this machine's graphics card, scrolls it with the wheel, and composes text with a real input method, IBus with its
 # Chinese pinyin engine: as an X11 window through Xwayland, where IBus answers through XIM, and as a Wayland window,
-# where it answers through text-input-v3. Each runs on a session bus, IBus and settings of its own under the output
-# folder, so the desktop's own session is never touched. Keys and the wheel go through Mutter's RemoteDesktop
+# where it answers through text-input-v3. Each runs on a session bus, IBus, settings and runtime folder of its own
+# under the run's folder, /var/tmp/notebook-rust/input-method/<time>-<process>/<x11 or wayland>/, so the desktop's
+# own session and another run at once are never touched. Keys and the wheel go through Mutter's RemoteDesktop
 # interface, the compositor's own input path. The keys "n i h a o" and space compose and commit 你好 at the caret.
 # The check passes when the frame log says the frames were drawn on the graphics card, not the software driver; a
 # frame was presented after the wheel turned, with the caret moved by the scroll in what the host told the input
@@ -17,12 +18,11 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_root=/var/tmp/notebook-rust/input-method
 committed_text="你好"
 
 if [ "${1:-}" = "--inside" ]; then
     session=$2
-    output_folder=$output_root/$session
+    output_folder=$3
     program=$repository_root/target/release/notebook-desktop
     started_pids=""
     stop_started() {
@@ -92,17 +92,18 @@ cargo build --locked --release -p notebook-desktop -p notebook-test-support --bi
 if [ "$#" -eq 0 ]; then
     set -- x11 wayland
 fi
+. "$repository_root/tools/task-run-linux.sh"
+run_folder=$(new_run_folder input-method)
 failed=0
 for session in "$@"; do
-    output_folder=$output_root/$session
-    rm -rf "$output_folder"
+    output_folder=$run_folder/$session
     mkdir -p "$output_folder/config" "$output_folder/runtime" "$output_folder/data" "$output_folder/cache"
     chmod 700 "$output_folder/runtime"
     target/release/generate-library small --path "$output_folder/library.sqlite"
     status=0
     env XDG_CONFIG_HOME="$output_folder/config" XDG_RUNTIME_DIR="$output_folder/runtime" \
         XDG_DATA_HOME="$output_folder/data" XDG_CACHE_HOME="$output_folder/cache" \
-        dbus-run-session -- "$0" --inside "$session" || status=$?
+        dbus-run-session -- "$0" --inside "$session" "$output_folder" || status=$?
     frames=$output_folder/frames.log
     told=$(grep "^input method" "$frames" | tail -n 1 || true)
     drawn_on=$(grep "^graphics card ready" "$frames" | tail -n 1 || true)

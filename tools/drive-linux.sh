@@ -1,8 +1,9 @@
 #!/bin/sh
 # Runs scripts against the real program under virtual X screens, through the script driver, which gives the host each
 # step's input where the platform's events arrive and saves every frame the host presents. Several scripts run at
-# once, each on a virtual X screen of its own, longest first by the frame log of their last run. Each script's
-# frames, frame log and report go to its own folder, and the frames of a script that passes are removed. A script
+# once, each on a virtual X screen of its own, longest first by the frame log of their last run. Each run writes to a
+# folder of its own, /var/tmp/notebook-rust/driven/<time>-<process>/, with the screens' logs and a folder for each
+# script, which holds its frames, frame log and report; the frames of a script that passes are removed. A script
 # that runs under another platform's host abilities is not run. Run it through `livetree task drive`, with script
 # names after `--`. DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set.
 #
@@ -10,8 +11,8 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+. "$repository_root/tools/task-run-linux.sh"
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"
-output_root=/var/tmp/notebook-rust/driven
 screen_size=1600x1200
 scripts_at_once=${DRIVE_SCRIPTS_AT_ONCE:-$(( $(nproc) / 3 ))}
 [ "$scripts_at_once" -ge 1 ] || scripts_at_once=1
@@ -23,29 +24,40 @@ if [ "$#" -eq 0 ]; then
     set -- $(ls "$scripts_folder" | sed -n 's/\.script$//p')
 fi
 
+run_folder=$(new_run_folder driven)
+earlier_runs=$(ls -dt "$TASK_RUNS_ROOT"/driven/*/ 2>/dev/null | grep -vxF "$run_folder/" || true)
+last_frame_log_size() {
+    for earlier_run in $earlier_runs; do
+        if size=$(stat -c %s "$earlier_run$1/frame-log.txt" 2>/dev/null); then
+            echo "$size"
+            return
+        fi
+    done
+    echo 0
+}
 longest_first=$(
     for name in "$@"; do
-        echo "$(stat -c %s "$output_root/$name/frame-log.txt" 2>/dev/null || echo 0) $name"
+        echo "$(last_frame_log_size "$name") $name"
     done | sort -k1,1nr -k2,2 | cut -d' ' -f2
 )
 
-mkdir -p "$output_root"
-run_folder=$(mktemp -d "$output_root/.run-XXXXXX")
+workers_folder="$run_folder/workers"
+mkdir "$workers_folder"
 stop_workers() {
-    for pid_file in "$run_folder"/xvfb-*.pid; do
+    for pid_file in "$workers_folder"/xvfb-*.pid; do
         [ -f "$pid_file" ] && kill "$(cat "$pid_file")" 2>/dev/null || true
     done
     wait 2>/dev/null || true
-    rm -rf "$run_folder"
+    rm -rf "$workers_folder"
 }
 trap stop_workers EXIT INT TERM
 
 start_xvfb() {
     worker=$1
-    display_number_file="$run_folder/display-$worker"
+    display_number_file="$workers_folder/display-$worker"
     Xvfb -displayfd 3 -screen 0 "${screen_size}x24" -nolisten tcp 3>"$display_number_file" \
-        >/dev/null 2>"$output_root/xvfb-$worker.log" &
-    echo $! >"$run_folder/xvfb-$worker.pid"
+        >/dev/null 2>"$run_folder/xvfb-$worker.log" &
+    echo $! >"$workers_folder/xvfb-$worker.pid"
     waited=0
     while [ ! -s "$display_number_file" ]; do
         sleep 0.1
@@ -60,13 +72,12 @@ run_worker() {
     shift
     display=$(start_xvfb "$worker")
     for name in "$@"; do
-        mkdir "$run_folder/taken-$name" 2>/dev/null || continue
-        output_folder="$output_root/$name"
-        rm -rf "$output_folder"
+        mkdir "$workers_folder/taken-$name" 2>/dev/null || continue
+        output_folder="$run_folder/$name"
         status=0
-        env -u WAYLAND_DISPLAY DISPLAY="$display" \
+        env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_DRAWN_IMAGES_FOLDER="$run_folder/drawn-images" \
             target/debug/notebook-script-driver "$scripts_folder/$name.script" "$output_folder" || status=$?
-        echo "$status" >"$run_folder/taken-$name/status"
+        echo "$status" >"$workers_folder/taken-$name/status"
     done
 }
 
@@ -81,7 +92,7 @@ passed=0
 failed=0
 not_run=0
 for name in "$@"; do
-    status=$(cat "$run_folder/taken-$name/status" 2>/dev/null || echo "no status")
+    status=$(cat "$workers_folder/taken-$name/status" 2>/dev/null || echo "no status")
     case "$status" in
         0) passed=$((passed + 1)) ;;
         3) not_run=$((not_run + 1)) ;;
@@ -90,4 +101,5 @@ for name in "$@"; do
 done
 
 echo "Scripts passed: $passed, failed: $failed, not run on this host: $not_run"
+echo "Frame logs and reports: $run_folder"
 [ "$failed" -eq 0 ] && [ "$passed" -gt 0 ]

@@ -4,13 +4,14 @@
 # place. It also reads the window's place from the library file, and checks from the frame log that every frame
 # presented while resizing was drawn for the size of the window it was presented in. The screen has no window
 # manager, so the window has no frame and its position is the position of its inside. Run it through
-# `livetree task window-place`.
+# `livetree task window-place`. Each run writes to a folder of its own,
+# /var/tmp/notebook-rust/window-place/<time>-<process>/, unless a folder is given.
 #
 # Usage: tools/window-place-linux.sh [output-folder]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=${1:-/var/tmp/notebook-rust/window-place}
+. "$repository_root/tools/task-run-linux.sh"
 screen_size=1600x1200
 resize_steps="1150x870 1100x840 1050x810 1000x780 950x740 900x700"
 expected_size=900x700
@@ -19,6 +20,7 @@ expected_position="150 100"
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
+output_folder=${1:-$(new_run_folder window-place)}
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.log "$output_folder"/*.png
@@ -56,7 +58,7 @@ launch() {
         [ "$waited" -lt 100 ] || { echo "the program presented no frame" >&2; exit 1; }
     done
     sleep 0.5
-    window_id=$(DISPLAY="$display" xdotool search --name "^Notebook$" | head -n 1)
+    window_id=$(find_window "$display" Notebook)
 }
 
 close() {

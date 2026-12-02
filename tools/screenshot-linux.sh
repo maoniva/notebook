@@ -11,13 +11,14 @@
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
 # also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
 # keys, while typing, after the drag, after the click on bold and around the list drag, and fails if the program does not end by itself once asked to close.
-# Run it through `livetree task screenshot`.
+# Each run writes to a folder of its own, /var/tmp/notebook-rust/screenshots/<time>-<process>/, unless a folder is
+# given. Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=${1:-/var/tmp/notebook-rust/screenshots}
+. "$repository_root/tools/task-run-linux.sh"
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
@@ -35,6 +36,7 @@ cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
 large_library=$(target/release/generate-library large --if-missing)
+output_folder=${1:-$(new_run_folder screenshots)}
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log
@@ -117,7 +119,8 @@ sleep 0.2
 frames_after_click=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel))
 screenshot after-click.png
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
+window_id=$(find_window "$display" Notebook)
+focus_window "$display" "$window_id"
 sleep 0.2
 frames_on_focus=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click))
 DISPLAY="$display" xdotool key --delay 50 $arrow_keys
@@ -149,7 +152,6 @@ sleep 0.2
 frames_after_bold=$(($(frames) - frames_before_bold))
 screenshot after-toolbar-bold.png
 
-window_id=$(DISPLAY="$display" xdotool search --name "^Notebook$" | head -n 1)
 DISPLAY="$display" tools/close-x11-window.py "$window_id"
 waited=0
 while kill -0 "$app_pid" 2>/dev/null; do
@@ -173,7 +175,8 @@ done
 sleep 1
 screenshot after-reopening.png
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
+window_id=$(find_window "$display" Notebook)
+focus_window "$display" "$window_id"
 DISPLAY="$display" xdotool key --delay 50 ctrl+n
 DISPLAY="$display" xdotool type --delay 50 "One"
 DISPLAY="$display" xdotool key --delay 50 Return
