@@ -170,6 +170,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels at scale 1, one image pixel per pixel, is the stored image `<name>` by the rule under "Stored images"; it fails at a scene's other scale, where the device pixel expectations are the check |
+| `expect drawing again gives the same frame` | The app draws a frame again, as `force frame` does, and it is the same as the frame drawn before it, pixel for pixel: with nothing changed between them, drawing only reads (#97). It compares the two frames' images, on the test host and on the script driver, so a change in the display list that draws the same pixels passes it. |
 | `expect over the selection like <name>` | What the last frame gave to go over the platform's selection (`Frame::over_selection`), drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; it fails on a host that draws its frames on one layer |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
@@ -189,6 +190,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect note count <n>` | The notebook holds `n` notes. Notes are named again after every step too, so once an edit removes a note, the notes after it take the numbers before. |
 | `expect scroller <name> at <offset> of <extent>` | Where the host's scroller named `name` is now, with the extent the app last gave it |
 | `expect scroller region <name> <x> <y> <width> <height>` | The region the app last gave the host's scroller named `name`, in the app area; `expect no scroller <name>` when no scroller of that name lives |
+| `expect scroller <name> shows a scroll bar`, `expect scroller <name> shows none` | Whether the app last asked the host to show a scroll bar on the scroller named `name` (`Scroller::scroll_bar`) |
 | `expect composing range <start> to <end>` | The text input document's composing range, in bytes of the input text; `expect no composing range` when there is no composition |
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect caret rect at <offset> answered at <x> <y> <w> by <h>` | The caret rectangle the text input document answers at that offset, in bytes of the input text, in the app area, as a host that draws the caret is given it |
