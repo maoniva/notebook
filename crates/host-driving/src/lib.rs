@@ -34,9 +34,5 @@ pub mod driven {
     pub use host_linux::HOST_ABILITIES;
     #[cfg(target_os = "linux")]
     pub use host_linux::RunError as DrivenWindowError;
-
-    /// How far each channel of each pixel of a frame the driven window presents may differ from the processor
-    /// renderer's: both desktop hosts draw on the graphics card (`docs/design/scripts.md`).
-    pub const FRAME_CHANNEL_TOLERANCE: u8 = drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE;
     pub use host_shared::{InputMethodEvent, WheelDelta};
 }

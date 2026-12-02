@@ -6,13 +6,17 @@ use std::time::Duration;
 use drawing_vello::{Image, ImageSize};
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId,
+    ScrollEvent, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
+<<<<<<< HEAD
 use notebook_test_support::{InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on};
+=======
+use notebook_test_support::{DrawnOn, InputMethodInput, MousePhase, ScriptHost, run_script_on};
+>>>>>>> origin/ui-test-improvements
 
 use crate::support::remove_kept_library;
 
@@ -31,14 +35,15 @@ pub struct WatchedHost {
     pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
     pub finish_failure: Option<String>,
     pub drawn_image: Option<DrawnImage>,
+    pub planted_frame: Option<Frame>,
 }
 
-/// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel raised by
-/// `nudge`, as a host whose renderer differs by that much, and how far it says a channel may differ.
+/// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel lowered by
+/// `nudge`, as a host whose renderer differs by that much, and which renderer it says drew it.
 #[derive(Clone, Copy, Debug)]
 pub struct DrawnImage {
     pub nudge: u8,
-    pub channel_tolerance: u8,
+    pub drawn_on: DrawnOn,
 }
 
 impl ScriptHost for WatchedHost {
@@ -148,6 +153,12 @@ impl ScriptHost for WatchedHost {
         self.host.last_frame().is_some()
     }
 
+    fn last_frame(&self) -> Option<&Frame> {
+        self.planted_frame
+            .as_ref()
+            .or_else(|| self.host.last_frame())
+    }
+
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         let drawn = self.drawn_image.ok_or("this host keeps no images")?;
         Ok(self
@@ -160,8 +171,9 @@ impl ScriptHost for WatchedHost {
         Err("this host keeps no images at its scale".to_owned())
     }
 
-    fn frame_channel_tolerance(&self) -> u8 {
-        self.drawn_image.map_or(0, |drawn| drawn.channel_tolerance)
+    fn frames_drawn_on(&self) -> DrawnOn {
+        self.drawn_image
+            .map_or(DrawnOn::Processor, |drawn| drawn.drawn_on)
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {
@@ -176,7 +188,7 @@ impl ScriptHost for WatchedHost {
 fn nudged(image: &Image, nudge: u8) -> Image {
     let mut pixels = image.premultiplied_rgba().to_vec();
     for channel in &mut pixels[..3] {
-        *channel = channel.saturating_add(nudge);
+        *channel = channel.saturating_sub(nudge);
     }
     let size = ImageSize {
         width: image.width(),
@@ -208,6 +220,7 @@ fn run_on_watched_host_drawing(
             loaded_at_each_frame: Rc::default(),
             finish_failure: finish_failure.map(str::to_owned),
             drawn_image,
+            planted_frame: None,
         });
         Ok(Some(host))
     });
@@ -296,25 +309,26 @@ expect frame like small-library-first-frame
 ";
 
 #[test]
-fn a_frame_may_differ_from_its_stored_image_by_as_much_as_its_host_s_renderer_does() {
-    let within = DrawnImage {
-        nudge: 1,
-        channel_tolerance: 1,
-    };
-    let beyond = DrawnImage {
-        nudge: 2,
-        channel_tolerance: 1,
-    };
-
+fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_one_from_the_processor_not_at_all()
+ {
+    let drawn = |nudge, drawn_on| Some(DrawnImage { nudge, drawn_on });
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
+    let result =
+        |drawn_image| run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, drawn_image).0;
 
-    let (within_result, _, _) =
-        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(within));
-    let (beyond_result, _, _) =
-        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(beyond));
+    let graphics_card_within = result(drawn(4, DrawnOn::GraphicsCard));
+    let graphics_card_beyond = result(drawn(5, DrawnOn::GraphicsCard));
+    let processor_beyond = result(drawn(1, DrawnOn::Processor));
 
+<<<<<<< HEAD
     assert_eq!(within_result, Ok(None));
     assert!(beyond_result.is_err_and(|failure| failure.contains("differs from the stored image")));
+=======
+    assert_eq!(graphics_card_within, Ok(()));
+    for beyond in [graphics_card_beyond, processor_beyond] {
+        assert!(beyond.is_err_and(|failure| failure.contains("differs from the stored image")));
+    }
+>>>>>>> origin/ui-test-improvements
 }
 
 #[test]

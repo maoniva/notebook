@@ -15,7 +15,7 @@ refresh
 click at 350 272
 click at 350 272
 refresh
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-a-press
 
 move pointer to 341 233
 refresh
@@ -27,7 +27,7 @@ refresh
 expect frame like toolbar-bold-held
 move pointer to 313 420
 refresh
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-a-press
 release at 313 420
 expect handled
 refresh

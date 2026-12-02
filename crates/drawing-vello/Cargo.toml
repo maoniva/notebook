@@ -34,4 +34,5 @@ wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl
 
 [dev-dependencies]
 png = "=0.18.1"
+stored-images = { path = "../stored-images" }
 text-layout = { path = "../text-layout" }

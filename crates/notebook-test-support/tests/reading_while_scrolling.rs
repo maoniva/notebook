@@ -31,6 +31,7 @@ fn loaded_at_each_frame(text: &str) -> Vec<Vec<BlockId>> {
                 loaded_at_each_frame: Rc::clone(&loaded),
                 finish_failure: None,
                 drawn_image: None,
+                planted_frame: None,
             });
             Ok(Some(host))
         },

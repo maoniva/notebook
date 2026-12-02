@@ -3,6 +3,7 @@ use host_contract::{EventOutcome, PointerShape, WindowPlace};
 use notebook_model::Time;
 
 use crate::script::block_lines::BlockLine;
+use crate::script::drawn_in_steps::DrawnIn;
 use crate::script::haptic_steps::PlayedHaptic;
 use crate::script::list_drag_steps::ListDragExpectation;
 use crate::script::recorded_storage::{SaveAnswer, SentBlockRead};
@@ -29,6 +30,7 @@ pub enum Expectation {
     BlockTops(Vec<u64>),
     ListNumbers(Vec<u32>),
     FrameLike(String),
+    SameFrameDrawnAgain,
     OverSelectionLike(String),
     Bounce(i32),
     NoDrift,
@@ -57,6 +59,8 @@ pub enum Expectation {
     },
     SelectionRectsAnswered(Vec<geometry::Rect>),
     FillsDrawn(DrawnFill, Vec<geometry::Rect>),
+    NoFillDrawn(DrawnFill),
+    DrawnIn(DrawnIn),
     NoteCount(usize),
     PaperInPlaceOfBlocks(u32),
     ListDrag(ListDragExpectation),

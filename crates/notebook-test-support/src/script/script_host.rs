@@ -3,11 +3,12 @@ use std::time::Duration;
 use drawing_vello::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
     Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion,
     ScrollerName, ServiceResult, WindowPlace,
 };
 use notebook_app::NotebookApp;
+use stored_images::DrawnOn;
 
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_phase::MousePhase;
@@ -175,6 +176,10 @@ pub trait ScriptHost {
     /// Whether any frame has been drawn yet.
     fn has_drawn_frame(&self) -> bool;
 
+    /// The last frame the app gave the host to draw, display list and all, which the expectations of what was drawn
+    /// read; `None` before the first.
+    fn last_frame(&self) -> Option<&Frame>;
+
     /// An image of the last frame, at one image pixel per pixel, to compare with a stored image.
     ///
     /// # Errors
@@ -200,11 +205,10 @@ pub trait ScriptHost {
     /// Returns why the host has no such image.
     fn last_frame_device_image(&self) -> Result<Option<Image>, String>;
 
-    /// How far each channel of each pixel of the host's frames may differ from the processor renderer the stored
-    /// images were drawn with: none for a host that draws on the processor, and 2 for one that draws on the graphics
-    /// card (`docs/design/scripts.md`).
-    fn frame_channel_tolerance(&self) -> u8 {
-        0
+    /// Which renderer draws the host's frames, which says how far a frame may differ from its stored image
+    /// (`docs/design/scripts.md`, "Stored images").
+    fn frames_drawn_on(&self) -> DrawnOn {
+        DrawnOn::Processor
     }
 
     /// Gives the app area new covered parts and a new on-screen keyboard, as a phone's host reports them.
