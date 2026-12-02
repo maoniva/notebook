@@ -13,8 +13,9 @@
 #    wrote since its last checkpoint, and says what it holds of the Mac's notebook.
 #
 # It fails with a line of its own when the Mac's program does not start or ends early, and when the scenarios app is
-# not installed on the phone. The folder needs sync-check-mac.sh, mac-agent-display.sh, in-login-session.sh and
-# mac-env.sh beside it, which finds livetree, so it runs as it is from an ssh shell.
+# not installed on the phone. The folder needs sync-check-mac.sh, mac-agent-display.sh, in-login-session.sh,
+# protected-data-folders.sh, protected-data-folders.txt and mac-env.sh, which finds livetree, beside it, so it runs as
+# it is from an ssh shell.
 #
 # Both programs sync through the test key stores, which iCloud Keychain carries between them in the keychain access
 # group of com.maoniva.notebook.test, never the app's; the libraries are under /var/tmp/notebook-rust/ on the Mac and

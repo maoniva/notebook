@@ -127,6 +127,27 @@ fn a_script_under_tools_that_names_a_library_file_or_a_data_home_fails_unless_it
 }
 
 #[test]
+fn a_script_that_takes_its_folder_from_outside_with_a_scratch_default_needs_the_guard() {
+    let outcome = small_workspace("protected_given_folder")
+        .file(
+            "tools/drive-there.sh",
+            "output_root=${DRIVEN_FOLDER:-/var/tmp/driven}\nrm -rf \"$output_root/one\"\n",
+        )
+        .check(&["protected-data-folders"]);
+
+    assert_eq!(
+        failure_lines(&outcome.output),
+        [
+            "protected-data-folders | tools/drive-there.sh | rule 19: tools/drive-there.sh:1 names a folder it \
+             was given (:-/var/tmp) but does not use the guard of the protected data folders: source \
+             tools/protected-data-folders.sh and call refuse_protected_data_folder or use_scratch_data_home, or \
+             import refuse_protected_data_folder from tools/protected_data_folders.py",
+        ]
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
 fn a_workspace_without_the_list_cannot_be_checked() {
     let outcome = small_workspace("protected_no_list")
         .file("tools/protected-data-folders.txt", "# no folder\n")

@@ -55,6 +55,7 @@ case "$bundle" in
     *.app) ;;
     *) echo "$bundle does not end in .app" >&2; exit 2 ;;
 esac
+refuse_protected_data_folder "$bundle"
 
 command -v rcodesign >/dev/null || { echo "rcodesign is missing: run tools/setup-linux.sh" >&2; exit 1; }
 icon_folder=$(ios_icon_folder)

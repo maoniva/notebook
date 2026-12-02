@@ -4,10 +4,11 @@
 # which it reads here; a copy elsewhere, as on the Mac, takes both files.
 #
 # `refuse_protected_data_folder <path>` exits with failure, naming the folder, when the path lies in a protected data
-# folder by its text or once its symbolic links are followed as far as they exist.
+# folder by its text or once its symbolic links are followed as far as they exist, and refuses a path with `..` in
+# it, since after a folder not yet made a `..` can hide a link into one.
 # `use_scratch_data_home <folder>` refuses a folder that is not under /var/tmp or lies in a protected data folder,
-# makes it, and exports it as XDG_DATA_HOME, so that a program started after it on Linux finds its data folder,
-# library keys among it, there and never in the home folder.
+# makes it, checks the folder made the same way again, and exports it as XDG_DATA_HOME, so that a program started
+# after it on Linux finds its data folder, library keys among it, there and never in the home folder.
 
 : "${tools_folder:?set tools_folder to the folder that holds protected-data-folders.sh before sourcing it}"
 protected_data_folders_list=$tools_folder/protected-data-folders.txt
@@ -22,13 +23,14 @@ protected_data_folder_prefixes=$(sed 's/#.*//' "$protected_data_folders_list" | 
 }
 
 protected_data_folders_named() {
-    tr '/' '\n' | while IFS= read -r protected_name; do
-        for protected_prefix in $protected_data_folder_prefixes; do
-            case $protected_name in
-                "$protected_prefix"*) printf '%s\n' "$protected_name" ;;
-            esac
-        done
-    done
+    awk -v prefixes="$(printf '%s ' $protected_data_folder_prefixes)" '
+        BEGIN { prefix_count = split(tolower(prefixes), lowered_prefixes, " ") }
+        {
+            name_count = split($0, names, "/")
+            for (name = 1; name <= name_count; name++)
+                for (prefix = 1; prefix <= prefix_count; prefix++)
+                    if (index(tolower(names[name]), lowered_prefixes[prefix])) print names[name]
+        }'
 }
 
 path_with_links_followed() {
@@ -68,6 +70,12 @@ path_with_links_followed() {
 }
 
 refuse_protected_data_folder() {
+    case /$1/ in
+        */../*)
+            echo "Refused: $1 has .. in it, which can hide where it leads; name the folder without it" >&2
+            exit 1
+            ;;
+    esac
     case $1 in
         /*) refused_absolute=$1 ;;
         *) refused_absolute=$(pwd)/$1 ;;
@@ -83,13 +91,20 @@ refuse_protected_data_folder() {
     fi
 }
 
-use_scratch_data_home() {
-    refuse_protected_data_folder "$1"
-    case $(path_with_links_followed "$1") in
+refuse_outside_var_tmp() {
+    case $2 in
         /var/tmp/?* | /private/var/tmp/?*) ;;
         *) echo "Refused: $1 is not under /var/tmp, so it is no scratch data home" >&2; exit 1 ;;
     esac
+}
+
+use_scratch_data_home() {
+    refuse_protected_data_folder "$1"
+    refuse_outside_var_tmp "$1" "$(path_with_links_followed "$1")"
     mkdir -p "$1"
-    XDG_DATA_HOME=$(CDPATH='' cd -P "$1" && pwd -P)
+    made_data_home=$(CDPATH='' cd -P "$1" && pwd -P)
+    refuse_protected_data_folder "$made_data_home"
+    refuse_outside_var_tmp "$1" "$made_data_home"
+    XDG_DATA_HOME=$made_data_home
     export XDG_DATA_HOME
 }

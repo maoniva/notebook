@@ -256,3 +256,135 @@ fn the_sync_servers_address_is_read_only_for_a_build_given_the_flag_and_never_pr
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn both_guards_refuse_a_folder_whose_name_holds_a_protected_start_anywhere_in_any_case() {
+    let folder = scratch("anywhere");
+    for (path, name) in [
+        (
+            folder.join("Group Containers/TEAM123.com.avinoam.standin/library.sqlite"),
+            "TEAM123.com.avinoam.standin",
+        ),
+        (
+            folder.join("backup-com.maoniva.notebook/library.sqlite"),
+            "backup-com.maoniva.notebook",
+        ),
+        (
+            folder.join("COM.MAONIVA.NOTEBOOK/library.sqlite"),
+            "COM.MAONIVA.NOTEBOOK",
+        ),
+    ] {
+        let shell = shell_guard("refuse_protected_data_folder", &path);
+        let python = python_guard(&path);
+
+        assert_eq!(
+            (shell.succeeded, shell.errors),
+            (false, refusal(&path, name)),
+            "{name}"
+        );
+        assert_eq!(
+            (python.succeeded, python.errors),
+            (false, refusal(&path, name).replacen("Refused: ", "", 1)),
+            "{name}"
+        );
+    }
+    let other = folder.join("com-maoniva-notebook/library.sqlite");
+    let shell_other = shell_guard("refuse_protected_data_folder", &other);
+    let python_other = python_guard(&other);
+    assert_eq!(
+        (shell_other.succeeded, shell_other.output.as_str()),
+        (true, "passed \n")
+    );
+    assert_eq!(
+        (python_other.succeeded, python_other.output),
+        (true, format!("{}\n", other.display()))
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn the_shell_guard_refuses_a_parent_folder_in_a_path_where_it_can_hide_a_link_and_the_python_guard_follows_it()
+ {
+    let folder = scratch("parent-folder");
+    let stand_in = folder.join("com.maoniva.standin");
+    fs::create_dir_all(&stand_in).expect("a stand-in folder");
+    fs::create_dir_all(folder.join("scratch")).expect("a scratch folder");
+    std::os::unix::fs::symlink(&stand_in, folder.join("scratch/link")).expect("a link");
+    let hidden = folder.join("scratch/missing/../link/data");
+
+    let used = shell_guard("use_scratch_data_home", &hidden);
+    let refused = shell_guard("refuse_protected_data_folder", &hidden);
+    let python = python_guard(&hidden);
+
+    let parent_refusal = format!(
+        "Refused: {} has .. in it, which can hide where it leads; name the folder without it\n",
+        hidden.display()
+    );
+    assert_eq!(
+        (used.succeeded, used.output.as_str(), used.errors.as_str()),
+        (false, "", parent_refusal.as_str())
+    );
+    assert_eq!(
+        (refused.succeeded, refused.errors.as_str()),
+        (false, parent_refusal.as_str())
+    );
+    assert_eq!(
+        (python.succeeded, python.errors),
+        (
+            false,
+            refusal(&hidden, "com.maoniva.standin").replacen("Refused: ", "", 1)
+        )
+    );
+    assert_eq!(fs::read_dir(&stand_in).expect("the stand-in").count(), 0);
+    assert!(!folder.join("scratch/missing").exists());
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn sync_two_programs_refuses_an_output_folder_outside_var_tmp_before_it_removes_anything() {
+    let folder = scratch("sync-two-programs");
+    let outside = PathBuf::from(format!(
+        "/tmp/notebook-rust-tests-sync-two-programs-{}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&outside).expect("a folder outside /var/tmp");
+    fs::write(outside.join("kept"), "kept").expect("a file in it");
+    fs::write(
+        folder.join("livetree"),
+        "#!/bin/sh\necho \"livetree ran\" >&2\nexit 1\n",
+    )
+    .expect("a stand-in livetree");
+    fs::set_permissions(
+        folder.join("livetree"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .expect("a runnable stand-in");
+    let path = format!(
+        "{}:{}",
+        folder.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+
+    let refused = run(Command::new("sh")
+        .arg(tools_folder().join("sync-two-programs-linux.sh"))
+        .arg("http://127.0.0.1:9")
+        .arg(&outside)
+        .env("PATH", path));
+
+    assert_eq!(
+        (refused.succeeded, refused.errors),
+        (
+            false,
+            format!(
+                "Refused: {} is not under /var/tmp, so it is no scratch data home\n",
+                outside.display()
+            )
+        )
+    );
+    assert_eq!(
+        fs::read(outside.join("kept")).expect("the file stays"),
+        b"kept"
+    );
+    fs::remove_dir_all(&outside).expect("the outside folder goes");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

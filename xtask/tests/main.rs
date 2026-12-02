@@ -35,6 +35,7 @@ mod sync_engine;
 mod sync_library_key;
 mod task_rows;
 mod touches_sync;
+mod trim_build_folders;
 mod tuple_parameters;
 mod unsafe_folders;
 mod warm_worktree;

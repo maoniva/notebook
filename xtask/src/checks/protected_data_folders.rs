@@ -47,6 +47,8 @@ const GUARDED_WORDS: &[(&str, &str)] = &[
     ("--library", "a library file"),
     ("library-keys", "a key store"),
     ("config/sync-server", "the sync server's address file"),
+    (":-/var/tmp", "a folder it was given"),
+    (":-$worktree_scratch_folder", "a folder it was given"),
 ];
 
 struct Prefix {
