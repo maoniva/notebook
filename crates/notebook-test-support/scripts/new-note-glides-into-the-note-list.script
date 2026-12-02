@@ -1,5 +1,6 @@
 # A new note's row glides into its place in the note list: it starts one row below its place, 58 lower, and rises
-# into it over 180 ms, easing out as a cubic, faded in as it comes. Half way through the time it has 7.25 to go.
+# into it over 180 ms, easing out as a cubic. Half way through the time it has 7.25 to go. It also fades in as it
+# comes, which this script does not check (`docs/not-yet.md`).
 
 note
   body "Eggs"

@@ -15,8 +15,8 @@ const CREATED: NoteTime = ("created", |summary| summary.created);
 const MODIFIED: NoteTime = ("modified", |summary| summary.modified);
 
 impl ScriptRun {
-    pub(super) fn take_storage_step(&mut self, step: StorageStep) {
-        match step {
+    pub(super) fn take_storage_step(&mut self, step: &StorageStep) -> Result<(), String> {
+        match *step {
             StorageStep::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
             StorageStep::TakesTime(time) => self.storage.take_time_over_saves(time),
             StorageStep::Replies(replies) => {
@@ -29,7 +29,12 @@ impl ScriptRun {
                     self.host.pass_thread_wakes();
                 }
             }
+            StorageStep::LetThroughToSearch(ref text) => {
+                self.storage.let_replies_through_to_search(text)?;
+                self.host.pass_thread_wakes();
+            }
         }
+        Ok(())
     }
 
     pub(super) fn check_saving(&self, step: &SavingExpectation) -> Result<(), String> {

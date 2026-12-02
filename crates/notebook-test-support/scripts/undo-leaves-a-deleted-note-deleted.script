@@ -1,0 +1,48 @@
+# Deleting a note is no undo step: Undo after it goes on to the step before, typing in another note, and the note
+# stays in Recently Deleted. The note's own undo steps went with it, so a second Undo has nothing to undo.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+type " and bread"
+expect note 2 blocks body "Milk and bread"
+click list row "Eggs"
+press keys for move to note end
+type " and ham"
+expect note 1 blocks body "Eggs and ham"
+right click list row "Milk and bread"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 1
+expect list "Note List" holds list row "Eggs and ham" marked
+
+press keys for undo
+expect handled
+expect note count 1
+expect note 1 blocks body "Eggs"
+refresh
+expect list "Note List" holds list row "Eggs" marked
+press keys for undo
+expect note count 1
+expect note 1 blocks body "Eggs"
+refresh
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" holds list row "Milk and bread"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

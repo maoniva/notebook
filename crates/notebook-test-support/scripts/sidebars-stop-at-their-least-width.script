@@ -1,0 +1,38 @@
+# A sidebar's inner edge dragged past its least width stops there, while the drag goes on and after the release: the
+# notes sidebar at 230, from its first 250, and the info sidebar at 230, its first width. The window's least width
+# counts each at its least, and the window does not grow or shrink.
+
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+move pointer to 250 400
+press at 250 400
+move pointer to 100 400
+expect notes sidebar shown 0 0 230 by 800 progress 1
+release at 100 400
+refresh
+expect notes sidebar shown 0 0 230 by 800 progress 1
+expect text column 256 0 688 by 800
+expect least window size 670 by 360
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+move pointer to 970 400
+press at 970 400
+move pointer to 1100 400
+expect info sidebar shown 970 0 230 by 800 progress 1
+release at 1100 400
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect least window size 900 by 360
+expect window growths none
+
+wait 400 ms
+refresh

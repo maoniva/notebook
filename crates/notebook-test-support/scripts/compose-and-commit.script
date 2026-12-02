@@ -29,6 +29,8 @@ expect composing range 10 to 16
 expect caret at note 1 block 2 offset 11
 refresh
 expect frame
+# One thin underline under "crème", and the caret after it.
+expect drawn in 0 286 800 by 26 fill paper 0 0 800 by 600, text ink 81.49 292.07 85.92 by 13.13 "Inter Regular" size 17 baseline 305, fill ink 117 308 48 by 1, fill ink 167 286 2 by 26 and no others
 expect frame like compose-and-commit
 
 input method commits "crème"
