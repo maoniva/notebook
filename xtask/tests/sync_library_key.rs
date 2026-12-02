@@ -143,3 +143,100 @@ fn a_data_home_with_no_single_data_folder_holding_the_store_is_refused() {
     assert!(!folder.join("to").exists());
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+fn stand_in_store(folder: &Path, name: &str) -> PathBuf {
+    let stand_in = folder.join(name);
+    fs::create_dir_all(stand_in.join("library-keys")).expect("a stand-in store");
+    fs::write(stand_in.join("library-keys/k1"), b"a stand-in key").expect("a stand-in key");
+    stand_in
+}
+
+#[test]
+fn a_data_folder_store_or_key_that_a_link_leads_out_of_the_from_data_home_is_not_read() {
+    for (case, link, link_target, refused_path) in [
+        ("data-folder", "app", "", "app/library-keys"),
+        (
+            "store",
+            "app/library-keys",
+            "library-keys",
+            "app/library-keys",
+        ),
+        (
+            "key",
+            "app/library-keys/k1",
+            "library-keys/k1",
+            "app/library-keys/k1",
+        ),
+    ] {
+        let folder = scratch(&format!("linked-out-of-from-{case}"));
+        let stand_in = stand_in_store(&folder, "com.maoniva.standin");
+        let from = folder.join("from");
+        let link_path = from.join(link);
+        fs::create_dir_all(link_path.parent().expect("a folder")).expect("the link's folder");
+        std::os::unix::fs::symlink(stand_in.join(link_target), &link_path).expect("a link");
+
+        let refused = copy_keys(&from, &folder.join("to"));
+
+        assert_eq!(
+            (refused.succeeded, refused.output.as_str(), refused.errors),
+            (
+                false,
+                "",
+                format!(
+                    "sync-library-key: refused: {} leads out of {}, its data home\n",
+                    from.join(refused_path).display(),
+                    from.display()
+                )
+            ),
+            "{case}"
+        );
+        assert!(!folder.join("to").exists(), "{case}");
+        fs::remove_dir_all(&folder).expect("the scratch folder goes");
+    }
+}
+
+#[test]
+fn a_data_folder_or_store_that_a_link_leads_out_of_the_to_data_home_is_not_written() {
+    for (case, link, link_target, refused_path) in [
+        ("data-folder", "app", "", "app"),
+        (
+            "store",
+            "app/library-keys",
+            "library-keys",
+            "app/library-keys",
+        ),
+    ] {
+        let folder = scratch(&format!("linked-out-of-to-{case}"));
+        let from = data_home_with_a_key(&folder, b"the key");
+        let stand_in = folder.join("com.avinoam.standin");
+        fs::create_dir_all(stand_in.join("library-keys")).expect("a stand-in store");
+        let to = folder.join("to");
+        let link_path = to.join(link);
+        fs::create_dir_all(link_path.parent().expect("a folder")).expect("the link's folder");
+        std::os::unix::fs::symlink(stand_in.join(link_target), &link_path).expect("a link");
+
+        let refused = copy_keys(&from, &to);
+
+        assert_eq!(
+            (refused.succeeded, refused.output.as_str(), refused.errors),
+            (
+                false,
+                "",
+                format!(
+                    "sync-library-key: refused: {} leads out of {}, its data home\n",
+                    to.join(refused_path).display(),
+                    to.display()
+                )
+            ),
+            "{case}"
+        );
+        assert_eq!(
+            fs::read_dir(stand_in.join("library-keys"))
+                .expect("the stand-in store")
+                .count(),
+            0,
+            "{case}"
+        );
+        fs::remove_dir_all(&folder).expect("the scratch folder goes");
+    }
+}
