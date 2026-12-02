@@ -76,7 +76,10 @@ names another (`docs/design/drawing-on-linux.md`):
 - `screenshot`, `drive`, `clipboard`, `window-place` and `end-to-end` run under Xvfb. Xvfb has no DRI3, so the Intel
   card cannot present there, and the program draws with the software driver, lavapipe, and says so in its frame log.
   These tasks check behaviour and frames, not speed, and they show that the app opens with no usable graphics card.
-  A frame they compare with a stored image may differ from it by `GRAPHICS_CARD_CHANNEL_DIFFERENCE`.
+  A frame they compare with a stored image may differ from it by `stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`,
+  the one rule of `docs/design/scripts.md`, "Stored images"; `cargo run -p stored-images --bin
+  graphics-card-channel-difference` prints it for the tools outside Rust. `end-to-end` still holds a number of its
+  own, 2, until it reads that program (#356).
 - `input-method` and `speed` run in a headless GNOME Shell on the Intel card, because they show the graphics card
   itself: `input-method` on X11 through Xwayland and on Wayland, `speed` on Wayland.
 - `graphics-card-pixels` draws off the screen on both, against the processor target.

@@ -22,7 +22,7 @@ click at 350 279
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 refresh
 expect toolbar at 193 222 326 by 36
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-bold
 move pointer to 313 240
 expect pointer shape arrow
 

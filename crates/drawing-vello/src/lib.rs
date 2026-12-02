@@ -18,15 +18,4 @@ pub use graphics_card::{
     NotPresented, PreparationSettings, PreparationTimes, RendererPreparation,
 };
 pub use image::{Image, ImageSize};
-
-/// How far a frame the graphics card target draws may differ from the same frame drawn by the processor target, in
-/// any channel of any pixel.
-///
-/// It holds on the graphics card and on the software driver: the check `graphics-card-pixels` finds at most 1 on its
-/// page, the real program's frames under `livetree task end-to-end` reach 2 at a few pixels on glyph edges, and a
-/// colour emoji's picture, sampled from a texture on the graphics card and from memory on the processor, reaches 3 at
-/// two pixels of its edge in the script `emoji-are-whole-characters` and 4 at two pixels of a picture drawn smaller
-/// than its size in the check's page, both on the software driver. A comparison of a frame the apps drew with an
-/// image the processor target drew allows this much.
-pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 4;
 pub use processor::ProcessorRenderer;

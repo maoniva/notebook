@@ -20,7 +20,7 @@ refresh
 expect frame
 expect toolbar at 193 222 326 by 36
 expect toolbar opacity 255
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-fading
 refresh
 expect no frame
 

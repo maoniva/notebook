@@ -12,11 +12,9 @@ use host_contract::{
     PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
     ScrollerName, ServiceResult, WindowPlace,
 };
-use host_driving::driven::{
-    DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
-};
+use host_driving::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
 use notebook_app::NotebookApp;
-use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
+use notebook_test_support::{DrawnOn, InputMethodInput, MousePhase, ScriptHost};
 
 use crate::presented_frames::PresentedFrames;
 
@@ -438,8 +436,8 @@ impl ScriptHost for DrivenHost {
         Ok(self.window.last_image().cloned())
     }
 
-    fn frame_channel_tolerance(&self) -> u8 {
-        FRAME_CHANNEL_TOLERANCE
+    fn frames_drawn_on(&self) -> DrawnOn {
+        DrawnOn::GraphicsCard
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {

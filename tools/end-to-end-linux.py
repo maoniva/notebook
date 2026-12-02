@@ -30,7 +30,7 @@ LAUNCH_TIME = "1795348800000"
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
 # The program draws on the graphics card target; the stored frames may be the processor target's, which may differ
-# by drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE in any channel of any pixel.
+# by stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE in any channel of any pixel.
 GRAPHICS_CARD_CHANNEL_DIFFERENCE = 2
 CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
 SCREEN_SIZE = (1200, 900)

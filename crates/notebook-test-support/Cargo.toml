@@ -109,7 +109,7 @@ notebook-sync-net = { path = "../notebook-sync-net" }
 sync-protocol = { path = "../sync-protocol" }
 sync-test-server = { path = "../sync-test-server" }
 notebook-toolbar = { path = "../notebook-toolbar" }
-png = "=0.18.1"
+stored-images = { path = "../stored-images" }
 
 [lints]
 workspace = true
