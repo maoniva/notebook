@@ -11,6 +11,7 @@ sync engine scripted
 refresh
 expect sync status none
 expect no text "Sync Status"
+expect drawn in 18 770 232 by 30 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill pane border 249 0 1 by 800, shadow row shadow 12 762 226 by 28 radius 14 drop 6 blur 16, rounded rect row fill 12 762 226 by 28 radius 14, stroke row edge 12 762 226 by 28 width 1, text ink 24.59 771.27 42.12 by 8.88 "Inter Regular" opsz 14 wght 600 size 12 baseline 780, text secondary ink 74.6 771.15 40.88 by 8.99 "Inter Regular" size 12 baseline 780, stroke secondary ink 217.06 771.81 5.88 by 8.38 width 0.88 and no others
 expect menu button "Journal" at 12 762, 226 by 28
 
 sync engine sends status up to date
@@ -20,6 +21,7 @@ expect text "Sync Status" reads "Up to date"
 expect text "Sync Status" at 18 778, 55 by 14
 expect menu button "Journal" at 12 740, 226 by 28
 expect frame like sync-status-line-up-to-date
+expect drawn in 18 778 55 by 14 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text secondary ink 18.97 781 52.51 by 10.25 "Inter Regular" size 11 baseline 789 and no others
 
 sync engine sends status syncing
 expect sync status "Syncing…"
@@ -30,6 +32,7 @@ refresh
 expect sync status "Offline – changes will sync when you’re connected"
 expect text "Sync Status" reads "Offline – changes will sync when you’re connected"
 expect frame like sync-status-line-offline
+expect drawn in 18 778 55 by 14 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text secondary ink 18.56 781 53.81 by 8.13 "Inter Regular" size 11 baseline 789 and no others
 
 sync engine sends status unavailable
 expect sync status "Sync unavailable"
@@ -41,6 +44,7 @@ sync engine sends status newer format
 expect sync status "Some changes couldn’t be read. Update the app to see them."
 refresh
 expect frame like sync-status-line-newer-format
+expect drawn in 18 770 232 by 30 text secondary ink 18.62 766.89 207.58 by 10.48 "Inter Regular" size 11 baseline 775, text secondary ink 18.11 781 105.61 by 10.25 "Inter Regular" size 11 baseline 789
 
 sync engine sends status up to date
 refresh

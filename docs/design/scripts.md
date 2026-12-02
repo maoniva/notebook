@@ -13,7 +13,10 @@ ticket extends this one format with the steps and expectations it needs. The run
   with hyphens turned into underscores (`scripts::scroll_small_library`). The crate's build script lists the folder,
   so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
 - A stored image of a frame is `scripts/stored-images/<name>.png`. Running the tests with `UPDATE_STORED_IMAGES=1`
-  writes each frame a script compares over its stored image instead of comparing.
+  writes each frame a script compares over its stored image instead of comparing. A stored image is not meant to
+  stand alone: the script also writes what the image shows as literal expectations beside it, mostly `expect drawn
+  in` (the fade under the status bar, the new note control's fade and armed look, the dialog's scrim, the sync status
+  line's ink), so that drawing every image again leaves each behaviour checked.
 - Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library. A
   run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.

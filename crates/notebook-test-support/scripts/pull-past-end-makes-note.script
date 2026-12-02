@@ -40,6 +40,7 @@ expect frame
 expect bounce 140
 expect haptics armed at 300 ms
 expect frame like pull-past-end-armed
+expect drawn in 182 712 36 by 36 fill paper 0 0 400 by 800, shadow row shadow 182 712 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 182 712 36 by 36 radius 18, stroke row edge 182 712 36 by 36 width 1, rounded rect on fill 187 717 26 by 26 radius 13, fill ink 196 730 9 by 1, fill ink 200 726 1 by 4, fill ink 200 731 1 by 4 and no others
 
 wait 100 ms
 move scroller notebook by 30 dragging
@@ -59,3 +60,4 @@ expect frame
 expect scroller moves notebook 1602 of 2402 for jump
 expect bounce 0
 expect no control for new note
+expect drawn in 0 700 400 by 89 fill paper 0 0 400 by 800 and no others

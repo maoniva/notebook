@@ -42,3 +42,4 @@ move scroller notebook to 216 settled
 refresh
 expect frame
 expect frame like notes-fade-under-status-bar
+expect drawn in 0 0 390 by 70.5 text ink 25.49 0 42.39 by 3.2 "Inter Regular" size 17 baseline 3, text ink 25.49 24.23 46.13 by 12.97 "Inter Regular" size 17 baseline 37, text ink 25.49 58.23 46.46 by 12.97 "Inter Regular" size 17 baseline 71, fill fading down paper 0 0 390 by 70.5
