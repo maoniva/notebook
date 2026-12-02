@@ -286,6 +286,48 @@ fn the_notes_drawn_further_down_in_the_second_frame_fail_the_step_that_drew_it_b
     );
 }
 
+fn with_a_run_of_no_recorded_block(frame: &Frame, down: f32) -> Frame {
+    let mut display_list = frame.display_list.clone();
+    display_list.push(DisplayItem::GlyphRun(GlyphRun {
+        origin: Point::new(40.0, 100.0 + down),
+        label: Some(u128::MAX),
+        ..first_glyph_run(&frame.display_list).expect("the frame draws a glyph run")
+    }));
+    Frame {
+        display_list,
+        ..frame.clone()
+    }
+}
+
+fn first_glyph_run(list: &DisplayList) -> Option<GlyphRun> {
+    list.items().iter().find_map(|item| match item {
+        DisplayItem::GlyphRun(run) => Some(run.clone()),
+        DisplayItem::Clip { items, .. }
+        | DisplayItem::Faded { items, .. }
+        | DisplayItem::Scaled { items, .. } => first_glyph_run(items),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_block_drawn_further_down_in_the_second_frame_with_the_records_agreeing_fails_no_drift() {
+    assert_eq!(
+        run_with_frames_changed(
+            "a-block-moved-in-the-second-frame",
+            "refresh\nforce frame\nexpect no drift\n",
+            |number, frame| {
+                let down = if number == 2 { 3.0 } else { 0.0 };
+                with_a_run_of_no_recorded_block(frame, down)
+            },
+        ),
+        Err(
+            "7: expected no drift, but block 2 of the last frame moved 3 pixels down on screen while scrolling \
+             moved the viewport 0 pixels down"
+                .to_owned()
+        )
+    );
+}
+
 #[test]
 fn notes_drawn_where_they_were_in_both_frames_show_no_drift() {
     assert_eq!(
