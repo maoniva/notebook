@@ -8,6 +8,7 @@ mod drift_log;
 mod launch_time;
 mod library_file;
 mod loading;
+mod program_words;
 mod selection;
 mod starter_library;
 mod support;
