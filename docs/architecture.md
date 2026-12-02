@@ -208,7 +208,7 @@ the sync engine.
     anything starting `com.maoniva.` or `com.avinoam.`, the starts of the app data folders' names, and no identifier
     or string literal holds a name starting `Notebook`, such as `NotebookView`, a class the host registers. A kit
     crate takes such a name from the program, and its examples and tests name `com.example.app`. The word
-    `Notebook` alone, as in sample text, passes.
+    `Notebook` alone or `Notebooks`, as in sample text, passes.
 18. No `fn` takes a tuple as one parameter, as a tuple pattern (`fn place((x, y): (f32, f32))`) or as a parameter
     whose type is a tuple or a reference to one. Such a parameter gets round rule 9's limit of parameters; a
     function that needs more takes a struct. Tuples inside another type, such as `&[(u32, u32)]` or
