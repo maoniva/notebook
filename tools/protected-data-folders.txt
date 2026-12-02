@@ -1,0 +1,10 @@
+# The protected data folders, which hold the owner's real notes: this app's and the old apps'. A folder whose name
+# starts with one of the starts below is one, and no tool, test or measuring program reads or writes in it
+# (docs/architecture.md, rule 19). This is the one list: notebook-store builds its list from it with include_str!,
+# and tools/protected-data-folders.sh and tools/protected_data_folders.py read it.
+#
+# One start to a line. The word `identifier` after a start says the app's identifier starts with it too, so code may
+# name it as an identifier, though never as a folder in a path; `cargo xtask check protected-data-folders` refuses
+# any other start written in code outside this file.
+com.maoniva. identifier
+com.avinoam.

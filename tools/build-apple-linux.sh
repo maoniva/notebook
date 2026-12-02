@@ -30,9 +30,9 @@ if [ "${1:-}" = "--debug" ]; then
     profile=
     shift
 fi
-with_sync_server=no
+with_sync_server=
 if [ "${1:-}" = "--with-sync-server" ]; then
-    with_sync_server=yes
+    with_sync_server=$1
     shift
 fi
 [ $# -eq 1 ] || [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
@@ -51,8 +51,8 @@ for command in clang llvm-ar; do
     command -v "$command" >/dev/null || { echo "$command is missing: run tools/setup-linux.sh" >&2; exit 1; }
 done
 
-if [ "$with_sync_server" = yes ]; then
-    use_built_in_sync_server
+if [ -n "$with_sync_server" ]; then
+    use_built_in_sync_server "$with_sync_server"
 else
     use_no_built_in_sync_server
 fi

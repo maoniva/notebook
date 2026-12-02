@@ -17,6 +17,8 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 output_root=/var/tmp/notebook-rust/input-method
 committed_text="你好"
 
@@ -96,12 +98,13 @@ failed=0
 for session in "$@"; do
     output_folder=$output_root/$session
     rm -rf "$output_folder"
+    use_scratch_data_home "$output_folder/data"
     mkdir -p "$output_folder/config" "$output_folder/runtime" "$output_folder/data" "$output_folder/cache"
     chmod 700 "$output_folder/runtime"
     target/release/generate-library small --path "$output_folder/library.sqlite"
     status=0
     env XDG_CONFIG_HOME="$output_folder/config" XDG_RUNTIME_DIR="$output_folder/runtime" \
-        XDG_DATA_HOME="$output_folder/data" XDG_CACHE_HOME="$output_folder/cache" \
+        XDG_CACHE_HOME="$output_folder/cache" \
         dbus-run-session -- "$0" --inside "$session" || status=$?
     frames=$output_folder/frames.log
     told=$(grep "^input method" "$frames" | tail -n 1 || true)

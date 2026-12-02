@@ -9,6 +9,8 @@
 # Usage: tools/install-mac.sh [--replace-library] <Notebook.app> <library file>
 set -eu
 
+tools_folder=$(cd "$(dirname "$0")" && pwd)
+. "$tools_folder/protected-data-folders.sh"
 app_identifier=com.maoniva.notebook
 app_name="Notebook.app"
 earlier_app_name="Notebook Rust.app"
@@ -37,9 +39,7 @@ if [ "$identifier" != "$app_identifier" ]; then
     exit 1
 fi
 codesign --verify --strict "$bundle"
-case "$library" in
-    *com.avinoam.*|*com.maoniva.*) echo "Refused: $library lies in an app's data folder; name a file outside every one" >&2; exit 1 ;;
-esac
+refuse_protected_data_folder "$library"
 [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
 
 if [ -w /Applications ]; then

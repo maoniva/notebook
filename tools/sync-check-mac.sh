@@ -18,6 +18,8 @@ usage="usage: NOTEBOOK_SYNC_SERVER=<address> $0 <test bundle .app> <library file
 [ $# -eq 4 ] || { echo "$usage" >&2; exit 2; }
 [ -n "${NOTEBOOK_SYNC_SERVER:-}" ] || { echo "$usage" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
+tools_folder=$here
+. "$tools_folder/protected-data-folders.sh"
 bundle=$1
 library=$2
 seconds=$3
@@ -30,8 +32,8 @@ case "$identifier" in
     com.maoniva.notebook.?*) ;;
     *) echo "Refused: $bundle is $identifier, not a test bundle beside the app" >&2; exit 1 ;;
 esac
+refuse_protected_data_folder "$library"
 case "$library" in
-    *com.avinoam.* | *com.maoniva.*) echo "Refused: $library lies in an app's data folder" >&2; exit 1 ;;
     /var/tmp/notebook-rust/?* | /private/var/tmp/notebook-rust/?*) ;;
     *) echo "Refused: $library is not under /var/tmp/notebook-rust/" >&2; exit 1 ;;
 esac

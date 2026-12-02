@@ -33,6 +33,7 @@ pub struct VirtualScreen {
     bus_address: String,
     runtime_folder: PathBuf,
     cache_folder: PathBuf,
+    data_home: PathBuf,
 }
 
 impl VirtualScreen {
@@ -91,6 +92,7 @@ impl VirtualScreen {
             bus,
             bus_address,
             cache_folder: folder.join("program-cache"),
+            data_home: folder.join("program-data"),
             runtime_folder,
         })
     }
@@ -172,6 +174,7 @@ impl VirtualScreen {
             .env("XDG_RUNTIME_DIR", &self.runtime_folder)
             .env("DBUS_SESSION_BUS_ADDRESS", &self.bus_address)
             .env("XDG_CACHE_HOME", &self.cache_folder)
+            .env("XDG_DATA_HOME", &self.data_home)
             .env(
                 "MESA_SHADER_CACHE_DIR",
                 self.cache_folder.join("mesa_shader_cache"),

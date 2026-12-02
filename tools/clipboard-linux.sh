@@ -10,6 +10,10 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 output_folder=${1:-/var/tmp/notebook-rust/clipboard}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 screen_size=1200x900
 typed_text="Plain text out"
 pasted_text=$(printf 'Groceries\n- Bread\n\t- Whole wheat\n[x] Milk')

@@ -209,6 +209,18 @@ the sync engine.
     whose type is a tuple or a reference to one. Such a parameter gets round rule 9's limit of parameters; a
     function that needs more takes a struct. Tuples inside another type, such as `&[(u32, u32)]` or
     `Option<(u32, u32)>`, and closures' parameters pass.
+19. Nothing but a person's own use of the app reads or writes a protected data folder: a folder whose name starts
+    with one of the starts in `tools/protected-data-folders.txt`, this app's and the old apps', which hold the
+    owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding` from it, and
+    the guards `tools/protected-data-folders.sh` and `tools/protected_data_folders.py` read it to refuse a path in a
+    protected data folder by its text or through links. The check `protected-data-folders` fails where code under
+    `tools/`, `.githooks/`, `xtask/`, `crates/` or `apps/`, outside comments and Markdown, names such a folder: any
+    of the old apps' starts, or the start the app's identifier shares written as a folder in a path. It also fails
+    where a `.sh` or `.py` script under `tools/` names a data home, a data folder, a library file, a key store or
+    the sync server's address file, and neither sources the shell guard and calls it nor imports the Python one;
+    whether it passes each path to the guard is left to review. A tool that runs the program on Linux gives it a
+    scratch data home with `use_scratch_data_home`, and the measuring programs of `notebook-test-support` and the
+    script driver refuse a library file in a protected data folder.
 20. Each library file version is covered once. The upgrade steps of `notebook-store` (`UPGRADE_STEPS`) run from
     their first version to `LIBRARY_FILE_VERSION - 1` with no gap and no step listed twice, each reads its own
     `upgrades/from_version_<n>.sql`, and that folder holds no step the list leaves out; each version a step upgrades

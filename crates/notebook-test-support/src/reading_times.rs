@@ -2,6 +2,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use crate::generated_library::refuse_protected_data_folder;
 use notebook_app::wall_clock;
 use notebook_library::OpenLibrary;
 use notebook_store::{Direction, FingerprintedTextLayoutEnvironment, LaunchRequest};
@@ -19,8 +20,9 @@ const LAYOUT_ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedText
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, the library holds no notebook, or `out` cannot be written.
+/// Returns why when the library file lies in a protected data folder, when storage fails, the library holds no notebook, or `out` cannot be written.
 pub fn time_reads(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let started = Instant::now();
     let mut library = OpenLibrary::open(storage, library_file);

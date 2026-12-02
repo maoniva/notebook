@@ -86,6 +86,23 @@ pub fn make_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibr
     Ok(())
 }
 
+/// Refuses a library file in a protected data folder, such as `com.avinoam.notebook`, by its path or through a link,
+/// before a measuring program opens or writes it.
+///
+/// # Errors
+///
+/// Says which protected data folder the file lies in.
+pub fn refuse_protected_data_folder(library_file: &Path) -> Result<(), String> {
+    app_data_folders_holding(library_file)
+        .first()
+        .map_or(Ok(()), |folder| {
+            Err(format!(
+                "{} lies in {folder}, a protected data folder, where no measuring program reads or writes",
+                library_file.display()
+            ))
+        })
+}
+
 pub fn write_library_file(content: Save, path: &Path) -> Result<(), GeneratedLibraryError> {
     let storage = start_storage_thread()?;
     let requests = [

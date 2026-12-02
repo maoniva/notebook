@@ -2,6 +2,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::generated_library::refuse_protected_data_folder;
 use notebook_app::wall_clock;
 use notebook_editing::Patch;
 use notebook_library::{OpenLibrary, ViewToSave};
@@ -24,9 +25,10 @@ const LAYOUT_ENVIRONMENT: FingerprintedTextLayoutEnvironment = FingerprintedText
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, the library holds no notebook or no saved viewport anchor, or fewer than 3
+/// Returns why when the library file lies in a protected data folder, when storage fails, the library holds no notebook or no saved viewport anchor, or fewer than 3
 /// blocks are loaded from the anchor's block.
 pub fn time_saves(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let mut library = OpenLibrary::open(storage, library_file);
     library.read_at_launch(LaunchRequest {

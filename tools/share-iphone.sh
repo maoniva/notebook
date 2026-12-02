@@ -47,6 +47,8 @@ case "$machine" in
 esac
 tailscale=${NOTEBOOK_TAILSCALE:-$tailscale}
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 . "$repository_root/tools/built-in-sync-server.sh"
 usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] [--with-sync-server] | --stop | --status"
 umask 077
@@ -236,7 +238,7 @@ if [ -z "$binary" ]; then
     echo "Building notebook-ios for an iPhone from $branch at $(git rev-parse --short HEAD)"
     if [ "$machine" = Darwin ]; then
         if [ -n "$with_sync_server" ]; then
-            use_built_in_sync_server
+            use_built_in_sync_server "$with_sync_server"
         else
             use_no_built_in_sync_server
         fi
@@ -269,6 +271,7 @@ if [ -n "$library" ]; then
         library_source=$next/generated.sqlite
         library_name="the large generated library"
     else
+        refuse_protected_data_folder "$library"
         [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
         library_source=$library
         library_name=$(basename "$library")

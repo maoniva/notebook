@@ -100,6 +100,9 @@ fi
 
 primary_checkout=$(dirname "$(git -C "$repository_root" rev-parse --path-format=absolute --git-common-dir)")
 trim_folder=$HOME/.local/share/notebook-rust-builds
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$trim_folder"
 systemd_user_folder=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 mkdir -p "$trim_folder" "$systemd_user_folder"
 install -m 0755 "$repository_root/tools/trim-build-folders.py" "$trim_folder/trim-build-folders.py"

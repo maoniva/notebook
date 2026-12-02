@@ -21,6 +21,8 @@ mod platform_checks;
 mod platforms;
 mod pre_push;
 mod program_main;
+mod protected_data_folder_guards;
+mod protected_data_folders;
 mod queued_builds;
 mod scroller_requests;
 mod shared_numbers;

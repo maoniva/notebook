@@ -18,6 +18,9 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 output_root=${NOTEBOOK_SCROLL_TRACES:-/var/tmp/notebook-rust/scroll-traces}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$output_root"
 
 cd "$repository_root"
 . tools/mac-agent-display.sh

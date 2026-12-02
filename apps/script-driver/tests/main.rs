@@ -121,3 +121,42 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
          and by-hand\n"
     );
 }
+
+#[test]
+fn typing_into_or_tracing_a_library_file_in_the_apps_own_data_folder_is_refused_and_makes_nothing()
+{
+    let folder = new_output_folder("protected-data-folder");
+    let stand_in_data_folder = folder.join("share/com.maoniva.notebook");
+    let library_file = stand_in_data_folder.join("library.sqlite");
+    let log_file = folder.join("typing.log");
+
+    let typing = run_driver(&[Path::new("type"), &library_file, &log_file]);
+    let tracing = run_driver(&[
+        Path::new("trace"),
+        Path::new("by-hand"),
+        Path::new("app"),
+        &library_file,
+        &folder.join("trace.txt"),
+    ]);
+
+    let refusal = format!(
+        "notebook-script-driver: {} lies in com.maoniva.notebook, a protected data folder, where no measuring \
+         program reads or writes\n",
+        library_file.display()
+    );
+    assert_eq!(
+        (
+            typing.status.code(),
+            String::from_utf8_lossy(&typing.stderr)
+        ),
+        (Some(1), refusal.clone().into())
+    );
+    assert_eq!(
+        (
+            tracing.status.code(),
+            String::from_utf8_lossy(&tracing.stderr)
+        ),
+        (Some(1), refusal.into())
+    );
+    assert!(!folder.exists());
+}

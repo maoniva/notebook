@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Copies library keys from one Linux data folder to another, so two programs on Linux sync one library.
+"""Copies library keys from one Linux data home to another, so two programs on Linux sync one library.
 
 On Linux the host's key store keeps each library key in a file of its own, `library-keys/<library id>`, in the app's
 data folder, and no key reaches another data folder by itself (`docs/design/sync.md`, "The host's key store"). Two
-desktop programs on this machine, each started with its own data folder under `/var/tmp` (`XDG_DATA_HOME`), join one
-library once one holds the other's key.
+desktop programs on this machine, each started with a data home of its own under `/var/tmp` (`XDG_DATA_HOME`), join
+one library once one holds the other's key.
 
-    tools/sync-library-key.py <from data folder> <to data folder> [--library <id>] [--store <folder>]
+    tools/sync-library-key.py <from data home> <to data home> [--library <id>] [--store <folder>]
 
-It copies every key of the store folder (`library-keys`, or `--store`, such as `test-library-keys`) of the first data
-folder into the second, or only the key of `--library`. Each is kept as the key store keeps it: the folder the
-user's alone (0700), the file too (0600), written to a new name and linked into place, so a key already there is
-never overwritten. A key already there with the same bytes is left as it is; one with other bytes is refused, and
-the tool exits with failure.
+Each data home is the `XDG_DATA_HOME` a program ran with. The app's data folder is the one folder of the first that
+holds the store folder (`library-keys`, or `--store`, such as `test-library-keys`), and the keys go to the folder of
+the same name in the second: every key, or only the key of `--library`. Each is kept as the key store keeps it: the
+folder the user's alone (0700), the file too (0600), written to a new name and linked into place, so a key already
+there is never overwritten. A key already there with the same bytes is left as it is; one with other bytes is
+refused, and the tool exits with failure.
 
-It refuses data folders outside `/var/tmp`, and any path through a folder of `com.avinoam.notebook` or
-`com.avinoam.notebook2`, which belong to the old apps, or of `com.avinoam.notebook-rust`, this app's folder from before
-its identifier changed: each holds the owner's real notes. It never prints a key.
+It refuses data homes outside `/var/tmp` and any that lies in a protected data folder, by its text or through
+links (`protected_data_folders.py`). It never prints a key.
 """
 
 import argparse
@@ -24,8 +24,9 @@ import os
 import sys
 from pathlib import Path
 
+from protected_data_folders import InProtectedDataFolder, refuse_protected_data_folder
+
 SCRATCH_ROOT = Path("/var/tmp")
-OTHER_APP_FOLDERS = ("com.avinoam.notebook", "com.avinoam.notebook2", "com.avinoam.notebook-rust")
 FOLDER_MODE = 0o700
 FILE_MODE = 0o600
 
@@ -34,21 +35,25 @@ class Refused(Exception):
     """A data folder, a store or a key the tool will not touch."""
 
 
-def checked_data_folder(given: str) -> Path:
-    """The data folder `given`, resolved, once it is under `/var/tmp` and not another app's."""
-    refuse_other_app_folder(given, Path(given).absolute())
-    resolved = Path(given).resolve()
-    refuse_other_app_folder(given, resolved)
+def checked_data_home(given: str) -> Path:
+    """The data home `given`, resolved, once it is under `/var/tmp` and lies in no protected data folder."""
+    try:
+        resolved = refuse_protected_data_folder(given)
+    except InProtectedDataFolder as refused:
+        raise Refused(str(refused)) from None
     if not resolved.is_relative_to(SCRATCH_ROOT) or resolved == SCRATCH_ROOT:
         raise Refused(f"{given} is not under {SCRATCH_ROOT}")
     return resolved
 
 
-def refuse_other_app_folder(given: str, path: Path) -> None:
-    """Refuses `given` when `path` passes through a folder of another app that holds the owner's real notes."""
-    for part in path.parts:
-        if part in OTHER_APP_FOLDERS:
-            raise Refused(f"{given} is in {part}, which holds the owner's real notes")
+def app_data_folder_name(data_home: Path, store: str) -> str:
+    """The name of the one folder of `data_home` that holds the store folder `store`."""
+    names = []
+    if data_home.is_dir():
+        names = sorted(entry.name for entry in data_home.iterdir() if (entry / store).is_dir())
+    if len(names) != 1:
+        raise Refused(f"{data_home} holds no single data folder with {store} in it, but {len(names)}")
+    return names[0]
 
 
 def is_plain_file_name(name: str) -> bool:
@@ -111,20 +116,21 @@ def copy_key(key: Path, store_folder: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("from_data_folder", help="the data folder that holds the key")
-    parser.add_argument("to_data_folder", help="the data folder to copy it to")
+    parser.add_argument("from_data_home", help="the data home whose app data folder holds the key")
+    parser.add_argument("to_data_home", help="the data home to copy it to")
     parser.add_argument("--library", help="the library id whose key to copy; every key when not given")
     parser.add_argument("--store", default="library-keys", help="the store's folder (default: library-keys)")
     arguments = parser.parse_args()
     try:
         if not is_plain_file_name(arguments.store):
             raise Refused(f"{arguments.store!r} is not a store's folder")
-        from_folder = checked_data_folder(arguments.from_data_folder)
-        to_folder = checked_data_folder(arguments.to_data_folder)
-        if from_folder == to_folder:
-            raise Refused("the two data folders are one")
-        keys = keys_to_copy(from_folder / arguments.store, arguments.library)
-        to_store_folder = to_folder / arguments.store
+        from_home = checked_data_home(arguments.from_data_home)
+        to_home = checked_data_home(arguments.to_data_home)
+        if from_home == to_home:
+            raise Refused("the two data homes are one")
+        data_folder = app_data_folder_name(from_home, arguments.store)
+        keys = keys_to_copy(from_home / data_folder / arguments.store, arguments.library)
+        to_store_folder = to_home / data_folder / arguments.store
         make_user_only_folder(to_store_folder)
         for key in keys:
             print(f"sync-library-key: {copy_key(key, to_store_folder)}")

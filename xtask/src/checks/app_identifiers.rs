@@ -1,5 +1,6 @@
 use ra_ap_rustc_lexer::TokenKind;
 
+use crate::checks::protected_data_folders::protected_folder_name_starts;
 use crate::checks::{Check, Violation, line_violation};
 use crate::source_files::{SourceFile, SourceToken};
 use crate::workspace::Workspace;
@@ -13,10 +14,6 @@ pub const CHECK: Check = Check {
     run,
 };
 
-/// The starts of the names of this app's data folder and of each old app's, which `notebook-store` names as
-/// `APP_DATA_FOLDER_PREFIXES`.
-pub const APP_IDENTIFIER_PREFIXES: [&str; 2] = ["com.maoniva.", "com.avinoam."];
-
 const RULE: u8 = 17;
 const NOTEBOOK_NAME_START: &str = "Notebook";
 const APP_IDENTIFIER_PROBLEM: &str = "writes an app identifier in a kit crate; a kit crate holds no Notebook \
@@ -27,6 +24,7 @@ const NOTEBOOK_NAME_PROBLEM: &str = "writes a name starting Notebook in a kit cr
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let layers = workspace.layers()?;
+    let identifier_starts = protected_folder_name_starts(workspace.root())?;
     let mut violations = Vec::new();
     for file in &workspace.source_files()?.rust {
         let in_kit_crate = file
@@ -37,7 +35,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
             continue;
         }
         for token in file.code_tokens() {
-            if let Some(problem) = token_problem(file, &token) {
+            if let Some(problem) = token_problem(file, &token, &identifier_starts) {
                 violations.push(line_violation(RULE, &file.path, token.line, problem));
             }
         }
@@ -45,7 +43,11 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     Ok(violations)
 }
 
-fn token_problem(file: &SourceFile, token: &SourceToken) -> Option<&'static str> {
+fn token_problem(
+    file: &SourceFile,
+    token: &SourceToken,
+    identifier_starts: &[String],
+) -> Option<&'static str> {
     if token.kind == TokenKind::Ident {
         return file
             .token_text(token)
@@ -53,9 +55,9 @@ fn token_problem(file: &SourceFile, token: &SourceToken) -> Option<&'static str>
             .then_some(NOTEBOOK_NAME_PROBLEM);
     }
     let contents = file.string_contents(token)?;
-    if APP_IDENTIFIER_PREFIXES
+    if identifier_starts
         .iter()
-        .any(|prefix| contents.contains(prefix))
+        .any(|start| contents.contains(start.as_str()))
     {
         return Some(APP_IDENTIFIER_PROBLEM);
     }

@@ -28,6 +28,8 @@ usage="usage: NOTEBOOK_SYNC_SERVER=<address> $0 <folder> <minutes to wait> <seco
 [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
 [ -n "${NOTEBOOK_SYNC_SERVER:-}" ] || { echo "$usage" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
+tools_folder=$here
+. "$tools_folder/protected-data-folders.sh"
 folder=$1
 minutes=$2
 seconds=$3
@@ -36,8 +38,10 @@ library_in_container="Library/Application Support/com.maoniva.notebook/library.s
 device=${NOTEBOOK_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep iPhone |
     grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -n 1)}
 [ -n "$device" ] || { echo "sync check: no iPhone is paired"; exit 1; }
+refuse_protected_data_folder "$folder"
 cd "$folder"
-for tool in sync-check-mac.sh mac-agent-display.sh in-login-session.sh mac-env.sh; do
+for tool in sync-check-mac.sh mac-agent-display.sh in-login-session.sh mac-env.sh protected-data-folders.sh \
+    protected-data-folders.txt; do
     [ -r "$here/$tool" ] || { echo "sync check: $here lacks $tool, which this script needs beside it"; exit 1; }
 done
 

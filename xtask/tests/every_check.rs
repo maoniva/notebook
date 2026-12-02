@@ -29,7 +29,11 @@ fn check_with_no_names_runs_every_check_in_order() {
          tests of notebook-store-sqlite check\n\
          shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
          fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
-         checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n"
+         checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
+         protected-data-folders: ok\n  not checked: a folder's name built from pieces at run time, a name of the \
+         app identifier's start written with no / beside it (an argument to Path::join), a # inside a string of a \
+         shell or Python file, which is taken for a comment, whether a script passes each path it handles to the \
+         guard, and scripts outside tools/ or not ending in .sh or .py\n"
     );
     assert!(outcome.succeeded);
 }
@@ -43,7 +47,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
-         queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, shared-numbers\n"
+         queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, shared-numbers, protected-data-folders\n"
     );
     assert!(!outcome.succeeded);
 }

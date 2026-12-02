@@ -18,6 +18,10 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 output_folder=${1:-/var/tmp/notebook-rust/screenshots}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"

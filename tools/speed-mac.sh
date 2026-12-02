@@ -19,6 +19,9 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 logs_folder=/var/tmp/notebook-rust/speed-mac
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$logs_folder"
 cold_open_launches=10
 
 cd "$repository_root"

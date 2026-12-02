@@ -12,11 +12,11 @@ fn an_app_identifier_in_a_kit_crate_or_its_tests_fails_naming_the_file_and_line(
     let outcome = small_workspace("app_identifier_in_kit")
         .file(
             "crates/drawing/src/lib.rs",
-            "pub const STORE: &str = \"com.maoniva.notebook.library-key\";\n",
+            "pub const STORE: &str = \"org.example.notebook.library-key\";\n",
         )
         .file(
             "crates/drawing-vello/tests/main.rs",
-            "const OLD: &str = \"/home/a/.local/share/com.avinoam.notebook\";\n",
+            "const OLD: &str = \"/home/a/.local/share/net.old.notebook\";\n",
         )
         .check(&["app-identifiers"]);
 

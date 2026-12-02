@@ -63,9 +63,9 @@ setting up a machine, and building, installing and sharing the Mac and iPhone ap
   which drive the paired iPhone.
 - Scratch data and generated libraries go under `/var/tmp`.
 - Use free services only.
-- The app's data folder is named `com.maoniva.notebook`. The folders of `com.avinoam.notebook` and
-  `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes, and `com.avinoam.notebook-rust`
-  is this app's folder from before its identifier changed: never read or write them.
+- The app's data folder is named `com.maoniva.notebook`. It and the old apps' folders, all listed in
+  `tools/protected-data-folders.txt`, hold the owner's real notes: never read or write them; test on stand-ins under
+  `/var/tmp`. Tools refuse them through that file's guards.
 - The Mac is only sometimes free. Queue what needs it and carry on with Linux work.
 - The owner tests on the Mac and the iPhone only. Develop and check every change on Linux first, and build polish
   that also applies to the Mac on Linux first. Polish that only improves Linux waits.

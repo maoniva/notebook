@@ -17,6 +17,8 @@ set -eu
 app_identifier=com.maoniva.notebook
 profiles_folder="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 
 usage="usage: $0 [--device] [--build-number <n>] [--identifier <identifier>] [--starter-library <library file>] <notebook-ios binary> <app bundle to make, ending in .app>"
 platform=simulator
@@ -36,6 +38,7 @@ if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
 fi
 if [ "${1:-}" = "--starter-library" ] && [ $# -ge 2 ]; then
     starter_library=$2
+    refuse_protected_data_folder "$starter_library"
     shift 2
     [ -f "$starter_library" ] || { echo "$starter_library is not a file" >&2; exit 2; }
 fi

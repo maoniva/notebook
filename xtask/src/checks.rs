@@ -12,6 +12,7 @@ mod lint_markers;
 mod platform_checks;
 mod platforms;
 mod program_main;
+mod protected_data_folders;
 mod queued_builds;
 mod scroller_requests;
 mod shared_numbers;
@@ -74,6 +75,7 @@ pub const ALL: &[Check] = &[
     tuple_parameters::CHECK,
     library_versions::CHECK,
     shared_numbers::CHECK,
+    protected_data_folders::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

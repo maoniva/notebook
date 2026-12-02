@@ -63,3 +63,14 @@ tuple-parameters | crates/notebook-test-support/src/script/generated_run/acting.
 tuple-parameters | crates/notebook-test-support/src/script/run/saving_checks.rs | predates the check
 tuple-parameters | crates/notebook-toolbar/tests/placement.rs | predates the check
 tuple-parameters | crates/sync-test-server/tests/real_worker.rs | predates the check
+protected-data-folders | apps/desktop/tests/main.rs | the tests make stand-in folders of the old apps' names under /var/tmp to see the program refuse them
+protected-data-folders | apps/script-driver/tests/main.rs | the test makes a stand-in of the app's own data folder under /var/tmp to see the driver refuse it
+protected-data-folders | crates/notebook-app/tests/library_file.rs | the tests make stand-in data folders of the app's and the old apps' names under /var/tmp to see which the app opens and which it refuses
+protected-data-folders | crates/notebook-store/tests/app_data_folder.rs | the tests check the starts read from tools/protected-data-folders.txt and a stand-in path under /var/tmp against literal values
+protected-data-folders | crates/notebook-test-support/tests/generate_library.rs | the tests make stand-in data folders under /var/tmp to see generate-library refuse them
+protected-data-folders | crates/notebook-test-support/tests/measuring_refusals.rs | the tests make stand-in data folders under /var/tmp to see each measuring program refuse them
+protected-data-folders | crates/notebook-test-support/tests/small_library.rs | the tests make stand-in data folders under /var/tmp to see a generated library refused in each
+protected-data-folders | xtask/tests/protected_data_folder_guards.rs | the tests make stand-in data folders of every protected name under /var/tmp to see the shell and Python guards refuse them
+protected-data-folders | xtask/tests/sync_library_key.rs | the tests make stand-in data folders of every protected name under /var/tmp to see tools/sync-library-key.py refuse them
+protected-data-folders | tools/mac-signing-profile-wizard.sh | it names the old apps' bundle identifiers, not folders, in a warning to the owner in Xcode, and a library file only in its closing message; it sources tools/apple-linux.sh, which guards the folders it uses
+protected-data-folders | tools/sync-check-iphone.sh | the path it copies the library to is in the scenarios app's container on the iPhone, where the test program's data folder bears the app's identifier; the guard checks paths on this machine, and the script guards its own folder
