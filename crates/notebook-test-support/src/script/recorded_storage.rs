@@ -64,8 +64,14 @@ struct Recording {
     save_time: Duration,
     holding_replies: bool,
     ready: VecDeque<StorageReply>,
-    held: VecDeque<StorageReply>,
+    held: VecDeque<HeldReply>,
     wake: Option<ReplyWake>,
+}
+
+#[derive(Debug)]
+struct HeldReply {
+    reply: StorageReply,
+    text_searched_for: Option<String>,
 }
 
 /// The storage a script's app talks to: every request goes on to the real storage thread, whose reply the link
@@ -127,12 +133,52 @@ impl RecordedStorage {
         let wake = self.with(|recording| {
             let any = !recording.held.is_empty();
             let held = std::mem::take(&mut recording.held);
-            recording.ready.extend(held);
+            recording
+                .ready
+                .extend(held.into_iter().map(|held| held.reply));
             recording.wake.clone().filter(|_| any)
         });
         if let Some(wake) = wake {
             wake.wake();
         }
+    }
+
+    /// Makes the replies held back ready, in order, up to the reply to the first search for `text` held back, and
+    /// wakes the app.
+    ///
+    /// # Errors
+    ///
+    /// No reply to a search for `text` is held back: the message names the searches that are.
+    pub fn let_replies_through_to_search(&self, text: &str) -> Result<(), String> {
+        let wake = self.with(|recording| {
+            let Some(last) = recording
+                .held
+                .iter()
+                .position(|held| held.text_searched_for.as_deref() == Some(text))
+            else {
+                let searches: Vec<String> = recording
+                    .held
+                    .iter()
+                    .filter_map(|held| held.text_searched_for.as_ref())
+                    .map(|searched| format!("{searched:?}"))
+                    .collect();
+                return Err(format!(
+                    "no reply to a search for {text:?} is held back; the searches held back are for {}",
+                    if searches.is_empty() {
+                        "nothing".to_owned()
+                    } else {
+                        searches.join(", ")
+                    }
+                ));
+            };
+            let through = recording.held.drain(..=last).map(|held| held.reply);
+            recording.ready.extend(through);
+            Ok(recording.wake.clone())
+        })?;
+        if let Some(wake) = wake {
+            wake.wake();
+        }
+        Ok(())
     }
 
     /// The answers to saves since the last call, in order.
@@ -208,6 +254,10 @@ impl StorageLink for RecordedLink {
         request_number: RequestNumber,
         request: StorageRequest,
     ) -> Result<(), StorageEnded> {
+        let text_searched_for = match &request {
+            StorageRequest::Search(search) => Some(search.text.clone()),
+            _ => None,
+        };
         let answer = self.recording.answer(&self.real, request_number, request);
         let reply = StorageReply {
             request_number,
@@ -215,7 +265,10 @@ impl StorageLink for RecordedLink {
         };
         let wake = self.recording.with(|recording| {
             if recording.holding_replies {
-                recording.held.push_back(reply);
+                recording.held.push_back(HeldReply {
+                    reply,
+                    text_searched_for,
+                });
                 None
             } else {
                 recording.ready.push_back(reply);
@@ -237,7 +290,7 @@ impl StorageLink for RecordedLink {
             recording
                 .ready
                 .pop_front()
-                .or_else(|| recording.held.pop_front())
+                .or_else(|| recording.held.pop_front().map(|held| held.reply))
         })
     }
 

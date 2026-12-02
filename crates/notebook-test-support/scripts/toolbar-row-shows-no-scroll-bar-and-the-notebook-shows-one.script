@@ -1,0 +1,48 @@
+# On a host that owns its scrollers, the notebook's scroller shows a scroll bar, and the toolbar's row, which scrolls
+# sideways in a scroller of its own over the bar, shows none (#103, #104).
+
+note
+  body "Lunch with Sam on March 14 at noon."
+  body "Line 1 of the plan."
+  body "Line 2 of the plan."
+  body "Line 3 of the plan."
+  body "Line 4 of the plan."
+  body "Line 5 of the plan."
+  body "Line 6 of the plan."
+  body "Line 7 of the plan."
+  body "Line 8 of the plan."
+  body "Line 9 of the plan."
+  body "Line 10 of the plan."
+  body "Line 11 of the plan."
+  body "Line 12 of the plan."
+  body "Line 13 of the plan."
+  body "Line 14 of the plan."
+  body "Line 15 of the plan."
+  body "Line 16 of the plan."
+  body "Line 17 of the plan."
+  body "Line 18 of the plan."
+  body "Line 19 of the plan."
+  body "Line 20 of the plan."
+  body "Line 21 of the plan."
+  body "Line 22 of the plan."
+  body "Line 23 of the plan."
+  body "Line 24 of the plan."
+  body "Line 25 of the plan."
+  body "Line 26 of the plan."
+  body "Line 27 of the plan."
+  body "Line 28 of the plan."
+  body "Line 29 of the plan."
+  body "Line 30 of the plan."
+host macos desktop
+app area 320 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect scroller notebook shows a scroll bar
+click at 45 104
+click at 45 104
+refresh
+expect selection from note 1 block 23 offset 0 to note 1 block 23 offset 4
+expect scroller region "toolbar row" 12 50 296 36
+expect scroller "toolbar row" shows none
+expect scroller notebook shows a scroll bar

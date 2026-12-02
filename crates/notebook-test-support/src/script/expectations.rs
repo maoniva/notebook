@@ -30,6 +30,7 @@ pub enum Expectation {
     BlockTops(Vec<u64>),
     ListNumbers(Vec<u32>),
     FrameLike(String),
+    SameFrameDrawnAgain,
     OverSelectionLike(String),
     Bounce(i32),
     NoDrift,

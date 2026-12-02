@@ -1,0 +1,69 @@
+# Dragging past the bottom of the viewport scrolls the notebook view down while the button stays down, as dragging
+# past the top scrolls it up (drag-past-the-viewport), at NSTextView's speed: 460 pixels a second at 40 pixels past
+# and 1060 at 100, measured on the host's clock from the move past the edge. The selection head follows to the bottom
+# of the viewport, moving back inside stops the scrolling, and reaching the end of the notebook stops it for good,
+# with no more frames asked for. The release shows the toolbar over the selection.
+
+library small
+host linux desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+
+refresh
+scroll 100 lines up
+refresh
+expect viewport offset 0
+press at 240 200
+expect caret at note 1 block 1 offset 21
+
+# 40 pixels below the viewport, at host time 0.
+move pointer to 240 400
+expect handled
+refresh
+expect frame
+expect viewport offset 0
+wait 100 ms
+refresh
+expect frame
+expect viewport offset 46
+wait 1000 ms
+refresh
+expect viewport offset 506
+
+# 100 pixels below, for 4,000 ms.
+move pointer to 240 460
+wait 4000 ms
+refresh
+expect viewport offset 4746
+expect selection from note 1 block 1 offset 21 to note 4 block 5 offset 25
+expect blocks loaded from note 1 block 1 to note 4 block 5
+
+# Back inside the viewport, the scrolling stops and the head follows the pointer.
+move pointer to 240 300
+refresh
+wait 100 ms
+refresh
+expect viewport offset 4746
+
+# Past the bottom again, the view reaches the end, where no more frames are asked for.
+move pointer to 240 460
+wait 1000 ms
+refresh
+expect viewport offset 5806
+wait 100 ms
+refresh
+expect frame
+expect viewport offset 5897
+wait 100 ms
+refresh
+expect no frame
+move pointer to 240 480
+refresh
+expect no frame
+release at 240 460
+expect selection from note 1 block 1 offset 21 to note 4 block 12 offset 518
+expect blocks loaded from note 1 block 1 to note 4 block 12
+
+# The release shows the toolbar over the selection.
+refresh
+expect toolbar at 77 160 326 by 36

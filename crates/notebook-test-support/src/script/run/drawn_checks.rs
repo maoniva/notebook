@@ -1,6 +1,43 @@
 use super::{ScriptRun, joined};
 
 impl ScriptRun {
+    pub(super) fn check_same_frame_drawn_again(&mut self) -> Result<(), String> {
+        let said = "expected drawing again to give the same frame";
+        let before = self
+            .host
+            .last_frame_image()
+            .map_err(|why| format!("{said}, but {why}"))?
+            .ok_or_else(|| format!("{said}, but no frame has been drawn"))?;
+        self.host.force_frame()?;
+        self.note_frame_drawn();
+        let again = self
+            .host
+            .last_frame_image()
+            .map_err(|why| format!("{said}, but {why}"))?
+            .ok_or_else(|| format!("{said}, but the host kept no frame"))?;
+        if (before.width(), before.height()) != (again.width(), again.height()) {
+            return Err(format!(
+                "{said}, but the first was {} by {} and the second is {} by {}",
+                before.width(),
+                before.height(),
+                again.width(),
+                again.height()
+            ));
+        }
+        let differing_pixels = before
+            .premultiplied_rgba()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(again.premultiplied_rgba().as_chunks::<4>().0)
+            .filter(|(first, second)| first != second)
+            .count();
+        if differing_pixels == 0 {
+            return Ok(());
+        }
+        Err(format!("{said}, but {differing_pixels} pixels differ"))
+    }
+
     pub(super) fn check_paper_drawn(&self, expected: u32) -> Result<(), String> {
         if !self.host.has_drawn_frame() {
             return Err(format!(
