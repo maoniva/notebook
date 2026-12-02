@@ -3,6 +3,7 @@
 
 mod comments;
 mod database_queries;
+mod drawn_expectations;
 mod every_check;
 mod exceptions;
 mod fixture;

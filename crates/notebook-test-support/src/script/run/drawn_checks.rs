@@ -2,12 +2,11 @@ use geometry::{Point, whole_pixels_at_most};
 
 use super::{ScriptRun, joined};
 use host_contract::Frame;
-use notebook_app::NotebookApp;
 
 use notebook_drawing::Typography;
 
 use crate::drawn_items::{drawn_items, placed_glyph_runs};
-use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts, label_of};
+use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::carets_of;
 use crate::script::drawn_in_steps::theme_colour;
 
@@ -98,10 +97,10 @@ impl ScriptRun {
     }
 
     pub(super) fn check_blocks_drawn(&self) -> Result<(), String> {
-        if !self.host.has_drawn_frame() {
+        let Some(frame) = self.host.last_frame() else {
             return Err("expected blocks drawn, but no frame has been drawn".to_owned());
-        }
-        if self.host.app().drawn_blocks().is_empty() {
+        };
+        if DrawnBlockTexts::of(frame).text_corners().is_empty() {
             return Err("expected blocks drawn, but the last frame drew none".to_owned());
         }
         Ok(())
@@ -169,7 +168,7 @@ impl ScriptRun {
                 shown(expected)
             ));
         };
-        let drawn = list_numbers_drawn(frame, self.host.app());
+        let drawn = list_numbers_drawn(frame);
         if drawn == expected {
             return Ok(());
         }
@@ -189,16 +188,14 @@ pub(super) fn block_top_of(screen_y: f32, viewport_offset: u64, bounce: i32) -> 
 
 const SCREEN_PIXEL_SLACK: f32 = 0.001;
 
-fn list_numbers_drawn(frame: &Frame, app: &NotebookApp) -> Vec<u32> {
+fn list_numbers_drawn(frame: &Frame) -> Vec<u32> {
     let runs = placed_glyph_runs(frame);
-    let texts = DrawnBlockTexts::of(frame);
-    app.drawn_blocks()
+    DrawnBlockTexts::of(frame)
+        .text_corners()
         .iter()
-        .filter_map(|placed| {
-            let label = label_of(placed.block);
-            let text_left = texts.text_corner(placed.block)?.x;
+        .filter_map(|(label, text_corner)| {
             runs.iter()
-                .filter(|run| run.label == Some(label) && run.origin.x < text_left)
+                .filter(|run| run.label == Some(*label) && run.origin.x < text_corner.x)
                 .find_map(|marker| marker.characters().strip_suffix('.')?.parse().ok())
         })
         .collect()

@@ -181,6 +181,14 @@ the sync engine.
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
+13. A script expectation of what a frame drew reads the frame's display list, never the app's record of what it
+    meant to draw, which would only report the app's own belief back to it (`docs/design/scripts.md`, "What the frame
+    drew"). So in the script runner, `notebook-test-support`'s `src/script/`, no function calls `NotebookApp`'s
+    records of a drawing: `drawn_blocks`, `blocks_drawn_at`, `lifted_item_drawn_at`, `drawn_list_numbers`,
+    `drawn_caret`, `selection_rects_drawn`, `found_word_rects_drawn`, `drawn_toolbar` and `drawn_controls`. The
+    check after every frame (`run/frame_record_checks.rs`), which compares those records with the display list, is
+    the one place that reads them. Records of a state, such as the viewport offset, the bounce or the toolbar's
+    opacity, stay readable. An exception names the file and the function.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

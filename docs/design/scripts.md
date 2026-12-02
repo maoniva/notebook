@@ -242,7 +242,8 @@ the records the app keeps of what it meant to draw. These read the display list,
 drift`, `expect list numbers`, `expect caret drawn at`, `expect no caret drawn`, `expect selection drawn` and `expect
 no selection drawn`, `expect found word drawn` and `expect no found word drawn`, `expect focus on <control> drawn`
 and `expect toolbar at`. `expect frame like`, `expect over the selection like` and the device pixel expectations draw
-it into pixels. `expect blocks drawn` and `expect paper in place of blocks` still read the app's records, and those
+it into pixels. `expect blocks drawn` passes when the frame drew a glyph run labelled with a block.
+`expect paper in place of blocks` and `expect chosen heading at` still read the app's records (`docs/not-yet.md`), and those
 that say a state rather than a drawing stay on the app: `expect viewport offset`, `expect bounce`, `expect no toolbar` (the toolbar is not shown
 taking presses, though it may still be drawn fading out), `expect toolbar opacity`, `expect toolbar scale`, `expect
 toolbar controls` and the sidebars' places. `expect control for`, its `ink at` form, and `press control for` and
@@ -305,6 +306,11 @@ them out, before clips, fades and scalings, and checks:
 
 The check reads the frame `ScriptHost::last_frame` gives, so it runs on the script driver too, and not on a host that
 keeps no frame.
+
+**Keeping it so.** `cargo xtask check drawn-expectations` (rule 13 of `docs/architecture.md`) fails when a function of
+the runner other than the check after every frame calls one of the app's records of a drawing, such as
+`NotebookApp::drawn_blocks` or `drawn_caret`, naming the file, the function and the line. The expectations that still
+read one, each for a reason `docs/not-yet.md` gives, are listed in `exceptions.txt` by function.
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
 the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,
