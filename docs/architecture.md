@@ -71,6 +71,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
+| `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images `UPDATE_STORED_IMAGES` writes | A renderer |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
@@ -128,7 +129,7 @@ adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    sync-test-server
+   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    stored-images    sync-test-server
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
