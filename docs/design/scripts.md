@@ -250,9 +250,9 @@ screen is read from its runs: their origin, the rightmost for a list item, less 
 and list marker across, the space above it down, `NotebookApp::block_text_offset`). A label is needed because place
 alone is ambiguous: the runs of the sidebars, a menu, the toolbar or a dialog lie over the notebook view's, and a list
 drag draws a lifted item over other blocks. The runs a clip hides count, as the lines of a block partly out of the
-viewport are. The blocks checked are those the app records it drew, in notebook order; a block the frame drew no run
-of fails as not drawn, except one that draws no glyphs (blank, or an untouched section break), whose place is the
-app's record.
+viewport are. The blocks checked are those the app records it drew and placed in the frame, in notebook order; a
+block the frame drew no run of fails as not drawn, except one that draws no glyphs (blank, or an untouched section
+break), whose place is the app's record.
 
 - `expect block tops` is each block's place on screen plus the viewport offset and the bounce the frame was drawn
   with, up to the whole pixel, since a scroller's fraction of a pixel draws the notes up by under one. A block a list

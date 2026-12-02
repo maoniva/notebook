@@ -108,7 +108,11 @@ impl ScriptRun {
     }
 
     pub(super) fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
-        let expected_text = joined(expected.iter());
+        let expected_text = if expected.is_empty() {
+            "none".to_owned()
+        } else {
+            joined(expected.iter())
+        };
         let Some(frame) = self.host.last_frame() else {
             return Err(format!(
                 "expected the block tops {expected_text}, but no frame has been drawn"
@@ -122,15 +126,11 @@ impl ScriptRun {
             .drawn_blocks()
             .iter()
             .filter_map(|placed| {
-                let recorded_at = app
+                let (_, recorded_at) = app
                     .blocks_drawn_at()
                     .iter()
-                    .find(|(block, _)| *block == placed.block)
-                    .map(|(_, at)| *at);
-                let moved_from_its_place = recorded_at.is_some_and(|at| {
-                    block_top_of(at.y, viewport_offset, bounce) != placed.block_top
-                });
-                if moved_from_its_place {
+                    .find(|(block, _)| *block == placed.block)?;
+                if block_top_of(recorded_at.y, viewport_offset, bounce) != placed.block_top {
                     return Some(placed.block_top);
                 }
                 match texts.corner_of(app, placed.block, Point::default()) {
