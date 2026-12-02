@@ -1,4 +1,5 @@
 mod comments;
+mod conflict_markers;
 mod database_queries;
 mod heavy_libraries;
 mod kit_crates;
@@ -11,6 +12,7 @@ mod platforms;
 mod scroller_requests;
 mod source_size;
 mod sync_engine;
+mod task_rows;
 mod unsafe_folders;
 
 use crate::workspace::Workspace;
@@ -58,6 +60,8 @@ pub const ALL: &[Check] = &[
     comments::CHECK,
     scroller_requests::CHECK,
     sync_engine::CHECK,
+    conflict_markers::CHECK,
+    task_rows::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

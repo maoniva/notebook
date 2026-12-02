@@ -16,7 +16,11 @@ fn check_with_no_names_runs_every_check_in_order() {
          programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
          defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
          source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
-         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\n"
+         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\n\
+         conflict-markers: ok\n  not checked: a line of seven equals signs in a Markdown file right under a line \
+         of text, where it underlines a heading, and in a git repository the files git does not track\n\
+         task-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of what each \
+         task leaves on disk\n"
     );
     assert!(outcome.succeeded);
 }
@@ -29,7 +33,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
-         source-size, lint-markers, comments, scroller-requests, sync-engine\n"
+         source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -40,7 +44,13 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
         .file("docs/architecture.md", SMALL_PICTURE)
         .check(&["--docs"]);
 
-    assert_eq!(outcome.output, "layer-picture: ok\n");
+    assert_eq!(
+        outcome.output,
+        "layer-picture: ok\nconflict-markers: ok\n  not checked: a line of seven equals signs in a Markdown file \
+         right under a line of text, where it underlines a heading, and in a git repository the files git does not \
+         track\ntask-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of \
+         what each task leaves on disk\n"
+    );
     assert!(outcome.succeeded);
 }
 

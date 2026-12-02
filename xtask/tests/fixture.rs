@@ -75,6 +75,7 @@ pub struct Fixture {
     root: PathBuf,
     packages: Vec<Package>,
     files: Vec<(String, String)>,
+    git_tracked: Option<Vec<String>>,
 }
 
 pub struct CheckOutcome {
@@ -94,11 +95,18 @@ impl Fixture {
             root,
             packages: Vec::new(),
             files: Vec::new(),
+            git_tracked: None,
         }
     }
 
     pub fn file(mut self, path: &str, text: &str) -> Self {
         self.files.push((path.to_owned(), text.to_owned()));
+        self
+    }
+
+    /// Makes the workspace a git repository in which only these paths are tracked.
+    pub fn tracked_by_git(mut self, paths: &[&str]) -> Self {
+        self.git_tracked = Some(paths.iter().map(|&path| path.to_owned()).collect());
         self
     }
 
@@ -225,6 +233,25 @@ impl Fixture {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
+        if let Some(tracked) = &self.git_tracked {
+            self.run_git(&["init", "--quiet"]);
+            self.run_git(
+                &[
+                    &["add", "--"][..],
+                    &tracked.iter().map(String::as_str).collect::<Vec<_>>(),
+                ]
+                .concat(),
+            );
+        }
+    }
+
+    fn run_git(&self, arguments: &[&str]) {
+        let status = Command::new("git")
+            .args(arguments)
+            .current_dir(&self.root)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {arguments:?} failed");
     }
 
     fn write_package(&self, package: &Package) {
