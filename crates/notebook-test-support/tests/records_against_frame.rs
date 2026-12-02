@@ -37,6 +37,7 @@ fn run_with_frames_changed(name: &str, text: &str, change: FrameChange) -> Resul
         });
         Ok(Some(host))
     })
+    .map(|_| ())
     .map_err(|failure| {
         remove_kept_library(&failure);
         let message = failure.to_string();
