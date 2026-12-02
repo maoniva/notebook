@@ -313,6 +313,7 @@ impl ScriptRun {
             Expectation::TextSize(expected) => self.check_text_size(*expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
+            Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
             Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),

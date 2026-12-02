@@ -1,0 +1,24 @@
+# Drawing only reads (#97): with nothing changed, the app draws the same frame again, here with a selection dragged
+# across lines and the toolbar shown over it, and drawing changes neither the selection, the viewport offset, the
+# toolbar nor the blocks.
+
+library small
+host linux desktop
+app area 800 by 600
+launched at 2026-09-21 14:13:20
+
+window gains focus
+refresh
+press at 100 100
+move pointer to 300 200
+release at 300 200
+refresh
+expect frame
+expect selection from note 4 block 10 offset 298 to note 4 block 12 offset 23
+expect viewport offset 4479
+expect toolbar at 237 46 326 by 36
+expect drawing again gives the same frame
+expect drawing again gives the same frame
+expect selection from note 4 block 10 offset 298 to note 4 block 12 offset 23
+expect viewport offset 4479
+expect toolbar at 237 46 326 by 36

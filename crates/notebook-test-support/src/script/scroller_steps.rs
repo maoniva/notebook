@@ -29,6 +29,10 @@ pub enum ScrollerStep {
         name: String,
         region: Rect,
     },
+    ExpectScrollBar {
+        name: String,
+        shown: bool,
+    },
     ExpectNone(String),
 }
 
@@ -114,6 +118,21 @@ fn read_expect_at_or_region(values: &mut Values) -> Result<Step, String> {
         }));
     }
     let name = name(values)?;
+    if values.next_is("shows") {
+        values.exactly("shows")?;
+        let shown = !values.next_is("none");
+        if shown {
+            values.exactly("a")?;
+            values.exactly("scroll")?;
+            values.exactly("bar")?;
+        } else {
+            values.exactly("none")?;
+        }
+        return Ok(Step::Scroller(ScrollerStep::ExpectScrollBar {
+            name,
+            shown,
+        }));
+    }
     values.exactly("at")?;
     let offset = values.number("an offset in pixels")?;
     values.exactly("of")?;

@@ -393,3 +393,42 @@ fn text_no_library_holds_fails_on_the_first_device_without_it() {
         "12: on B: no live note holds the text \"and bread\""
     );
 }
+
+const MACOS: &str = "note
+  body \"Call the bank\"
+host macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+";
+
+#[test]
+fn a_scroller_that_shows_a_scroll_bar_fails_the_expectation_of_none() {
+    let text = format!("{MACOS}refresh\nexpect scroller notebook shows none\n");
+
+    assert_eq!(
+        failure_of("scroll-bar-shown", &text),
+        "7: expected the scroller \"notebook\" to show no scroll bar, but it shows one"
+    );
+}
+
+#[test]
+fn drawing_again_before_any_frame_fails() {
+    let text = format!("{SCENE}expect drawing again gives the same frame\n");
+
+    assert_eq!(
+        failure_of("drawing-again-first", &text),
+        "5: expected drawing again to give the same frame, but no frame has been drawn"
+    );
+}
+
+#[test]
+fn drawing_again_after_the_caret_blinked_away_fails_naming_how_much_differs() {
+    let text = format!(
+        "{SCENE}window gains focus\nrefresh\nwait 600 ms\nexpect drawing again gives the same frame\n"
+    );
+
+    assert_eq!(
+        failure_of("drawing-again-blinked", &text),
+        "8: expected drawing again to give the same frame, but 52 pixels differ"
+    );
+}
