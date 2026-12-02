@@ -1,6 +1,6 @@
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{FnArg, Pat, Signature, Type};
+use syn::{FnArg, ItemImpl, ItemTrait, Pat, Signature, Type};
 
 use crate::checks::{Check, Violation, line_violation};
 use crate::workspace::Workspace;
@@ -9,7 +9,9 @@ pub const CHECK: Check = Check {
     name: "tuple-parameters",
     rule: 18,
     summary: "no fn takes a tuple as one parameter, as a tuple pattern or a tuple type",
-    limits: Some("closures"),
+    limits: Some(
+        "closures, a tuple behind a type alias, such as type Pair = (f32, f32), and functions inside a macro's body",
+    ),
     reads_docs: false,
     run,
 };
@@ -25,9 +27,11 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
             Ok(parsed) => {
                 let mut finder = TupleParameterFinder::default();
                 finder.visit_file(&parsed);
-                for (line, function) in finder.found {
-                    let problem = format!("fn {function} takes a tuple as one parameter; {WHY}");
-                    violations.push(line_violation(RULE, &file.path, line, &problem));
+                for found in finder.found {
+                    let problem = format!("fn {} takes a tuple as one parameter; {WHY}", found.name);
+                    let mut violation = line_violation(RULE, &file.path, found.line, &problem);
+                    violation.place = format!("{}: fn {}", file.path, found.qualified_name);
+                    violations.push(violation);
                 }
             }
             Err(error) => {
@@ -45,12 +49,35 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     Ok(violations)
 }
 
+struct TupleParameter {
+    line: usize,
+    name: String,
+    qualified_name: String,
+}
+
 #[derive(Default)]
 struct TupleParameterFinder {
-    found: Vec<(usize, String)>,
+    found: Vec<TupleParameter>,
+    owners: Vec<String>,
 }
 
 impl<'ast> Visit<'ast> for TupleParameterFinder {
+    fn visit_item_impl(&mut self, i: &'ast ItemImpl) {
+        let owner = match &*i.self_ty {
+            Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()),
+            _ => None,
+        };
+        self.owners.push(owner.unwrap_or_else(|| "impl".to_owned()));
+        visit::visit_item_impl(self, i);
+        self.owners.pop();
+    }
+
+    fn visit_item_trait(&mut self, i: &'ast ItemTrait) {
+        self.owners.push(i.ident.to_string());
+        visit::visit_item_trait(self, i);
+        self.owners.pop();
+    }
+
     fn visit_signature(&mut self, i: &'ast Signature) {
         let signature = i;
         for input in &signature.inputs {
@@ -58,8 +85,16 @@ impl<'ast> Visit<'ast> for TupleParameterFinder {
                 continue;
             };
             if matches!(*parameter.pat, Pat::Tuple(_)) || is_tuple(&parameter.ty) {
-                self.found
-                    .push((parameter.span().start().line, signature.ident.to_string()));
+                let name = signature.ident.to_string();
+                let qualified_name = match self.owners.last() {
+                    Some(owner) => format!("{owner}::{name}"),
+                    None => name.clone(),
+                };
+                self.found.push(TupleParameter {
+                    line: parameter.span().start().line,
+                    name,
+                    qualified_name,
+                });
             }
         }
         visit::visit_signature(self, signature);
