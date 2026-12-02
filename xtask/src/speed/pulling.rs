@@ -63,8 +63,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     println!();
     let mut within_every = true;
     for (row, one) in reported {
-        within_every &=
-            measuring::report_against_budget(row, &one.measured, one.within, &one.budget);
+        within_every &= measuring::report_against_budget(root, row, &one)?;
     }
     Ok(within_every)
 }

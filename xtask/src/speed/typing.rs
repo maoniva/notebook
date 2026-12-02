@@ -235,14 +235,17 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         &keys.iter().map(TypedKey::work).collect::<Vec<_>>(),
     );
     let within_work = measuring::report_against_budget(
+        root,
         WORK_BUDGET_ROW,
-        &format!(
-            "{} in {} within {work_at_rank:.2} ms",
-            work_budget.count, work_budget.out_of
-        ),
-        work_at_rank <= work_budget.milliseconds,
-        &share_budget(&work_budget),
-    );
+        &measuring::Reported {
+            measured: format!(
+                "{} in {} within {work_at_rank:.2} ms",
+                work_budget.count, work_budget.out_of
+            ),
+            within: work_at_rank <= work_budget.milliseconds,
+            budget: share_budget(&work_budget),
+        },
+    )?;
     let all_in_one_frame = in_one_frame == keys.len();
     let frame_at_rank = at_rank(
         &frame_budget,
@@ -254,14 +257,17 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         format!("{} of them not in one frame", keys.len() - in_one_frame)
     };
     let within_frame = measuring::report_against_budget(
+        root,
         FRAME_BUDGET_ROW,
-        &format!(
-            "{} in {} within {frame_at_rank:.2} ms, {frames_of_each}",
-            frame_budget.count, frame_budget.out_of
-        ),
-        all_in_one_frame && frame_at_rank <= frame_budget.milliseconds,
-        &share_budget(&frame_budget),
-    );
+        &measuring::Reported {
+            measured: format!(
+                "{} in {} within {frame_at_rank:.2} ms, {frames_of_each}",
+                frame_budget.count, frame_budget.out_of
+            ),
+            within: all_in_one_frame && frame_at_rank <= frame_budget.milliseconds,
+            budget: share_budget(&frame_budget),
+        },
+    )?;
     report_select_all(&log)?;
     Ok(within_work && within_frame)
 }

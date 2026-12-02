@@ -71,3 +71,83 @@ fn a_save_over_its_budget_while_pulling_fails_naming_the_budget() {
     ));
     assert!(!outcome.succeeded);
 }
+
+fn budgets_with_saving(budget: &str) -> String {
+    BUDGETS.replace(
+        "| Saving while a pull is applied | 95 in 100 within 3 ms |",
+        &format!("| Saving while a pull is applied | {budget} |"),
+    )
+}
+
+#[test]
+fn a_miss_of_a_budget_recorded_as_not_held_is_reported_with_its_issue_and_passes() {
+    let outcome = Fixture::new("speed_pulling_not_held")
+        .file(
+            "docs/architecture.md",
+            &budgets_with_saving("95 in 100 within 3 ms (not held, #271)"),
+        )
+        .file(
+            "logs/saving-while-pulling/saving-while-pulling.log",
+            &pulling_log(40.0),
+        )
+        .speed(&["saving-while-pulling", "--logs", "logs"]);
+
+    assert!(
+        outcome.output.contains(
+            "Saving while a pull is applied: 95 in 100 within 40.00 ms, over the budget of 95 in 100 within 3 ms, \
+             not held, #271\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_budget_recorded_as_not_held_that_holds_says_to_take_the_record_out_and_passes() {
+    let outcome = Fixture::new("speed_pulling_not_held_holds")
+        .file(
+            "docs/architecture.md",
+            &budgets_with_saving("95 in 100 within 3 ms (not held, #271)"),
+        )
+        .file(
+            "logs/saving-while-pulling/saving-while-pulling.log",
+            &pulling_log(2.5),
+        )
+        .speed(&["saving-while-pulling", "--logs", "logs"]);
+
+    assert!(
+        outcome.output.contains(
+            "Saving while a pull is applied: 95 in 100 within 2.50 ms, within 95 in 100 within 3 ms, though \
+             docs/architecture.md records it as not held, #271; once it holds in three runs, take \"(not held, \
+             #271)\" out of its budget and say so on #271\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_budget_marked_not_held_without_its_issue_cannot_be_read() {
+    let outcome = Fixture::new("speed_pulling_not_held_no_issue")
+        .file(
+            "docs/architecture.md",
+            &budgets_with_saving("95 in 100 within 3 ms (not held)"),
+        )
+        .file(
+            "logs/saving-while-pulling/saving-while-pulling.log",
+            &pulling_log(40.0),
+        )
+        .speed(&["saving-while-pulling", "--logs", "logs"]);
+
+    assert!(
+        outcome.output.ends_with(
+            "cannot measure: the budget of \"Saving while a pull is applied\" in docs/architecture.md says \"not \
+             held\" but not as \"(not held, #<issue>)\" at its end\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(!outcome.succeeded);
+}

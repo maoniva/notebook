@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::budgets;
 pub use super::virtual_screen::{RunningProgram, VirtualScreen};
 
 /// The folder under which a measurement keeps its logs when no folder is named, in a folder named after the
@@ -193,14 +194,48 @@ pub fn unix_milliseconds() -> f64 {
         .map_or(0.0, |since| since.as_secs_f64() * 1000.0)
 }
 
-/// Prints how a measurement compares with its budget, and returns whether it is within it.
-pub fn report_against_budget(row: &str, measured: &str, within: bool, budget: &str) -> bool {
-    if within {
-        println!("{row}: {measured}, within {budget}");
-    } else {
-        println!("{row}: {measured}, over the budget of {budget}");
+/// A measurement as it compares with its budget.
+pub struct Reported {
+    /// The measurement, in the budget's terms.
+    pub measured: String,
+    /// Whether it is within the budget.
+    pub within: bool,
+    /// The budget.
+    pub budget: String,
+}
+
+/// Prints how a measurement compares with the budget in the row whose first cell starts with `row`, and returns
+/// whether it passes: within its budget, or over a budget recorded as not held.
+pub fn report_against_budget(root: &Path, row: &str, reported: &Reported) -> Result<bool, String> {
+    report_shown_as(root, row, row, reported)
+}
+
+/// As `report_against_budget`, printing the measurement under another name than its budget's row.
+pub fn report_shown_as(
+    root: &Path,
+    row: &str,
+    shown_as: &str,
+    reported: &Reported,
+) -> Result<bool, String> {
+    let Reported {
+        measured,
+        within,
+        budget,
+    } = reported;
+    let not_held_issue = budgets::not_held_issue(root, row)?;
+    match (within, not_held_issue) {
+        (true, None) => println!("{shown_as}: {measured}, within {budget}"),
+        (false, None) => println!("{shown_as}: {measured}, over the budget of {budget}"),
+        (false, Some(issue)) => {
+            println!("{shown_as}: {measured}, over the budget of {budget}, not held, #{issue}");
+        }
+        (true, Some(issue)) => println!(
+            "{shown_as}: {measured}, within {budget}, though {} records it as not held, #{issue}; once it holds \
+             in three runs, take \"(not held, #{issue})\" out of its budget and say so on #{issue}",
+            budgets::ARCHITECTURE_FILE
+        ),
     }
-    within
+    Ok(*within || not_held_issue.is_some())
 }
 
 /// A `livetree` quiet lease, which keeps every agent's heavy and medium jobs off the machine while it is held.

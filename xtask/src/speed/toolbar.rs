@@ -110,18 +110,26 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         median(&shown, TypedKey::drawing) - median(&hidden, TypedKey::drawing),
         median(&shown, TypedKey::to_its_frame) - median(&hidden, TypedKey::to_its_frame),
     );
+    report_frame_budget(root, &shown)
+}
+
+fn report_frame_budget(root: &Path, shown: &[TypedKey]) -> Result<bool, String> {
     let frame_budget = budgets::share_within(root, FRAME_BUDGET_ROW)?;
     let frame_at_rank = at_rank(
         &frame_budget,
         &shown.iter().map(TypedKey::to_its_frame).collect::<Vec<_>>(),
     );
-    Ok(measuring::report_against_budget(
+    measuring::report_shown_as(
+        root,
+        FRAME_BUDGET_ROW,
         &format!("{FRAME_BUDGET_ROW}, with the toolbar shown"),
-        &format!(
-            "{} in {} within {frame_at_rank:.2} ms",
-            frame_budget.count, frame_budget.out_of
-        ),
-        frame_at_rank <= frame_budget.milliseconds,
-        &share_budget(&frame_budget),
-    ))
+        &measuring::Reported {
+            measured: format!(
+                "{} in {} within {frame_at_rank:.2} ms",
+                frame_budget.count, frame_budget.out_of
+            ),
+            within: frame_at_rank <= frame_budget.milliseconds,
+            budget: share_budget(&frame_budget),
+        },
+    )
 }
