@@ -22,9 +22,10 @@ ticket extends this one format with the steps and expectations it needs. The run
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
-  real window's platform decides those itself. Each script's saved frames, frame log and report go to
-  `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its own for each run of `drive`.
+  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, nor a
+  script whose scene asks for `reduced motion`, since a real window's platform decides those itself. Each script's
+  saved frames, frame log and report go to `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its
+  own for each run of `drive`.
 
 ## The shape of a script
 
@@ -42,7 +43,8 @@ host starts the app there, at host time zero:
 | `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
 | `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
-| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. |
+| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 32 the title bar covers at the top and the window's own buttons where the macOS host reports them for a window with the standard title bar, at 9 9, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 77 3 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
+| `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
@@ -52,7 +54,7 @@ host starts the app there, at host time zero:
 | `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
-text size, the devices and `sync engine scripted` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
+text size, the devices, `sync engine scripted` and `reduced motion` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
 default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the

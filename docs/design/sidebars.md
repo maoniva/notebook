@@ -533,7 +533,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
 | `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139) | ignored | kept for a script |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
-| `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | what the test says |
+| `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for a window with the standard title bar, 9 9, 60 by 14; otherwise `None` |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
 
 - **Why the swipe is not a host event of its own.** With one rule in the contract, that scrolling input no

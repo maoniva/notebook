@@ -393,3 +393,13 @@ fn text_no_library_holds_fails_on_the_first_device_without_it() {
         "12: on B: no live note holds the text \"and bread\""
     );
 }
+
+#[test]
+fn a_scene_asks_for_reduced_motion_once() {
+    let text = format!("{SCENE}reduced motion\nreduced motion\nrefresh\n");
+
+    assert_eq!(
+        failure_of("reduced-motion-twice", &text),
+        "6: the scene names reduced motion already"
+    );
+}
