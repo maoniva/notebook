@@ -100,9 +100,16 @@ fn remote_and_clones(folder: &Path) -> (PathBuf, PathBuf) {
 }
 
 fn push(work: &Path, branches: &[&str]) -> Push {
-    let mut arguments = vec!["push", "--quiet", "origin"];
-    arguments.extend(branches);
-    let output = git_command(work, &arguments).output().expect("git runs");
+    push_with(work, &[], branches)
+}
+
+fn push_with(work: &Path, environment: &[(&str, &str)], arguments: &[&str]) -> Push {
+    let mut push_arguments = vec!["push", "--quiet", "origin"];
+    push_arguments.extend(arguments);
+    let output = git_command(work, &push_arguments)
+        .envs(environment.iter().copied())
+        .output()
+        .expect("git runs");
     let runs = work
         .parent()
         .expect("the scratch folder")
@@ -144,7 +151,8 @@ fn a_push_behind_the_remote_is_refused_before_any_task_runs() {
         [
             "pre-push: main on ../remote.git is at 72837b8, which the commit being",
             "pushed does not contain, so the push would be refused as not a fast-forward after the checks ran.",
-            "Bring it in first, with git pull --rebase or a merge of main, and push again",
+            "Bring it in first, with git pull --rebase or a merge of main, and push again; to replace it on",
+            "purpose, as with a force-push of a rebased branch, push with NOTEBOOK_PUSH_REPLACES_REMOTE=1",
         ]
     );
     assert_eq!(refused.livetree_runs, "");
@@ -216,32 +224,146 @@ fn a_new_phase_branch_has_no_remote_tip_and_is_checked() {
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
 
-#[test]
-fn a_push_of_a_commit_whose_message_keeps_the_conflict_list_is_refused_before_any_task_runs() {
-    let folder = scratch("conflict-list");
-    let (work, _other) = remote_and_clones(&folder);
-    let file = work.join("crates/notebook-model/src/lib.rs");
+const MESSAGE_REFUSED: &str = "message is refused above; reword it with git rebase and push again";
+
+fn commit_with_message(work: &Path, path: &str, message: &str) {
+    let file = work.join(path);
     fs::create_dir_all(file.parent().expect("a folder")).expect("the file's folder");
     fs::write(file, "pub struct Note;\n").expect("the file");
-    git(&work, &["add", "."]);
+    git(work, &["add", "."]);
     git(
-        &work,
+        work,
         &[
             "commit",
             "--quiet",
             "--no-verify",
             "--cleanup=verbatim",
             "-m",
-            "Merge the note\n\n# Conflicts:\n#\tcrates/notebook-model/src/lib.rs\n",
+            message,
         ],
     );
+}
+
+#[test]
+fn a_conflicted_merge_committed_with_no_edit_is_refused_before_any_task_runs() {
+    let folder = scratch("conflicted-merge");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "ticket"]);
+    commit_file(&work, "notes.txt", "From the ticket\n");
+    git(&work, &["switch", "--quiet", "main"]);
+    commit_file(&work, "notes.txt", "From main\n");
+    let merging = git_command(&work, &["merge", "--quiet", "ticket"])
+        .output()
+        .expect("git runs");
+    assert!(!merging.status.success(), "the merge conflicts");
+    fs::write(work.join("notes.txt"), "From both\n").expect("the resolved file");
+    git(&work, &["add", "notes.txt"]);
+    git(&work, &["commit", "--quiet", "--no-verify", "--no-edit"]);
 
     let refused = push(&work, &["main"]);
 
     assert!(!refused.succeeded);
     assert_eq!(
-        hook_lines(&refused.errors).last().copied(),
-        Some("message is refused above; reword it with git rebase and push again")
+        hook_lines(&refused.errors),
+        [
+            "commit-msg: the message holds git's list of conflicted files (a line \"Conflicts:\" and the paths \
+             under it); delete the list",
+            &format!(
+                "pre-push: commit {} was made without the commit-msg hook and its",
+                short_head(&work)
+            ),
+            MESSAGE_REFUSED,
+        ]
     );
     assert_eq!(refused.livetree_runs, "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+fn short_head(work: &Path) -> String {
+    String::from_utf8(git(work, &["rev-parse", "--short", "HEAD"]).stdout)
+        .expect("a commit name")
+        .trim()
+        .to_owned()
+}
+
+#[test]
+fn a_commit_pushed_first_on_an_unchecked_branch_is_checked_when_a_phase_branch_brings_it() {
+    let folder = scratch("ticket-then-phase");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "ticket"]);
+    commit_with_message(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "Add the note\n\nConflicts:\n\tcrates/notebook-model/src/lib.rs\n",
+    );
+    git(&work, &["push", "--quiet", "--no-verify", "origin", "ticket"]);
+    git(&work, &["switch", "--quiet", "-c", "phase-4-notes", "ticket"]);
+
+    let refused = push(&work, &["phase-4-notes"]);
+
+    assert!(!refused.succeeded);
+    assert_eq!(
+        hook_lines(&refused.errors).last().copied(),
+        Some(MESSAGE_REFUSED)
+    );
+    assert_eq!(refused.livetree_runs, "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+fn rebased_phase_branch(folder: &Path) -> PathBuf {
+    let (work, other) = remote_and_clones(folder);
+    git(&work, &["switch", "--quiet", "-c", "phase-4-notes"]);
+    commit_file(&work, "crates/notebook-model/src/lib.rs", "pub struct Note;\n");
+    git(&work, &["push", "--quiet", "--no-verify", "origin", "phase-4-notes"]);
+    commit_file(&other, "crates/notebook-view/src/lib.rs", "pub struct View;\n");
+    git(&other, &["push", "--quiet", "--no-verify", "origin", "main"]);
+    git(&work, &["fetch", "--quiet", "origin"]);
+    git(&work, &["rebase", "--quiet", "origin/main"]);
+    work
+}
+
+#[test]
+fn a_force_push_of_a_rebased_phase_branch_runs_the_other_checks_when_told_it_replaces_the_remote() {
+    let folder = scratch("replaces-remote");
+    let work = rebased_phase_branch(&folder);
+
+    let refused = push_with(&work, &[], &["--force", "phase-4-notes"]);
+    let pushed = push_with(
+        &work,
+        &[("NOTEBOOK_PUSH_REPLACES_REMOTE", "1")],
+        &["--force", "phase-4-notes"],
+    );
+
+    assert!(!refused.succeeded);
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(
+        pushed.livetree_runs,
+        "task verify\ntask drive\ntask end-to-end\ntask -- cargo xtask touches-sync\n"
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_told_it_replaces_the_remote_still_checks_commit_messages() {
+    let folder = scratch("replaces-remote-message");
+    let work = rebased_phase_branch(&folder);
+    commit_with_message(
+        &work,
+        "crates/notebook-model/src/note.rs",
+        "Add the note\n\nConflicts:\n\tcrates/notebook-model/src/note.rs\n",
+    );
+
+    let refused = push_with(
+        &work,
+        &[("NOTEBOOK_PUSH_REPLACES_REMOTE", "1")],
+        &["--force", "phase-4-notes"],
+    );
+
+    assert!(!refused.succeeded);
+    assert_eq!(
+        hook_lines(&refused.errors).last().copied(),
+        Some(MESSAGE_REFUSED)
+    );
+    assert_eq!(refused.livetree_runs, "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }

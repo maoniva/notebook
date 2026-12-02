@@ -25,35 +25,42 @@ is_checked_branch() {
     esac
 }
 
-refuse_unless_push_lands() {
-    branch=${1#refs/heads/}
+remote_tip_here() {
     if remote_lines=$(git ls-remote --exit-code "$push_location" "$1" </dev/null); then
         remote_tip=$(printf '%s\n' "$remote_lines" | sed -n '1s/[[:space:]].*//p')
     elif [ $? -eq 2 ]; then
         return 0
     else
-        echo "pre-push: could not read where $branch is on $push_location, so whether the push would land is" >&2
-        echo "unknown; the push needs $push_location too, so push again once it can be reached" >&2
-        exit 1
+        echo "pre-push: could not read where ${1#refs/heads/} is on $push_location, so whether the push would land" >&2
+        echo "is unknown; the push needs $push_location too, so push again once it can be reached" >&2
+        return 1
     fi
     if ! git cat-file -e "$remote_tip^{commit}" 2>/dev/null \
         && ! git fetch --quiet --no-tags "$push_location" "$1" </dev/null; then
-        echo "pre-push: could not fetch $branch from $push_location to see whether the push would land; push" >&2
-        echo "again once it can be fetched" >&2
-        exit 1
+        echo "pre-push: could not fetch ${1#refs/heads/} from $push_location to see whether the push would land;" >&2
+        echo "push again once it can be fetched" >&2
+        return 1
     fi
-    if ! git merge-base --is-ancestor "$remote_tip" "$2"; then
-        short_tip=$(git rev-parse --short "$remote_tip")
+    printf '%s\n' "$remote_tip"
+}
+
+refuse_unless_push_lands() {
+    branch=${1#refs/heads/}
+    [ -n "$2" ] || return 0
+    [ "${NOTEBOOK_PUSH_REPLACES_REMOTE:-}" = 1 ] && return 0
+    if ! git merge-base --is-ancestor "$2" "$3"; then
+        short_tip=$(git rev-parse --short "$2")
         echo "pre-push: $branch on $push_location is at $short_tip, which the commit being" >&2
         echo "pushed does not contain, so the push would be refused as not a fast-forward after the checks ran." >&2
-        echo "Bring it in first, with git pull --rebase or a merge of $branch, and push again" >&2
+        echo "Bring it in first, with git pull --rebase or a merge of $branch, and push again; to replace it on" >&2
+        echo "purpose, as with a force-push of a rebased branch, push with NOTEBOOK_PUSH_REPLACES_REMOTE=1" >&2
         exit 1
     fi
 }
 
 refuse_unchecked_commit_messages() {
     commit_message_tool=$(dirname "$0")/../tools/check-commit-message.py
-    for commit in $(git rev-list --no-merges "$1" --not --remotes); do
+    for commit in $(git rev-list "$1" --not $2 $3); do
         if ! python3 "$commit_message_tool" --commit "$commit" </dev/null; then
             echo "pre-push: commit $(git rev-parse --short "$commit") was made without the commit-msg hook and its" >&2
             echo "message is refused above; reword it with git rebase and push again" >&2
@@ -67,8 +74,10 @@ push_lines=$(cat)
 while read -r local_ref local_commit remote_ref remote_commit; do
     is_checked_branch "$remote_ref" || continue
     [ "$local_commit" = "$zero_commit" ] && continue
-    refuse_unless_push_lands "$remote_ref" "$local_commit"
-    refuse_unchecked_commit_messages "$local_commit"
+    pushed_ref_tip=$(remote_tip_here "$remote_ref") || exit 1
+    remote_main_tip=$(remote_tip_here refs/heads/main) || exit 1
+    refuse_unless_push_lands "$remote_ref" "$pushed_ref_tip" "$local_commit"
+    refuse_unchecked_commit_messages "$local_commit" "$pushed_ref_tip" "$remote_main_tip"
 done <<PUSH_LINES
 $push_lines
 PUSH_LINES
