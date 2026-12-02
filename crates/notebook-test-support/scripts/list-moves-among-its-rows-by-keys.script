@@ -1,6 +1,7 @@
 # While the kit's list has the keyboard's focus, the arrow keys, Home, End, Page Up and Page Down move a row of its
 # own, starting at the first row on screen when none is marked, and each move scrolls the row whole into view at
-# once. Page Down and Page Up move by the rows that fit whole, less one: four here.
+# once, with the focus ring drawn around it. Page Down and Page Up move by the rows that fit whole, less one: four
+# here.
 controls list
 host linux desktop
 app area 400 by 300
@@ -19,6 +20,8 @@ expect list row "Row 5" is focused
 press key page down
 expect list row "Row 9" is focused
 expect list row "Row 9" at 8 240, 244 by 52
+refresh
+expect focus on list row "Row 9" drawn
 
 press key end
 expect list row "Row 40" is focused

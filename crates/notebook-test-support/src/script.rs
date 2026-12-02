@@ -11,6 +11,7 @@ mod drawn_fills;
 mod drawn_frames;
 mod drawn_in_steps;
 mod expectations;
+mod focus_ring_checks;
 mod generated_run;
 mod haptic_steps;
 mod input_method_steps;

@@ -1,0 +1,20 @@
+# Tab with a submenu open closes the submenu and the menu at once, and is left for the keyboard's focus to take.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+press key down
+press key "b"
+press key "b"
+press key right
+refresh
+expect menu item "Blackberries" is focused
+press key tab
+expect ignored
+refresh
+expect no menu "Berries"
+expect no menu "Fruit"
+expect menu button "Fruit" is plain
+wait 300 ms
+refresh
