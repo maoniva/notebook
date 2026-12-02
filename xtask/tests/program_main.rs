@@ -57,3 +57,36 @@ fn a_program_main_that_puts_crates_together_passes_and_other_files_are_not_progr
     assert_eq!(outcome.output, "program-main: ok\n");
     assert!(outcome.succeeded);
 }
+
+#[test]
+fn a_program_library_or_second_program_fails_and_its_other_modules_do_not() {
+    let outcome = small_workspace("program_main_library")
+        .file(
+            "apps/desktop/src/main.rs",
+            "fn main() {\n    desktop::run();\n}\n",
+        )
+        .file("apps/desktop/src/lib.rs", "pub fn run() {}\n")
+        .file("apps/desktop/src/bin/measure.rs", "fn main() {}\n")
+        .file("apps/desktop/src/bin/tracing/main.rs", "fn main() {}\n")
+        .file("apps/desktop/src/opening.rs", "pub fn open() {}\n")
+        .check(&["program-main"]);
+
+    let failure = |path: &str, what: &str| {
+        format!("program-main | {path} | rule 16: {path} {what}; {WHY}\n")
+    };
+    assert_eq!(
+        outcome.output,
+        failure(
+            "apps/desktop/src/bin/measure.rs",
+            "is a program's src/bin file, which holds a second program"
+        ) + &failure(
+            "apps/desktop/src/bin/tracing/main.rs",
+            "is a program's src/bin file, which holds a second program"
+        ) + &failure(
+            "apps/desktop/src/lib.rs",
+            "is a program's library, which holds logic beside its main"
+        ) + "program-main: 3 failures\n"
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}

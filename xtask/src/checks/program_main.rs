@@ -10,7 +10,7 @@ pub const CHECK: Check = Check {
     name: "program-main",
     rule: 16,
     summary: "a program's main.rs holds only use lines, consts and functions, with no loop and no match of more \
-              than two arms",
+              than two arms, and a program has no lib.rs and no src/bin",
     limits: None,
     reads_docs: false,
     run,
@@ -19,6 +19,8 @@ pub const CHECK: Check = Check {
 const RULE: u8 = 16;
 const PROGRAMS_FOLDER: &str = "apps/";
 const PROGRAM_MAIN_FILE: &str = "/src/main.rs";
+const PROGRAM_LIBRARY_FILE: &str = "src/lib.rs";
+const PROGRAM_BIN_FOLDER: &str = "src/bin/";
 const LARGEST_MATCH: usize = 2;
 const WHY: &str = "a program holds a main and no logic, which goes into a crate below it";
 
@@ -27,9 +29,25 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     for file in &workspace.source_files()?.rust {
         if is_program_main(&file.path) {
             violations.extend(file_violations(file));
+        } else if let Some(what) = program_file_beside_main(&file.path) {
+            violations.push(Violation {
+                place: file.path.clone(),
+                message: format!("rule {RULE}: {} {what}; {WHY}", file.path),
+            });
         }
     }
     Ok(violations)
+}
+
+fn program_file_beside_main(path: &str) -> Option<&'static str> {
+    let (_, in_program) = path.strip_prefix(PROGRAMS_FOLDER)?.split_once('/')?;
+    if in_program == PROGRAM_LIBRARY_FILE {
+        Some("is a program's library, which holds logic beside its main")
+    } else if in_program.starts_with(PROGRAM_BIN_FOLDER) {
+        Some("is a program's src/bin file, which holds a second program")
+    } else {
+        None
+    }
 }
 
 fn is_program_main(path: &str) -> bool {

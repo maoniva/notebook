@@ -201,7 +201,8 @@ the sync engine.
 16. A program holds a `main` and no logic, which goes into a crate below it. A program's `src/main.rs` under `apps/`
     holds its `//!` doc, `use` lines, `const` items and functions that put the crates below together; it has no
     `mod`, no type, `impl`, trait, `static` or macro of its own, no loop (`for`, `while`, `loop`) and no `match` of
-    more than two arms. The rule reads `main.rs` alone, and since `main.rs` declares no `mod`, that file is the whole
+    more than two arms. A program has no `src/lib.rs`, which would hold logic beside its `main`, and nothing under
+    `src/bin/`, which would hold a second program. Since `main.rs` declares no `mod`, that file is the whole
     program.
 17. A kit crate holds no Notebook names, in its tests too: no string literal holds an app identifier, which is
     anything starting `com.maoniva.` or `com.avinoam.`, the starts of the app data folders' names, and no identifier
