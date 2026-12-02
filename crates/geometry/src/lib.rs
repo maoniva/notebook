@@ -78,6 +78,36 @@ impl Rect {
             && other.origin.y + other.size.height <= self.origin.y + self.size.height
     }
 
+    /// Whether `other` lies inside the rectangle, each of its edges no more than `slack` past the rectangle's.
+    #[must_use]
+    pub fn holds_within(&self, other: Self, slack: f32) -> bool {
+        let grown = Self::new(
+            Point::new(self.origin.x - slack, self.origin.y - slack),
+            Size::new(slack.mul_add(2.0, self.size.width), slack.mul_add(2.0, self.size.height)),
+        );
+        grown.holds(other)
+    }
+
+    /// Whether `other` has its top left corner and its size each within `slack` of the rectangle's.
+    #[must_use]
+    pub fn near(&self, other: Self, slack: f32) -> bool {
+        let close = |one: f32, two: f32| (one - two).abs() <= slack;
+        close(self.origin.x, other.origin.x)
+            && close(self.origin.y, other.origin.y)
+            && close(self.size.width, other.size.width)
+            && close(self.size.height, other.size.height)
+    }
+
+    /// The smallest rectangle that holds both the rectangle and `other`.
+    #[must_use]
+    pub fn union(&self, other: Self) -> Self {
+        let left = self.origin.x.min(other.origin.x);
+        let top = self.origin.y.min(other.origin.y);
+        let right = (self.origin.x + self.size.width).max(other.origin.x + other.size.width);
+        let bottom = (self.origin.y + self.size.height).max(other.origin.y + other.size.height);
+        Self::new(Point::new(left, top), Size::new(right - left, bottom - top))
+    }
+
     /// The part of the rectangle that `other` shares, or `None` when they share none or only touch.
     #[must_use]
     pub fn overlap(&self, other: Self) -> Option<Self> {

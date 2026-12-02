@@ -3,7 +3,7 @@ use geometry::{Rect, Scaling};
 use super::ScriptRun;
 use crate::drawn_items::laid_out_items;
 use crate::script::drawn_fills::toolbars_of;
-use crate::script::drawn_in_steps::theme_colour;
+use crate::script::drawn_in_steps::themes;
 use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
 impl ScriptRun {
@@ -193,15 +193,8 @@ impl ScriptRun {
             return self.check_no_toolbar_placed();
         };
         let appearance = self.host.state().preferences.appearance;
-        let colour = |name: &str| {
-            theme_colour(name, appearance)
-                .ok_or_else(|| format!("no theme names a colour \"{name}\""))
-        };
-        let toolbars = toolbars_of(
-            &laid_out_items(frame),
-            colour("row fill")?,
-            colour("row shadow")?,
-        );
+        let (_, kit) = themes(appearance);
+        let toolbars = toolbars_of(&laid_out_items(frame), kit.row_fill, kit.row_shadow);
         if toolbars.contains(&expected_rect) {
             return Ok(());
         }

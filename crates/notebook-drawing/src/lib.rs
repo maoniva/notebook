@@ -27,5 +27,5 @@ pub use theme::{
 pub use viewport::{
     FoundWordDrawn, ViewportContents, ViewportPicture, ViewportSelection, caret_rect_in_viewport,
     caret_rect_where_laid_out, draw_caret, draw_paper, draw_viewport,
-    draw_viewport_with_moved_blocks, screen_y_anywhere,
+    draw_viewport_with_moved_blocks, glyph_run_label, screen_y_anywhere,
 };

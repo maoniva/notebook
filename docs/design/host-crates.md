@@ -214,7 +214,7 @@ pub fn run_watched<A: App + 'static>(
 host's views, and the four calls, which are there today as calls to `scroll_tracing`: about 40 lines. The 1,500
 lines that record, play and compare leave it.
 
-`note_frame_contents` needs no hook: the script driver's `TracedApp` calls it from its own `draw_frame`, and it goes
+`note_frame_contents` needs no hook: the script driver's frame watch, which `notebook_test_support::WatchedApp` tells of each frame drawn, calls it, and it goes
 straight to the tracing in `host-driving`.
 
 ### The iPhone's scenarios

@@ -1,6 +1,7 @@
 use geometry::Point;
 
 use super::{ScriptRun, joined};
+use crate::drawn_items::SAME_PLACE_SLACK;
 use crate::script::drawn_blocks::DrawnBlockTexts;
 use crate::script::list_drag_steps::ListDragExpectation;
 use crate::script::steps::BlockName;
@@ -37,7 +38,7 @@ impl ScriptRun {
                     .map(|corner| corner.y)
             })
             .collect();
-        let within_a_hundredth = |one: &f32, other: &f32| (one - other).abs() < 0.005;
+        let within_a_hundredth = |one: &f32, other: &f32| (one - other).abs() < SAME_PLACE_SLACK;
         if drawn.len() == expected.len()
             && drawn
                 .iter()
@@ -72,7 +73,7 @@ impl ScriptRun {
             })
             .map(|corner| corner.y);
         match drawn {
-            Some(y) if (y - expected).abs() < 0.005 => Ok(()),
+            Some(y) if (y - expected).abs() < SAME_PLACE_SLACK => Ok(()),
             Some(y) => Err(format!(
                 "expected {expected_text}, but the last frame drew it at {}",
                 to_hundredths(y)

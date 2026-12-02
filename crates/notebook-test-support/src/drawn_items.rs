@@ -338,22 +338,12 @@ fn stroke_bounds(path: &Path, width: f32) -> Option<Rect> {
     }))
 }
 
+/// How far apart two lengths read from frames, or one written to hundredths in a script and one read, may lie and
+/// still be the same: half a hundredth, with room for the rounding of an `f32`.
+pub const SAME_PLACE_SLACK: f32 = 0.006;
+
 fn bounding_box(rects: impl Iterator<Item = Rect>) -> Option<Rect> {
-    rects
-        .map(|rect| {
-            (
-                rect.origin.x,
-                rect.origin.y,
-                rect.origin.x + rect.size.width,
-                rect.origin.y + rect.size.height,
-            )
-        })
-        .reduce(|(left, top, right, bottom), (l, t, r, b)| {
-            (left.min(l), top.min(t), right.max(r), bottom.max(b))
-        })
-        .map(|(left, top, right, bottom)| {
-            Rect::new(Point::new(left, top), Size::new(right - left, bottom - top))
-        })
+    rects.reduce(|covered, rect| covered.union(rect))
 }
 
 fn read_glyph_run(run: &GlyphRun, placing: &Placing) -> Option<(DrawnShape, Colour, Rect)> {

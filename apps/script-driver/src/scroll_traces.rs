@@ -3,16 +3,16 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use geometry::Size;
+use host_contract::Frame;
 use host_driving::scroll_trace::{
-    RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare,
-    named_scroll, trace_native_scrolling, trace_scrolling,
+    FrameContents, RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare,
+    named_scroll, note_frame_contents, trace_native_scrolling, trace_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
-use notebook_test_support::Recipe;
+use notebook_test_support::{FrameWatch, Recipe, WatchedApp, WatchedNotebook};
 
 use crate::NOT_RUN;
-use crate::traced_app::{TracedApp, TracedNotebook};
 
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const BODY_TEXT_SIZE: f64 = 13.0;
@@ -119,11 +119,11 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     let mut window = window_options("Notebook, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
     let traced = if window.frame_log.is_some() {
-        TracedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))
+        WatchedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))
     } else {
-        TracedNotebook::Plain(app)
+        WatchedNotebook::Plain(app)
     };
-    trace_scrolling(TracedApp::new(traced), window, options).map_err(Untraced::Trace)
+    trace_scrolling(WatchedApp::new(traced, ScrollTraceNotes), window, options).map_err(Untraced::Trace)
 }
 
 fn window_options(title: &str) -> WindowOptions {
@@ -133,5 +133,20 @@ fn window_options(title: &str) -> WindowOptions {
         frame_log: None,
         cache_folder: None,
         data_folder: None,
+    }
+}
+
+/// The [`FrameWatch`] of a scroll trace, which tells the trace what each frame showed: how many blocks, how far past
+/// an end, and whether it was the last frame kept.
+#[derive(Debug)]
+struct ScrollTraceNotes;
+
+impl FrameWatch for ScrollTraceNotes {
+    fn frame_drawn(&mut self, app: &NotebookApp, _frame: &Frame) {
+        note_frame_contents(FrameContents {
+            drawn_items: u32::try_from(app.drawn_blocks().len()).unwrap_or(u32::MAX),
+            bounce: app.drawn_bounce(),
+            kept: app.drawn_frame_kept(),
+        });
     }
 }

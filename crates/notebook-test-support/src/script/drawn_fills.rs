@@ -2,8 +2,8 @@ use drawing::Colour;
 use geometry::Rect;
 use host_contract::{Appearance, Frame};
 
-use crate::drawn_items::{DrawnItem, DrawnShape, drawn_items};
-use crate::script::drawn_in_steps::{theme_colour, written_rect};
+use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, drawn_items};
+use crate::script::drawn_in_steps::{themes, written_rect};
 use crate::script::steps::DrawnFill;
 
 /// The rectangles of the fills among `items` in `colour`'s red, green and blue at any opacity, in drawing order.
@@ -27,7 +27,7 @@ pub fn carets_of(items: &[DrawnItem], ink: Colour, caret_width: f32) -> Vec<Rect
         .filter(|item| {
             item.shape == DrawnShape::Fill
                 && item.colour == ink
-                && (item.bounds.size.width - caret_width).abs() < WITHIN_A_HUNDREDTH
+                && (item.bounds.size.width - caret_width).abs() < SAME_PLACE_SLACK
                 && item.bounds.size.height > caret_width
         })
         .map(|item| item.bounds)
@@ -53,7 +53,14 @@ pub fn toolbars_of(items: &[DrawnItem], row_fill: Colour, row_shadow: Colour) ->
         .collect()
 }
 
-const WITHIN_A_HUNDREDTH: f32 = 0.005;
+/// The colour the theme of `appearance` fills `fill` in.
+pub const fn fill_colour(fill: DrawnFill, appearance: Appearance) -> Colour {
+    let (notebook, _) = themes(appearance);
+    match fill {
+        DrawnFill::Selection => notebook.selection,
+        DrawnFill::FoundWord => notebook.found_word,
+    }
+}
 
 /// Checks that `frame` fills nothing in the colour of `fill`, inside clips, fades and scalings too.
 pub fn check_no_fill_drawn(
@@ -61,15 +68,13 @@ pub fn check_no_fill_drawn(
     appearance: Appearance,
     fill: DrawnFill,
 ) -> Result<(), String> {
-    let (what, colour_name) = match fill {
-        DrawnFill::Selection => ("the selection", "selection"),
-        DrawnFill::FoundWord => ("the found word", "found word"),
+    let what = match fill {
+        DrawnFill::Selection => "the selection",
+        DrawnFill::FoundWord => "the found word",
     };
     let frame =
         frame.ok_or_else(|| format!("expected {what} drawn, but no frame has been drawn"))?;
-    let colour = theme_colour(colour_name, appearance)
-        .ok_or_else(|| format!("no theme names a colour \"{colour_name}\""))?;
-    let drawn = fills_of(&drawn_items(frame), colour);
+    let drawn = fills_of(&drawn_items(frame), fill_colour(fill, appearance));
     if drawn.is_empty() {
         return Ok(());
     }

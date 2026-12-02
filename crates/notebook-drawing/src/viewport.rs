@@ -173,8 +173,14 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     (display_list, places)
 }
 
+/// The label the viewport gives each glyph run of `block`: its id's bytes as one number.
+#[must_use]
+pub const fn glyph_run_label(block: BlockId) -> u128 {
+    u128::from_be_bytes(block.id().to_bytes())
+}
+
 fn push_labelled(block_list: DisplayList, block: BlockId, display_list: &mut DisplayList) {
-    let label = u128::from_be_bytes(block.id().to_bytes());
+    let label = glyph_run_label(block);
     for item in block_list.into_items() {
         display_list.push(match item {
             DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {

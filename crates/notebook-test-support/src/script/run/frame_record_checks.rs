@@ -8,10 +8,10 @@ use notebook_editor::{ChromeRegion, Sidebar};
 
 use super::ScriptRun;
 use super::drawn_checks::block_top_of;
-use crate::drawn_items::{DrawnItem, DrawnShape, laid_out_items};
+use crate::drawn_items::{DrawnItem, DrawnShape, SAME_PLACE_SLACK, laid_out_items};
 use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::{carets_of, fills_of, toolbars_of};
-use crate::script::drawn_in_steps::{theme_colour, written_rect};
+use crate::script::drawn_in_steps::{themes, written_rect};
 use crate::script::sidebar_steps::hundredths;
 
 impl ScriptRun {
@@ -22,7 +22,7 @@ impl ScriptRun {
         let app = self.host.app();
         let appearance = self.host.state().preferences.appearance;
         let laid_out = laid_out_items(frame);
-        let colours = RecordColours::of(appearance)?;
+        let colours = RecordColours::of(appearance);
         check_block_tops_against_frame(frame, app)?;
         check_caret_against_frame(app, &laid_out, colours.ink)?;
         check_toolbar_against_frame(frame, app, &laid_out, colours)?;
@@ -39,17 +39,14 @@ struct RecordColours {
 }
 
 impl RecordColours {
-    fn of(appearance: Appearance) -> Result<Self, String> {
-        let colour = |name: &str| {
-            theme_colour(name, appearance)
-                .ok_or_else(|| format!("no theme names a colour \"{name}\""))
-        };
-        Ok(Self {
-            ink: colour("ink")?,
-            paper: colour("paper")?,
-            row_fill: colour("row fill")?,
-            row_shadow: colour("row shadow")?,
-        })
+    const fn of(appearance: Appearance) -> Self {
+        let (notebook, kit) = themes(appearance);
+        Self {
+            ink: notebook.ink,
+            paper: notebook.paper,
+            row_fill: kit.row_fill,
+            row_shadow: kit.row_shadow,
+        }
     }
 }
 
@@ -87,17 +84,13 @@ fn check_block_tops_against_frame(frame: &Frame, app: &NotebookApp) -> Result<()
                 }
             }
             BlockCorner::Recorded(_) => {}
-            BlockCorner::NotDrawn if drawn_blocks_name_blocks_a_bounce_moves_away(bounce) => {}
+            BlockCorner::NotDrawn if bounce != 0 => {}
             BlockCorner::NotDrawn => {
                 return Err(disagreement(&record, "draws none of its glyphs"));
             }
         }
     }
     Ok(())
-}
-
-const fn drawn_blocks_name_blocks_a_bounce_moves_away(bounce: i32) -> bool {
-    bounce != 0
 }
 
 fn check_caret_against_frame(
@@ -150,12 +143,12 @@ fn check_toolbar_against_frame(
         .filter(|item| !is_toolbar_background(item, toolbar, colours))
         .collect();
     for (action_name, control) in app.drawn_controls() {
-        if !within(control, toolbar) || host_draws == Some(control) {
+        if !toolbar.holds_within(control, SAME_PLACE_SLACK) || host_draws == Some(control) {
             continue;
         }
         if toolbar_items
             .iter()
-            .any(|item| within(item.bounds, control))
+            .any(|item| control.holds_within(item.bounds, SAME_PLACE_SLACK))
         {
             continue;
         }
@@ -179,21 +172,6 @@ fn is_toolbar_background(item: &DrawnItem, toolbar: Rect, colours: RecordColours
         }
 }
 
-fn within(inner: Rect, outer: Rect) -> bool {
-    inner.origin.x >= outer.origin.x - WITHIN_A_HUNDREDTH
-        && inner.origin.y >= outer.origin.y - WITHIN_A_HUNDREDTH
-        && inner.origin.x + inner.size.width
-            <= outer.origin.x + outer.size.width + WITHIN_A_HUNDREDTH
-        && inner.origin.y + inner.size.height
-            <= outer.origin.y + outer.size.height + WITHIN_A_HUNDREDTH
-}
-
-fn same_place(one: Rect, other: Rect) -> bool {
-    within(one, other) && within(other, one)
-}
-
-const WITHIN_A_HUNDREDTH: f32 = 0.005;
-
 fn check_sidebars_against_frame(
     app: &NotebookApp,
     laid_out: &[DrawnItem],
@@ -213,7 +191,7 @@ fn check_sidebars_against_frame(
         let paper_fills = fills_of(laid_out, paper);
         if paper_fills
             .iter()
-            .any(|fill| same_place(*fill, place.shown))
+            .any(|fill| fill.near(place.shown, SAME_PLACE_SLACK))
         {
             continue;
         }
@@ -229,7 +207,7 @@ fn check_sidebars_against_frame(
         );
         let same_height: Vec<Rect> = paper_fills
             .into_iter()
-            .filter(|fill| (fill.size.height - place.shown.size.height).abs() < WITHIN_A_HUNDREDTH)
+            .filter(|fill| (fill.size.height - place.shown.size.height).abs() < SAME_PLACE_SLACK)
             .collect();
         return Err(disagreement(
             &record,

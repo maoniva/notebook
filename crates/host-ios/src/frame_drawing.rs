@@ -10,7 +10,7 @@ use objc2_ui_kit::UIView;
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use host_apple::{LayerDrawing, ScrollerHost};
-use host_shared::FrameLog;
+use host_shared::{FrameLog, FramesDrawnBy};
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
@@ -55,7 +55,7 @@ impl FrameDrawing {
         if let Some(frame_log) = frame_log {
             let times = renderer.preparation_times();
             frame_log.graphics_card_ready(
-                renderer.adapter().is_software_driver,
+                FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
                 (times.device, times.shaders),
                 "",
             );
