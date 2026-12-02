@@ -14,8 +14,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
 - A stored image of a frame is `scripts/stored-images/<name>.png`. Running the tests with `UPDATE_STORED_IMAGES=1`
   writes each frame a script compares over its stored image instead of comparing.
-- Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library. A
-  run that passes removes it; one that fails keeps it and says where.
+- Each run makes a new library file under `/var/tmp/notebook-rust/worktrees/<worktree>/scripts/`, so scripts never
+  share a library. A run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
 - The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
   real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
@@ -24,7 +24,7 @@ ticket extends this one format with the steps and expectations it needs. The run
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
   such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
   real window's platform decides those itself. Each script's saved frames, frame log and report go to
-  `/var/tmp/notebook-rust/driven/<name>/`.
+  `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<name>/`.
 
 ## The shape of a script
 

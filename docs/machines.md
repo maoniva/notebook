@@ -23,11 +23,12 @@ when written; check it still holds before relying on it, and fix this file when 
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
   in a folder named after the behaviour or crate the work is about, never after a ticket (`CODING_STANDARDS.md`,
   "Names"): `/var/tmp/notebook-rust/<behaviour>/`.
-- `/var/tmp/notebook-rust/scripts/` and `/var/tmp/notebook-rust/tests/` are shared by every worktree's tests, scripts
-  and `drive` runs at once, a folder `<process id>-<n>` for each, which removes itself when it passes. Remove only a
-  folder you name in full, never by a pattern such as `scripts/3*`: on 23 November 2026 one such clean-up ran during
-  another worktree's `drive` and removed the folders of the scripts it was running, which then failed with "the library
-  cannot be made" and "cannot be removed".
+- Each worktree's tests, scripts and tools write what a run makes under a folder of that worktree's own,
+  `/var/tmp/notebook-rust/worktrees/<worktree>/` (`docs/tasks.md`, "What each task leaves on disk"), so a clean-up
+  there reaches no other worktree's runs. In what is still shared, `/var/tmp/notebook-rust/` outside your own
+  worktree's folder, such as `generated-libraries/` and `runtime/`, remove only a folder you name in full, never by a
+  pattern such as `scripts/3*`. On 23 November 2026, before each worktree had its folder, one such clean-up ran during
+  another worktree's `drive` and removed the folders of the scripts it was running.
 
 ### Stopping what you started
 
@@ -56,9 +57,6 @@ when written; check it still holds before relying on it, and fix this file when 
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
   `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
   tasks do this already.
-- `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
-  worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
-  run only your scripts with `livetree task drive -- <script-name> ...`.
 - The program draws on the graphics card through Vulkan. Under Xvfb the Intel card cannot present (no DRI3, Mesa says
   "No DRI3 support detected"), so the program draws with the software driver, lavapipe, and its frame log says
   `drawing with the software driver`. To use the card, run a headless GNOME Shell (`gnome-shell --wayland --headless
