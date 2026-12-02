@@ -16,7 +16,9 @@ fn check_with_no_names_runs_every_check_in_order() {
          programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
          defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
          source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
-         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\n"
+         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\nprogram-main: ok\n\
+         app-identifiers: ok\n  not checked: names put together at run time or by a macro from pieces\n\
+         tuple-parameters: ok\n  not checked: closures\n"
     );
     assert!(outcome.succeeded);
 }
@@ -29,7 +31,8 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
-         source-size, lint-markers, comments, scroller-requests, sync-engine\n"
+         source-size, lint-markers, comments, scroller-requests, sync-engine, program-main, \
+         app-identifiers, tuple-parameters\n"
     );
     assert!(!outcome.succeeded);
 }
