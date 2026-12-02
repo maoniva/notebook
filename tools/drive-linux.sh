@@ -4,11 +4,17 @@
 # once, each on a virtual X screen of its own, longest first by the frame log of their last run. Each run writes to a
 # folder of its own, /var/tmp/notebook-rust/driven/<time>-<process>/, with the screens' logs and a folder for each
 # script, which holds its frames, frame log and report; the frames of a script that passes are removed. A script
-# that runs under another platform's host abilities is not run. Run it through `livetree task drive`, with script
-# names after `--`. DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of the processors unless set.
+# that runs under another platform's host abilities is not run, nor one of several devices. The run fails when more
+# scripts are not run than most_not_run or most_not_run_on_several_devices below allow, which a full run on Linux
+# set, so a change that quietly stops scripts from running on the real program fails it. Run it through
+# `livetree task drive`, with script names after `--`. DRIVE_SCRIPTS_AT_ONCE sets how many run at once, a third of
+# the processors unless set.
 #
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
+
+most_not_run=117
+most_not_run_on_several_devices=56
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/task-run-linux.sh"
@@ -91,15 +97,28 @@ wait
 passed=0
 failed=0
 not_run=0
+not_run_on_several_devices=0
 for name in "$@"; do
     status=$(cat "$workers_folder/taken-$name/status" 2>/dev/null || echo "no status")
     case "$status" in
         0) passed=$((passed + 1)) ;;
         3) not_run=$((not_run + 1)) ;;
+        4) not_run_on_several_devices=$((not_run_on_several_devices + 1)) ;;
         *) failed=$((failed + 1)) ;;
     esac
 done
 
-echo "Scripts passed: $passed, failed: $failed, not run on this host: $not_run"
+echo "Scripts passed: $passed, failed: $failed, not run on this host: $not_run," \
+    "not run because they are of several devices: $not_run_on_several_devices"
 echo "Frame logs and reports: $run_folder"
-[ "$failed" -eq 0 ] && [ "$passed" -gt 0 ]
+limits_held=true
+if [ "$not_run" -gt "$most_not_run" ]; then
+    echo "$not_run scripts were not run on this host, more than the $most_not_run that tools/drive-linux.sh allows" >&2
+    limits_held=false
+fi
+if [ "$not_run_on_several_devices" -gt "$most_not_run_on_several_devices" ]; then
+    echo "$not_run_on_several_devices scripts of several devices were not run, more than the" \
+        "$most_not_run_on_several_devices that tools/drive-linux.sh allows" >&2
+    limits_held=false
+fi
+[ "$failed" -eq 0 ] && [ "$passed" -gt 0 ] && [ "$limits_held" = true ]

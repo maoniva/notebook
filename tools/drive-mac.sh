@@ -36,7 +36,7 @@ for name in "$@"; do
         status=$?
     case "$status" in
         0) passed=$((passed + 1)) ;;
-        3) not_run=$((not_run + 1)) ;;
+        3 | 4) not_run=$((not_run + 1)) ;;
         *) failed=$((failed + 1)) ;;
     esac
 done

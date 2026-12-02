@@ -23,7 +23,10 @@ ticket extends this one format with the steps and expectations it needs. The run
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
   such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
-  real window's platform decides those itself. Each script's saved frames, frame log and report go to
+  real window's platform decides those itself. A script on a page of the kit's controls and a script of several
+  devices run only on the test host too; `run_script_on` says which of the two passed a script over, and `drive`
+  reports a script of several devices with its own reason. `drive` fails when more scripts are not run than the
+  numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`). Each script's saved frames, frame log and report go to
   `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its own for each run of `drive`.
 
 ## The shape of a script

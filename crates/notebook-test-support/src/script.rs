@@ -131,7 +131,7 @@ pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
 pub fn run_script_file_on(
     path: &Path,
     open_host: &mut OpenScriptHost<'_>,
-) -> Result<(), ScriptFailure> {
+) -> Result<Option<PassedOver>, ScriptFailure> {
     let text = read_script(path)?;
     run_script_on(path, &text, open_host)
 }
@@ -160,13 +160,14 @@ pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
         &mut |app, state, _, _| Ok(Some(test_host(app, state))),
         PagesOfControls::OnTheTestHost,
     )
+    .map(|_| ())
 }
 
 /// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
 /// on the test host.
 ///
-/// A script whose scene names a page of controls runs only on the test host, against the kit's test app, and is
-/// passed over here.
+/// A script whose scene names a page of controls runs only on the test host, against the kit's test app, and so
+/// does a script of several devices; each is passed over here, and the result says which.
 ///
 /// # Errors
 ///
@@ -175,8 +176,17 @@ pub fn run_script_on(
     path: &Path,
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
-) -> Result<(), ScriptFailure> {
+) -> Result<Option<PassedOver>, ScriptFailure> {
     run_on(path, text, open_host, PagesOfControls::PassedOver)
+}
+
+/// Why a host other than the test host passed over a script without opening a host for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassedOver {
+    /// The scene names a page of the kit's controls, which only the test host shows.
+    PageOfControls,
+    /// The scene names several devices, which only the test host runs side by side.
+    SeveralDevices,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,7 +200,7 @@ fn run_on(
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
-) -> Result<(), ScriptFailure> {
+) -> Result<Option<PassedOver>, ScriptFailure> {
     let stored_images = path
         .parent()
         .unwrap_or_else(|| Path::new("."))
@@ -287,7 +297,7 @@ fn run_lines(
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
-) -> Result<(), FailedRun> {
+) -> Result<Option<PassedOver>, FailedRun> {
     let mut scene = Some(SceneLines::default());
     let mut steps = Vec::new();
     let mut last_line = 0;
@@ -340,16 +350,18 @@ fn take_steps(
     stored_images: &Path,
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
-) -> Result<(), FailedRun> {
+) -> Result<Option<PassedOver>, FailedRun> {
     let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
         unreachable!("the scene comes before the first step");
     };
     let mut scene = scene_lines.complete(line)?;
     if let SceneLibrary::Controls(page) = scene.library {
         if pages == PagesOfControls::PassedOver {
-            return Ok(());
+            return Ok(Some(PassedOver::PageOfControls));
         }
-        return take_steps_on_a_page(&scene, page, line, &steps).map_err(FailedRun::from);
+        return take_steps_on_a_page(&scene, page, line, &steps)
+            .map(|()| None)
+            .map_err(FailedRun::from);
     }
     scene.test_host_step = steps.iter().find_map(|(_, step)| match step {
         StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
@@ -363,9 +375,9 @@ fn take_steps(
     });
     if !scene.devices.is_empty() {
         if pages == PagesOfControls::PassedOver {
-            return Ok(());
+            return Ok(Some(PassedOver::SeveralDevices));
         }
-        return take_steps_on_devices(&scene, stored_images, open_host, &steps);
+        return take_steps_on_devices(&scene, stored_images, open_host, &steps).map(|()| None);
     }
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
@@ -386,7 +398,7 @@ fn take_steps(
             });
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 fn take_steps_on_devices(

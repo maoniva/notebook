@@ -35,7 +35,7 @@ fn loaded_at_each_frame(text: &str) -> Vec<Vec<BlockId>> {
             Ok(Some(host))
         },
     );
-    assert_eq!(result.map_err(|failure| failure.to_string()), Ok(()));
+    assert_eq!(result.map_err(|failure| failure.to_string()), Ok(None));
     loaded.take()
 }
 
