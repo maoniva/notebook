@@ -71,7 +71,7 @@ fn commit_file(work: &Path, path: &str, text: &str) {
     fs::create_dir_all(file.parent().expect("a folder")).expect("the file's folder");
     fs::write(file, text).expect("the file");
     git(work, &["add", path]);
-    git(work, &["commit", "--quiet", "-m", path]);
+    git(work, &["commit", "--quiet", "--no-verify", "-m", path]);
 }
 
 fn remote_and_clones(folder: &Path) -> (PathBuf, PathBuf) {
