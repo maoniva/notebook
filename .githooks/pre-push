@@ -83,6 +83,9 @@ while read -r local_ref local_commit remote_ref remote_commit; do
     else
         echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
         livetree task verify </dev/null
+        echo "pre-push: running the real program through livetree task drive and livetree task end-to-end"
+        livetree task drive </dev/null
+        livetree task end-to-end </dev/null
         if changed_paths=$(changed_paths_of_push "$remote_commit" "$local_commit"); then
             touches_sync=$(printf '%s\n' "$changed_paths" | livetree task -- cargo xtask touches-sync)
         else

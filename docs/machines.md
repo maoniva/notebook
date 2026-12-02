@@ -12,10 +12,11 @@ when written; check it still holds before relying on it, and fix this file when 
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
 - A `git push` to `main` or a phase branch first fetches the branch from the remote and refuses the push when the
-  remote has commits the push lacks, or when the remote cannot be read; then it runs `livetree task verify`
-  (`.githooks/pre-push`), and then, when its commits change sync code, `livetree task sync-worker-network-client`,
-  which needs Node and pnpm. Bring the remote's commits in before pushing. When verify queues for long, the idle
-  `ssh` connection to GitHub drops, and the push fails with exit code 141 after verify passed. Keep the connection
+  remote has commits the push lacks, or when the remote cannot be read; then it runs `livetree task verify`,
+  `drive` and `end-to-end` (`.githooks/pre-push`), the last two about 4 minutes more when quiet and 10 under load,
+  and then, when its commits change sync code, `livetree task sync-worker-network-client`, which needs Node and
+  pnpm. Bring the remote's commits in before pushing. When the checks queue for long, the idle `ssh` connection to
+  GitHub drops, and the push fails with exit code 141 after they passed. Keep the connection
   alive:
   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
