@@ -231,7 +231,11 @@ impl Splitter {
                 ')' => depth -= 1,
                 '\\' | '\'' | '"' => {
                     inner.push(character);
-                    let ending = if character == '\\' { None } else { Some(character) };
+                    let ending = if character == '\\' {
+                        None
+                    } else {
+                        Some(character)
+                    };
                     self.take_quoted_into(&mut inner, ending);
                     continue;
                 }

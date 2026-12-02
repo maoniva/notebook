@@ -296,8 +296,14 @@ fn a_commit_pushed_first_on_an_unchecked_branch_is_checked_when_a_phase_branch_b
         "crates/notebook-model/src/lib.rs",
         "Add the note\n\nConflicts:\n\tcrates/notebook-model/src/lib.rs\n",
     );
-    git(&work, &["push", "--quiet", "--no-verify", "origin", "ticket"]);
-    git(&work, &["switch", "--quiet", "-c", "phase-4-notes", "ticket"]);
+    git(
+        &work,
+        &["push", "--quiet", "--no-verify", "origin", "ticket"],
+    );
+    git(
+        &work,
+        &["switch", "--quiet", "-c", "phase-4-notes", "ticket"],
+    );
 
     let refused = push(&work, &["phase-4-notes"]);
 
@@ -313,10 +319,24 @@ fn a_commit_pushed_first_on_an_unchecked_branch_is_checked_when_a_phase_branch_b
 fn rebased_phase_branch(folder: &Path) -> PathBuf {
     let (work, other) = remote_and_clones(folder);
     git(&work, &["switch", "--quiet", "-c", "phase-4-notes"]);
-    commit_file(&work, "crates/notebook-model/src/lib.rs", "pub struct Note;\n");
-    git(&work, &["push", "--quiet", "--no-verify", "origin", "phase-4-notes"]);
-    commit_file(&other, "crates/notebook-view/src/lib.rs", "pub struct View;\n");
-    git(&other, &["push", "--quiet", "--no-verify", "origin", "main"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+    git(
+        &work,
+        &["push", "--quiet", "--no-verify", "origin", "phase-4-notes"],
+    );
+    commit_file(
+        &other,
+        "crates/notebook-view/src/lib.rs",
+        "pub struct View;\n",
+    );
+    git(
+        &other,
+        &["push", "--quiet", "--no-verify", "origin", "main"],
+    );
     git(&work, &["fetch", "--quiet", "origin"]);
     git(&work, &["rebase", "--quiet", "origin/main"]);
     work

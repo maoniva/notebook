@@ -28,7 +28,8 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
                 let mut finder = TupleParameterFinder::default();
                 finder.visit_file(&parsed);
                 for found in finder.found {
-                    let problem = format!("fn {} takes a tuple as one parameter; {WHY}", found.name);
+                    let problem =
+                        format!("fn {} takes a tuple as one parameter; {WHY}", found.name);
                     let mut violation = line_violation(RULE, &file.path, found.line, &problem);
                     violation.place = format!("{}: fn {}", file.path, found.qualified_name);
                     violations.push(violation);
@@ -64,7 +65,11 @@ struct TupleParameterFinder {
 impl<'ast> Visit<'ast> for TupleParameterFinder {
     fn visit_item_impl(&mut self, i: &'ast ItemImpl) {
         let owner = match &*i.self_ty {
-            Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()),
+            Type::Path(path) => path
+                .path
+                .segments
+                .last()
+                .map(|segment| segment.ident.to_string()),
             _ => None,
         };
         self.owners.push(owner.unwrap_or_else(|| "impl".to_owned()));

@@ -71,9 +71,8 @@ fn a_program_library_or_second_program_fails_and_its_other_modules_do_not() {
         .file("apps/desktop/src/opening.rs", "pub fn open() {}\n")
         .check(&["program-main"]);
 
-    let failure = |path: &str, what: &str| {
-        format!("program-main | {path} | rule 16: {path} {what}; {WHY}\n")
-    };
+    let failure =
+        |path: &str, what: &str| format!("program-main | {path} | rule 16: {path} {what}; {WHY}\n");
     assert_eq!(
         outcome.output,
         failure(

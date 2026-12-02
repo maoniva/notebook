@@ -244,7 +244,8 @@ fn a_step_list_that_rustfmt_wrapped_is_read_across_its_lines() {
 
 #[test]
 fn a_sync_file_part_whose_steps_cannot_be_read_cannot_run() {
-    let unread = sync_tables("the step").replace("steps: &[VERSION_1, VERSION_2],", "steps: STEPS,");
+    let unread =
+        sync_tables("the step").replace("steps: &[VERSION_1, VERSION_2],", "steps: STEPS,");
     let outcome = small_workspace("shared_numbers_unread_steps")
         .file(SYNC_TABLES, &unread)
         .check(&["shared-numbers"]);

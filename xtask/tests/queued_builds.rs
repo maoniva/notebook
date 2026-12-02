@@ -238,8 +238,14 @@ fn a_task_script_run_by_another_script_outside_the_queue_fails_at_the_call() {
 fn a_script_of_the_same_name_in_another_folder_is_not_the_task() {
     let outcome = small_workspace("queued_builds_same_name")
         .file(".ltconf", TASKS)
-        .file("tools/drive.sh", "#!/bin/sh\ncargo build -p notebook-script-driver\n")
-        .file("tools/ios/drive.sh", "#!/bin/sh\nxcrun simctl io booted screenshot\n")
+        .file(
+            "tools/drive.sh",
+            "#!/bin/sh\ncargo build -p notebook-script-driver\n",
+        )
+        .file(
+            "tools/ios/drive.sh",
+            "#!/bin/sh\nxcrun simctl io booted screenshot\n",
+        )
         .file(
             "tools/ios/run.sh",
             "#!/bin/sh\nhere=\"$(dirname \"$0\")\"\nbash \"$here/drive.sh\" ref\n",

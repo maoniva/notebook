@@ -150,7 +150,11 @@ fn task_command_words(root: &Path) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-fn queued_scripts(scripts: &[Script], calls: &[ScriptCall], task_words: &[String]) -> Vec<Queueing> {
+fn queued_scripts(
+    scripts: &[Script],
+    calls: &[ScriptCall],
+    task_words: &[String],
+) -> Vec<Queueing> {
     let mut queueing: Vec<Queueing> = scripts
         .iter()
         .map(|script| {
@@ -215,7 +219,11 @@ fn exits_first(commands: &[ShellCommand]) -> bool {
 }
 
 fn command_texts(command: &ShellCommand) -> Vec<&str> {
-    command.words.iter().map(|word| word.text.as_str()).collect()
+    command
+        .words
+        .iter()
+        .map(|word| word.text.as_str())
+        .collect()
 }
 
 fn script_calls(scripts: &[Script]) -> Vec<ScriptCall> {

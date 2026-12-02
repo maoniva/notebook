@@ -83,7 +83,9 @@ fn read_fragments(glossary: &str) -> Result<Vec<KeptOutFragment>, String> {
     for field in not_in_code_fields(glossary) {
         let line_number = field.line_number;
         let term = field.term.ok_or_else(|| {
-            format!("{GLOSSARY_FILE}:{line_number} has a _Not in code_ field outside a term's entry")
+            format!(
+                "{GLOSSARY_FILE}:{line_number} has a _Not in code_ field outside a term's entry"
+            )
         })?;
         for fragment in field.text.split(',') {
             let words: Vec<String> = fragment.split_whitespace().map(str::to_lowercase).collect();
@@ -110,7 +112,10 @@ fn not_in_code_fields(glossary: &str) -> Vec<NotInCodeField<'_>> {
         let starts_field = line.starts_with(FIELD_START) || line.starts_with(TERM_START);
         if line.is_empty() {
             term = None;
-        } else if let Some(name) = line.strip_prefix(TERM_START).and_then(|rest| rest.strip_suffix(TERM_END)) {
+        } else if let Some(name) = line
+            .strip_prefix(TERM_START)
+            .and_then(|rest| rest.strip_suffix(TERM_END))
+        {
             term = Some(name);
         } else if let Some(text) = line.strip_prefix(NOT_IN_CODE_FIELD) {
             fields.push(NotInCodeField {
