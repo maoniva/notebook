@@ -1,0 +1,34 @@
+# On the Mac the window's own buttons sit over the app area, at 9 9, 60 by 14, as the macOS host reports them for a
+# window with the standard title bar. The sidebars' buttons, 28 by 26, sit level with them, centred on their height,
+# at 9 + (14 - 26) / 2 = 3 from the top: the notes sidebar's 8 to the right of them, at 9 + 60 + 8 = 77, and the info
+# sidebar's 12 from the right edge, at 1200 - 12 - 28 = 1160. They stay there while the sidebars open and close, and
+# a click there toggles the sidebar.
+library small
+host macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect button "Show Notes Sidebar" at 77 3, 28 by 26
+expect button "Show Notes Sidebar" is on
+expect button "Show Info Sidebar" at 1160 3, 28 by 26
+expect button "Show Info Sidebar" is plain
+
+click at 91 16
+expect handled
+wait 1000 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect button "Show Notes Sidebar" at 77 3, 28 by 26
+expect button "Show Notes Sidebar" is plain
+
+click at 1174 16
+expect handled
+wait 1000 ms
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect button "Show Info Sidebar" at 1160 3, 28 by 26
+expect button "Show Info Sidebar" is on
+expect button "Show Notes Sidebar" at 77 3, 28 by 26
