@@ -126,14 +126,14 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         println!("{said}");
         return ExitCode::from(NOT_RUN);
     }
-    if let Ok(Some(PassedOver::SeveralDevices)) = result {
+    if result == Ok(Some(PassedOver::SeveralDevices)) {
         println!(
             "{}: not run: the script runs on several devices, which only the test host runs side by side",
             script.display()
         );
         return ExitCode::from(NOT_RUN_ON_SEVERAL_DEVICES);
     }
-    if let Ok(Some(PassedOver::PageOfControls)) = result {
+    if result == Ok(Some(PassedOver::PageOfControls)) {
         not_run = Some(
             "the script runs on a page of the kit's controls, which only the test host shows"
                 .to_owned(),
