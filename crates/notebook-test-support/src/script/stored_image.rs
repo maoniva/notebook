@@ -4,11 +4,13 @@ use drawing_vello::Image;
 
 const UPDATE_VARIABLE: &str = "UPDATE_STORED_IMAGES";
 const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
+const DRAWN_IMAGES_FOLDER_VARIABLE: &str = "NOTEBOOK_DRAWN_IMAGES_FOLDER";
 
 /// Compares `image` with the stored image `name` in `folder`, or stores it there when `UPDATE_STORED_IMAGES` is
 /// set. Each channel of each pixel may differ from the stored one by `channel_tolerance`, the most a host's renderer
 /// may differ from the processor renderer the stored images were drawn with. An image that differs by more is
-/// written to the drawn images folder, to be looked at.
+/// written to the drawn images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as a
+/// run's own, or else the one every run shares.
 pub fn compare_with_stored_image(
     image: Image,
     folder: &Path,
@@ -32,8 +34,10 @@ pub fn compare_with_stored_image(
     {
         return Ok(());
     }
-    let drawn_path = PathBuf::from(DRAWN_IMAGES_FOLDER).join(format!("{name}.png"));
-    std::fs::create_dir_all(DRAWN_IMAGES_FOLDER)
+    let drawn_folder = std::env::var_os(DRAWN_IMAGES_FOLDER_VARIABLE)
+        .map_or_else(|| PathBuf::from(DRAWN_IMAGES_FOLDER), PathBuf::from);
+    let drawn_path = drawn_folder.join(format!("{name}.png"));
+    std::fs::create_dir_all(&drawn_folder)
         .and_then(|()| std::fs::write(&drawn_path, &drawn_png))
         .map_err(|error| {
             format!(

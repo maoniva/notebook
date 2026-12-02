@@ -35,6 +35,7 @@ GRAPHICS_CARD_CHANNEL_DIFFERENCE = 2
 CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
 SCREEN_SIZE = (1200, 900)
 WINDOW_TITLE = "Notebook"
+WINDOW_LOOKUP_SECONDS = 10
 PLAIN_KEYBOARD_ENGINE = "xkb:us::eng"
 PINYIN_ENGINE = "libpinyin"
 KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox"]
@@ -161,7 +162,13 @@ class Session:
             )
         wait_until(lambda: "presented" in self.frame_log_text(), 10, "the program presented no frame")
         self.window = self.find_window()
-        self.xdotool("windowfocus", "--sync", self.window)
+        try:
+            subprocess.run(["xdotool", "windowfocus", "--sync", self.window], check=True, timeout=WINDOW_LOOKUP_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise CheckFailed(
+                "the window %s on the display %s did not take the keyboard's focus within %d s"
+                % (self.window, self.display, WINDOW_LOOKUP_SECONDS)
+            )
         time.sleep(0.3)
 
     def find_window(self):
@@ -174,7 +181,12 @@ class Session:
             found[:] = result.stdout.split()
             return bool(found)
 
-        wait_until(window_shown, 10, "the program's window was not found")
+        wait_until(
+            window_shown,
+            WINDOW_LOOKUP_SECONDS,
+            'no window titled "%s" was found on the display %s within %d s'
+            % (WINDOW_TITLE, self.display, WINDOW_LOOKUP_SECONDS),
+        )
         return found[0]
 
     def close(self):
