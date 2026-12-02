@@ -217,6 +217,76 @@ fn full_name_in(name: &[u8]) -> Option<String> {
     found
 }
 
+impl FontTables<'_> {
+    /// The character the font's `cmap` table maps to glyph `id`, the lowest where several map to it, or `None` when
+    /// none does. It reads a format 12 subtable for Unicode where the font has one, and a format 4 one otherwise.
+    pub fn character_of(&self, id: u32) -> Option<char> {
+        let cmap = self.font.table(*b"cmap")?;
+        let subtable_count = usize::from(read_u16(cmap, 2)?);
+        let subtables: Vec<&[u8]> = (0..subtable_count)
+            .filter_map(|index| {
+                let offset = usize::try_from(read_u32(cmap, 4 + 8 * index + 4)?).ok()?;
+                cmap.get(offset..)
+            })
+            .collect();
+        let of_format = |format: u16| {
+            subtables
+                .iter()
+                .find(|subtable| read_u16(subtable, 0) == Some(format))
+        };
+        if let Some(subtable) = of_format(12) {
+            return character_in_segmented_coverage(subtable, id);
+        }
+        of_format(4).and_then(|subtable| character_in_segment_mapping(subtable, id))
+    }
+}
+
+fn character_in_segmented_coverage(subtable: &[u8], id: u32) -> Option<char> {
+    let group_count = usize::try_from(read_u32(subtable, 12)?).ok()?;
+    (0..group_count)
+        .filter_map(|group| {
+            let at = 16 + 12 * group;
+            let first_character = read_u32(subtable, at)?;
+            let last_character = read_u32(subtable, at + 4)?;
+            let first_glyph = read_u32(subtable, at + 8)?;
+            let steps = id.checked_sub(first_glyph)?;
+            let character = first_character.checked_add(steps)?;
+            (character <= last_character).then_some(character)
+        })
+        .min()
+        .and_then(char::from_u32)
+}
+
+fn character_in_segment_mapping(subtable: &[u8], id: u32) -> Option<char> {
+    let segment_count = usize::from(read_u16(subtable, 6)? / 2);
+    let ends_at = 14;
+    let starts_at = ends_at + 2 * segment_count + 2;
+    let deltas_at = starts_at + 2 * segment_count;
+    let id_range_offsets_at = deltas_at + 2 * segment_count;
+    (0..segment_count)
+        .filter_map(|segment| {
+            let last = read_u16(subtable, ends_at + 2 * segment)?;
+            let first = read_u16(subtable, starts_at + 2 * segment)?;
+            let delta = read_u16(subtable, deltas_at + 2 * segment)?;
+            let segment_range_offset_at = id_range_offsets_at + 2 * segment;
+            let range_offset = usize::from(read_u16(subtable, segment_range_offset_at)?);
+            (first..=last).find(|&character| {
+                let glyph = if range_offset == 0 {
+                    Some(character.wrapping_add(delta))
+                } else {
+                    let place =
+                        segment_range_offset_at + range_offset + 2 * usize::from(character - first);
+                    read_u16(subtable, place)
+                        .filter(|glyph| *glyph != 0)
+                        .map(|glyph| glyph.wrapping_add(delta))
+                };
+                glyph.map(u32::from) == Some(id)
+            })
+        })
+        .min()
+        .and_then(|character| char::from_u32(u32::from(character)))
+}
+
 fn fixed_value(fixed: i32) -> f32 {
     let [whole_high, whole_low, fraction_high, fraction_low] = fixed.to_be_bytes();
     let whole = i16::from_be_bytes([whole_high, whole_low]);

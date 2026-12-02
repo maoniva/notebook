@@ -3,7 +3,8 @@
 # block's top is 266, at 266 - 8 - 36 = 222, kept 12 from the left edge, so its right end is at 366.
 #
 # At 320 wide the block's top is 256, so the bar floats at 256 - 44 = 212, and it is 320 - 24 = 296 wide: its row of
-# 326 scrolls inside it, by at most 30. Bold's middle is 107 + 13 from the row's start.
+# 326 scrolls inside it, by at most 30. Bold's middle is 107 + 13 from the row's start, and 5 of body shows at the
+# bar's right end, as its description says.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -24,7 +25,7 @@ app area 320 by 600
 refresh
 expect toolbar at 12 212 296 by 36
 expect control for bold at 119 217, 26 by 26
-expect no control for body
+expect control for body at 303 217, 5 by 26
 
 # A press on large heading that moves 50 to the left holds large heading until the mouse leaves it, scrolls nothing,
 # and changes nothing once released away from it: a mouse's drag never scrolls the row (`toolbar-row-scrolls-on-linux`

@@ -267,5 +267,6 @@ fn glyph_run_of(
                 place: Point::new(glyph.x + shift_right, glyph.y + shift_down),
             })
             .collect(),
+        label: None,
     })
 }

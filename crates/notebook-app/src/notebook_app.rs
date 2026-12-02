@@ -304,10 +304,6 @@ impl NotebookApp {
         &self.last_frame.blocks
     }
 
-    pub(crate) const fn drawn_scrolled_distance(&self) -> i64 {
-        self.last_frame.scrolled_distance
-    }
-
     /// The numbers the last frame drew before its numbered items, top to bottom.
     ///
     /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.

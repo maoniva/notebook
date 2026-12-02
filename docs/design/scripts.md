@@ -218,7 +218,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect paste control ink <r> <g> <b> <a> on <r> <g> <b> <a>` | The colours the last frame named for the platform's paste control's word and for behind it, each as red, green, blue and alpha from 0 to 255 |
 | `platform paste control pressed` | The person presses the platform's own paste control the last frame named, whole or on the part that shows of a partly clipped one, which comes to the app as `PlatformPasteControlPressed`; it fails on a host without one, when the last frame named none, or when it named one taking no presses |
 | `expect edit menus shown <n>` | How many times the app asked the host to show the platform's edit menu (`ShowEditMenu`) |
-| `expect control for <action> at <x> <y>, <w> by <h>` | The last frame drew the control that names the action, such as `new note`, with its top left corner at that point of the app area and that size; `expect no control for <action>` when it drew none |
+| `expect control for <action> at <x> <y>, <w> by <h>` | The app describes the control that names the action, such as `new note`, as showing with its top left corner at that point of the app area and that size, cut to the toolbar's bar; `expect no control for <action>` when none of it shows (below) |
 | `expect control for <action> ink at <x> <y>, <w> by <h> device pixels` | The last frame, drawn as a screen of its scale shows it, put the ink of the control that names the action in that rectangle of device pixels, counted from the app area's top left corner: the device pixels inside the circle of the control's fill that differ by more than 16 in a channel from the colour most of that circle is. It holds where a label or picture sits in its control at each scale; the control should be drawn with no fill, or with one fill across the circle |
 | `expect device pixels at <x> <y> <r> <g> <b>, <r> <g> <b>, ...` | The last frame, drawn as a screen of its scale shows it, gave the device pixels from that one rightwards, counted from the app area's top left corner, these colours, each as red, green and blue from 0 to 255: it shows how lines a fraction of a pixel apart fall on a screen's pixels |
 | `expect hit kind at <x> <y> <kind>` | What the app says lies under the point when a host asks before letting one of the platform's gestures begin: `text`, `control` or `background` |
@@ -228,15 +228,60 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect saved window place <w> by <h>`, `... at <x> <y>`, `... maximised` | The window's place in the library file now, read through storage, written as in `window placed`; `expect no saved window place` when the file holds none |
 | `expect library notebooks "<name>" with <n> notes, ...` | Every notebook the library file holds now, read through storage as the launch read lists them, by name without regard to case, each with how many notes it holds that are not deleted (`with 1 note` for one). What is not saved yet is not in the file, so a script waits for the save first (#130) |
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
-| `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
+| `expect no drift` | Every block drawn in both of the last two frames moved on screen by how far scrolling moved the viewport between them, as the app counts it, to within a pixel, so keeping the viewport anchor or putting blank paper right moved nothing on screen; it reads where the frames drew the blocks' glyphs (below) |
 | `expect drawn in <x> <y> <w> by <h> <item>, <item>, ...` | The items the last frame drew whose bounds share part of that rectangle of the app area include these, in the order it drew them, each written as below; with `and no others` after the list, they are all of them, and `expect drawn in <x> <y> <w> by <h> nothing` says it drew none there. It reads the display list (below), and a failure writes the whole line as what the frame drew there would make it pass, to copy |
 
 ### What the frame drew
 
 The expectations of what the last frame drew read the frame the app gave the host (`ScriptHost::last_frame`), not
-the records the app keeps of what it meant to draw: `expect drawn in`, `expect no selection drawn`, `expect no
-found word drawn` and `expect focus on <control> drawn` read it today, and `expect frame like`, `expect over the selection like` and the device pixel
-expectations draw it into pixels. The others named "drawn" still read the app's records (#357 moves them).
+the records the app keeps of what it meant to draw. These read the display list, as below: `expect drawn in`,
+`expect block tops`, `expect blocks drawn at`, `expect note … drawn at`, `expect lifted item drawn at`, `expect no
+drift`, `expect list numbers`, `expect caret drawn at`, `expect no caret drawn`, `expect selection drawn` and `expect
+no selection drawn`, `expect found word drawn` and `expect no found word drawn`, `expect focus on <control> drawn`
+and `expect toolbar at`. `expect frame like`, `expect over the selection like` and the device pixel expectations draw
+it into pixels. `expect blocks drawn` and `expect paper in place of blocks` still read the app's records, and those
+that say a state rather than a drawing stay on the app: `expect viewport offset`, `expect bounce`, `expect no toolbar` (the toolbar is not shown
+taking presses, though it may still be drawn fading out), `expect toolbar opacity`, `expect toolbar scale`, `expect
+toolbar controls` and the sidebars' places. `expect control for`, its `ink at` form, and `press control for` and
+`click control for` find the control through the app's control descriptions (below).
+
+**Blocks.** The notebook's drawing labels each glyph run of a block, its list marker's among them, with the block's
+id (`GlyphRun::label`), and a block's runs are all placed from the top left corner of its text. So a block's place on
+screen is read from its runs: their origin, the rightmost for a list item, less where its text sits in it (its indent
+and list marker across, the space above it down, `NotebookApp::block_text_offset`). A label is needed because place
+alone is ambiguous: the runs of the sidebars, a menu, the toolbar or a dialog lie over the notebook view's, and a list
+drag draws a lifted item over other blocks. The runs a clip hides count, as the lines of a block partly out of the
+viewport are. The blocks checked are those the app records it drew and placed in the frame, in notebook order; a
+block the frame drew no run of fails as not drawn, except one that draws no glyphs (blank, or an untouched section
+break), whose place is the app's record.
+
+- `expect block tops` is each block's place on screen plus the viewport offset and the bounce the frame was drawn
+  with, up to the whole pixel, since a scroller's fraction of a pixel draws the notes up by under one. A block a list
+  drag draws away from its place shows no block top, so its block top is the app's record.
+- `expect blocks drawn at`, `expect note … drawn at` and `expect lifted item drawn at` are each block's place on
+  screen as read.
+- `expect no drift` compares where the runs of each block drawn in both of the last two frames lie with how far
+  scrolling and the bounce moved the notes between them, as the app counts the scroll
+  (`NotebookApp::drawn_scrolled_distance`); a move of a pixel or more beside them is drift. The viewport offset alone
+  would not do, since keeping the viewport anchor changes it without moving what is on screen.
+- `expect list numbers` reads, for each block, the characters of its run left of its text, through the font's `cmap`
+  table, and takes the number before a full stop.
+
+**The caret** is a fill in the theme's ink, as wide as the caret at the text size and taller than wide. `expect caret
+drawn at` passes when one lies at that point, and `expect no caret drawn` when none is drawn.
+
+**The selection and the found word** are the fills in the theme's colour for them, at any opacity.
+
+**The toolbar** is a rounded rectangle in the kit's row fill drawn just after the shadow it casts in the row shadow,
+read where the display list lays them out before the fade and the scaling the toolbar comes and goes with, which
+`expect toolbar opacity` and `expect toolbar scale` check. A toolbar placed but faded to nothing is not in the display
+list, so while the toolbar's opacity is 0 `expect toolbar at` reads the app's record.
+
+**Controls** are found by their descriptions (`DescribesControls`): the new note control by its name, the more menu's
+item that opens the edit menu as the more menu's part, and a control of the toolbar's row as the toolbar's part with
+the label the toolbar's tables give its action. The rectangle is what shows of the control, cut to the toolbar's bar;
+a control none of which shows is none. The new note control a pull draws has no description and is found where the
+app records it drew it.
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
 the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,

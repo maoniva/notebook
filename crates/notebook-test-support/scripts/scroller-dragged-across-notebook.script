@@ -73,8 +73,10 @@ move scroller notebook by -138460 dragging
 refresh
 expect block tops 200 234 554 588 700 786
 
-# At the start, each move that still draws a frame draws the blocks there.
-repeat until no frame, move scroller notebook by -138460 dragging, refresh, expect block tops 200 234 554 588 700
+# At the start, each move past it that still draws a frame draws the notes as far below the top as the scroller is
+# past the start, a bounce of 138303 and more, so the frame shows no block, though the app's record of the blocks it
+# drew still lists those at the start.
+repeat until no frame, move scroller notebook by -138460 dragging, refresh, expect block tops none
 expect viewport offset 0
 expect block reads 20 around a place
 expect scroller moves notebook 2630897 of 2769895 for keep motion, 2077057 of 2771195 for keep motion, 1938597 of 2771921 for keep motion, 692457 of 2771811 for keep motion, 553997 of 2771577 for keep motion, 415537 of 2771053 for keep motion, 138617 of 2771005 for keep motion, 157 of 2770773 for keep motion

@@ -1,6 +1,50 @@
+use geometry::{Point, whole_pixels_at_most};
+
 use super::{ScriptRun, joined};
+use host_contract::Frame;
+use notebook_app::NotebookApp;
+
+use notebook_drawing::Typography;
+
+use crate::drawn_items::{drawn_items, placed_glyph_runs};
+use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts, label_of};
+use crate::script::drawn_fills::carets_of;
+use crate::script::drawn_in_steps::theme_colour;
 
 impl ScriptRun {
+    pub(super) fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {
+        let said = |place: Option<Point>| {
+            place.map_or_else(
+                || "no caret".to_owned(),
+                |place| format!("the caret at {} {}", place.x, place.y),
+            )
+        };
+        let Some(frame) = self.host.last_frame() else {
+            return Err(format!(
+                "expected {} drawn, but no frame has been drawn",
+                said(expected)
+            ));
+        };
+        let appearance = self.host.state().preferences.appearance;
+        let ink = theme_colour("ink", appearance).ok_or("no theme names a colour \"ink\"")?;
+        let caret_width =
+            f32::from(Typography::at_text_size(self.host.app().text_size()).caret_width);
+        let carets: Vec<Point> = carets_of(&drawn_items(frame), ink, caret_width)
+            .into_iter()
+            .map(|rect| rect.origin)
+            .collect();
+        let drawn = match expected {
+            Some(place) if carets.contains(&place) => return Ok(()),
+            None if carets.is_empty() => return Ok(()),
+            _ => carets.first().copied(),
+        };
+        Err(format!(
+            "expected {} drawn, but the last frame drew {}",
+            said(expected),
+            said(drawn)
+        ))
+    }
+
     pub(super) fn check_same_frame_drawn_again(&mut self) -> Result<(), String> {
         let said = "expected drawing again to give the same frame";
         let before = self
@@ -64,18 +108,39 @@ impl ScriptRun {
     }
 
     pub(super) fn check_block_tops(&self, expected: &[u64]) -> Result<(), String> {
-        let expected_text = joined(expected.iter());
-        if !self.host.has_drawn_frame() {
+        let expected_text = if expected.is_empty() {
+            "none".to_owned()
+        } else {
+            joined(expected.iter())
+        };
+        let Some(frame) = self.host.last_frame() else {
             return Err(format!(
                 "expected the block tops {expected_text}, but no frame has been drawn"
             ));
-        }
-        let drawn: Vec<u64> = self
-            .host
-            .app()
+        };
+        let app = self.host.app();
+        let texts = DrawnBlockTexts::of(frame);
+        let viewport_offset = app.drawn_viewport_offset();
+        let bounce = app.drawn_bounce();
+        let drawn: Vec<u64> = app
             .drawn_blocks()
             .iter()
-            .map(|placed| placed.block_top)
+            .filter_map(|placed| {
+                let (_, recorded_at) = app
+                    .blocks_drawn_at()
+                    .iter()
+                    .find(|(block, _)| *block == placed.block)?;
+                if block_top_of(recorded_at.y, viewport_offset, bounce) != placed.block_top {
+                    return Some(placed.block_top);
+                }
+                match texts.corner_of(app, placed.block, Point::default()) {
+                    BlockCorner::Read(corner) => {
+                        Some(block_top_of(corner.y, viewport_offset, bounce))
+                    }
+                    BlockCorner::Recorded(_) => Some(placed.block_top),
+                    BlockCorner::NotDrawn => None,
+                }
+            })
             .collect();
         if drawn == expected {
             return Ok(());
@@ -98,13 +163,13 @@ impl ScriptRun {
                 joined(numbers.iter())
             }
         };
-        if !self.host.has_drawn_frame() {
+        let Some(frame) = self.host.last_frame() else {
             return Err(format!(
                 "expected the list numbers {}, but no frame has been drawn",
                 shown(expected)
             ));
-        }
-        let drawn = self.host.app().drawn_list_numbers();
+        };
+        let drawn = list_numbers_drawn(frame, self.host.app());
         if drawn == expected {
             return Ok(());
         }
@@ -114,4 +179,27 @@ impl ScriptRun {
             shown(&drawn)
         ))
     }
+}
+
+fn block_top_of(screen_y: f32, viewport_offset: u64, bounce: i32) -> u64 {
+    let screen_top = -i64::from(whole_pixels_at_most(SCREEN_PIXEL_SLACK - screen_y));
+    let block_top = i128::from(screen_top) + i128::from(viewport_offset) + i128::from(bounce);
+    u64::try_from(block_top).unwrap_or(0)
+}
+
+const SCREEN_PIXEL_SLACK: f32 = 0.001;
+
+fn list_numbers_drawn(frame: &Frame, app: &NotebookApp) -> Vec<u32> {
+    let runs = placed_glyph_runs(frame);
+    let texts = DrawnBlockTexts::of(frame);
+    app.drawn_blocks()
+        .iter()
+        .filter_map(|placed| {
+            let label = label_of(placed.block);
+            let text_left = texts.text_corner(placed.block)?.x;
+            runs.iter()
+                .filter(|run| run.label == Some(label) && run.origin.x < text_left)
+                .find_map(|marker| marker.characters().strip_suffix('.')?.parse().ok())
+        })
+        .collect()
 }

@@ -1,13 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
 use geometry::{Point, Rect, Scale, Scaling, Size};
 use host_contract::Frame;
 use host_test::TestHost;
 use notebook_test_support::{ScriptHost, run_script, run_script_on};
 
-use crate::other_hosts::WatchedHost;
+use crate::other_hosts::{ChangedFrames, FrameChange, WatchedHost};
 use crate::support::remove_kept_library;
 
 const SCENE: &str = "library small
@@ -109,6 +109,8 @@ fn failure_on_planted_frame(step: &str, display_list: DisplayList) -> Result<(),
                 finish_failure: None,
                 drawn_image: None,
                 planted_frame: planted.clone(),
+                frame_change: None,
+                changed_frames: ChangedFrames::default(),
             });
             Ok(Some(host))
         },
@@ -184,5 +186,119 @@ fn drawn_in_writes_items_inside_clips_fades_and_scalings_as_they_show() {
              says: expect drawn in 0 0 480 by 360 fill #c7dcfa33 20 20 10 by 40 and no others"
                 .to_owned()
         )
+    );
+}
+
+fn run_with_frames_changed(name: &str, steps: &str, change: FrameChange) -> Result<(), String> {
+    let text = format!("{SCENE}{steps}");
+    run_script_on(&script_path(name), &text, &mut |app, state, _, _| {
+        let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
+            host: TestHost::new(app, state),
+            steps: Rc::default(),
+            loaded_at_each_frame: Rc::default(),
+            finish_failure: None,
+            drawn_image: None,
+            planted_frame: None,
+            frame_change: Some(change),
+            changed_frames: ChangedFrames::default(),
+        });
+        Ok(Some(host))
+    })
+    .map_err(|failure| {
+        remove_kept_library(&failure);
+        let message = failure.to_string();
+        let prefix = format!("{}:", script_path(name).display());
+        message.strip_prefix(&prefix).unwrap_or(&message).to_owned()
+    })
+}
+
+fn glyph_runs_moved_down(list: &DisplayList, down: f32) -> DisplayList {
+    let mut moved = DisplayList::new();
+    for item in list.items() {
+        moved.push(match item {
+            DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
+                origin: Point::new(run.origin.x, run.origin.y + down),
+                ..run.clone()
+            }),
+            DisplayItem::Clip {
+                rect,
+                corner_radius,
+                items,
+            } => DisplayItem::Clip {
+                rect: *rect,
+                corner_radius: *corner_radius,
+                items: glyph_runs_moved_down(items, down),
+            },
+            DisplayItem::Faded { opacity, items } => DisplayItem::Faded {
+                opacity: *opacity,
+                items: glyph_runs_moved_down(items, down),
+            },
+            DisplayItem::Scaled { scaling, items } => DisplayItem::Scaled {
+                scaling: *scaling,
+                items: glyph_runs_moved_down(items, down),
+            },
+            other => other.clone(),
+        });
+    }
+    moved
+}
+
+fn with_glyph_runs_moved_down(frame: &Frame, down: f32) -> Frame {
+    Frame {
+        display_list: glyph_runs_moved_down(&frame.display_list, down),
+        ..frame.clone()
+    }
+}
+
+#[test]
+fn the_block_tops_the_frame_draws_pass_block_tops() {
+    assert_eq!(
+        run_with_frames_changed(
+            "block-tops-as-drawn",
+            "refresh\nexpect block tops 5715\n",
+            |_, frame| frame.clone(),
+        ),
+        Ok(())
+    );
+}
+
+#[test]
+fn glyph_runs_one_pixel_below_their_block_tops_fail_block_tops() {
+    assert_eq!(
+        run_with_frames_changed(
+            "block-tops-one-pixel-off",
+            "refresh\nexpect block tops 5715\n",
+            |_, frame| with_glyph_runs_moved_down(frame, 1.0),
+        ),
+        Err("6: expected the block tops 5715, but the last frame drew 5716".to_owned())
+    );
+}
+
+#[test]
+fn the_notes_drawn_further_down_in_the_second_frame_show_as_drift() {
+    assert_eq!(
+        run_with_frames_changed(
+            "notes-moved-in-the-second-frame",
+            "refresh\nforce frame\nexpect no drift\n",
+            |number, frame| {
+                let down = if number == 2 { 3.0 } else { 0.0 };
+                with_glyph_runs_moved_down(frame, down)
+            },
+        ),
+        Err("7: expected no drift, but block 1 of the last frame moved 3 pixels down on screen while scrolling \
+             moved the viewport 0 pixels down"
+            .to_owned())
+    );
+}
+
+#[test]
+fn notes_drawn_where_they_were_in_both_frames_show_no_drift() {
+    assert_eq!(
+        run_with_frames_changed(
+            "notes-in-place-in-both-frames",
+            "refresh\nforce frame\nexpect no drift\n",
+            |_, frame| frame.clone(),
+        ),
+        Ok(())
     );
 }
