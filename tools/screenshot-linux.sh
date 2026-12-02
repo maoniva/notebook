@@ -10,7 +10,11 @@
 # left of every screen, as at a first launch, and the text column lies beside it. With no window manager
 # the window has no keyboard focus, so it is given the focus before the keys, which starts the caret blinking. It
 # also counts the frames presented at launch, while nothing happens, after the wheel, after the click, after the
-# keys, while typing, after the drag, after the click on bold and around the list drag, and fails if the program does not end by itself once asked to close.
+# keys, while typing, after the drag, after the click on bold and around the list drag, from the frame log's
+# "frame <n> presented:" lines, and fails if the program does not end by itself once asked to close. It reads the
+# caret and the selection from what the program last told the input method after the click, the keys and the drag,
+# in the frame log, and fails unless each is the literal one below that the step gives on the large generated
+# library.
 # Each run writes to a folder of its own, /var/tmp/notebook-rust/screenshots/<time>-<process>/, unless a folder is
 # given. Run it through `livetree task screenshot`.
 #
@@ -31,6 +35,9 @@ bold_control_place="557 209"
 list_marker_place="292 372"
 list_drag_middle="292 402"
 list_drag_end="292 432"
+caret_after_click="cursor 1635, anchor 1635, caret area 602 435, 2 by 20"
+caret_after_keys="cursor 1886, anchor 1886, caret area 630 495, 2 by 20"
+selection_after_drag="cursor 2471, anchor 790, caret area 900 641, 2 by 20"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
@@ -80,8 +87,23 @@ while [ ! -s "$display_number_file" ]; do
 done
 display=":$(cat "$display_number_file")"
 
+frames_presented_in() {
+    grep -c "^frame [0-9]* presented:" "$1" || true
+}
+
 frames() {
-    grep -c "presented" "$output_folder/frames.log" || true
+    frames_presented_in "$output_folder/frames.log"
+}
+
+frame_log_lines() {
+    wc -l <"$output_folder/frames.log"
+}
+
+# What the program last told the input method of the caret and the selection, after line $1 of the frame log, without
+# the surrounding text.
+input_method_told_after() {
+    tail -n "+$(($1 + 1))" "$output_folder/frames.log" |
+        sed -n 's/^input method \(enabled\|updated\): surrounding text ".*", \(cursor .*\)$/\2/p' | tail -n 1
 }
 
 wait_for_frames() {
@@ -114,20 +136,24 @@ sleep 1
 frames_after_wheel=$(($(frames) - frames_at_launch - frames_while_idle))
 screenshot after-wheel.png
 
+frame_log_lines_before_click=$(frame_log_lines)
 DISPLAY="$display" xdotool mousemove $click_place click 1
 sleep 0.2
 frames_after_click=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel))
 screenshot after-click.png
+told_after_click=$(input_method_told_after "$frame_log_lines_before_click")
 
 window_id=$(find_window "$display" Notebook)
 focus_window "$display" "$window_id"
 sleep 0.2
 frames_on_focus=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click))
+frame_log_lines_before_keys=$(frame_log_lines)
 DISPLAY="$display" xdotool key --delay 50 $arrow_keys
 sleep 0.2
 frames_after_keys=$(($(frames) - frames_at_launch - frames_while_idle - frames_after_wheel - frames_after_click -
     frames_on_focus))
 screenshot after-keys.png
+told_after_keys=$(input_method_told_after "$frame_log_lines_before_keys")
 
 frames_before_typing=$(frames)
 DISPLAY="$display" xdotool type --delay 50 "$typed_text"
@@ -139,12 +165,14 @@ screenshot after-typing.png
 
 frames_before_drag=$(frames)
 sleep 0.6
+frame_log_lines_before_drag=$(frame_log_lines)
 DISPLAY="$display" xdotool mousemove $drag_start mousedown 1
 sleep 0.1
 DISPLAY="$display" xdotool mousemove $drag_end mouseup 1
 sleep 0.2
 frames_after_drag=$(($(frames) - frames_before_drag))
 screenshot after-drag.png
+told_after_drag=$(input_method_told_after "$frame_log_lines_before_drag")
 
 frames_before_bold=$(frames)
 DISPLAY="$display" xdotool mousemove $bold_control_place click 1
@@ -167,7 +195,7 @@ env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 \
     target/release/notebook-desktop "$output_folder/library.sqlite" 2>"$output_folder/frames-reopened.log" &
 app_pid=$!
 waited=0
-until grep -q "presented" "$output_folder/frames-reopened.log"; do
+until [ "$(frames_presented_in "$output_folder/frames-reopened.log")" -gt 0 ]; do
     sleep 0.1
     waited=$((waited + 1))
     [ "$waited" -lt 100 ] || { echo "the reopened program presented no frame" >&2; exit 1; }
@@ -186,7 +214,7 @@ DISPLAY="$display" xdotool type --delay 50 "Three"
 DISPLAY="$display" xdotool key --delay 50 ctrl+a ctrl+shift+8
 sleep 0.3
 screenshot before-list-drag.png
-frames_before_list_drag=$(grep -c "presented" "$output_folder/frames-reopened.log" || true)
+frames_before_list_drag=$(frames_presented_in "$output_folder/frames-reopened.log")
 DISPLAY="$display" xdotool mousemove $list_marker_place mousedown 1
 DISPLAY="$display" xdotool mousemove $list_drag_middle
 sleep 0.1
@@ -195,7 +223,7 @@ sleep 0.3
 screenshot during-list-drag.png
 DISPLAY="$display" xdotool mouseup 1
 sleep 0.4
-frames_after_list_drag=$(($(grep -c "presented" "$output_folder/frames-reopened.log" || true) - frames_before_list_drag))
+frames_after_list_drag=$(($(frames_presented_in "$output_folder/frames-reopened.log") - frames_before_list_drag))
 screenshot after-list-drag.png
 kill "$app_pid"
 wait "$app_pid" 2>/dev/null || true
@@ -206,10 +234,13 @@ echo "Frames presented at launch: $frames_at_launch"
 echo "Frames presented in 2 s with nothing happening: $frames_while_idle"
 echo "Frames presented after $wheel_clicks clicks of the wheel: $frames_after_wheel"
 echo "Frames presented in 0.2 s after a click at $click_place: $frames_after_click"
+echo "Told the input method after the click: $told_after_click"
 echo "Frames presented in 0.2 s after the keys $arrow_keys: $frames_after_keys"
+echo "Told the input method after the keys: $told_after_keys"
 echo "Frames presented while typing \"$typed_text\", Return and \"$typed_after_return\": $frames_after_typing"
 echo "Frames presented in 0.8 s around a drag from $drag_start to $drag_end, with the caret blinking before it: \
 $frames_after_drag"
+echo "Told the input method after the drag: $told_after_drag"
 echo "Frames presented in 0.2 s after a click on the toolbar's bold control at $bold_control_place: $frames_after_bold"
 echo "Bytes of text in bold in the library before and after the click on bold: $bold_bytes_before, $bold_bytes_after"
 echo "Frames presented while a list item was dragged from $list_marker_place and in 0.4 s after its drop: \
@@ -229,20 +260,23 @@ if [ "$frames_after_wheel" -eq 0 ] || cmp -s "$output_folder/first-screen.png" "
     echo "The wheel did not move the notebook" >&2
     exit 1
 fi
-if [ "$frames_after_click" -eq 0 ] || cmp -s "$output_folder/after-wheel.png" "$output_folder/after-click.png"; then
-    echo "The click did not move the caret" >&2
+if [ "$frames_after_click" -eq 0 ] || [ "$told_after_click" != "$caret_after_click" ]; then
+    echo "The click did not put the caret where it was clicked: the program told the input method" \
+        "\"$told_after_click\" after it, not \"$caret_after_click\", and presented $frames_after_click frames" >&2
     exit 1
 fi
-if [ "$frames_after_keys" -eq 0 ] || cmp -s "$output_folder/after-click.png" "$output_folder/after-keys.png"; then
-    echo "The arrow keys did not move the caret" >&2
+if [ "$frames_after_keys" -eq 0 ] || [ "$told_after_keys" != "$caret_after_keys" ]; then
+    echo "The arrow keys did not move the caret: the program told the input method \"$told_after_keys\" after" \
+        "them, not \"$caret_after_keys\", and presented $frames_after_keys frames" >&2
     exit 1
 fi
 if [ "$frames_after_typing" -eq 0 ] || cmp -s "$output_folder/after-keys.png" "$output_folder/after-typing.png"; then
     echo "Typing showed no text" >&2
     exit 1
 fi
-if [ "$frames_after_drag" -eq 0 ] || cmp -s "$output_folder/after-typing.png" "$output_folder/after-drag.png"; then
-    echo "The drag did not select" >&2
+if [ "$frames_after_drag" -eq 0 ] || [ "$told_after_drag" != "$selection_after_drag" ]; then
+    echo "The drag did not select: the program told the input method \"$told_after_drag\" after it, not" \
+        "\"$selection_after_drag\", and presented $frames_after_drag frames" >&2
     exit 1
 fi
 if [ "$bold_bytes_after" -le "$bold_bytes_before" ]; then

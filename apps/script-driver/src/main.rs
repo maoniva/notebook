@@ -20,9 +20,10 @@
 //! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
 //!
 //! It prints one line saying how the script or the trace went, and exits with 0 when it passed, 1 when it failed, 2
-//! when the arguments are wrong, and 3 when it does not run: a script that runs under host abilities this host does
-//! not have or takes a step only the test host can, a script with a step the driven window cannot take as the platform
-//! would, such as a scroll view moved past an end on macOS, or a trace on a platform other than macOS.
+//! when the arguments are wrong, 3 when it does not run: a script that runs under host abilities this host does not
+//! have or takes a step only the test host can, a script on a page of the kit's controls, a script with a step the
+//! driven window cannot take as the platform would, such as a scroll view moved past an end on macOS, or a trace on a
+//! platform other than macOS; and 4 when it does not run because it is a script of several devices.
 
 mod driven_host;
 mod frame_keeping_app;
@@ -39,7 +40,7 @@ use std::rc::Rc;
 
 use host_contract::HostState;
 use notebook_app::NotebookApp;
-use notebook_test_support::run_script_file_on;
+use notebook_test_support::{PassedOver, run_script_file_on};
 
 use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
 use crate::scroll_traces::{Traced, print_comparison, trace};
@@ -49,6 +50,7 @@ const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or 
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
                      <native-trace>, or type <library-file> <log-file>";
 const NOT_RUN: u8 = 3;
+const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -124,7 +126,14 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         println!("{said}");
         return ExitCode::from(NOT_RUN);
     }
-    if result.is_ok() && !ran_under_a_host && not_run.is_none() {
+    if result == Ok(Some(PassedOver::SeveralDevices)) {
+        println!(
+            "{}: not run: the script runs on several devices, which only the test host runs side by side",
+            script.display()
+        );
+        return ExitCode::from(NOT_RUN_ON_SEVERAL_DEVICES);
+    }
+    if result == Ok(Some(PassedOver::PageOfControls)) {
         not_run = Some(
             "the script runs on a page of the kit's controls, which only the test host shows"
                 .to_owned(),
@@ -135,7 +144,7 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         return ExitCode::from(NOT_RUN);
     }
     let (said, code) = match result {
-        Ok(()) => {
+        Ok(_) => {
             remove_frames(output_folder);
             (
                 format!(
