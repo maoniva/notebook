@@ -196,7 +196,8 @@ impl ScriptRun {
     }
 
     fn note_frame_drawn(&mut self) {
-        self.drawn_frames.note(self.host.app());
+        self.drawn_frames
+            .note(self.host.last_frame(), self.host.app());
     }
 
     fn take_requests(&mut self) {
@@ -422,30 +423,6 @@ impl ScriptRun {
 }
 
 impl ScriptRun {
-    fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {
-        let said = |place: Option<Point>| {
-            place.map_or_else(
-                || "no caret".to_owned(),
-                |place| format!("the caret at {} {}", place.x, place.y),
-            )
-        };
-        if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected {} drawn, but no frame has been drawn",
-                said(expected)
-            ));
-        }
-        let drawn = self.host.app().drawn_caret().map(|rect| rect.origin);
-        if drawn == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected {} drawn, but the last frame drew {}",
-            said(expected),
-            said(drawn)
-        ))
-    }
-
     fn check_pointer_shape(&self, expected: PointerShape) -> Result<(), String> {
         let said = |shape: PointerShape| {
             POINTER_SHAPES

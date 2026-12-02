@@ -32,6 +32,19 @@ pub struct WatchedHost {
     pub finish_failure: Option<String>,
     pub drawn_image: Option<DrawnImage>,
     pub planted_frame: Option<Frame>,
+    pub frame_change: Option<FrameChange>,
+    pub changed_frames: ChangedFrames,
+}
+
+/// A change a watched host makes to each frame the test host draws, given the frame's number from 1, as a host whose
+/// drawing differs that way would draw it.
+pub type FrameChange = fn(usize, &Frame) -> Frame;
+
+/// The frames a watched host gives after its frame change: how many the test host has drawn, and the last, changed.
+#[derive(Default)]
+pub struct ChangedFrames {
+    pub drawn: usize,
+    pub last: Option<Frame>,
 }
 
 /// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel raised by
@@ -40,6 +53,17 @@ pub struct WatchedHost {
 pub struct DrawnImage {
     pub nudge: u8,
     pub channel_tolerance: u8,
+}
+
+impl WatchedHost {
+    fn change_frame(&mut self) {
+        let Some(change) = self.frame_change else {
+            return;
+        };
+        self.changed_frames.drawn += 1;
+        let number = self.changed_frames.drawn;
+        self.changed_frames.last = self.host.last_frame().map(|frame| change(number, frame));
+    }
 }
 
 impl ScriptHost for WatchedHost {
@@ -54,6 +78,7 @@ impl ScriptHost for WatchedHost {
     fn refresh(&mut self) -> Result<bool, String> {
         let drew = self.host.refresh().is_some();
         if drew {
+            self.change_frame();
             self.loaded_at_each_frame
                 .borrow_mut()
                 .push(self.host.app().loaded_blocks());
@@ -63,6 +88,7 @@ impl ScriptHost for WatchedHost {
 
     fn force_frame(&mut self) -> Result<(), String> {
         self.host.force_frame();
+        self.change_frame();
         Ok(())
     }
 
@@ -152,6 +178,7 @@ impl ScriptHost for WatchedHost {
     fn last_frame(&self) -> Option<&Frame> {
         self.planted_frame
             .as_ref()
+            .or(self.changed_frames.last.as_ref())
             .or_else(|| self.host.last_frame())
     }
 
@@ -216,6 +243,8 @@ fn run_on_watched_host_drawing(
             finish_failure: finish_failure.map(str::to_owned),
             drawn_image,
             planted_frame: None,
+            frame_change: None,
+            changed_frames: ChangedFrames::default(),
         });
         Ok(Some(host))
     });

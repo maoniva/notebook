@@ -1,6 +1,9 @@
 use geometry::{Rect, Scaling};
 
 use super::ScriptRun;
+use crate::drawn_items::laid_out_items;
+use crate::script::drawn_fills::toolbars_of;
+use crate::script::drawn_in_steps::theme_colour;
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
@@ -186,21 +189,54 @@ impl ScriptRun {
                 },
             )
         };
-        if !self.host.has_drawn_frame() {
+        let Some(frame) = self.host.last_frame() else {
             return Err(format!(
                 "expected {}, but no frame has been drawn",
                 said(expected)
             ));
-        }
-        let drawn = self.host.app().drawn_toolbar().map(|(rect, _)| rect);
-        if drawn == expected {
+        };
+        let Some(expected_rect) = expected else {
+            return self.check_no_toolbar_placed();
+        };
+        let appearance = self.host.state().preferences.appearance;
+        let colour = |name: &str| {
+            theme_colour(name, appearance)
+                .ok_or_else(|| format!("no theme names a colour \"{name}\""))
+        };
+        let toolbars = toolbars_of(
+            &laid_out_items(frame),
+            colour("row fill")?,
+            colour("row shadow")?,
+        );
+        if toolbars.contains(&expected_rect) {
             return Ok(());
         }
+        let app = self.host.app();
+        let placed_unseen = app.drawn_toolbar_opacity() == 0;
+        let drawn = if toolbars.is_empty() && placed_unseen {
+            let recorded = app.drawn_toolbar().map(|(rect, _)| rect);
+            if recorded == expected {
+                return Ok(());
+            }
+            recorded
+        } else {
+            toolbars.first().copied()
+        };
         Err(format!(
             "expected {}, but the last frame drew {}",
             said(expected),
             said(drawn)
         ))
+    }
+
+    fn check_no_toolbar_placed(&self) -> Result<(), String> {
+        match self.host.app().drawn_toolbar() {
+            None => Ok(()),
+            Some((rect, _)) => Err(format!(
+                "expected no toolbar, but the last frame drew the toolbar at {} {} {} by {}",
+                rect.origin.x, rect.origin.y, rect.size.width, rect.size.height
+            )),
+        }
     }
 
     fn check_toolbar_controls(&self, expected: &[ExpectedControl]) -> Result<(), String> {

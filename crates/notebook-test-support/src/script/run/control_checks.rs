@@ -1,11 +1,56 @@
 use drawing_vello::Image;
 use geometry::{Rect, whole_pixels_at_most};
+use interface_kit::{ControlDescription, DescribesControls};
+use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU};
 
 use crate::script::expectations::DevicePixelRect;
 
 use super::ScriptRun;
 
+const NEW_NOTE_CONTROL: &str = "new note";
+const TOOLBAR_CONTROL: &str = "toolbar";
+const MORE_MENU_CONTROL: &str = "more menu";
+
 impl ScriptRun {
+    pub(super) fn described_control_rect(&self, name: &str) -> Option<Rect> {
+        self.control_rect_in_descriptions(name).or_else(|| {
+            (name == NEW_NOTE_CONTROL)
+                .then(|| self.host.app().drawn_controls())
+                .into_iter()
+                .flatten()
+                .find(|(action_name, _)| *action_name == name)
+                .map(|(_, rect)| rect)
+        })
+    }
+
+    fn control_rect_in_descriptions(&self, name: &str) -> Option<Rect> {
+        let toolbar_label = FINGER_CONTROLS
+            .iter()
+            .chain(MOUSE_CONTROLS)
+            .find(|control| control.name == name)
+            .map(|control| control.label);
+        let parent_is = |description: &ControlDescription, parent: &str| {
+            description
+                .parent
+                .is_some_and(|id| id.control == parent && id.part == 0)
+        };
+        self.host
+            .app()
+            .control_descriptions()
+            .as_slice()
+            .iter()
+            .find(|description| match name {
+                NEW_NOTE_CONTROL => description.id.control == NEW_NOTE_CONTROL,
+                OPEN_EDIT_MENU => parent_is(description, MORE_MENU_CONTROL),
+                _ => {
+                    parent_is(description, TOOLBAR_CONTROL)
+                        && Some(description.label.as_str()) == toolbar_label
+                }
+            })
+            .map(|description| description.rect)
+            .filter(|rect| rect.size.width > 0.0 && rect.size.height > 0.0)
+    }
+
     pub(super) fn check_control(&self, name: &str, expected: Option<Rect>) -> Result<(), String> {
         let expected_text = expected.map_or_else(
             || format!("no control for \"{name}\""),
@@ -16,13 +61,7 @@ impl ScriptRun {
                 "expected {expected_text}, but no frame has been drawn"
             ));
         }
-        let drawn = self
-            .host
-            .app()
-            .drawn_controls()
-            .into_iter()
-            .find(|(action_name, _)| *action_name == name)
-            .map(|(_, rect)| rect);
+        let drawn = self.described_control_rect(name);
         match (drawn, expected) {
             (None, None) => Ok(()),
             (Some(drawn), Some(expected)) if drawn == expected => Ok(()),
@@ -66,16 +105,9 @@ impl ScriptRun {
             "the ink of the control for \"{name}\" at {} device pixels",
             device_rect_words(expected)
         );
-        let control = self
-            .host
-            .app()
-            .drawn_controls()
-            .into_iter()
-            .find(|(action_name, _)| *action_name == name)
-            .map(|(_, rect)| rect)
-            .ok_or_else(|| {
-                format!("expected {expected_text}, but the last frame drew no such control")
-            })?;
+        let control = self.described_control_rect(name).ok_or_else(|| {
+            format!("expected {expected_text}, but the last frame drew no such control")
+        })?;
         let image = self
             .host
             .last_frame_device_image()?

@@ -83,6 +83,90 @@ pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
     items
 }
 
+/// A glyph run as `frame` places it: its label, its origin in the app area and the characters its glyphs show.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlacedGlyphRun<'f> {
+    /// What the run belongs to, as the code that drew it labelled it, such as a block's id; `None` for a run it did not
+    /// label.
+    pub label: Option<u128>,
+    /// The point in the app area the glyphs' places are measured from, such as the top left corner of a block's text.
+    pub origin: Point,
+    /// The run as the display list holds it.
+    pub run: &'f GlyphRun,
+}
+
+impl PlacedGlyphRun<'_> {
+    /// The characters the run's glyphs show, as its font's `cmap` table maps them, in order, with U+FFFD for a glyph
+    /// no character maps to.
+    #[must_use]
+    pub fn characters(&self) -> String {
+        let tables = FontTables::of(&self.run.font);
+        self.run
+            .glyphs
+            .iter()
+            .map(|glyph| tables.character_of(glyph.id).unwrap_or('\u{fffd}'))
+            .collect()
+    }
+}
+
+/// Every glyph run `frame` draws, in drawing order, placed inside every scaling around it, whether or not a clip or a
+/// fade leaves any of it showing.
+#[must_use]
+pub fn placed_glyph_runs(frame: &Frame) -> Vec<PlacedGlyphRun<'_>> {
+    let mut runs = Vec::new();
+    let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
+    for list in [&frame.display_list, &frame.over_selection] {
+        place_runs(list, Placing::app_area(whole_area), &mut runs);
+    }
+    runs
+}
+
+fn place_runs<'f>(list: &'f DisplayList, placing: Placing, runs: &mut Vec<PlacedGlyphRun<'f>>) {
+    for item in list.items() {
+        match item {
+            DisplayItem::Clip { items: inner, .. } | DisplayItem::Faded { items: inner, .. } => {
+                place_runs(inner, placing, runs);
+            }
+            DisplayItem::Scaled {
+                scaling,
+                items: inner,
+            } => place_runs(inner, placing.scaled(*scaling), runs),
+            DisplayItem::GlyphRun(run) => runs.push(PlacedGlyphRun {
+                label: run.label,
+                origin: placing.point(run.origin),
+                run,
+            }),
+            _ => {}
+        }
+    }
+}
+
+/// Every item `frame` lays out, in drawing order, where the display list puts it before any clip, fade or scaling
+/// around it: as a control that fades and grows in and out is placed, whatever of it shows.
+#[must_use]
+pub fn laid_out_items(frame: &Frame) -> Vec<DrawnItem> {
+    let mut items = Vec::new();
+    let everywhere = Rect::new(
+        Point::new(f32::MIN / 2.0, f32::MIN / 2.0),
+        Size::new(f32::MAX, f32::MAX),
+    );
+    for list in [&frame.display_list, &frame.over_selection] {
+        read_laid_out(list, Placing::app_area(everywhere), &mut items);
+    }
+    items
+}
+
+fn read_laid_out(list: &DisplayList, placing: Placing, items: &mut Vec<DrawnItem>) {
+    for item in list.items() {
+        match item {
+            DisplayItem::Clip { items: inner, .. }
+            | DisplayItem::Faded { items: inner, .. }
+            | DisplayItem::Scaled { items: inner, .. } => read_laid_out(inner, placing, items),
+            laid_out => items.extend(read_item(laid_out, &placing)),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Placing {
     factor: f32,

@@ -7,6 +7,7 @@ mod clipboard_steps;
 mod controls_run;
 mod described_steps;
 mod devices_run;
+mod drawn_blocks;
 mod drawn_fills;
 mod drawn_frames;
 mod drawn_in_steps;

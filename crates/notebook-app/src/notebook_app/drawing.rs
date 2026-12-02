@@ -18,6 +18,7 @@ pub(super) struct LastFrame {
     pub(super) blocks: Vec<PlacedBlock>,
     pub(super) paper_in_place_of_blocks: u32,
     pub(super) scrolled_distance: i64,
+    pub(super) viewport_offset: u64,
     pub(super) shift: NotesShift,
     pub(super) caret: Option<Rect>,
     pub(super) selection_rects: Vec<Rect>,
@@ -32,6 +33,38 @@ pub(super) enum Drawing {
 }
 
 impl NotebookApp {
+    /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end
+    /// when positive, as [`NotebookView::scrolled_distance`] counts it.
+    ///
+    /// Keeping the viewport anchor changes the viewport offset without moving what is on screen, so this is how a
+    /// script tells a scroll from drift between two frames.
+    #[must_use]
+    pub const fn drawn_scrolled_distance(&self) -> i64 {
+        self.last_frame.scrolled_distance
+    }
+
+    /// The viewport offset when the last frame was drawn, or 0 when it was drawn with no notebook view.
+    ///
+    /// A frame kept while a far place is brought in shows the viewport where it was, so this is how a script finds
+    /// the block tops a frame drew from where it drew the blocks.
+    #[must_use]
+    pub const fn drawn_viewport_offset(&self) -> u64 {
+        self.last_frame.viewport_offset
+    }
+
+    /// Where the text of `block` sits from the block's top left corner: right by its indent and list marker, down by
+    /// the space above it; `None` when the block is not laid out.
+    ///
+    /// A frame draws a block's glyphs from that point, so this is how a script finds a block's top from its glyphs.
+    #[must_use]
+    pub fn block_text_offset(&self, block: BlockId) -> Option<Point> {
+        let layout = self.layouts.get(&block)?;
+        Some(Point::new(
+            f32::from(layout.text_left()),
+            f32::from(layout.text_top()),
+        ))
+    }
+
     /// The frame for `request` drawn from the app as it is, which changes nothing; the host's `draw_frame` first
     /// advances what moves with time, such as momentum, to the request's time.
     ///
@@ -114,6 +147,7 @@ impl NotebookApp {
                     .view
                     .as_ref()
                     .map_or(0, NotebookView::scrolled_distance),
+                viewport_offset: self.view.as_ref().map_or(0, NotebookView::viewport_offset),
                 shift: NotesShift::of(picture),
                 caret,
                 selection_rects,

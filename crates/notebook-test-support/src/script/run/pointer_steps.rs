@@ -43,12 +43,8 @@ impl ScriptRun {
         match place {
             PointerPlace::At(point) => Ok(point),
             PointerPlace::OnControlFor(name) => self
-                .host
-                .app()
-                .drawn_controls()
-                .into_iter()
-                .find(|(action_name, _)| *action_name == name)
-                .map(|(_, rect)| {
+                .described_control_rect(name)
+                .map(|rect| {
                     Point::new(
                         rect.origin.x + rect.size.width / 2.0,
                         rect.origin.y + rect.size.height / 2.0,
