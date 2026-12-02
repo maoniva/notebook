@@ -35,8 +35,15 @@ when written; check it still holds before relying on it, and fix this file when 
   of the same name, such as another worktree's `wrangler dev`.
 - A queued job builds the tree as it is when the job starts, not when it was queued: leave the sources whole while
   a job of yours waits, or it compiles a half-written edit.
-- `gdb` and `strace` cannot attach to a running process, because `kernel.yama.ptrace_scope` is 1: start the
-  program under them instead.
+- `gdb` and `strace` cannot attach to a running process as the agent's user, because
+  `/proc/sys/kernel/yama/ptrace_scope` is 1 on the Linux machine. To see where a hung test stands, attach as root,
+  which the setting leaves free: `sudo gdb -p <process id> -batch -ex "thread apply all backtrace"`. Or start the
+  program under `gdb` or `strace` in the first place.
+- A quiet lease (`livetree quiet acquire`, which the speed tasks take) blocks every agent's heavy and medium jobs
+  from starting while it is held, and nothing else: jobs already running finish first, which the lease waits for
+  (`--drain-max`), so one stalled job holds it back; light jobs, and processes outside `livetree` such as a Worker
+  left running or the owner's own programs, still run under it. Read the load average beside a measurement before
+  trusting it. Take the lease only for a measurement, inside a `livetree task` job, and never for a build or a test.
 
 ## The Linux machine
 
