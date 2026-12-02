@@ -56,10 +56,10 @@ fn the_drift_log_writes_no_drift_after_the_first_frame_and_no_paper_in_place_of_
 
     assert_eq!(
         String::from_utf8(written.0.borrow().clone()).expect("the lines are text"),
-        "frame paper in place of blocks: pixels=0\n\
-         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\n\
-         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\n\
-         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\n"
+        "frame paper in place of blocks: pixels=0\nviewport offset: pixels=4128\n\
+         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\nviewport offset: pixels=3948\n\
+         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\nviewport offset: pixels=3768\n\
+         frame drift: pixels=0\nframe paper in place of blocks: pixels=0\nviewport offset: pixels=3613\n"
     );
 }
 
@@ -233,5 +233,41 @@ fn the_drift_log_writes_where_the_lifted_item_is_drawn_while_a_list_drag_lifts_o
     assert_eq!(
         lifted_item_lines,
         ["lifted item drawn at 24 74", "no lifted item"]
+    );
+}
+
+#[test]
+fn the_drift_log_writes_the_viewport_offset_of_each_frame_that_changed_it() {
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("library.sqlite");
+    make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
+    let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
+    let written = WrittenLines::default();
+    let app = DriftLog::new(
+        NotebookApp::new(storage, path, LAUNCH_TIME, 0)
+            .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default()),
+        Box::new(written.clone()),
+    );
+    let mut host = TestHost::new(app, linux_desktop_state(WINDOW));
+
+    host.refresh();
+    host.refresh();
+    for _ in 0..2 {
+        host.send_scroll(wheel(-3.0));
+        host.refresh();
+    }
+
+    let lines = String::from_utf8(written.0.borrow().clone()).expect("the lines are text");
+    let offset_lines: Vec<&str> = lines
+        .lines()
+        .filter(|line| line.starts_with("viewport offset"))
+        .collect();
+    assert_eq!(
+        offset_lines,
+        [
+            "viewport offset: pixels=4128",
+            "viewport offset: pixels=3948",
+            "viewport offset: pixels=3768"
+        ]
     );
 }

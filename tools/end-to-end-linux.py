@@ -37,7 +37,7 @@ CHANNEL_DIFFERENCE_PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", 
 CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
 SCREEN_SIZE = (1200, 900)
 WINDOW_TITLE = "Notebook"
-WINDOW_LOOKUP_SECONDS = 10
+TASK_RUN = os.path.join(REPOSITORY_ROOT, "tools", "task-run-linux.sh")
 PLAIN_KEYBOARD_ENGINE = "xkb:us::eng"
 PINYIN_ENGINE = "libpinyin"
 KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox"]
@@ -62,6 +62,7 @@ INPUT_METHOD_LINE = re.compile(
 
 
 CONTROL_LINE = re.compile(r'^control (\w+) (".*") at (-?[\d.]+) (-?[\d.]+) ([\d.]+) by ([\d.]+)$')
+VIEWPORT_OFFSET_LINE = re.compile(r"^viewport offset: pixels=(\d+)$")
 LIFTED_ITEM_LINE = re.compile(r"^(?:lifted item drawn at (-?[\d.]+) (-?[\d.]+)|no lifted item)$")
 
 
@@ -165,33 +166,21 @@ class Session:
                 [PROGRAM, library or self.library], stderr=log, stdout=output, env=environment
             )
         wait_until(lambda: "presented" in self.frame_log_text(), 10, "the program presented no frame")
-        self.window = self.find_window()
-        try:
-            subprocess.run(["xdotool", "windowfocus", "--sync", self.window], check=True, timeout=WINDOW_LOOKUP_SECONDS)
-        except subprocess.TimeoutExpired:
-            raise CheckFailed(
-                "the window %s on the display %s did not take the keyboard's focus within %d s"
-                % (self.window, self.display, WINDOW_LOOKUP_SECONDS)
-            )
+        self.window = self.task_run("find_window", WINDOW_TITLE)
+        self.task_run("focus_window", self.window)
         time.sleep(0.3)
 
-    def find_window(self):
-        found = []
-
-        def window_shown():
-            result = subprocess.run(
-                ["xdotool", "search", "--name", "^%s$" % WINDOW_TITLE], capture_output=True, text=True
-            )
-            found[:] = result.stdout.split()
-            return bool(found)
-
-        wait_until(
-            window_shown,
-            WINDOW_LOOKUP_SECONDS,
-            'no window titled "%s" was found on the display %s within %d s'
-            % (WINDOW_TITLE, self.display, WINDOW_LOOKUP_SECONDS),
+    def task_run(self, function, argument):
+        # Runs a function of tools/task-run-linux.sh on this display, which holds how long to look for a window and
+        # wait for its focus, and gives what it prints.
+        result = subprocess.run(
+            ["sh", "-c", '. "$0"; %s "$1" "$2"' % function, TASK_RUN, self.display, argument],
+            capture_output=True,
+            text=True,
         )
-        return found[0]
+        if result.returncode != 0:
+            raise CheckFailed(result.stderr.strip())
+        return result.stdout.strip()
 
     def close(self):
         subprocess.run([sys.executable, "-I", CLOSE_WINDOW, self.window], check=True)
@@ -250,6 +239,15 @@ class Session:
 
     def note_list_rows(self):
         return [eval_string(match.group(2)) for match in self.controls() if match.group(1) == "ListRow"]
+
+    def viewport_offset(self):
+        # The viewport offset of the last frame drawn at a new one, from the frame log.
+        last = None
+        for line in self.frame_log_text().splitlines():
+            match = VIEWPORT_OFFSET_LINE.match(line)
+            if match:
+                last = int(match.group(1))
+        return last
 
     def lifted_item(self):
         # Where the lifted item was last drawn, or None when no item is lifted, from the frame log.
@@ -488,6 +486,15 @@ def read_notebooks(library):
     )
 
 
+def read_deleted_notes(library):
+    return read_rows(
+        library,
+        "SELECT preview FROM notes JOIN notebooks USING (notebook_row) WHERE name = ? AND deleted IS NOT NULL "
+        "ORDER BY deleted",
+        (FIRST_NOTEBOOK,),
+    )
+
+
 def read_note_by_preview(library, preview):
     return read_rows(
         library, "SELECT written, deleted IS NOT NULL FROM notes WHERE preview = ?", (preview,)
@@ -604,6 +611,7 @@ def opened(session, places):
         (1872, 1872, 458.0, 674.0),
         session.caret_place,
     )
+    session.expect("the notebook view opens at the viewport offset 3059", 3059, session.viewport_offset)
     session.expect_frame("opened")
 
 
@@ -615,6 +623,7 @@ def scrolled(session, places):
         (1872, 1872, 458.0, 974.0),
         session.caret_place,
     )
+    session.expect("the wheel brings the viewport offset 300 pixels up, to 2759", 2759, session.viewport_offset)
     session.expect_frame("scrolled")
 
 
@@ -863,6 +872,11 @@ def deleted_and_restored(session, places):
     session.press_control("MenuButton", "Note Order")
     session.press_control("MenuItem", "Recently Deleted")
     session.expect("Recently Deleted lists the deleted note", [DELETED_NOTE], session.note_list_rows)
+    session.expect(
+        "the library holds the deleted note, and no other, in Recently Deleted",
+        [(DELETED_NOTE,)],
+        lambda: read_deleted_notes(session.library),
+    )
     session.expect_frame("recently-deleted")
     session.press_control("Button", "Restore")
     session.expect(
