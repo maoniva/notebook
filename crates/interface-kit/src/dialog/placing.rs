@@ -7,7 +7,7 @@ fn width_for_layout(width: f32) -> u16 {
     u16::try_from(whole_pixels_at_most(width).max(1)).unwrap_or(1)
 }
 
-pub fn place(dialog: &mut Dialog, (area, room): (Rect, Rect), fonts: &mut Fonts) {
+pub fn place(dialog: &mut Dialog, area: Rect, room: Rect, fonts: &mut Fonts) {
     let theme = dialog.theme;
     let sizes = &theme.sizes;
     let padding = f32::from(sizes.dialog_padding);
@@ -49,7 +49,7 @@ pub fn place(dialog: &mut Dialog, (area, room): (Rect, Rect), fonts: &mut Fonts)
         field.lay_out(fonts);
     }
     place_calendar(dialog, fonts, body);
-    place_buttons(dialog, fonts, (panel, panel.origin.y + buttons_top));
+    place_buttons(dialog, fonts, panel, panel.origin.y + buttons_top);
     lay_out_problem(dialog, fonts, layout_width);
     dialog.placed = Some(Placed {
         area,
@@ -115,7 +115,7 @@ fn lay_out_problem(dialog: &mut Dialog, fonts: &mut Fonts, layout_width: u16) {
     }
 }
 
-fn place_buttons(dialog: &mut Dialog, fonts: &mut Fonts, (panel, top): (Rect, f32)) {
+fn place_buttons(dialog: &mut Dialog, fonts: &mut Fonts, panel: Rect, top: f32) {
     let sizes = dialog.theme.sizes;
     let side = f32::from(sizes.dialog_button_side_padding);
     let gap = f32::from(sizes.dialog_button_gap);

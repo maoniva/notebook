@@ -2,6 +2,7 @@
 //! workspace, and of `tools/sync-library-key.py`, `.githooks/pre-push`
 //! and `.githooks/commit-msg`, run on folders under `/var/tmp`.
 
+mod app_identifiers;
 mod comments;
 mod commit_message;
 mod conflict_markers;
@@ -18,6 +19,7 @@ mod lint_markers;
 mod platform_checks;
 mod platforms;
 mod pre_push;
+mod program_main;
 mod queued_builds;
 mod scroller_requests;
 mod source_size;
@@ -27,4 +29,5 @@ mod sync_engine;
 mod sync_library_key;
 mod task_rows;
 mod touches_sync;
+mod tuple_parameters;
 mod unsafe_folders;

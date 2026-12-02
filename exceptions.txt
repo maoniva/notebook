@@ -13,3 +13,53 @@ database-queries | crates/notebook-sync/tests/sync_file_part.rs | the tests read
 database-queries | crates/notebook-store-sqlite/tests/saved_heights.rs | the tests change a block with SQL and drop the triggers that forget saved heights, to count the steps SQLite takes with and without them; the crate's own code has no query
 platforms | notebook-sync-net for aarch64-apple-darwin | ring's build script compiles C and assembly, which cc-rs cannot compile for Apple on Linux without the SDK, as rusqlite's bundled SQLite in its tests; tools/build-apple-linux.sh builds it with the SDK copied from the Mac (docs/research/apple-check-from-linux.md)
 platforms | notebook-sync-net for aarch64-apple-ios | ring's build script compiles C and assembly, which cc-rs cannot compile for Apple on Linux without the SDK, as rusqlite's bundled SQLite in its tests; tools/build-apple-linux.sh builds it with the SDK copied from the Mac (docs/research/apple-check-from-linux.md)
+program-main | apps/script-driver/src/main.rs | predates the check: the script driver's argument parsing, its report and its modules of driving and tracing are logic of its own, to move into a crate below it
+app-identifiers | crates/sync-test-server/tests/real_worker/http.rs | the tests of the real Worker send the user agent notebook-sync-net's client sends, to be answered as the app is
+tuple-parameters | crates/drawing-vello/src/display_list_drawing.rs | predates the check
+tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs | predates the check
+tuple-parameters | crates/host-driving/src/macos/scroll_playing.rs | predates the check
+tuple-parameters | crates/host-ios/src/floating_caret.rs | predates the check
+tuple-parameters | crates/host-ios/src/paste_control.rs | predates the check
+tuple-parameters | crates/host-macos/src/child_scroll_views.rs | predates the check
+tuple-parameters | crates/host-macos/src/host_view/following.rs | predates the check
+tuple-parameters | crates/host-macos/src/host_view/input.rs | predates the check
+tuple-parameters | crates/host-macos/src/scroll_view.rs | predates the check
+tuple-parameters | crates/host-macos/src/window_growing.rs | predates the check
+tuple-parameters | crates/host-macos/tests/macos_window_growing.rs | predates the check
+tuple-parameters | crates/host-shared/src/frame_log.rs | predates the check
+tuple-parameters | crates/host-test-apps/src/document_app.rs | predates the check
+tuple-parameters | crates/interface-kit/src/calendar/describing.rs | predates the check
+tuple-parameters | crates/interface-kit/src/list/drawing.rs | predates the check
+tuple-parameters | crates/interface-kit/src/list/pointer.rs | predates the check
+tuple-parameters | crates/interface-kit/src/list/row_actions.rs | predates the check
+tuple-parameters | crates/interface-kit/src/list/swiping.rs | predates the check
+tuple-parameters | crates/interface-kit/src/menu/describing.rs | predates the check
+tuple-parameters | crates/interface-kit/src/menu/placing.rs | predates the check
+tuple-parameters | crates/interface-kit/src/sidebars/buttons.rs | predates the check
+tuple-parameters | crates/interface-kit/src/text_field/editing.rs | predates the check
+tuple-parameters | crates/interface-kit/src/text_field/pointer.rs | predates the check
+tuple-parameters | crates/interface-kit/tests/menu.rs | predates the check
+tuple-parameters | crates/notebook-app/src/notebook_app/drawing.rs | predates the check
+tuple-parameters | crates/notebook-app/src/notebook_app/note_list.rs | predates the check
+tuple-parameters | crates/notebook-app/src/notebook_app/sidebar_menus.rs | predates the check
+tuple-parameters | crates/notebook-editing/src/across.rs | predates the check
+tuple-parameters | crates/notebook-editing/src/indents.rs | predates the check
+tuple-parameters | crates/notebook-editing/src/kinds.rs | predates the check
+tuple-parameters | crates/notebook-editing/src/moving.rs | predates the check
+tuple-parameters | crates/notebook-editing/src/note_blocks.rs | predates the check
+tuple-parameters | crates/notebook-editing/tests/formatting.rs | predates the check
+tuple-parameters | crates/notebook-editing/tests/planning.rs | predates the check
+tuple-parameters | crates/notebook-editing/tests/support.rs | predates the check
+tuple-parameters | crates/notebook-editor/src/list_dragging.rs | predates the check
+tuple-parameters | crates/notebook-editor/tests/sidebars.rs | predates the check
+tuple-parameters | crates/notebook-merge/src/block_text.rs | predates the check
+tuple-parameters | crates/notebook-notes-sidebar/src/header.rs | predates the check
+tuple-parameters | crates/notebook-notes-sidebar/src/notebook_switcher/title.rs | predates the check
+tuple-parameters | crates/notebook-notes-sidebar/src/note_list.rs | predates the check
+tuple-parameters | crates/notebook-notes-sidebar/src/search_field.rs | predates the check
+tuple-parameters | crates/notebook-store/src/read.rs | predates the check
+tuple-parameters | crates/notebook-sync-net/src/network_server.rs | predates the check
+tuple-parameters | crates/notebook-test-support/src/script/generated_run/acting.rs | predates the check
+tuple-parameters | crates/notebook-test-support/src/script/run/saving_checks.rs | predates the check
+tuple-parameters | crates/notebook-toolbar/tests/placement.rs | predates the check
+tuple-parameters | crates/sync-test-server/tests/real_worker.rs | predates the check

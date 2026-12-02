@@ -1,3 +1,4 @@
+mod app_identifiers;
 mod comments;
 mod conflict_markers;
 mod database_queries;
@@ -9,11 +10,13 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod program_main;
 mod queued_builds;
 mod scroller_requests;
 mod source_size;
 mod sync_engine;
 mod task_rows;
+mod tuple_parameters;
 mod unsafe_folders;
 
 use crate::workspace::Workspace;
@@ -64,6 +67,9 @@ pub const ALL: &[Check] = &[
     conflict_markers::CHECK,
     task_rows::CHECK,
     queued_builds::CHECK,
+    program_main::CHECK,
+    app_identifiers::CHECK,
+    tuple_parameters::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

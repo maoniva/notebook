@@ -22,7 +22,9 @@ fn check_with_no_names_runs_every_check_in_order() {
          task-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of what each \
          task leaves on disk\n\
          queued-builds: ok\n  not checked: a cargo command inside a quoted string, such as one given to sh -c or \
-         ssh, and tools that are not shell scripts\n"
+         ssh, and tools that are not shell scripts\nprogram-main: ok\n\
+         app-identifiers: ok\n  not checked: names put together at run time or by a macro from pieces\n\
+         tuple-parameters: ok\n  not checked: closures\n"
     );
     assert!(outcome.succeeded);
 }
@@ -35,7 +37,8 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
-         source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, queued-builds\n"
+         source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
+         queued-builds, program-main, app-identifiers, tuple-parameters\n"
     );
     assert!(!outcome.succeeded);
 }

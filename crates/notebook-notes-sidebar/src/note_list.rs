@@ -298,7 +298,8 @@ impl NoteList {
     /// searched, the row is the note's hit, and none when the search did not find it; in Recently Deleted none is.
     pub fn follow_note_read(
         &mut self,
-        (note, rows): (Option<usize>, NoteListRows<'_>),
+        note: Option<usize>,
+        rows: NoteListRows<'_>,
         time: HostTime,
     ) -> bool {
         let note = note.and_then(|note| rows.row_of_note(note));

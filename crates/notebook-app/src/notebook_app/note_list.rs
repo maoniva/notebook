@@ -103,7 +103,7 @@ impl NotebookApp {
             rows.len(),
         );
         note_list.give_rows((rows, self.model.note_order()), now, &mut self.fonts);
-        if note_list.follow_note_read((note_read, rows), time) {
+        if note_list.follow_note_read(note_read, rows, time) {
             self.requests.push(HostRequest::Frame);
         }
     }

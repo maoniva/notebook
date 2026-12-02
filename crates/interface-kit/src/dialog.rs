@@ -439,8 +439,8 @@ impl Dialog {
     }
 
     /// Lays it out, centred in `room`, with its scrim over `area`, the whole app area, and lays out its field's text.
-    pub fn place(&mut self, (area, room): (Rect, Rect), fonts: &mut Fonts) {
-        placing::place(self, (area, room), fonts);
+    pub fn place(&mut self, area: Rect, room: Rect, fonts: &mut Fonts) {
+        placing::place(self, area, room, fonts);
     }
 
     fn panel_size(&self, room: Rect) -> Size {

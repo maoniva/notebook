@@ -195,6 +195,20 @@ the sync engine.
     <task>`, or, for a task named `<family>-<rest>`, the row of `livetree task <family>` naming the task in a code
     span, as the `speed` row names `speed-typing`. Each `livetree task <task>` that a table of `docs/tasks.md` or
     `AGENTS.md` names, and each bare task named in a code span after it in a row's first cell, is in `.ltconf`.
+16. A program holds a `main` and no logic, which goes into a crate below it. A program's `src/main.rs` under `apps/`
+    holds its `//!` doc, `use` lines, `const` items and functions that put the crates below together; it has no
+    `mod`, no type, `impl`, trait, `static` or macro of its own, no loop (`for`, `while`, `loop`) and no `match` of
+    more than two arms. The rule reads `main.rs` alone, and since `main.rs` declares no `mod`, that file is the whole
+    program.
+17. A kit crate holds no Notebook names, in its tests too: no string literal holds an app identifier, which is
+    anything starting `com.maoniva.` or `com.avinoam.`, the starts of the app data folders' names, and no identifier
+    or string literal holds a name starting `Notebook`, such as `NotebookView`, a class the host registers. A kit
+    crate takes such a name from the program, and its examples and tests name `com.example.app`. The word
+    `Notebook` alone, as in sample text, passes.
+18. No `fn` takes a tuple as one parameter, as a tuple pattern (`fn place((x, y): (f32, f32))`) or as a parameter
+    whose type is a tuple or a reference to one. Such a parameter gets round rule 9's limit of parameters; a
+    function that needs more takes a struct. Tuples inside another type, such as `&[(u32, u32)]` or
+    `Option<(u32, u32)>`, and closures' parameters pass.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
