@@ -6,7 +6,7 @@
 # view, it is not focused and draws no caret, and text input stops. Return on the notebook switcher opens its menu
 # with its first item highlighted, and choosing in it leaves the focus on the switcher. A key the focused control
 # does not take, such as Delete, does nothing to the notes. Escape gives the focus back to the notebook view, and
-# text input starts again.
+# text input starts again. The focus ring is drawn around each control the focus is on.
 notebook "Journal"
 note
   body "Monday"
@@ -36,6 +36,7 @@ refresh
 expect text area "Notebook" is plain
 expect no caret drawn
 expect button "Show Notes Sidebar" is on, focused
+expect focus on button "Show Notes Sidebar" drawn
 press key tab
 expect button "Show Info Sidebar" is focused
 press key tab
@@ -45,6 +46,8 @@ expect button "New Note" in group "Notes Sidebar" is focused
 press key tab
 expect text field "Search" is focused
 expect text input requests start, raise keyboard
+refresh
+expect focus on text field "Search" drawn
 press key tab
 expect list "Note List" is focused
 expect text input requests stop
@@ -60,6 +63,8 @@ expect list "Note List" holds list row "Monday", list row "Tuesday" focused, lis
 expect caret at note 3 block 1 offset 9
 press key tab
 expect menu button "Journal" is focused
+refresh
+expect focus on menu button "Journal" drawn
 
 press key backspace
 expect note 1 blocks body "Monday"

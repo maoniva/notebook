@@ -49,6 +49,8 @@ refresh
 expect frame
 expect viewport offset 240
 expect block tops 248 292 801 835
+# The note separator at the end of the short note's note view, 1 pixel and as wide as the text.
+expect drawn in 0 355 800 by 10 fill paper 0 0 800 by 600, fill separator 80 360 640 by 1 and no others
 expect frame like note-views-and-separators
 
 scroll 1142 pixels down
@@ -56,4 +58,5 @@ refresh
 expect frame
 expect viewport offset 1382
 expect block tops 1379 1413 1447 1948
+expect drawn in 0 294 800 by 10 fill paper 0 0 800 by 600, fill separator 80 299 640 by 1 and no others
 expect frame like note-views-and-separators-at-the-long-notes-end

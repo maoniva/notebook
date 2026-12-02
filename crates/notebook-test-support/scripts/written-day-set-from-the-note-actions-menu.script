@@ -27,6 +27,7 @@ click menu button "Note Actions" in group 2 "Note Dates"
 expect handled
 refresh
 expect menu button "Note Actions" in group 2 "Note Dates" is expanded
+expect menu button "Note Actions" in group 2 "Note Dates" at 1164 311, 28 by 26
 expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
 expect menu item "Created" reads "Jan 1, 2026 at 1:00 AM"
 expect menu item "Written" reads "None"
@@ -41,6 +42,7 @@ expect calendar "Written Date" in menu button "Note Actions" reads "January 2026
 expect day "1 January 2026" is marked, focused
 expect day "6 January 2026" is on
 expect frame like written-date-calendar
+expect calendar "Written Date" at 972 341, 220 by 278
 click button "Previous Month"
 refresh
 expect calendar "Written Date" reads "December 2025"

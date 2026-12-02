@@ -18,6 +18,7 @@ refresh
 expect frame
 expect bounce 139
 expect haptics none
+expect drawn in 182 712 36 by 36 fill paper 0 0 400 by 800, shadow #00000017 182 712 36 by 36 radius 18 drop 6 blur 16, rounded rect #fffefca2 182 712 36 by 36 radius 18, stroke #37342c15 182 712 36 by 36 width 1, fill #37342cb0 196 730 9 by 1, fill #37342cb0 200 726 1 by 4, fill #37342cb0 200 731 1 by 4 and no others
 
 wait 100 ms
 move scroller notebook by -20 decelerating
@@ -26,6 +27,7 @@ expect note count 2
 refresh
 expect frame
 expect scroller moves notebook none
+expect drawn in 0 600 400 by 189 fill paper 0 0 400 by 800 and no others
 
 move scroller notebook to 801 settled
 refresh

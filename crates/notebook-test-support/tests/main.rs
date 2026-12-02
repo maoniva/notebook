@@ -1,6 +1,7 @@
 //! Tests of `notebook-test-support` through its public interface, and every script in `scripts/`.
 
 mod display_list_reading;
+mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
 mod other_hosts;

@@ -18,11 +18,15 @@ expect input text "Notes kana kanji"
 expect composing range 6 to 16
 expect caret at note 1 block 1 offset 16
 refresh
+# A heavy underline under "kana", a gap, then a thin one under "kanji".
+expect drawn in 0 266 800 by 26 fill paper 0 0 800 by 600, text ink 81.49 272.23 129.97 by 16.24 "Inter Regular" size 17 baseline 285, fill ink 131 287 41 by 2, fill ink 174 288 35 by 1, fill ink 211 266 2 by 26 and no others
 expect frame like compose-with-clauses-first-active
 
 input method composes "kana kanji" in clauses 0 to 5, 5 to 10 active
 expect composing range 6 to 16
 refresh
+# Now the underline under "kana" is thin and the one under "kanji" heavy.
+expect drawn in 0 266 800 by 26 fill paper 0 0 800 by 600, text ink 81.49 272.23 129.97 by 16.24 "Inter Regular" size 17 baseline 285, fill ink 131 288 41 by 1, fill ink 174 287 35 by 2, fill ink 211 266 2 by 26 and no others
 expect frame like compose-with-clauses-second-active
 
 input method composes "kanji" in clauses 0 to 5 active

@@ -1,0 +1,19 @@
+# The press that opens a menu on its button can be dragged onto an item and released there to choose it.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+press menu button "Fruit"
+expect handled
+refresh
+expect menu button "Fruit" is expanded
+move pointer to menu item "Apples"
+expect menu item "Apples" is on, focused
+release on menu item "Apples"
+expect handled
+refresh
+expect text "Chose Apples" is plain
+expect no menu "Fruit"
+wait 300 ms
+refresh

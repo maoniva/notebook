@@ -12,4 +12,14 @@ expect frame
 expect viewport offset 5613
 expect block tops 5631 5899 5959 5993 6053 6113 6147 6207 6435 6469 6659 6719
 expect list numbers 1 2 1
+# A heading line with its highlight and italic, an unchecked box, a bullet, two numbers at two indents, a large
+# heading, the section break's divider and a checked item in its checked ink.
+expect drawn in 34 18 412 by 28 fill paper 0 0 480 by 1600, fill highlight 82.01 30 51.21 by 28, text ink 25.13 36.25 49.9 by 15 "Inter Regular" opsz 14 wght 600 size 20 baseline 51, text ink 83.6 35.97 48.27 by 15.26 "Inter Italic" opsz 14 wght 600 size 20 baseline 51, text ink 138.45 35.77 315.24 by 19.32 "Inter Regular" opsz 14 wght 600 size 20 baseline 51 and no others
+expect drawn in 0 346 50 by 34 fill paper 0 0 480 by 1600, fill ink 29 351 15 by 1.5, fill ink 29 364.5 15 by 1.5, fill ink 29 352.5 1.5 by 12, fill ink 42.5 352.5 1.5 by 12 and no others
+expect drawn in 0 380 80 by 26 fill paper 0 0 480 by 1600, text ink 64.56 391.41 5.31 by 5.31 "Inter Regular" size 17 baseline 399 and no others
+expect drawn in 0 440 50 by 26 fill paper 0 0 480 by 1600, text ink 32.98 446.63 9.69 by 12.48 "Inter Regular" size 17 baseline 459 and no others
+expect drawn in 0 534 80 by 26 fill paper 0 0 480 by 1600, text ink 60.98 540.63 9.69 by 12.48 "Inter Regular" size 17 baseline 553 and no others
+expect drawn in 0 594 480 by 34 fill paper 0 0 480 by 1600, text ink 25.55 618.2 247.8 by 20.11 "Inter Regular" opsz 14 wght 650 size 26 baseline 638, text ink 282.57 618.46 100.27 by 25.15 "Inter Regular" opsz 14 wght 850 size 26 baseline 638 and no others
+expect drawn in 0 822 480 by 34 fill paper 0 0 480 by 1600, fill separator 198 835 84 by 1 and no others
+expect drawn in 0 856 480 by 26 fill paper 0 0 480 by 1600, fill ink 29 861 15 by 15, fill highlight 356.1 856 73.86 by 26, text checked ink 52.43 860.96 297.57 by 17.71 "Inter Regular" size 17 baseline 875, text checked ink 356.85 862.05 72.28 by 13.17 "Inter Regular" size 17 baseline 875, fill checked ink 356.1 878 73.86 by 1 and no others
 expect frame like small-library-every-kind

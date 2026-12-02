@@ -27,17 +27,20 @@ move pointer to 600 577
 refresh
 expect frame
 expect no control for new note
+expect drawn in 382 550 36 by 36 fill paper 0 0 800 by 600 and no others
 expect block tops 853 887
 wait 75 ms
 refresh
 expect frame
 expect frame like new-note-control-half-faded-in
+expect drawn in 382 550 36 by 36 fill paper 0 0 800 by 600, shadow #00000011 382 550 36 by 36 radius 18 drop 6 blur 16, rounded rect #fffefc76 382 550 36 by 36 radius 18, stroke #37342c10 382 550 36 by 36 width 1, fill secondary ink 396 568 9 by 1, fill secondary ink 400 564 1 by 4, fill secondary ink 400 569 1 by 4 and no others
 expect control for new note at 387 555, 26 by 26
 expect block tops 853 887
 wait 75 ms
 refresh
 expect frame
 expect frame like new-note-control-shown
+expect drawn in 382 550 36 by 36 fill paper 0 0 800 by 600, shadow row shadow 382 550 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 382 550 36 by 36 radius 18, stroke row edge 382 550 36 by 36 width 1, fill ink 396 568 9 by 1, fill ink 400 564 1 by 4, fill ink 400 569 1 by 4 and no others
 expect block tops 853 887
 refresh
 expect no frame
@@ -49,11 +52,13 @@ wait 100 ms
 refresh
 expect frame
 expect frame like new-note-control-half-faded-out
+expect drawn in 382 550 36 by 36 fill paper 0 0 800 by 600, shadow #00000011 382 550 36 by 36 radius 18 drop 6 blur 16, rounded rect #fffefc76 382 550 36 by 36 radius 18, stroke #37342c10 382 550 36 by 36 width 1, fill secondary ink 396 568 9 by 1, fill secondary ink 400 564 1 by 4, fill secondary ink 400 569 1 by 4 and no others
 expect control for new note at 387 555, 26 by 26
 wait 100 ms
 refresh
 expect frame
 expect no control for new note
+expect drawn in 382 550 36 by 36 fill paper 0 0 800 by 600 and no others
 expect block tops 853 887
 refresh
 expect no frame

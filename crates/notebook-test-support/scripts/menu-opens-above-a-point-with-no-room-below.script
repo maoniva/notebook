@@ -1,0 +1,15 @@
+# A menu opened at a point with room for it above the point but not below opens above it, its bottom leading corner
+# at the point.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+right click at 200 280
+expect handled
+refresh
+expect menu "Fruit" at 200 104, 180 by 176
+press key escape
+expect handled
+wait 300 ms
+refresh

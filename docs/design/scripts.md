@@ -14,7 +14,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
 - A stored image of a frame is `scripts/stored-images/<name>.png`, and no two scripts share one, so that writing
   them anew never races between scripts (`tests/stored_images.rs` fails when two do). How a frame is compared with
-  it, and how it is written anew, is under "Stored images" below.
+  it, and how it is written anew, is under "Stored images" below, and what the script says in literals beside it is
+  under "What the frame drew".
 - Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library. A
   run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
@@ -236,8 +237,8 @@ A step the app panics on is reported the same way, with the panic's message.
 ### What the frame drew
 
 The expectations of what the last frame drew read the frame the app gave the host (`ScriptHost::last_frame`), not
-the records the app keeps of what it meant to draw: `expect drawn in`, `expect no selection drawn` and `expect no
-found word drawn` read it today, and `expect frame like`, `expect over the selection like` and the device pixel
+the records the app keeps of what it meant to draw: `expect drawn in`, `expect no selection drawn`, `expect no
+found word drawn` and `expect focus on <control> drawn` read it today, and `expect frame like`, `expect over the selection like` and the device pixel
 expectations draw it into pixels. The others named "drawn" still read the app's records (#357 moves them).
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
@@ -265,6 +266,12 @@ A colour is written by its name in the notebook's theme or the kit's, for the ap
 as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a
 tenth, as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is
 the first glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
+
+A stored image does not stand alone. A script that compares a frame with one also says in `expect drawn in` lines,
+or another literal expectation, what the image is there to show, such as the divider of a section break, the font an
+emoji is drawn in, the fade under the status bar, the new note control's fade and armed look, a dialog's scrim or the
+sync status line's ink. A change to that behaviour then fails on a line that names it and not only on a picture, and
+drawing every image again leaves each behaviour checked.
 
 
 ### The sidebars
@@ -317,7 +324,8 @@ step the runner reads the descriptions, and a control described with an empty la
 the scene line `controls <page>` with the page `list`, `press key`, `reads` and `counts`. Built by #132: the page `calendar`. Built by #130: the pages
 `field` and `dialog`, `has problem`, `expect focus on` (without `drawn`), `expect field selection`, the rule for a
 dialog, and on a page of controls `type`, the input method's steps, `expect composing range` and `expect clipboard
-plain text`. `finger moves` and `finger up` come with the tickets that need them.
+plain text`. Built by #360: `expect focus on <control> drawn`. `finger moves` and `finger up` come with the tickets
+that need them.
 
 A control is written `<role> "<label>"`:
 
@@ -355,7 +363,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 | `expect <control> has problem "<text>"`, `expect <control> has no problem` | What a text field says is wrong with what is typed |
 | `expect <control> holds <control> <state> ..., <control>, ...` | The controls directly inside the control, in order, each with its states after it; `holds nothing` when it has none. For a list these are the rows that are built. |
 | `expect list "<label>" counts <n> rows` | How many rows the list has, built or not |
-| `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, that the last frame drew the focus on it |
+| `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, also that the last frame drew the focus ring around it: a stroke in the kit's `focus ring` colour, read from the display list ("What the frame drew"), each edge of whose rectangle lies within the pen's width of the control's edge, inside or out. A list's ring is around the row its keys are on, so `drawn` names the row. A failure says where the frame drew rings of that colour, or that it drew none |
 | `expect field selection <anchor> to <head>` | The selection of the focused text field, in UTF-8 bytes of its text: a dialog's field in the notebook, the page's field on a page of controls |
 
 `press control for <action>`, `click control for <action>` and `expect control for <action>` stay: they name a
@@ -481,7 +489,8 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   The sizes and colour types are the same in both. A script host says which renderer drew its frames
   (`ScriptHost::frames_drawn_on`), not how far they may differ.
 - **The number outside Rust.** `cargo run -p stored-images --bin graphics-card-channel-difference` prints it, for a
-  tool in another language that compares a screen with a stored image, such as `tools/end-to-end-linux.py`.
+  tool in another language that compares a screen with a stored image: `tools/end-to-end-linux.py` reads it at
+  start, so its frames are held to the same 4 and not to the 2 it once kept of its own.
 - **Writing them anew.** `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of
   compared, separated by commas: `UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold livetree task test --
   --no-capture toolbar_shadow toolbar_bold`. Each image written prints a line, `wrote the stored image <path>`, on

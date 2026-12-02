@@ -11,13 +11,18 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect caret at note 1 block 3 offset 11
+# The section break's block shows the divider and no text.
+expect drawn in 0 50 480 by 30 fill paper 0 0 480 by 320, fill separator 198 65 84 by 1 and no others
 expect frame like section-break-while-editing-divider
 
 press keys for move up
 expect caret at note 1 block 2 offset 3
 refresh
+# With the caret in it, the block shows its text "***" and no divider.
+expect drawn in 0 50 480 by 30 fill paper 0 0 480 by 320, text ink 24.95 58.63 23.66 by 6.96 "Inter Regular" size 17 baseline 71 and no others
 expect frame like section-break-while-editing-text
 
 press keys for move up
 refresh
+expect drawn in 0 50 480 by 30 fill paper 0 0 480 by 320, fill separator 198 65 84 by 1 and no others
 expect frame like section-break-while-editing-left
