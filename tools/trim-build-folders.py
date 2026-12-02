@@ -178,8 +178,14 @@ def hold_cargo_locks(target: Path, locks: ExitStack) -> bool:
     return True
 
 
+WARMING_SUFFIX = ".warming"
+
 def find_profile_folders(target: Path) -> list[Path]:
-    return sorted(fingerprints.parent for fingerprints in target.glob("**/.fingerprint") if fingerprints.is_dir())
+    return sorted(
+        fingerprints.parent
+        for fingerprints in target.glob("**/.fingerprint")
+        if fingerprints.is_dir() and not fingerprints.parent.name.endswith(WARMING_SUFFIX)
+    )
 
 
 def unreached_crate_builds(profile_folders: list[Path], own_crate_names: set[str], oldest_kept: float) -> list[Path]:
