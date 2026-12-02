@@ -2091,6 +2091,7 @@ dependencies = [
  "host-test-apps",
  "interface-kit",
  "notebook-app",
+ "notebook-drawing",
  "notebook-editing",
  "notebook-editor",
  "notebook-library",

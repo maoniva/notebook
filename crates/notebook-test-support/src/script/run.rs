@@ -10,7 +10,9 @@ use notebook_store::Save;
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
+use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
+use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
@@ -333,6 +335,16 @@ impl ScriptRun {
                 self.check_selection_rects_answered(expected)
             }
             Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
+            Expectation::NoFillDrawn(fill) => check_no_fill_drawn(
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+                *fill,
+            ),
+            Expectation::DrawnIn(expected) => check_drawn_in(
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+                expected,
+            ),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),

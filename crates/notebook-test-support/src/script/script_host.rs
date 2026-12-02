@@ -3,7 +3,7 @@ use std::time::Duration;
 use drawing_vello::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
     Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion,
     ScrollerName, ServiceResult, WindowPlace,
 };
@@ -174,6 +174,10 @@ pub trait ScriptHost {
 
     /// Whether any frame has been drawn yet.
     fn has_drawn_frame(&self) -> bool;
+
+    /// The last frame the app gave the host to draw, display list and all, which the expectations of what was drawn
+    /// read; `None` before the first.
+    fn last_frame(&self) -> Option<&Frame>;
 
     /// An image of the last frame, at one image pixel per pixel, to compare with a stored image.
     ///
