@@ -1,5 +1,6 @@
 mod comments;
 mod database_queries;
+mod drawn_expectations;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
@@ -58,6 +59,7 @@ pub const ALL: &[Check] = &[
     comments::CHECK,
     scroller_requests::CHECK,
     sync_engine::CHECK,
+    drawn_expectations::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.
