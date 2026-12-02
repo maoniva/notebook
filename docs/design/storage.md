@@ -1470,7 +1470,9 @@ The owner's library holds real notes, so a change to the tables upgrades a file 
 
 - **One step per version.** `notebook-store` holds a list of upgrade steps, each the version it upgrades from and one
   SQL text, in `src/upgrades/from_version_<n>.sql`, that turns a file of that version into one of the next. Raising
-  `LIBRARY_FILE_VERSION` adds a step; no step is ever edited. A file runs every step from its own version on.
+  `LIBRARY_FILE_VERSION` adds a step; no step is ever edited. A file runs every step from its own version on. When
+  two branches built at the same time both raise it to one number, the branch that merges second takes the next
+  number; the checks `library-versions` and `shared-numbers` (rules 20 and 21 of `docs/architecture.md`) hold this.
 - **A copy first.** Before the first step, the file is copied beside itself, named with the version it had:
   `library.sqlite` of version 4 is kept as `library-version-4.sqlite`. The log is moved into the file first
   (`PRAGMA wal_checkpoint(TRUNCATE)`), so the copy holds every save and is the file byte for byte. A copy left by an

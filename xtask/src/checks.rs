@@ -7,12 +7,14 @@ mod kit_crates;
 mod layer_order;
 mod layer_picture;
 mod layers_file;
+mod library_versions;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
 mod program_main;
 mod queued_builds;
 mod scroller_requests;
+mod shared_numbers;
 mod source_size;
 mod sync_engine;
 mod task_rows;
@@ -70,6 +72,8 @@ pub const ALL: &[Check] = &[
     program_main::CHECK,
     app_identifiers::CHECK,
     tuple_parameters::CHECK,
+    library_versions::CHECK,
+    shared_numbers::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

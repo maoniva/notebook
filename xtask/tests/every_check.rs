@@ -24,7 +24,12 @@ fn check_with_no_names_runs_every_check_in_order() {
          queued-builds: ok\n  not checked: a cargo command inside a quoted string, such as one given to sh -c or \
          ssh, and tools that are not shell scripts\nprogram-main: ok\n\
          app-identifiers: ok\n  not checked: names put together at run time or by a macro from pieces\n\
-         tuple-parameters: ok\n  not checked: closures\n"
+         tuple-parameters: ok\n  not checked: closures\n\
+         library-versions: ok\n  not checked: what each step's SQL builds and what a saved file holds, which the \
+         tests of notebook-store-sqlite check\n\
+         shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
+         fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
+         checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -38,7 +43,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
-         queued-builds, program-main, app-identifiers, tuple-parameters\n"
+         queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, shared-numbers\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -54,7 +59,10 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
         "layer-picture: ok\nconflict-markers: ok\n  not checked: a line of seven equals signs in a Markdown file \
          right under a line of text, where it underlines a heading, and in a git repository the files git does not \
          track\ntask-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of \
-         what each task leaves on disk\n"
+         what each task leaves on disk\n\
+         shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
+         fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
+         checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
