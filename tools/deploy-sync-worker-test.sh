@@ -2,7 +2,8 @@
 # Runs tools/deploy-sync-worker.sh end to end against a local stand-in, with no Cloudflare account: a stand-in
 # wrangler whose `whoami` accepts only the stand-in token and whose `deploy` starts the real Worker under
 # `wrangler dev` on 127.0.0.1 and names its address, as `wrangler deploy` names the workers.dev one. Each case runs
-# in a folder of its own under /var/tmp/notebook-rust/deploy-sync-worker-test/<run>/, removed when the cases pass.
+# in a folder of its own under <worktree scratch folder>/deploy-sync-worker-test/<run>/ (tools/worktree-scratch-folder.sh),
+# removed when the cases pass.
 # What only the owner can do, the account, the subdomain and the token, is typed in by the cases as the owner would.
 #
 # Usage: tools/deploy-sync-worker-test.sh
@@ -11,7 +12,9 @@ set -euo pipefail
 repository_folder="$(cd "$(dirname "$0")/.." && pwd)"
 wizard="$repository_folder/tools/deploy-sync-worker.sh"
 worker_folder="$repository_folder/services/sync"
-run_folder="/var/tmp/notebook-rust/deploy-sync-worker-test/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+repository_root=$repository_folder
+. "$repository_root/tools/worktree-scratch-folder.sh"
+run_folder="$worktree_scratch_folder/deploy-sync-worker-test/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 tools_folder="$repository_folder/tools"
 . "$tools_folder/protected-data-folders.sh"
 refuse_protected_data_folder "$run_folder"

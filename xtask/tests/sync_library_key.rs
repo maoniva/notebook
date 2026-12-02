@@ -28,10 +28,7 @@ fn copy_keys(from: &Path, to: &Path) -> Run {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let folder = PathBuf::from(format!(
-        "/var/tmp/notebook-rust/tests/xtask/sync-library-key-{name}-{}",
-        std::process::id()
-    ));
+    let folder = crate::scratch::test_folder(&format!("sync-library-key-{name}"));
     let _gone = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).expect("a scratch folder");
     folder

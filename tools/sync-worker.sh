@@ -1,7 +1,7 @@
 #!/bin/sh
 # The sync Worker in services/sync, on its own toolchain of Node, pnpm and wrangler (ADR 0018). `test` installs the
 # locked packages, checks the types and runs the Worker's own tests under Miniflare; `dev` starts the Worker under
-# `wrangler dev` on 127.0.0.1, with its state in /var/tmp/notebook-rust/sync-worker/<run>/; `contract` starts the
+# `wrangler dev` on 127.0.0.1, with its state in <worktree scratch folder>/sync-worker/<run>/; `contract` starts the
 # Worker's test build the same way on a free port and runs against it the contract scenarios of `sync-test-server`,
 # the tests of `notebook-sync-net` that need it (the scenarios through the network client, and its sync threads), and,
 # when it is given no arguments to pass on, two real desktop programs syncing through it
@@ -16,8 +16,10 @@
 #        tools/sync-worker.sh network-client [cargo nextest argument ...]
 set -eu
 
-worker_folder="$(cd "$(dirname "$0")/.." && pwd)/services/sync"
-state_root=/var/tmp/notebook-rust/sync-worker
+repository_root=$(cd "$(dirname "$0")/.." && pwd)
+. "$repository_root/tools/worktree-scratch-folder.sh"
+worker_folder="$repository_root/services/sync"
+state_root=$worktree_scratch_folder/sync-worker
 
 # The process groups of the Workers this run started. Each Worker runs as pnpm, wrangler under it and workerd under
 # that, so a Worker is stopped by signalling its whole group; stopping pnpm alone leaves wrangler and workerd running.
@@ -113,7 +115,8 @@ install_packages() {
 run_tests() {
     install_packages
     pnpm --dir "$worker_folder" run typecheck
-    pnpm --dir "$worker_folder" exec vitest run "$@"
+    NOTEBOOK_SYNC_WORKER_TESTS_FOLDER="$worktree_scratch_folder/sync-worker-tests" \
+        pnpm --dir "$worker_folder" exec vitest run "$@"
 }
 
 run_dev() {

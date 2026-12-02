@@ -9,7 +9,8 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=${1:-/var/tmp/notebook-rust/clipboard}
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_folder=${1:-$worktree_scratch_folder/clipboard}
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 refuse_protected_data_folder "$output_folder"

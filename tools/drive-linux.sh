@@ -10,8 +10,9 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+. "$repository_root/tools/worktree-scratch-folder.sh"
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"
-output_root=/var/tmp/notebook-rust/driven
+output_root=$worktree_scratch_folder/driven
 screen_size=1600x1200
 scripts_at_once=${DRIVE_SCRIPTS_AT_ONCE:-$(( $(nproc) / 3 ))}
 [ "$scripts_at_once" -ge 1 ] || scripts_at_once=1

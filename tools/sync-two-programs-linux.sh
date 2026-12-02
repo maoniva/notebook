@@ -16,7 +16,8 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 worker=$1
-output_folder=${2:-/var/tmp/notebook-rust/sync-two-programs}
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_folder=${2:-$worktree_scratch_folder/sync-two-programs}
 refuse_protected_data_folder "$output_folder"
 screen_size=1200x900
 typed_text="Synced through the Worker"

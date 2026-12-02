@@ -243,6 +243,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | One window of the host that the real window and the driven window both open. `host_linux::parts` and `host_macos::parts` offer the pieces each host's window is made of, which the event loop and `host-driving`'s driven window each put together, and presenting a frame on Linux and the Mac's `unmark` are written in both (`docs/design/host-crates.md`). | `host-linux`, `host-macos`, `host-driving` |
 | Warm copies and trimming of build folders on the Mac. `tools/warm-worktree.sh` and `tools/trim-build-folders.py` run on Linux; the Mac's checkouts under `/var/tmp/notebook-rust/` keep their own `target` and compile cold the first time. APFS clones files with `cp -c`. | `tools/` |
+| A worktree's own scratch folder for the tests of `notebook-sync`, `host-linux` and `drawing-vello`. They write to `tests/notebook-sync/`, `host-linux-key-store/` and `drawn-images/` under `/var/tmp/notebook-rust/`, which every worktree shares, since `notebook-test-support`, which names a worktree's folder (`worktree_scratch_folder`), depends on them. `pnpm run measure` in `services/sync` run outside `livetree task sync-worker-test` also writes to the shared `sync-worker-tests/`. | `worktree_scratch_folder`, moved to a crate they can depend on |
 
 ## Later phases
 

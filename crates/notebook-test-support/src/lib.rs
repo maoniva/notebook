@@ -51,7 +51,7 @@ pub use pulling_times::time_saving_while_pulling;
 pub use reading_times::time_reads;
 pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;
-pub use scratch_folder::ScratchFolder;
+pub use scratch_folder::{ScratchFolder, worktree_scratch_folder};
 pub use script::{
     GeneratedRun, GeneratedRunFailure, InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure,
     ScriptHost, assert_script_file_passes, run_script, run_script_file, run_script_file_on,

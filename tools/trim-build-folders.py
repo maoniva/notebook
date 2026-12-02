@@ -15,10 +15,12 @@ this keeps:
 It removes every other build, and each incremental compilation folder rustc has not written for as many days. A
 removed build that was still in use is compiled again once.
 
-It removes the whole `target` of a folder under the T3 worktrees folder that is no longer a worktree.
+It removes the whole `target` of a folder under the T3 worktrees folder that is no longer a worktree, and each
+worktree's scratch folder, `/var/tmp/notebook-rust/worktrees/<name>`, whose name is no worktree's and in which nothing
+was written for as many days as builds are kept.
 
 It leaves a `target` alone while a build holds one of cargo's locks in it, holds those locks while it removes, so a
-build waits for it, and touches nothing outside `target` folders. With `--dry-run` it only reports what it would
+build waits for it, and touches nothing outside `target` folders and those scratch folders. With `--dry-run` it only reports what it would
 remove, and lets go of the locks as soon as it has seen them free, so that it holds up no build. The space it reports
 is that of the files removed; blocks a reflink copy shares with another `target` stay in use there.
 """
@@ -43,6 +45,7 @@ FINGERPRINT_VALUE = re.compile(r"^[0-9a-f]{16}$")
 PACKAGE_NAME = re.compile(r'^name\s*=\s*"([^"]+)"', re.MULTILINE)
 SECONDS_IN_A_DAY = 24 * 60 * 60
 T3_WORKTREES_FOLDER = Path.home() / ".t3" / "worktrees" / "notebook-rust"
+WORKTREE_SCRATCH_FOLDERS = Path("/var/tmp/notebook-rust/worktrees")
 
 
 @dataclass
@@ -79,6 +82,8 @@ def main() -> int:
     if not arguments.checkout:
         for orphan_target in find_orphan_targets(worktrees):
             remove_orphan_target(orphan_target, arguments.dry_run, report)
+        for scratch_folder in find_orphan_scratch_folders(worktrees, oldest_kept):
+            remove_orphan_scratch_folder(scratch_folder, arguments.dry_run, report)
     verb = "would remove" if arguments.dry_run else "removed"
     print(f"{verb} {format_size(report.removed_bytes)} of files in {report.removed_paths} paths")
     for skipped in report.skipped_targets:
@@ -155,6 +160,28 @@ def read_package_names(checkout: Path) -> set[str]:
             if found:
                 names.add(found[1])
     return names
+
+
+def find_orphan_scratch_folders(worktrees: list[Path], oldest_kept: float) -> list[Path]:
+    if not WORKTREE_SCRATCH_FOLDERS.is_dir():
+        return []
+    worktree_names = {worktree.name for worktree in worktrees}
+    return [
+        folder
+        for folder in sorted(WORKTREE_SCRATCH_FOLDERS.iterdir())
+        if folder.is_dir()
+        and not folder.is_symlink()
+        and folder.name not in worktree_names
+        and newest_write(folder) < oldest_kept
+    ]
+
+
+def remove_orphan_scratch_folder(folder: Path, dry_run: bool, report: TrimReport) -> None:
+    print(f"{'would remove' if dry_run else 'removing'} {folder}, the scratch folder of no worktree")
+    report.removed_paths += 1
+    report.removed_bytes += disk_usage(folder)
+    if not dry_run:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def remove_orphan_target(target: Path, dry_run: bool, report: TrimReport) -> None:

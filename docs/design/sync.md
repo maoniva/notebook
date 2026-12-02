@@ -1550,8 +1550,8 @@ from a seeded source.
 - **The sync contract**: the rules under "The sync contract", through the multi-device harness; and in the app's
   own scripts, a scripted link that sends a status or a remote change with no engine behind it.
 - **The in-memory server**, `sync-test-server`. **The contract scenarios** run against it and against the real Worker
-  under `wrangler dev` (Miniflare) with state under `/var/tmp/notebook-rust/sync-worker/<run>/`, so the two never
-  differ. Ported from `packages/engine/test/Sync/SyncProviderContract.ts`:
+  under `wrangler dev` (Miniflare) with state under `/var/tmp/notebook-rust/worktrees/<worktree>/sync-worker/<run>/`,
+  so the two never differ. Ported from `packages/engine/test/Sync/SyncProviderContract.ts`:
 
 | Scenario | |
 |---|---|
