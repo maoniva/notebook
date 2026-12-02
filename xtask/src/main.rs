@@ -10,6 +10,7 @@ mod runner;
 mod source_files;
 mod speed;
 mod touches_sync;
+mod tracked_files;
 mod workspace;
 
 use std::process::ExitCode;

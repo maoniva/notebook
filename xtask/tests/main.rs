@@ -2,6 +2,7 @@
 //! workspace, and of `tools/sync-library-key.py`, run on folders under `/var/tmp`.
 
 mod comments;
+mod conflict_markers;
 mod database_queries;
 mod every_check;
 mod exceptions;
@@ -20,5 +21,6 @@ mod speed;
 mod speed_while_pulling;
 mod sync_engine;
 mod sync_library_key;
+mod task_rows;
 mod touches_sync;
 mod unsafe_folders;

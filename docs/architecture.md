@@ -180,6 +180,14 @@ the sync engine.
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
+14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
+    or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
+    a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,
+    so a push of only Markdown files is checked too.
+15. Each task in `.ltconf` has its row in `docs/tasks.md`: a table row whose first cell names `livetree task
+    <task>`, or, for a task named `<family>-<rest>`, the row of `livetree task <family>` naming the task in a code
+    span, as the `speed` row names `speed-typing`. Each `livetree task <task>` that a table of `docs/tasks.md` or
+    `AGENTS.md` names, and each bare task named in a code span after it in a row's first cell, is in `.ltconf`.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
