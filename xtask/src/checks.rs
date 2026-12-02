@@ -2,6 +2,7 @@ mod app_identifiers;
 mod comments;
 mod conflict_markers;
 mod database_queries;
+mod glossary_names;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
@@ -70,6 +71,7 @@ pub const ALL: &[Check] = &[
     program_main::CHECK,
     app_identifiers::CHECK,
     tuple_parameters::CHECK,
+    glossary_names::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

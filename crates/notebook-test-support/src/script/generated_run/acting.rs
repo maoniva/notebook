@@ -15,7 +15,8 @@ const TIME_BEFORE_AN_EDIT_MS: u32 = 50;
 const MOST_LIVE_NOTES: usize = 6;
 const MOST_NOTEBOOKS: usize = 4;
 const NOTEBOOK_NAMES: [&str; 4] = ["Travel", "Work", "travel", "Home"];
-const NOTEBOOK_MENU_ACTIONS: [&str; 3] = ["New Notebook…", "Rename Notebook…", "Delete Notebook…"];
+const NOTEBOOK_SWITCHER_ACTIONS: [&str; 3] =
+    ["New Notebook…", "Rename Notebook…", "Delete Notebook…"];
 const CARET_MOVES: [&str; 6] = [
     "move up",
     "move down",
@@ -257,7 +258,7 @@ impl Acting {
         })
     }
 
-    fn open_notebook_menu(&mut self, device: usize) -> Result<Vec<String>, String> {
+    fn open_notebook_switcher(&mut self, device: usize) -> Result<Vec<String>, String> {
         let current = self
             .app(device)
             .notebook_name()
@@ -269,14 +270,14 @@ impl Acting {
             .iter()
             .filter(|control| {
                 control.role == Role::MenuItem
-                    && !NOTEBOOK_MENU_ACTIONS.contains(&control.label.as_str())
+                    && !NOTEBOOK_SWITCHER_ACTIONS.contains(&control.label.as_str())
             })
             .map(|control| control.label.clone())
             .collect())
     }
 
     fn name_notebook(&mut self, device: usize, choice: usize, item: &str) -> Result<(), String> {
-        let notebooks = self.open_notebook_menu(device)?;
+        let notebooks = self.open_notebook_switcher(device)?;
         if item == "New Notebook…" && notebooks.len() >= MOST_NOTEBOOKS {
             return self.input(device, "press key escape");
         }
@@ -297,7 +298,7 @@ impl Acting {
     fn switch_notebook(&mut self, device: usize, choice: usize) -> Result<(), String> {
         let current = self.app(device).notebook_name().map(str::to_owned);
         let others: Vec<String> = self
-            .open_notebook_menu(device)?
+            .open_notebook_switcher(device)?
             .into_iter()
             .filter(|name| Some(name) != current.as_ref())
             .collect();

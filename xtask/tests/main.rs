@@ -10,6 +10,7 @@ mod database_queries;
 mod every_check;
 mod exceptions;
 mod fixture;
+mod glossary_names;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
