@@ -6,6 +6,10 @@ use crate::exceptions::{self, EXCEPTIONS_FILE, Exception};
 use crate::workspace::Workspace;
 
 const DOCS_FLAG: &str = "--docs";
+const QUICK_FLAG: &str = "--quick";
+type ChoosesCheck = fn(&Check) -> bool;
+
+const CHECKS_THAT_COMPILE_FOR_OTHER_TARGETS: &[&str] = &["platforms"];
 
 pub fn run(root: &Path, check_names: &[String]) -> ExitCode {
     let Some(selected) = select_checks(check_names) else {
@@ -34,17 +38,20 @@ fn select_checks(check_names: &[String]) -> Option<Vec<&'static Check>> {
     if check_names.is_empty() {
         return Some(checks::ALL.iter().collect());
     }
-    if check_names.iter().any(|name| name == DOCS_FLAG) {
-        if check_names.len() > 1 {
-            println!("cargo xtask check takes either {DOCS_FLAG} or the names of checks, not both");
-            return None;
+    let flags: [(&str, ChoosesCheck); 2] = [
+        (DOCS_FLAG, |check| check.reads_docs),
+        (QUICK_FLAG, |check| {
+            !CHECKS_THAT_COMPILE_FOR_OTHER_TARGETS.contains(&check.name)
+        }),
+    ];
+    for (flag, chosen) in flags {
+        if check_names.iter().any(|name| name == flag) {
+            if check_names.len() > 1 {
+                println!("cargo xtask check takes either {flag} or the names of checks, not both");
+                return None;
+            }
+            return Some(checks::ALL.iter().filter(|check| chosen(check)).collect());
         }
-        return Some(
-            checks::ALL
-                .iter()
-                .filter(|check| check.reads_docs)
-                .collect(),
-        );
     }
     let mut selected = Vec::new();
     for name in check_names {

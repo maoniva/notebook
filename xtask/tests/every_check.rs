@@ -64,3 +64,29 @@ fn check_docs_with_check_names_fails() {
     );
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn check_quick_runs_every_check_but_platforms_in_order() {
+    let workspace = small_workspace("quick_checks").file("docs/architecture.md", SMALL_PICTURE);
+    let every = workspace.check(&[]);
+    let quick = workspace.check(&["--quick"]);
+
+    let platforms = "platforms: ok\n  not checked: linking a program, the targets x86_64-apple-darwin and \
+                     aarch64-apple-ios-sim, the programs, the tools and the test-only crates but the platform \
+                     crates, Objective-C method names in defined classes, which system versions have an API, and \
+                     running (docs/research/apple-check-from-linux.md)\n";
+    assert!(every.output.contains(platforms), "{}", every.output);
+    assert_eq!(quick.output, every.output.replace(platforms, ""));
+    assert!(quick.succeeded);
+}
+
+#[test]
+fn check_quick_with_check_names_fails() {
+    let outcome = small_workspace("quick_and_names").check(&["--quick", "layer-order"]);
+
+    assert_eq!(
+        outcome.output,
+        "cargo xtask check takes either --quick or the names of checks, not both\n"
+    );
+    assert!(!outcome.succeeded);
+}
