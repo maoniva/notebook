@@ -14,8 +14,8 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/task-run-linux.sh"
 
 cd "$repository_root"
-cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
-    --bin generate-library
+cargo build --locked --release -p notebook-desktop -p notebook-test-support -p stored-images --bin notebook-desktop \
+    --bin generate-library --bin graphics-card-channel-difference
 small_library=$(target/release/generate-library small --if-missing)
 
 output_folder=$(new_run_folder end-to-end)

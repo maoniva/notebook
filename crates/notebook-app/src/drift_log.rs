@@ -17,7 +17,10 @@ use crate::{DrawnPlaces, Drift, NotebookApp};
 /// scroll since the frame before: a line `frame drift: pixels=<n>`, 0 when none drifted. For every frame it writes
 /// how much of the viewport's height it drew as paper in place of blocks not laid out yet: a line
 /// `frame paper in place of blocks: pixels=<n>`. Each frame whose sync status line says other words than the frame
-/// before writes them too, as `sync status: <words>`, so a run shows how far sync got.
+/// before writes them too, as `sync status: <words>`, so a run shows how far sync got. Each frame that draws the
+/// list item a list drag lifted at another place than the frame before writes `lifted item drawn at <x> <y>`, the top
+/// left corner of its first block in whole pixels of the app area, and the first frame after with none writes
+/// `no lifted item`, so a run of the real program sees where a lifted item is drawn, as a script does.
 ///
 /// Logging controls too ([`Self::logging_controls`]), after each frame that placed, added or removed a control it
 /// writes a line `controls:`, then a line for each control as the app describes it, in the order drawn:
@@ -31,6 +34,7 @@ pub struct DriftLog {
     destination: Box<dyn Write>,
     last_places: Option<DrawnPlaces>,
     last_sync_status_line: Option<&'static str>,
+    last_lifted_item: Option<Point>,
     last_controls: Option<String>,
 }
 
@@ -52,6 +56,7 @@ impl DriftLog {
             destination,
             last_places: None,
             last_sync_status_line: None,
+            last_lifted_item: None,
             last_controls: None,
         }
     }
@@ -87,6 +92,22 @@ impl DriftLog {
                 .unwrap_or_default();
             *last_controls = controls;
         }
+    }
+
+    fn write_lifted_item(&mut self) {
+        let lifted_item = self
+            .app
+            .lifted_item_drawn_at()
+            .map(|at| Point::new(at.x.round(), at.y.round()));
+        if lifted_item == self.last_lifted_item {
+            return;
+        }
+        match lifted_item {
+            Some(at) => writeln!(self.destination, "lifted item drawn at {} {}", at.x, at.y),
+            None => writeln!(self.destination, "no lifted item"),
+        }
+        .unwrap_or_default();
+        self.last_lifted_item = lifted_item;
     }
 
     /// The app it runs, to read.
@@ -127,6 +148,7 @@ impl App for DriftLog {
             }
             self.last_sync_status_line = sync_status_line;
         }
+        self.write_lifted_item();
         self.write_controls();
         frame
     }

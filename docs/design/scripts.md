@@ -475,7 +475,8 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   The sizes and colour types are the same in both. A script host says which renderer drew its frames
   (`ScriptHost::frames_drawn_on`), not how far they may differ.
 - **The number outside Rust.** `cargo run -p stored-images --bin graphics-card-channel-difference` prints it, for a
-  tool in another language that compares a screen with a stored image, such as `tools/end-to-end-linux.py`.
+  tool in another language that compares a screen with a stored image: `tools/end-to-end-linux.py` reads it at
+  start, so its frames are held to the same 4 and not to the 2 it once kept of its own.
 - **Writing them anew.** `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of
   compared, separated by commas: `UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold livetree task test --
   --no-capture toolbar_shadow toolbar_bold`. Each image written prints a line, `wrote the stored image <path>`, on
