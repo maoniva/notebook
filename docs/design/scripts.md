@@ -286,6 +286,26 @@ the label the toolbar's tables give its action. The rectangle is what shows of t
 a control none of which shows is none. The new note control a pull draws has no description and is found where the
 app records it drew it.
 
+**The check after every frame.** After each `refresh` and `force frame` that drew, the runner checks the app's records
+of that frame against the display list and fails the step that drew when they disagree, naming both, whatever the
+script expects after it. The state expectations (`expect viewport offset`, `expect toolbar opacity`, `expect strip
+offset`, the sidebars' places) stay on the app, tied to the list by this check. It reads the items where the list lays
+them out, before clips, fades and scalings, and checks:
+
+- each block the app records it drew (`NotebookApp::drawn_blocks`) against its glyph runs, read as `expect block tops`
+  reads them: the block top they give is the recorded one. A block a list drag draws away from its place and one that
+  draws no glyphs are left out, as there; so is a block the frame drew no run of while the notes are drawn with a
+  bounce, since the app's record still names the blocks a bounce moves out of the viewport (#374);
+- the caret the app records (`NotebookApp::drawn_caret`) against a caret filled in the ink at that rectangle;
+- the toolbar the app records shown, while its opacity is above 0, against a rounded rectangle in the row fill with
+  its shadow at that rectangle, and each control the app records inside it (`NotebookApp::drawn_controls`) against
+  an item laid out inside the control's rectangle, but for the platform's paste control, which the host draws;
+- each sidebar that shows, beside the notebook view while its chrome is not faded to nothing, or on the strip, against
+  a fill of the paper at its rectangle, to a hundredth of a pixel; on the strip the failure names the strip's offset.
+
+The check reads the frame `ScriptHost::last_frame` gives, so it runs on the script driver too, and not on a host that
+keeps no frame.
+
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
 the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,
 fade and scaling, and each item comes out as a host would show it: in the app area's coordinates, scaled by every

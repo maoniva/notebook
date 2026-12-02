@@ -35,6 +35,7 @@ mod clipboard_checks;
 mod control_checks;
 pub(in crate::script) mod described_checks;
 mod drawn_checks;
+mod frame_record_checks;
 mod input_method_checks;
 mod launching;
 mod list_drag_checks;
@@ -196,9 +197,10 @@ impl ScriptRun {
         taken.and_then(|()| self.check_every_control_labelled())
     }
 
-    fn note_frame_drawn(&mut self) {
+    fn note_frame_drawn(&mut self) -> Result<(), String> {
         self.drawn_frames
             .note(self.host.last_frame(), self.host.app());
+        self.check_records_against_frame()
     }
 
     fn take_requests(&mut self) {
@@ -228,15 +230,17 @@ impl ScriptRun {
     fn take_input(&mut self, step: &InputStep) -> Result<(), String> {
         let outcome = match *step {
             InputStep::Refresh => {
-                return self.host.refresh().map(|drew| {
-                    self.last_refresh_drew = Some(drew);
-                    if drew {
-                        self.note_frame_drawn();
-                    }
-                });
+                let drew = self.host.refresh()?;
+                self.last_refresh_drew = Some(drew);
+                return if drew {
+                    self.note_frame_drawn()
+                } else {
+                    Ok(())
+                };
             }
             InputStep::ForceFrame => {
-                return self.host.force_frame().map(|()| self.note_frame_drawn());
+                self.host.force_frame()?;
+                return self.note_frame_drawn();
             }
             InputStep::Wait(duration) => {
                 self.host.advance_time(duration);

@@ -8,6 +8,7 @@ mod other_hosts;
 mod pushing_more_than_one_push_holds;
 mod reading_while_scrolling;
 mod recipes;
+mod records_against_frame;
 mod runner;
 mod saving_while_a_pull_is_applied;
 mod scratch_folders;

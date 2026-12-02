@@ -4,10 +4,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use drawing_vello::{Image, ImageSize};
-use geometry::{Point, Size};
+use geometry::{Point, Size, Vector};
 use host_contract::{
-    EventOutcome, Frame, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId,
-    ScrollEvent, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerId,
+    PointerPhase, RequestId, ScrollEvent, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -33,6 +33,8 @@ pub struct WatchedHost {
     pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
     pub finish_failure: Option<String>,
     pub drawn_image: Option<DrawnImage>,
+    /// A frame the host shows to an expectation in place of the one it drew, so that the expectation reads it while the
+    /// check after every frame reads the frame the app drew.
     pub planted_frame: Option<Frame>,
     pub frame_change: Option<FrameChange>,
     pub changed_frames: ChangedFrames,
@@ -58,6 +60,13 @@ pub struct DrawnImage {
 }
 
 impl WatchedHost {
+    fn expectation_being_taken(&self) -> bool {
+        self.steps.borrow().last().is_some_and(|step| {
+            step.split_once(": ")
+                .is_some_and(|(_, text)| text.starts_with("expect"))
+        })
+    }
+
     fn change_frame(&mut self) {
         let Some(change) = self.frame_change else {
             return;
@@ -129,11 +138,28 @@ impl ScriptHost for WatchedHost {
 
     fn send_mouse(
         &mut self,
-        _phase: MousePhase,
-        _position: Point,
-        _modifiers: Modifiers,
+        phase: MousePhase,
+        position: Point,
+        modifiers: Modifiers,
     ) -> EventOutcome {
-        EventOutcome::Ignored
+        ScriptHost::send_mouse(&mut self.host, phase, position, modifiers)
+    }
+
+    fn pan_platform_finger(
+        &mut self,
+        start: Point,
+        movement: Vector,
+    ) -> Result<EventOutcome, String> {
+        ScriptHost::pan_platform_finger(&mut self.host, start, movement)
+    }
+
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        ScriptHost::send_finger(&mut self.host, pointer, phase, position)
     }
 
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
@@ -180,6 +206,7 @@ impl ScriptHost for WatchedHost {
     fn last_frame(&self) -> Option<&Frame> {
         self.planted_frame
             .as_ref()
+            .filter(|_| self.expectation_being_taken())
             .or(self.changed_frames.last.as_ref())
             .or_else(|| self.host.last_frame())
     }
