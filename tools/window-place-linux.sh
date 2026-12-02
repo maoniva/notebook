@@ -10,7 +10,8 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=${1:-/var/tmp/notebook-rust/window-place}
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_folder=${1:-$worktree_scratch_folder/window-place}
 screen_size=1600x1200
 resize_steps="1150x870 1100x840 1050x810 1000x780 950x740 900x700"
 expected_size=900x700

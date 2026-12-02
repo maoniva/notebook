@@ -14,7 +14,8 @@ set -eu
 [ $# -ge 1 ] || { echo "usage: $0 <worker address> [output-folder]" >&2; exit 2; }
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 worker=$1
-output_folder=${2:-/var/tmp/notebook-rust/sync-two-programs}
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_folder=${2:-$worktree_scratch_folder/sync-two-programs}
 screen_size=1200x900
 typed_text="Synced through the Worker"
 largest_wait_seconds=5

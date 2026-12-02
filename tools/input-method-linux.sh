@@ -3,7 +3,7 @@
 # this machine's graphics card, scrolls it with the wheel, and composes text with a real input method, IBus with its
 # Chinese pinyin engine: as an X11 window through Xwayland, where IBus answers through XIM, and as a Wayland window,
 # where it answers through text-input-v3. Each runs on a session bus, IBus and settings of its own under the output
-# folder, so the desktop's own session is never touched. Keys and the wheel go through Mutter's RemoteDesktop
+# folder and a short runtime folder of its own, so the desktop's own session is never touched. Keys and the wheel go through Mutter's RemoteDesktop
 # interface, the compositor's own input path. The keys "n i h a o" and space compose and commit 你好 at the caret.
 # The check passes when the frame log says the frames were drawn on the graphics card, not the software driver; a
 # frame was presented after the wheel turned, with the caret moved by the scroll in what the host told the input
@@ -17,7 +17,9 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_root=/var/tmp/notebook-rust/input-method
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_root=$worktree_scratch_folder/input-method
+runtime_folders=/var/tmp/notebook-rust/runtime
 committed_text="你好"
 
 if [ "${1:-}" = "--inside" ]; then
@@ -96,13 +98,14 @@ failed=0
 for session in "$@"; do
     output_folder=$output_root/$session
     rm -rf "$output_folder"
-    mkdir -p "$output_folder/config" "$output_folder/runtime" "$output_folder/data" "$output_folder/cache"
-    chmod 700 "$output_folder/runtime"
+    mkdir -p "$output_folder/config" "$output_folder/data" "$output_folder/cache" "$runtime_folders"
+    runtime_folder=$(mktemp -d "$runtime_folders/input-method.XXXXXX")
     target/release/generate-library small --path "$output_folder/library.sqlite"
     status=0
-    env XDG_CONFIG_HOME="$output_folder/config" XDG_RUNTIME_DIR="$output_folder/runtime" \
+    env XDG_CONFIG_HOME="$output_folder/config" XDG_RUNTIME_DIR="$runtime_folder" \
         XDG_DATA_HOME="$output_folder/data" XDG_CACHE_HOME="$output_folder/cache" \
         dbus-run-session -- "$0" --inside "$session" || status=$?
+    rm -rf "$runtime_folder"
     frames=$output_folder/frames.log
     told=$(grep "^input method" "$frames" | tail -n 1 || true)
     drawn_on=$(grep "^graphics card ready" "$frames" | tail -n 1 || true)

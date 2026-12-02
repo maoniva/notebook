@@ -17,10 +17,7 @@ fn hooks_folder() -> PathBuf {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let folder = PathBuf::from(format!(
-        "/var/tmp/notebook-rust/tests/xtask/pre-push-{name}-{}",
-        std::process::id()
-    ));
+    let folder = crate::scratch::test_folder(&format!("pre-push-{name}"));
     let _gone = fs::remove_dir_all(&folder);
     fs::create_dir_all(folder.join("bin")).expect("a scratch folder");
     let livetree = folder.join("bin/livetree");

@@ -28,10 +28,7 @@ fn expected_values_refused(changes: &str) -> String {
 
 impl Repository {
     fn new(name: &str) -> Self {
-        let root = PathBuf::from(format!(
-            "/var/tmp/notebook-rust/tests/xtask/commit-message-{name}-{}",
-            std::process::id()
-        ));
+        let root = crate::scratch::test_folder(&format!("commit-message-{name}"));
         let _gone = fs::remove_dir_all(&root);
         let repository = Self {
             root: root.join("main"),

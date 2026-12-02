@@ -19,6 +19,7 @@ mod platform_checks;
 mod platforms;
 mod pre_push;
 mod queued_builds;
+mod scratch;
 mod scroller_requests;
 mod source_size;
 mod speed;

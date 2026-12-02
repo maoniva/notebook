@@ -1,6 +1,6 @@
 use notebook_test_support::{ScratchFolder, ScriptFailure};
 
-/// A new, empty folder under `/var/tmp/notebook-rust/` for one test's files, removed when the test passes.
+/// A new, empty folder under the worktree's scratch folder for one test's files, removed when the test passes.
 pub fn new_test_folder() -> ScratchFolder {
     ScratchFolder::new("tests/notebook-test-support").expect("the test folder is made")
 }

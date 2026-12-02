@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -17,7 +17,7 @@ use notebook_sync_contract::{
 };
 use notebook_sync_net::{SYNC_FILE_PART, SyncServerAddress, start_sync_thread};
 
-const SCRATCH_FOLDER: &str = "/var/tmp/notebook-rust/tests/notebook-sync-net";
+const SCRATCH_AREA: &str = "tests/notebook-sync-net";
 const CREATED: i64 = 1_763_500_000_000;
 static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 
@@ -60,11 +60,13 @@ impl TestDevice {
     /// A device with a new library file and a device key store of its own, syncing with the server at `address`
     /// with the library keys `library_keys`, and in front.
     pub fn start(address: &str, library_keys: &SharedLibraryKeys) -> Self {
-        let folder = Path::new(SCRATCH_FOLDER).join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
-        ));
+        let folder = notebook_test_support::worktree_scratch_folder()
+            .join(SCRATCH_AREA)
+            .join(format!(
+                "{}-{}",
+                std::process::id(),
+                NEXT_FOLDER.fetch_add(1, Ordering::Relaxed)
+            ));
         let _none_yet = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("the folder is made");
         let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])

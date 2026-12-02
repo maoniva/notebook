@@ -9,7 +9,8 @@ const SCRIPTS_FOLDER: &str = concat!(
 );
 
 fn new_output_folder(name: &str) -> PathBuf {
-    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-script-driver")
+    let folder = notebook_test_support::worktree_scratch_folder()
+        .join("tests/notebook-script-driver")
         .join(format!("{}-{name}", std::process::id()));
     if folder.exists() {
         std::fs::remove_dir_all(&folder).expect("the old output folder is removed");
@@ -110,7 +111,8 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
         Path::new("a-spin"),
         Path::new("native"),
         Path::new("large"),
-        Path::new("/var/tmp/notebook-rust/tests/notebook-script-driver/never-written.txt"),
+        &notebook_test_support::worktree_scratch_folder()
+            .join("tests/notebook-script-driver/never-written.txt"),
     ]);
 
     assert_eq!(output.status.code(), Some(2));

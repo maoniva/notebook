@@ -9,7 +9,8 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=${1:-/var/tmp/notebook-rust/clipboard}
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_folder=${1:-$worktree_scratch_folder/clipboard}
 screen_size=1200x900
 typed_text="Plain text out"
 pasted_text=$(printf 'Groceries\n- Bread\n\t- Whole wheat\n[x] Milk')

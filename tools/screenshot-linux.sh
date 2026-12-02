@@ -17,7 +17,8 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=${1:-/var/tmp/notebook-rust/screenshots}
+. "$repository_root/tools/worktree-scratch-folder.sh"
+output_folder=${1:-$worktree_scratch_folder/screenshots}
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
