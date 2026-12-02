@@ -13,8 +13,9 @@ pub struct TextFile {
 }
 
 /// Reads every text file git tracks when the root is the top of a git repository, and otherwise every file under
-/// the root outside `.git` and `target`. A file that holds a zero byte or is not UTF-8 is binary and left out, as
-/// is a tracked path that is not a readable file.
+/// the root outside `.git` and `target`, each path once though a merge that stopped lists it at three stages. A
+/// file that holds a zero byte or is not UTF-8 is binary and left out, as is a tracked path that is not a readable
+/// file.
 pub fn read(root: &Path) -> Result<Vec<TextFile>, String> {
     let mut paths = if let Some(paths) = git_tracked_paths(root) {
         paths
@@ -24,6 +25,7 @@ pub fn read(root: &Path) -> Result<Vec<TextFile>, String> {
         paths
     };
     paths.sort();
+    paths.dedup();
     Ok(paths
         .into_iter()
         .filter_map(|path| {

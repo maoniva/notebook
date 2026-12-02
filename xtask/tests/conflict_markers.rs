@@ -123,3 +123,24 @@ fn in_a_git_repository_only_tracked_files_are_read() {
     assert_eq!(places, ["docs/tracked.md", "docs/tracked.md"]);
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn a_path_left_unmerged_in_git_is_read_once() {
+    let outcome = small_workspace("conflict_unmerged")
+        .file("notes.txt", &conflict("ours", "theirs"))
+        .tracked_by_git(&["notes.txt"])
+        .unmerged_in_git("notes.txt")
+        .check(&["conflict-markers"]);
+
+    assert_eq!(
+        outcome.output,
+        "conflict-markers | notes.txt | rule 14: notes.txt:1 holds a conflict marker; resolve the conflict\n\
+         conflict-markers | notes.txt | rule 14: notes.txt:3 holds a conflict marker; resolve the conflict\n\
+         conflict-markers | notes.txt | rule 14: notes.txt:5 holds a conflict marker; resolve the conflict\n\
+         conflict-markers: 3 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}

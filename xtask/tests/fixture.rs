@@ -83,6 +83,7 @@ pub struct Fixture {
     packages: Vec<Package>,
     files: Vec<(String, String)>,
     git_tracked: Option<Vec<String>>,
+    unmerged: Vec<String>,
     remote_branches: Vec<RemoteBranch>,
 }
 
@@ -117,6 +118,7 @@ impl Fixture {
             packages: Vec::new(),
             files: Vec::new(),
             git_tracked: None,
+            unmerged: Vec::new(),
             remote_branches: Vec::new(),
         }
     }
@@ -129,6 +131,13 @@ impl Fixture {
     /// Makes the workspace a git repository in which only these paths are tracked.
     pub fn tracked_by_git(mut self, paths: &[&str]) -> Self {
         self.git_tracked = Some(paths.iter().map(|&path| path.to_owned()).collect());
+        self
+    }
+
+    /// Leaves a tracked path unmerged in git's index, at the three stages of a merge's conflict, as it is during a
+    /// merge that stopped. Needs `tracked_by_git`.
+    pub fn unmerged_in_git(mut self, path: &str) -> Self {
+        self.unmerged.push(path.to_owned());
         self
     }
 
@@ -290,6 +299,14 @@ impl Fixture {
             );
             if !self.remote_branches.is_empty() {
                 self.write_remote_branches();
+            }
+            for path in &self.unmerged {
+                let blob = self.git_output(&["hash-object", "-w", "--", path], None, "");
+                let stages = format!(
+                    "0 {}\t{path}\n100644 {blob} 1\t{path}\n100644 {blob} 2\t{path}\n100644 {blob} 3\t{path}\n",
+                    "0".repeat(40)
+                );
+                self.git_output(&["update-index", "--index-info"], None, &stages);
             }
         }
     }
