@@ -264,10 +264,7 @@ impl ScriptRun {
                 self.host.send_lifecycle(lifecycle);
                 return Ok(());
             }
-            InputStep::Storage(storage_step) => {
-                self.take_storage_step(storage_step);
-                return Ok(());
-            }
+            InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),
         };
         outcome.map(|outcome| self.last_outcome = Some(outcome))
     }

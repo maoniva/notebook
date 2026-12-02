@@ -393,3 +393,25 @@ fn text_no_library_holds_fails_on_the_first_device_without_it() {
         "12: on B: no live note holds the text \"and bread\""
     );
 }
+
+#[test]
+fn letting_replies_through_to_a_search_not_held_names_the_searches_held() {
+    let text = "note
+  body \"Apple pie\"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click text field \"Search\"
+storage holds replies back
+type \"ap\"
+storage lets replies through to the search for \"pear\"
+";
+
+    assert_eq!(
+        failure_of("search-not-held", text),
+        "12: no reply to a search for \"pear\" is held back; the searches held back are for \"a\", \"ap\""
+    );
+}

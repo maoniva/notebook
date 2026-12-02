@@ -1,7 +1,8 @@
 # The search runs on the storage thread, and the app never waits for it. An answer to a search for text the person
-# has since changed is dropped when it comes: here the answer for "apple" comes after the field was cleared, and the
-# note list does not show its notes while the search for "b" is still out; it shows the notes found once that
-# answer comes.
+# has since changed is dropped when it comes: here the answer for "apple" comes while the field holds "ch", whose
+# search is still out, and the note list goes on showing every note until the answer for "ch" comes. In the same
+# way, after the field is cleared, the note list does not show the notes found for "b" while that search is still
+# out; it shows them once its answer comes.
 note
   body "Apple pie"
 note
@@ -20,8 +21,17 @@ type "apple"
 expect saves saved
 refresh
 expect list "Note List" counts 3 rows
-click button "Clear"
+repeat 5 times, press key backspace
+type "ch"
+storage lets replies through to the search for "apple"
+refresh
+expect list "Note List" holds list row "Apple pie", list row "Banana bread", list row "Cherries" marked
+expect menu button "Notebook written in a script" reads "3 notes"
 storage lets replies through
+refresh
+expect list "Note List" holds list row "Cherries" marked
+expect menu button "Notebook written in a script" reads "1 result"
+click button "Clear"
 refresh
 expect list "Note List" counts 3 rows
 

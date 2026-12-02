@@ -40,11 +40,10 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
             StorageReplies::HeldBack,
         ))))
     }),
-    ("storage lets replies through", |_| {
-        Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
-            StorageReplies::LetThrough,
-        ))))
-    }),
+    (
+        "storage lets replies through",
+        read_storage_lets_replies_through,
+    ),
     ("storage answers at once", |_| {
         Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
             StorageReplies::AtOnce,
@@ -87,6 +86,20 @@ fn read_expect_library_notebooks(values: &mut Values) -> Result<Step, String> {
     }
     Ok(Step::Expect(Expectation::Saving(
         SavingExpectation::LibraryNotebooks(notebooks),
+    )))
+}
+
+fn read_storage_lets_replies_through(values: &mut Values) -> Result<Step, String> {
+    if !values.next_is("to") {
+        return Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
+            StorageReplies::LetThrough,
+        ))));
+    }
+    for word in ["to", "the", "search", "for"] {
+        values.exactly(word)?;
+    }
+    Ok(Step::Input(InputStep::Storage(
+        StorageStep::LetThroughToSearch(quoted(values)?),
     )))
 }
 
@@ -181,11 +194,13 @@ fn read_expect_viewport_anchor(values: &mut Values) -> Result<Step, String> {
 }
 
 /// A change to how storage answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StorageStep {
     RefuseSaves(bool),
     TakesTime(Duration),
     Replies(StorageReplies),
+    /// Lets the replies held back through, in order, up to the reply to the first search for this text held back.
+    LetThroughToSearch(String),
 }
 
 /// When storage makes its replies ready.

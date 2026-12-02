@@ -1,5 +1,6 @@
-# A blank note vanishes once the caret leaves it for another note: from the note list, from the notebook view and,
-# once saved, from the library file. It goes for good, as the Swift app's did, and never into Recently Deleted.
+# A blank note vanishes once the caret leaves it for another note: from the note list, from the notebook view, whose
+# height goes back to what it was before the note, and from the library file, which held it. It goes for good, as the
+# Swift app's did, and never into Recently Deleted, which lists nothing after a relaunch.
 
 note
   body "Eggs"
@@ -17,6 +18,10 @@ expect note count 3
 expect note 3 blocks body ""
 refresh
 expect list "Note List" counts 3 rows
+expect notebook height 2402
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 3 notes
 
 click list row 1
 expect handled
@@ -33,6 +38,14 @@ launch again
 refresh
 expect note count 2
 expect note 2 blocks body "Milk"
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+expect note count 2
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
