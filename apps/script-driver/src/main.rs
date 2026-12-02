@@ -79,6 +79,26 @@ fn main() -> ExitCode {
     }
 }
 
+fn why_not_run(
+    state: &HostState,
+    host_words: &str,
+    test_host_step: Option<&str>,
+) -> Option<String> {
+    if state.abilities != HOST_ABILITIES {
+        return Some(format!(
+            "the script runs under the host abilities of {host_words}, which this host does not have"
+        ));
+    }
+    if state.preferences.reduce_motion {
+        return Some(
+            "the script's scene asks for reduced motion, which this host's preferences do not set"
+                .to_owned(),
+        );
+    }
+    test_host_step
+        .map(|step| format!("the script's step \"{step}\" is one only the test host can take"))
+}
+
 fn drive(script: &Path, output_folder: &Path) -> ExitCode {
     let mut not_run = None;
     let mut ran_under_a_host = false;
@@ -87,25 +107,15 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         output_folder,
         step_not_taken: Rc::new(RefCell::new(None)),
     };
-    let mut open_host = |app: NotebookApp,
-                         state: HostState,
-                         host_words: &str,
-                         test_host_step: Option<&str>| {
-        if state.abilities != HOST_ABILITIES {
-            not_run = Some(format!(
-                "the script runs under the host abilities of {host_words}, which this host does not have"
-            ));
-            return Ok(None);
-        }
-        if let Some(step) = test_host_step {
-            not_run = Some(format!(
-                "the script's step \"{step}\" is one only the test host can take"
-            ));
-            return Ok(None);
-        }
-        ran_under_a_host = true;
-        open_driven_host(app, state, &driven).map(Some)
-    };
+    let mut open_host =
+        |app: NotebookApp, state: HostState, host_words: &str, test_host_step: Option<&str>| {
+            if let Some(why) = why_not_run(&state, host_words, test_host_step) {
+                not_run = Some(why);
+                return Ok(None);
+            }
+            ran_under_a_host = true;
+            open_driven_host(app, state, &driven).map(Some)
+        };
     let result = run_script_file_on(script, &mut open_host);
     if let Some(why) = driven.step_not_taken.take() {
         let said = format!("{}: not run: {why}", script.display());

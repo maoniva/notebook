@@ -34,13 +34,6 @@ impl HostKind {
         }
     }
 
-    /// The state the host reports with an app area of `size` at `scale` device pixels to a pixel.
-    pub const fn state_at(self, size: Size, scale: Scale) -> HostState {
-        let mut state = self.state(size);
-        state.area.scale = scale;
-        state
-    }
-
     pub fn words(self) -> &'static str {
         HOSTS
             .iter()
@@ -80,6 +73,19 @@ pub struct Scene {
     /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
     /// steps say and takes every message: when the scene says so, or a step sends a remote change.
     pub sync_engine_scripted: bool,
+    /// Whether the host's preferences ask for less motion.
+    pub reduced_motion: bool,
+}
+
+impl Scene {
+    /// The state `host` reports at the start of the script: its app area at the scene's size and scale, and its
+    /// preferences with less motion when the scene asks for it.
+    pub const fn host_state(&self, host: HostKind) -> HostState {
+        let mut state = host.state(self.app_area);
+        state.area.scale = self.scale;
+        state.preferences.reduce_motion = self.reduced_motion;
+        state
+    }
 }
 
 /// Which sidebars open at a first launch, when the library file holds none the device kept.
@@ -121,6 +127,7 @@ enum SceneWord {
     SidebarsAtFirstLaunch,
     Devices,
     ScriptedSyncEngine,
+    ReducedMotion,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -139,6 +146,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
+    ("reduced motion", SceneWord::ReducedMotion),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -175,6 +183,7 @@ pub struct SceneLines {
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
     devices: Option<(Vec<String>, bool)>,
     scripted_sync_engine: Option<()>,
+    reduced_motion: Option<()>,
 }
 
 impl SceneLines {
@@ -228,6 +237,9 @@ impl SceneLines {
             }
             SceneWord::ScriptedSyncEngine => {
                 set_once(&mut self.scripted_sync_engine, (), "a scripted sync engine")?;
+            }
+            SceneWord::ReducedMotion => {
+                set_once(&mut self.reduced_motion, (), "reduced motion")?;
             }
             SceneWord::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
@@ -319,6 +331,7 @@ impl SceneLines {
             devices: self.devices.map(|(devices, _)| devices).unwrap_or_default(),
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
+            reduced_motion: self.reduced_motion.is_some(),
         })
     }
 }

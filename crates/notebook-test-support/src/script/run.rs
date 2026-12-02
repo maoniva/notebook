@@ -124,7 +124,7 @@ impl ScriptRun {
         let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
         let Some(host) = open_host(
             app,
-            host.state_at(scene.app_area, scene.scale),
+            scene.host_state(host),
             host.words(),
             scene.test_host_step.as_deref(),
         )

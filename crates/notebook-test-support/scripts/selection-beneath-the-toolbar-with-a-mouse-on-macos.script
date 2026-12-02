@@ -1,0 +1,26 @@
+# `selection-beneath-the-toolbar-with-a-mouse` on the Mac's host, whose frames differ from Linux's by the notes sidebar's button, drawn beside
+# the window's own buttons, so each has a stored image of its own.
+#
+# With a mouse the app draws the selection itself, in the frame, beneath the toolbar, so a toolbar floating over
+# selected text, as it does over a selection taller than the room, lets the highlight show through its see-through
+# glass and dims it with its shadow, as it does the paper. The frame names nothing as lying over a selection of the
+# platform's, since there is none.
+
+note
+  body "Lunch with Sam on March 14 at noon, then the walk along the river to the old mill, and back by the bridge before the light goes, with a stop for tea at the corner and a look at the boats."
+  body "On the way back, the market by the station for bread, apples and the good cheese, and flowers for the table if the stall is still open after five."
+  body "In the evening, the letters that have waited all week, the plan for the garden, and an early night before the train on Saturday morning."
+  body "On Saturday, the train at nine, a seat by the window, and the long book that has waited since the spring for a day with nothing else to do."
+  body "On Sunday, the walk home from the station along the canal, and supper with whoever is in, before the week starts again on Monday."
+host macos desktop
+app area 460 by 330
+launched at 2026-11-19 09:00:00
+
+refresh
+scroll 250 pixels up
+refresh
+press at 24 10
+move pointer to 430 300
+release at 430 300
+refresh
+expect frame like selection-beneath-the-toolbar-with-a-mouse-on-macos
