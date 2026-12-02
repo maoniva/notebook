@@ -16,7 +16,7 @@ refresh
 click at 350 272
 click at 350 272
 refresh
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-a-press
 
 move pointer to 341 233
 refresh
@@ -31,7 +31,7 @@ expect frame like toolbar-bold-held
 move pointer to 313 420
 refresh
 expect drawn in 300 227 26 by 26 fill paper 0 0 800 by 600, shadow row shadow 193 222 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 193 222 326 by 36 radius 18, stroke row edge 193 222 326 by 36 width 1, text ink 309.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245 and no others
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-a-press
 release at 313 420
 expect handled
 refresh

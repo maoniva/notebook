@@ -2,10 +2,10 @@ use drawing::{
     Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep, RoundedRectShadow,
 };
 use drawing_vello::{
-    GRAPHICS_CARD_CHANNEL_DIFFERENCE, Image, ImageSize, PreparationSettings, ProcessorRenderer,
-    RendererPreparation,
+    Image, ImageSize, PreparationSettings, ProcessorRenderer, RendererPreparation,
 };
 use geometry::{Point, Rect, Scale, Scaling, Size};
+use stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE;
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \

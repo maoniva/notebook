@@ -1,0 +1,52 @@
+# On the Mac, as on Linux (`caret-blinks`), the caret is hidden until the window has the keyboard's focus and after
+# it loses it, and the app asks for no frames meanwhile. The Mac's caret blinks at 500 ms, its fallback, and the
+# app draws it, since the macOS host does not.
+#
+# The note's one block sits 200 + 66 pixels down, and its text ends at 150 pixels right of the text's left edge,
+# which is 80 from the area's left: the caret, 2 pixels wide, is centred on 230.
+
+note
+  body "A caret that blinks."
+host macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect frame
+expect caret at note 1 block 1 offset 20
+expect no caret drawn
+wait 2000 ms
+refresh
+expect no frame
+
+window gains focus
+expect handled
+refresh
+expect frame
+expect caret drawn at 229 266
+wait 499 ms
+refresh
+expect no frame
+wait 1 ms
+refresh
+expect frame
+expect no caret drawn
+wait 500 ms
+refresh
+expect frame
+expect caret drawn at 229 266
+
+# At 3000 ms, while the caret is shown, the window loses the focus, and the caret is hidden and stays hidden, until
+# the window gains it again.
+window loses focus
+expect handled
+refresh
+expect frame
+expect no caret drawn
+wait 2000 ms
+refresh
+expect no frame
+window gains focus
+refresh
+expect frame
+expect caret drawn at 229 266

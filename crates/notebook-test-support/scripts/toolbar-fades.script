@@ -2,15 +2,15 @@
 # (`docs/research/macos-context-menu-fade.md`): t ms after it hides it is drawn at 255 × (1 - t / 240)³ of 255, so at
 # 108 after 60 ms, 32 after 120 ms and 4 after 180 ms. All of the bar fades as one: its shadow, fill, edge and
 # controls, each drawn with its alpha times 108 / 255, so the shadow's 33 at 14 (#0e), the fill's 235 at 100 (#64),
-# the edge's 31 at 13 (#0d) and the ink's 255 at 108 (#6c). The app asks for frames only while the toolbar fades. While it fades out it takes no press: a click where
-# bold was reaches the paper under it. Shown again while it fades out, it is whole again at once.
+# the edge's 31 at 13 (#0d) and the ink's 255 at 108 (#6c). The app asks for frames only while the toolbar fades.
+# While it fades out it takes no press: a click where bold was reaches the paper under it. Shown again while it fades out, it is whole again at once.
 #
 # A double click selects "noon", and the toolbar floats 8 above it at 193, 222, as in `toolbar-bold`, with bold's
 # middle at 313, 240.
 
 note
   body "Lunch with Sam on March 14 at noon."
-host linux desktop, macos desktop
+host linux desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
@@ -21,7 +21,7 @@ refresh
 expect frame
 expect toolbar at 193 222 326 by 36
 expect toolbar opacity 255
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-fading
 refresh
 expect no frame
 

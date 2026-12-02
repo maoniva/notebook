@@ -12,8 +12,9 @@ ticket extends this one format with the steps and expectations it needs. The run
 - The test program of `notebook-test-support` runs every script there as a test of its own, named after the file
   with hyphens turned into underscores (`scripts::scroll_small_library`). The crate's build script lists the folder,
   so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
-- A stored image of a frame is `scripts/stored-images/<name>.png`. Running the tests with `UPDATE_STORED_IMAGES=1`
-  writes each frame a script compares over its stored image instead of comparing.
+- A stored image of a frame is `scripts/stored-images/<name>.png`, and no two scripts share one, so that writing
+  them anew never races between scripts (`tests/stored_images.rs` fails when two do). How a frame is compared with
+  it, and how it is written anew, is under "Stored images" below.
 - Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library. A
   run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
@@ -22,9 +23,10 @@ ticket extends this one format with the steps and expectations it needs. The run
   a driven window. `livetree task drive` runs every script on
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
-  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
-  real window's platform decides those itself. Each script's saved frames, frame log and report go to
-  `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its own for each run of `drive`.
+  such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, nor a
+  script whose scene asks for `reduced motion`, since a real window's platform decides those itself. Each script's
+  saved frames, frame log and report go to `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its
+  own for each run of `drive`.
 
 ## The shape of a script
 
@@ -42,7 +44,8 @@ host starts the app there, at host time zero:
 | `library empty` | Open a new library file that holds no notebook, as on a first launch |
 | `note`, then block lines | Open a library written in the script instead (below) |
 | `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
-| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. |
+| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 32 the title bar covers at the top and the window's own buttons where the macOS host reports them for a window with the standard title bar, at 9 9, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 77 3 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
+| `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
 | `app area <width> by <height>`, `app area <width> by <height> at scale <n>` | The size of the app area in pixels, at a scale of 1 or of `n` device pixels to a pixel, such as 3 for an iPhone |
 | `launched at <yyyy-mm-dd> <hh:mm:ss>` | The wall clock time, in UTC, that the program passes to the app at launch |
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
@@ -52,7 +55,7 @@ host starts the app there, at host time zero:
 | `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
-text size, the devices and `sync engine scripted` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
+text size, the devices, `sync engine scripted` and `reduced motion` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
 default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
@@ -166,7 +169,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect block tops <n> <n> ...` | The block tops of the blocks the last frame drew, top to bottom; `expect block tops none` when it drew none |
 | `expect text size <n>` | The text size blocks are laid out in now, in whole pixels |
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
-| `expect frame like <name>` | The last frame, drawn into pixels, is the stored image `<name>` |
+| `expect frame like <name>` | The last frame, drawn into pixels at scale 1, one image pixel per pixel, is the stored image `<name>` by the rule under "Stored images"; it fails at a scene's other scale, where the device pixel expectations are the check |
 | `expect over the selection like <name>` | What the last frame gave to go over the platform's selection (`Frame::over_selection`), drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; it fails on a host that draws its frames on one layer |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
@@ -447,20 +450,42 @@ Every step means what it means on the test host, with these differences:
   and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
   stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
   frame drawn on the graphics card may differ from the stored image by at most 4 in any channel of any pixel, and one
-  drawn on the processor not at all; the driver takes the number from the host (`host_driving::driven::FRAME_CHANNEL_TOLERANCE`,
-  which is `drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE`). On 19 November 2026 every stored image a script
+  drawn on the processor not at all (`stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, under "Stored images"). On 19 November 2026 every stored image a script
   compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
   `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver
   under it, and the end-to-end check's frames differed by 2 at about a dozen pixels on glyph edges, by 1 elsewhere.
   On 22 November 2026 a colour emoji's picture in `emoji-are-whole-characters` differed by 3 at two pixels of its
   edge on the software driver, and an `sbix` picture drawn smaller than its size by 4 at two pixels in the check
   `graphics-card-pixels`, which raised the number from 2 to 4.
-  `livetree task graphics-card-pixels` holds its own drawing to `GRAPHICS_CARD_CHANNEL_DIFFERENCE`, on the Intel card
+  `livetree task graphics-card-pixels` holds its own drawing to the same number, on the Intel card
   and on the software driver. A stored image is drawn on the processor and never stored from the graphics card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest. The test host fails too when, after the last step, the app asks for a frame
   that differs from the one it last drew, so that a script whose last step changes what is drawn ends with a
   `refresh` under `verify` as well as under `drive`.
+
+## Stored images
+
+`stored-images`, a kit test crate, holds the one rule for comparing a frame with its stored image, and the script
+runner and the script driver both call it; 3.1's counted pixel rule replaces it there once.
+
+- **The rule.** A stored image is drawn by the processor renderer. A frame drawn on the processor, as the test host
+  draws it, matches it only exactly; a frame drawn on the graphics card or its software driver, as the driven
+  windows draw it, may differ by `stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, 4, in any channel of any pixel.
+  The sizes and colour types are the same in both. A script host says which renderer drew its frames
+  (`ScriptHost::frames_drawn_on`), not how far they may differ.
+- **The number outside Rust.** `cargo run -p stored-images --bin graphics-card-channel-difference` prints it, for a
+  tool in another language that compares a screen with a stored image, such as `tools/end-to-end-linux.py`.
+- **Writing them anew.** `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of
+  compared, separated by commas: `UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold livetree task test --
+  --no-capture toolbar_shadow toolbar_bold`. Each image written prints a line, `wrote the stored image <path>`, on
+  the test's error output, which `--no-capture` shows. A script it does not name compares as always. A value that
+  names nothing, or anything that is not a script in the scripts folder, such as `UPDATE_STORED_IMAGES=1`, is
+  refused: every image expectation fails saying so, so a variable left set cannot pass every script. A frame the
+  graphics card drew is never written, so a named script fails under `drive`.
+- A frame unlike its stored image is written to `/var/tmp/notebook-rust/drawn-images/<name>.png`, or to the folder
+  `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as the run's own `drawn-images/` under `drive`, and the failure names
+  both and the variable's value that would store it.
 
 ## Extending the format
 
