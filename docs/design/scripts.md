@@ -24,7 +24,7 @@ ticket extends this one format with the steps and expectations it needs. The run
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
   such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, since a
   real window's platform decides those itself. Each script's saved frames, frame log and report go to
-  `/var/tmp/notebook-rust/driven/<name>/`.
+  `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its own for each run of `drive`.
 
 ## The shape of a script
 
@@ -191,8 +191,8 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect input text "<text>"` | The whole input text the text input document gives, composing text included |
 | `expect caret rect at <offset> answered at <x> <y> <w> by <h>` | The caret rectangle the text input document answers at that offset, in bytes of the input text, in the app area, as a host that draws the caret is given it |
 | `expect selection rects answered <x> <y> <w> by <h>, ...` | The rectangles the text input document answers for the lines of the selection, top to bottom, as a host that draws the selection is given them; a caret gives its caret rectangle |
-| `expect selection drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the text the selection covers, in the app area, in the order it drew them, exactly as the frame holds them; `expect no selection drawn` when it filled none, as on a host that draws the selection |
-| `expect found word drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the found word of the search hit opened last, in the app area, in the order it drew them, exactly as the frame holds them; `expect no found word drawn` when it filled none |
+| `expect selection drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the text the selection covers, in the app area, in the order it drew them, exactly as the frame holds them; `expect no selection drawn` when it filled none, as on a host that draws the selection, which reads the display list (below), so it finds a fill of the selection's colour inside a clip, a fade or a scaling too |
+| `expect found word drawn <x> <y> <w> by <h>, ...` | The rectangles the last frame filled behind the found word of the search hit opened last, in the app area, in the order it drew them, exactly as the frame holds them; `expect no found word drawn` when it filled none, which reads the display list as `expect no selection drawn` does |
 | `expect bounce <n>` | How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in whole pixels: below the end when positive, above the start when negative, and 0 otherwise |
 | `expect block reads <read>, ...` | The reads of blocks the app sent storage since the last such expectation, in order, each `at launch`, `forward`, `backward`, `of a note` or `around a place`, and each written with a count before it, as in `20 around a place`, when it comes that many times in a row, and with `of <n> blocks` after it, as in `forward of 37 blocks`, to say how many blocks a read asked for; `expect block reads none` when it sent none |
 | `expect haptics <haptic> at <t> ms, ...` | The haptics the app asked the host to play since the last such expectation, each `armed`, `disarmed`, `lifted` or `place changed`, with the host's time when it asked, counted from the start in the script's waits; `expect haptics none` when there were none. Under a host that plays no haptics it expects none whatever it lists, since such a host gets no request, so one script checks both. |
@@ -223,6 +223,41 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect library notebooks "<name>" with <n> notes, ...` | Every notebook the library file holds now, read through storage as the launch read lists them, by name without regard to case, each with how many notes it holds that are not deleted (`with 1 note` for one). What is not saved yet is not in the file, so a script waits for the save first (#130) |
 | `expect paper in place of blocks <n> pixels` | How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out yet: between the viewport's edge and the laid out blocks on a side where the notebook has blocks that are not, or the whole viewport when none is laid out there |
 | `expect no drift` | Every block drawn in both of the last two frames moved on screen by exactly how far scrolling moved the viewport between them, as the app counts it, so keeping the viewport anchor or putting blank paper right moved nothing on screen |
+| `expect drawn in <x> <y> <w> by <h> <item>, <item>, ...` | The items the last frame drew whose bounds share part of that rectangle of the app area include these, in the order it drew them, each written as below; with `and no others` after the list, they are all of them, and `expect drawn in <x> <y> <w> by <h> nothing` says it drew none there. It reads the display list (below), and a failure writes the whole line as what the frame drew there would make it pass, to copy |
+
+### What the frame drew
+
+The expectations of what the last frame drew read the frame the app gave the host (`ScriptHost::last_frame`), not
+the records the app keeps of what it meant to draw: `expect drawn in`, `expect no selection drawn` and `expect no
+found word drawn` read it today, and `expect frame like`, `expect over the selection like` and the device pixel
+expectations draw it into pixels. The others named "drawn" still read the app's records (#357 moves them).
+
+The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
+the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,
+fade and scaling, and each item comes out as a host would show it: in the app area's coordinates, scaled by every
+scaling around it, cut to every clip around it (an item wholly outside one is left out), and with the opacity of
+every fade around it multiplied into its colour's alpha (an item that ends up clear is left out). Each item is one of
+these, written in `expect drawn in` as shown:
+
+| Item | Written | Its rectangle |
+|---|---|---|
+| A fill | `fill <colour> <x> <y> <w> by <h>` | The rectangle filled |
+| A fill fading to clear downwards or upwards | `fill fading down <colour> ...`, `fill fading up <colour> ...` | The rectangle filled |
+| A rounded rectangle | `rounded rect <colour> <x> <y> <w> by <h> radius <r>` | The rectangle, corners and all |
+| A rounded rectangle's shadow | `shadow <colour> <x> <y> <w> by <h> radius <r> drop <d> blur <b>` | The rectangle that casts it |
+| A stroke | `stroke <colour> <x> <y> <w> by <h> width <w>` | The box of its path's points, control points included, widened by half the pen |
+| A glyph run | `text <colour> <x> <y> <w> by <h> "<font's full name>" <axis> <value> ... size <s> baseline <b>` | Its ink: the boxes of its glyphs' outlines |
+
+A colour is written by its name in the notebook's theme or the kit's, for the appearance the host has now (`paper`,
+`ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `row edge`, `row fill`, `row shadow`,
+`hovered fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `focus ring`, `disabled ink`,
+`label highlight`, `pane border`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field fill`,
+`text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
+`#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such
+as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a
+tenth, as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is
+the first glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
+
 
 ### The sidebars
 

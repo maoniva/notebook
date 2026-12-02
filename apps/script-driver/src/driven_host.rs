@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 use drawing_vello::Image;
 use geometry::{Point, Scale, Size};
 use host_contract::{
-    EventOutcome, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle, Modifiers,
-    PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
-    ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
+    Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
+    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta,
@@ -18,6 +18,7 @@ use host_driving::driven::{
 use notebook_app::NotebookApp;
 use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost};
 
+use crate::frame_keeping_app::FrameKeepingApp;
 use crate::presented_frames::PresentedFrames;
 
 /// The host abilities of the host this driver drives.
@@ -49,7 +50,7 @@ const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 /// The desktop program's host's driven window as a script host: every step's input goes to the host where the platform's
 /// events arrive, and every frame it presents is saved.
 pub struct DrivenHost {
-    window: DrivenWindow<NotebookApp>,
+    window: DrivenWindow<FrameKeepingApp>,
     report: File,
     frames: PresentedFrames,
     step_not_taken: Rc<RefCell<Option<String>>>,
@@ -71,7 +72,7 @@ impl DrivenHost {
         let frame_log = File::create(output_folder.join("frame-log.txt")).map_err(unwritable)?;
         let report = File::create(output_folder.join("report.txt")).map_err(unwritable)?;
         let window = DrivenWindow::open(
-            app,
+            FrameKeepingApp::new(app),
             DrivenWindowOptions {
                 title: WINDOW_TITLE.to_owned(),
                 surface_size: state.area.size,
@@ -161,7 +162,7 @@ impl Drop for DrivenHost {
 
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {
-        self.window.app()
+        self.window.app().app()
     }
 
     fn state(&self) -> HostState {
@@ -396,7 +397,7 @@ impl ScriptHost for DrivenHost {
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
         self.window
-            .launch_again(app)
+            .launch_again(FrameKeepingApp::new(app))
             .map_err(|error| format!("the app could not be launched again: {error}"))?;
         self.write_report(
             "  the app that ran was dropped, and a new one on the same library file started in the same window",
@@ -421,6 +422,10 @@ impl ScriptHost for DrivenHost {
 
     fn has_drawn_frame(&self) -> bool {
         self.window.last_image().is_some()
+    }
+
+    fn last_frame(&self) -> Option<&Frame> {
+        self.window.app().last_frame()
     }
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {

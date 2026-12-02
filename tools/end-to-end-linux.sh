@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds the program and runs tools/end-to-end-linux.py on a copy of the small generated library, on a session bus,
-# IBus and settings of its own under the output folder, so the desktop's own session is never touched. That goes
+# IBus, settings and runtime folder of its own under the run's folder,
+# /var/tmp/notebook-rust/end-to-end/<time>-<process>/, so the desktop's own session and another run at once are never
+# touched. That goes
 # through what a person does in the real program under a virtual X screen and fails when a step's rows, text or
 # frame differ from what is expected. Run it through `livetree task end-to-end`; `-- --record` writes the stored
 # frames in tools/end-to-end-frames/ anew from what the screen shows.
@@ -9,14 +11,14 @@
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-output_folder=/var/tmp/notebook-rust/end-to-end
+. "$repository_root/tools/task-run-linux.sh"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
 small_library=$(target/release/generate-library small --if-missing)
 
-rm -rf "$output_folder"
+output_folder=$(new_run_folder end-to-end)
 mkdir -p "$output_folder/config" "$output_folder/runtime" "$output_folder/data" "$output_folder/cache"
 chmod 700 "$output_folder/runtime"
 cp "$small_library" "$output_folder/library.sqlite"

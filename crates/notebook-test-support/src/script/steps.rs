@@ -15,6 +15,7 @@ use crate::script::described_steps::{
     DESCRIBED_STEPS, DescribedStep, read_move_pointer_to_control,
 };
 use crate::script::drawn_frames::DRAWN_STEPS;
+use crate::script::drawn_in_steps::DRAWN_IN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
 use crate::script::input_method_steps::{
     InputMethodInput, read_composes, read_deletes, read_expect_caret_rect_answered,
@@ -278,19 +279,13 @@ const STEPS: &[(&str, ReadStep)] = &[
         read_expect_fills_drawn(DrawnFill::Selection, values)
     }),
     ("expect no selection drawn", |_| {
-        Ok(Step::Expect(Expectation::FillsDrawn(
-            DrawnFill::Selection,
-            Vec::new(),
-        )))
+        Ok(Step::Expect(Expectation::NoFillDrawn(DrawnFill::Selection)))
     }),
     ("expect found word drawn", |values| {
         read_expect_fills_drawn(DrawnFill::FoundWord, values)
     }),
     ("expect no found word drawn", |_| {
-        Ok(Step::Expect(Expectation::FillsDrawn(
-            DrawnFill::FoundWord,
-            Vec::new(),
-        )))
+        Ok(Step::Expect(Expectation::NoFillDrawn(DrawnFill::FoundWord)))
     }),
     ("expect note", read_expect_note),
     ("expect note count", |values| {
@@ -382,6 +377,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         LIST_DRAG_STEPS,
         STEPS,
         DRAWN_STEPS,
+        DRAWN_IN_STEPS,
         SAVING_STEPS,
         CLIPBOARD_STEPS,
         CONTROL_STEPS,

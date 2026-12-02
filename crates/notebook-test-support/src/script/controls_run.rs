@@ -10,6 +10,7 @@ use interface_kit::DescribesControls;
 
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
+use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
@@ -139,6 +140,11 @@ impl ControlsRun {
                     None => Err("expected a refresh, but the script has not refreshed".to_owned()),
                 }
             }
+            Expectation::DrawnIn(expected) => check_drawn_in(
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+                expected,
+            ),
             Expectation::Outcome(expected) => match self.last_outcome {
                 Some(outcome) if outcome == *expected => Ok(()),
                 Some(outcome) => Err(format!(
