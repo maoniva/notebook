@@ -102,6 +102,11 @@ when written; check it still holds before relying on it, and fix this file when 
   web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
   notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy.
 - `.ltconf` runs it as `livetree init`'s script, which T3 Code runs for each new worktree of this project.
+- `livetree init` reads the `init` section from the primary checkout's `.ltconf`, `/home/avinoam/code/notebook-rust`,
+  not the worktree's own, while `livetree task` reads the worktree's. Keep the primary checkout on `main`, fast-forwarded
+  to `origin/main`: on 2 December 2026 it was switched to a `main` from before the `init` section, and every
+  `livetree init` then failed with ".ltconf must define an init section". `.githooks/post-checkout` warns when the
+  primary checkout's `.ltconf` has no `init` section.
 - The disk is btrfs, mounted `noatime`, so a file's access time says nothing about its use, and tools that trim by
   it, such as `cargo sweep`, would remove builds still in use. Cargo keeps every build of a crate it ever made, one
   for each set of dependencies, so a `target` grows without end: the primary checkout's reached 42 GB in two days,
