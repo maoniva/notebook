@@ -185,8 +185,11 @@ the sync engine.
     forms) only inside livetree's queue, so no build of a script takes the machine from the other agents. A command
     is inside it when it is given to `livetree task ... --`, when its script is the command of a task in `.ltconf`
     or is run only by scripts inside it, or when its script refuses to run outside a livetree job with
-    `[ -n "${LIVETREE_JOB_TOKEN:-}" ] || ...`, as one meant to be run by hand through `livetree task` does. A
-    `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
+    `[ -n "${LIVETREE_JOB_TOKEN:-}" ] || exit ...` (or `|| { ...; exit ...; }`) before its first heavy command, as
+    one meant to be run by hand through `livetree task` does. A script that runs a task's script, which runs heavy
+    commands, gives that call to `livetree task ... --` or is inside the queue itself. Cargo's options before the
+    command, such as `--color always`, and command substitutions inside double quotes are read; arithmetic is
+    not. A `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
 14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
     or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
     a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,

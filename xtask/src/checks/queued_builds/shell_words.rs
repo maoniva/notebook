@@ -7,11 +7,21 @@ pub struct ShellWord {
     pub line: usize,
 }
 
-/// The simple commands of a shell script, each as its words, in order. A command ends at a line's end, at `;`,
-/// `&`, `|`, a parenthesis or a backquote, and at the start of a command substitution. Comments and the bodies of
-/// here-documents are left out, and a quoted string is one word, so text that only mentions a command is no
-/// command.
-pub fn simple_commands(script: &str) -> Vec<Vec<ShellWord>> {
+/// A simple command of a shell script: its words, and whether `||` ends it, so that the next command runs only when
+/// it fails.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ShellCommand {
+    /// The command's words, in order.
+    pub words: Vec<ShellWord>,
+    /// Whether the command is followed by `||`.
+    pub ends_with_or: bool,
+}
+
+/// The simple commands of a shell script, in order. A command ends at a line's end, at `;`, `&`, `|`, a
+/// parenthesis or a backquote, and at the start of a command substitution; the commands of a substitution inside
+/// double quotes come before the command that holds it. Comments, the bodies of here-documents and arithmetic
+/// expansions are left out, and a quoted string is one word, so text that only mentions a command is no command.
+pub fn simple_commands(script: &str) -> Vec<ShellCommand> {
     let mut splitter = Splitter {
         characters: script.chars().collect(),
         index: 0,
@@ -34,7 +44,7 @@ struct Splitter {
     characters: Vec<char>,
     index: usize,
     line: usize,
-    commands: Vec<Vec<ShellWord>>,
+    commands: Vec<ShellCommand>,
     command: Vec<ShellWord>,
     word: Option<ShellWord>,
     here_document_ends: Vec<HereDocumentEnd>,
@@ -52,8 +62,13 @@ impl Splitter {
                 '\'' => self.single_quoted(),
                 '"' => self.double_quoted(),
                 '$' if self.peek(0) == Some('{') => self.braced_expansion(),
+                '$' if self.starts_arithmetic() => self.arithmetic_expansion(),
                 '$' if self.peek(0) == Some('(') => self.end_command(),
                 '<' if self.peek(0) == Some('<') => self.here_document_start(),
+                '|' if self.peek(0) == Some('|') => {
+                    self.index += 1;
+                    self.end_command_with(true);
+                }
                 ';' | '&' | '|' | '(' | ')' | '`' => self.end_command(),
                 _ => self.push(character),
             }
@@ -87,9 +102,16 @@ impl Splitter {
     }
 
     fn end_command(&mut self) {
+        self.end_command_with(false);
+    }
+
+    fn end_command_with(&mut self, ends_with_or: bool) {
         self.end_word();
         if !self.command.is_empty() {
-            self.commands.push(std::mem::take(&mut self.command));
+            self.commands.push(ShellCommand {
+                words: std::mem::take(&mut self.command),
+                ends_with_or,
+            });
         }
     }
 
@@ -142,6 +164,12 @@ impl Splitter {
                         self.push(escaped);
                     }
                 }
+                '$' if self.starts_arithmetic() => self.arithmetic_expansion(),
+                '$' if self.peek(0) == Some('(') => {
+                    self.index += 1;
+                    self.quoted_substitution("$(", ")");
+                }
+                '`' => self.quoted_substitution("`", "`"),
                 _ => self.push(character),
             }
         }
@@ -155,6 +183,95 @@ impl Splitter {
                 return;
             }
         }
+    }
+
+    fn starts_arithmetic(&self) -> bool {
+        self.peek(0) == Some('(') && self.peek(1) == Some('(')
+    }
+
+    fn arithmetic_expansion(&mut self) {
+        self.push('$');
+        let mut depth = 0_usize;
+        while let Some(character) = self.take() {
+            self.push(character);
+            match character {
+                '(' => depth += 1,
+                ')' if depth <= 1 => return,
+                ')' => depth -= 1,
+                _ => {}
+            }
+        }
+    }
+
+    fn quoted_substitution(&mut self, opening: &str, closing: &str) {
+        let start_line = self.line;
+        let inner = if closing == ")" {
+            self.text_to_closing_parenthesis()
+        } else {
+            self.text_to_closing_backquote()
+        };
+        for mut command in simple_commands(&inner) {
+            for word in &mut command.words {
+                word.line += start_line - 1;
+            }
+            self.commands.push(command);
+        }
+        self.push_str(opening);
+        self.push_str(&inner);
+        self.push_str(closing);
+    }
+
+    fn text_to_closing_parenthesis(&mut self) -> String {
+        let mut inner = String::new();
+        let mut depth = 1_usize;
+        while let Some(character) = self.take() {
+            match character {
+                '(' => depth += 1,
+                ')' if depth == 1 => return inner,
+                ')' => depth -= 1,
+                '\\' | '\'' | '"' => {
+                    inner.push(character);
+                    let ending = if character == '\\' { None } else { Some(character) };
+                    self.take_quoted_into(&mut inner, ending);
+                    continue;
+                }
+                _ => {}
+            }
+            inner.push(character);
+        }
+        inner
+    }
+
+    fn take_quoted_into(&mut self, inner: &mut String, ending: Option<char>) {
+        while let Some(character) = self.take() {
+            inner.push(character);
+            match ending {
+                None => return,
+                Some('"') if character == '\\' => {
+                    if let Some(escaped) = self.take() {
+                        inner.push(escaped);
+                    }
+                }
+                Some(ending) if character == ending => return,
+                Some(_) => {}
+            }
+        }
+    }
+
+    fn text_to_closing_backquote(&mut self) -> String {
+        let mut inner = String::new();
+        while let Some(character) = self.take() {
+            match character {
+                '`' => return inner,
+                '\\' => {
+                    if let Some(escaped) = self.take() {
+                        inner.push(escaped);
+                    }
+                }
+                _ => inner.push(character),
+            }
+        }
+        inner
     }
 
     fn start_word(&mut self) {
