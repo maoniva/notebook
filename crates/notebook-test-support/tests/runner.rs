@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use notebook_test_support::run_script;
+use notebook_test_support::{StoredImageUpdate, run_script, run_script_with_stored_image_update};
 
-use crate::support::remove_kept_library;
+use crate::support::{new_test_folder, remove_kept_library};
 
 const SCENE: &str = "library small
 host linux desktop
@@ -114,9 +114,73 @@ fn a_frame_unlike_its_stored_image_names_both_images() {
         failure_of("unlike-image", &text),
         format!(
             "6: the last frame differs from the stored image {}; it is drawn at \
-             /var/tmp/notebook-rust/drawn-images/small-library-six-clicks-up.png. Run with UPDATE_STORED_IMAGES=1 \
-             to store it",
+             /var/tmp/notebook-rust/drawn-images/small-library-six-clicks-up.png. Run with \
+             UPDATE_STORED_IMAGES=unlike-image to store it",
             stored.display()
+        )
+    );
+}
+
+const FIRST_FRAME_STEPS: &str = "refresh\nexpect frame like small-library-first-frame\n";
+
+#[test]
+fn update_stored_images_that_names_no_script_is_refused() {
+    let path = script_path("refused-update");
+    let text = format!("{SCENE}{FIRST_FRAME_STEPS}");
+
+    let failure = run_script_with_stored_image_update(
+        &path,
+        &text,
+        StoredImageUpdate::from_variable(Some("1")),
+    )
+    .expect_err("the script fails");
+    remove_kept_library(&failure);
+
+    assert_eq!(failure.line, 6);
+    assert_eq!(
+        failure.message,
+        format!(
+            "UPDATE_STORED_IMAGES=1 is refused: it names the scripts whose stored images to write, such as \
+             UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold, and 1 is no script in {}",
+            path.parent().expect("a script is in a folder").display()
+        )
+    );
+}
+
+#[test]
+fn update_stored_images_writes_only_the_images_of_the_scripts_it_names() {
+    let folder = new_test_folder();
+    std::fs::create_dir(folder.path().join("stored-images")).expect("the folder is made");
+    let named = folder.path().join("named.script");
+    let other = folder.path().join("other.script");
+    let named_text = format!("{SCENE}refresh\nexpect frame like named-frame\n");
+    let other_text = format!("{SCENE}refresh\nexpect frame like other-frame\n");
+    std::fs::write(&named, &named_text).expect("the script is written");
+    std::fs::write(&other, &other_text).expect("the script is written");
+    let update = || StoredImageUpdate::from_variable(Some("named"));
+
+    let named_result = run_script_with_stored_image_update(&named, &named_text, update());
+    let other_failure = run_script_with_stored_image_update(&other, &other_text, update())
+        .expect_err("the script that is not named compares");
+    remove_kept_library(&other_failure);
+
+    assert_eq!(named_result, Ok(()));
+    assert!(
+        folder
+            .path()
+            .join("stored-images/named-frame.png")
+            .is_file()
+    );
+    assert!(!folder.path().join("stored-images/other-frame.png").exists());
+    assert_eq!(
+        other_failure.message,
+        format!(
+            "there is no stored image {}; it is drawn at /var/tmp/notebook-rust/drawn-images/other-frame.png. Run \
+             with UPDATE_STORED_IMAGES=other to store it",
+            folder
+                .path()
+                .join("stored-images/other-frame.png")
+                .display()
         )
     );
 }

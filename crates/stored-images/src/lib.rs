@@ -1,0 +1,191 @@
+//! Comparing a frame with its stored image, by the one rule the script runner, the script driver and the tools that
+//! run the real program share (`docs/design/scripts.md`, "Stored images").
+//!
+//! A stored image is drawn by the processor renderer. A frame drawn on the processor matches it exactly, and one
+//! drawn on the graphics card may differ by [`GRAPHICS_CARD_CHANNEL_DIFFERENCE`] in any channel of any pixel.
+//! `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of compared.
+
+mod update;
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub use update::StoredImageUpdate;
+
+/// The most a channel of a pixel of a frame drawn on the graphics card, or on its software driver, may differ from
+/// the stored image the processor renderer drew.
+///
+/// The check `graphics-card-pixels` finds at most 1 on its page, the real program's frames under
+/// `livetree task end-to-end` reach 2 at a few pixels on glyph edges, and a colour emoji's picture, sampled from a
+/// texture on the graphics card and from memory on the processor, reaches 3 at two pixels of its edge in the script
+/// `emoji-are-whole-characters` and 4 at two pixels of a picture drawn smaller than its size in the check's page,
+/// both on the software driver.
+pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 4;
+
+const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
+const DRAWN_IMAGES_FOLDER_VARIABLE: &str = "NOTEBOOK_DRAWN_IMAGES_FOLDER";
+
+/// Which renderer drew a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawnOn {
+    /// The processor renderer, which draws the stored images.
+    Processor,
+    /// The graphics card, or its software driver.
+    GraphicsCard,
+}
+
+impl DrawnOn {
+    /// The most a channel of a pixel of a frame drawn here may differ from its stored image.
+    #[must_use]
+    pub const fn channel_difference(self) -> u8 {
+        match self {
+            Self::Processor => 0,
+            Self::GraphicsCard => GRAPHICS_CARD_CHANNEL_DIFFERENCE,
+        }
+    }
+}
+
+/// A frame, as a PNG, to compare with the stored image `name`.
+#[derive(Clone, Copy, Debug)]
+pub struct DrawnImage<'a> {
+    /// The stored image's name, its file name without `.png`.
+    pub name: &'a str,
+    /// The frame, encoded as a PNG.
+    pub png: &'a [u8],
+    /// Which renderer drew the frame.
+    pub drawn_on: DrawnOn,
+}
+
+/// The stored images of one script: those in the folder `stored-images` beside its file.
+#[derive(Clone, Debug)]
+pub struct StoredImages {
+    scripts_folder: PathBuf,
+    script: String,
+    update: StoredImageUpdate,
+}
+
+impl StoredImages {
+    /// The stored images of the script in the file `script_file`, written in place of compared when `update` names
+    /// the script.
+    #[must_use]
+    pub fn of_script(script_file: &Path, update: StoredImageUpdate) -> Self {
+        Self {
+            scripts_folder: script_file
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .to_path_buf(),
+            script: script_file
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            update,
+        }
+    }
+
+    /// Compares `drawn` with its stored image, or writes it as the stored image when `UPDATE_STORED_IMAGES` names
+    /// this script, writing a line to `lines` that names the image written. A frame unlike its stored image is
+    /// written to the drawn images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
+    /// a run's own, or else the one every run shares.
+    ///
+    /// # Errors
+    ///
+    /// When the frame differs from the stored image by more than its renderer may, when there is no stored image,
+    /// when `UPDATE_STORED_IMAGES` names something that is not a script, when it names this script but the frame
+    /// was drawn on the graphics card, and when an image cannot be written.
+    pub fn compare(&self, drawn: DrawnImage<'_>, lines: &mut dyn Write) -> Result<(), String> {
+        let stored_path = self
+            .scripts_folder
+            .join("stored-images")
+            .join(format!("{}.png", drawn.name));
+        if self.update.names(&self.scripts_folder, &self.script)? {
+            return write_stored_image(&stored_path, drawn, lines);
+        }
+        let stored_png = std::fs::read(&stored_path).ok();
+        if stored_png
+            .as_deref()
+            .is_some_and(|stored| alike(stored, drawn.png, drawn.drawn_on))
+        {
+            return Ok(());
+        }
+        let drawn_path = write_drawn_image(drawn)?;
+        let difference = if stored_png.is_some() {
+            "the last frame differs from the stored image"
+        } else {
+            "there is no stored image"
+        };
+        Err(format!(
+            "{difference} {}; it is drawn at {}. Run with {}={} to store it",
+            stored_path.display(),
+            drawn_path.display(),
+            update::UPDATE_VARIABLE,
+            self.script
+        ))
+    }
+}
+
+fn write_stored_image(
+    stored_path: &Path,
+    drawn: DrawnImage<'_>,
+    lines: &mut dyn Write,
+) -> Result<(), String> {
+    if drawn.drawn_on == DrawnOn::GraphicsCard {
+        return Err(format!(
+            "the stored image {} is not written from this frame: a stored image is drawn on the processor, and the \
+             graphics card drew this one",
+            stored_path.display()
+        ));
+    }
+    std::fs::write(stored_path, drawn.png).map_err(|error| {
+        format!(
+            "the stored image {} cannot be written: {error}",
+            stored_path.display()
+        )
+    })?;
+    writeln!(lines, "wrote the stored image {}", stored_path.display())
+        .map_err(|error| format!("the line naming the stored image written fails: {error}"))
+}
+
+fn write_drawn_image(drawn: DrawnImage<'_>) -> Result<PathBuf, String> {
+    let drawn_folder = std::env::var_os(DRAWN_IMAGES_FOLDER_VARIABLE)
+        .map_or_else(|| PathBuf::from(DRAWN_IMAGES_FOLDER), PathBuf::from);
+    let drawn_path = drawn_folder.join(format!("{}.png", drawn.name));
+    std::fs::create_dir_all(&drawn_folder)
+        .and_then(|()| std::fs::write(&drawn_path, drawn.png))
+        .map_err(|error| {
+            format!(
+                "the drawn image {} cannot be written: {error}",
+                drawn_path.display()
+            )
+        })?;
+    Ok(drawn_path)
+}
+
+type PngPixels = (u32, u32, png::ColorType, Vec<u8>);
+
+/// Whether the frame `drawn_png` matches the stored image `stored_png`, by the rule for the renderer that drew it.
+///
+/// They match when they have the same size and colour type, and every channel of every pixel is within
+/// [`DrawnOn::channel_difference`].
+#[must_use]
+pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
+    let (Some(stored), Some(drawn)) = (pixels_of_png(stored_png), pixels_of_png(drawn_png)) else {
+        return false;
+    };
+    let (stored_width, stored_height, stored_colour, stored_channels) = stored;
+    let (drawn_width, drawn_height, drawn_colour, drawn_channels) = drawn;
+    (stored_width, stored_height, stored_colour) == (drawn_width, drawn_height, drawn_colour)
+        && stored_channels.len() == drawn_channels.len()
+        && stored_channels
+            .iter()
+            .zip(&drawn_channels)
+            .all(|(stored, drawn)| stored.abs_diff(*drawn) <= drawn_on.channel_difference())
+}
+
+fn pixels_of_png(bytes: &[u8]) -> Option<PngPixels> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let mut reader = decoder.read_info().ok()?;
+    let mut pixels = vec![0; reader.output_buffer_size()?];
+    let frame = reader.next_frame(&mut pixels).ok()?;
+    pixels.truncate(frame.buffer_size());
+    Some((frame.width, frame.height, frame.color_type, pixels))
+}
