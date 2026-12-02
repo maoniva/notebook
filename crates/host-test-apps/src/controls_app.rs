@@ -58,8 +58,10 @@ pub enum ControlsPage {
     List,
     /// A menu button labelled "Fruit" at the app area's top left, [`crate::MENU_BUTTON`], whose menu, labelled
     /// "Fruit" too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
-    /// destructive item. A press on the button, or Down, Return or Space, opens it; a secondary press anywhere else
-    /// opens the same items at the pointer. A line of text says "Nothing Chosen", or "Chose" and the item chosen last.
+    /// destructive item. A press on the button, or Down, Return or Space, opens it; a second menu button, "Low Fruit",
+    /// as large and as far left, [`crate::LOW_MENU_BUTTON_ABOVE_BOTTOM`] above the bottom of the app area, opens the
+    /// same items in a menu labelled "Low Fruit"; a secondary press anywhere else opens them at the pointer. A line of
+    /// text says "Nothing Chosen", or "Chose" and the item chosen last.
     Menu,
     /// A rounded text field labelled "Name" at [`crate::FIELD_ORIGIN`], [`crate::FIELD_WIDTH`] wide, with the
     /// placeholder "Untitled" and the keyboard's focus, whose text input document is the app's. A line of text says
