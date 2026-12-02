@@ -53,17 +53,10 @@ pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;
 pub use scratch_folder::ScratchFolder;
 pub use script::{
-<<<<<<< HEAD
     GeneratedRun, GeneratedRunFailure, InputMethodInput, MousePhase, OpenScriptHost, PassedOver,
     ScriptFailure, ScriptHost, assert_script_file_passes, run_script, run_script_file,
-    run_script_file_on, run_script_on, save_note_order, save_viewport_anchor, shortest_failing,
-    start_storage_that_answers_at_once,
-=======
-    GeneratedRun, GeneratedRunFailure, InputMethodInput, MousePhase, OpenScriptHost, ScriptFailure,
-    ScriptHost, assert_script_file_passes, run_script, run_script_file, run_script_file_on,
-    run_script_on, run_script_with_stored_image_update, save_note_order, save_viewport_anchor,
-    shortest_failing, start_storage_that_answers_at_once,
->>>>>>> origin/ui-test-improvements
+    run_script_file_on, run_script_on, run_script_with_stored_image_update, save_note_order,
+    save_viewport_anchor, shortest_failing, start_storage_that_answers_at_once,
 };
 pub use search_times::{SEARCHES, time_search};
 pub use sidebar_times::time_sidebars;

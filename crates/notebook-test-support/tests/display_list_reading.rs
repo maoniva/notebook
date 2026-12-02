@@ -113,6 +113,7 @@ fn failure_on_planted_frame(step: &str, display_list: DisplayList) -> Result<(),
             Ok(Some(host))
         },
     )
+    .map(|passed_over| assert_eq!(passed_over, None))
     .map_err(|failure| {
         remove_kept_library(&failure);
         failure.to_string()

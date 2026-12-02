@@ -192,17 +192,12 @@ pub fn run_script_on(
     path: &Path,
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
-<<<<<<< HEAD
 ) -> Result<Option<PassedOver>, ScriptFailure> {
-    run_on(path, text, open_host, PagesOfControls::PassedOver)
-=======
-) -> Result<(), ScriptFailure> {
     let how = HowToRun {
         pages: PagesOfControls::PassedOver,
         stored_images: StoredImages::of_script(path, StoredImageUpdate::from_environment()),
     };
     run_on(path, text, open_host, &how)
->>>>>>> origin/ui-test-improvements
 }
 
 /// Why a host other than the test host passed over a script without opening a host for it.
@@ -229,19 +224,9 @@ fn run_on(
     path: &Path,
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
-<<<<<<< HEAD
-    pages: PagesOfControls,
-) -> Result<Option<PassedOver>, ScriptFailure> {
-    let stored_images = path
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join("stored-images");
-    run_lines(text, &stored_images, open_host, pages).map_err(|failed| ScriptFailure {
-=======
     how: &HowToRun,
-) -> Result<(), ScriptFailure> {
+) -> Result<Option<PassedOver>, ScriptFailure> {
     run_lines(text, &how.stored_images, open_host, how.pages).map_err(|failed| ScriptFailure {
->>>>>>> origin/ui-test-improvements
         file: path.to_path_buf(),
         line: failed.failure.line,
         message: failed.failure.message,

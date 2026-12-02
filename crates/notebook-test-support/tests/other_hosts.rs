@@ -12,11 +12,9 @@ use host_contract::{
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
-<<<<<<< HEAD
-use notebook_test_support::{InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on};
-=======
-use notebook_test_support::{DrawnOn, InputMethodInput, MousePhase, ScriptHost, run_script_on};
->>>>>>> origin/ui-test-improvements
+use notebook_test_support::{
+    DrawnOn, InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on,
+};
 
 use crate::support::remove_kept_library;
 
@@ -320,15 +318,10 @@ fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_o
     let graphics_card_beyond = result(drawn(5, DrawnOn::GraphicsCard));
     let processor_beyond = result(drawn(1, DrawnOn::Processor));
 
-<<<<<<< HEAD
-    assert_eq!(within_result, Ok(None));
-    assert!(beyond_result.is_err_and(|failure| failure.contains("differs from the stored image")));
-=======
-    assert_eq!(graphics_card_within, Ok(()));
+    assert_eq!(graphics_card_within, Ok(None));
     for beyond in [graphics_card_beyond, processor_beyond] {
         assert!(beyond.is_err_and(|failure| failure.contains("differs from the stored image")));
     }
->>>>>>> origin/ui-test-improvements
 }
 
 #[test]
