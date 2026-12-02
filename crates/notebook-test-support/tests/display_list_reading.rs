@@ -5,7 +5,7 @@ use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
 use geometry::{Point, Rect, Scale, Scaling, Size};
 use host_contract::Frame;
 use host_test::TestHost;
-use notebook_test_support::{ScriptHost, run_script, run_script_on};
+use notebook_test_support::{PassedOver, ScriptHost, run_script, run_script_on};
 
 use crate::other_hosts::{ChangedFrames, FrameChange, WatchedHost};
 use crate::support::remove_kept_library;
@@ -190,7 +190,11 @@ fn drawn_in_writes_items_inside_clips_fades_and_scalings_as_they_show() {
     );
 }
 
-fn run_with_frames_changed(name: &str, steps: &str, change: FrameChange) -> Result<(), String> {
+fn run_with_frames_changed(
+    name: &str,
+    steps: &str,
+    change: FrameChange,
+) -> Result<Option<PassedOver>, String> {
     let text = format!("{SCENE}{steps}");
     run_script_on(&script_path(name), &text, &mut |app, state, _, _| {
         let host: Box<dyn ScriptHost> = Box::new(WatchedHost {
@@ -259,7 +263,7 @@ fn the_block_tops_the_frame_draws_pass_block_tops() {
             "refresh\nexpect block tops 5715\n",
             |_, frame| frame.clone(),
         ),
-        Ok(())
+        Ok(None)
     );
 }
 
@@ -300,6 +304,6 @@ fn notes_drawn_where_they_were_in_both_frames_show_no_drift() {
             "refresh\nforce frame\nexpect no drift\n",
             |_, frame| frame.clone(),
         ),
-        Ok(())
+        Ok(None)
     );
 }
