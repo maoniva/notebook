@@ -1,0 +1,43 @@
+# A note deleted to Recently Deleted is never found by search: a word in it alone finds nothing, and a word it shares
+# with another note finds only the other.
+
+note
+  body "Groceries"
+  body "Eggs, milk and the good bread from the bakery"
+note
+  body "Dentist"
+  body "Call about the cleaning"
+note
+  body "Bread recipe"
+  body "Flour, water, salt"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Groceries"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+expect note count 2
+expect list "Note List" holds list row "Dentist", list row "Bread recipe" marked
+
+click text field "Search"
+type "brea"
+refresh
+expect list "Note List" holds list row "Bread recipe" marked
+expect menu button "Notebook written in a script" reads "1 result"
+
+click button "Clear"
+type "milk"
+refresh
+expect text field "Search" reads "milk"
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "No Matches"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

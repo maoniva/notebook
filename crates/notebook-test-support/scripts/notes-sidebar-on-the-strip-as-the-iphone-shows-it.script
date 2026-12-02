@@ -48,6 +48,8 @@ expect list row 1 at 12 133, 367 by 64
 expect text field "Search" at 16 706, 301 by 46
 expect button "New Note" at 329 706, 46 by 46
 expect frame like notes-sidebar-on-the-strip
+expect drawn in 0 0 400 by 107 fill fading down paper 0 0 400 by 107, text ink 25.56 69.72 113.73 by 23.69 "Inter Regular" opsz 14 wght 700 size 32 baseline 93, fill fading down paper 0 0 400 by 70.5
+expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Regular" opsz 14 wght 600 size 15 baseline 791, fill fading up paper 0 756 400 by 44, rounded rect row fill 329 706 46 by 46 radius 23, rounded rect row fill 16 706 301 by 46 radius 23
 
 # As the list scrolls, the title shrinks by 1 for every 220 the list moves, to 0.62 at least, from its top left
 # corner, and the note order button rises with it: scrolled 55, the title is drawn at 0.75 of its size, its line 29
@@ -58,6 +60,7 @@ expect menu button "Journal" at 24 59.5, 103.265625 by 29
 expect menu button "Note Order" at 335 51.75, 44 by 44
 expect list row 1 at 12 78, 367 by 64
 expect frame like notes-sidebar-on-the-strip-scrolled
+expect drawn in 0 0 400 by 136 text ink 25.32 95.09 55.51 by 14.03 "Inter Regular" size 15 baseline 106, fill fading down paper 0 0 400 by 107, fill paper 0 0 400 by 75, fill #fffefc05 0 135 400 by 1, text ink 25.17 65.04 85.3 by 17.77 "Inter Regular" opsz 14 wght 700 size 24 baseline 82.5, fill fading down paper 0 0 400 by 70.5
 move scroller "note list" to 0 settled
 refresh
 

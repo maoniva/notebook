@@ -15,4 +15,7 @@ move scroller notebook by -140 settled
 refresh
 appearance changes to dark
 refresh
+# The emoji in the platform's emoji font beside the text's, on the dark appearance's paper and in its ink.
+expect drawn in 0 50 520 by 35 fill paper 0 0 520 by 220, text ink 25.24 58.46 78.11 by 24.84 "Inter Regular" opsz 14 wght 650 size 26 baseline 78, text ink 111.32 53.88 32.37 by 30.47 "Noto Color Emoji" size 26 baseline 78, text ink 150.04 53.88 32.37 by 30.47 "Noto Color Emoji" size 26 baseline 78 and no others
+expect drawn in 105 95 35 by 20 fill paper 0 0 520 by 220, text ink 53.49 98.63 56.58 by 12.58 "Inter Regular" size 17 baseline 111, text ink 116.17 95.23 21.17 by 19.92 "Noto Color Emoji" size 17 baseline 111 and no others
 expect frame like emoji-in-a-note-dark

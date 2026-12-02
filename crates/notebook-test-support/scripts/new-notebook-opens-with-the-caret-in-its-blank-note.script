@@ -28,6 +28,7 @@ expect no menu button "Journal"
 wait 300 ms
 refresh
 expect frame like new-notebook-dialog
+expect drawn in 0 0 10 by 10 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill scrim 0 0 1200 by 800 and no others
 
 type "Travel"
 expect button "Create" is plain

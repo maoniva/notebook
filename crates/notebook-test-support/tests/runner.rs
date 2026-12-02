@@ -467,3 +467,64 @@ fn a_scene_asks_for_reduced_motion_once() {
         "6: the scene names reduced motion already"
     );
 }
+
+const MACOS: &str = "note
+  body \"Call the bank\"
+host macos desktop
+app area 480 by 360
+launched at 2026-09-21 14:13:20
+";
+
+#[test]
+fn a_scroller_that_shows_a_scroll_bar_fails_the_expectation_of_none() {
+    let text = format!("{MACOS}refresh\nexpect scroller notebook shows none\n");
+
+    assert_eq!(
+        failure_of("scroll-bar-shown", &text),
+        "7: expected the scroller \"notebook\" to show no scroll bar, but it shows one"
+    );
+}
+
+#[test]
+fn drawing_again_before_any_frame_fails() {
+    let text = format!("{SCENE}expect drawing again gives the same frame\n");
+
+    assert_eq!(
+        failure_of("drawing-again-first", &text),
+        "5: expected drawing again to give the same frame, but no frame has been drawn"
+    );
+}
+
+#[test]
+fn drawing_again_after_the_caret_blinked_away_fails_naming_how_much_differs() {
+    let text = format!(
+        "{SCENE}window gains focus\nrefresh\nwait 600 ms\nexpect drawing again gives the same frame\n"
+    );
+
+    assert_eq!(
+        failure_of("drawing-again-blinked", &text),
+        "8: expected drawing again to give the same frame, but 52 pixels differ"
+    );
+}
+
+#[test]
+fn letting_replies_through_to_a_search_not_held_names_the_searches_held() {
+    let text = "note
+  body \"Apple pie\"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click text field \"Search\"
+storage holds replies back
+type \"ap\"
+storage lets replies through to the search for \"pear\"
+";
+
+    assert_eq!(
+        failure_of("search-not-held", text),
+        "12: no reply to a search for \"pear\" is held back; the searches held back are for \"a\", \"ap\""
+    );
+}

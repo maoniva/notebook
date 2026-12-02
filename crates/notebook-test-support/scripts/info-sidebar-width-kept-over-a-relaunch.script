@@ -1,0 +1,33 @@
+# The info sidebar's width, dragged from 230 to 300 inside the window's room, is kept in the library file and opens at
+# 300 at the next launch, beside the notes sidebar at its own. A drag that grows the window is kept narrower than it
+# shows (#364), so this script drags inside the room (docs/not-yet.md).
+
+library small
+host linux desktop
+app area 1400 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect info sidebar shown 1170 0 230 by 800 progress 1
+move pointer to 1170 400
+press at 1170 400
+move pointer to 1100 400
+release at 1100 400
+refresh
+expect window growths none
+expect info sidebar shown 1100 0 300 by 800 progress 1
+close window
+expect window closes
+expect saves saved
+
+launch again
+refresh
+expect info sidebar shown 1100 0 300 by 800 progress 1
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect least window size 990 by 360
+wait 400 ms
+refresh
