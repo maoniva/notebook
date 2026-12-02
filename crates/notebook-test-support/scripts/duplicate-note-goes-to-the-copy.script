@@ -1,7 +1,8 @@
 # With one notebook a row's menu has no Move to Notebook or Copy to Notebook: it holds Duplicate and Delete.
 # Duplicate makes a note like it in this notebook, with the note's created time and a later id, so in the written
-# order it stands right after the note, and goes to it: its row glides in marked, and the caret is at its start. It
-# is saved at once, so the library file holds it.
+# order it stands right after the note, and goes to it: its row glides in marked, from one row below its place over
+# 180 ms, as a new note's row does (`new-note-glides-into-the-note-list`), and the caret is at its start. It is saved
+# at once, so the library file holds it.
 note
   body "Monday"
 note
@@ -25,6 +26,13 @@ expect handled
 refresh
 expect no menu "Tuesday"
 expect list "Note List" holds list row "Monday", list row "Tuesday", list row "Tuesday" marked, list row "Wednesday"
+expect list row 3 at 8 256, 234 by 52
+wait 90 ms
+refresh
+expect list row 3 at 8 205.25, 234 by 52
+wait 90 ms
+refresh
+expect list row 3 at 8 198, 234 by 52
 expect note count 4
 expect caret at note 3 block 1 offset 0
 expect note 3 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13

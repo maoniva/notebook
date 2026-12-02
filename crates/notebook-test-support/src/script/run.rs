@@ -1,5 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use drawing_vello::Image;
 use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
@@ -7,6 +8,7 @@ use host_contract::{
 use notebook_editor::ActionRow;
 use notebook_model::NoteId;
 use notebook_store::Save;
+use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
@@ -21,7 +23,6 @@ use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
-use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 use launching::{AppSettings, LaunchedSync, launched_app};
@@ -57,7 +58,7 @@ const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test a
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
     host: Box<dyn ScriptHost>,
-    stored_images: PathBuf,
+    stored_images: StoredImages,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     requests: Vec<HostRequest>,
@@ -84,7 +85,7 @@ impl ScriptRun {
     pub fn start(
         scene: &Scene,
         host: HostKind,
-        stored_images: &Path,
+        stored_images: &StoredImages,
         open_host: &mut OpenScriptHost<'_>,
     ) -> Result<Option<Self>, Failure> {
         let place = RunPlace {
@@ -126,7 +127,7 @@ impl ScriptRun {
         let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
         let Some(host) = open_host(
             app,
-            host.state_at(scene.app_area, scene.scale),
+            scene.host_state(host),
             host.words(),
             scene.test_host_step.as_deref(),
         )
@@ -136,7 +137,7 @@ impl ScriptRun {
         };
         let mut run = Self {
             host,
-            stored_images: stored_images.to_path_buf(),
+            stored_images: stored_images.clone(),
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
@@ -267,10 +268,7 @@ impl ScriptRun {
                 self.host.send_lifecycle(lifecycle);
                 return Ok(());
             }
-            InputStep::Storage(storage_step) => {
-                self.take_storage_step(storage_step);
-                return Ok(());
-            }
+            InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),
         };
         outcome.map(|outcome| self.last_outcome = Some(outcome))
     }
@@ -316,6 +314,7 @@ impl ScriptRun {
             Expectation::TextSize(expected) => self.check_text_size(*expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
+            Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
             Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
@@ -413,16 +412,23 @@ impl ScriptRun {
             .last_frame_image()
             .map_err(|why| format!("expected a frame like {name}, but {why}"))?
             .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
-        compare_with_stored_image(
-            image,
-            &self.stored_images,
-            name,
-            self.host.frame_channel_tolerance(),
-        )
+        self.compare_with_stored_image(name, image)
     }
 }
 
 impl ScriptRun {
+    fn compare_with_stored_image(&self, name: &str, image: Image) -> Result<(), String> {
+        let png = image.into_png();
+        self.stored_images.compare(
+            DrawnImage {
+                name,
+                png: &png,
+                drawn_on: self.host.frames_drawn_on(),
+            },
+            &mut std::io::stderr(),
+        )
+    }
+
     fn check_pointer_shape(&self, expected: PointerShape) -> Result<(), String> {
         let said = |shape: PointerShape| {
             POINTER_SHAPES

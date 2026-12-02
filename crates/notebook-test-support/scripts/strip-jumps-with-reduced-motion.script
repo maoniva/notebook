@@ -1,0 +1,30 @@
+# On the iPhone, when the platform asks for less motion, the strip goes to a resting place at once where it otherwise
+# moves on the spring (`strip-row-press-goes-to-the-notebook-view`): a press on a note list row shows the notebook
+# view in the first frame after it. A pan the finger lets go of still settles on the spring, as it does without less
+# motion (`strip-follows-a-pan-a-flick-and-a-settle`): a pan of 300 has the strip at 300 - 12 = 288 when it lets go.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "Dinner at eight."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+reduced motion
+
+refresh
+expect strip offset 0
+finger pans 300 pixels right at 50 400
+refresh
+expect strip offset 288
+wait 1000 ms
+refresh
+expect strip offset 400
+expect notes sidebar shown 0 0 400 by 800 progress 1
+
+tap list row 2
+expect handled
+refresh
+expect strip offset 0
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect caret at note 2 block 1 offset 0

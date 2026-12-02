@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use host_contract::{EmojiFont, EmojiFontSizing};
+use stored_images::StoredImages;
 
 use host_test::TestKeyStore;
 use notebook_app::{KeyStoreServices, NotebookApp};
@@ -182,5 +183,5 @@ impl super::ScriptRun {
 #[derive(Clone, Copy, Debug)]
 pub struct RunPlace<'a> {
     pub host: HostKind,
-    pub stored_images: &'a Path,
+    pub stored_images: &'a StoredImages,
 }

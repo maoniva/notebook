@@ -1,5 +1,6 @@
 use std::fmt;
 use std::path::Path;
+use stored_images::{StoredImageUpdate, StoredImages};
 
 use crate::script::devices_run::DevicesRun;
 use crate::script::run::RunPlace;
@@ -201,9 +202,16 @@ fn start_devices(scene_text: &str, server: HarnessServer) -> Result<DevicesRun, 
     let scene = scene_lines
         .complete(last_line + 1)
         .map_err(|failure| failure.message)?;
+    let stored_images = StoredImages::of_script(
+        Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/scripts/generated-run.script"
+        )),
+        StoredImageUpdate::default(),
+    );
     let place = RunPlace {
         host: HostKind::LinuxDesktop,
-        stored_images: Path::new(env!("CARGO_MANIFEST_DIR")),
+        stored_images: &stored_images,
     };
     DevicesRun::start_on(
         &scene,

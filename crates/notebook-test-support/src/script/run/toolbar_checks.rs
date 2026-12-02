@@ -4,7 +4,6 @@ use super::ScriptRun;
 use crate::drawn_items::laid_out_items;
 use crate::script::drawn_fills::toolbars_of;
 use crate::script::drawn_in_steps::theme_colour;
-use crate::script::stored_image::compare_with_stored_image;
 use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
 impl ScriptRun {
@@ -169,12 +168,7 @@ impl ScriptRun {
                     "expected what goes over the selection like {name}, but no frame has been drawn"
                 )
             })?;
-        compare_with_stored_image(
-            image,
-            &self.stored_images,
-            name,
-            self.host.frame_channel_tolerance(),
-        )
+        self.compare_with_stored_image(name, image)
     }
 
     fn check_toolbar(&self, expected: Option<Rect>) -> Result<(), String> {

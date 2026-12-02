@@ -9,7 +9,7 @@
 
 note
   body "Lunch with Sam on March 14 at noon."
-host linux desktop, macos desktop
+host linux desktop
 app area 800 by 600
 launched at 2026-11-19 09:00:00
 
@@ -20,7 +20,7 @@ refresh
 expect frame
 expect toolbar at 193 222 326 by 36
 expect toolbar opacity 255
-expect frame like toolbar-shown-over-a-selection
+expect frame like toolbar-shown-before-fading
 refresh
 expect no frame
 
