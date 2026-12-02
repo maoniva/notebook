@@ -234,8 +234,8 @@ A step the app panics on is reported the same way, with the panic's message.
 ### What the frame drew
 
 The expectations of what the last frame drew read the frame the app gave the host (`ScriptHost::last_frame`), not
-the records the app keeps of what it meant to draw: `expect drawn in`, `expect no selection drawn` and `expect no
-found word drawn` read it today, and `expect frame like`, `expect over the selection like` and the device pixel
+the records the app keeps of what it meant to draw: `expect drawn in`, `expect no selection drawn`, `expect no
+found word drawn` and `expect focus on <control> drawn` read it today, and `expect frame like`, `expect over the selection like` and the device pixel
 expectations draw it into pixels. The others named "drawn" still read the app's records (#357 moves them).
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
@@ -321,7 +321,8 @@ step the runner reads the descriptions, and a control described with an empty la
 the scene line `controls <page>` with the page `list`, `press key`, `reads` and `counts`. Built by #132: the page `calendar`. Built by #130: the pages
 `field` and `dialog`, `has problem`, `expect focus on` (without `drawn`), `expect field selection`, the rule for a
 dialog, and on a page of controls `type`, the input method's steps, `expect composing range` and `expect clipboard
-plain text`. `finger moves` and `finger up` come with the tickets that need them.
+plain text`. Built by #360: `expect focus on <control> drawn`. `finger moves` and `finger up` come with the tickets
+that need them.
 
 A control is written `<role> "<label>"`:
 
@@ -359,7 +360,7 @@ host, as `click at` does. On the script driver it gives the real program the sam
 | `expect <control> has problem "<text>"`, `expect <control> has no problem` | What a text field says is wrong with what is typed |
 | `expect <control> holds <control> <state> ..., <control>, ...` | The controls directly inside the control, in order, each with its states after it; `holds nothing` when it has none. For a list these are the rows that are built. |
 | `expect list "<label>" counts <n> rows` | How many rows the list has, built or not |
-| `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, that the last frame drew the focus on it |
+| `expect focus on <control>`, `expect focus on <control> drawn` | Which control has the keyboard's focus, and with `drawn`, also that the last frame drew the focus ring around it: a stroke in the kit's `focus ring` colour, read from the display list ("What the frame drew"), each edge of whose rectangle lies within the pen's width of the control's edge, inside or out. A list's ring is around the row its keys are on, so `drawn` names the row. A failure says where the frame drew rings of that colour, or that it drew none |
 | `expect field selection <anchor> to <head>` | The selection of the focused text field, in UTF-8 bytes of its text: a dialog's field in the notebook, the page's field on a page of controls |
 
 `press control for <action>`, `click control for <action>` and `expect control for <action>` stay: they name a

@@ -11,6 +11,7 @@ use interface_kit::DescribesControls;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::check_drawn_in;
+use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
@@ -119,6 +120,12 @@ impl ControlsRun {
                 Ok(())
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
+            DescribedStep::ExpectFocusDrawn(name) => check_focus_drawn(
+                described,
+                name,
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+            ),
             DescribedStep::ExpectFieldSelection { anchor, head } => {
                 check_field_selection(self.host.app().field_selection(), (*anchor, *head))
             }

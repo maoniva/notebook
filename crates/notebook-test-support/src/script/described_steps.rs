@@ -49,6 +49,7 @@ pub enum DescribedStep {
     Tap(ControlName),
     FingerDown(ControlName),
     Expect(DescribedExpectation),
+    ExpectFocusDrawn(ControlName),
     ExpectFieldSelection { anchor: usize, head: usize },
 }
 
@@ -115,8 +116,13 @@ pub const DESCRIBED_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect", read_expect),
     ("expect focus on", |values| {
+        let name = control_name(values)?;
+        if values.next_is("drawn") {
+            values.exactly("drawn")?;
+            return Ok(Step::Described(DescribedStep::ExpectFocusDrawn(name)));
+        }
         Ok(Step::Described(DescribedStep::Expect(
-            DescribedExpectation::FocusOn(control_name(values)?),
+            DescribedExpectation::FocusOn(name),
         )))
     }),
     ("expect field selection", |values| {

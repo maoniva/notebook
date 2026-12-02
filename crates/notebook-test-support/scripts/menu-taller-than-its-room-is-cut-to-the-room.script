@@ -1,0 +1,14 @@
+# A menu taller than the room inside the app area is cut to that room, 8 inside its top and its bottom.
+controls menu
+host linux desktop
+app area 400 by 120
+
+refresh
+right click at 10 10
+expect handled
+refresh
+expect menu "Fruit" at 10 8, 180 by 104
+press key escape
+expect handled
+wait 300 ms
+refresh

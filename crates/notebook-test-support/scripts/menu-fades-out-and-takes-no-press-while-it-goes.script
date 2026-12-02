@@ -1,0 +1,23 @@
+# A menu closed with a mouse fades out: 100 ms after an item is chosen its panel, its shadow, its edge and the chosen
+# item's highlight are drawn at a fifth of their opacity, and while it fades a press where an item was is not the
+# menu's and chooses nothing. Once it is gone only the paper is drawn where it was.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+click menu button "Fruit"
+refresh
+expect drawn in 190 120 5 by 5 fill paper 0 0 400 by 300, shadow row shadow 20 52 180 by 176 radius 10 drop 6 blur 16, rounded rect paper 20 52 180 by 176 radius 10, stroke row edge 20 52 180 by 176 width 1 and no others
+click menu item "Apricots"
+refresh
+wait 100 ms
+refresh
+expect drawn in 190 120 5 by 5 fill paper 0 0 400 by 300, shadow #00000007 20 52 180 by 176 radius 10 drop 6 blur 16, rounded rect #fffefc33 20 52 180 by 176 radius 10, rounded rect #f1f0ed33 25 83 170 by 40 radius 5, stroke #37342c06 20 52 180 by 176 width 1 and no others
+click at 60 210
+expect ignored
+refresh
+expect text "Chose Apricots" is plain
+wait 300 ms
+refresh
+expect drawn in 190 120 5 by 5 fill paper 0 0 400 by 300 and no others
