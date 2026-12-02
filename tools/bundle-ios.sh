@@ -55,6 +55,7 @@ case "$bundle" in
     *.app) ;;
     *) echo "$bundle does not end in .app" >&2; exit 2 ;;
 esac
+refuse_protected_data_folder "$bundle"
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

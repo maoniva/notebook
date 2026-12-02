@@ -24,8 +24,10 @@ refuse_protected_data_folder "$output_root"
 
 cd "$repository_root"
 . tools/mac-agent-display.sh
-livetree task --medium -- cargo build --locked --release -j 2 -p notebook-script-driver \
-    --bin notebook-script-driver -p notebook-test-support --bin generate-library
+if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
+    livetree task --medium -- cargo build --locked --release -j 2 -p notebook-script-driver \
+        --bin notebook-script-driver -p notebook-test-support --bin generate-library
+fi
 large_library=$(target/release/generate-library large --if-missing)
 
 if [ "$#" -eq 0 ]; then

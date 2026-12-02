@@ -18,7 +18,7 @@ tools_folder=$repository_root/tools
 worker=$1
 . "$repository_root/tools/worktree-scratch-folder.sh"
 output_folder=${2:-$worktree_scratch_folder/sync-two-programs}
-refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder"
 screen_size=1200x900
 typed_text="Synced through the Worker"
 largest_wait_seconds=5

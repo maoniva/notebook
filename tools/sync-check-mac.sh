@@ -8,8 +8,8 @@
 # so it never reaches the owner's library key or the app the owner uses. It refuses a bundle of the app's identifier,
 # a library outside /var/tmp/notebook-rust/ or inside an app's data folder, and runs while no notebook-desktop runs.
 # It fails when the program ends before its seconds, as when it did not start. It needs livetree on the PATH, and
-# sources mac-env.sh beside it when it is not, so a folder it was copied into with mac-env.sh, mac-agent-display.sh
-# and in-login-session.sh runs it under nohup from an ssh shell.
+# sources mac-env.sh beside it when it is not, so a folder it was copied into with mac-env.sh, mac-agent-display.sh,
+# in-login-session.sh, protected-data-folders.sh and protected-data-folders.txt runs it under nohup from an ssh shell.
 #
 # Usage: NOTEBOOK_SYNC_SERVER=<address> tools/sync-check-mac.sh <test bundle .app> <library file> <seconds> <frame log>
 set -eu

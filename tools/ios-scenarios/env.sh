@@ -5,6 +5,9 @@
 scenarios_folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SCENARIO_BUNDLE=com.maoniva.notebook.scenarios
 export SCENARIO_RESULTS="${SCENARIO_RESULTS:-/var/tmp/notebook-rust/ios-scenarios}"
+tools_folder="$(dirname "$scenarios_folder")"
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$SCENARIO_RESULTS"
 export SCENARIO_NOTE="${SCENARIO_NOTE:-$scenarios_folder/note.txt}"
 SCENARIO_UDID="${SCENARIO_UDID:-${LIVETREE_SIMULATOR_UDID:-}}"
 if [ -z "$SCENARIO_UDID" ]; then

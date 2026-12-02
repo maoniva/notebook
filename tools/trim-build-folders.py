@@ -331,11 +331,14 @@ def unused_incremental_folders(profile_folder: Path, oldest_kept: float) -> list
 
 
 def newest_write(path: Path) -> float:
-    newest = path.lstat().st_mtime
-    if path.is_dir() and not path.is_symlink():
-        for folder, _, files in os.walk(path):
-            for name in files:
-                newest = max(newest, (Path(folder) / name).lstat().st_mtime)
+    try:
+        newest = path.lstat().st_mtime
+        if path.is_dir() and not path.is_symlink():
+            for folder, _, files in os.walk(path):
+                for name in files:
+                    newest = max(newest, (Path(folder) / name).lstat().st_mtime)
+    except OSError:
+        return time.time()
     return newest
 
 
