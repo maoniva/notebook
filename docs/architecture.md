@@ -212,7 +212,9 @@ the sync engine.
 18. No `fn` takes a tuple as one parameter, as a tuple pattern (`fn place((x, y): (f32, f32))`) or as a parameter
     whose type is a tuple or a reference to one. Such a parameter gets round rule 9's limit of parameters; a
     function that needs more takes a struct. Tuples inside another type, such as `&[(u32, u32)]` or
-    `Option<(u32, u32)>`, and closures' parameters pass.
+    `Option<(u32, u32)>`, and closures' parameters pass; a tuple behind a type alias and a function inside a
+    macro's body are not read. A failure's place is the file and the function, `fn <name>` or `fn <Type>::<name>`
+    for one in an `impl` or trait, so an exception covers that function alone.
 19. Nothing but a person's own use of the app reads or writes a protected data folder: a folder whose name starts
     with one of the starts in `tools/protected-data-folders.txt`, this app's and the old apps', which hold the
     owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding` from it, and
