@@ -11,6 +11,10 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 output_folder=${1:-/var/tmp/notebook-rust/window-place}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 screen_size=1600x1200
 resize_steps="1150x870 1100x840 1050x810 1000x780 950x740 900x700"
 expected_size=900x700

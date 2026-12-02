@@ -13,8 +13,11 @@ set -eu
 
 [ $# -ge 1 ] || { echo "usage: $0 <worker address> [output-folder]" >&2; exit 2; }
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 worker=$1
 output_folder=${2:-/var/tmp/notebook-rust/sync-two-programs}
+refuse_protected_data_folder "$output_folder"
 screen_size=1200x900
 typed_text="Synced through the Worker"
 largest_wait_seconds=5
@@ -49,8 +52,8 @@ done
 display=":$(cat "$display_number_file")"
 
 start_program() {
+    use_scratch_data_home "$output_folder/$1/data"
     env -u WAYLAND_DISPLAY DISPLAY="$display" NOTEBOOK_FRAME_LOG=1 NOTEBOOK_SYNC_SERVER="$worker" \
-        XDG_DATA_HOME="$output_folder/$1/data" \
         target/debug/notebook-desktop "$output_folder/$1/library.sqlite" 2>"$output_folder/$1/frames.log" \
         >"$output_folder/$1/program-output.log" &
 }
@@ -84,8 +87,7 @@ until [ "$(library_joined first)" = 1 ]; do
     waited=$((waited + 1))
     [ "$waited" -lt 300 ] || { echo "sync-two-programs: the first program started no library; logs in $output_folder" >&2; exit 1; }
 done
-python3 tools/sync-library-key.py --store test-library-keys "$output_folder/first/data/com.maoniva.notebook" \
-    "$output_folder/second/data/com.maoniva.notebook"
+python3 tools/sync-library-key.py --store test-library-keys "$output_folder/first/data" "$output_folder/second/data"
 start_program second
 second_pid=$!
 wait_for_frame second

@@ -9,6 +9,10 @@
 apple_folder=${NOTEBOOK_APPLE_FOLDER:-${XDG_DATA_HOME:-$HOME/.local/share}/notebook-rust-apple}
 mac_host=${NOTEBOOK_MAC_HOST:-avinoam.local}
 signing_folder=${NOTEBOOK_SIGNING_FOLDER:-$HOME/.config/notebook-rust-signing}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$apple_folder"
+refuse_protected_data_folder "$signing_folder"
 ios_sdk_link=$apple_folder/sdks/iPhoneOS.sdk
 mac_sdk_link=$apple_folder/sdks/MacOSX.sdk
 

@@ -36,6 +36,8 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 
 usage="usage: $0 build [--with-sync-server] [--binary <file>] | copy | install [--replace-library] <library file> | first-frame <library file> | key-store-check"
 bundle="$repository_root/target/aarch64-apple-darwin/release/Notebook.app"
@@ -87,8 +89,8 @@ copy() {
     cp -R "$bundle" "$staging/"
     cp "$repository_root/tools/install-mac.sh" "$repository_root/tools/mac-agent-display.sh" \
         "$repository_root/tools/first-frame-mac.sh" "$repository_root/tools/mac-env.sh" \
-        "$repository_root/tools/in-login-session.sh" \
-        "$repository_root/rust-toolchain.toml" "$staging/"
+        "$repository_root/tools/in-login-session.sh" "$tools_folder/protected-data-folders.sh" \
+        "$tools_folder/protected-data-folders.txt" "$repository_root/rust-toolchain.toml" "$staging/"
     ssh "$mac_host" "rm -rf $mac_folder.next && mkdir -p $mac_folder.next"
     tar -cf - -C "$staging" . | ssh "$mac_host" "tar -xf - -C $mac_folder.next"
     ssh "$mac_host" "rm -rf $mac_folder && mv $mac_folder.next $mac_folder"
@@ -105,6 +107,7 @@ copy() {
 
 copy_library() {
     library=$1
+    refuse_protected_data_folder "$library"
     [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
     scp -q "$library" "$mac_host:$mac_folder/library.sqlite"
 }

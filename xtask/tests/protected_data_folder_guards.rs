@@ -1,0 +1,258 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Run {
+    succeeded: bool,
+    output: String,
+    errors: String,
+}
+
+fn tools_folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools")
+}
+
+fn run(command: &mut Command) -> Run {
+    let output = command.output().expect("the guard runs");
+    Run {
+        succeeded: output.status.success(),
+        output: String::from_utf8_lossy(&output.stdout).into_owned(),
+        errors: String::from_utf8_lossy(&output.stderr).into_owned(),
+    }
+}
+
+fn shell_guard(call: &str, path: &Path) -> Run {
+    run(Command::new("sh")
+        .arg("-c")
+        .arg(format!(
+            "set -eu; tools_folder=$1; . \"$tools_folder/protected-data-folders.sh\"; {call} \"$2\"; \
+             echo \"passed ${{XDG_DATA_HOME:-}}\""
+        ))
+        .arg("sh")
+        .arg(tools_folder())
+        .arg(path)
+        .env_remove("XDG_DATA_HOME"))
+}
+
+fn python_guard(path: &Path) -> Run {
+    run(Command::new("python3")
+        .arg("-I")
+        .arg("-c")
+        .arg(
+            "import sys; sys.path.insert(0, sys.argv[1]); import protected_data_folders as guard\n\
+             try:\n    print(guard.refuse_protected_data_folder(sys.argv[2]))\n\
+             except guard.InProtectedDataFolder as refused:\n    sys.exit(str(refused))",
+        )
+        .arg(tools_folder())
+        .arg(path))
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let folder = PathBuf::from(format!(
+        "/var/tmp/notebook-rust/tests/xtask/protected-data-folders-{name}-{}",
+        std::process::id()
+    ));
+    let _gone = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("a scratch folder");
+    folder
+}
+
+fn refusal(path: &Path, folder: &str) -> String {
+    format!(
+        "Refused: {} lies in {folder}, a protected data folder (tools/protected-data-folders.txt)\n",
+        path.display()
+    )
+}
+
+#[test]
+fn the_shell_guard_refuses_a_path_through_any_protected_data_folder_by_its_text_and_passes_others()
+{
+    let folder = scratch("by-text");
+    for stand_in in [
+        "com.maoniva.notebook",
+        "com.avinoam.notebook",
+        "com.avinoam.notebook2",
+        "com.avinoam.notebook-rust",
+    ] {
+        let path = folder.join("share").join(stand_in).join("library.sqlite");
+
+        let refused = shell_guard("refuse_protected_data_folder", &path);
+
+        assert_eq!(
+            (refused.succeeded, refused.errors),
+            (false, refusal(&path, stand_in)),
+            "{stand_in}"
+        );
+    }
+    let passed = shell_guard(
+        "refuse_protected_data_folder",
+        &folder.join("library.sqlite"),
+    );
+    assert_eq!(
+        (passed.succeeded, passed.output.as_str()),
+        (true, "passed \n")
+    );
+    assert!(!folder.join("share").exists());
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn both_guards_refuse_a_path_that_reaches_a_protected_data_folder_through_a_link_or_a_dangling_link()
+ {
+    let folder = scratch("through-links");
+    fs::create_dir_all(folder.join("share/com.avinoam.notebook")).expect("a stand-in folder");
+    std::os::unix::fs::symlink("share/com.avinoam.notebook", folder.join("notes")).expect("a link");
+    std::os::unix::fs::symlink(
+        folder.join("share/com.maoniva.notebook"),
+        folder.join("dangling"),
+    )
+    .expect("a link");
+    let through_link = folder.join("notes/library.sqlite");
+    let through_dangling_link = folder.join("dangling/library-keys");
+
+    let shell_link = shell_guard("refuse_protected_data_folder", &through_link);
+    let shell_dangling = shell_guard("refuse_protected_data_folder", &through_dangling_link);
+    let python_link = python_guard(&through_link);
+    let python_dangling = python_guard(&through_dangling_link);
+
+    assert_eq!(
+        (shell_link.succeeded, shell_link.errors),
+        (false, refusal(&through_link, "com.avinoam.notebook"))
+    );
+    assert_eq!(
+        (shell_dangling.succeeded, shell_dangling.errors),
+        (
+            false,
+            refusal(&through_dangling_link, "com.maoniva.notebook")
+        )
+    );
+    assert_eq!(
+        (python_link.succeeded, python_link.errors),
+        (
+            false,
+            refusal(&through_link, "com.avinoam.notebook").replacen("Refused: ", "", 1)
+        )
+    );
+    assert_eq!(
+        (python_dangling.succeeded, python_dangling.errors),
+        (
+            false,
+            refusal(&through_dangling_link, "com.maoniva.notebook").replacen("Refused: ", "", 1)
+        )
+    );
+    assert_eq!(
+        fs::read_dir(folder.join("share/com.avinoam.notebook"))
+            .expect("the stand-in folder")
+            .count(),
+        0
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_scratch_data_home_is_made_and_exported_under_var_tmp_and_refused_elsewhere() {
+    let folder = scratch("data-home");
+    let data_home = folder.join("data");
+
+    let used = shell_guard("use_scratch_data_home", &data_home);
+    let outside = shell_guard(
+        "use_scratch_data_home",
+        Path::new("/tmp/notebook-data-home"),
+    );
+    let protected = shell_guard(
+        "use_scratch_data_home",
+        &folder.join("com.maoniva.notebook"),
+    );
+
+    assert_eq!(
+        (used.succeeded, used.output),
+        (true, format!("passed {}\n", data_home.display()))
+    );
+    assert!(data_home.is_dir());
+    assert_eq!(
+        (outside.succeeded, outside.errors.as_str()),
+        (
+            false,
+            "Refused: /tmp/notebook-data-home is not under /var/tmp, so it is no scratch data home\n"
+        )
+    );
+    assert!(!Path::new("/tmp/notebook-data-home").exists());
+    assert_eq!(
+        (protected.succeeded, protected.errors),
+        (
+            false,
+            refusal(&folder.join("com.maoniva.notebook"), "com.maoniva.notebook")
+        )
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+fn built_in_sync_server(flag: &str, repository_root: &Path, server_file: Option<&Path>) -> Run {
+    let mut command = Command::new("sh");
+    command
+        .arg("-c")
+        .arg(
+            "set -eu; repository_root=$1; . \"$2/built-in-sync-server.sh\"; use_built_in_sync_server $3; \
+             echo \"built in: ${#NOTEBOOK_BUILT_IN_SYNC_SERVER} characters\"",
+        )
+        .arg("sh")
+        .arg(repository_root)
+        .arg(tools_folder())
+        .arg(flag)
+        .env_remove("NOTEBOOK_SYNC_SERVER_FILE");
+    if let Some(server_file) = server_file {
+        command.env("NOTEBOOK_SYNC_SERVER_FILE", server_file);
+    }
+    run(&mut command)
+}
+
+#[test]
+fn the_sync_servers_address_is_read_only_for_a_build_given_the_flag_and_never_printed() {
+    let folder = scratch("sync-server");
+    fs::create_dir_all(folder.join("tools")).expect("a stand-in tools folder");
+    for name in ["protected-data-folders.sh", "protected-data-folders.txt"] {
+        fs::copy(tools_folder().join(name), folder.join("tools").join(name)).expect("a copy");
+    }
+    fs::create_dir_all(folder.join("config")).expect("a stand-in config folder");
+    fs::write(
+        folder.join("config/sync-server"),
+        "https://stand-in.example\n",
+    )
+    .expect("a stand-in address");
+
+    let without_flag = built_in_sync_server("", &folder, None);
+    let with_flag = built_in_sync_server("--with-sync-server", &folder, None);
+    let protected_file = folder.join("com.avinoam.notebook/sync-server");
+    let in_protected_folder =
+        built_in_sync_server("--with-sync-server", &folder, Some(&protected_file));
+
+    assert_eq!(
+        (
+            without_flag.succeeded,
+            without_flag.output.as_str(),
+            without_flag.errors.as_str()
+        ),
+        (
+            false,
+            "",
+            "Refused: the sync server's address is read only for a build given --with-sync-server; a test names \
+             its own address file in NOTEBOOK_SYNC_SERVER_FILE and passes the flag\n"
+        )
+    );
+    assert_eq!(
+        (with_flag.succeeded, with_flag.output),
+        (
+            true,
+            format!(
+                "Building with the sync server's address from {}/config/sync-server built in\n\
+                 built in: 24 characters\n",
+                folder.display()
+            )
+        )
+    );
+    assert_eq!(
+        (in_protected_folder.succeeded, in_protected_folder.errors),
+        (false, refusal(&protected_file, "com.avinoam.notebook"))
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

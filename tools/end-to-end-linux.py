@@ -24,6 +24,8 @@ import time
 from PIL import Image, ImageChops, ImageDraw, ImageGrab
 
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPOSITORY_ROOT, "tools"))
+from protected_data_folders import refuse_protected_data_folder
 # 22 November 2026 at 12:00:00 UTC, in milliseconds: the program's clock stands still at it in every launch, so that the
 # time of a note made in the run, which its note list row shows to the minute, reads 12:00 PM however long the run takes.
 LAUNCH_TIME = "1795348800000"
@@ -885,6 +887,10 @@ def caret_ends(session):
 
 def main():
     output_folder = sys.argv[1]
+    refuse_protected_data_folder(output_folder)
+    if "XDG_DATA_HOME" not in os.environ:
+        sys.exit("end-to-end: XDG_DATA_HOME is not set, so the program would find its data folder in the home folder")
+    refuse_protected_data_folder(os.environ["XDG_DATA_HOME"])
     record = "--record" in sys.argv[2:]
     session = Session(output_folder, record)
     places = Places()

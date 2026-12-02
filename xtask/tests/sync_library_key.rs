@@ -37,11 +37,15 @@ fn scratch(name: &str) -> PathBuf {
     folder
 }
 
-fn data_folder_with_a_key(folder: &Path, key: &[u8]) -> PathBuf {
-    let data_folder = folder.join("from");
-    fs::create_dir_all(data_folder.join("library-keys")).expect("a store folder");
-    fs::write(data_folder.join("library-keys/AAECAwQFBgcICQoLDA0ODw"), key).expect("a key");
-    data_folder
+fn data_home_with_a_key(folder: &Path, key: &[u8]) -> PathBuf {
+    let data_home = folder.join("from");
+    fs::create_dir_all(data_home.join("app/library-keys")).expect("a store folder");
+    fs::write(
+        data_home.join("app/library-keys/AAECAwQFBgcICQoLDA0ODw"),
+        key,
+    )
+    .expect("a key");
+    data_home
 }
 
 fn mode(path: &Path) -> u32 {
@@ -51,13 +55,13 @@ fn mode(path: &Path) -> u32 {
 #[test]
 fn a_key_is_copied_into_a_folder_and_a_file_the_user_alone_reads_and_never_over_another() {
     let folder = scratch("copied");
-    let from = data_folder_with_a_key(&folder, b"the key");
+    let from = data_home_with_a_key(&folder, b"the key");
     let to = folder.join("to");
 
     let first = copy_keys(&from, &to);
     let again = copy_keys(&from, &to);
     fs::write(
-        from.join("library-keys/AAECAwQFBgcICQoLDA0ODw"),
+        from.join("app/library-keys/AAECAwQFBgcICQoLDA0ODw"),
         b"another key",
     )
     .expect("a key");
@@ -67,8 +71,11 @@ fn a_key_is_copied_into_a_folder_and_a_file_the_user_alone_reads_and_never_over_
         (first.succeeded, first.output.as_str()),
         (true, "sync-library-key: copied AAECAwQFBgcICQoLDA0ODw\n")
     );
-    assert_eq!(mode(&to.join("library-keys")), 0o700);
-    assert_eq!(mode(&to.join("library-keys/AAECAwQFBgcICQoLDA0ODw")), 0o600);
+    assert_eq!(mode(&to.join("app/library-keys")), 0o700);
+    assert_eq!(
+        mode(&to.join("app/library-keys/AAECAwQFBgcICQoLDA0ODw")),
+        0o600
+    );
     assert_eq!(
         (again.succeeded, again.output.as_str()),
         (
@@ -78,32 +85,34 @@ fn a_key_is_copied_into_a_folder_and_a_file_the_user_alone_reads_and_never_over_
     );
     assert!(!other.succeeded);
     assert_eq!(
-        fs::read(to.join("library-keys/AAECAwQFBgcICQoLDA0ODw")).expect("the key"),
+        fs::read(to.join("app/library-keys/AAECAwQFBgcICQoLDA0ODw")).expect("the key"),
         b"the key"
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
 
 #[test]
-fn a_data_folder_of_another_app_or_outside_var_tmp_is_refused() {
+fn a_data_home_in_a_protected_data_folder_or_outside_var_tmp_is_refused() {
     let folder = scratch("refused");
-    let from = data_folder_with_a_key(&folder, b"the key");
-    for other_app in [
+    let from = data_home_with_a_key(&folder, b"the key");
+    for protected in [
+        "com.maoniva.notebook",
         "com.avinoam.notebook",
         "com.avinoam.notebook2",
         "com.avinoam.notebook-rust",
     ] {
-        let to = folder.join(other_app).join("data");
+        let to = folder.join(protected).join("data");
         let refused = copy_keys(&from, &to);
-        assert!(!refused.succeeded, "{other_app}");
+        assert!(!refused.succeeded, "{protected}");
         assert_eq!(
             refused.errors,
             format!(
-                "sync-library-key: refused: {} is in {other_app}, which holds the owner's real notes\n",
+                "sync-library-key: refused: {} lies in {protected}, a protected data folder \
+                 (tools/protected-data-folders.txt)\n",
                 to.display()
             )
         );
-        assert!(!to.exists(), "{other_app}");
+        assert!(!to.exists(), "{protected}");
     }
     let outside = copy_keys(&from, Path::new("/tmp/sync-library-key-outside"));
     assert_eq!(
@@ -113,5 +122,27 @@ fn a_data_folder_of_another_app_or_outside_var_tmp_is_refused() {
             "sync-library-key: refused: /tmp/sync-library-key-outside is not under /var/tmp\n"
         )
     );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_data_home_with_no_single_data_folder_holding_the_store_is_refused() {
+    let folder = scratch("no-store");
+    let from = folder.join("from");
+    fs::create_dir_all(from.join("app/other-keys")).expect("a folder with no store");
+
+    let refused = copy_keys(&from, &folder.join("to"));
+
+    assert_eq!(
+        (refused.succeeded, refused.errors),
+        (
+            false,
+            format!(
+                "sync-library-key: refused: {} holds no single data folder with library-keys in it, but 0\n",
+                from.display()
+            )
+        )
+    );
+    assert!(!folder.join("to").exists());
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
