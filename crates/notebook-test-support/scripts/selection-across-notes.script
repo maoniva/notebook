@@ -35,4 +35,10 @@ release at 150 673
 refresh
 expect frame
 expect no caret drawn
+# The selection behind "Buy washers" from the anchor, the separator with no selection around it, and the second
+# note's blocks, the second only up to "fixed".
+expect drawn in 34 17 412 by 26 fill paper 0 0 480 by 700, text ink 36.56 28.41 5.31 by 5.31 "Inter Regular" size 17 baseline 36, fill selection 73.18 17 87.1 by 26, text ink 53.49 23.63 100.94 by 15.9 "Inter Regular" size 17 baseline 36 and no others
+expect drawn in 0 330 480 by 20 fill paper 0 0 480 by 700, fill separator 24 340 432 by 1 and no others
+expect drawn in 0 628 480 by 28 fill paper 0 0 480 by 700, fill selection 24 628 87.19 by 28, text ink 24.96 634.45 80.18 by 18.71 "Inter Regular" opsz 14 wght 600 size 20 baseline 649 and no others
+expect drawn in 0 660 77 by 26 fill paper 0 0 480 by 700, fill selection 24 660 123.6 by 26, text ink 24.81 666.05 352.45 by 16.42 "Inter Regular" size 17 baseline 679 and no others
 expect frame like selection-across-notes
