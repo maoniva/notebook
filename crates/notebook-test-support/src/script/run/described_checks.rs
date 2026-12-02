@@ -34,7 +34,7 @@ impl ScriptRun {
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
             DescribedStep::ExpectFieldSelection { anchor, head } => {
-                check_field_selection(self.host.app().dialog_field_selection(), (*anchor, *head))
+                check_field_selection(self.host.app().dialog_field_selection(), *anchor, *head)
             }
         }
     }
@@ -128,7 +128,8 @@ fn check_focus_on(described: &[ControlDescription], name: &ControlName) -> Resul
 
 pub(in crate::script) fn check_field_selection(
     selection: Option<host_contract::InputSelection>,
-    (anchor, head): (usize, usize),
+    anchor: usize,
+    head: usize,
 ) -> Result<(), String> {
     let Some(selection) = selection else {
         return Err(format!(

@@ -119,7 +119,7 @@ impl ControlsRun {
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
             DescribedStep::ExpectFieldSelection { anchor, head } => {
-                check_field_selection(self.host.app().field_selection(), (*anchor, *head))
+                check_field_selection(self.host.app().field_selection(), *anchor, *head)
             }
             DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => Err(not_on_a_page()),
         }

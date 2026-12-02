@@ -2,7 +2,7 @@ use host_contract::{ClipboardContent, ClipboardRepresentation};
 use host_macos::Pasteboard;
 use host_shared::PlatformClipboard;
 
-const CHECK_PASTEBOARD: &str = "com.maoniva.notebook.host-tests";
+const CHECK_PASTEBOARD: &str = "com.example.app.host-tests";
 
 fn representation(format: &str, text: &str) -> ClipboardRepresentation {
     ClipboardRepresentation {
@@ -17,7 +17,7 @@ fn plain_text_goes_onto_the_pasteboard_as_apple_s_plain_text_beside_the_app_s_ow
     written
         .write(&ClipboardContent {
             representations: vec![
-                representation("com.maoniva.notebook.fragment", "{\"blocks\":1}"),
+                representation("com.example.app.fragment", "{\"blocks\":1}"),
                 ClipboardRepresentation::plain_text("Bread and butter"),
             ],
         })
@@ -27,7 +27,7 @@ fn plain_text_goes_onto_the_pasteboard_as_apple_s_plain_text_beside_the_app_s_ow
         .read(&[
             "public.utf8-plain-text".to_owned(),
             "text/plain;charset=utf-8".to_owned(),
-            "com.maoniva.notebook.fragment".to_owned(),
+            "com.example.app.fragment".to_owned(),
             "text/html".to_owned(),
         ])
         .expect("the pasteboard is read");
@@ -37,7 +37,7 @@ fn plain_text_goes_onto_the_pasteboard_as_apple_s_plain_text_beside_the_app_s_ow
         [
             representation("public.utf8-plain-text", "Bread and butter"),
             ClipboardRepresentation::plain_text("Bread and butter"),
-            representation("com.maoniva.notebook.fragment", "{\"blocks\":1}"),
+            representation("com.example.app.fragment", "{\"blocks\":1}"),
         ]
     );
 }

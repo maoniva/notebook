@@ -105,7 +105,7 @@ impl FrameLog {
     }
 
     /// Writes that the graphics card is ready, with how long making its `device` and compiling its `shaders` took.
-    pub fn graphics_card_ready(&self, (device, shaders): (Duration, Duration), details: &str) {
+    pub fn graphics_card_ready(&self, device: Duration, shaders: Duration, details: &str) {
         let separator = if details.is_empty() { "" } else { " " };
         self.happening(
             "graphics card ready",

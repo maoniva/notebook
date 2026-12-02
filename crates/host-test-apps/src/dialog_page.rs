@@ -93,7 +93,7 @@ impl DialogPage {
         if let Some((asking, dialog)) = self.dialog.as_mut().filter(|(_, dialog)| dialog.is_open())
         {
             let asking = *asking;
-            dialog.place((self.area, self.area), fonts);
+            dialog.place(self.area, self.area, fonts);
             Self::check_name_of(asking, dialog);
             let response = dialog.handle_event(event, host);
             if let Some(changes) = response.tell_text_input {
@@ -232,7 +232,7 @@ impl DialogPage {
         self.time = time;
         self.check_name();
         if let Some((_, dialog)) = self.dialog.as_mut() {
-            dialog.place((self.area, self.area), fonts);
+            dialog.place(self.area, self.area, fonts);
         }
         if self
             .dialog
