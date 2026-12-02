@@ -180,6 +180,18 @@ the sync engine.
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
+19. Nothing but a person's own use of the app reads or writes a protected data folder: a folder whose name starts
+    with one of the starts in `tools/protected-data-folders.txt`, this app's and the old apps', which hold the
+    owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding` from it, and
+    the guards `tools/protected-data-folders.sh` and `tools/protected_data_folders.py` read it to refuse a path in a
+    protected data folder by its text or through links. The check `protected-data-folders` fails where code under
+    `tools/`, `.githooks/`, `xtask/`, `crates/` or `apps/`, outside comments and Markdown, names such a folder: any
+    of the old apps' starts, or the start the app's identifier shares written as a folder in a path. It also fails
+    where a `.sh` or `.py` script under `tools/` names a data home, a data folder, a library file, a key store or
+    the sync server's address file, and neither sources the shell guard and calls it nor imports the Python one;
+    whether it passes each path to the guard is left to review. A tool that runs the program on Linux gives it a
+    scratch data home with `use_scratch_data_home`, and the measuring programs of `notebook-test-support` and the
+    script driver refuse a library file in a protected data folder.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

@@ -14,6 +14,8 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod protected_data_folder_guards;
+mod protected_data_folders;
 mod scroller_requests;
 mod source_size;
 mod speed;

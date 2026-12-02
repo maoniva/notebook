@@ -40,12 +40,19 @@ used only by tests and tools:
 ```
 ";
 
+pub const SMALL_PROTECTED_DATA_FOLDERS: &str =
+    "# The protected data folders of the fixture.\norg.example. identifier\nnet.old.\n";
+
 pub const ALLOW_HINT: &str = "\nTo allow a failure, add its first two fields and a reason to exceptions.txt: check | place | reason\n";
 
 /// A workspace that keeps every rule of `SMALL_LAYERS`.
 pub fn small_workspace(name: &str) -> Fixture {
     Fixture::new(name)
         .layers(SMALL_LAYERS)
+        .file(
+            "tools/protected-data-folders.txt",
+            SMALL_PROTECTED_DATA_FOLDERS,
+        )
         .member("geometry", &[])
         .member("notebook-model", &[])
         .member("drawing", &["geometry"])
