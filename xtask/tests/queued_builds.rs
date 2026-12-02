@@ -7,6 +7,7 @@ const FIX: &str = "outside livetree's queue; give it to `livetree task ... --`, 
                    `[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || ...`";
 const GUARDED_SCRIPT: &str = "#!/bin/sh\n[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || { echo \"run it through livetree\" >&2; \
                               exit 1; }\ncargo build --locked\n";
+const JOB_GUARD: &str = "[ -n \"${LIVETREE_JOB_TOKEN:-}\" ]";
 const TASKS: &str = "name: fixture\n\ninit:\n  script: tools/warm.sh\n\ntasks:\n  build: cargo build --locked\n  \
                      drive: tools/drive.sh\n  verify:\n    cmd: tools/verify.sh\n    testThreads: share\n";
 
@@ -170,19 +171,21 @@ fn a_livetree_job_guard_that_does_not_refuse_or_comes_after_cargo_fails() {
     let outcome = small_workspace("queued_builds_weak_guard")
         .file(
             "tools/marks.sh",
-            "#!/bin/sh\n[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] && in_queue=1\ncargo build\n",
+            &format!("#!/bin/sh\n{JOB_GUARD} && in_queue=1\ncargo build\n"),
         )
         .file(
             "tools/late.sh",
-            "#!/bin/sh\ncargo test\n[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || exit 1\n",
+            &format!("#!/bin/sh\ncargo test\n{JOB_GUARD} || exit 1\n"),
         )
         .file(
             "tools/warns.sh",
-            "#!/bin/sh\n[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || echo \"run it through livetree\" >&2\ncargo build\n",
+            &format!(
+                "#!/bin/sh\n{JOB_GUARD} || echo \"run it through livetree\" >&2\ncargo build\n"
+            ),
         )
         .file(
             "tools/refuses.sh",
-            "#!/bin/sh\nset -eu\n[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || exit 1\ncargo build\n",
+            &format!("#!/bin/sh\nset -eu\n{JOB_GUARD} || exit 1\ncargo build\n"),
         )
         .check(&["queued-builds"]);
 

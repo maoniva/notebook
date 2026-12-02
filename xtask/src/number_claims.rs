@@ -182,16 +182,15 @@ pub fn require_sources_of_numbers(root: &Path) -> Result<(), String> {
     if !holds_library_crate(root) {
         return Ok(());
     }
-    match SOURCES_OF_NUMBERS
+    SOURCES_OF_NUMBERS
         .iter()
         .find(|path| !root.join(path).exists())
-    {
-        Some(missing) => Err(format!(
-            "{missing} is missing from a git repository that holds {LIBRARY_CRATE_FOLDER}, so the numbers it \
-             holds cannot be compared"
-        )),
-        None => Ok(()),
-    }
+        .map_or(Ok(()), |missing| {
+            Err(format!(
+                "{missing} is missing from a git repository that holds {LIBRARY_CRATE_FOLDER}, so the numbers \
+                 it holds cannot be compared"
+            ))
+        })
 }
 
 /// Every number of every kind the tree takes.

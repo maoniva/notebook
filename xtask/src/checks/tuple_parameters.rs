@@ -91,10 +91,10 @@ impl<'ast> Visit<'ast> for TupleParameterFinder {
             };
             if matches!(*parameter.pat, Pat::Tuple(_)) || is_tuple(&parameter.ty) {
                 let name = signature.ident.to_string();
-                let qualified_name = match self.owners.last() {
-                    Some(owner) => format!("{owner}::{name}"),
-                    None => name.clone(),
-                };
+                let qualified_name = self
+                    .owners
+                    .last()
+                    .map_or_else(|| name.clone(), |owner| format!("{owner}::{name}"));
                 self.found.push(TupleParameter {
                     line: parameter.span().start().line,
                     name,

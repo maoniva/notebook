@@ -335,9 +335,10 @@ fn given_to_livetree(words_before: &[ShellWord]) -> bool {
         .any(|pair| names(&pair[0].text, "livetree") && pair[1].text == "task")
 }
 
-fn calls_script(word: &str, caller: &Script, callee: &Script) -> bool {
-    names(word, &callee.path)
-        || names(word, &callee.name) && folder_of(&caller.path) == folder_of(&callee.path)
+fn calls_script(word: &str, calling_script: &Script, called_script: &Script) -> bool {
+    names(word, &called_script.path)
+        || names(word, &called_script.name)
+            && folder_of(&calling_script.path) == folder_of(&called_script.path)
 }
 
 fn folder_of(path: &str) -> &str {
