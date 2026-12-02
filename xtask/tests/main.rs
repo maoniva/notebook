@@ -1,5 +1,5 @@
 //! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace, and of `tools/sync-library-key.py`, run on folders under `/var/tmp`.
+//! workspace, and of `tools/sync-library-key.py` and `.githooks/pre-push`, run on folders under `/var/tmp`.
 
 mod comments;
 mod database_queries;
@@ -14,6 +14,8 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod pre_push;
+mod queued_builds;
 mod scroller_requests;
 mod source_size;
 mod speed;

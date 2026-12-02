@@ -8,6 +8,7 @@ mod layers_file;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod queued_builds;
 mod scroller_requests;
 mod source_size;
 mod sync_engine;
@@ -58,6 +59,7 @@ pub const ALL: &[Check] = &[
     comments::CHECK,
     scroller_requests::CHECK,
     sync_engine::CHECK,
+    queued_builds::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.
