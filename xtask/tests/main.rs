@@ -1,5 +1,5 @@
 //! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace, and of `tools/sync-library-key.py`, run on folders under `/var/tmp`.
+//! workspace, and of `tools/sync-library-key.py` and `tools/warm-worktree.sh`, run on folders under `/var/tmp`.
 
 mod comments;
 mod conflict_markers;
@@ -24,3 +24,4 @@ mod sync_library_key;
 mod task_rows;
 mod touches_sync;
 mod unsafe_folders;
+mod warm_worktree;
