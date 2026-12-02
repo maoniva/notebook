@@ -7,7 +7,7 @@ use host_contract::{
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
     ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
-use host_test::{TestHost, draw_device_image, draw_image, draw_over_selection_image};
+use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
 use notebook_app::NotebookApp;
 
 use crate::script::input_method_steps::InputMethodInput;
@@ -48,6 +48,19 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn pass_thread_wakes(&mut self) {
         Self::pass_thread_wakes(self);
+    }
+
+    fn use_key_store(&mut self, key_store: TestKeyStore) -> Result<(), String> {
+        Self::use_key_store(self, key_store);
+        Ok(())
+    }
+
+    fn key_store(&mut self) -> Option<&mut TestKeyStore> {
+        self.key_store_mut()
+    }
+
+    fn answer_key_store_requests(&mut self) {
+        Self::answer_key_store_requests(self);
     }
 
     fn advance_time(&mut self, duration: Duration) {
@@ -240,7 +253,11 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {
         let state = Self::state(self);
+        let key_store = self.take_key_store();
         *self = Self::new(app, state);
+        if let Some(key_store) = key_store {
+            Self::use_key_store(self, key_store);
+        }
         Ok(())
     }
 

@@ -10,6 +10,7 @@ mod platform_checks;
 mod platforms;
 mod scroller_requests;
 mod source_size;
+mod sync_engine;
 mod unsafe_folders;
 
 use crate::workspace::Workspace;
@@ -56,6 +57,7 @@ pub const ALL: &[Check] = &[
     lint_markers::CHECK,
     comments::CHECK,
     scroller_requests::CHECK,
+    sync_engine::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

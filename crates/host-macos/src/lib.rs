@@ -17,6 +17,7 @@ mod host_view;
 #[cfg(target_os = "macos")]
 mod host_views;
 mod key_presses;
+mod key_store_check;
 #[cfg(target_os = "macos")]
 mod menu_bar;
 #[cfg(target_os = "macos")]
@@ -59,6 +60,7 @@ use host_contract::{
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
+pub use key_store_check::check_key_store;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
@@ -72,8 +74,10 @@ pub use window_placing::{AppKitWindowFrame, frame_top_left, window_place};
 #[cfg(target_os = "macos")]
 pub use window_watcher::{WindowWatcher, watch_windows};
 
-/// What the macOS host does itself: it owns a scroll view and plays haptics on the trackpad. The app draws the caret
-/// and the selection and runs the selection gestures.
+/// What the macOS host does itself when the app is not signed for the keychain, and in a window a script drives.
+///
+/// It owns a scroll view and plays haptics on the trackpad, and keeps no secrets. The app draws the caret and the
+/// selection and runs the selection gestures.
 pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     primary_pointer: PointerKind::Mouse,
     draws_caret: false,
@@ -85,8 +89,24 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::None,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
+    secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
 };
+
+/// What the macOS host does itself: [`MACOS_ABILITIES`], and when `signed_for_keychain`, keeping secrets in the
+/// keychain iCloud Keychain syncs (`host_apple::SyncedKeychain`).
+///
+/// The app is signed for the keychain when its signature claims an application identifier, which a profile in the
+/// bundle allows (`tools/bundle-mac-linux.sh`); one signed ad hoc cannot reach the keychain at all
+/// (`docs/research/apple-synced-keychain.md`).
+#[must_use]
+pub const fn macos_abilities(signed_for_keychain: bool) -> HostAbilities {
+    let mut abilities = MACOS_ABILITIES;
+    if signed_for_keychain {
+        abilities.secrets = host_contract::Secrets::Shared;
+    }
+    abilities
+}
 
 /// How [`run`] opens its window.
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +123,10 @@ pub struct WindowOptions {
     /// The app's own cache folder. The macOS host keeps nothing there: wgpu keeps no compiled pipelines on Metal,
     /// and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
     pub cache_folder: Option<PathBuf>,
+    /// The app's own data folder. The macOS host keeps no secrets there: it keeps them in the keychain when the app
+    /// is signed with a profile that lets it reach iCloud Keychain, and has no key store otherwise
+    /// ([`macos_abilities`]).
+    pub data_folder: Option<PathBuf>,
 }
 
 /// Why [`run`] returned at once: the program does not run on macOS.

@@ -8,7 +8,7 @@ use crate::error::StoreError;
 ///
 /// A file of an older version is upgraded to it, one step at a time; a file of a newer one is refused, never misread.
 /// A test in `notebook-store-sqlite` fails when the tables change while this number does not.
-pub const LIBRARY_FILE_VERSION: i64 = 12;
+pub const LIBRARY_FILE_VERSION: i64 = 14;
 
 const APPLICATION_ID: i64 = 0x4E62_5273;
 const TABLES: &str = include_str!("schema.sql");
@@ -24,7 +24,7 @@ pub fn library_file_tables_fingerprint() -> u32 {
     })
 }
 
-const UPGRADE_STEPS: [(i64, &str); 8] = [
+const UPGRADE_STEPS: [(i64, &str); 10] = [
     (4, include_str!("upgrades/from_version_4.sql")),
     (5, include_str!("upgrades/from_version_5.sql")),
     (6, include_str!("upgrades/from_version_6.sql")),
@@ -33,6 +33,8 @@ const UPGRADE_STEPS: [(i64, &str); 8] = [
     (9, include_str!("upgrades/from_version_9.sql")),
     (10, include_str!("upgrades/from_version_10.sql")),
     (11, include_str!("upgrades/from_version_11.sql")),
+    (12, include_str!("upgrades/from_version_12.sql")),
+    (13, include_str!("upgrades/from_version_13.sql")),
 ];
 
 /// Checks that the file behind `database` is a library of [`LIBRARY_FILE_VERSION`], makes the tables in a new file,
@@ -54,6 +56,26 @@ pub fn open_library_file(database: &mut impl Database, path: &Path) -> Result<()
     database.set_pragma("foreign_keys", Value::Text("ON".to_owned()))?;
     database.set_pragma("journal_mode", Value::Text("WAL".to_owned()))?;
     database.set_pragma("synchronous", Value::Text("NORMAL".to_owned()))?;
+    database.set_pragma("wal_autocheckpoint", Value::Integer(0))?;
+    Ok(())
+}
+
+/// How large the write-ahead log may grow before the storage thread, with nothing else to do, moves it into the file:
+/// SQLite's own default of 1,000 pages of 4 KiB.
+pub const IDLE_WRITE_AHEAD_LOG_LIMIT: u64 = 4 * 1024 * 1024;
+
+/// How large the log may grow while requests keep arriving, before the storage thread moves it into the file between
+/// two of them all the same.
+pub const BUSY_WRITE_AHEAD_LOG_LIMIT: u64 = 16 * 1024 * 1024;
+
+/// Moves the write-ahead log into the file and empties it, when it has passed `limit` bytes.
+///
+/// SQLite's own checkpoint is switched off when the file opens, because it runs inside the commit that passes its
+/// limit, so a request the interface waits for would wait for it too.
+pub fn checkpoint_past(database: &mut impl Database, limit: u64) -> Result<(), StoreError> {
+    if database.write_ahead_log_bytes()? > limit {
+        database.run("PRAGMA wal_checkpoint(TRUNCATE)", &[])?;
+    }
     Ok(())
 }
 

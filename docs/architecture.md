@@ -41,6 +41,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
   and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
+- **Sync contract**: the one interface between the app and whatever syncs its library: the messages that pass between
+  them, in `notebook-sync-contract` (ADR 0019, `docs/design/sync.md`, "The sync contract").
+- **Sync engine**: the code behind the sync contract, which talks to the server, merges, and keeps its own tables in
+  the library file. Its crates are listed under `sync-engine` in `layers.toml`, and nothing of the app depends on one.
 - **Script**: a text file of input and actions that is run against the app through the test host, or against the
   real program through the script driver. `docs/design/scripts.md` gives its format.
 
@@ -62,7 +66,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, and the scene watcher a scenario tool is told of the scene by | Notebook types |
 | `host-linux` | The host for Linux, on winit: its window, drawn on the graphics card through Vulkan, the window's input and input methods, and the X11 clipboard | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
-| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
+| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
@@ -70,9 +74,9 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
-| `notebook-store` | The tables and every database query. Turning rows into blocks and back. It talks to the database through a small interface of its own. | A database driver |
+| `notebook-store` | The tables and every database query but the sync engine's on its own tables. Turning rows into blocks and back. It talks to the database through a small interface of its own. The change queue, file parts and part work, by which another crate owns tables in the library file and reaches them on the storage thread (`docs/design/storage.md`). | A database driver, a statement that names a sync engine's table |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
-| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier. | Layout, drawing, platform types |
+| `notebook-library` | The open library in memory: which blocks are loaded, which edits are unsaved, and when to save. The one place a patch changes the open library (ADR 0003), through `notebook-editing`'s one applier, and where a remote change is taken in, after saving the edits it meets. | Layout, drawing, platform types, a merge rule |
 | `notebook-view` | The geometry of a notebook view: note views and their margins, note heights, the notebook height, block tops, the viewport offset and the viewport anchor. Pure arithmetic. | Text, drawing |
 | `notebook-drawing` | Blocks to display lists: text, list markers, the selection, the caret and note separators | Input handling |
 | `notebook-editor` | What input means: the table of actions, typing, selection gestures, caret movement, edge scrolling while selecting and list drag. The interface model and the one function that applies an action to it (ADR 0014). It holds the input text that the platform's text input queries and its unit boundaries (ADR 0007); `notebook-app` answers the queries with them, since the document reads the loaded blocks, the layouts and the selection the app holds. | Storage, drawing, platform calls |
@@ -80,9 +84,28 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-notes-sidebar` | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from interface kit controls that name actions (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-info-sidebar` | What the info sidebar shows: where each note's header sits beside its note, and the header's lines (`docs/design/sidebars.md`) | Another part's state, and where the sidebar lies |
 | `notebook-app` | Puts the parts together and implements the app side of the host contract: routes input to the gestures and controls that turn it into actions, applies them, and carries out the edits and asks they give back. The only crate that sees all of them. | Platform calls |
-| `notebook-test-support` | Generated libraries, fixtures and the script runner | Shipped code |
+| `sync-protocol` | The sync server's protocol as plain data: routes, request and reply bodies, base64url, cursors and results. The client's cryptography in RustCrypto crates: the derived keys, the envelope, the admission proofs, the device key, its id and the message it signs. Nonces, keys and times are passed in (`docs/design/sync.md`). | Input or output, time, randomness, Notebook types |
+| `notebook-sync-contract` | The sync contract: the messages between the app and whatever syncs it, the sync status, the key store requests, and the app's end, `SyncEngine`, over a `SyncEngineLink` (ADR 0019). Not a crate of the engine. | Behaviour, an engine's types, the host contract |
+| `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names and the order key kept by the smaller id. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
+| `notebook-sync` | The sync engine: records and their payloads in their canonical encoding; the rounds that pull, apply and push, as a state machine with no input or output (`SyncRounds`); its part work and the receipt of a remote change; and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
+| `notebook-sync-net` | The sync engine's end of the sync contract in the programs: the sync thread, which runs `notebook-sync`'s rounds against the server, with their backoff and the lifecycle, and reaches the library file by part work; the socket thread, which keeps the WebSocket and its ping; the network client behind `SyncServer`, over HTTPS through ureq and the socket through tungstenite, with TLS through rustls and ring; and where a program finds the server's address (`docs/design/sync.md`, "The sync thread") | Merge rules, queries |
+| `notebook-test-support` | Generated libraries, fixtures, the script runner, and the multi-device harness, which steps each device's sync engine with no thread on one in-memory server | Shipped code |
+| `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
+
+One part is not Rust: the sync server, a Cloudflare Worker in TypeScript in `services/sync` (ADR 0018). It is the
+repository's second toolchain: Node 24 or later, pnpm at the version its `package.json` names, wrangler, and vitest
+with Miniflare for its tests, all locked in its `pnpm-lock.yaml`. It shares no code with the crates, and the Rust
+client meets it only over HTTP and its socket, so no crate depends on it and no check of `layers.toml` covers it.
+`livetree task sync-worker-test` runs its type checks and tests, outside `cargo xtask check` and `verify` (a push
+whose commits change sync code also runs `notebook-sync-net`'s tests against it, ADR 0018),
+`livetree task sync-worker-dev` runs it locally, and `livetree task sync-worker` runs the contract scenarios of
+`sync-test-server` against its test build under `wrangler dev` (`docs/tasks.md`).
+
+`sync-protocol`, `notebook-merge`, `notebook-sync`, `notebook-sync-net` and `sync-test-server` are the crates of the
+sync engine, and `notebook-app` sees them only through `notebook-sync-contract`: the programs make the engine with
+`notebook-sync-net` and hand the app its end.
 
 Code that only a test or a test tool runs, such as a driven window, a trace of scrolling or the iPhone's scenario
 hooks, lives in a test-only
@@ -96,16 +119,16 @@ A crate depends only on crates in a lower layer.
 6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
-3  notebook-editor     notebook-drawing     interface-kit
-2  notebook-library    notebook-view        text-layout     host-contract
-1  notebook-editing    notebook-store       drawing
-0  notebook-model      geometry
+3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
+2  notebook-library    notebook-view        text-layout     host-contract    notebook-sync-contract
+1  notebook-editing    notebook-store       notebook-merge    drawing
+0  notebook-model      geometry         sync-protocol
 
 adapters, used only by layer 6 and by tests:
-   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite
+   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps
+   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    sync-test-server
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
@@ -113,7 +136,8 @@ and `notebook-ios` are the programs in `apps/` that ship, `notebook-script-drive
 a script against the real program (`docs/design/driving-a-host.md`), `notebook-ios-scenarios` is the iPhone program
 the text input scenarios install (`tools/ios-scenarios/`), and `xtask` holds the checks. Those three are tools, the
 only programs that may use the test-only crates. The file also lists the
-kit crates and which crates may see each heavy library, and the folders where `unsafe` may appear.
+kit crates and which crates may see each heavy library, the folders where `unsafe` may appear, and the crates of
+the sync engine.
 
 ### Rules a check enforces
 
@@ -123,9 +147,15 @@ kit crates and which crates may see each heavy library, and the folders where `u
    `host-driving`, graphics libraries in `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings
    in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
-   `notebook-store-sqlite`; the layout library in `text-layout`. All but `text-layout` are adapters, so those heavy
-   libraries and the Notebook code are two trees that meet only in the programs, which keeps builds fast.
-4. Database queries appear only in `notebook-store`.
+   `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
+   `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
+   them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
+   `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
+   two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
+   are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
+4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
+   tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
+   (`docs/not-yet.md`).
 5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
    `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
@@ -145,6 +175,11 @@ kit crates and which crates may see each heavy library, and the folders where `u
 11. Only the interface kit talks to the host about scrolling. Every region that scrolls is an
     `interface_kit::ScrollView`, so no crate but the kit crates, the adapters, the test-only crate and the tools
     names a host's scroller: `Scroller`, `SetScroller`, `RemoveScroller` or `ScrollerMoved` (ADR 0015).
+12. The app sees sync only through the sync contract. A crate of the sync engine, listed under `sync-engine` in
+    `layers.toml`, is depended on only by the engine's other crates, by the programs and tools of the top layer,
+    which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
+    library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
+    engine can take its place without changing them (ADR 0019).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
@@ -174,8 +209,10 @@ screen:
    and the view without changing them, and the host presents one frame.
 7. Later, on the storage thread, `notebook-store` writes the unsaved blocks.
 
-Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 with a patch that some
-other device planned; a move of the selection it causes is an action.
+Undo is an action too, and applies an inverse patch at step 4. Sync will arrive at step 4 too: the sync engine
+hands `notebook-app` a remote change through the sync contract, `notebook-library` saves any unsaved edit it would
+meet, has storage write it, and applies what was written as a patch that is not an undo step
+(`docs/design/sync.md`, "Applying a slice"). A move of the selection it causes is an action.
 
 One edit is still planned outside an action: an empty library's first note, which `notebook-app` plans and applies
 itself (`docs/not-yet.md`, "The interface model").
@@ -210,10 +247,14 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## Threads and launch
 
-Two threads and no async runtime (ADR 0008):
+Two threads, two more when the program syncs, and no async runtime (ADR 0008):
 
 - **Interface thread:** the host's main thread. The open library, the editor, layout and display lists live here.
-- **Storage thread:** owns the one database connection. Requests go in and replies come back as messages.
+- **Storage thread:** owns the one database connection. Requests go in and replies come back as messages. A file
+  part's crate sends it part work on the same channel, which answers by itself (`docs/design/storage.md`).
+- **Sync thread** and **socket thread**, in `notebook-sync-net`, only when the program has a sync server's address:
+  the first runs the rounds, blocking on each request, and the second blocks reading the WebSocket
+  (`docs/design/sync.md`, "The sync thread").
 
 Launch runs the slow things side by side. The storage thread opens the file and reads the first screen of blocks
 while the host opens the window and its surface. The interface thread then lays out one screen and
@@ -250,6 +291,9 @@ Owning the layout engine makes these promises possible, and `notebook-view` exis
 - Only the tables and columns that the code uses are created. The note preview (#127) made `notes` again with all four of
   Phase 2's columns, as `docs/design/storage.md` asks.
 - Anything worked out from blocks, such as a saved note height, can be rebuilt from the blocks.
+- Every write queues what it changed in the change queue, in its own transaction, by triggers (#151).
+- Another crate may own tables in the file as a file part with a version of its own, and reach them only by part
+  work on the storage thread (ADR 0019).
 
 ## Identity
 
@@ -281,6 +325,9 @@ before the change, and the app treats it as another app's: any folder whose name
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
+| Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
+| Sync's JSON | serde_json, on serde | `sync-protocol` |
+| Sync's network | ureq for HTTPS, tungstenite for the WebSocket, rustls with ring for TLS, and rustls-platform-verifier for the platform's own check of certificates | `notebook-sync-net` |
 
 The clipboard is clipboard-rs rather than the survey's arboard because arboard writes only text, HTML and images
 on Linux, and the host contract's clipboard carries representations under any name, the app's own format among them.
@@ -301,6 +348,8 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
 | The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
+| The sync Worker's tests | The server's routes, records, admission, sockets and limits, under Miniflare with a frozen clock, through `livetree task sync-worker-test` | Linux |
+| The sync contract | The in-memory server and the Worker answer every contract scenario alike: against the in-memory server in `livetree task test`, against the Worker's test build under `wrangler dev` through `livetree task sync-worker` | Linux |
 | The Mac | The macOS app and the iOS simulator | Mac, when it is free |
 
 The first six levels need no screen, no graphics card and no waiting, so they run on every change. The last two
@@ -315,7 +364,7 @@ the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on t
 reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
 leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
 does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
-speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`,
+speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
 `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
 press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
@@ -348,6 +397,10 @@ other than the scroll.
 | Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 240 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs |
 | Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 4 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing |
 | Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing |
+| Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 8 ms | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured |
+| The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 3 ms | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured |
+| Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | 95 in 100 within 3 ms | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured |
+| Taking in the sync engine's messages while a pull is applied: each wake of that run that finds messages from the engine, taking them in, which writes each remote change on the storage thread and waits for it, lays it out, and the frame after it: one slice's write, 8 ms, and 2 ms for the interface thread | 95 in 100 within 10 ms | 95 in 100 within 1.90, 2.07 and 2.28 ms over three runs of about 1,175 wakes, the slowest 22.4 to 24.1 ms; it presents nothing | not measured | not measured | not measured |
 | Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 99 in 100 within 2 ms | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured |
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 95 in 100 within 12 ms | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured |
 | Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | 95 in 100 within 50 ms | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured |

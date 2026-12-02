@@ -1,0 +1,37 @@
+# B is away while A joins two blocks, deleting the second, and stays away longer than the server keeps the deletion.
+# Its next pull is refused as of a cursor expired, so it pulls every record from the start, and a record it agreed
+# on that the server no longer holds is one deleted there: B deletes the block too, and says it is up to date.
+
+devices A B
+note
+  body "Eggs"
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press keys for move to line start
+on A: press keys for delete backward
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+on A: expect note 1 blocks body "EggsMilk"
+
+server clock is 91 days on
+on A: press keys for move to line end
+on A: type " and jam"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+on A: expect sync status "Up to date"
+
+sync B
+on B: expect sync status "Up to date"
+on B: expect note 1 blocks body "EggsMilk and jam"
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+
+on A: refresh
+on B: refresh

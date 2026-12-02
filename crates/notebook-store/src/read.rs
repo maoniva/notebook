@@ -101,7 +101,7 @@ struct ReadNotes {
     note_order: NoteOrder,
 }
 
-fn notebooks_by_name(database: &mut impl Database) -> Result<Vec<NotebookSummary>, StoreError> {
+pub fn notebooks_by_name(database: &mut impl Database) -> Result<Vec<NotebookSummary>, StoreError> {
     let rows = database.run(
         "SELECT id, name, (SELECT count(*) FROM notes \
              WHERE notes.notebook_row = notebooks.notebook_row AND deleted IS NULL) \

@@ -7,10 +7,13 @@ use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, Scrolling, ServiceResult, TextCommand, TextInputRequest,
-    ThreadWaker, WindowPlace,
+    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, TextCommand,
+    TextInputRequest, ThreadWaker, WindowPlace,
 };
 
+use crate::TestKeyStore;
+
+mod key_store;
 mod menu_bar;
 mod scrollers;
 mod window_sizing;
@@ -53,6 +56,8 @@ pub struct TestHost<A: App> {
     window_place_at_open: Option<WindowPlace>,
     woken_by_thread: Arc<AtomicBool>,
     edit_menus_shown: usize,
+    key_store: Option<TestKeyStore>,
+    key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
     menu_bar: Vec<host_contract::MenuBarMenu>,
     fingers_passed_on: Option<bool>,
@@ -88,6 +93,8 @@ impl<A: App> TestHost<A> {
             window_place_at_open,
             woken_by_thread,
             edit_menus_shown: 0,
+            key_store: None,
+            key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
             menu_bar: Vec::new(),
             fingers_passed_on: None,
@@ -415,12 +422,20 @@ impl<A: App> TestHost<A> {
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
-            HostRequest::Service { id, .. } => {
+            HostRequest::Service { id, service } => {
                 assert!(
                     self.used_request_ids.insert(*id),
                     "the app used the service request id {id:?} twice"
                 );
                 self.unanswered_request_ids.push(*id);
+                if matches!(
+                    service,
+                    ServiceRequest::ReadSecrets { .. }
+                        | ServiceRequest::WriteSecret { .. }
+                        | ServiceRequest::DeleteSecret { .. }
+                ) {
+                    self.key_store_requests.push((*id, service.clone()));
+                }
             }
             HostRequest::Close => {
                 assert_ne!(

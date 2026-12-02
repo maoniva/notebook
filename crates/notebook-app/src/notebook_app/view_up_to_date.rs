@@ -126,6 +126,7 @@ impl NotebookApp {
         if self.library.take_in_ready_replies() {
             self.requests.push(HostRequest::Frame);
         }
+        self.take_in_what_the_engine_sent();
         self.take_in_search_answer();
     }
 

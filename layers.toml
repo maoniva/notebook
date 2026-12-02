@@ -11,6 +11,8 @@
 #   path from the root and must exist.
 # - A check for the platform (`cfg(target_os)` and the like) appears only in the crates under `platform-crates`, the
 #   hosts' own crates (rule 5).
+# - A crate under `sync-engine` is depended on only by the others under it, by the top layer and by the test-only
+#   crates, in tests too (rule 12). Every other crate sees sync through the sync contract (ADR 0019).
 
 unsafe-folders = [
     "crates/drawing-vello/src/graphics_card/driver",
@@ -31,8 +33,10 @@ platform-crates = [
     "host-linux",
     "host-macos",
 ]
-adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite"]
-test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps"]
+# `notebook-sync-contract`, which the app depends on, never joins the list.
+sync-engine = ["sync-protocol", "notebook-merge", "notebook-sync", "notebook-sync-net", "sync-test-server"]
+adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite", "notebook-sync-net"]
+test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "sync-test-server"]
 tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
 kit = [
     "geometry",
@@ -51,13 +55,15 @@ kit = [
     "host-test",
     "host-test-apps",
     "interface-kit",
+    "sync-protocol",
+    "sync-test-server",
 ]
 
 [layers]
-0 = ["notebook-model", "geometry"]
-1 = ["notebook-editing", "notebook-store", "drawing"]
-2 = ["notebook-library", "notebook-view", "text-layout", "host-contract"]
-3 = ["notebook-editor", "notebook-drawing", "interface-kit"]
+0 = ["notebook-model", "geometry", "sync-protocol"]
+1 = ["notebook-editing", "notebook-store", "notebook-merge", "drawing"]
+2 = ["notebook-library", "notebook-view", "text-layout", "host-contract", "notebook-sync-contract"]
+3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
 4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]
 5 = ["notebook-app"]
 6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-script-driver", "xtask"]
@@ -96,3 +102,22 @@ crates = [
 kind = "SQLite"
 libraries = ["rusqlite", "libsqlite3-sys"]
 crates = ["notebook-store-sqlite"]
+
+[[heavy]]
+kind = "cryptography"
+libraries = ["p256", "aes-gcm", "hkdf", "sha2"]
+# notebook-sync, notebook-sync-net and sync-test-server reach them only through sync-protocol.
+crates = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server"]
+
+[[heavy]]
+kind = "JSON"
+# Not serde itself, which winit and parley reach already.
+libraries = ["serde_json"]
+# xtask reads `cargo metadata` with it; it is a tool and never ships.
+# notebook-sync, notebook-sync-net and sync-test-server reach it only through sync-protocol.
+crates = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server", "xtask"]
+
+[[heavy]]
+kind = "network"
+libraries = ["ureq", "ureq-proto", "tungstenite", "rustls", "rustls-*", "ring"]
+crates = ["notebook-sync-net"]

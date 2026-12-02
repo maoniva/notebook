@@ -5,13 +5,14 @@ use crate::workspace::Workspace;
 pub const CHECK: Check = Check {
     name: "database-queries",
     rule: 4,
-    summary: "database queries appear only in notebook-store",
+    summary: "database queries appear only in notebook-store and in the sync engine's module of statements",
     limits: Some("queries built from pieces at run time or written in a macro (docs/not-yet.md)"),
     reads_docs: false,
     run,
 };
 
 const QUERY_CRATE: &str = "notebook-store";
+const ENGINE_STATEMENTS: &str = "crates/notebook-sync/src/sync_tables.rs";
 const QUERY_FILE_EXTENSION: &str = "sql";
 const TRANSACTION_WORDS: &[&str] = &[
     "begin",
@@ -40,11 +41,13 @@ const SCHEMA_OBJECTS: &[&str] = &[
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let files = workspace.source_files()?;
     let mut violations = Vec::new();
-    let problem = format!("holds a database query; queries appear only in {QUERY_CRATE}");
+    let problem = format!(
+        "holds a database query; queries appear only in {QUERY_CRATE} and in {ENGINE_STATEMENTS}"
+    );
     for file in files
         .rust
         .iter()
-        .filter(|file| !file.is_in_crate(QUERY_CRATE))
+        .filter(|file| !file.is_in_crate(QUERY_CRATE) && file.path != ENGINE_STATEMENTS)
     {
         for token in &file.tokens {
             if file.string_contents(token).is_some_and(is_query) {

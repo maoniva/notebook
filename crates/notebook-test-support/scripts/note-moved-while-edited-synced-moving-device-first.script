@@ -1,0 +1,62 @@
+# A note moved to another notebook on A while B types in it ends in the notebook it went to on both, with B's
+# text: the move changes only the note's notebook and the typing only its block and its modified, so the merge keeps
+# both. Here A, the device that moved it, syncs first.
+
+devices A B
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: right click list row "Tuesday"
+on A: refresh
+on A: move pointer to menu item "Move to Notebook"
+on A: wait 200 ms
+on A: refresh
+on A: click menu item "Work"
+on A: refresh
+on A: wait 800 ms
+on A: expect library notebooks "Journal" with 1 note, "Work" with 2 notes
+on B: expect caret at note 2 block 1 offset 7
+on B: type " and Wednesday"
+on B: wait 800 ms
+on B: expect saves saved
+
+sync A
+sync B
+sync all
+on A: expect library notebooks "Journal" with 1 note, "Work" with 2 notes
+on B: expect library notebooks "Journal" with 1 note, "Work" with 2 notes
+on B: expect note count 1
+on B: expect note 1 blocks body "Monday"
+on B: refresh
+on B: click menu button "Journal"
+on B: refresh
+on B: click menu item "Work"
+on B: refresh
+on B: expect note count 2
+on B: expect list "Note List" holds list row "Tuesday and Wednesday", list row "Plan the launch" marked
+on A: click menu button "Journal"
+on A: refresh
+on A: click menu item "Work"
+on A: refresh
+on A: expect note count 2
+on A: expect list "Note List" holds list row "Tuesday and Wednesday", list row "Plan the launch" marked
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# The chrome finishes fading, so that the script ends with both devices at rest.
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

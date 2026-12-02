@@ -1,0 +1,32 @@
+# Both devices press Return at the end of the same block and type, so each makes a block at the same order key, and
+# each saves before either syncs. The block with the smaller id, A's, keeps the key, and B's moves right after it,
+# on the device that found the clash and then on the other. Both devices end with both blocks, in one order.
+
+devices A B
+note
+  body "Eggs"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press key return
+on A: type "Milk"
+on B: press key return
+on B: type "Jam"
+on A: wait 800 ms
+on B: wait 800 ms
+on A: expect saves saved
+on B: expect saves saved
+
+sync all
+on A: expect note 1 blocks body "Eggs", body "Milk", body "Jam"
+on B: expect note 1 blocks body "Eggs", body "Milk", body "Jam"
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

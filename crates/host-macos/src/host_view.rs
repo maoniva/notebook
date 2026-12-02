@@ -11,16 +11,18 @@ use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
 };
 
-use super::MACOS_ABILITIES;
 use super::application::stop_application;
 use super::host_input::KeysToApp;
 use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
+use super::macos_abilities;
 use super::menu_bar::action_of;
 use super::pasteboard::Pasteboard;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
 use super::trackpad_haptics::TrackpadHaptics;
-use host_apple::{MainThreadWake, ScrollerHost, StartingState};
+use host_apple::{
+    MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, signed_for_keychain,
+};
 use host_shared::FrameLog;
 
 mod following;
@@ -396,8 +398,12 @@ impl HostContentView {
         starting: StartingState,
         now: HostTime,
     ) -> ScrollerHost<Box<dyn App>> {
+        let keeps_secrets = starting.abilities.secrets == host_contract::Secrets::Shared;
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(Pasteboard::general()));
+        if keeps_secrets {
+            host.use_key_store(Box::new(SyncedKeychain));
+        }
         host.use_haptics(Box::new(TrackpadHaptics::of_default_performer()));
         let content_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
@@ -432,7 +438,7 @@ impl HostContentView {
                         view,
                         abilities: HostAbilities {
                             window_growth,
-                            ..MACOS_ABILITIES
+                            ..macos_abilities(signed_for_keychain())
                         },
                         preferences,
                         window_focused: self.ivars().window_focused.get(),

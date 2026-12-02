@@ -1,0 +1,64 @@
+# Two devices type at the end of one block, and the one that syncs second presses Return there just before it syncs
+# and after a crash of the other before it stored its bases: the block kept beside the overlapping edit and the
+# server's text of the block are written together or not at all, so both devices' text is kept. Found by the
+# generated run of seed 1034.
+devices A B C D
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: wait 7 ms
+on B: refresh
+on B: wait 14 ms
+on C: refresh
+on C: wait 21 ms
+on D: refresh
+on D: wait 28 ms
+on C: wait 50 ms
+on C: type " c1."
+on C: refresh
+on B: wait 50 ms
+on B: type " b2."
+on B: refresh
+on B: wait 800 ms
+on B: click menu button "Note Order"
+on B: refresh
+on B: click menu item "Recently Deleted"
+on B: refresh
+on B: click menu button "Note Order"
+on B: refresh
+on B: click menu item "Back to Notes"
+on B: refresh
+on B: wait 800 ms
+on C: wait 800 ms
+sync C and crash before its bases are stored
+on C: refresh
+on B: wait 50 ms
+on B: press key return
+on B: refresh
+sync B
+on B: refresh
+on A: wait 800 ms
+on B: wait 800 ms
+on C: wait 800 ms
+on D: wait 800 ms
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect every live note holds a block
+expect unique order keys and notebook names
+expect every library holds text "c1." in a live note
+expect every library holds text "b2." in a live note
+
+on A: refresh
+on B: refresh
+on C: refresh
+on D: refresh

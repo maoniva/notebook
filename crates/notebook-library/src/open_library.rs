@@ -73,6 +73,7 @@ pub enum AwaitedAnswer {
     Blocks(BlocksRequest),
     LoadedNote(NoteRequest),
     Around(PlaceRequest, NotesSinceSent),
+    RemoteChange,
     Search(u64),
 }
 
@@ -95,7 +96,8 @@ impl AwaitedAnswer {
             | Self::Search(_)
             | Self::Saved
             | Self::DeletedNotes
-            | Self::WholeNote => false,
+            | Self::WholeNote
+            | Self::RemoteChange => false,
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
@@ -123,6 +125,7 @@ pub struct OpenLibrary {
     pub(crate) saving: Saving,
     pub(crate) note_order: NoteOrder,
     pub(crate) wanted_note_order: NoteOrder,
+    pub(crate) remote_written: Option<crate::remote_changes::RemoteChangeAnswer>,
     pub(crate) searching: Searching,
 }
 
@@ -151,6 +154,7 @@ impl OpenLibrary {
             saving: Saving::default(),
             note_order: NoteOrder::Written,
             wanted_note_order: NoteOrder::Written,
+            remote_written: None,
             searching: Searching::default(),
         };
         library.send(StorageRequest::Open(path), AwaitedAnswer::Opened);
@@ -172,7 +176,8 @@ impl OpenLibrary {
     }
 
     /// Asks for up to `count` more blocks at one end of the loaded blocks. Does nothing when that end is the
-    /// notebook's, when a read at that end is awaited, or when no block is loaded.
+    /// notebook's, when a read at that end is awaited, or when no block is loaded. An end block that is not saved
+    /// yet, such as a new note's, is saved first, so that storage reads from a block it holds.
     pub fn read_more(&mut self, direction: Direction, count: u32) {
         let reading_there = self.is_reading_more(direction);
         let edge = match direction {
@@ -184,6 +189,9 @@ impl OpenLibrary {
         };
         if reading_there || count == 0 {
             return;
+        }
+        if self.saving.holds(from) {
+            self.send_unsaved_save();
         }
         let request = BlocksRequest {
             from,

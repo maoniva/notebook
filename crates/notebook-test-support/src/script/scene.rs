@@ -70,8 +70,16 @@ pub struct Scene {
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub first_step_line: usize,
+    /// The devices of a script of several devices, by name, each its own app on one server; none for a script of one.
+    pub devices: Vec<String>,
+    /// Whether the devices start apart: each with the scene's library and a key store of its own, syncing nothing
+    /// before its app launches, until `library keys reach every device`.
+    pub devices_apart: bool,
     /// The script's first step that only the test host can take, in the script's words.
     pub test_host_step: Option<String>,
+    /// Whether the app of a script of one device syncs through an engine the script plays, which sends what its
+    /// steps say and takes every message: when the scene says so, or a step sends a remote change.
+    pub sync_engine_scripted: bool,
 }
 
 /// Which sidebars open at a first launch, when the library file holds none the device kept.
@@ -111,6 +119,8 @@ enum SceneWord {
     DefaultTextSize,
     BlocksLaidOutInAFrame,
     SidebarsAtFirstLaunch,
+    Devices,
+    ScriptedSyncEngine,
 }
 
 const SCENE_LINES: &[(&str, SceneWord)] = &[
@@ -127,6 +137,8 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
         SceneWord::BlocksLaidOutInAFrame,
     ),
     ("sidebars at first launch", SceneWord::SidebarsAtFirstLaunch),
+    ("devices", SceneWord::Devices),
+    ("sync engine scripted", SceneWord::ScriptedSyncEngine),
 ];
 
 const HOSTS: &[(&str, HostKind)] = &[
@@ -161,6 +173,8 @@ pub struct SceneLines {
     default_text_size: Option<DefaultTextSize>,
     blocks_laid_out_in_a_frame: Option<BlocksLaidOutInAFrame>,
     sidebars_at_first_launch: Option<SidebarsAtFirstLaunch>,
+    devices: Option<(Vec<String>, bool)>,
+    scripted_sync_engine: Option<()>,
 }
 
 impl SceneLines {
@@ -188,14 +202,7 @@ impl SceneLines {
                 .notebooks
                 .push(values.word("the notebook's name")?.text.clone()),
             SceneWord::Note => self.start_note(line, read_note_dates(&mut values)?),
-            SceneWord::Host => {
-                let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
-                while values.next_is(",") {
-                    values.exactly(",")?;
-                    hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
-                }
-                set_once(&mut self.hosts, hosts, "its hosts")?;
-            }
+            SceneWord::Host => set_once(&mut self.hosts, read_hosts(&mut values)?, "its hosts")?,
             SceneWord::AppArea => set_once(
                 &mut self.app_area,
                 read_app_area(&mut values)?,
@@ -216,6 +223,12 @@ impl SceneLines {
                 read_blocks_laid_out_in_a_frame(&mut values)?,
                 "how many blocks are laid out in a frame",
             )?,
+            SceneWord::Devices => {
+                set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
+            }
+            SceneWord::ScriptedSyncEngine => {
+                set_once(&mut self.scripted_sync_engine, (), "a scripted sync engine")?;
+            }
             SceneWord::SidebarsAtFirstLaunch => set_once(
                 &mut self.sidebars_at_first_launch,
                 read_sidebars_at_first_launch(&mut values)?,
@@ -302,8 +315,41 @@ impl SceneLines {
                 .sidebars_at_first_launch
                 .unwrap_or(SidebarsAtFirstLaunch::Closed),
             first_step_line: line,
+            devices_apart: self.devices.as_ref().is_some_and(|(_, apart)| *apart),
+            devices: self.devices.map(|(devices, _)| devices).unwrap_or_default(),
             test_host_step: None,
+            sync_engine_scripted: self.scripted_sync_engine.is_some(),
         })
+    }
+}
+
+fn read_hosts(values: &mut Values<'_>) -> Result<Vec<HostKind>, String> {
+    let mut hosts = vec![values.one_of(HOST_CHOICES, HOSTS)?];
+    while values.next_is(",") {
+        values.exactly(",")?;
+        hosts.push(values.one_of(HOST_CHOICES, HOSTS)?);
+    }
+    Ok(hosts)
+}
+
+fn read_devices(values: &mut Values<'_>) -> Result<(Vec<String>, bool), String> {
+    let mut devices: Vec<String> = Vec::new();
+    let mut apart = false;
+    while !values.rest_is_empty() {
+        let name = values.word("a device's name")?.text.clone();
+        if name == "apart" && values.rest_is_empty() {
+            apart = true;
+            break;
+        }
+        if devices.contains(&name) {
+            return Err(format!("the device {name} is named twice"));
+        }
+        devices.push(name);
+    }
+    if (2..=4).contains(&devices.len()) {
+        Ok((devices, apart))
+    } else {
+        Err("a scene names two to four devices".to_owned())
     }
 }
 

@@ -31,10 +31,13 @@ objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
     "objc2",
+    "CFArray",
     "CFCGTypes",
+    "CFData",
     "CFDate",
     "CFDictionary",
     "CFNotificationCenter",
+    "CFNumber",
     "CFString",
     "CFRunLoop",
 ] }
@@ -58,6 +61,11 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "NSAttributedString",
     "NSItemProvider",
 ] }
+objc2-security = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "SecBase",
+    "SecItem",
+] }
 objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "std",
     "CABase",
@@ -68,6 +76,9 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "CATransaction",
     "objc2-core-foundation",
 ] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-security = { version = "=0.3.2", default-features = false, features = ["SecTask"] }
 
 [dev-dependencies]
 host-test-apps = { path = "../host-test-apps" }

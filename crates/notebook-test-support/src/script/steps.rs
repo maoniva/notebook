@@ -28,6 +28,7 @@ use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
+use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
 use crate::script::window_steps::{WINDOW_STEPS, app_area_size};
@@ -60,23 +61,36 @@ pub enum Step {
     Described(DescribedStep),
     /// Steps taken again and again until a refresh among them draws no frame.
     RepeatUntilNoFrame(Vec<Self>),
+    /// A step about sync, or of a script of several devices.
+    Sync(SyncStep),
+    /// A step taken on one device of a script of several devices.
+    On {
+        /// The device's name, as the scene's `devices` line gives it.
+        device: String,
+        /// The step.
+        step: Box<Self>,
+    },
     /// Steps taken again and again, a number of rounds.
     RepeatRounds(u32, Vec<Self>),
 }
 
 impl Step {
     /// Whether only the test host can take the step, since it tells the app what a real platform decides itself:
-    /// the platform's appearance, how far its window can grow, its menu bar, and when its own gestures drag the
-    /// selection.
+    /// the platform's appearance, how far its window can grow, its menu bar, when its own gestures drag the
+    /// selection, and a remote change from a scripted sync engine.
     pub fn only_the_test_host_takes(&self) -> bool {
         match self {
             Self::Input(InputStep::Appearance(_))
             | Self::Sidebar(SidebarStep::WindowGrowth(_) | SidebarStep::WidestAppArea(_))
             | Self::MenuBar(MenuBarStep::Choose(_))
-            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. }) => true,
+            | Self::Toolbar(ToolbarStep::PlatformDragsSelection { .. })
+            | Self::Sync(SyncStep::RemoteChangePutsText { .. } | SyncStep::EngineSendsStatus(_)) => {
+                true
+            }
             Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
                 steps.iter().any(Self::only_the_test_host_takes)
             }
+            Self::On { step, .. } => step.only_the_test_host_takes(),
             _ => false,
         }
     }
@@ -364,6 +378,7 @@ pub const DIRECTIONS: &[(&str, Vector)] = &[
 /// The step that `words` spell, or `None` if they begin no step.
 pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
     let tables = [
+        SYNC_STEPS,
         LIST_DRAG_STEPS,
         STEPS,
         DRAWN_STEPS,

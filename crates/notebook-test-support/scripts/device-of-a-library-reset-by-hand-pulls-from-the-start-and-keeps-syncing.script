@@ -1,0 +1,38 @@
+# The owner resets the library on the server by hand, so it moves to its next generation and every cursor and push
+# of the one before is refused. Each device then pulls every record from the start against the bases it kept, and
+# goes on syncing in both directions, with nothing lost.
+
+devices A B
+note
+  body "Eggs"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " and milk"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+
+server starts the next generation of every library
+sync B
+on B: expect sync status "Up to date"
+on B: expect note 1 blocks body "Eggs and milk"
+
+on B: refresh
+on B: press keys for move to line end
+on B: type " and jam"
+on B: wait 800 ms
+on B: expect saves saved
+sync B
+on B: expect sync status "Up to date"
+sync A
+on A: expect sync status "Up to date"
+on A: expect note 1 blocks body "Eggs and milk and jam"
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+
+on A: refresh
+on B: refresh

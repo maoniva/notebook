@@ -48,9 +48,11 @@ host starts the app there, at host time zero:
 | `default text size <n>`, `default text size of the app` | The text size the app opens at when the library file holds none, and goes back to with the key for the default text size: `n` pixels, or the app's own default |
 | `blocks laid out in a frame <n>`, `blocks laid out in a frame of the app` | How many blocks that came from storage the app lays out in one frame, nearest the viewport first: `n`, or the app's own amount |
 | `sidebars at first launch of the app`, `sidebars at first launch closed` | Which sidebars open when the library file holds none the device kept: the app's own, the notes sidebar alone on the desktop, or none |
+| `devices <name> <name> ...` | Two to four devices, by name, such as `devices A B`, each its own app on the test host with a library file and key of its own, all syncing with one in-memory server (`docs/design/sync.md`, "Testing"). The devices' key stores share their library keys, as iCloud Keychain does. The first device's library is the one the scene names: before its app launches, it starts a library and pushes it there; each other device joins that library and pulls it into a new library file before its own app launches, so every device starts with the same library, synced. With `apart` after the names, as in `devices A B apart`, each device starts with the scene's library, a key store of its own and no library, and syncs nothing before its app launches, so each starts a library of its own at its first round, until `library keys reach every device`. Every step then names its device with `on`, or is a step of several devices below. The script runs on the test host only: the script driver passes it over. |
+| `sync engine scripted` | The app of a script of one device syncs through an engine the script plays, with no engine and no server behind it: the engine takes every message the app sends and sends only what `sync engine sends status` and `remote change puts note <n> block <m> text "<text>"` say. Without it, `devices` or a step that sends a remote change, the app holds no sync engine. Its steps run on the test host only |
 
 Each scene line is required once, except that a script names a library or writes notes, never both, and the default
-text size may be left out. A script that names none runs at a default text size of 17 px, the size every script was
+text size, the devices and `sync engine scripted` may be left out, a script naming no devices being one app on one device. A script that names no default text size runs at a default text size of 17 px, the size every script was
 written at before the app's own default became 13 px, so that a script's block tops, viewport offsets and stored
 images stay the literals they were worked out at whatever the app's default is. A script about the app's own
 default, such as `default-text-size`, names `default text size of the app`. A script that names no sidebars at first launch opens with them closed, as every script was written before the sidebars, so its text column is the whole app area's, up to 688 wide and centred. In the same way, a script that names no amount of blocks laid out in a frame has the app lay out in each frame every block storage brought it, as every script was written before the amount was bounded (`docs/design/storage.md`, "Reading ahead of a scroll"), and a script about the bound names it. The script driver runs each script at the
@@ -329,6 +331,40 @@ window does not start with focus, for three reasons:
   every script; with the focus gained by name, only the scripts about the caret meet the blink.
 - The script driver's window passes on none of the platform's focus (`docs/design/driving-a-host.md`), so a window
   that starts without it is the same on the test host and on the real program.
+
+### Several devices
+
+A script whose scene names `sync engine scripted` takes `sync engine sends status <status>`: the engine sends the
+app that `Status`, `up to date`, `syncing`, `offline`, `unavailable`, `some unreadable` or `newer format`, and wakes it
+as an engine's thread does. The line it shows is read with `expect sync status`.
+
+A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
+is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time. Its clock stays
+at the server's time and the device's place in the scene in milliseconds, so the first device's library is the
+oldest.
+
+| Step | Meaning |
+|---|---|
+| `on <name>: <step>` | The step, taken on that device, such as `on A: type "Milk"` or `on B: expect note 1 blocks body "Milk"` |
+| `sync <name>` | One round on that device: it first joins, when it is on no library yet or was asked to read the key store again, signing in to the oldest library whose key its key store holds, joining it, or starting one; it pulls every page and takes each remote change in, as the engine sends them, then pushes what its change queue holds, until it rests |
+| `sync <name> and crash before its bases are stored` | The same until the server has saved the device's push, when the device crashes before it stores the bases: its app and engine end without saving, and it is launched again on its library file at the same wall clock time, with an engine that knows nothing of the round |
+| `sync <name> with each request taking <n> ms` | The same, each request the device sends moving its clock on by that many milliseconds, as a slow connection would |
+| `expect sync statuses told in the last round <status>, <status>` | Each status the device's engine told its app in its last round, in order, by the names `sync engine sends status` takes, such as `syncing, up to date`; `none` when it told none |
+| `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |
+| `expect sync status "<words>"` | The words of the sync status line at the foot of the notes sidebar, such as `expect sync status "Up to date"`, whether or not the sidebar is open; `expect sync status none` when the app syncs nothing or was told no status. It needs no devices |
+| `remote change puts note <n> block <m> text "<text>"` | A remote change from the scripted sync engine, such as `remote change puts note 1 block 2 text "Milk"`: the block as the library file holds it now, with the text and no formats, against the change number the change queue holds for it now. A script with such a step runs one app that syncs through the scripted engine, whether or not its scene names `sync engine scripted`. It needs no devices, and runs on the test host only |
+| `server loses the next reply` | The reply to the next request any device sends is lost after the server has done its work, as a dropped connection loses it; the engine says it is offline |
+| `server is full` | The library is counted as holding as many bytes as the server's quota, so a push that adds any is refused and the engine says sync is unavailable |
+| `server has room` | The library is counted as holding no bytes, so pushes fit again |
+| `server deletes every library` | The server deletes every library it holds, as the owner emptying it by hand would, so every route of each answers `notFound` |
+| `server loses the reply to the next pull` | The reply to the next pull any device sends is lost after the server has done its work, whatever requests of joining or signing in come before it; the engine says it is offline. It needs the in-memory server |
+| `server starts the next generation of every library` | The server moves every library it holds to its next generation and keeps its records, as the owner resetting it by hand would, so every cursor and push of the generation before is refused with `generationMismatch`. It needs the in-memory server |
+| `server clock is <n> days on` | The server's clock is that many days after the scene's server time, such as `server clock is 91 days on`, so the next push forgets the deletions older than the 90 days tombstones are kept, and a pull from before them is refused with `cursorExpired` |
+| `library keys reach every device` | From now on every device's key store shares its library keys with every other's, as when each device is signed in to one account, and each device reads its key store again at its next round |
+| `expect libraries on the server <count>` | How many libraries the server holds, those deleted left out |
+| `expect every device on the oldest library` | Every device is signed in to one library, the oldest any device was signed in to during the run |
+| `on <name>: expect library keys <count>` | How many library keys that device's key store holds |
+| `expect library writes <write>, ...` | The writes the app sent storage since the last such expectation, in order, each `save` or `remote change writing <n> refusing <m>` with how many of its items storage wrote and refused; `expect library writes none` when there were none. It needs no devices |
 
 ## On the script driver
 

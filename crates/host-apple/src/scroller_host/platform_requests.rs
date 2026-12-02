@@ -8,13 +8,16 @@ use geometry::Size;
 use super::ScrollerHost;
 use host_contract::ServiceResult;
 
-use host_shared::{PlatformClipboard, PlatformHaptics, service_result};
+use host_shared::{
+    PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, service_result,
+};
 
 #[derive(Debug, Default)]
 pub(super) struct PlatformRequests {
     pub(super) services_to_answer: Vec<(RequestId, ServiceRequest)>,
     clipboard: Option<Box<dyn PlatformClipboard>>,
     haptics: Option<Box<dyn PlatformHaptics>>,
+    key_store: Option<Box<dyn PlatformKeyStore>>,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
@@ -54,6 +57,11 @@ impl<A: App> ScrollerHost<A> {
     /// them unavailable.
     pub fn use_haptics(&mut self, haptics: Box<dyn PlatformHaptics>) {
         self.platform.haptics = Some(haptics);
+    }
+
+    /// Answers the app's key store requests from `key_store` from now on, in place of answering them unavailable.
+    pub fn use_key_store(&mut self, key_store: Box<dyn PlatformKeyStore>) {
+        self.platform.key_store = Some(key_store);
     }
 
     /// The time the app last asked to be woken at, if it is waiting for one.
@@ -138,7 +146,13 @@ impl<A: App> ScrollerHost<A> {
                     haptics.play(haptic);
                     ServiceResult::HapticPlayed
                 }
-                (service, _) => service_result(self.platform.clipboard.as_deref_mut(), service),
+                (service, _) => service_result(
+                    PlatformServices {
+                        clipboard: self.platform.clipboard.as_deref_mut(),
+                        key_store: self.platform.key_store.as_deref_mut(),
+                    },
+                    service,
+                ),
             };
             self.deliver(now, HostEventKind::ServiceReply { id, result });
         }

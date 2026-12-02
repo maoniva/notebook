@@ -16,6 +16,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{ModifiersState, NamedKey as WinitNamedKey};
 use winit::window::{Theme, Window, WindowAttributes, WindowId};
 
+use super::file_key_store::FileKeyStore;
 use super::window_drawing::{WindowDrawing, WindowDrawingPreparation};
 use super::window_host::{KeyPress, WheelDelta, WindowHost};
 use super::window_parts::{
@@ -124,6 +125,9 @@ impl<A: App> DesktopLoop<A> {
         host.signal_thread_wakes_with(move || proxy.wake_up());
         if let Some(clipboard) = X11Clipboard::connect() {
             host.use_clipboard(Box::new(clipboard));
+        }
+        if let Some(data_folder) = &self.options.data_folder {
+            host.use_key_store(Box::new(FileKeyStore::in_data_folder(data_folder.clone())));
         }
         host.set_appearance(appearance(window.theme()), self.now());
         if let Some(place) = place_at_open {

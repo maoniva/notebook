@@ -23,6 +23,7 @@ impl NotebookApp {
     pub(super) fn place_notebook_switcher(
         &mut self,
         place: Option<interface_kit::SidebarPlace>,
+        sync_status_band: f32,
         time: HostTime,
     ) {
         let Some(state) = self.host_state else {
@@ -52,6 +53,7 @@ impl NotebookApp {
             within: Rect::new(Point::new(0.0, 0.0), state.area.size),
             name,
             counted,
+            sync_status_band,
         };
         if self.sidebars.strip.is_some() {
             let scrolled = self

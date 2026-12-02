@@ -27,6 +27,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         edit_menu,
         paste_control: PasteControl::Drawn,
         covered_top: host_contract::CoveredTop::Backed,
+        secrets: host_contract::Secrets::Unavailable,
         window_growth: host_contract::WindowGrowth::EitherSide,
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);

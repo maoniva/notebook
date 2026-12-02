@@ -4,14 +4,13 @@ use std::path::PathBuf;
 use geometry::{Point, whole_pixels_covering};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, Lifecycle, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker,
-    WindowPlace,
+    HostState, HostTime, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
 use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting};
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
-use notebook_store::{LaunchRequest, ReplyWake, Storage};
+use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::{Fonts, TextLayoutEnvironment};
 
@@ -61,6 +60,7 @@ mod sidebar_menus;
 mod sidebar_strip;
 mod sidebars;
 mod switching_notebooks;
+mod syncing;
 mod text_input;
 mod text_size;
 mod toolbar;
@@ -200,6 +200,7 @@ pub struct NotebookApp {
     clipboard: ClipboardRequests,
     service_ids: ServiceIds,
     requests: Vec<HostRequest>,
+    sync: syncing::AppSync,
 }
 
 impl NotebookApp {
@@ -259,6 +260,7 @@ impl NotebookApp {
             clipboard: ClipboardRequests::default(),
             service_ids: ServiceIds::default(),
             requests: Vec::new(),
+            sync: syncing::AppSync::default(),
         }
     }
 
@@ -342,6 +344,8 @@ impl NotebookApp {
             now: self.wall_clock.launch_time,
         });
         self.requests.push(HostRequest::Frame);
+        self.close_engine_where_no_secrets_are_kept();
+        self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
     }
 
     fn change_state(&mut self, state: HostState, time: HostTime) {
@@ -371,6 +375,10 @@ impl NotebookApp {
         self.last_event_time = event.time;
         if let Some(outcome) = self.offer_event_first(&event) {
             return outcome;
+        }
+        if let HostEventKind::Lifecycle(lifecycle) = event.kind {
+            self.follow_lifecycle(lifecycle, event.time);
+            return EventOutcome::Handled;
         }
         match event.kind {
             HostEventKind::Started(state) => self.start(state),
@@ -405,19 +413,12 @@ impl NotebookApp {
             HostEventKind::ServiceReply { id, result } => {
                 return self.take_service_reply(id, result, event.time);
             }
-            HostEventKind::Lifecycle(Lifecycle::Foreground) => self.come_to_foreground(),
-            HostEventKind::Lifecycle(Lifecycle::Background) => self.save_on_leaving(event.time),
-            HostEventKind::Lifecycle(Lifecycle::CloseRequested) => {
-                self.save_and_close(event.time);
-            }
             HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
             ref other => return self.take_menu_bar_choice(other, event.time),
         }
         EventOutcome::Handled
     }
-}
 
-impl NotebookApp {
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
         if let Some(outcome) = self.dialog_takes_event(event) {
@@ -494,7 +495,6 @@ impl App for NotebookApp {
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
-        self.library
-            .wake_on_reply(ReplyWake::new(move || waker.wake()));
+        self.wake_on_replies_and_engine_messages(waker);
     }
 }

@@ -553,9 +553,6 @@ CREATE TRIGGER block_added AFTER INSERT ON blocks BEGIN
         large_heading_count = large_heading_count + (NEW.kind = 1),
         small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
-    DELETE FROM note_heights WHERE note_row = NEW.note_row;
-    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
-        WHERE environment_row IS NOT NULL;
 END;
 
 CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
@@ -563,9 +560,6 @@ CREATE TRIGGER block_removed AFTER DELETE ON blocks BEGIN
         large_heading_count = large_heading_count - (OLD.kind = 1),
         small_heading_count = small_heading_count - (OLD.kind = 2)
         WHERE note_row = OLD.note_row;
-    DELETE FROM note_heights WHERE note_row = OLD.note_row;
-    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
-        WHERE environment_row IS NOT NULL;
 END;
 
 CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
@@ -577,11 +571,54 @@ CREATE TRIGGER block_changed AFTER UPDATE ON blocks BEGIN
         large_heading_count = large_heading_count + (NEW.kind = 1),
         small_heading_count = small_heading_count + (NEW.kind = 2)
         WHERE note_row = NEW.note_row;
-    DELETE FROM note_heights WHERE note_row IN (OLD.note_row, NEW.note_row);
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_added AFTER INSERT ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = NEW.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_removed AFTER DELETE ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = OLD.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+END;
+
+CREATE TRIGGER note_heights_forgotten_after_block_changed AFTER UPDATE ON blocks
+    WHEN EXISTS (SELECT 1 FROM note_heights WHERE note_row = OLD.note_row)
+        OR EXISTS (SELECT 1 FROM note_heights WHERE note_row = NEW.note_row) BEGIN
+    DELETE FROM note_heights WHERE note_row = OLD.note_row;
+    DELETE FROM note_heights WHERE note_row = NEW.note_row;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_added AFTER INSERT ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_removed AFTER DELETE ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
+    UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
+        WHERE environment_row IS NOT NULL;
+END;
+
+CREATE TRIGGER viewport_anchor_heights_forgotten_after_block_changed AFTER UPDATE ON blocks
+    WHEN EXISTS (SELECT 1 FROM saved_viewport_anchors WHERE environment_row IS NOT NULL) BEGIN
     UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row = NULL
         WHERE environment_row IS NOT NULL;
 END;
 ```
+
+- **The saved heights are forgotten by triggers of their own**, each with a `WHEN` that looks for a saved height
+  first (library file version 14, #215). Until then the two statements sat inside the three counts triggers and ran
+  for every block written. Each built a temporary table every time it ran, whether or not it found a row: the `IN`
+  list of `block_changed` is one, and with `foreign_keys` on a delete from `note_heights` and an update of
+  `environment_row` are each done in two passes through another. On Linux the allocator gave each table's memory
+  back to the system when the statement ended, and that was about half of what writing a block cost. Now the first
+  block written to a note with a saved height forgets it, and every other block only looks.
+- **What looking costs** is shown in steps of SQLite's machine by `saved_heights.rs` in `notebook-store-sqlite`:
+  changing a block takes 109 steps more for the two triggers when there is a saved height to forget, and 39 when
+  there is none.
 
 Phase 2 adds six more, three for the note preview and three for the search index. They are triggers of their
 own, beside the three above, so that the upgrade step that brings each is a `CREATE TRIGGER` and the three above
@@ -1259,7 +1296,8 @@ a small interface of its own (`docs/architecture.md`):
 - run a batch of statements with no results, for creating the tables and for `BEGIN IMMEDIATE`, `COMMIT` and
   `ROLLBACK`, so that the statements that begin and end a transaction come from `notebook-store` too;
 - run one statement with values bound by name, and get its rows back;
-- read and set a pragma.
+- read and set a pragma;
+- copy the file, and give the size of its write-ahead log.
 
 A value is one of SQLite's four that these tables use: null, a 64-bit integer, text, or bytes. `notebook-store-sqlite`
 implements the interface on rusqlite and runs the storage thread. The thread takes requests from a channel and
@@ -1268,7 +1306,8 @@ waits on the storage thread except by choice (ADR 0008).
 
 The requests are: open a library file, read the text size, read the window's place, read the sidebars, the launch
 read, read blocks forward or backward from a block, read a note, read around a place in a note, read the deleted
-notes of a notebook, search, save, and close.
+notes of a notebook, search, save, and close. Part work is not a request: it comes on the same channel from the
+crate of a file part ("File parts and part work").
 
 The caller's end, `Storage`, sends without waiting and gives the next reply either without waiting (`try_reply`,
 `None` when none has come) or by waiting for it (`wait_for_reply`). It can be given a function to call each time a
@@ -1276,6 +1315,31 @@ reply is ready (`wake_on_reply`), which the storage thread calls after it sends 
 one came before the function did; `notebook-app` passes one that calls the host's `ThreadWaker`. A test gives the
 app a `Storage` over a link of its own (`Storage::over`), which decides when each reply is ready, so that a script
 sees replies at the same points on every run.
+
+### Checkpoints
+
+The file is in write-ahead log mode, with `synchronous = NORMAL`: a commit appends to the log and is not synced, and
+a checkpoint moves the log into the file and syncs it. SQLite checkpoints by itself, by default, inside the commit
+that takes the log past 1,000 pages, so whatever request made that commit waited for it: 11 to 29 ms on the Linux
+machine, the spikes of 20 to 65 ms that one remote change in about 50 took (#215).
+
+So storage switches SQLite's own checkpoint off (`wal_autocheckpoint = 0`) when the file opens, and the storage
+thread checkpoints between requests, with `PRAGMA wal_checkpoint(TRUNCATE)`, which also empties the log file:
+
+- **With nothing to do.** When nothing has arrived for 50 ms since its last request or part work (`IDLE_AFTER`) and
+  the log is over 4 MiB (`IDLE_WRITE_AHEAD_LOG_LIMIT`, SQLite's 1,000 pages of 4 KiB), it checkpoints. A request that arrives
+  meanwhile waits for it. The 50 ms is there because requests come in pairs: the sync engine's `ApplyRemoteChange`
+  follows its `ReadForMerge` within a few milliseconds, and when the thread counted itself idle the moment its queue
+  was empty, a checkpoint begun between the two held the write up for 15 to 17 ms about once in 37 changes, as
+  measured.
+- **While work keeps arriving**, as during a long pull, the thread is never idle, so it checkpoints between two
+  arrivals all the same once the log is over 16 MiB (`BUSY_WRITE_AHEAD_LOG_LIMIT`). That bounds the log, at the cost of one wait
+  of a checkpoint about every 16 MiB written: a few hundred slices.
+- **Closing** checkpoints too: SQLite does it when the last connection closes.
+
+Only one connection writes, so a `TRUNCATE` checkpoint never waits for a reader. `checkpoints.rs` in
+`notebook-store-sqlite` shows the log emptied once the thread is idle, and, with the thread held by part work while
+40 saves of about 1 MiB queue behind it, the log growing past the idle limit and never far past 16 MiB.
 
 ## Reading the text size
 
@@ -1301,13 +1365,20 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   blocks is a fraction of a millisecond of work (the budget is 5 ms), neither place draws a frame, and waiting there
   means the app always knows whether the save was written before it decides anything else. The one save it does not
   wait for is the one sent before a read that starts at a note or around a place, so the read finds the unsaved
-  blocks as they are; its answer is taken in with the read's.
+  blocks as they are, and before a read of more whose edge block is unsaved, such as a new note's, so that storage
+  reads from a block it holds; its answer is taken in with the read's. Without it, a remote change that brought a
+  note before a new note at the start of the loaded blocks led to a read from that note's block, which storage
+  answered as not in the library, and the open library stopped (#161).
 - **At close.** At `CloseRequested` it saves and waits, and sends `Close` once the save is answered.
 - **Where a key or an edit needs a block before it can act**: a key that moves the caret past the last loaded block
   at either end reads one screen of blocks there and waits for it; the keys for the start and the end of the notebook
   and Select All read the note they go to and wait for it, and so does Undo or Redo of a step whose note is not
   loaded, and the new note action reading the newest note. A wait takes in every reply that comes before the one
   waited for, in the order they were sent, and lays out every block they brought, since the key acts on them.
+- **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
+  `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between
+  writing the change and taking it into the open library ("Writing a remote change"; `docs/design/sync.md`,
+  "Applying a slice").
 
 Everything else is taken in without waiting: a reply is taken in when it has come, at the next `WokenByThread`, frame,
 scroll or other event, whichever is first. A wait of the list above takes in the replies before it too.
@@ -1376,7 +1447,7 @@ The file says what it is in two numbers that SQLite keeps in the file's header:
 - `PRAGMA application_id = 1315074675` (`0x4E625273`, the bytes `NbRs`) marks the file as a Notebook library,
   so the app never mistakes another SQLite file for one, and tools such as `file` can tell what it is.
 - `PRAGMA user_version` holds the library file version, a whole number raised by hand whenever the tables change.
-  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`. In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
+  The first was `1`; `2` added the heading counts to `notes`; `3` gave `blocks.checkbox_checked` its name from the glossary; `4` added `saved_text_size`; `5` added `saved_window_places`; `6` added `saved_sidebars`; `7` made `notes` again with Phase 2's four columns and added the note preview's triggers; `8` added `saved_choices`; `9` added the note order's indexes; `10` made notebook names unique without regard to case; `11` added the index of deleted notes; `12` added the search index; `13` added the change queue and `file_parts` ("The change queue", "File parts and part work"); `14` moved the statements that forget saved heights out of the counts triggers into triggers of their own that look first ("Triggers"). In code it is one constant in `notebook-store`, `LIBRARY_FILE_VERSION`.
 
 The tables, indexes and triggers above are one SQL text in `notebook-store`, run as one batch.
 
@@ -1517,6 +1588,197 @@ under an old version shows in review as an edited line. Reading `sqlite_schema` 
 the source means the test sees what SQLite really built, and a change to whitespace or comments in the source does
 not count as a change to the tables.
 
+## The change queue
+
+Phase 3 (#151) adds the **change queue**: which notebooks, notes and blocks changed on this device and have not been
+settled. It is storage's and names no sync engine (ADR 0019; `docs/design/sync.md`, "The change queue, which is
+storage's", says why). It came as library file version 13, by `upgrades/from_version_12.sql`, after Phase 2's search
+index, version 12. Its saved file of version 12 is Phase 2's file of version 11 upgraded by that step alone, and opens
+with nothing queued.
+
+```sql
+CREATE TABLE unsynced_changes (
+    content_kind INTEGER NOT NULL CHECK (content_kind BETWEEN 0 AND 2),
+    id BLOB NOT NULL CHECK (length(id) = 16),
+    change_number INTEGER NOT NULL,
+    PRIMARY KEY (content_kind, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE UNIQUE INDEX unsynced_changes_in_order ON unsynced_changes (change_number);
+
+CREATE TABLE unsynced_change_numbers (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    next_change_number INTEGER NOT NULL DEFAULT 1
+) STRICT;
+INSERT INTO unsynced_change_numbers (only_row) VALUES (1);
+```
+
+| Column | Why |
+|---|---|
+| `content_kind` | 0 a notebook, 1 a note, 2 a block, fixed forever |
+| `id` | The notebook's, note's or block's id |
+| `change_number` | The number of its latest change; the counter in `unsynced_change_numbers` never goes back, so a number is never given twice |
+| `unsynced_changes_in_order` | The queue is read oldest first, a page after a number, and a page would otherwise sort the whole queue: after joining it holds every notebook, note and block. Its numbers are unique, so the index is too, and a second row with one number would be a fault |
+
+The queue holds no value. A row says only that something changed, and whoever reads it reads the row it names as it
+is then.
+
+**Nine triggers fill it**, an `AFTER INSERT`, an `AFTER UPDATE` and an `AFTER DELETE` on each of `notebooks`, `notes`
+and `blocks`, named `<notebook|note|block>_change_queued_on_<insert|update|delete>`. Each puts the row of what it
+changed with the next number, or gives a row already there the next number, and raises the counter:
+
+```sql
+CREATE TRIGGER block_change_queued_on_update AFTER UPDATE OF note_row, order_key, kind, checkbox_checked, indent,
+        text, spans ON blocks
+    WHEN OLD.note_row IS NOT NEW.note_row OR OLD.order_key IS NOT NEW.order_key OR OLD.kind IS NOT NEW.kind
+        OR OLD.checkbox_checked IS NOT NEW.checkbox_checked OR OLD.indent IS NOT NEW.indent
+        OR OLD.text IS NOT NEW.text OR OLD.spans IS NOT NEW.spans BEGIN
+    INSERT INTO unsynced_changes (content_kind, id, change_number)
+        VALUES (2, NEW.id, (SELECT next_change_number FROM unsynced_change_numbers))
+        ON CONFLICT (content_kind, id) DO UPDATE SET change_number = excluded.change_number;
+    UPDATE unsynced_change_numbers SET next_change_number = next_change_number + 1;
+END;
+```
+
+- **The update triggers name the content columns and compare them**, `OF ... WHEN OLD.x IS NOT NEW.x OR ...`: for a
+  notebook `name` and `created`; for a note `notebook_row`, `created`, `modified`, `written` and `deleted`; for a
+  block every column but its row number and id. A save's put names every column, so without the `WHEN` a save of
+  one block would queue every block and note it put unchanged. `IS NOT` because `written` and `deleted` may be null.
+  The counts, the preview and the heights that other triggers write on a note are not named, so they queue nothing.
+- **Every write path queues**, a save's puts and removals, a block that a save moves by removing its row and putting
+  it again, and the rows that `ON DELETE CASCADE` removes with a note or a notebook, whose `DELETE` triggers SQLite
+  runs too ("Triggers").
+- **What a device keeps for itself queues nothing**: saved heights, layout environments, viewport anchors, the text
+  size, the window's place, the sidebars and the choices.
+- **The search index queues nothing.** `block_search` is derived from `blocks` and is never synced. Its triggers
+  write only to its own tables and the queue's only to theirs, so neither fires the other, and a block whose text
+  changes queues the block once. Rebuilding it, or the counts, leaves the queue as it was (`rebuilding.rs`).
+- **The upgrade queues nothing that was there before it.** Joining queues every notebook, note and block
+  (`docs/design/sync.md`, "Joining"), and what a file held before version 13 has never been synced.
+- **A step that makes `notebooks`, `notes` or `blocks` again** drops their triggers with them, and must make these
+  again, as Phase 2's step for `notes` makes the preview's.
+
+**The queue rule.** Whoever reads a row reads its change number with it, and **settles** the row when it has dealt
+with what it read, which removes it only if its number is still the one read:
+
+```sql
+DELETE FROM unsynced_changes WHERE content_kind = :kind AND id = :id AND change_number = :change_number;
+```
+
+So a change made after the read keeps its row, with its new number.
+
+What the queue costs a write, measured by `livetree task speed-saving` and `speed-slice-writing` on the large
+generated library: see "What sync will need".
+
+## File parts and part work
+
+`notebook-store` lets another crate own tables in the library file, and reach them on the storage thread, without
+knowing what that crate does. The sync engine is the first such crate (ADR 0019).
+
+**A file part** is a `FilePart { name, steps }`: a name, which its tables start with, and one SQL text for each of its
+versions, so its version is the number of its steps. The table that keeps each part's version came with version 13:
+
+```sql
+CREATE TABLE file_parts (
+    name TEXT PRIMARY KEY,
+    version INTEGER NOT NULL
+) STRICT;
+```
+
+- **The program names the parts** when it starts the storage thread, with
+  `notebook_store_sqlite::start_storage_thread_with_file_parts(parts)` (`storage_link_with_file_parts` in
+  `notebook-store`). `start_storage_thread()` names none.
+- **At `Open`**, after the file's own upgrade steps, storage reads each named part's version from `file_parts`, 0 when
+  the file has no row for it. A part of a newer version than the program's refuses the file with
+  `StoreError::NewerFilePart`, naming the part and both versions, before any step of any part runs. Then each part's
+  missing steps run in the order the parts were named, each step in one write transaction with its new version
+  written to `file_parts`, so a step that fails leaves the part at the version before it and refuses the file.
+- **A part the program does not name is left alone**, its tables and its row kept.
+- **No copy is kept for a part's step.** A file whose own version is raised is copied first ("Upgrading a file"); a
+  part's tables hold nothing that is not rebuildable from its server, as the sync engine's do.
+- **A part's crate has the test storage has** for its own tables: a list of each version's hash of its tables'
+  `sqlite_schema` rows, which fails when they change and the version does not (`notebook-sync`'s
+  `sync_file_part.rs`).
+
+**Part work** is a value that a part's crate sends the storage thread, which runs it in one write transaction,
+between its other requests, in the order it arrived. In Rust:
+
+```rust
+pub trait PartWork: Send {
+    fn run(&mut self, transaction: &mut PartTransaction<'_>) -> Result<(), StoreError>;
+    fn finish(self: Box<Self>, outcome: Result<(), StoreError>);
+}
+```
+
+- **It travels as a `Box<dyn PartWork>` through a `PartWorkSender`**, not as a `StorageRequest` and not through
+  `Storage` or `StorageLink`. The sender is another end of the one channel the storage thread reads, which carries
+  an internal `Arrival`, either a request with its number or part work, so the two kinds keep the order they were
+  sent in. `StorageServer::part_work_sender` gives one before the thread starts, and
+  `start_storage_thread_with_file_parts` returns it beside `Storage`. That keeps the interface thread the one caller
+  of requests through `Storage`, and keeps test links (`Storage::over`) free of part work. `StorageRequest` is not
+  compared or copied: `ApplyRemoteChange` carries the engine's receipt, which is code (below). The sync thread holds the sender; the thread ends at `Close`, or when
+  `Storage` and every sender are dropped.
+- **It answers by itself.** Storage calls `run` inside the transaction, then commits, or rolls back when `run`
+  failed, and then calls `finish` once with the outcome, so an answer sent from `finish` never tells of a write that
+  did not happen. Part work sent while no file is open is finished with `StoreError::NotOpen` without running. No
+  reply goes through `Storage`, and the interface thread is not woken.
+- **`PartTransaction` gives** the `Database` interface (`database()`) for the part's own statements on its own
+  tables, and storage's own reads and the queue's two writes:
+
+| `PartTransaction` method | What it gives |
+|---|---|
+| `read_content(ContentId)` | A `StoredContent`: the notebook, note or block as stored (`NotebookToPut`, `NoteToPut` or `NoteBlock`), or none, and its change number when queued |
+| `read_note_blocks(NoteId)` | Every block of a note, in order |
+| `read_block_at_order_key(NoteId, &OrderKey)` | The block of a note holding an order key, if one does |
+| `read_change_queue(after, count)` | Up to `count` `QueuedChange`s whose number is after `after`, oldest first, each with what it names as stored now, or none when it was removed |
+| `settle_change(ContentId, ChangeNumber)` | Settles a row by the queue rule, and says whether it was removed |
+| `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order |
+
+- **It gives no way to write a notebook, note or block.** Content from another device is written by storage's own
+  request (`docs/design/sync.md`, "Applying a slice").
+- **Nothing but review keeps a part's statements to its own tables** (`docs/not-yet.md`). Rule 4 lets the sync
+  engine keep its statements in one module, `crates/notebook-sync/src/sync_tables.rs`.
+
+### Writing a remote change
+
+`StorageRequest::ApplyRemoteChange(Box<RemoteChange>)` writes what another device changed (#153; `docs/design/sync.md`,
+"Applying a slice"). The interface thread sends it and waits for its answer, as for a save. A `RemoteChange` names
+nothing of the engine's:
+
+| Part | What it is |
+|---|---|
+| `items: Vec<RemoteItem>` | Each `RemoteItem` is a notebook, note or block (`ContentId`); its whole value as a `Content`, or `None` when it is removed; `read_change_number`, its number in the change queue when the engine read it, or `None` when it was not queued; and `stays_queued` |
+| `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
+
+In one write transaction storage takes the items in order. Each whose change number is still the one read is
+written inside a savepoint: a notebook and a note by the save's own puts, a block by the save's upsert without freeing
+its place, a removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
+block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
+the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
+removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
+
+**A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
+whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of
+the connection's own made when the file opens, and from there into `blocks` by one `INSERT ... SELECT ... ON
+CONFLICT (id) DO UPDATE`, inside one savepoint. The search index writes what it holds at the end of every statement
+with triggers, so one statement for the run instead of one for each block is most of the gain. When that statement
+breaks a rule of the tables, storage rolls back to the savepoint and writes the run again one item at a time as
+above, so the one block that breaks it is refused alone. SQLite checks a unique index row by row inside one
+statement too, so the one statement succeeds exactly where every item one at a time would have. Notebooks, notes and
+removals stay one at a time.
+
+The answer, `StorageAnswer::RemoteChangeWritten`, gives the items written and the ids refused, and, when anything
+was written, every notebook as the launch read lists them and each note a written item names or holds or held a
+block of, as a `StoredNote` (its notebook, its summary with no saved height, and its deleted state) or `None` when it
+is gone, so the open library follows the change without another read.
+
+Storage's tests, on real files, show an item not queued written and left unqueued, one that stays queued keeping its
+row, one whose number moved refused while the rest are written, a held place and a missing note refused, a receipt
+that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`). They
+count the statements that write `blocks`: one for a slice of four block puts, one for the same slice with one block
+whose number moved, and five for one with a block at a held place (the one statement, then each item).
+`notebook-sync`'s `applying_a_slice.rs` shows the engine's receipt landing in the same transaction.
+
 ## Rebuilding
 
 Every rebuildable value can be thrown away and made again from blocks, with no loss:
@@ -1554,8 +1816,8 @@ whether adding it later would mean making these tables again.
 | 3. Order is a key per block, unique in its note, with a repair for duplicates | Carried: `order_key` and `blocks_in_order`. A block that moves changes `note_row` or `order_key` | The repair is sync's merge ("Order keys"), an ordinary patch; no table changes |
 | 4. Notes and notebooks hold fields that merge; title, dates found in text, blank and search are worked out | Carried: `notes.created`, `modified`, `written`, `deleted`, `notebook_row`; `notebooks.name`, `created`. The preview, blankness (`preview IS NULL`) and `block_search` are rebuildable | `hidden`, for the notes of a capture's other versions, is transcription's: a column added with it |
 | 5. Marks on text are runs at offsets inside the block's content | Carried for the five formats: `spans`, at UTF-8 byte offsets (ADR 0004), in the block's row | Uncertain words, a capture's source and dates are transcription's; they need a wider `spans` record or a second column, which a step can add, since a block is read and written whole |
-| 6. One writer, which queues what it changed in the same transaction | The one writer is carried: the storage thread's one connection, every write a transaction. The queue is not | Sync adds `sync_outbox` and its triggers on `notebooks`, `notes` and `blocks` in its own step; triggers see every write whenever they are added. Telling a person's edit from a repair is not in sync's design |
-| 7. Room for the last agreed copy of each record, and a payload rebuilt from rows the same way every time | Not carried | `sync_records` is sync's table, named by id, beside these. A payload is rebuilt from columns that are all here: a note's five fields, a block's row |
+| 6. One writer, which queues what it changed in the same transaction | The one writer is carried: the storage thread's one connection, every write a transaction. The queue is not | Phase 3 adds the change queue, `unsynced_changes`, and its triggers on `notebooks`, `notes` and `blocks`, as storage's own tables in a step of storage's (`docs/design/sync.md`, "The change queue, which is storage's"); triggers see every write whenever they are added. Telling a person's edit from a repair is not in sync's design |
+| 7. Room for the last agreed copy of each record, and a payload rebuilt from rows the same way every time | Not carried | `sync_records` is the sync engine's table, named by id, in the engine's file part beside these (ADR 0019). A payload is rebuilt from columns that are all here: a note's five fields, a block's row |
 | 8. Writes from outside the editor under an open library, with undo that survives them | Not storage's | `docs/design/sync.md`, "Applying a slice" and "Undo". An undo step names blocks by id, and undo is not stored (`docs/not-yet.md`) |
 | 9. Large writes in slices, so typing never waits long | The tables allow it; nothing slices yet | A save holds what it is given, so a long delete or a long copy can be sent as several saves with no change to a table. Measured: 0.1 ms a block written, 0.02 ms a block deleted ("Moving, copying and duplicating a note") |
 | 10. A save that can be sent twice | Carried: puts by id of whole values, removals by id ("Writing") | |
@@ -1567,8 +1829,10 @@ whether adding it later would mean making these tables again.
 | 16. Worked out values can be rebuilt; what syncs can be made again from records | Carried: "Rebuilding" covers every such value, the preview and the search index among them | |
 | 17. The provider's types stay out of the engine | Not storage's | Nothing here names a server; a record's name is made from the id |
 
-So nothing sync needs would mean making Phase 2's tables again. What it adds is four tables beside them and
-triggers on three of them, in a step of its own.
+So nothing sync needs would mean making Phase 2's tables again. What Phase 3 adds to storage is the change queue,
+two tables and triggers on three of these, in a step of its own; a table that keeps the number of each file part;
+and the request that writes a change from another device. The sync engine's three tables are its own, in a file
+part, and no statement of `notebook-store` names them (ADR 0019; `docs/design/sync.md`, "The tables sync adds").
 
 **What `docs/design/sync.md` assumes of these tables** ("What this note assumes of Phase 2's tables") holds, point
 by point:
@@ -1587,28 +1851,107 @@ by point:
 
 **What the team building sync should know beyond that:**
 
-- **The columns are named as sync's trigger names them**: `AFTER UPDATE OF notebook_row, created, modified,
-  written, deleted ON notes` fires for none of `preview`, `block_count`, `text_bytes` and the heading counts,
-  which block triggers write.
+- **The columns are named as the change queue's trigger names them**: `AFTER UPDATE OF notebook_row, created,
+  modified, written, deleted ON notes` fires for none of `preview`, `block_count`, `text_bytes` and the heading
+  counts, which block triggers write.
 - **A save's put names every column** (`ON CONFLICT (id) DO UPDATE SET ...`), so an `AFTER UPDATE OF` trigger
   fires for a note or a block that a save put without changing. The queue then holds a record equal to its base,
   which a push drops ("Pushing", step 2); a `WHEN` that compares `OLD` with `NEW`, as
-  `block_search_after_block_changed` has, would keep it out.
+  `block_search_after_block_changed` has, keeps it out, and the queue's update triggers carry one
+  (`docs/design/sync.md`, "The change queue, which is storage's").
 - **Removing a note or a notebook runs the `DELETE` triggers of the rows it cascades to**, so a trigger on
   `blocks` queues each block of a note deleted for good.
 - **A block written costs more than it did.** With the search and preview triggers a block written by a statement
-  of its own costs about 0.1 ms, so `ApplyRemote` writing a slice of 32 blocks is about 3 ms against the 1 ms
-  budget the sync note sets for it, before sync's own trigger is added. Either the slice is smaller, or its
-  blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers").
+  of its own costs about 0.1 ms, so `ApplyRemoteChange` writing a slice of 32 blocks is about 3 ms against the 1 ms
+  budget the sync note sets for it, before the change queue's trigger is added. Either the slice is smaller, or its
+  blocks go in one statement, where 8,200 cost about 0.01 ms each ("Triggers"). Measured by #151 with the change queue's triggers in place (`livetree task speed-slice-writing`): 32 changed blocks of the 8,200-block note written in one save took 95 in 100 within 9.95, 9.56 and 4.94 ms over three runs, the median 9.40, 9.15 and 3.17 ms, against the budget of 1 ms, which does not hold. Outside the quiet lease, the same file with the queue's triggers dropped wrote in about the same time, with the preview's dropped about 2 ms less, and with none of the library file's triggers about 1.5 ms. In a loop of 32 plain `UPDATE`s of a block's text in one transaction, the queue's triggers cost about 0.2 ms of 1.05 ms (6 µs a block), the preview's about 0.3 ms, and the statements themselves about 0.6 ms. So what keeps a slice over 1 ms is a statement or two for each block and the preview, not the queue (`docs/not-yet.md`).
+- **`ApplyRemoteChange` itself, measured.** `livetree task speed-slice-writing` now times one `ApplyRemoteChange` of
+  changed blocks of the 8,200-block note, with the sync engine's receipt (a base and a version for each block, and
+  the cursor), from sending the request to taking in its reply, 100 changes for each slice size. The budget is 95 in
+  100 within 4 ms, a quarter of a frame. Six runs on the Linux machine, each cell the median / 95 in 100 within, in ms:
+
+  | Blocks | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 1.11 / 2.01 | 1.07 / 1.80 | 3.64 / 5.37 | 3.36 / 4.20 | 3.75 / 4.72 | 3.66 / 4.45 |
+  | 8 | 1.84 / 7.25 | 1.89 / 7.32 | 6.38 / 11.07 | 5.88 / 8.91 | 6.06 / 9.72 | 6.37 / 8.67 |
+  | 16 | 3.41 / 9.09 | 3.24 / 8.86 | 11.25 / 12.42 | 9.73 / 13.22 | 6.23 / 17.02 | 10.94 / 14.51 |
+  | 32 | 6.48 / 12.03 | 6.33 / 11.74 | 14.15 / 20.90 | 14.39 / 22.65 | 15.25 / 25.54 | 14.38 / 20.97 |
+
+  The time grows in step with the blocks: about 0.2 ms a block when the machine runs fast (runs 1 and 2) and about
+  0.45 to 0.65 ms when it runs slow (runs 3 to 6, with a load average of 7 to 10 on 12 threads under the quiet lease),
+  on a fixed part of under 1 ms. Each run swings between the two speeds in stretches, and about one change in 50 takes
+  20 to 50 ms, which looks like a checkpoint of the write-ahead log. The fixed part is small: the reads after the items
+  (the note named and the notebooks) take well under 0.1 ms on this file, and every statement is prepared once and reused. So no size of 4
+  or more held 4 ms in every run, and the slice size stayed 32 until #215, below.
+- **Within its budget, after #215.** Where a slice's time went was measured by an investigation for #215,
+  summed up here: about half of a block's put was the two statements that forgot saved heights, each building a
+  temporary table for every block written ("Triggers"); the search index came next, for it writes at the end of
+  every statement; the preview and the change queue were a few microseconds a block; and the spikes were SQLite's
+  own checkpoints inside a commit. #215 made three changes: the saved heights are forgotten by triggers that look
+  first (library file version 14), the storage thread checkpoints between requests ("Checkpoints"), and a run of
+  block puts is one statement ("Writing a remote change"). The slice became 16 records and the budget 95 in 100
+  within 8 ms, half a frame at 60 frames a second, with room above the machine's slow speed. Measured by
+  `livetree task speed-slice-writing`, each cell the median / 95 in 100 within, in ms; runs 1 to 3 are from before
+  the thread waited 50 ms to count itself idle, when a checkpoint could fall between the engine's read and its write:
+
+  | Blocks | Quiet 1 | Quiet 2 | Quiet 3 | Quiet 4 | Quiet 5 | Quiet 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 2.00 / 2.96 | 1.61 / 2.82 | 2.00 / 4.40 | 0.67 / 2.70 | 1.12 / 2.76 | 0.84 / 2.36 |
+  | 8 | 1.88 / 2.95 | 1.55 / 3.00 | 1.41 / 2.87 | 0.84 / 1.31 | 1.95 / 3.47 | 2.38 / 3.14 |
+  | 16 | 3.48 / 4.22 | 1.19 / 2.91 | 3.67 / 4.51 | 1.30 / 2.07 | 3.79 / 4.75 | 3.59 / 4.67 |
+  | 32 | 3.93 / 8.12 | 5.98 / 7.68 | 5.76 / 75.94 | 2.07 / 3.49 | 3.43 / 7.19 | 6.00 / 7.38 |
+
+  The same program outside the quiet lease, while other agents built: runs 1 to 3 with a load average of 5 to 7 on
+  12 threads, runs 4 to 6 with 16 to 20:
+
+  | Blocks | Loaded 1 | Loaded 2 | Loaded 3 | Loaded 4 | Loaded 5 | Loaded 6 |
+  |---|---|---|---|---|---|---|
+  | 4 | 0.71 / 1.71 | 0.94 / 1.55 | 0.89 / 1.48 | 0.86 / 1.38 | 0.97 / 2.13 | 0.92 / 2.13 |
+  | 8 | 0.91 / 1.57 | 1.34 / 4.99 | 1.25 / 4.25 | 1.21 / 2.17 | 1.37 / 3.74 | 1.27 / 1.83 |
+  | 16 | 1.43 / 2.65 | 2.10 / 3.17 | 4.39 / 21.95 | 5.05 / 98.72 | 2.19 / 3.97 | 2.18 / 3.41 |
+  | 32 | 2.73 / 4.45 | 4.14 / 13.32 | 6.51 / 17.64 | 3.80 / 17.59 | 4.18 / 5.87 | 4.00 / 5.35 |
+
+  Before, a slice of 16 took a median of 3.2 to 11.3 ms and 95 in 100 within 8.9 to 17 ms. The machine still has
+  its two speeds (a slice of 16 at about 1.3 ms or about 3.6 ms at the median), and the budget admits the slower.
+  Two kinds of slow change are left. In the loaded runs 1 to 3 one change in about 37 took 15 to 17 ms, a checkpoint
+  begun in the moment between the engine's `ReadForMerge` and its `ApplyRemoteChange`, which the 50 ms of
+  "Checkpoints" removed: after it, the slowest change of 4 and 8 blocks is the first. And a starved machine holds
+  the thread up for tens of milliseconds over stretches of many changes, as in quiet run 3 at 32 blocks and loaded
+  run 4 (a load average of 20), which no setting of the file moves. Saving and typing still hold their budgets
+  (`livetree task speed-saving`, 95 in 100 within 2.58 ms against 3 ms, with saves at 0.5 to 0.7 ms in the
+  machine's fast state; `speed-typing`, 2.97 ms against 3 ms, in the slow state). The Mac and the iPhone use
+  another allocator, and the iPhone's frame is 8.3 ms on a ProMotion screen, so #164 measured the size and the budget
+  there.
+- **On the Mac and the iPhone (#164).** The same program, `measure-slice-writing` built for the Mac on Linux
+  (`tools/build-apple-linux.sh macos notebook-test-support/measure-slice-writing`) and the same measurement inside
+  `notebook-ios-scenarios` on the iPhone (`NOTEBOOK_MEASURE_SLICE_WRITING`, run by `tools/sync-check-iphone.sh`), on
+  the large generated library with its viewport anchor at block 4,100 of the 8,200-block note, reported by `cargo
+  xtask speed slice-writing --logs`. Each cell the median / 95 in 100 within, in ms. The Mac is an M1 with 16 GB, at a
+  load average of 1.0 to 1.3, under an ordinary medium job, as `tools/speed-mac.sh` measures saving there:
+
+  | Blocks | Mac 1 | Mac 2 | Mac 3 |
+  |---|---|---|---|
+  | 4 | 1.69 / 2.37 | 1.78 / 2.49 | 1.86 / 2.49 |
+  | 8 | 2.21 / 3.11 | 2.26 / 3.08 | 2.28 / 3.16 |
+  | 16 | 3.63 / 4.72 | 3.68 / 4.84 | 3.61 / 4.74 |
+  | 32 | 4.92 / 6.82 | 4.83 / 6.74 | 4.93 / 6.72 |
+
+  A slice of 16 holds 8 ms, and the 8.3 ms of a frame at 120 frames a second, with room; even 32 would hold 8 ms. The
+  slowest change of 16 was 5.28 to 9.52 ms, and of 32 up to 13.45 ms. The Mac's built-in display, the one marked for
+  agents, runs at 60 frames a second.
+  The iPhone, an iPhone 13 mini, whose screen runs at 60 frames a second, was not measured yet: it was locked and then
+  out of the Mac's reach while the measurement waited for it (`docs/not-yet.md`).
 - **Remote changes need no care for the preview, the counts or the search index**: they are written through the
   same tables, and the triggers keep all three.
 - **`block_search` and its four tables are not content.** A pull from zero or a copied file needs none of them
   sent; "Rebuilding" makes them.
 - **The orders agree across devices**: each ends in the id, and the written order's day is counted in UTC, so two
   devices holding the same notes show them in the same order under the same choice.
-- **Sync's step comes after Phase 2's**, as one more version by the rules of "Upgrading a file". A step that
-  adds a column to `notebooks`, `notes` or `blocks` makes the table again, as "Phase 2's upgrade steps" does for
-  `notes`; sync's four tables and its triggers are plain `CREATE`s.
+- **The change queue's step comes after Phase 2's**, as version 13 after the search index's 12, by the rules of
+  "Upgrading a file". A step that adds a column to `notebooks`, `notes` or `blocks` makes the table again, as
+  "Phase 2's upgrade steps" does for `notes`, and must then make the queue's triggers on it again, which is why they are storage's; the queue's
+  tables and triggers are plain `CREATE`s. The engine's three tables come in the steps of its file part, which
+  storage runs after its own at `Open`.
 
 ## What Phase 2 builds from this
 

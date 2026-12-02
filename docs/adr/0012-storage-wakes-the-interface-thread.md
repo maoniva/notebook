@@ -4,7 +4,8 @@ The storage thread wakes the interface thread through the host whenever a reply 
 takes the reply in then, without waiting. A frame never waits for storage while the notebook scrolls: blocks are read
 ahead of the scroll, further the faster it goes, and where they are not in yet the frame shows the note's paper. The
 interface thread still waits for storage at a few named places, each because it cannot act until it has the answer:
-at launch, for a save, at close, and where a key or an edit needs a block before it can act
+at launch, for a save, at close, where a key or an edit needs a block before it can act, and for a remote change
+from another device, which Phase 3 added (#153)
 (`docs/design/storage.md`, "When the app waits"). The owner decided the first part on 19 November 2026, once the
 scrolling budget failed at the default text size of 13 px.
 

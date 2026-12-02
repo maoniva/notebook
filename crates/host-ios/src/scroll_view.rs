@@ -33,7 +33,9 @@ use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
-use host_apple::{MainThreadWake, ScrollerHost, StartingState, ViewSize, WakeTimer};
+use host_apple::{
+    MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, ViewSize, WakeTimer,
+};
 use host_shared::FrameLog;
 use moving_refreshes::MovingRefreshes;
 use platform_following::ios_preferences;
@@ -277,6 +279,7 @@ impl HostScrollView {
     ) -> ScrollerHost<Box<dyn App>> {
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(GeneralPasteboard::new()));
+        host.use_key_store(Box::new(SyncedKeychain));
         let scroll_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {

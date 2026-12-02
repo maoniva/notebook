@@ -2,14 +2,18 @@ use std::path::Path;
 
 use notebook_model::NoteOrder;
 use notebook_store::{
-    NotePart, NoteRequest, SearchRequest, StorageAnswer, StorageRequest, StoreError,
+    ChangeNumber, ContentId, NotePart, NoteRequest, Save, SearchRequest, StorageAnswer,
+    StorageRequest, StoreError,
 };
 use rusqlite::Connection;
 
 use crate::library_file::{
     NOTEBOOK_RUST_APPLICATION_ID, header_numbers, open, schema_text, sqlite_file,
 };
-use crate::support::{Asker, ScratchLibrary, new_library, note_id, notebook_id};
+use crate::saved_heights::saved_heights;
+use crate::support::{
+    Asker, ScratchLibrary, new_library, note_blocks, note_id, notebook_id, notebook_to_put,
+};
 
 const VERSION_4: &[u8] = include_bytes!("library-files/version-4.sqlite");
 const VERSION_5: &[u8] = include_bytes!("library-files/version-5.sqlite");
@@ -19,6 +23,8 @@ const VERSION_8: &[u8] = include_bytes!("library-files/version-8.sqlite");
 const VERSION_9: &[u8] = include_bytes!("library-files/version-9.sqlite");
 const VERSION_10: &[u8] = include_bytes!("library-files/version-10.sqlite");
 const VERSION_11: &[u8] = include_bytes!("library-files/version-11.sqlite");
+const VERSION_12: &[u8] = include_bytes!("library-files/version-12.sqlite");
+const VERSION_13: &[u8] = include_bytes!("library-files/version-13.sqlite");
 
 fn library_from(saved: &[u8]) -> ScratchLibrary {
     let path = new_library();
@@ -90,6 +96,7 @@ fn copy_beside(path: &Path, version: i64) -> std::path::PathBuf {
 fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_file() {
     for saved in [
         VERSION_4, VERSION_5, VERSION_6, VERSION_7, VERSION_8, VERSION_9, VERSION_10, VERSION_11,
+        VERSION_12, VERSION_13,
     ] {
         let path = library_from(saved);
         let mut asker = Asker::open(&path);
@@ -103,7 +110,7 @@ fn a_saved_file_of_each_version_opens_with_its_notes_and_the_tables_of_a_new_fil
         );
         assert_eq!(notes_found(&mut asker, "blo 2"), 2);
         asker.close();
-        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 12));
+        assert_eq!(header_numbers(&path), (NOTEBOOK_RUST_APPLICATION_ID, 14));
         assert_eq!(schema_text(&path), new_library_schema());
         assert_eq!(
             previews(&path),
@@ -188,12 +195,12 @@ fn an_upgrade_that_fails_leaves_the_file_as_it_was_and_the_library_refused() {
 #[test]
 fn a_library_file_of_a_newer_version_is_refused_naming_both_versions() {
     let path = new_library();
-    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 13);
+    sqlite_file(&path, NOTEBOOK_RUST_APPLICATION_ID, 15);
     let refusal = open(&path);
-    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 13 }));
+    assert_eq!(refusal, Err(StoreError::NewerVersion { file_version: 15 }));
     assert_eq!(
         refusal.unwrap_err().to_string(),
-        "the library file is version 13, newer than version 12, the newest this app reads"
+        "the library file is version 15, newer than version 14, the newest this app reads"
     );
 }
 
@@ -210,4 +217,54 @@ fn a_library_file_older_than_every_upgrade_is_refused_naming_both_versions() {
         refusal.unwrap_err().to_string(),
         "the library file is version 3, and this app upgrades only from version 4"
     );
+}
+
+#[test]
+fn the_upgrade_from_version_12_queues_nothing_and_a_later_save_queues_what_it_changes() {
+    let path = library_from(VERSION_12);
+    let mut asker = Asker::open(&path);
+    let read_queue = |asker: &Asker| {
+        asker
+            .in_part_work(|transaction| transaction.read_change_queue(ChangeNumber(0), 100))
+            .expect("the change queue is read")
+            .into_iter()
+            .map(|change| (change.id, change.change_number.0))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(read_queue(&asker), []);
+    let mut renamed = notebook_to_put();
+    renamed.name = "Diary".to_owned();
+    let save = Save {
+        notebooks: vec![renamed],
+        ..Save::default()
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(save))),
+        Ok(StorageAnswer::Saved)
+    );
+    assert_eq!(
+        read_queue(&asker),
+        [(ContentId::Notebook(notebook_id()), 1)]
+    );
+    asker.close();
+}
+
+#[test]
+fn the_upgrade_from_version_13_keeps_the_saved_heights_and_a_changed_block_still_forgets_them() {
+    let path = library_from(VERSION_13);
+    let mut asker = Asker::open(&path);
+    assert_eq!(
+        saved_heights(&mut asker),
+        (vec![Some(44), Some(66)], Some(22))
+    );
+    let changed = Save {
+        blocks: note_blocks(1, &["changed"], 3),
+        ..Save::default()
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(changed))),
+        Ok(StorageAnswer::Saved)
+    );
+    assert_eq!(saved_heights(&mut asker), (vec![Some(44), None], None));
+    asker.close();
 }

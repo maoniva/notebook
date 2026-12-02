@@ -1,0 +1,43 @@
+# B's edit merges with A's earlier edit of the same block, so the merged note keeps A's modified, the later, and B
+# pushes only the block. A, which has not seen B's edit, moves the note to Recently Deleted. When A's next round pulls
+# B's block of that note, the block's change is an edit of the note, which wins against the move: the note comes
+# back on both devices with B's text in it. Found by the generated run of seed 210.
+devices A B
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: type " b1."
+on B: refresh
+on A: press key backspace
+on A: refresh
+on A: wait 800 ms
+sync A
+sync B
+on B: expect note 2 blocks body "Plan the launch", body "Book the hal b1."
+on A: right click list row 2
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync A
+sync B
+on A: expect note count 2
+on B: expect note count 2
+sync all
+expect every library holds the same rows
+expect every library holds text "b1." in a live note
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on B: refresh

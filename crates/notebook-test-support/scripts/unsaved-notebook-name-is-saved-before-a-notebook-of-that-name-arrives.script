@@ -1,0 +1,51 @@
+# B renames its notebook "Travel" and C makes a notebook named "Travel" at once. C syncs first, so its notebook
+# reaches B while B's new name is still unsaved: B saves its name first, as for an edit the change names, since
+# names are unique across notebooks, and the engine numbers the notebook made later, C's. Found by a generated run
+# (seed 234).
+
+devices A B C
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on C: refresh
+on B: click menu button "Notebook written in a script"
+on B: refresh
+on B: click menu item "Rename Notebook…"
+on B: refresh
+on B: type "Travel"
+on B: press key return
+on B: refresh
+on C: click menu button "Notebook written in a script"
+on C: refresh
+on C: click menu item "New Notebook…"
+on C: refresh
+on C: type "Travel"
+on C: press key return
+on C: refresh
+sync C
+sync B
+on B: refresh
+on B: type " b1."
+on B: refresh
+on B: wait 800 ms
+on B: expect saves saved, saved
+on B: expect notebook named "Travel"
+sync all
+on A: expect library notebooks "Travel" with 2 notes, "Travel 2" with 0 notes
+on B: expect library notebooks "Travel" with 2 notes, "Travel 2" with 0 notes
+on C: expect library notebooks "Travel" with 2 notes, "Travel 2" with 0 notes
+expect every library holds text "b1." in a live note
+
+# Each device draws the change it took in, so that the script ends with every device at rest.
+on A: refresh
+on B: refresh
+on C: refresh

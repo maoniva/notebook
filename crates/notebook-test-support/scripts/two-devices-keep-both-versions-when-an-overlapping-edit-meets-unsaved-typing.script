@@ -1,0 +1,34 @@
+# A types at the end of a block and syncs. B types at the end of the same block and, before B's save is due, takes
+# A's change in. B saves its typing first, storage refuses A's block and note, whose change numbers B's save moved,
+# and the engine merges them again against what B saved: the edits start at the same text offset, so the block
+# keeps A's text and B's becomes a new block right after it. Both devices end with both versions whole.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " and bread"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+
+on B: type " and jam"
+on B: expect saves none
+on B: expect library writes none
+sync B
+on B: expect library writes save, remote change writing 0 refusing 2, remote change writing 3 refusing 0
+on B: expect note 1 blocks body "Milk and bread", body "Milk and jam"
+
+sync all
+on A: expect note 1 blocks body "Milk and bread", body "Milk and jam"
+on B: expect note 1 blocks body "Milk and bread", body "Milk and jam"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

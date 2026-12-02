@@ -1,8 +1,13 @@
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
-use notebook_store::{RequestNumber, Storage, StorageAnswer, StorageRequest, StoreError};
-use notebook_store_sqlite::start_storage_thread;
+use std::sync::mpsc::{self, Sender};
+
+use notebook_store::{
+    FilePart, PartTransaction, PartWork, PartWorkSender, RequestNumber, Storage, StorageAnswer,
+    StorageRequest, StoreError,
+};
+use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_test_support::ScratchFolder;
 
 /// The path of a library file in a new folder for one test, which goes when the test passes.
@@ -37,17 +42,57 @@ pub fn new_library() -> ScratchLibrary {
 /// A storage thread, asked one request at a time.
 pub struct Asker {
     storage: Storage,
+    part_work: PartWorkSender,
     next_number: u64,
     _library: Option<ScratchLibrary>,
 }
 
 impl Asker {
     pub fn start() -> Self {
+        Self::start_with_file_parts(Vec::new())
+    }
+
+    /// A storage thread that knows the file parts `file_parts`.
+    pub fn start_with_file_parts(file_parts: Vec<FilePart>) -> Self {
+        let (storage, part_work) =
+            start_storage_thread_with_file_parts(file_parts).expect("the storage thread starts");
+        Self::over(storage, part_work)
+    }
+
+    /// The asker of a storage thread the test started itself.
+    pub const fn over(storage: Storage, part_work: PartWorkSender) -> Self {
         Self {
-            storage: start_storage_thread().expect("the storage thread starts"),
+            storage,
+            part_work,
             next_number: 1,
             _library: None,
         }
+    }
+
+    /// Sends `work` as part work and waits for what it gives, or for why it failed.
+    pub fn in_part_work<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut PartTransaction<'_>) -> Result<T, StoreError> + Send + 'static,
+    ) -> Result<T, StoreError> {
+        self.send_part_work(work)
+            .recv()
+            .expect("the part work is finished")
+    }
+
+    /// Sends `work` as part work without waiting, and gives the channel its answer comes on.
+    pub fn send_part_work<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut PartTransaction<'_>) -> Result<T, StoreError> + Send + 'static,
+    ) -> mpsc::Receiver<Result<T, StoreError>> {
+        let (answer, answered) = mpsc::channel();
+        self.part_work
+            .send(Box::new(TestPartWork {
+                work: Some(Box::new(work)),
+                given: None,
+                answer,
+            }))
+            .expect("the storage thread is running");
+        answered
     }
 
     /// A storage thread with a new library open, which goes when the asker does and the test passes.
@@ -61,11 +106,22 @@ impl Asker {
     }
 
     pub fn ask(&mut self, request: StorageRequest) -> Result<StorageAnswer, StoreError> {
+        let number = self.send(request);
+        self.answer_to(number)
+    }
+
+    /// Sends `request` without waiting, and gives the number its reply carries.
+    pub fn send(&mut self, request: StorageRequest) -> RequestNumber {
         let number = RequestNumber(self.next_number);
         self.next_number += 1;
         self.storage
             .send(number, request)
             .expect("the storage thread is running");
+        number
+    }
+
+    /// Waits for the next reply, which must be the one to the request numbered `number`.
+    pub fn answer_to(&self, number: RequestNumber) -> Result<StorageAnswer, StoreError> {
         let reply = self
             .storage
             .wait_for_reply()
@@ -212,5 +268,29 @@ pub fn formatted_block(note: u32, number: u32, order_key: OrderKey) -> NoteBlock
             ],
         })
         .expect("a block"),
+    }
+}
+
+type TestWork<T> = Box<dyn FnOnce(&mut PartTransaction<'_>) -> Result<T, StoreError> + Send>;
+
+struct TestPartWork<T> {
+    work: Option<TestWork<T>>,
+    given: Option<T>,
+    answer: Sender<Result<T, StoreError>>,
+}
+
+impl<T: Send> PartWork for TestPartWork<T> {
+    fn run(&mut self, transaction: &mut PartTransaction<'_>) -> Result<(), StoreError> {
+        let work = self.work.take().expect("part work runs once");
+        self.given = Some(work(transaction)?);
+        Ok(())
+    }
+
+    fn finish(self: Box<Self>, outcome: Result<(), StoreError>) {
+        let Self { given, answer, .. } = *self;
+        let answered = outcome.map(|()| given.expect("the work gave a value"));
+        answer
+            .send(answered)
+            .expect("the test waits for the answer");
     }
 }

@@ -14,6 +14,7 @@ tasks:
     cmd: tools/verify.sh
     testThreads: share
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
+  generated-runs: cargo run --locked --release -p notebook-test-support --bin run-generated-runs --
   large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large
   format:
     cmd: cargo fmt --all
@@ -27,6 +28,13 @@ tasks:
   window-place: tools/window-place-linux.sh
   clipboard: tools/clipboard-linux.sh
   end-to-end: tools/end-to-end-linux.sh
+  sync-worker-test: tools/sync-worker.sh test
+  sync-worker: tools/sync-worker.sh contract
+  sync-worker-network-client: tools/sync-worker.sh network-client
+  deploy-sync-worker-test: tools/deploy-sync-worker-test.sh
+  sync-worker-dev:
+    cmd: tools/sync-worker.sh dev
+    class: light
   speed: tools/speed.sh
   speed-cold-open: cargo xtask speed cold-open
   speed-scrolling: cargo xtask speed scrolling
@@ -34,6 +42,8 @@ tasks:
   speed-typing: cargo xtask speed typing
   speed-toolbar: cargo xtask speed toolbar
   speed-saving: cargo xtask speed saving
+  speed-slice-writing: cargo xtask speed slice-writing
+  speed-saving-while-pulling: cargo xtask speed saving-while-pulling
   speed-note-list: cargo xtask speed note-list
   speed-notebooks: cargo xtask speed notebooks
   speed-search: cargo xtask speed search

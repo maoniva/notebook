@@ -1,0 +1,41 @@
+# B moves "Groceries" to Recently Deleted and makes two notes, and A takes in all three changes in one remote change.
+# A's notebook view lists the new notes after "Plan the launch", as the library does, so the viewport at the top
+# shows that note's blocks. Found by the generated run of seed 1224, where the view put each new note at its place
+# in the library's list before letting go of "Groceries", so "Plan the launch" came last; every read of the place
+# at the viewport then laid its blocks out far below it, and the app read the place again for ever.
+devices A B
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: right click list row 1
+on B: refresh
+on B: click menu item "Delete"
+on B: refresh
+on B: click button "Delete"
+on B: refresh
+on B: press keys for new note
+on B: refresh
+on B: wait 50 ms
+on B: type " b1."
+on B: refresh
+on B: press keys for new note
+on B: refresh
+on B: wait 50 ms
+on B: type " b2."
+on B: refresh
+on B: wait 800 ms
+sync B
+sync A
+on A: refresh
+on A: expect block tops 332 366
+on B: refresh

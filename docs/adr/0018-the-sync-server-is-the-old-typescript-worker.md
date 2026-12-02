@@ -17,10 +17,29 @@ app, not about a small service the app talks to over HTTP.
 
 ## Consequences
 
-- The repository holds a second toolchain: pnpm, wrangler and the Worker's own tests, outside `cargo xtask check`.
+- The repository holds a second toolchain: pnpm, wrangler and the Worker's own tests, outside `cargo xtask check`
+  and `verify`. A push to `main` or a phase branch whose commits change the server or the sync code runs one step
+  of it all the same (below, "A push that changes sync code").
 - The Rust client must match the Worker's requests and its encryption byte for byte. The scenarios the old client
   passed against the Worker are ported and run against it locally.
 - Each rule of the Worker is still read and justified in the sync design note. One that has no reason of its own
   is changed.
 - Photo storage is cut out of the copy and returns with transcription.
 - If the Worker cannot run within Cloudflare's free plan, this record is reopened.
+
+## A push that changes sync code
+
+This part is the owner's decision of 23 November 2026, and replaces "outside `verify`" for such a push. The
+pre-push hook (`.githooks/pre-push`) runs, after `verify`, the tests of `notebook-sync-net` against one local Worker
+(`livetree task sync-worker-network-client`, about 40 s, with no display, and not the step of two real programs),
+when the commits pushed change `services/sync`, a crate listed under `sync-engine` in `layers.toml`,
+`notebook-sync-contract`, or what runs those tests (`tools/sync-worker.sh`, `.config/nextest.toml`).
+`cargo xtask touches-sync` makes that choice, and has tests of its own. A push that changes none of these runs what
+it ran before, and `verify` itself still leaves the Worker's toolchain out. When Node, pnpm or wrangler is missing,
+the step fails and names `tools/setup-linux.sh` rather than skipping.
+
+- **Why.** Faults between the client and the Worker show only against the real Worker, and the scenarios of the
+  in-memory server cannot find them. Tying the step to the paths keeps the toolchain off every other push, where it
+  could find nothing.
+- **Why not the whole of `sync-worker`.** Its step of two real programs needs a virtual screen and a debug build of
+  the desktop program, and takes minutes; `livetree task sync-worker` still runs it, by hand.

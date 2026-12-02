@@ -4,11 +4,13 @@ mod logs;
 mod measuring;
 mod note_list;
 mod notebook_switching;
+mod pulling;
 mod reading;
 mod saving;
 mod scrolling;
 mod search;
 mod sidebars;
+mod slice_writing;
 mod statistics;
 mod toolbar;
 mod typing;
@@ -43,6 +45,8 @@ pub const ALL: &[Measurement] = &[
     typing::MEASUREMENT,
     toolbar::MEASUREMENT,
     saving::MEASUREMENT,
+    slice_writing::MEASUREMENT,
+    pulling::MEASUREMENT,
     note_list::MEASUREMENT,
     notebook_switching::MEASUREMENT,
     search::MEASUREMENT,

@@ -1,0 +1,75 @@
+# Four devices, none of which crashes or loses a reply. D makes a new note and syncs before it is saved; the remote
+# change it takes in brings back the note D moved to Recently Deleted, a note A made, A's move of another to Recently
+# Deleted and C's new notebook, and the notebook view then reads more blocks before D's new note. That note's block
+# is saved first, so storage reads from a block it holds: D's library goes on taking remote changes, and every
+# device settles. Found by the generated run of seed 285, where storage answered that the block is not in the
+# library, D's library stopped, and D refused every later remote change.
+devices A B C D
+notebook "Journal"
+note
+  body "Groceries"
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on A: wait 7 ms
+on B: refresh
+on B: wait 14 ms
+on C: refresh
+on C: wait 21 ms
+on D: refresh
+on D: wait 28 ms
+on A: press keys for new note
+on A: refresh
+on C: wait 50 ms
+on C: press key backspace
+on C: refresh
+on D: wait 800 ms
+on D: right click list row 2
+on D: refresh
+on D: click menu item "Delete"
+on D: refresh
+on D: click button "Delete"
+on D: refresh
+on D: wait 800 ms
+on D: press keys for new note
+on D: refresh
+on C: click menu button "Journal"
+on C: refresh
+on C: click menu item "New Notebook…"
+on C: refresh
+on C: type "travel"
+on C: press key return
+on C: refresh
+on A: wait 800 ms
+on A: right click list row 1
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync A
+on A: refresh
+sync C
+on C: refresh
+sync D
+on D: refresh
+on A: wait 800 ms
+on B: wait 800 ms
+on C: wait 800 ms
+on D: wait 800 ms
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+
+# Each device draws the change it took in, so that the script ends with every device at rest.
+on A: refresh
+on B: refresh
+on C: refresh
+on D: refresh

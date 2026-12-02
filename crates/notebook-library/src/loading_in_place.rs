@@ -97,14 +97,7 @@ impl OpenLibrary {
         }
     }
 
-    /// The block at the place of the last read around a place, once its blocks are taken in and while nothing else
-    /// has taken the place of the loaded blocks.
-    #[must_use]
-    pub const fn block_at_place(&self) -> Option<BlockId> {
-        self.block_at_place
-    }
-
-    fn load_in_place_of_loaded(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
+    pub(crate) fn send_unsaved_save(&mut self) {
         let unsaved_save = self
             .notebook
             .as_ref()
@@ -113,6 +106,17 @@ impl OpenLibrary {
         if let Some(save) = unsaved_save {
             self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
         }
+    }
+
+    /// The block at the place of the last read around a place, once its blocks are taken in and while nothing else
+    /// has taken the place of the loaded blocks.
+    #[must_use]
+    pub const fn block_at_place(&self) -> Option<BlockId> {
+        self.block_at_place
+    }
+
+    fn load_in_place_of_loaded(&mut self, request: StorageRequest, awaited: AwaitedAnswer) {
+        self.send_unsaved_save();
         self.awaited
             .retain(|(_, awaited)| !matches!(awaited, AwaitedAnswer::Blocks(_)));
         self.send(request, awaited);

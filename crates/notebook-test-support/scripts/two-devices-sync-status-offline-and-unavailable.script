@@ -1,0 +1,41 @@
+# The engine says a device is offline when a request of its round gets no reply, and that sync is unavailable when
+# the server refuses, as it does a push once the library is over its quota. Each holds until a round succeeds, and
+# the changes wait for it.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on A: type " and bread"
+on A: wait 800 ms
+on A: expect saves saved
+server loses the next reply
+sync A
+on A: expect sync status "Offline – changes will sync when you’re connected"
+
+sync A
+on A: expect sync status "Up to date"
+sync B
+on B: expect note 1 blocks body "Milk and bread"
+
+on A: press keys for move to line end
+on A: type " and jam"
+on A: wait 800 ms
+on A: expect saves saved
+server is full
+sync A
+on A: expect sync status "Sync unavailable"
+sync B
+on B: expect note 1 blocks body "Milk and bread"
+
+server has room
+sync A
+on A: expect sync status "Up to date"
+sync B
+on B: expect note 1 blocks body "Milk and bread and jam"
+on A: refresh
+on B: refresh

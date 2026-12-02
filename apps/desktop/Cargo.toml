@@ -24,6 +24,7 @@ geometry = { path = "../../crates/geometry" }
 host = { path = "../../crates/host" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
+notebook-sync-net = { path = "../../crates/notebook-sync-net" }
 
 [dev-dependencies]
 notebook-test-support = { path = "../../crates/notebook-test-support" }

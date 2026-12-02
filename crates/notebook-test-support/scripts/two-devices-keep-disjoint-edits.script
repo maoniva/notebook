@@ -1,0 +1,34 @@
+# Two devices edit different blocks of one note and each saves before either syncs. Once every device has synced
+# with nothing new, both blocks hold both edits on both devices: each change was made against a block the other
+# device left unchanged.
+
+devices A B
+note
+  body "Eggs"
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: expect caret at note 1 block 2 offset 4
+on A: type " from A"
+on B: press keys for move up
+on B: press keys for move to line end
+on B: type " from B"
+on A: wait 800 ms
+on B: wait 800 ms
+on A: expect saves saved
+on B: expect saves saved
+
+sync all
+on A: expect note 1 blocks body "Eggs from B", body "Milk from A"
+on B: expect note 1 blocks body "Eggs from B", body "Milk from A"
+on A: expect sync status "Up to date"
+on B: expect sync status "Up to date"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

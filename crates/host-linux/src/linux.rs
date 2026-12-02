@@ -17,6 +17,7 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     edit_menu: EditMenu::None,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
+    secrets: host_contract::Secrets::DeviceOnly,
     window_growth: host_contract::WindowGrowth::EitherSide,
 };
 

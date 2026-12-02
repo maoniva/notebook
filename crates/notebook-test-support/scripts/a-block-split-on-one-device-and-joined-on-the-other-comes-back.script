@@ -1,0 +1,39 @@
+# A splits a block in two while B joins that block to the one before it. The two edits meet: A's split changes the
+# block's text and makes a new block after it, and B's join deletes the block and moves its text into the one before.
+# Nothing either device typed is lost, and the block B deleted comes back, so every library ends with the same rows
+# and every word written on either device.
+devices A B
+note
+  body "Eggs"
+  body "Milk and bread"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: press keys for move to line start
+on A: press keys for move right
+on A: press keys for move right
+on A: press keys for move right
+on A: press keys for move right
+on A: press keys for split block
+on A: expect note 1 blocks body "Eggs", body "Milk", body " and bread"
+on A: wait 800 ms
+on A: expect saves saved
+on B: press keys for move to line start
+on B: press keys for delete backward
+on B: expect note 1 blocks body "EggsMilk and bread"
+on B: wait 800 ms
+on B: expect saves saved
+
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect every live note holds a block
+expect unique order keys and notebook names
+expect every library holds text "Milk" in a live note
+expect every library holds text " and bread" in a live note
+
+on A: refresh
+on B: refresh

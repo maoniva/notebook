@@ -9,8 +9,11 @@ doc-valid-idents = ["UIKit", "AppKit", ".."]
 # Android and Redox dependencies; `hashbrown` comes twice because wgpu's Vulkan memory allocator, gpu-allocator 0.28,
 # asks for an older one than parley's fontique. Only `host` and `drawing-vello` see them (docs/architecture.md,
 # rule 3), and none can be lined up from here. `windows` and its parts, and `windows-link`, come twice through
-# clipboard-rs 0.3.5's and wgpu-hal 30.0.2's Windows dependencies, which no build of ours compiles.
+# clipboard-rs 0.3.5's and wgpu-hal 30.0.2's Windows dependencies, which no build of ours compiles. ring 0.17.14, the
+# newest, under rustls in `notebook-sync-net`, asks for `getrandom` 0.2 and, on Windows, `windows-sys` 0.52 with its
+# `windows-targets` and their `windows_*` parts, older than the rest of the workspace's.
 allowed-duplicate-crates = [
+    "getrandom",
     "hashbrown",
     "jni-sys",
     "libloading",
@@ -24,6 +27,16 @@ allowed-duplicate-crates = [
     "windows-link",
     "windows-result",
     "windows-strings",
+    "windows-sys",
+    "windows-targets",
+    "windows_aarch64_gnullvm",
+    "windows_aarch64_msvc",
+    "windows_i686_gnu",
+    "windows_i686_gnullvm",
+    "windows_i686_msvc",
+    "windows_x86_64_gnu",
+    "windows_x86_64_gnullvm",
+    "windows_x86_64_msvc",
     "x11rb",
     "x11rb-protocol",
 ]

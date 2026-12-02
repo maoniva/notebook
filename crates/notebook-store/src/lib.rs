@@ -6,15 +6,19 @@
 //! tables and the statements.
 
 mod app_data_folder;
+mod change_queue;
 mod choices;
 mod database;
 mod deleted_notes;
 mod environments;
 mod error;
+mod file_parts;
 mod library_file;
 mod list_numbering_above;
+mod part_work;
 mod read;
 mod read_around;
+mod remote_change;
 mod requests;
 mod rows;
 mod save;
@@ -26,9 +30,15 @@ mod walk;
 mod window_place;
 
 pub use app_data_folder::{APP_DATA_FOLDER_PREFIXES, app_data_folders_holding};
+pub use change_queue::{ChangeNumber, Content, ContentId, QueuedChange, StoredContent};
 pub use database::{Database, DatabaseError, Row, Value};
 pub use error::StoreError;
+pub use file_parts::FilePart;
 pub use library_file::{LIBRARY_FILE_VERSION, library_file_tables_fingerprint};
+pub use part_work::{PartTransaction, PartWork, PartWorkSender};
+pub use remote_change::{
+    RemoteChange, RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, StoredNote,
+};
 pub use requests::{
     BlocksAround, BlocksRead, BlocksRequest, DeletedNote, Direction,
     FingerprintedTextLayoutEnvironment, LaunchAnchor, LaunchRequest, LaunchedNotebook,
@@ -39,5 +49,5 @@ pub use requests::{
 };
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,
-    storage_link,
+    storage_link, storage_link_with_file_parts,
 };

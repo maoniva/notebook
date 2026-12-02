@@ -1,0 +1,55 @@
+# B renames its notebook "Travel" and, before the rename is saved, takes in A's edit. Storage answers a remote change
+# it writes with every notebook as stored, so B saves the rename first and keeps showing "Travel"; a new notebook
+# named "Work" then saves beside it, and the text typed in it reaches A. Found by the generated runs of seeds 1044
+# and 1045, where B showed the stored "Journal" again, made a notebook "travel", and storage refused the save that
+# held both names, with the text typed in the new notebook.
+devices A B
+notebook "Journal"
+note
+  body "Groceries"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-19 09:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: type " a1."
+on A: wait 800 ms
+sync A
+on A: refresh
+on B: click menu button "Journal"
+on B: refresh
+on B: click menu item "Rename Notebook…"
+on B: refresh
+on B: type "Travel"
+on B: press key return
+on B: refresh
+sync B
+on B: refresh
+on B: expect notebook named "Travel"
+on B: expect saves saved
+on B: click menu button "Travel"
+on B: refresh
+on B: click menu item "New Notebook…"
+on B: refresh
+on B: type "Work"
+on B: press key return
+on B: refresh
+on B: wait 50 ms
+on B: type " b2."
+on B: refresh
+on B: wait 800 ms
+on B: expect saves saved, saved
+sync all
+expect every device syncs twice with nothing new
+expect every library holds the same rows
+expect every live note holds a block
+expect unique order keys and notebook names
+expect every library holds text "b2." in a live note
+on A: expect notebook named "Travel"
+on A: expect note 1 blocks body "Groceries a1."
+
+# Each device draws the change it took in, so that the script ends with every device at rest.
+on A: refresh
+on B: refresh

@@ -44,6 +44,12 @@ impl NotebookApp {
         self
     }
 
+    /// Whether the clock stands still ([`Self::with_clock_standing_still`]).
+    #[must_use]
+    pub const fn clock_stands_still(&self) -> bool {
+        self.wall_clock.stands_still
+    }
+
     pub(super) fn wall_time(&self, time: HostTime) -> Time {
         if self.wall_clock.stands_still {
             self.wall_clock.launch_time
@@ -70,6 +76,7 @@ impl NotebookApp {
     pub(super) fn save(&mut self, time: HostTime) {
         let view = self.view_to_save();
         if self.library.save(view, self.wall_time(time)) {
+            self.tell_engine(notebook_sync_contract::ToEngine::Saved);
             self.search_again();
         }
         self.ask_for_the_save_wake();
@@ -105,13 +112,14 @@ impl NotebookApp {
             self.close_deadline = None;
             self.wakes.close_retry = None;
             self.requests.push(HostRequest::Close);
+            self.tell_engine(notebook_sync_contract::ToEngine::Close);
         } else {
             self.wakes.close_retry =
                 Some(HostTime(time.0 + CLOSE_SAVE_RETRY_INTERVAL).min(deadline));
         }
     }
 
-    fn view_to_save(&self) -> Option<ViewToSave> {
+    pub(super) fn view_to_save(&self) -> Option<ViewToSave> {
         let state = self.host_state?;
         let view = self.view.as_ref()?;
         let environment =

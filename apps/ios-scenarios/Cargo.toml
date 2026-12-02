@@ -20,3 +20,5 @@ host-ios = { path = "../../crates/host-ios" }
 host-ios-scenarios = { path = "../../crates/host-ios-scenarios" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
+notebook-sync-net = { path = "../../crates/notebook-sync-net" }
+notebook-test-support = { path = "../../crates/notebook-test-support" }

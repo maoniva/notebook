@@ -1,7 +1,8 @@
 # Roadmap
 
 Phases 0 and 1 are built. Phase 2 is the current work, and its spec is issue #121. Phase 3's spec is issue #147,
-with its design in `docs/design/sync.md`. Everything after that is a list of intentions, not a plan.
+with its design in `docs/design/sync.md`. Phase 4 has six approved specs and its build has not started. Everything
+after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
 | Phase | Result | Where it is proven |
@@ -104,12 +105,36 @@ issue #147 and the design is `docs/design/sync.md`.
   device settles on the oldest.
 - Sync always on, with its status at the foot of the notes sidebar, and no settings sheet.
 
-## After Phase 3
+## Phase 4: settings and transcription
+
+Goal: the Swift app's settings and transcription, and three things it never had: a correction carried to the same
+word elsewhere in a generation run, a confirmed part of a date carried to later notes, and replacements a person
+makes where the model flagged nothing. Each sub-phase has its own approved spec, its own design note, its own phase
+branch and its own pull request into `main`.
+
+| Sub-phase | Spec | Starts once these have merged into `main` |
+|---|---|---|
+| 4.1 Settings | #185 | Phases 2 and 3 |
+| 4.2 Model text | #181 | Phases 2 and 3 |
+| 4.3 Transcribing | #187 | 4.1 and 4.2 |
+| 4.4 Photos and transcriptions across devices | #188 | 4.3, and the conversion run on the Mac library |
+| 4.5 Review | #191 | 4.3 |
+| 4.6 The info sidebar and viewers | #193 | 4.4 and 4.5 |
+
+- The order is four steps: 4.1 beside 4.2, then 4.3, then 4.4 beside 4.5, then 4.6.
+- A sub-phase's branch is cut from `main` and never from another phase branch. A design note may be written
+  sooner, on a branch off the newest phase branch.
+- The tool that converts transcriptions imported from the Swift app (#184) is the last ticket of 4.2. The owner
+  runs it on the Mac library after 4.2 merges and before 4.4 starts; no agent runs it.
+- Each spec issue is blocked, in the issue tracker, by the specs and the tickets of Phases 2 and 3 it builds on.
+
+## After Phase 4
 
 Not planned and not approved:
 
-- Settings beyond sync, and appearance.
-- Turning photographs into notes, as the Swift app does.
+- The sync section of settings: turning sync off, the link code, the recovery key, the device list and the server
+  address.
+- Translation and other model features.
 - Screen reader support. Phase 2 gives every control a role and a label; publishing them to the platform is its
   own phase.
 - More platforms: Android, the web and Windows.

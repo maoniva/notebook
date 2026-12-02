@@ -22,10 +22,14 @@ pub const DESKTOP_PROGRAM: &str = "target/release/notebook-desktop";
 pub const READING_PROGRAM: &str = "target/release/measure-reading";
 /// The program that times saving on the interface thread.
 pub const SAVING_PROGRAM: &str = "target/release/measure-saving";
+/// The program that times writing a slice of blocks on the storage thread.
+pub const SLICE_WRITING_PROGRAM: &str = "target/release/measure-slice-writing";
 /// The program that times the note list on the test host.
 pub const NOTE_LIST_PROGRAM: &str = "target/release/measure-note-list";
 /// The program that times switching notebooks on the test host.
 pub const NOTEBOOK_SWITCHING_PROGRAM: &str = "target/release/measure-notebook-switching";
+/// The program that times typing and saving on the test host while a pull is applied.
+pub const SAVING_WHILE_PULLING_PROGRAM: &str = "target/release/measure-saving-while-pulling";
 /// The program that times searching from the notes sidebar on the test host.
 pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
 /// The program that times opening and closing the sidebars on the test host.
@@ -62,11 +66,15 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "--bin",
                 "measure-saving",
                 "--bin",
+                "measure-slice-writing",
+                "--bin",
                 "measure-note-list",
                 "--bin",
                 "measure-notebook-switching",
                 "--bin",
                 "measure-search",
+                "--bin",
+                "measure-saving-while-pulling",
                 "--bin",
                 "measure-sidebars",
                 "--bin",

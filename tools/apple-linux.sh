@@ -12,6 +12,21 @@ signing_folder=${NOTEBOOK_SIGNING_FOLDER:-$HOME/.config/notebook-rust-signing}
 ios_sdk_link=$apple_folder/sdks/iPhoneOS.sdk
 mac_sdk_link=$apple_folder/sdks/MacOSX.sdk
 
+# Writes the certificate of signing.p12 in the signing folder, opened with its password in p12-password, to the
+# file given, in DER, or fails saying which file is missing or unreadable.
+signing_certificate() {
+    for file in signing.p12 p12-password; do
+        [ -f "$signing_folder/$file" ] || { echo "$signing_folder/$file is missing" >&2; exit 1; }
+    done
+    openssl pkcs12 -in "$signing_folder/signing.p12" -passin "file:$signing_folder/p12-password" -nokeys -clcerts \
+        -out "$1.pem" 2>/dev/null \
+        || openssl pkcs12 -legacy -in "$signing_folder/signing.p12" -passin "file:$signing_folder/p12-password" \
+            -nokeys -clcerts -out "$1.pem" 2>/dev/null \
+        || { echo "openssl cannot read the certificate in $signing_folder/signing.p12 with its password" >&2; exit 1; }
+    openssl x509 -in "$1.pem" -outform der -out "$1"
+    rm -f "$1.pem"
+}
+
 # Prints a short hash of every file under assets/icon with its path, so that a changed icon gives a new key.
 icon_key() {
     (cd "$repository_root/assets/icon" && find . -type f -print | LC_ALL=C sort | while IFS= read -r file; do

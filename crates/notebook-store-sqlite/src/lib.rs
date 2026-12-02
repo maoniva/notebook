@@ -7,7 +7,10 @@
 use std::path::Path;
 use std::thread;
 
-use notebook_store::{Database, DatabaseError, Row, Storage, Value, storage_link};
+use notebook_store::{
+    Database, DatabaseError, FilePart, PartWorkSender, Row, Storage, Value,
+    storage_link_with_file_parts,
+};
 use rusqlite::types::Value as SqliteValue;
 use rusqlite::{Connection, ToSql};
 
@@ -19,13 +22,30 @@ use rusqlite::{Connection, ToSql};
 ///
 /// Returns an error when the operating system cannot start a thread.
 pub fn start_storage_thread() -> std::io::Result<Storage> {
-    let (storage, server) = storage_link();
+    start_storage_thread_with_file_parts(Vec::new()).map(|(storage, _part_work)| storage)
+}
+
+/// Starts the storage thread, which brings each of `file_parts` up to its version whenever it opens a library file,
+/// and returns the caller's end of its link and the end that part work is sent through.
+///
+/// The thread ends when it is sent `StorageRequest::Close` or when both returned ends, and every copy of the second,
+/// are dropped.
+///
+/// # Errors
+///
+/// Returns an error when the operating system cannot start a thread.
+pub fn start_storage_thread_with_file_parts(
+    file_parts: Vec<FilePart>,
+) -> std::io::Result<(Storage, PartWorkSender)> {
+    let (storage, server) = storage_link_with_file_parts(file_parts);
+    let part_work = server.part_work_sender();
     thread::Builder::new()
         .name("storage".to_owned())
         .spawn(move || server.serve(SqliteDatabase::open))?;
-    Ok(storage)
+    Ok((storage, part_work))
 }
 
+#[derive(Debug)]
 struct SqliteDatabase(Connection);
 
 impl SqliteDatabase {
@@ -112,5 +132,21 @@ impl Database for SqliteDatabase {
         std::fs::copy(path, copy)
             .map(|_| ())
             .map_err(|error| DatabaseError::new(format!("the copy cannot be written: {error}")))
+    }
+
+    fn write_ahead_log_bytes(&self) -> Result<u64, DatabaseError> {
+        let path = self
+            .0
+            .path()
+            .ok_or_else(|| DatabaseError::new("the database is not a file"))?;
+        let mut log_path = std::ffi::OsString::from(path);
+        log_path.push("-wal");
+        match std::fs::metadata(&log_path) {
+            Ok(metadata) => Ok(metadata.len()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(DatabaseError::new(format!(
+                "the size of the log cannot be read: {error}"
+            ))),
+        }
     }
 }

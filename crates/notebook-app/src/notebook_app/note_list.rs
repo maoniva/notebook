@@ -6,7 +6,8 @@ use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
     HeaderAsk, NoteList, NoteListBands, NoteListPlace, NoteListRows, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow, strip_trailing_gutter,
+    NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow, SyncStatusLine,
+    strip_trailing_gutter,
 };
 
 use super::NotebookApp;
@@ -50,6 +51,7 @@ impl NotebookApp {
         self.sidebars.notes_sidebar_put_away = false;
         self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme));
         self.sidebars.search_field = Some(SearchField::new(theme));
+        self.sidebars.sync_status_line = Some(SyncStatusLine::new(theme));
         self.keep_note_list_in_place(time);
     }
 
@@ -61,12 +63,13 @@ impl NotebookApp {
             return;
         }
         self.sidebars.notes_sidebar_put_away = stays_put_away;
-        let switcher_place = self.notes_sidebar_place().filter(|_| shows);
-        self.place_notebook_switcher(switcher_place, time);
         let Some(place) = self.notes_sidebar_place() else {
+            self.place_sync_status_line(None, None);
+            self.place_notebook_switcher(None, 0.0, time);
             return;
         };
-        let on_strip = self.notes_sidebar_on_strip(place.content, time);
+        let (on_strip, sync_status_band) =
+            self.place_sync_status_line_and_switcher(place, shows, time);
         self.place_notes_header_and_search_field((place, on_strip), shows, time);
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
@@ -94,6 +97,7 @@ impl NotebookApp {
             NoteListPlace {
                 content: place.content,
                 shown: place.shown,
+                sync_status_band,
                 bands: on_strip.map_or(NoteListBands::Beside, |room| room.list_bands()),
             },
             rows.len(),
@@ -102,6 +106,29 @@ impl NotebookApp {
         if note_list.follow_note_read((note_read, rows), time) {
             self.requests.push(HostRequest::Frame);
         }
+    }
+
+    fn place_sync_status_line_and_switcher(
+        &mut self,
+        place: interface_kit::SidebarPlace,
+        shows: bool,
+        time: HostTime,
+    ) -> (Option<NotesSidebarOnStrip>, f32) {
+        let on_strip = self.notes_sidebar_on_strip(place.content, time);
+        let switcher_place = shows.then_some(place);
+        let sync_status_band =
+            self.place_sync_status_line(switcher_place, on_strip.map(|room| room.foot()));
+        let on_strip = on_strip.map(|room| NotesSidebarOnStrip {
+            sync_status_band,
+            ..room
+        });
+        let switcher_band = if on_strip.is_some() {
+            0.0
+        } else {
+            sync_status_band
+        };
+        self.place_notebook_switcher(switcher_place, switcher_band, time);
+        (on_strip, sync_status_band)
     }
 
     pub(super) fn note_list_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -208,6 +235,9 @@ impl NotebookApp {
         if let Some(field) = self.sidebars.search_field.as_ref() {
             field.draw(display_list);
         }
+        if let Some(line) = self.sidebars.sync_status_line.as_ref() {
+            line.draw(display_list);
+        }
     }
 
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
@@ -265,6 +295,9 @@ impl NotebookApp {
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.describe(sidebar, descriptions);
+        }
+        if let Some(line) = self.sidebars.sync_status_line.as_ref() {
+            line.describe(sidebar, descriptions);
         }
     }
 
@@ -342,6 +375,7 @@ impl NotebookApp {
             covered_bottom: area.covered.bottom,
             keyboard: geometry::pixels_from_f64(rising.value(time)),
             trailing_gutter: strip_trailing_gutter(&theme_for(state)),
+            sync_status_band: 0.0,
         })
     }
 

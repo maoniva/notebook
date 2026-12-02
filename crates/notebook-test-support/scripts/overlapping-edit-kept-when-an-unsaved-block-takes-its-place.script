@@ -1,0 +1,30 @@
+# Overlapping edits keep both versions even when a block made on this device and not yet saved takes the place the
+# kept version was given: the save made before the remote change is written puts the new block there, storage
+# refuses the kept block, and with it the server's text of the block, so the device's own text is merged again and
+# kept at a place that is free.
+
+devices A B
+note
+  body "Plan the launch"
+  body "Book the hall"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " in May"
+on A: wait 800 ms
+sync A
+on B: type " for Friday"
+on B: wait 800 ms
+on B: expect saves saved
+on B: press key return
+
+sync B
+on B: expect note 1 blocks body "Plan the launch", body "Book the hall in May", body "Book the hall for Friday", body ""
+sync all
+on A: expect note 1 blocks body "Plan the launch", body "Book the hall in May", body "Book the hall for Friday", body ""
+
+on A: refresh
+on B: refresh

@@ -1,0 +1,161 @@
+use notebook_merge::{
+    MovedBlock, NamedNotebook, NoteFields, NotebookFields, merge_note, merge_notebook,
+    order_key_clash, unique_notebook_names,
+};
+use notebook_model::{NotebookId, Time};
+
+use crate::support::{block_id, id, key};
+
+const START: i64 = 1_700_000_000_000;
+
+const fn at(seconds: i64) -> Time {
+    Time::from_unix_millis(START + seconds * 1000)
+}
+
+const fn note() -> NoteFields {
+    NoteFields {
+        notebook: NotebookId::new(id(0xb1)),
+        created: at(0),
+        modified: at(0),
+        written: None,
+        deleted: None,
+    }
+}
+
+#[test]
+fn a_note_keeps_the_later_modified_and_an_edit_wins_against_a_move_to_recently_deleted() {
+    let local = NoteFields {
+        modified: at(20),
+        deleted: Some(at(5)),
+        ..note()
+    };
+    let remote = NoteFields {
+        modified: at(10),
+        ..note()
+    };
+    assert_eq!(
+        merge_note(Some(&note()), &local, &remote),
+        NoteFields {
+            modified: at(20),
+            ..note()
+        }
+    );
+}
+
+#[test]
+fn a_note_one_side_restored_and_the_other_deleted_again_is_restored() {
+    let deleted = NoteFields {
+        deleted: Some(at(1)),
+        ..note()
+    };
+    let restored = NoteFields {
+        deleted: None,
+        ..deleted
+    };
+    let deleted_again = NoteFields {
+        deleted: Some(at(9)),
+        ..deleted
+    };
+    assert_eq!(
+        merge_note(Some(&deleted), &restored, &deleted_again).deleted,
+        None
+    );
+    assert_eq!(
+        merge_note(Some(&deleted), &deleted_again, &restored).deleted,
+        None
+    );
+}
+
+#[test]
+fn a_note_moved_to_recently_deleted_on_one_side_only_stays_there() {
+    let local = NoteFields {
+        deleted: Some(at(5)),
+        ..note()
+    };
+    assert_eq!(merge_note(Some(&note()), &local, &note()), local);
+    assert_eq!(merge_note(Some(&note()), &note(), &local), local);
+}
+
+#[test]
+fn a_written_day_merges_three_ways_and_a_clash_takes_the_servers() {
+    let base = NoteFields {
+        written: Some(17_959),
+        ..note()
+    };
+    let local = NoteFields {
+        written: Some(18_356),
+        ..note()
+    };
+    assert_eq!(merge_note(Some(&base), &local, &base).written, Some(18_356));
+    let remote = NoteFields {
+        written: None,
+        ..note()
+    };
+    assert_eq!(merge_note(Some(&base), &local, &remote).written, None);
+}
+
+#[test]
+fn a_notebook_renamed_on_one_side_takes_that_name_and_on_both_the_servers() {
+    let named = |name: &str| NotebookFields {
+        name: name.to_owned(),
+        created: at(0),
+    };
+    assert_eq!(
+        merge_notebook(Some(&named("Notes")), &named("Work"), &named("Notes")),
+        named("Work")
+    );
+    assert_eq!(
+        merge_notebook(Some(&named("Notes")), &named("Work"), &named("Home")),
+        named("Home")
+    );
+}
+
+fn notebook(last: u8, name: &str, seconds: i64) -> NamedNotebook {
+    NamedNotebook {
+        id: NotebookId::new(id(last)),
+        name: name.to_owned(),
+        created: at(seconds),
+    }
+}
+
+#[test]
+fn of_two_notebooks_of_one_name_the_later_is_numbered_without_regard_to_case() {
+    assert_eq!(
+        unique_notebook_names(&[notebook(2, "journal", 10), notebook(1, "Journal", 5)]),
+        vec![(NotebookId::new(id(2)), "journal 2".to_owned())]
+    );
+}
+
+#[test]
+fn a_numbered_name_skips_the_numbers_other_notebooks_hold() {
+    assert_eq!(
+        unique_notebook_names(&[
+            notebook(1, "Journal", 5),
+            notebook(2, "Journal 2", 1),
+            notebook(3, "Journal", 10),
+            notebook(4, "Journal", 10),
+        ]),
+        vec![
+            (NotebookId::new(id(3)), "Journal 3".to_owned()),
+            (NotebookId::new(id(4)), "Journal 4".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn of_two_blocks_at_one_order_key_the_smaller_id_keeps_it() {
+    assert_eq!(
+        order_key_clash(block_id(2), block_id(7), &key(&[0x80]), Some(&key(&[0x90]))),
+        MovedBlock {
+            id: block_id(7),
+            order_key: key(&[0x88]),
+        }
+    );
+    assert_eq!(
+        order_key_clash(block_id(7), block_id(2), &key(&[0x80]), None),
+        MovedBlock {
+            id: block_id(7),
+            order_key: key(&[0x81]),
+        }
+    );
+}

@@ -199,6 +199,59 @@ pub enum ServiceRequest {
         /// The formats the app can paste.
         formats: Vec<String>,
     },
+    /// Read every secret the host's key store holds in `store`. Answered with [`ServiceResult::SecretsRead`].
+    ReadSecrets {
+        /// Which items.
+        store: SecretStore,
+    },
+    /// Keep `bytes` as the secret `account` of `store`, unless the store holds that account already, which is never
+    /// overwritten. Answered with [`ServiceResult::SecretWritten`] or [`ServiceResult::SecretAlreadyThere`].
+    WriteSecret {
+        /// Which items.
+        store: SecretStore,
+        /// The secret's name within the store, such as a library id.
+        account: String,
+        /// The secret.
+        bytes: SecretBytes,
+    },
+    /// Remove the secret `account` of `store`, from every device it reached when the store is shared. Answered with
+    /// [`ServiceResult::SecretDeleted`], whether or not the store held it.
+    DeleteSecret {
+        /// Which items.
+        store: SecretStore,
+        /// The secret's name within the store.
+        account: String,
+    },
+}
+
+/// The items of the host's key store a request names.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SecretStore {
+    /// The app's name for the items, such as `com.example.app.library-key`. On a host that keeps secrets in
+    /// files, its last part after a `.` names the folder they are kept in.
+    pub service: String,
+    /// The items reach the person's other devices, where the host's [`Secrets`](crate::Secrets) is
+    /// [`Shared`](crate::Secrets::Shared), as library keys do; or they stay on this device, as the device key does.
+    pub shared: bool,
+}
+
+/// One secret of the host's key store.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Secret {
+    /// Its name within the store.
+    pub account: String,
+    /// The secret.
+    pub bytes: SecretBytes,
+}
+
+/// The bytes of a secret, which show only their count when printed, so that no log holds a secret.
+#[derive(Clone, Default, PartialEq, Eq, Hash)]
+pub struct SecretBytes(pub Vec<u8>);
+
+impl std::fmt::Debug for SecretBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SecretBytes({} bytes)", self.0.len())
+    }
 }
 
 /// A haptic, named for what the person's gesture did, so each host plays the feel its platform gives that moment.
@@ -225,6 +278,14 @@ pub enum ServiceResult {
     HapticPlayed,
     /// Whether the clipboard holds any of the formats asked about.
     ClipboardChecked(bool),
+    /// Every secret of the store asked about, in no particular order.
+    SecretsRead(Vec<Secret>),
+    /// The store keeps the secret written.
+    SecretWritten,
+    /// The store held the account already, with these bytes, and kept them.
+    SecretAlreadyThere(SecretBytes),
+    /// The store holds no secret of that account.
+    SecretDeleted,
     /// The service did nothing.
     Failed(ServiceFailure),
 }
@@ -271,7 +332,7 @@ impl ClipboardContent {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClipboardRepresentation {
     /// The format's name: [`PLAIN_TEXT_FORMAT`], another MIME type, or an app's own name such as
-    /// `com.maoniva.notebook.fragment`.
+    /// `com.example.app.fragment`.
     pub format: String,
     /// The content in that format.
     pub bytes: Vec<u8>,

@@ -16,7 +16,8 @@ use crate::{DrawnPlaces, Drift, NotebookApp};
 /// For each frame after its first, it writes how far the block that drifted most moved on screen by other than the
 /// scroll since the frame before: a line `frame drift: pixels=<n>`, 0 when none drifted. For every frame it writes
 /// how much of the viewport's height it drew as paper in place of blocks not laid out yet: a line
-/// `frame paper in place of blocks: pixels=<n>`.
+/// `frame paper in place of blocks: pixels=<n>`. Each frame whose sync status line says other words than the frame
+/// before writes them too, as `sync status: <words>`, so a run shows how far sync got.
 ///
 /// Logging controls too ([`Self::logging_controls`]), after each frame that placed, added or removed a control it
 /// writes a line `controls:`, then a line for each control as the app describes it, in the order drawn:
@@ -29,6 +30,7 @@ pub struct DriftLog {
     app: NotebookApp,
     destination: Box<dyn Write>,
     last_places: Option<DrawnPlaces>,
+    last_sync_status_line: Option<&'static str>,
     last_controls: Option<String>,
 }
 
@@ -49,6 +51,7 @@ impl DriftLog {
             app,
             destination,
             last_places: None,
+            last_sync_status_line: None,
             last_controls: None,
         }
     }
@@ -117,6 +120,13 @@ impl App for DriftLog {
         )
         .unwrap_or_default();
         self.last_places = Some(places);
+        let sync_status_line = self.app.sync_status_line();
+        if sync_status_line != self.last_sync_status_line {
+            if let Some(words) = sync_status_line {
+                writeln!(self.destination, "sync status: {words}").unwrap_or_default();
+            }
+            self.last_sync_status_line = sync_status_line;
+        }
         self.write_controls();
         frame
     }

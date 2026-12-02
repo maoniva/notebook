@@ -336,6 +336,24 @@ pub trait ScriptHost {
     /// when its platform wakes it.
     fn pass_thread_wakes(&mut self);
 
+    /// Answers the app's key store requests from `key_store` from now on, and after each launch again.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, as for a host that answers from the platform's own key store.
+    fn use_key_store(&mut self, key_store: host_test::TestKeyStore) -> Result<(), String> {
+        let _ = key_store;
+        Err("only the test host answers from a test key store".to_owned())
+    }
+
+    /// The test key store the host answers from, if it was given one.
+    fn key_store(&mut self) -> Option<&mut host_test::TestKeyStore> {
+        None
+    }
+
+    /// Answers every key store request the app made that has no reply yet.
+    fn answer_key_store_requests(&mut self) {}
+
     /// Tells the host the step on `line` of the script, whose words are `text`, is about to be taken.
     fn step_starting(&mut self, line: usize, text: &str) {
         let _ = (line, text);

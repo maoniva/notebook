@@ -6,8 +6,10 @@ mod block_lines;
 mod clipboard_steps;
 mod controls_run;
 mod described_steps;
+mod devices_run;
 mod drawn_frames;
 mod expectations;
+mod generated_run;
 mod haptic_steps;
 mod input_method_steps;
 mod key_steps;
@@ -24,10 +26,12 @@ mod run;
 mod saving_steps;
 mod scene;
 mod script_host;
+mod scripted_sync;
 mod scroller_steps;
 mod sidebar_steps;
 mod steps;
 mod stored_image;
+mod sync_steps;
 mod toolbar_steps;
 mod touch_steps;
 mod window_steps;
@@ -44,12 +48,14 @@ use crate::generated_library::write_library_file;
 use crate::recipe::Recipe;
 use crate::script::controls_run::ControlsRun;
 use crate::script::library_names::LibraryNames;
-use crate::script::run::ScriptRun;
+use crate::script::run::{RunPlace, ScriptRun};
 use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
 use crate::script::steps::{BlockName, Step, read_step};
+use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
 use host_test_apps::ControlsPage;
 
+pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shortest_failing};
 pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::mouse_phase::MousePhase;
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
@@ -349,6 +355,18 @@ fn take_steps(
         StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
         StepOrStart::Step(..) | StepOrStart::Start(_) => None,
     });
+    scene.sync_engine_scripted |= steps.iter().any(|(_, step)| {
+        matches!(
+            step,
+            StepOrStart::Step(Step::Sync(SyncStep::RemoteChangePutsText { .. }), _)
+        )
+    });
+    if !scene.devices.is_empty() {
+        if pages == PagesOfControls::PassedOver {
+            return Ok(());
+        }
+        return take_steps_on_devices(&scene, stored_images, open_host, &steps);
+    }
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
         let Some(mut run) = ScriptRun::start(&scene, *host, stored_images, open_host)? else {
@@ -367,6 +385,34 @@ fn take_steps(
                 kept_library: Some(run.keep_library()),
             });
         }
+    }
+    Ok(())
+}
+
+fn take_steps_on_devices(
+    scene: &Scene,
+    stored_images: &Path,
+    open_host: &mut OpenScriptHost<'_>,
+    steps: &[(usize, StepOrStart)],
+) -> Result<(), FailedRun> {
+    let steps: Vec<(usize, &Step, &str)> = steps
+        .iter()
+        .filter_map(|(line, step)| match step {
+            StepOrStart::Step(step, text) => Some((*line, step, text.as_str())),
+            StepOrStart::Start(_) => None,
+        })
+        .collect();
+    for host in &scene.hosts {
+        let place = RunPlace {
+            host: *host,
+            stored_images,
+        };
+        devices_run::take_steps_on_devices(scene, place, open_host, &steps).map_err(
+            |(failure, kept_library)| FailedRun {
+                failure,
+                kept_library,
+            },
+        )?;
     }
     Ok(())
 }

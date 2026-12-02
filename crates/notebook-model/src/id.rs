@@ -55,6 +55,14 @@ impl Id {
         Self(bytes)
     }
 
+    /// The time it was made, to the millisecond, as its first 48 bits hold it.
+    #[must_use]
+    pub fn time(self) -> Time {
+        let mut millis = [0; 8];
+        millis[2..].copy_from_slice(&self.0[..6]);
+        Time::from_unix_millis(i64::from_be_bytes(millis))
+    }
+
     /// Takes the 16 bytes of an id, such as one read back from storage.
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 16]) -> Self {

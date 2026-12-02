@@ -5,10 +5,9 @@ use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
 };
 use notebook_editor::ActionRow;
-use notebook_model::{NoteId, Time};
-use notebook_store::{Save, ViewportAnchorToSave};
+use notebook_model::NoteId;
+use notebook_store::Save;
 
-use crate::generated_library::{make_library_file, write_library_file};
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
 use crate::script::drawn_frames::DrawnFrames;
@@ -18,11 +17,15 @@ use crate::script::library_names::LibraryNames;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
-use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, SavedAnchor, Step};
+use crate::script::scripted_sync::ScriptedSync;
+use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
 use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
-use launching::{AppSettings, launched_app};
+use launching::{AppSettings, LaunchedSync, launched_app};
+pub use launching::{DeviceSync, RunPlace};
+pub use sync_checks::DeviceStart;
+use sync_checks::prepared_library;
 
 mod block_checks;
 mod clipboard_checks;
@@ -40,6 +43,7 @@ mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
 mod sidebar_checks;
+mod sync_checks;
 mod toolbar_checks;
 mod touch_checks;
 mod window_checks;
@@ -59,7 +63,6 @@ pub struct ScriptRun {
     names: LibraryNames,
     library_folder: ScratchFolder,
     library_path: PathBuf,
-    launched_at: Time,
     app_settings: AppSettings,
     pointer_shape: Option<PointerShape>,
     storage: RecordedStorage,
@@ -68,6 +71,8 @@ pub struct ScriptRun {
     text_input_requests: Vec<String>,
     window_growths: Vec<(f32, f32)>,
     fingers_at: Option<Point>,
+    sync: Option<DeviceSync>,
+    scripted_sync: Option<ScriptedSync>,
     menu_bar: Vec<host_contract::MenuBarMenu>,
 }
 
@@ -80,28 +85,43 @@ impl ScriptRun {
         stored_images: &Path,
         open_host: &mut OpenScriptHost<'_>,
     ) -> Result<Option<Self>, Failure> {
+        let place = RunPlace {
+            host,
+            stored_images,
+        };
+        Self::start_device(scene, place, open_host, None)
+    }
+
+    /// Starts a run as [`Self::start`] does, as one of several devices when `device` says which: the device that
+    /// holds the library first pushes the scene's library before its app launches, and the others pull it into a
+    /// new file.
+    pub fn start_device(
+        scene: &Scene,
+        place: RunPlace<'_>,
+        open_host: &mut OpenScriptHost<'_>,
+        device: Option<DeviceStart<'_>>,
+    ) -> Result<Option<Self>, Failure> {
+        let RunPlace {
+            host,
+            stored_images,
+        } = place;
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
-        let save = match &scene.library {
-            SceneLibrary::Generated(recipe) => recipe.content(),
-            SceneLibrary::Written(notes) => written_library(notes)?,
-            SceneLibrary::Empty => Save::default(),
-            SceneLibrary::Controls(_) => return Err(failure(PAGE_OF_CONTROLS.to_owned())),
-        };
+        let save = scene_library_content(scene)?;
         let library_folder = ScratchFolder::new(LIBRARIES_AREA)
             .map_err(|error| failure(format!("the library's folder cannot be made: {error}")))?;
         let path = library_folder.path().join("library.sqlite");
         let names = LibraryNames::of(&save);
-        make_library_file(save, &path)
-            .map_err(|error| failure(format!("the library cannot be made: {error}")))?;
+        let mut sync = prepared_library(save, &path, device).map_err(failure)?;
         let storage = RecordedStorage::default();
-        let app_settings = AppSettings {
-            default_text_size: scene.default_text_size,
-            blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
-            sidebars_at_first_launch: scene.sidebars_at_first_launch,
-        };
-        let app =
-            launched_app(&path, scene.launched_at, app_settings, &storage).map_err(failure)?;
+        let app_settings = AppSettings::of(scene);
+        let mut scripted_sync = None;
+        let launched_sync = LaunchedSync::chosen(
+            sync.as_mut(),
+            scene.sync_engine_scripted,
+            &mut scripted_sync,
+        );
+        let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
         let Some(host) = open_host(
             app,
             host.state_at(scene.app_area, scene.scale),
@@ -122,7 +142,6 @@ impl ScriptRun {
             names,
             library_folder,
             library_path: path,
-            launched_at: scene.launched_at,
             app_settings,
             pointer_shape: None,
             storage,
@@ -131,8 +150,11 @@ impl ScriptRun {
             text_input_requests: Vec::new(),
             window_growths: Vec::new(),
             fingers_at: None,
+            sync,
+            scripted_sync,
             menu_bar: Vec::new(),
         };
+        run.hand_over_key_store().map_err(failure)?;
         run.take_requests();
         Ok(Some(run))
     }
@@ -158,6 +180,10 @@ impl ScriptRun {
             Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
             Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
+            Step::Sync(sync_step) => self.take_sync_step(sync_step),
+            Step::On { .. } => {
+                Err("the step names a device, and the scene names no devices".to_owned())
+            }
             Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
         };
         self.take_requests();
@@ -262,38 +288,6 @@ impl ScriptRun {
         let outcome = self.host.send_key(pressed);
         self.host.send_key(released);
         Ok(outcome)
-    }
-
-    fn launch_again(&mut self, anchor: Option<SavedAnchor>) -> Result<(), String> {
-        if let Some(anchor) = anchor {
-            let notebook = self
-                .names
-                .notebook()
-                .ok_or("the library has no notebook to save a viewport anchor for")?;
-            let save = Save {
-                viewport_anchor: Some(ViewportAnchorToSave {
-                    notebook,
-                    block: self.names.block(anchor.block)?,
-                    distance_below_viewport_top: anchor.distance_below_viewport_top,
-                    height_above_in_note: None,
-                }),
-                ..Save::default()
-            };
-            write_library_file(save, &self.library_path)
-                .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))?;
-        }
-        let app = launched_app(
-            &self.library_path,
-            self.launched_at,
-            self.app_settings,
-            &self.storage,
-        )?;
-        self.requests.clear();
-        self.last_refresh_drew = None;
-        self.last_outcome = None;
-        self.pointer_shape = None;
-        self.clipboard.forget_requests();
-        self.host.launch_again(app)
     }
 
     /// Ends the run of a script that failed, leaving its library on disk, and gives the library file's path.
@@ -467,4 +461,18 @@ pub(super) fn joined(values: impl Iterator<Item = impl ToString>) -> String {
         .map(|value| value.to_string())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn scene_library_content(scene: &Scene) -> Result<Save, Failure> {
+    Ok(match &scene.library {
+        SceneLibrary::Generated(recipe) => recipe.content(),
+        SceneLibrary::Written(notes) => written_library(notes)?,
+        SceneLibrary::Empty => Save::default(),
+        SceneLibrary::Controls(_) => {
+            return Err(Failure {
+                line: scene.first_step_line,
+                message: PAGE_OF_CONTROLS.to_owned(),
+            });
+        }
+    })
 }

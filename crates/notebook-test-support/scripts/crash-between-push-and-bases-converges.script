@@ -1,0 +1,34 @@
+# A device that crashes after the server saved its push and before it stored the bases keeps its change queue and
+# its old versions. Launched again, its next round pulls its own records back, finds them equal to what it holds,
+# and takes the server's versions as the bases, writing nothing new and sending nothing again. Every library then
+# holds the same text.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " and bread"
+on A: wait 800 ms
+on A: expect saves saved
+sync A and crash before its bases are stored
+on A: refresh
+on A: expect note 1 blocks body "Milk and bread"
+on A: expect library writes save
+
+sync A
+on A: expect library writes remote change writing 2 refusing 0
+sync A
+on A: expect library writes none
+sync all
+on A: expect note 1 blocks body "Milk and bread"
+on B: expect note 1 blocks body "Milk and bread"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on B: refresh
+on B: expect frame

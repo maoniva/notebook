@@ -7,10 +7,11 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use host_contract::{App, EmojiFont};
 use notebook_model::Time;
 use notebook_store::Storage;
+use notebook_sync_contract::{SyncEngine, ToEngine};
 
 use crate::{
-    DriftLog, LibraryFileRefused, NotebookApp, named_library_file, place_starter_library,
-    prepare_library_file,
+    DriftLog, KeyStoreServices, LibraryFileRefused, NotebookApp, named_library_file,
+    place_starter_library, prepare_library_file,
 };
 
 /// The environment variable that asks a program for its frame log: a line on standard error for each step of opening
@@ -26,8 +27,25 @@ pub const CONTROL_LOG_VARIABLE: &str = "NOTEBOOK_CONTROL_LOG";
 ///
 /// It holds milliseconds since the Unix epoch, in place of the wall clock's time, and the clock stands still at it
 /// ([`NotebookApp::with_clock_standing_still`]), so that what a run shows from the clock, such as a note list row's
-/// time, is the same in every run, however long it takes.
+/// time, is the same in every run, however long it takes. A program with it syncs nothing
+/// ([`ProgramApp::syncing_through`]).
 pub const LAUNCH_TIME_VARIABLE: &str = "NOTEBOOK_LAUNCH_TIME";
+
+/// Why a program whose clock stands still at [`LAUNCH_TIME_VARIABLE`] syncs nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockStandsStill;
+
+impl std::fmt::Display for ClockStandsStill {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "sync is off: the clock stands still at {LAUNCH_TIME_VARIABLE}, so new ids are numbered 1, 2, 3 as on \
+             any other device whose clock stands still, and would clash"
+        )
+    }
+}
+
+impl std::error::Error for ClockStandsStill {}
 
 /// The app a program hands its host, opened from the program's arguments and environment.
 #[derive(Debug)]
@@ -89,6 +107,29 @@ impl ProgramApp {
             },
             frame_log: std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started),
         })
+    }
+
+    /// The app, syncing through `sync_engine` when the program made one ([`NotebookApp::with_sync_engine`]), with
+    /// the host's key stores named by `key_store_services` ([`NotebookApp::with_key_store_services`]).
+    ///
+    /// An app whose clock stands still syncs nothing: it numbers its new ids 1, 2, 3, as every such app does, so
+    /// they would clash with another device's. The engine is then closed, and the refusal says why.
+    #[must_use]
+    pub fn syncing_through(
+        self,
+        sync_engine: Option<SyncEngine>,
+        key_store_services: KeyStoreServices,
+    ) -> (Self, Option<ClockStandsStill>) {
+        let app = self.app.with_key_store_services(key_store_services);
+        let (app, refused) = match sync_engine {
+            Some(engine) if app.clock_stands_still() => {
+                let _closed_or_ended = engine.send(ToEngine::Close);
+                (app, Some(ClockStandsStill))
+            }
+            Some(engine) => (app.with_sync_engine(engine), None),
+            None => (app, None),
+        };
+        (Self { app, ..self }, refused)
     }
 
     /// The app, which also writes how far a block drifted in each frame to standard error while the frame log is
