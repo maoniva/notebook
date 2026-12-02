@@ -18,6 +18,47 @@ refresh
 window gains focus
 refresh
 expect focus on text area "Notebook"
+
+press key control tab
+expect button "Show Notes Sidebar" is on, focused
+press key tab
+expect button "Show Info Sidebar" is focused
+press key tab
+expect menu button "Note Order" is focused
+press key tab
+expect button "New Note" in group "Notes Sidebar" is focused
+press key tab
+expect text field "Search" is focused
+press key tab
+expect list "Note List" is focused
+press key tab
+expect focus on menu button "Journal"
+press key return
+refresh
+expect menu item "Journal" is on, focused
+press key escape
+refresh
+expect no menu "Journal"
+expect focus on menu button "Journal"
+wait 300 ms
+refresh
+press key return
+refresh
+press key down
+press key down
+expect menu item "New Notebook…" is focused
+press key return
+refresh
+expect dialog "New Notebook" is modal
+press key escape
+refresh
+expect no dialog "New Notebook"
+expect focus on menu button "Journal"
+wait 300 ms
+refresh
+press key escape
+expect focus on text area "Notebook"
+
 press keys for "move to notebook end"
 expect caret at note 1 block 1 offset 6
 
@@ -65,30 +106,6 @@ wait 1000 ms
 refresh
 expect library notebooks "Journal" with 1 note, "Work" with 1 note
 
-press key control tab
-repeat 6 times, press key tab
-expect focus on menu button "Journal"
-press key return
-refresh
-expect menu item "Journal" is on, focused
-press key escape
-refresh
-expect no menu "Journal"
-expect focus on menu button "Journal"
-wait 300 ms
-refresh
-press key return
-refresh
-press key down
-press key down
-expect menu item "New Notebook…" is focused
-press key return
-refresh
-expect dialog "New Notebook" is modal
-press key escape
-refresh
-expect no dialog "New Notebook"
-expect focus on menu button "Journal"
 expect library notebooks "Journal" with 1 note, "Work" with 1 note
 wait 400 ms
 refresh

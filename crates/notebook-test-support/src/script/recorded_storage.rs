@@ -171,10 +171,8 @@ impl RecordedStorage {
                     }
                 ));
             };
-            let through: Vec<HeldReply> = recording.held.drain(..=last).collect();
-            recording
-                .ready
-                .extend(through.into_iter().map(|held| held.reply));
+            let through = recording.held.drain(..=last).map(|held| held.reply);
+            recording.ready.extend(through);
             Ok(recording.wake.clone())
         })?;
         if let Some(wake) = wake {
