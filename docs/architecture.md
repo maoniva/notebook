@@ -188,6 +188,22 @@ the sync engine.
     <task>`, or, for a task named `<family>-<rest>`, the row of `livetree task <family>` naming the task in a code
     span, as the `speed` row names `speed-typing`. Each `livetree task <task>` that a table of `docs/tasks.md` or
     `AGENTS.md` names, and each bare task named in a code span after it in a row's first cell, is in `.ltconf`.
+20. Each library file version is covered once. The upgrade steps of `notebook-store` (`UPGRADE_STEPS`) run from
+    their first version to `LIBRARY_FILE_VERSION - 1` with no gap and no step listed twice, each reads its own
+    `upgrades/from_version_<n>.sql`, and that folder holds no step the list leaves out; each version a step upgrades
+    from has its saved file, `notebook-store-sqlite/tests/library-files/version-<n>.sqlite`, which a test reads with
+    `include_bytes!`, and no saved file is of another version; and `SCHEMA_HASHES` has exactly one line for each
+    version from 1 to `LIBRARY_FILE_VERSION`. The tests already hold the last line to the tables a new file has and
+    each listed step and saved file to what it builds; the check sees, before anything compiles, a step or saved
+    file left out of a list and a version claimed twice after a merge.
+21. A number raised by hand is not taken for two things. For each remote-tracking branch `origin/main` and
+    `origin/phase-*` that `HEAD` does not already hold, read with git as last fetched, never checked out, the check
+    fails when that branch and this tree give one number different meanings: a library file version with another
+    hash of the tables in `SCHEMA_HASHES`, a step of the sync file part with other SQL, a decision record of
+    `docs/adr/` or an open question of `docs/open-questions/` with another file name, or a rule of this list that
+    no check here and there shares a name for. A decision record or open question number taken twice in this tree
+    fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves
+    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

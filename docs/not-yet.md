@@ -232,6 +232,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Measuring the note list as the real program presents it. `measure-note-list` times the app's part of scrolling the note list and of going to a note on the test host, which draws no pixels, so a note list frame's drawing on the graphics card and its presenting are not measured, and nor are the Mac and the iPhone. | `xtask`, `tools/speed.sh` |
 | Scripts on a page of controls through the script driver. A script whose scene is `controls <page>` runs against the kit's test app on the test host only; the script driver passes it over, since a driven window opens `NotebookApp`. | `notebook-script-driver`, `host-driving` |
 | Checking each program for its own platform: `notebook-ios` for iOS, `notebook-desktop` for macOS. The platforms check leaves the programs out. | `xtask/src/checks/platforms.rs` |
+| The sync Worker's migration tags in the shared-numbers check. `services/sync/wrangler.toml` names each migration of the Worker's Durable Object classes by a tag raised by hand (`v1`, the only one); two branches that each added `v2` would meet as a merge conflict in the same lines, so the check leaves them out until a second migration is planned. | `xtask/src/number_claims.rs` |
 
 ## Building
 
