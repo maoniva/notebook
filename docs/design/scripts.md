@@ -14,7 +14,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   so a new script needs no Rust: `livetree task test -- scroll_small_library` runs one.
 - A stored image of a frame is `scripts/stored-images/<name>.png`, and no two scripts share one, so that writing
   them anew never races between scripts (`tests/stored_images.rs` fails when two do). How a frame is compared with
-  it, and how it is written anew, is under "Stored images" below.
+  it, and how it is written anew, is under "Stored images" below, and what the script says in literals beside it is
+  under "What the frame drew".
 - Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library. A
   run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
@@ -263,9 +264,11 @@ as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, a
 tenth, as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is
 the first glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
 
-A script that compares a frame with a stored image also says in `expect drawn in` lines, or another literal
-expectation, what the image is there to show, such as the divider of a section break or the font an emoji is drawn
-in, so that a change to that behaviour fails on a line that names it and not only on a picture.
+A stored image does not stand alone. A script that compares a frame with one also says in `expect drawn in` lines,
+or another literal expectation, what the image is there to show, such as the divider of a section break, the font an
+emoji is drawn in, the fade under the status bar, the new note control's fade and armed look, a dialog's scrim or the
+sync status line's ink. A change to that behaviour then fails on a line that names it and not only on a picture, and
+drawing every image again leaves each behaviour checked.
 
 
 ### The sidebars

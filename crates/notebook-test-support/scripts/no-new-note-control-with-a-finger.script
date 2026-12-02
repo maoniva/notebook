@@ -24,3 +24,11 @@ refresh
 expect no control for new note
 force frame
 expect frame like no-new-note-control-with-a-finger
+
+# At the end of the notebook view, nothing is drawn on the paper below the last note but the fade into the home
+# indicator's band, which starts at 790.
+move scroller notebook to 801 settled
+refresh
+expect viewport offset 801
+force frame
+expect drawn in 0 700 400 by 89 fill paper 0 0 400 by 800 and no others

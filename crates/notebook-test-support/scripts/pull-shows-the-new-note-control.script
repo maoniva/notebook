@@ -26,6 +26,7 @@ move scroller notebook by 35 dragging
 refresh
 expect frame
 expect no control for new note
+expect drawn in 0 700 400 by 89 fill paper 0 0 400 by 800 and no others
 
 move scroller notebook by 1 dragging
 refresh
@@ -37,12 +38,14 @@ refresh
 expect frame
 expect control for new note at 187 737, 26 by 26
 expect frame like pull-shows-the-new-note-control-faint
+expect drawn in 182 732 36 by 36 fill paper 0 0 400 by 800, shadow #00000010 182 732 36 by 36 radius 18 drop 6 blur 16, rounded rect #fffefc75 182 732 36 by 36 radius 18, stroke #37342c0f 182 732 36 by 36 width 1, fill #37342c7f 196 750 9 by 1, fill #37342c7f 200 746 1 by 4, fill #37342c7f 200 751 1 by 4 and no others
 
 move scroller notebook by 50 dragging
 refresh
 expect frame
 expect control for new note at 187 712, 26 by 26
 expect frame like pull-shows-the-new-note-control-armed
+expect drawn in 182 707 36 by 36 fill paper 0 0 400 by 800, shadow row shadow 182 707 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 182 707 36 by 36 radius 18, stroke row edge 182 707 36 by 36 width 1, rounded rect on fill 187 712 26 by 26 radius 13, fill ink 196 725 9 by 1, fill ink 200 721 1 by 4, fill ink 200 726 1 by 4 and no others
 
 move scroller notebook by -50 dragging
 refresh
@@ -54,6 +57,7 @@ refresh
 expect frame
 expect bounce 90
 expect no control for new note
+expect drawn in 0 700 400 by 89 fill paper 0 0 400 by 800 and no others
 
 move scroller notebook to 801 settled
 refresh
