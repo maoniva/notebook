@@ -20,7 +20,6 @@ const NOT_IN_CODE_FIELD: &str = "_Not in code_:";
 const RAW_IDENTIFIER_START: &str = "r#";
 const PLURAL_ENDINGS: [&str; 2] = ["s", "es"];
 
-/// Words that an entry of the glossary keeps out of identifiers, with the entry's term.
 struct KeptOutFragment {
     words: Vec<String>,
     term: String,
@@ -100,8 +99,6 @@ fn read_fragments(glossary: &str) -> Result<Vec<KeptOutFragment>, String> {
     Ok(fragments)
 }
 
-/// The words of an identifier in lower case, split at underscores and where the case changes, so that
-/// `SearchMatch`, `search_match` and `SEARCH_MATCH` each give `search` and `match`.
 fn identifier_words(identifier: &str) -> Vec<String> {
     let identifier = identifier
         .strip_prefix(RAW_IDENTIFIER_START)

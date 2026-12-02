@@ -26,13 +26,11 @@ pub fn program_words(
     options: &[&str],
 ) -> Result<Vec<String>, UnknownOption> {
     let words: Vec<String> = words.into_iter().collect();
-    match words
+    let unknown = words
         .iter()
         .find(|word| word.starts_with(OPTION_START) && !options.contains(&word.as_str()))
-    {
-        Some(unknown) => Err(UnknownOption(unknown.clone())),
-        None => Ok(words),
-    }
+        .cloned();
+    unknown.map_or(Ok(words), |unknown| Err(UnknownOption(unknown)))
 }
 
 /// The words as [`program_words`] gives them, for a program's `main`.
