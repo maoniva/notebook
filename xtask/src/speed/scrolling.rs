@@ -121,16 +121,19 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     );
     let share = whole_count(slow_frames) / whole_count(frames.len()).max(1.0);
     let within_slow_frames = measuring::report_against_budget(
+        root,
         BUDGET_ROW,
-        &format!(
-            "{:.2} frames in {} over {} ms",
-            share * budget.out_of,
-            budget.out_of,
-            budget.milliseconds
-        ),
-        share <= budget.fraction(),
-        &format!("{} in {}", budget.count, budget.out_of),
-    );
+        &measuring::Reported {
+            measured: format!(
+                "{:.2} frames in {} over {} ms",
+                share * budget.out_of,
+                budget.out_of,
+                budget.milliseconds
+            ),
+            within: share <= budget.fraction(),
+            budget: format!("{} in {}", budget.count, budget.out_of),
+        },
+    )?;
     let within_drift = report_drift(root, &log, &folder.join(LOG_FILE))?;
     let within_paper = report_paper(root, &log, &folder.join(LOG_FILE))?;
     let within_app_part = report_longest_app_part(root, &frames)?;
@@ -152,26 +155,32 @@ fn report_paper(root: &Path, log: &Log, log_path: &Path) -> Result<bool, String>
     let budget = budgets::frames(root, PAPER_BUDGET_ROW)?;
     let with_paper = papers.iter().filter(|pixels| **pixels > 0.0).count();
     let most = Sorted::new(papers.clone()).largest();
-    Ok(measuring::report_against_budget(
+    measuring::report_against_budget(
+        root,
         PAPER_BUDGET_ROW,
-        &format!(
-            "{with_paper} of {} frames, {most:.0} pixels at most",
-            papers.len()
-        ),
-        u64::try_from(with_paper).unwrap_or(u64::MAX) <= budget,
-        &format!("{budget} frames"),
-    ))
+        &measuring::Reported {
+            measured: format!(
+                "{with_paper} of {} frames, {most:.0} pixels at most",
+                papers.len()
+            ),
+            within: u64::try_from(with_paper).unwrap_or(u64::MAX) <= budget,
+            budget: format!("{budget} frames"),
+        },
+    )
 }
 
 fn report_longest_app_part(root: &Path, frames: &[PresentedFrame]) -> Result<bool, String> {
     let budget = budgets::milliseconds(root, APP_PART_BUDGET_ROW)?;
     let longest = Sorted::new(frames.iter().map(|frame| frame.app).collect()).largest();
-    Ok(measuring::report_against_budget(
+    measuring::report_against_budget(
+        root,
         APP_PART_BUDGET_ROW,
-        &format!("{longest:.1} ms at the longest"),
-        longest <= budget,
-        &format!("{budget} ms"),
-    ))
+        &measuring::Reported {
+            measured: format!("{longest:.1} ms at the longest"),
+            within: longest <= budget,
+            budget: format!("{budget} ms"),
+        },
+    )
 }
 
 fn report_drift(root: &Path, log: &Log, log_path: &Path) -> Result<bool, String> {
@@ -189,15 +198,18 @@ fn report_drift(root: &Path, log: &Log, log_path: &Path) -> Result<bool, String>
     let budget = budgets::pixels(root, DRIFT_BUDGET_ROW)?;
     let drifted = drifts.iter().filter(|pixels| **pixels > 0.0).count();
     let most = Sorted::new(drifts.clone()).largest();
-    Ok(measuring::report_against_budget(
+    measuring::report_against_budget(
+        root,
         DRIFT_BUDGET_ROW,
-        &format!(
-            "{most:.0} pixels at most, in {drifted} of {} frames",
-            drifts.len()
-        ),
-        most <= f64::from(u32::try_from(budget).unwrap_or(u32::MAX)),
-        &format!("{budget} pixels"),
-    ))
+        &measuring::Reported {
+            measured: format!(
+                "{most:.0} pixels at most, in {drifted} of {} frames",
+                drifts.len()
+            ),
+            within: most <= f64::from(u32::try_from(budget).unwrap_or(u32::MAX)),
+            budget: format!("{budget} pixels"),
+        },
+    )
 }
 
 type FramePart = (&'static str, fn(&PresentedFrame) -> f64);
