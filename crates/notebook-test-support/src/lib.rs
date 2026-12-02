@@ -14,6 +14,7 @@
 //! [`sync_harness`] runs several devices' sync engines, as a script's `devices` line does.
 
 mod content;
+mod drawn_items;
 mod generate_command;
 mod generated_library;
 mod generated_runs_command;
@@ -39,6 +40,7 @@ mod text;
 mod timing_host;
 
 pub use content::notes_of_lines;
+pub use drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
 pub use generate_command::generate_library;
 pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
 pub use generated_runs_command::run_generated_runs;

@@ -6,8 +6,8 @@ use std::time::Duration;
 use drawing_vello::{Image, ImageSize};
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId,
+    ScrollEvent, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
@@ -31,6 +31,7 @@ pub struct WatchedHost {
     pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
     pub finish_failure: Option<String>,
     pub drawn_image: Option<DrawnImage>,
+    pub planted_frame: Option<Frame>,
 }
 
 /// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel raised by
@@ -148,6 +149,12 @@ impl ScriptHost for WatchedHost {
         self.host.last_frame().is_some()
     }
 
+    fn last_frame(&self) -> Option<&Frame> {
+        self.planted_frame
+            .as_ref()
+            .or_else(|| self.host.last_frame())
+    }
+
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         let drawn = self.drawn_image.ok_or("this host keeps no images")?;
         Ok(self
@@ -208,6 +215,7 @@ fn run_on_watched_host_drawing(
             loaded_at_each_frame: Rc::default(),
             finish_failure: finish_failure.map(str::to_owned),
             drawn_image,
+            planted_frame: None,
         });
         Ok(Some(host))
     });

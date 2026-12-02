@@ -25,6 +25,7 @@
 //! would, such as a scroll view moved past an end on macOS, or a trace on a platform other than macOS.
 
 mod driven_host;
+mod frame_keeping_app;
 mod presented_frames;
 mod scroll_traces;
 mod timed_typing;
