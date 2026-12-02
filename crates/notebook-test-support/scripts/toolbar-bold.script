@@ -6,6 +6,7 @@
 # 36 tall toolbar's top is 222, and it is 326 wide, as `toolbar-every-control` works out. Its controls are 26 square
 # and 2 apart, 5 in from its edge, and bold comes after the list control, outdent and indent and two dividers of 7,
 # so with its left at 193 bold's middle is at 193 + 5 + 3 * 28 + 2 * 9 + 13 = 313, 240 and italic's at 341, 240.
+# Drawn on, bold lies on a round of the on fill, 300 227 26 by 26; hidden, the toolbar leaves only the paper.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -31,6 +32,7 @@ expect handled
 expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 30 to 34
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
 refresh
+expect drawn in 300 227 26 by 26 rounded rect on fill 300 227 26 by 26 radius 13, text ink 309.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245
 expect frame like toolbar-bold-on
 
 click at 313 240
@@ -46,6 +48,7 @@ press keys for move right
 refresh
 wait 240 ms
 refresh
+expect drawn in 193 222 326 by 36 fill paper 0 0 800 by 600 and no others
 expect frame like toolbar-hidden-at-a-caret
 
 # Once the toolbar hides, the mouse moved over the end of the last note view's bottom margin fades the new note

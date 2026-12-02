@@ -1,7 +1,8 @@
 # With a mouse the app draws the selection itself, in the frame, beneath the toolbar, so a toolbar floating over
 # selected text, as it does over a selection taller than the room, lets the highlight show through its see-through
 # glass and dims it with its shadow, as it does the paper. The frame names nothing as lying over a selection of the
-# platform's, since there is none.
+# platform's, since there is none. At the toolbar's left end, 67 294, the selection's highlight and its text are
+# drawn first, and the toolbar's shadow, fill and edge after them, with nothing after those.
 
 note
   body "Lunch with Sam on March 14 at noon, then the walk along the river to the old mill, and back by the bridge before the light goes, with a stop for tea at the corner and a look at the boats."
@@ -20,4 +21,5 @@ press at 24 10
 move pointer to 430 300
 release at 430 300
 refresh
+expect drawn in 67 294 8 by 36 fill paper 0 0 460 by 330, fill selection 24 294 394.61 by 26, text ink 25.01 300.05 392.29 by 16.62 "Inter Regular" size 17 baseline 313, text ink 24.17 326.05 384.36 by 3.95 "Inter Regular" size 17 baseline 339, shadow row shadow 67 294 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 67 294 326 by 36 radius 18, stroke row edge 67 294 326 by 36 width 1 and no others
 expect frame like selection-beneath-the-toolbar-with-a-mouse

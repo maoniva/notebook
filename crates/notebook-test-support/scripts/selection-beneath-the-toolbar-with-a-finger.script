@@ -6,7 +6,9 @@
 # (`docs/design/toolbar.md`, "What a host does about the platform's selection"). The frame as a whole looks as before.
 #
 # The platform selects the whole note, which runs from above the covered top to below the keyboard's top, so the
-# toolbar can float neither above nor below it, and lies over selected text, kept clear of the keyboard.
+# toolbar can float neither above nor below it, and lies over selected text, kept clear of the keyboard, at
+# 16 224 358 by 50, over the text it covers. Growing in, 60 ms after it shows, it is drawn at 0.71 of its size, at
+# 67.22 224 255.57 by 35.69, and at 164 of 255 of its opacity.
 
 note
   body "Lunch with Sam on March 14 at noon, then the walk along the river to the old mill, and back by the bridge before the light goes, with a stop for tea at the corner and a look at the boats on the water."
@@ -25,6 +27,8 @@ platform asks for edit menu
 refresh
 wait 300 ms
 refresh
+expect toolbar at 16 224 358 by 50
+expect drawn in 16 224 358 by 50 text ink 25.31 215.23 68.64 by 16.44 "Inter Regular" size 17 baseline 228, shadow row shadow 16 224 358 by 50 radius 25 drop 6 blur 16, rounded rect row fill 16 224 358 by 50 radius 25, stroke row edge 16 224 358 by 50 width 1, text ink 162.49 242.63 8.67 by 12.37 "Inter Regular" opsz 14 wght 750 size 17 baseline 255
 expect frame like selection-beneath-the-toolbar-with-a-finger
 expect over the selection like toolbar-over-the-selection-with-a-finger
 
@@ -38,9 +42,11 @@ platform asks for edit menu
 refresh
 wait 60 ms
 refresh
+expect drawn in 16 224 358 by 50 shadow #00000015 67.22 224 255.57 by 35.69 radius 17.85 drop 4.28 blur 11.42, rounded rect #fffefc97 67.22 224 255.57 by 35.69 radius 17.85, stroke #37342c14 67.22 224 255.57 by 35.69 width 0.71, text #37342ca4 171.79 237.3 6.19 by 8.83 "Inter Regular" opsz 14 wght 750 size 12.14 baseline 246.13
 expect over the selection like toolbar-growing-over-the-selection-with-a-finger
 
 appearance changes to dark
 wait 300 ms
 refresh
+expect drawn in 16 224 358 by 50 shadow #0000005b 16 224 358 by 50 radius 25 drop 6 blur 16, rounded rect row fill 16 224 358 by 50 radius 25, stroke row edge 16 224 358 by 50 width 1, text ink 162.49 242.63 8.67 by 12.37 "Inter Regular" opsz 14 wght 750 size 17 baseline 255
 expect over the selection like toolbar-over-the-selection-with-a-finger-dark

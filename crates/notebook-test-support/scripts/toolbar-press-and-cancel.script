@@ -2,8 +2,9 @@
 # as it was and the release does nothing; a press between controls does nothing either. Neither press moves the
 # selection. The mouse over a control draws it hovered.
 #
-# The toolbar's place is as in `toolbar-bold`: bold's middle is at 313, 233, italic's at 341, 233, and 229, 233 is
-# on the divider between the list control and outdent.
+# The toolbar's place is as in `toolbar-bold`: bold covers 300 227 26 by 26 and italic 328 227 26 by 26, so 313, 233
+# and 341, 233 lie on them, and 229, 233 is on the divider between the list control and outdent. A hovered control
+# is drawn on a round of the hovered fill and a held one on a round of the held fill; one drawn as it was has neither.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -19,14 +20,17 @@ expect frame like toolbar-shown-over-a-selection
 
 move pointer to 341 233
 refresh
+expect drawn in 328 227 26 by 26 rounded rect hovered fill 328 227 26 by 26 radius 13, text ink 339.59 234.81 2.99 by 10.19 "Inter Italic" opsz 14 wght 500 size 14 baseline 245
 expect frame like toolbar-italic-hovered
 
 press control for bold
 expect handled
 refresh
+expect drawn in 300 227 26 by 26 rounded rect held fill 300 227 26 by 26 radius 13, text ink 309.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245
 expect frame like toolbar-bold-held
 move pointer to 313 420
 refresh
+expect drawn in 300 227 26 by 26 fill paper 0 0 800 by 600, shadow row shadow 193 222 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 193 222 326 by 36 radius 18, stroke row edge 193 222 326 by 36 width 1, text ink 309.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245 and no others
 expect frame like toolbar-shown-over-a-selection
 release at 313 420
 expect handled
