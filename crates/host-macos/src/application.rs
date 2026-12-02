@@ -254,7 +254,11 @@ impl AppDelegate {
         let prepared = launch.renderer_preparation.finish();
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
             let times = renderer.preparation_times();
-            frame_log.graphics_card_ready((times.device, times.shaders), "");
+            frame_log.graphics_card_ready(
+                renderer.adapter().is_software_driver,
+                (times.device, times.shaders),
+                "",
+            );
         }
         let content_view = match prepared.and_then(|renderer| {
             let starting = Starting {

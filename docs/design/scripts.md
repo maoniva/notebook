@@ -25,9 +25,12 @@ ticket extends this one format with the steps and expectations it needs. The run
   Linux under a virtual screen, and `livetree task drive -- <name> ...` runs the ones named. A script whose host
   abilities are another platform's is not run there, and nor is a script with a step only the test host can take,
   such as `appearance changes to dark`, `window grows never` or `platform starts dragging the selection`, nor a
-  script whose scene asks for `reduced motion`, since a real window's platform decides those itself. Each script's
-  saved frames, frame log and report go to `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a folder of its
-  own for each run of `drive`.
+  script whose scene asks for `reduced motion`, since a real window's platform decides those itself. A script on a
+  page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
+  which of the two passed a script over, and `drive` reports a script of several devices with its own reason. `drive`
+  fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`). Each
+  script's saved frames, frame log and report go to `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a
+  folder of its own for each run of `drive`.
 
 ## The shape of a script
 
@@ -533,8 +536,8 @@ Every step means what it means on the test host, with these differences:
   On 22 November 2026 a colour emoji's picture in `emoji-are-whole-characters` differed by 3 at two pixels of its
   edge on the software driver, and an `sbix` picture drawn smaller than its size by 4 at two pixels in the check
   `graphics-card-pixels`, which raised the number from 2 to 4.
-  `livetree task graphics-card-pixels` holds its own drawing to the same number, on the Intel card
-  and on the software driver. A stored image is drawn on the processor and never stored from the graphics card.
+  `livetree task graphics-card-pixels` holds its own drawing to the same rule, `stored_images::alike`, on the Intel
+  card and on the software driver in one test, after checking the frame read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest. The test host fails too when, after the last step, the app asks for a frame
   that differs from the one it last drew, so that a script whose last step changes what is drawn ends with a

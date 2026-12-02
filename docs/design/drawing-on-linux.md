@@ -39,8 +39,9 @@ display list into pixels", holds the seam.
   which on this machine is Mesa's lavapipe: the same vello_gpu, the same Vulkan, drawn on the processor by the
   driver. It is slow, and it is what the app runs on in a virtual X screen: Xvfb has no DRI3, and Mesa's Intel driver
   needs it to present ("No DRI3 support detected").
-- **The frame log says so.** `graphics card ready: ... adapter="..." driver="..." software_driver=true|false
-  device_ms= shaders_ms= kept_pipelines=` for each renderer made, and `drawing with the software driver: <why>`
+- **The frame log says so.** `graphics card ready: <times> software_driver=true|false adapter="..." driver="..."
+  kept_pipelines=... device_ms= shaders_ms=`, with the field `software_driver` written by `FrameLog` right after the
+  times, which `input-method` reads, for each renderer made, and `drawing with the software driver: <why>`
   before the second one.
 - **No software driver either.** The program stops with "the graphics card cannot draw". Drawing on the processor
   in the apps is deferred (`docs/not-yet.md`, the processor renderer as an option for the apps).

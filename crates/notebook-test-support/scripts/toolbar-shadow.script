@@ -1,6 +1,7 @@
 # The toolbar floats over the note with a soft shadow that fades to nothing, mostly below the bar, and leaves the bar's
 # see-through fill showing the paper with no shadow in it. The shadow is black at 13% where deepest in the light
-# appearance and at 36% in the dark one, where the paper is darker, 6 below the bar and blurred by a deviation of 16.
+# appearance and at 36% in the dark one, where the paper is darker, 6 below the bar and blurred by a deviation of 16:
+# black at an alpha of 33 (#00000021) and of 91 (#0000005b), drawn after the paper and before the bar's fill and edge.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -12,8 +13,10 @@ refresh
 click at 350 272
 click at 350 272
 refresh
+expect drawn in 193 222 326 by 36 fill paper 0 0 800 by 600, shadow #00000021 193 222 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 193 222 326 by 36 radius 18, stroke row edge 193 222 326 by 36 width 1
 expect frame like toolbar-shown-over-a-selection
 
 appearance changes to dark
 refresh
+expect drawn in 193 222 326 by 36 fill paper 0 0 800 by 600, shadow #0000005b 193 222 326 by 36 radius 18 drop 6 blur 16, rounded rect row fill 193 222 326 by 36 radius 18, stroke row edge 193 222 326 by 36 width 1
 expect frame like toolbar-shown-over-a-selection-dark

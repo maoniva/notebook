@@ -4,8 +4,9 @@
 # The toolbar shows whole at once and fades out over 240 ms, easing out as a cubic, as the context menus of macOS do
 # (`docs/research/macos-context-menu-fade.md`): t ms after it hides it is drawn at 255 × (1 - t / 240)³ of 255, so at
 # 108 after 60 ms, 32 after 120 ms and 4 after 180 ms. All of the bar fades as one: its shadow, fill, edge and
-# controls. The app asks for frames only while the toolbar fades. While it fades out it takes no press: a click where
-# bold was reaches the paper under it. Shown again while it fades out, it is whole again at once.
+# controls, each drawn with its alpha times 108 / 255, so the shadow's 33 at 14 (#0e), the fill's 235 at 100 (#64),
+# the edge's 31 at 13 (#0d) and the ink's 255 at 108 (#6c). The app asks for frames only while the toolbar fades.
+# While it fades out it takes no press: a click where bold was reaches the paper under it. Shown again while it fades out, it is whole again at once.
 #
 # A double click selects "noon", and the toolbar floats 8 above it at 193, 222, as in `toolbar-bold`, with bold's
 # middle at 313, 240.
@@ -36,6 +37,7 @@ wait 60 ms
 refresh
 expect frame
 expect toolbar opacity 108
+expect drawn in 193 222 326 by 36 shadow #0000000e 193 222 326 by 36 radius 18 drop 6 blur 16, rounded rect #fffefc64 193 222 326 by 36 radius 18, stroke #37342c0d 193 222 326 by 36 width 1, text #37342c6c 309.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245
 expect frame like toolbar-fading-out-on-macos
 wait 60 ms
 refresh

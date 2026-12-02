@@ -12,7 +12,9 @@ use host_contract::{
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
-use notebook_test_support::{DrawnOn, InputMethodInput, MousePhase, ScriptHost, run_script_on};
+use notebook_test_support::{
+    DrawnOn, InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on,
+};
 
 use crate::support::remove_kept_library;
 
@@ -250,7 +252,7 @@ fn nudged(image: &Image, nudge: u8) -> Image {
 fn run_on_watched_host(
     text: &str,
     finish_failure: Option<&str>,
-) -> (Result<(), String>, Vec<String>, Vec<String>) {
+) -> (Result<Option<PassedOver>, String>, Vec<String>, Vec<String>) {
     run_on_watched_host_drawing(Path::new("watched.script"), text, finish_failure, None)
 }
 
@@ -259,7 +261,7 @@ fn run_on_watched_host_drawing(
     text: &str,
     finish_failure: Option<&str>,
     drawn_image: Option<DrawnImage>,
-) -> (Result<(), String>, Vec<String>, Vec<String>) {
+) -> (Result<Option<PassedOver>, String>, Vec<String>, Vec<String>) {
     let steps = Rc::new(RefCell::new(Vec::new()));
     let mut hosts_opened = Vec::new();
     let result = run_script_on(script, text, &mut |app, state, words, _| {
@@ -291,7 +293,7 @@ fn run_on_watched_host_drawing(
 fn another_host_is_opened_with_the_scene_s_host_and_told_each_step_before_it_is_taken() {
     let (result, hosts_opened, steps) = run_on_watched_host(SCRIPT, None);
 
-    assert_eq!(result, Ok(()));
+    assert_eq!(result, Ok(None));
     assert_eq!(hosts_opened, ["linux desktop"]);
     assert_eq!(steps, ["6: refresh", "7: expect viewport offset 5849"]);
 }
@@ -341,7 +343,7 @@ fn a_host_is_told_the_first_step_only_the_test_host_can_take() {
         Ok(None)
     });
 
-    assert_eq!(result, Ok(()));
+    assert_eq!(result, Ok(None));
     assert_eq!(
         told,
         [(
@@ -372,8 +374,37 @@ fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_o
     let graphics_card_beyond = result(drawn(5, DrawnOn::GraphicsCard));
     let processor_beyond = result(drawn(1, DrawnOn::Processor));
 
-    assert_eq!(graphics_card_within, Ok(()));
+    assert_eq!(graphics_card_within, Ok(None));
     for beyond in [graphics_card_beyond, processor_beyond] {
         assert!(beyond.is_err_and(|failure| failure.contains("differs from the stored image")));
     }
+}
+
+#[test]
+fn another_host_passes_over_a_page_of_controls_and_says_so() {
+    let text = "controls menu\nhost linux desktop\napp area 400 by 300\n\nrefresh\n";
+    let mut opened = 0;
+
+    let result = run_script_on(Path::new("page.script"), text, &mut |_, _, _, _| {
+        opened += 1;
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(Some(PassedOver::PageOfControls)));
+    assert_eq!(opened, 0);
+}
+
+#[test]
+fn another_host_passes_over_a_script_of_several_devices_and_says_so() {
+    let text = "devices A B\nnote\n  body \"Groceries\"\nhost linux desktop\napp area 1200 by 800\n\
+                launched at 2026-01-01 12:00:00\n\non A: refresh\n";
+    let mut opened = 0;
+
+    let result = run_script_on(Path::new("devices.script"), text, &mut |_, _, _, _| {
+        opened += 1;
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(Some(PassedOver::SeveralDevices)));
+    assert_eq!(opened, 0);
 }

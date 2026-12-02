@@ -104,13 +104,23 @@ impl FrameLog {
         ));
     }
 
-    /// Writes that the graphics card is ready, with how long making its `device` and compiling its `shaders` took.
-    pub fn graphics_card_ready(&self, (device, shaders): (Duration, Duration), details: &str) {
+    /// Writes that the graphics card is ready, with whether the frames are drawn on its `software_driver`, and how
+    /// long making its `device` and compiling its `shaders` took.
+    ///
+    /// The field `software_driver=true|false` comes right after the times, written here whatever renderer the host
+    /// draws with: `livetree task input-method` reads it there to tell frames drawn on the graphics card from frames
+    /// drawn on the software driver.
+    pub fn graphics_card_ready(
+        &self,
+        software_driver: bool,
+        (device, shaders): (Duration, Duration),
+        details: &str,
+    ) {
         let separator = if details.is_empty() { "" } else { " " };
         self.happening(
             "graphics card ready",
             &format!(
-                "{details}{separator}device_ms={:.3} shaders_ms={:.3}",
+                "software_driver={software_driver} {details}{separator}device_ms={:.3} shaders_ms={:.3}",
                 milliseconds(device),
                 milliseconds(shaders)
             ),
