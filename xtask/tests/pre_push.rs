@@ -183,7 +183,7 @@ fn a_push_with_one_branch_behind_runs_no_task_for_the_other() {
 }
 
 #[test]
-fn a_push_that_lands_runs_verify_then_asks_whether_it_touches_sync() {
+fn a_push_that_lands_runs_verify_drive_and_end_to_end_then_asks_whether_it_touches_sync() {
     let folder = scratch("lands");
     let (work, _other) = remote_and_clones(&folder);
     commit_file(
@@ -197,7 +197,7 @@ fn a_push_that_lands_runs_verify_then_asks_whether_it_touches_sync() {
     assert!(pushed.succeeded, "{}", pushed.errors);
     assert_eq!(
         pushed.livetree_runs,
-        "task verify\ntask -- cargo xtask touches-sync\n"
+        "task verify\ntask drive\ntask end-to-end\ntask -- cargo xtask touches-sync\n"
     );
     let remote_main = git(&folder.join("remote.git"), &["rev-parse", "main"]).stdout;
     let work_main = git(&work, &["rev-parse", "main"]).stdout;
