@@ -6,11 +6,13 @@ mod checks;
 mod dependency_graph;
 mod exceptions;
 mod layers_file;
+mod number_claims;
 mod runner;
 mod source_files;
 mod speed;
 mod touches_sync;
 mod tracked_files;
+mod version_lists;
 mod workspace;
 
 use std::process::ExitCode;

@@ -76,7 +76,21 @@ pub struct Fixture {
     packages: Vec<Package>,
     files: Vec<(String, String)>,
     git_tracked: Option<Vec<String>>,
+    remote_branches: Vec<RemoteBranch>,
 }
+
+struct RemoteBranch {
+    name: String,
+    files: Vec<(String, String)>,
+    merged: bool,
+}
+
+const FIXTURE_IDENTITY: [(&str, &str); 4] = [
+    ("GIT_AUTHOR_NAME", "fixture"),
+    ("GIT_AUTHOR_EMAIL", "fixture@example.invalid"),
+    ("GIT_COMMITTER_NAME", "fixture"),
+    ("GIT_COMMITTER_EMAIL", "fixture@example.invalid"),
+];
 
 pub struct CheckOutcome {
     pub succeeded: bool,
@@ -96,6 +110,7 @@ impl Fixture {
             packages: Vec::new(),
             files: Vec::new(),
             git_tracked: None,
+            remote_branches: Vec::new(),
         }
     }
 
@@ -107,6 +122,30 @@ impl Fixture {
     /// Makes the workspace a git repository in which only these paths are tracked.
     pub fn tracked_by_git(mut self, paths: &[&str]) -> Self {
         self.git_tracked = Some(paths.iter().map(|&path| path.to_owned()).collect());
+        self
+    }
+
+    /// Adds a remote-tracking branch, such as `origin/phase-4-sync`, of a commit that holds only these files and
+    /// shares no history with the workspace's own commit. Needs `tracked_by_git`.
+    pub fn remote_branch(self, name: &str, files: &[(&str, &str)]) -> Self {
+        self.add_remote_branch(name, files, false)
+    }
+
+    /// Adds a remote-tracking branch as `remote_branch` does, and merges it into the workspace's own commit, whose
+    /// files stay as they are.
+    pub fn merged_remote_branch(self, name: &str, files: &[(&str, &str)]) -> Self {
+        self.add_remote_branch(name, files, true)
+    }
+
+    fn add_remote_branch(mut self, name: &str, files: &[(&str, &str)], merged: bool) -> Self {
+        self.remote_branches.push(RemoteBranch {
+            name: name.to_owned(),
+            files: files
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect(),
+            merged,
+        });
         self
     }
 
@@ -242,7 +281,82 @@ impl Fixture {
                 ]
                 .concat(),
             );
+            if !self.remote_branches.is_empty() {
+                self.write_remote_branches();
+            }
         }
+    }
+
+    fn write_remote_branches(&self) {
+        let workspace_tree = self.git_output(&["write-tree"], None, "");
+        let commit = self.git_output(
+            &["commit-tree", &workspace_tree, "-m", "workspace"],
+            None,
+            "",
+        );
+        self.run_git(&["update-ref", "HEAD", &commit]);
+        let index = self.root.join(".git/fixture-branch-index");
+        for branch in &self.remote_branches {
+            if index.exists() {
+                fs::remove_file(&index).unwrap();
+            }
+            for (path, text) in &branch.files {
+                let blob = self.git_output(&["hash-object", "-w", "--stdin"], None, text);
+                let entry = format!("100644,{blob},{path}");
+                self.git_output(
+                    &["update-index", "--add", "--cacheinfo", &entry],
+                    Some(&index),
+                    "",
+                );
+            }
+            let tree = self.git_output(&["write-tree"], Some(&index), "");
+            let commit = self.git_output(&["commit-tree", &tree, "-m", &branch.name], None, "");
+            self.run_git(&[
+                "update-ref",
+                &format!("refs/remotes/{}", branch.name),
+                &commit,
+            ]);
+            if branch.merged {
+                let merge = self.git_output(
+                    &[
+                        "commit-tree",
+                        &workspace_tree,
+                        "-p",
+                        "HEAD",
+                        "-p",
+                        &commit,
+                        "-m",
+                        "merge",
+                    ],
+                    None,
+                    "",
+                );
+                self.run_git(&["update-ref", "HEAD", &merge]);
+            }
+        }
+    }
+
+    fn git_output(&self, arguments: &[&str], index: Option<&PathBuf>, input: &str) -> String {
+        let mut command = Command::new("git");
+        command
+            .args(arguments)
+            .current_dir(&self.root)
+            .envs(FIXTURE_IDENTITY)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        if let Some(index) = index {
+            command.env("GIT_INDEX_FILE", index);
+        }
+        let mut child = command.spawn().unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success(), "git {arguments:?} failed");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
     }
 
     fn run_git(&self, arguments: &[&str]) {

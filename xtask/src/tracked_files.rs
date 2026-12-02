@@ -37,10 +37,17 @@ pub fn read(root: &Path) -> Result<Vec<TextFile>, String> {
         .collect())
 }
 
+/// Whether the root is the top of a git repository.
+pub fn is_repository_top(root: &Path) -> bool {
+    let Some(top) = git_output(root, &["rev-parse", "--show-toplevel"]) else {
+        return false;
+    };
+    let top = std::fs::canonicalize(top.trim_end_matches('\n')).ok();
+    top.is_some() && top == std::fs::canonicalize(root).ok()
+}
+
 fn git_tracked_paths(root: &Path) -> Option<Vec<String>> {
-    let top = git_output(root, &["rev-parse", "--show-toplevel"])?;
-    let top = std::fs::canonicalize(top.trim_end_matches('\n')).ok()?;
-    if top != std::fs::canonicalize(root).ok()? {
+    if !is_repository_top(root) {
         return None;
     }
     let listing = git_output(root, &["ls-files", "-z"])?;
@@ -53,7 +60,8 @@ fn git_tracked_paths(root: &Path) -> Option<Vec<String>> {
     )
 }
 
-fn git_output(root: &Path, arguments: &[&str]) -> Option<String> {
+/// What a git command run in the root prints, or nothing when it cannot run or fails.
+pub fn git_output(root: &Path, arguments: &[&str]) -> Option<String> {
     let output = Command::new("git")
         .args(arguments)
         .current_dir(root)

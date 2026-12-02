@@ -6,10 +6,12 @@ mod kit_crates;
 mod layer_order;
 mod layer_picture;
 mod layers_file;
+mod library_versions;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
 mod scroller_requests;
+mod shared_numbers;
 mod source_size;
 mod sync_engine;
 mod task_rows;
@@ -62,6 +64,8 @@ pub const ALL: &[Check] = &[
     sync_engine::CHECK,
     conflict_markers::CHECK,
     task_rows::CHECK,
+    library_versions::CHECK,
+    shared_numbers::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.
