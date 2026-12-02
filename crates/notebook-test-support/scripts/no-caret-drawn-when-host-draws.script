@@ -25,6 +25,8 @@ refresh
 expect note 1 blocks body "The platform draws this caret.!"
 expect caret at note 1 block 1 offset 31
 expect no caret drawn
+# The block's row holds its text and no caret.
+expect drawn in 0 360 390 by 30 fill paper 0 0 390 by 844, text ink 24.81 370.05 243.43 by 16.42 "Inter Regular" size 17 baseline 383 and no others
 expect frame like no-caret-drawn-when-host-draws
 wait 2000 ms
 refresh

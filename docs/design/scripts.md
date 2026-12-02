@@ -257,6 +257,10 @@ as `"Inter Italic"`, followed by each variation axis the run sets, by its tag, a
 tenth, as in `"Inter Regular" opsz 14 wght 700`; none when the run leaves every axis at its default. Its baseline is
 the first glyph's, and its size is in pixels per em. Numbers are pixels, written and compared to a hundredth.
 
+A script that compares a frame with a stored image also says in `expect drawn in` lines, or another literal
+expectation, what the image is there to show, such as the divider of a section break or the font an emoji is drawn
+in, so that a change to that behaviour fails on a line that names it and not only on a picture.
+
 
 ### The sidebars
 
