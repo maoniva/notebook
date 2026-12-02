@@ -185,8 +185,11 @@ the sync engine.
     forms) only inside livetree's queue, so no build of a script takes the machine from the other agents. A command
     is inside it when it is given to `livetree task ... --`, when its script is the command of a task in `.ltconf`
     or is run only by scripts inside it, or when its script refuses to run outside a livetree job with
-    `[ -n "${LIVETREE_JOB_TOKEN:-}" ] || ...`, as one meant to be run by hand through `livetree task` does. A
-    `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
+    `[ -n "${LIVETREE_JOB_TOKEN:-}" ] || exit ...` (or `|| { ...; exit ...; }`) before its first heavy command, as
+    one meant to be run by hand through `livetree task` does. A script that runs a task's script, which runs heavy
+    commands, gives that call to `livetree task ... --` or is inside the queue itself. Cargo's options before the
+    command, such as `--color always`, and command substitutions inside double quotes are read; arithmetic is
+    not. A `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
 14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
     or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
     a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,
@@ -198,17 +201,20 @@ the sync engine.
 16. A program holds a `main` and no logic, which goes into a crate below it. A program's `src/main.rs` under `apps/`
     holds its `//!` doc, `use` lines, `const` items and functions that put the crates below together; it has no
     `mod`, no type, `impl`, trait, `static` or macro of its own, no loop (`for`, `while`, `loop`) and no `match` of
-    more than two arms. The rule reads `main.rs` alone, and since `main.rs` declares no `mod`, that file is the whole
+    more than two arms. A program has no `src/lib.rs`, which would hold logic beside its `main`, and nothing under
+    `src/bin/`, which would hold a second program. Since `main.rs` declares no `mod`, that file is the whole
     program.
 17. A kit crate holds no Notebook names, in its tests too: no string literal holds an app identifier, which is
     anything starting `com.maoniva.` or `com.avinoam.`, the starts of the app data folders' names, and no identifier
     or string literal holds a name starting `Notebook`, such as `NotebookView`, a class the host registers. A kit
     crate takes such a name from the program, and its examples and tests name `com.example.app`. The word
-    `Notebook` alone, as in sample text, passes.
+    `Notebook` alone or `Notebooks`, as in sample text, passes.
 18. No `fn` takes a tuple as one parameter, as a tuple pattern (`fn place((x, y): (f32, f32))`) or as a parameter
     whose type is a tuple or a reference to one. Such a parameter gets round rule 9's limit of parameters; a
     function that needs more takes a struct. Tuples inside another type, such as `&[(u32, u32)]` or
-    `Option<(u32, u32)>`, and closures' parameters pass.
+    `Option<(u32, u32)>`, and closures' parameters pass; a tuple behind a type alias and a function inside a
+    macro's body are not read. A failure's place is the file and the function, `fn <name>` or `fn <Type>::<name>`
+    for one in an `impl` or trait, so an exception covers that function alone.
 19. Nothing but a person's own use of the app reads or writes a protected data folder: a folder whose name starts
     with one of the starts in `tools/protected-data-folders.txt`, this app's and the old apps', which hold the
     owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding` from it, and
@@ -228,7 +234,8 @@ the sync engine.
     `include_bytes!`, and no saved file is of another version; and `SCHEMA_HASHES` has exactly one line for each
     version from 1 to `LIBRARY_FILE_VERSION`. The tests already hold the last line to the tables a new file has and
     each listed step and saved file to what it builds; the check sees, before anything compiles, a step or saved
-    file left out of a list and a version claimed twice after a merge.
+    file left out of a list and a version claimed twice after a merge. In a git repository that holds
+    `crates/notebook-store`, a missing `library_file.rs` means it has moved, and the check cannot run.
 21. A number raised by hand is not taken for two things. For each remote-tracking branch `origin/main` and
     `origin/phase-*` that `HEAD` does not already hold, read with git as last fetched, never checked out, the check
     fails when that branch and this tree give one number different meanings: a library file version with another
@@ -236,13 +243,17 @@ the sync engine.
     `docs/adr/` or an open question of `docs/open-questions/` with another file name, or a rule of this list that
     no check here and there shares a name for. A decision record or open question number taken twice in this tree
     fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves
-    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`).
+    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`). In a git
+    repository that holds `crates/notebook-store` it cannot run when a file or folder it reads the numbers from is
+    missing, or when `SYNC_FILE_PART` is declared and none of its steps can be read, its `steps` list wrapped or
+    not.
 22. No identifier in the workspace's Rust holds words that a `GLOSSARY.md` entry lists under `_Not in code_`, as
     whole words in any case form (`SearchMatch`, `search_match`, `SEARCH_MATCH`) or with an `s` or `es` on a word,
     so `SearchResults` fails for "search result" while `ResearchMatch` passes for "search match". The field holds
     only the avoided words that have no right sense in code; the rest of `_Avoid_` is left to review. Comments,
     string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
-    break it.
+    break it. A field that wraps onto the lines after it is read up to a blank line or the next field, and in a git
+    repository a `GLOSSARY.md` that cannot be read means the check cannot run.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

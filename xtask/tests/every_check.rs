@@ -24,7 +24,8 @@ fn check_with_no_names_runs_every_check_in_order() {
          queued-builds: ok\n  not checked: a cargo command inside a quoted string, such as one given to sh -c or \
          ssh, and tools that are not shell scripts\nprogram-main: ok\n\
          app-identifiers: ok\n  not checked: names put together at run time or by a macro from pieces\n\
-         tuple-parameters: ok\n  not checked: closures\n\
+         tuple-parameters: ok\n  not checked: closures, a tuple behind a type alias, such as type Pair = (f32, f32), and functions \
+         inside a macro's body\n\
          library-versions: ok\n  not checked: what each step's SQL builds and what a saved file holds, which the \
          tests of notebook-store-sqlite check\n\
          shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \

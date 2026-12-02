@@ -89,7 +89,8 @@ def expect_step(line: str) -> str | None:
 
 
 def removed_expect_steps(script_diff: str) -> list[tuple[str, str]]:
-    """The expectations removed from scripts that were there before and not added back in any script changed."""
+    """The expectations removed from scripts that were there before and are still there, and not added back in any
+    script changed."""
     removed: list[tuple[str, str]] = []
     added: set[str] = set()
     path = None
@@ -97,10 +98,13 @@ def removed_expect_steps(script_diff: str) -> list[tuple[str, str]]:
     for line in script_diff.split("\n"):
         if line.startswith("diff --git "):
             in_header = True
+            path = None
         elif in_header:
             in_header = not line.startswith("@@")
             if line.startswith("--- "):
                 path = None if line == "--- /dev/null" else line[len("--- a/") :]
+            elif line == "+++ /dev/null":
+                path = None
         elif line.startswith("+"):
             added.add(expect_step(line[1:]) or "")
         elif line.startswith("-") and path is not None and (step := expect_step(line[1:])):

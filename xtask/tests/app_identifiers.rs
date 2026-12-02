@@ -38,7 +38,7 @@ fn a_name_starting_notebook_in_a_kit_crate_fails() {
         .file(
             "crates/geometry/src/lib.rs",
             "pub struct NotebookView;\n\npub const CLASS: &str = \"NotebookWindow\";\n\
-             pub const AGENT: &str = \"NotebookRust/1.0\";\n",
+             pub const AGENT: &str = \"NotebookRust/1.0\";\npub const LIST: &str = \"NotebooksList\";\n",
         )
         .check(&["app-identifiers"]);
 
@@ -48,7 +48,8 @@ fn a_name_starting_notebook_in_a_kit_crate_fails() {
             "app-identifiers | crates/geometry/src/lib.rs | rule 17: crates/geometry/src/lib.rs:1 {NOTEBOOK_NAME}\n\
              app-identifiers | crates/geometry/src/lib.rs | rule 17: crates/geometry/src/lib.rs:3 {NOTEBOOK_NAME}\n\
              app-identifiers | crates/geometry/src/lib.rs | rule 17: crates/geometry/src/lib.rs:4 {NOTEBOOK_NAME}\n\
-             app-identifiers: 3 failures\n{NOT_CHECKED}{ALLOW_HINT}"
+             app-identifiers | crates/geometry/src/lib.rs | rule 17: crates/geometry/src/lib.rs:5 {NOTEBOOK_NAME}\n\
+             app-identifiers: 4 failures\n{NOT_CHECKED}{ALLOW_HINT}"
         )
     );
     assert!(!outcome.succeeded);
@@ -64,7 +65,8 @@ fn app_names_outside_kit_crates_in_comments_or_in_plain_words_pass() {
         .file(
             "crates/drawing/src/lib.rs",
             "/// Draws for an app such as `com.maoniva.notebook`, or `NotebookApp`.\n\
-             pub const SAMPLE: &str = \"Notebook keeps every note in one scroll, com.example.app\";\n",
+             pub const SAMPLE: &str = \"Notebook keeps every note in one scroll, com.example.app\";\n\
+             pub const TITLE: &str = \"Notebooks\";\npub const HEADING: &str = \"All Notebooks: 3\";\n",
         )
         .check(&["app-identifiers"]);
 

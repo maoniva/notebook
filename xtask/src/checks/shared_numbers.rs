@@ -1,5 +1,7 @@
 use crate::checks::{Check, Violation};
-use crate::number_claims::{NumberClaims, Tree, branch_name, branches_built_beside, claims};
+use crate::number_claims::{
+    NumberClaims, Tree, branch_name, branches_built_beside, claims, require_sources_of_numbers,
+};
 use crate::workspace::Workspace;
 
 pub const CHECK: Check = Check {
@@ -19,6 +21,7 @@ const RULE: u8 = 21;
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let root = workspace.root();
+    require_sources_of_numbers(root)?;
     let ours = claims(&Tree::Working(root))?;
     let mut violations = doubled_here(&ours);
     for reference in branches_built_beside(root) {

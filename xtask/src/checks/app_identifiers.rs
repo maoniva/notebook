@@ -16,6 +16,7 @@ pub const CHECK: Check = Check {
 
 const RULE: u8 = 17;
 const NOTEBOOK_NAME_START: &str = "Notebook";
+const PLURAL_ENDING: &str = "s";
 const APP_IDENTIFIER_PROBLEM: &str = "writes an app identifier in a kit crate; a kit crate holds no Notebook \
                                       names, so it takes the identifier from the program or names \
                                       com.example.app";
@@ -70,7 +71,9 @@ fn holds_notebook_name(text: &str) -> bool {
             .chars()
             .next_back()
             .is_some_and(|before| before.is_alphanumeric() || before == '_');
-        let continues_name = text[at + NOTEBOOK_NAME_START.len()..]
+        let rest = &text[at + NOTEBOOK_NAME_START.len()..];
+        let rest = rest.strip_prefix(PLURAL_ENDING).unwrap_or(rest);
+        let continues_name = rest
             .chars()
             .next()
             .is_some_and(|after| after.is_alphanumeric() || after == '_');

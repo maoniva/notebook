@@ -126,3 +126,44 @@ fn a_field_outside_an_entry_or_with_an_empty_fragment_cannot_run() {
     assert!(!outside.succeeded);
     assert!(!empty.succeeded);
 }
+
+#[test]
+fn a_repository_without_a_glossary_cannot_run() {
+    let outcome = small_workspace("glossary_names_gone")
+        .tracked_by_git(&["Cargo.toml"])
+        .check(&["glossary-names"]);
+
+    assert_eq!(
+        outcome.output,
+        format!(
+            "glossary-names: could not run: GLOSSARY.md cannot be read in a git repository, which holds one: No \
+             such file or directory (os error 2)\n{ALLOW_HINT}"
+        )
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_field_that_wraps_onto_the_next_lines_is_read_whole() {
+    let outcome = small_workspace("glossary_names_wrapped")
+        .file(
+            "GLOSSARY.md",
+            "**Search hit**:\nA note.\n_Avoid_: Result\n_Not in code_: search match,\n  search\nresult\n\n\
+             **Notebook**:\nA collection.\n",
+        )
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "pub struct SearchResult;\n",
+        )
+        .check(&["glossary-names"]);
+
+    let place = "glossary-names | crates/notebook-view/src/lib.rs | rule 22: crates/notebook-view/src/lib.rs:1";
+    assert_eq!(
+        outcome.output,
+        format!(
+            "{place} {}\nglossary-names: 1 failure\n{NOT_CHECKED}{ALLOW_HINT}",
+            problem("SearchResult", "search result", "Search hit")
+        )
+    );
+    assert!(!outcome.succeeded);
+}

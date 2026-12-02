@@ -7,6 +7,7 @@ const FIX: &str = "outside livetree's queue; give it to `livetree task ... --`, 
                    `[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || ...`";
 const GUARDED_SCRIPT: &str = "#!/bin/sh\n[ -n \"${LIVETREE_JOB_TOKEN:-}\" ] || { echo \"run it through livetree\" >&2; \
                               exit 1; }\ncargo build --locked\n";
+const JOB_GUARD: &str = "[ -n \"${LIVETREE_JOB_TOKEN:-}\" ]";
 const TASKS: &str = "name: fixture\n\ninit:\n  script: tools/warm.sh\n\ntasks:\n  build: cargo build --locked\n  \
                      drive: tools/drive.sh\n  verify:\n    cmd: tools/verify.sh\n    testThreads: share\n";
 
@@ -119,4 +120,144 @@ fn a_script_that_an_unqueued_script_also_runs_fails() {
             + ALLOW_HINT
     );
     assert!(!outcome.succeeded);
+}
+
+#[test]
+fn cargo_in_a_quoted_substitution_after_arithmetic_or_past_cargo_options_fails() {
+    let outcome = small_workspace("queued_builds_hidden")
+        .file(
+            "tools/by-hand.sh",
+            "#!/bin/sh\nout=\"$(cargo test 2>&1)\"\nlisted=\"files: `cargo build -q`\"\nshift=$((x << 2))\n\
+             cargo --color always clippy\ncargo --config net.offline=true --locked t\ncargo --color=never b\n\
+             cargo -Z unstable-options check\nnested=\"$(echo \"$(cargo doc)\")\"\n",
+        )
+        .check(&["queued-builds"]);
+
+    assert_eq!(
+        outcome.output,
+        failure("tools/by-hand.sh", 2, "test")
+            + &failure("tools/by-hand.sh", 3, "build")
+            + &failure("tools/by-hand.sh", 5, "clippy")
+            + &failure("tools/by-hand.sh", 6, "t")
+            + &failure("tools/by-hand.sh", 7, "b")
+            + &failure("tools/by-hand.sh", 8, "check")
+            + &failure("tools/by-hand.sh", 9, "doc")
+            + "queued-builds: 7 failures\n"
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn cargo_options_and_quoted_text_that_are_not_heavy_commands_pass() {
+    let outcome = small_workspace("queued_builds_light_options")
+        .file(
+            "tools/setup.sh",
+            "#!/bin/sh\ncargo --color always fmt --all\nversion=\"$(cargo --version)\"\n\
+             echo \"cargo build, then $((1 + 2)) runs\"\ncargo --explain E0308\n",
+        )
+        .check(&["queued-builds"]);
+
+    assert_eq!(
+        outcome.output,
+        "queued-builds: ok\n".to_owned() + NOT_CHECKED
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_livetree_job_guard_that_does_not_refuse_or_comes_after_cargo_fails() {
+    let outcome = small_workspace("queued_builds_weak_guard")
+        .file(
+            "tools/marks.sh",
+            &format!("#!/bin/sh\n{JOB_GUARD} && in_queue=1\ncargo build\n"),
+        )
+        .file(
+            "tools/late.sh",
+            &format!("#!/bin/sh\ncargo test\n{JOB_GUARD} || exit 1\n"),
+        )
+        .file(
+            "tools/warns.sh",
+            &format!(
+                "#!/bin/sh\n{JOB_GUARD} || echo \"run it through livetree\" >&2\ncargo build\n"
+            ),
+        )
+        .file(
+            "tools/refuses.sh",
+            &format!("#!/bin/sh\nset -eu\n{JOB_GUARD} || exit 1\ncargo build\n"),
+        )
+        .check(&["queued-builds"]);
+
+    assert_eq!(
+        outcome.output,
+        failure("tools/late.sh", 2, "test")
+            + &failure("tools/marks.sh", 3, "build")
+            + &failure("tools/warns.sh", 3, "build")
+            + "queued-builds: 3 failures\n"
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_task_script_run_by_another_script_outside_the_queue_fails_at_the_call() {
+    let outcome = small_workspace("queued_builds_task_called")
+        .file(".ltconf", TASKS)
+        .file("tools/verify.sh", "#!/bin/sh\ncargo clippy --workspace\n")
+        .file(
+            "tools/drive.sh",
+            "#!/bin/sh\nexec \"$(dirname \"$0\")/drive-linux.sh\" \"$@\"\n",
+        )
+        .file("tools/drive-linux.sh", "#!/bin/sh\ncargo build -p notebook-script-driver\n")
+        .file(
+            ".githooks/pre-push",
+            "#!/bin/sh\nset -eu\ntools/verify.sh\nlivetree task -- tools/verify.sh\ntools/drive.sh smoke\n",
+        )
+        .file("tools/guarded.sh", GUARDED_SCRIPT)
+        .file("tools/by-hand.sh", "#!/bin/sh\ntools/guarded.sh\n")
+        .check(&["queued-builds"]);
+
+    let called = |script: &str, line: usize| {
+        format!(
+            "queued-builds | .githooks/pre-push | rule 13: .githooks/pre-push:{line} runs {script}, a task of \
+             .ltconf that runs heavy cargo commands, outside livetree's queue; give it to `livetree task ... --` or \
+             run it from a queued script\n"
+        )
+    };
+    assert_eq!(
+        outcome.output,
+        called("tools/verify.sh", 3)
+            + &called("tools/drive.sh", 5)
+            + "queued-builds: 2 failures\n"
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_script_of_the_same_name_in_another_folder_is_not_the_task() {
+    let outcome = small_workspace("queued_builds_same_name")
+        .file(".ltconf", TASKS)
+        .file(
+            "tools/drive.sh",
+            "#!/bin/sh\ncargo build -p notebook-script-driver\n",
+        )
+        .file(
+            "tools/ios/drive.sh",
+            "#!/bin/sh\nxcrun simctl io booted screenshot\n",
+        )
+        .file(
+            "tools/ios/run.sh",
+            "#!/bin/sh\nhere=\"$(dirname \"$0\")\"\nbash \"$here/drive.sh\" ref\n",
+        )
+        .check(&["queued-builds"]);
+
+    assert_eq!(
+        outcome.output,
+        "queued-builds: ok\n".to_owned() + NOT_CHECKED
+    );
+    assert!(outcome.succeeded);
 }

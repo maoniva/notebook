@@ -1,6 +1,7 @@
 use ra_ap_rustc_lexer::TokenKind;
 
 use crate::checks::{Check, Violation, line_violation};
+use crate::tracked_files::is_repository_top;
 use crate::workspace::Workspace;
 
 pub const CHECK: Check = Check {
@@ -17,6 +18,9 @@ pub const CHECK: Check = Check {
 const RULE: u8 = 22;
 const GLOSSARY_FILE: &str = "GLOSSARY.md";
 const NOT_IN_CODE_FIELD: &str = "_Not in code_:";
+const FIELD_START: &str = "_";
+const TERM_START: &str = "**";
+const TERM_END: &str = "**:";
 const RAW_IDENTIFIER_START: &str = "r#";
 const PLURAL_ENDINGS: [&str; 2] = ["s", "es"];
 
@@ -26,8 +30,14 @@ struct KeptOutFragment {
 }
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
-    let Ok(glossary) = std::fs::read_to_string(workspace.root().join(GLOSSARY_FILE)) else {
-        return Ok(Vec::new());
+    let glossary = match std::fs::read_to_string(workspace.root().join(GLOSSARY_FILE)) {
+        Ok(glossary) => glossary,
+        Err(error) if is_repository_top(workspace.root()) => {
+            return Err(format!(
+                "{GLOSSARY_FILE} cannot be read in a git repository, which holds one: {error}"
+            ));
+        }
+        Err(_) => return Ok(Vec::new()),
     };
     let fragments = read_fragments(&glossary)?;
     let mut violations = Vec::new();
@@ -62,41 +72,67 @@ fn identifier_problem(identifier: &str, fragments: &[KeptOutFragment]) -> Option
     ))
 }
 
+struct NotInCodeField<'a> {
+    line_number: usize,
+    term: Option<&'a str>,
+    text: String,
+}
+
 fn read_fragments(glossary: &str) -> Result<Vec<KeptOutFragment>, String> {
     let mut fragments = Vec::new();
-    let mut term: Option<&str> = None;
-    for (index, line) in glossary.lines().enumerate() {
-        let line = line.trim();
-        if line.is_empty() {
-            term = None;
-        } else if let Some(name) = line
-            .strip_prefix("**")
-            .and_then(|rest| rest.strip_suffix("**:"))
-        {
-            term = Some(name);
-        } else if let Some(field) = line.strip_prefix(NOT_IN_CODE_FIELD) {
-            let line_number = index + 1;
-            let term = term.ok_or_else(|| {
-                format!(
-                    "{GLOSSARY_FILE}:{line_number} has a _Not in code_ field outside a term's entry"
-                )
-            })?;
-            for fragment in field.split(',') {
-                let words: Vec<String> =
-                    fragment.split_whitespace().map(str::to_lowercase).collect();
-                if words.is_empty() {
-                    return Err(format!(
-                        "{GLOSSARY_FILE}:{line_number} has an empty fragment in its _Not in code_ field"
-                    ));
-                }
-                fragments.push(KeptOutFragment {
-                    words,
-                    term: term.to_owned(),
-                });
+    for field in not_in_code_fields(glossary) {
+        let line_number = field.line_number;
+        let term = field.term.ok_or_else(|| {
+            format!(
+                "{GLOSSARY_FILE}:{line_number} has a _Not in code_ field outside a term's entry"
+            )
+        })?;
+        for fragment in field.text.split(',') {
+            let words: Vec<String> = fragment.split_whitespace().map(str::to_lowercase).collect();
+            if words.is_empty() {
+                return Err(format!(
+                    "{GLOSSARY_FILE}:{line_number} has an empty fragment in its _Not in code_ field"
+                ));
             }
+            fragments.push(KeptOutFragment {
+                words,
+                term: term.to_owned(),
+            });
         }
     }
     Ok(fragments)
+}
+
+fn not_in_code_fields(glossary: &str) -> Vec<NotInCodeField<'_>> {
+    let mut fields: Vec<NotInCodeField> = Vec::new();
+    let mut term: Option<&str> = None;
+    let mut in_field = false;
+    for (index, line) in glossary.lines().enumerate() {
+        let line = line.trim();
+        let starts_field = line.starts_with(FIELD_START) || line.starts_with(TERM_START);
+        if line.is_empty() {
+            term = None;
+        } else if let Some(name) = line
+            .strip_prefix(TERM_START)
+            .and_then(|rest| rest.strip_suffix(TERM_END))
+        {
+            term = Some(name);
+        } else if let Some(text) = line.strip_prefix(NOT_IN_CODE_FIELD) {
+            fields.push(NotInCodeField {
+                line_number: index + 1,
+                term,
+                text: text.to_owned(),
+            });
+            in_field = true;
+            continue;
+        } else if let Some(field) = fields.last_mut().filter(|_| in_field && !starts_field) {
+            field.text.push(' ');
+            field.text.push_str(line);
+            continue;
+        }
+        in_field = false;
+    }
+    fields
 }
 
 fn identifier_words(identifier: &str) -> Vec<String> {
