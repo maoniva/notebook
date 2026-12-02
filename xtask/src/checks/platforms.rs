@@ -5,7 +5,7 @@ use std::process::Command;
 use serde::Deserialize;
 
 use crate::checks::{Check, Violation};
-use crate::dependency_graph::DependencyGraph;
+use crate::dependency_graph::{DependencyGraph, DependencyKind};
 use crate::layers_file::{Layers, Placement};
 use crate::workspace::Workspace;
 
@@ -62,7 +62,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
             if !outcome.compiled.contains(crate_name) {
                 violations.push(Violation {
                     place: format!("{crate_name} for {}", platform.target),
-                    message: failure_message(crate_name, platform, &outcome),
+                    message: failure_message(graph, crate_name, platform, &outcome),
                 });
             }
         }
@@ -87,28 +87,83 @@ fn crates_checked(layers: &Layers, graph: &DependencyGraph, platform: &Platform)
         .collect()
 }
 
-fn failure_message(crate_name: &str, platform: &Platform, outcome: &LintOutcome) -> String {
-    let failure = format!(
-        "rule 7: {crate_name} does not compile for {} ({})",
-        platform.name, platform.target
-    );
-    match outcome.first_errors.get(crate_name) {
-        Some(error) => format!("{failure}: {error}"),
-        None if !outcome.failed_build_scripts.is_empty() => format!(
-            "{failure}, because the build script of {} fails",
-            outcome.failed_build_scripts.join(", ")
-        ),
-        None if outcome.first_errors.is_empty() => format!(
-            "{failure}; run cargo clippy --target {} --package {crate_name} to see why",
-            platform.target
-        ),
-        None => format!("{failure}, because a crate it depends on does not"),
+fn failure_message(
+    graph: &DependencyGraph,
+    crate_name: &str,
+    platform: &Platform,
+    outcome: &LintOutcome,
+) -> String {
+    let for_platform = format!("for {} ({})", platform.name, platform.target);
+    if let Some(error) = outcome.first_errors.get(crate_name) {
+        return format!(
+            "rule 7: {crate_name} {} {for_platform}{}",
+            error.what_fails, error.detail
+        );
     }
+    let reached = packages_reached(graph, crate_name);
+    let failing_crates: Vec<&str> = outcome
+        .first_errors
+        .keys()
+        .map(String::as_str)
+        .filter(|name| reached.contains(*name))
+        .collect();
+    let failing_build_scripts: Vec<&str> = outcome
+        .failed_build_scripts
+        .iter()
+        .map(String::as_str)
+        .filter(|script| {
+            script
+                .split_once(' ')
+                .is_some_and(|(name, _)| reached.contains(name))
+        })
+        .collect();
+    let not_checked = format!("rule 7: {crate_name} could not be checked {for_platform}, because");
+    if !failing_crates.is_empty() {
+        format!(
+            "{not_checked} {}, which it depends on, fails",
+            failing_crates.join(", ")
+        )
+    } else if !failing_build_scripts.is_empty() {
+        format!(
+            "{not_checked} the build script of {}, which it depends on, fails",
+            failing_build_scripts.join(", ")
+        )
+    } else {
+        format!(
+            "rule 7: {crate_name} does not compile {for_platform}; run cargo clippy --target {} --package \
+             {crate_name} to see why",
+            platform.target
+        )
+    }
+}
+
+fn packages_reached(graph: &DependencyGraph, crate_name: &str) -> BTreeSet<String> {
+    let dependencies = graph.member_dependencies();
+    let mut members = vec![crate_name.to_owned()];
+    let mut reached = BTreeSet::new();
+    while let Some(member) = members.pop() {
+        reached.extend(graph.libraries_reached(&member).into_keys());
+        for dependency in &dependencies {
+            if dependency.from == member
+                && dependency.to_member
+                && dependency.kind != DependencyKind::Dev
+                && reached.insert(dependency.to.clone())
+            {
+                members.push(dependency.to.clone());
+            }
+        }
+    }
+    reached
+}
+
+struct FirstError {
+    what_fails: String,
+    detail: String,
 }
 
 struct LintOutcome {
     compiled: BTreeSet<String>,
-    first_errors: BTreeMap<String, String>,
+    first_errors: BTreeMap<String, FirstError>,
     failed_build_scripts: Vec<String>,
 }
 
@@ -219,12 +274,10 @@ fn read_lint_output(graph: &DependencyGraph, stdout: &str) -> LintOutcome {
                 outcome.compiled.insert(package.to_owned());
             }
             ("compiler-message", Some(compiler)) if compiler.level == "error" => {
-                if let Some(error) = describe_error(&compiler) {
-                    outcome
-                        .first_errors
-                        .entry(package.to_owned())
-                        .or_insert(error);
-                }
+                outcome
+                    .first_errors
+                    .entry(package.to_owned())
+                    .or_insert_with(|| describe_error(&compiler));
             }
             _ => {}
         }
@@ -232,16 +285,37 @@ fn read_lint_output(graph: &DependencyGraph, stdout: &str) -> LintOutcome {
     outcome
 }
 
-fn describe_error(compiler: &CompilerMessage) -> Option<String> {
-    let span = compiler.spans.iter().find(|span| span.is_primary)?;
-    let code = compiler
-        .code
-        .as_ref()
-        .map_or(String::new(), |code| format!("[{}]", code.code));
-    Some(format!(
-        "error{code}: {} at {}:{}:{}",
-        compiler.message, span.file_name, span.line_start, span.column_start
-    ))
+fn describe_error(compiler: &CompilerMessage) -> FirstError {
+    let code = compiler.code.as_ref().map(|code| code.code.clone());
+    let is_compile_error = code.as_deref().is_none_or(|code| {
+        code.strip_prefix('E')
+            .is_some_and(|number| number.chars().all(|digit| digit.is_ascii_digit()))
+    });
+    let place = compiler
+        .spans
+        .iter()
+        .find(|span| span.is_primary)
+        .map_or(String::new(), |span| {
+            format!(
+                " at {}:{}:{}",
+                span.file_name, span.line_start, span.column_start
+            )
+        });
+    if is_compile_error {
+        let code = code.map_or(String::new(), |code| format!("[{code}]"));
+        FirstError {
+            what_fails: "does not compile".to_owned(),
+            detail: format!(": error{code}: {}{place}", compiler.message),
+        }
+    } else {
+        FirstError {
+            what_fails: format!("fails the lint {}", code.unwrap_or_default()),
+            detail: format!(
+                ", which -D warnings makes an error: {}{place}",
+                compiler.message
+            ),
+        }
+    }
 }
 
 fn failed_build_scripts(stderr: &str) -> Vec<String> {
