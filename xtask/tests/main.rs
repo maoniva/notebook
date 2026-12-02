@@ -2,6 +2,7 @@
 //! workspace, and of `tools/sync-library-key.py`, run on folders under `/var/tmp`.
 
 mod comments;
+mod commit_message;
 mod database_queries;
 mod every_check;
 mod exceptions;
