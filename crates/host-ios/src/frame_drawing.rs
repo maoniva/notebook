@@ -54,7 +54,11 @@ impl FrameDrawing {
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
             let times = renderer.preparation_times();
-            frame_log.graphics_card_ready((times.device, times.shaders), "");
+            frame_log.graphics_card_ready(
+                renderer.adapter().is_software_driver,
+                (times.device, times.shaders),
+                "",
+            );
         }
         let layer_drawing = LayerDrawing::new(renderer).and_then(|mut layer_drawing| {
             let over_selection = layer_drawing.add_layer_over_selection()?;

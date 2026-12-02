@@ -174,10 +174,17 @@ pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
     let (stored_width, stored_height, stored_colour, stored_channels) = stored;
     let (drawn_width, drawn_height, drawn_colour, drawn_channels) = drawn;
     (stored_width, stored_height, stored_colour) == (drawn_width, drawn_height, drawn_colour)
-        && stored_channels.len() == drawn_channels.len()
-        && stored_channels
+        && channels_alike(&stored_channels, &drawn_channels, drawn_on)
+}
+
+/// Whether the channels `drawn` match the channels `stored`, of two images of the same size and layout, by the rule
+/// for the renderer that drew them: as many channels, each within [`DrawnOn::channel_difference`].
+#[must_use]
+pub fn channels_alike(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> bool {
+    stored.len() == drawn.len()
+        && stored
             .iter()
-            .zip(&drawn_channels)
+            .zip(drawn)
             .all(|(stored, drawn)| stored.abs_diff(*drawn) <= drawn_on.channel_difference())
 }
 

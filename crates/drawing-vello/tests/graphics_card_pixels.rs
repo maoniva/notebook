@@ -5,7 +5,7 @@ use drawing_vello::{
     Image, ImageSize, PreparationSettings, ProcessorRenderer, RendererPreparation,
 };
 use geometry::{Point, Rect, Scale, Scaling, Size};
-use stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE;
+use stored_images::{DrawnOn, channels_alike};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
@@ -14,12 +14,6 @@ const SIZE: FrameSize = FrameSize {
     width: 800,
     height: 296,
 };
-const NOTICEABLE_DIFFERENCE: u8 = 32;
-
-struct Difference {
-    largest: u8,
-    noticeable_pixels: usize,
-}
 
 fn page_with_a_paragraph() -> DisplayList {
     let mut fonts = Fonts::bundled();
@@ -157,28 +151,14 @@ fn toolbar_picture_in_a_clip() -> DisplayItem {
     }
 }
 
-fn difference(processor: &Image, graphics_card: &Image) -> Difference {
-    let pixels = processor
+fn largest_channel_difference(processor: &Image, graphics_card: &Image) -> u8 {
+    processor
         .premultiplied_rgba()
-        .as_chunks::<4>()
-        .0
         .iter()
-        .zip(graphics_card.premultiplied_rgba().as_chunks::<4>().0);
-    let channel_differences = |(a, b): (&[u8; 4], &[u8; 4])| {
-        a.iter()
-            .zip(b)
-            .map(|(a, b)| a.abs_diff(*b))
-            .max()
-            .unwrap_or(0)
-    };
-    let per_pixel: Vec<u8> = pixels.map(channel_differences).collect();
-    Difference {
-        largest: per_pixel.iter().copied().max().unwrap_or(0),
-        noticeable_pixels: per_pixel
-            .iter()
-            .filter(|difference| **difference > NOTICEABLE_DIFFERENCE)
-            .count(),
-    }
+        .zip(graphics_card.premultiplied_rgba())
+        .map(|(processor, graphics_card)| processor.abs_diff(*graphics_card))
+        .max()
+        .unwrap_or(0)
 }
 
 fn check_within_the_recorded_difference(settings: &PreparationSettings) {
@@ -200,25 +180,30 @@ fn check_within_the_recorded_difference(settings: &PreparationSettings) {
             .unwrap();
         let graphics_card_image = surface.read_last_frame().unwrap();
 
-        let difference = difference(&processor_image, &graphics_card_image);
-        assert!(
-            difference.largest <= GRAPHICS_CARD_CHANNEL_DIFFERENCE,
-            "at scale {}, a channel differs by {}",
-            scale.0,
-            difference.largest
+        assert_eq!(
+            (graphics_card_image.width(), graphics_card_image.height()),
+            (SIZE.width, SIZE.height),
+            "at scale {}, the frame read back from the graphics card is not the size it was drawn at",
+            scale.0
         );
-        assert_eq!(difference.noticeable_pixels, 0);
+        let largest = largest_channel_difference(&processor_image, &graphics_card_image);
+        assert!(
+            channels_alike(
+                processor_image.premultiplied_rgba(),
+                graphics_card_image.premultiplied_rgba(),
+                DrawnOn::GraphicsCard
+            ),
+            "at scale {}, the graphics card's frame is unlike the processor's by the stored images' rule; a channel \
+             differs by {largest}",
+            scale.0
+        );
     }
 }
 
 #[test]
-fn the_graphics_card_draws_what_the_processor_draws_within_the_recorded_difference() {
+fn the_graphics_card_and_its_software_driver_draw_what_the_processor_draws_within_the_recorded_difference()
+ {
     check_within_the_recorded_difference(&PreparationSettings::default());
-}
-
-#[cfg(feature = "vulkan")]
-#[test]
-fn the_software_driver_draws_what_the_processor_draws_within_the_recorded_difference() {
     check_within_the_recorded_difference(&PreparationSettings {
         software_driver: true,
         pipeline_cache_folder: None,
