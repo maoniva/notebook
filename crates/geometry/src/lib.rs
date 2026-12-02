@@ -83,7 +83,10 @@ impl Rect {
     pub fn holds_within(&self, other: Self, slack: f32) -> bool {
         let grown = Self::new(
             Point::new(self.origin.x - slack, self.origin.y - slack),
-            Size::new(slack.mul_add(2.0, self.size.width), slack.mul_add(2.0, self.size.height)),
+            Size::new(
+                slack.mul_add(2.0, self.size.width),
+                slack.mul_add(2.0, self.size.height),
+            ),
         );
         grown.holds(other)
     }

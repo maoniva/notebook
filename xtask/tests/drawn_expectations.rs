@@ -26,7 +26,8 @@ fn read_message(line: usize, accessor: &str) -> String {
 }
 
 #[test]
-fn an_expectation_that_reads_an_app_record_of_what_it_drew_fails_naming_the_function_line_and_record() {
+fn an_expectation_that_reads_an_app_record_of_what_it_drew_fails_naming_the_function_line_and_record()
+ {
     let outcome = with_accessors("drawn_expectation_reads_a_record")
         .file(
             CARET_CHECKS,

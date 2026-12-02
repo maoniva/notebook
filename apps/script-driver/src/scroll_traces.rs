@@ -5,8 +5,8 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::Frame;
 use host_driving::scroll_trace::{
-    FrameContents, RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions, compare,
-    named_scroll, note_frame_contents, trace_native_scrolling, trace_scrolling,
+    FrameContents, RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions,
+    compare, named_scroll, note_frame_contents, trace_native_scrolling, trace_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
@@ -123,7 +123,8 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     } else {
         WatchedNotebook::Plain(app)
     };
-    trace_scrolling(WatchedApp::new(traced, ScrollTraceNotes), window, options).map_err(Untraced::Trace)
+    trace_scrolling(WatchedApp::new(traced, ScrollTraceNotes), window, options)
+        .map_err(Untraced::Trace)
 }
 
 fn window_options(title: &str) -> WindowOptions {
@@ -136,8 +137,6 @@ fn window_options(title: &str) -> WindowOptions {
     }
 }
 
-/// The [`FrameWatch`] of a scroll trace, which tells the trace what each frame showed: how many blocks, how far past
-/// an end, and whether it was the last frame kept.
 #[derive(Debug)]
 struct ScrollTraceNotes;
 

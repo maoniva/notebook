@@ -26,6 +26,12 @@ const LOW_FRUIT: MenuButton = MenuButton {
     label: "Low Fruit",
 };
 
+#[derive(Clone, Copy, Debug)]
+enum MenuPlace {
+    Button(MenuButton),
+    Point(Point),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct MenuButton {
     id: ControlId,
@@ -94,7 +100,7 @@ impl MenuPage {
         }
         match &event.kind {
             HostEventKind::Key(key) if opens_menu(key) => {
-                self.open_from(FRUIT, true, fonts);
+                self.open(MenuPlace::Button(FRUIT), true, fonts);
                 (true, true)
             }
             HostEventKind::Pointer(pointer) => self.take_pointer(pointer, fonts),
@@ -107,14 +113,14 @@ impl MenuPage {
             return (false, false);
         }
         if pointer.button == Some(PointerButton::Secondary) {
-            self.open(MenuFrom::Point(pointer.position), None, false, fonts);
+            self.open(MenuPlace::Point(pointer.position), false, fonts);
             return (true, true);
         }
         let pressed = [FRUIT, LOW_FRUIT]
             .into_iter()
             .find(|button| self.button_rect(*button).contains(pointer.position));
         if let Some(button) = pressed {
-            self.open_from(button, false, fonts);
+            self.open(MenuPlace::Button(button), false, fonts);
             return (true, true);
         }
         (false, false)
@@ -139,18 +145,13 @@ impl MenuPage {
         }
     }
 
-    fn open_from(&mut self, button: MenuButton, by_key: bool, fonts: &mut Fonts) {
-        let from = MenuFrom::Control(self.button_rect(button));
-        self.open(from, Some(button), by_key, fonts);
-    }
-
-    fn open(
-        &mut self,
-        from: MenuFrom,
-        button: Option<MenuButton>,
-        by_key: bool,
-        fonts: &mut Fonts,
-    ) {
+    fn open(&mut self, place: MenuPlace, by_key: bool, fonts: &mut Fonts) {
+        let (from, button) = match place {
+            MenuPlace::Button(button) => {
+                (MenuFrom::Control(self.button_rect(button)), Some(button))
+            }
+            MenuPlace::Point(point) => (MenuFrom::Point(point), None),
+        };
         self.opened_from = button;
         self.menu = Some(Menu::open(
             MenuContent {

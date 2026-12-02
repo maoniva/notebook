@@ -102,7 +102,11 @@ impl DriftLog {
         if self.last_viewport_offset == Some(viewport_offset) {
             return;
         }
-        writeln!(self.destination, "viewport offset: pixels={viewport_offset}").unwrap_or_default();
+        writeln!(
+            self.destination,
+            "viewport offset: pixels={viewport_offset}"
+        )
+        .unwrap_or_default();
         self.last_viewport_offset = Some(viewport_offset);
     }
 

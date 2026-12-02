@@ -176,7 +176,8 @@ pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
     let (Some(stored), Some(drawn)) = (pixels_of_png(stored_png), pixels_of_png(drawn_png)) else {
         return false;
     };
-    (stored.width, stored.height, stored.colour_type) == (drawn.width, drawn.height, drawn.colour_type)
+    (stored.width, stored.height, stored.colour_type)
+        == (drawn.width, drawn.height, drawn.colour_type)
         && channels_alike(&stored.channels, &drawn.channels, drawn_on)
 }
 

@@ -86,7 +86,6 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("panel shadow", |_, kit| kit.panel_shadow),
 ];
 
-/// The colour a theme names `name` in `appearance`, as a script writes it, or why there is none.
 fn theme_colour(name: &str, appearance: Appearance) -> Result<Colour, String> {
     let (notebook, kit) = themes(appearance);
     COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS
@@ -211,7 +210,9 @@ fn near(a: f32, b: f32) -> bool {
 }
 
 fn alike(a: &DrawnItem, b: &DrawnItem) -> bool {
-    a.colour == b.colour && a.bounds.near(b.bounds, SAME_PLACE_SLACK) && alike_shapes(&a.shape, &b.shape)
+    a.colour == b.colour
+        && a.bounds.near(b.bounds, SAME_PLACE_SLACK)
+        && alike_shapes(&a.shape, &b.shape)
 }
 
 fn alike_shapes(a: &DrawnShape, b: &DrawnShape) -> bool {
