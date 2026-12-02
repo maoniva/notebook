@@ -16,9 +16,9 @@ fn check_with_no_names_runs_every_check_in_order() {
          programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
          defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
          source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
-         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\ndrawn-expectations: ok\n  not checked: the \
-         records of the paper in place of blocks and the chosen heading's raised fill, which no expectation reads \
-         from the display list yet (docs/not-yet.md)\n"
+         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\ndrawn-expectations: ok\n  not checked: a \
+         record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
+         block_text_offset\n"
     );
     assert!(outcome.succeeded);
 }

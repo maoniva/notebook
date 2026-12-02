@@ -1,12 +1,33 @@
-use crate::fixture::{ALLOW_HINT, small_workspace};
+use crate::fixture::{ALLOW_HINT, Fixture, small_workspace};
 
-const NOT_CHECKED: &str = "  not checked: the records of the paper in place of blocks and the chosen heading's \
-                           raised fill, which no expectation reads from the display list yet (docs/not-yet.md)\n";
+const NOT_CHECKED: &str = "  not checked: a record of what the app drew whose accessor on NotebookApp has no \
+                           \"drawn\" in its name, other than block_text_offset\n";
 const CARET_CHECKS: &str = "crates/notebook-test-support/src/script/run/caret_checks.rs";
+const NOTEBOOK_APP: &str = "crates/notebook-app/src/notebook_app/drawing.rs";
+const ACCESSORS: &str = "impl NotebookApp {\n    \
+                         pub const fn drawn_caret(&self) -> Option<Rect> {\n        self.caret\n    }\n    \
+                         pub fn drawn_blocks(&self) -> &[PlacedBlock] {\n        &self.placed\n    }\n    \
+                         pub fn selection_rects_drawn(&self) -> &[Rect] {\n        &self.selection\n    }\n    \
+                         pub fn block_text_offset(&self, block: BlockId) -> Option<Point> {\n        None\n    }\n    \
+                         pub const fn drawn_bounce(&self) -> i32 {\n        self.bounce\n    }\n    \
+                         pub const fn text_size(&self) -> u16 {\n        13\n    }\n    \
+                         fn drawn_privately(&self) -> u16 {\n        13\n    }\n\
+                         }\n";
+
+fn with_accessors(name: &str) -> Fixture {
+    small_workspace(name).file(NOTEBOOK_APP, ACCESSORS)
+}
+
+fn read_message(line: usize, accessor: &str) -> String {
+    format!(
+        "rule 13: {CARET_CHECKS}:{line} reads NotebookApp::{accessor}, the app's record of what it drew; an \
+         expectation of what a frame drew reads the frame's display list"
+    )
+}
 
 #[test]
-fn an_expectation_that_reads_an_app_record_of_what_it_drew_fails_naming_the_function_and_line() {
-    let outcome = small_workspace("drawn_expectation_reads_a_record")
+fn an_expectation_that_reads_an_app_record_of_what_it_drew_fails_naming_the_function_line_and_record() {
+    let outcome = with_accessors("drawn_expectation_reads_a_record")
         .file(
             CARET_CHECKS,
             "impl ScriptRun {\n    \
@@ -24,13 +45,41 @@ fn an_expectation_that_reads_an_app_record_of_what_it_drew_fails_naming_the_func
     assert_eq!(
         outcome.output,
         format!(
-            "drawn-expectations | {CARET_CHECKS} check_caret_drawn | rule 13: {CARET_CHECKS}:3 reads \
-             NotebookApp::drawn_caret, the app's record of what it drew; an expectation of what a frame drew \
-             reads the frame's display list\n\
-             drawn-expectations | {CARET_CHECKS} first_block_top | rule 13: {CARET_CHECKS}:8 reads \
-             NotebookApp::drawn_blocks, the app's record of what it drew; an expectation of what a frame drew \
-             reads the frame's display list\n\
-             drawn-expectations: 2 failures\n{NOT_CHECKED}{ALLOW_HINT}"
+            "drawn-expectations | {CARET_CHECKS} check_caret_drawn NotebookApp::drawn_caret | {}\n\
+             drawn-expectations | {CARET_CHECKS} first_block_top NotebookApp::drawn_blocks | {}\n\
+             drawn-expectations: 2 failures\n{NOT_CHECKED}{ALLOW_HINT}",
+            read_message(3, "drawn_caret"),
+            read_message(8, "drawn_blocks"),
+        )
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn every_public_accessor_of_the_app_with_drawn_in_its_name_is_a_record_and_so_is_the_text_offset() {
+    let outcome = with_accessors("drawn_expectation_finds_records_by_name")
+        .file(
+            CARET_CHECKS,
+            "fn check_fills_drawn(app: &NotebookApp, block: BlockId) -> usize {\n    \
+             let fills = app.selection_rects_drawn().len();\n    \
+             let offset = app.block_text_offset(block);\n    \
+             let bounce = app.drawn_bounce();\n    \
+             let size = app.text_size();\n    \
+             let private = drawn_privately();\n    \
+             fills\n}\n",
+        )
+        .check(&["drawn-expectations"]);
+
+    assert_eq!(
+        outcome.output,
+        format!(
+            "drawn-expectations | {CARET_CHECKS} check_fills_drawn NotebookApp::selection_rects_drawn | {}\n\
+             drawn-expectations | {CARET_CHECKS} check_fills_drawn NotebookApp::block_text_offset | {}\n\
+             drawn-expectations | {CARET_CHECKS} check_fills_drawn NotebookApp::drawn_bounce | {}\n\
+             drawn-expectations: 3 failures\n{NOT_CHECKED}{ALLOW_HINT}",
+            read_message(2, "selection_rects_drawn"),
+            read_message(3, "block_text_offset"),
+            read_message(4, "drawn_bounce"),
         )
     );
     assert!(!outcome.succeeded);
@@ -39,7 +88,7 @@ fn an_expectation_that_reads_an_app_record_of_what_it_drew_fails_naming_the_func
 #[test]
 fn the_check_after_every_frame_states_records_names_in_text_and_records_read_outside_the_runner_pass()
  {
-    let outcome = small_workspace("drawn_expectation_reads_the_list")
+    let outcome = with_accessors("drawn_expectation_reads_the_list")
         .file(
             "crates/notebook-test-support/src/script/run/frame_record_checks.rs",
             "fn caret_checked(app: &NotebookApp, frame: &Frame) -> bool {\n    \
@@ -49,14 +98,9 @@ fn the_check_after_every_frame_states_records_names_in_text_and_records_read_out
             CARET_CHECKS,
             "/// Reads the frame, never `drawn_caret`.\n\
              fn check_caret_drawn(&self) -> Result<(), String> {\n    \
-             let offset = self.host.app().drawn_viewport_offset();\n    \
-             let opacity = self.host.app().drawn_toolbar_opacity();\n    \
+             let size = self.host.app().text_size();\n    \
              let said = \"drawn_blocks\";\n    \
-             caret_fills(self.host.last_frame()?, offset, opacity, said)\n}\n",
-        )
-        .file(
-            "crates/notebook-app/src/lib.rs",
-            "pub fn drawn_blocks(&self) -> &[PlacedBlock] {\n    &self.placed\n}\n",
+             caret_fills(self.host.last_frame()?, size, said)\n}\n",
         )
         .file(
             "crates/notebook-test-support/tests/runner.rs",
@@ -72,25 +116,28 @@ fn the_check_after_every_frame_states_records_names_in_text_and_records_read_out
 }
 
 #[test]
-fn an_exception_names_one_function_and_leaves_the_others_in_its_file_failing() {
-    let outcome = small_workspace("drawn_expectation_excepted")
+fn an_exception_names_one_record_read_in_one_function_and_leaves_the_others_failing() {
+    let outcome = with_accessors("drawn_expectation_excepted")
         .file(
             CARET_CHECKS,
-            "fn check_block_tops(app: &NotebookApp) -> usize {\n    app.drawn_blocks().len()\n}\n\
+            "fn check_block_tops(app: &NotebookApp) -> usize {\n    \
+             app.drawn_blocks().len() + app.drawn_bounce()\n}\n\
              fn check_caret_drawn(app: &NotebookApp) -> bool {\n    app.drawn_caret().is_some()\n}\n",
         )
         .exceptions(&format!(
-            "drawn-expectations | {CARET_CHECKS} check_block_tops | a blank block draws no glyphs\n"
+            "drawn-expectations | {CARET_CHECKS} check_block_tops NotebookApp::drawn_blocks | a blank block draws \
+             no glyphs\n\
+             drawn-expectations | {CARET_CHECKS} check_caret_drawn NotebookApp::drawn_caret | the caret's blink \
+             is a state\n"
         ))
         .check(&["drawn-expectations"]);
 
     assert_eq!(
         outcome.output,
         format!(
-            "drawn-expectations | {CARET_CHECKS} check_caret_drawn | rule 13: {CARET_CHECKS}:5 reads \
-             NotebookApp::drawn_caret, the app's record of what it drew; an expectation of what a frame drew \
-             reads the frame's display list\n\
-             drawn-expectations: 1 failure\n{NOT_CHECKED}{ALLOW_HINT}"
+            "drawn-expectations | {CARET_CHECKS} check_block_tops NotebookApp::drawn_bounce | {}\n\
+             drawn-expectations: 1 failure\n{NOT_CHECKED}{ALLOW_HINT}",
+            read_message(2, "drawn_bounce"),
         )
     );
     assert!(!outcome.succeeded);

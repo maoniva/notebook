@@ -308,9 +308,11 @@ The check reads the frame `ScriptHost::last_frame` gives, so it runs on the scri
 keeps no frame.
 
 **Keeping it so.** `cargo xtask check drawn-expectations` (rule 13 of `docs/architecture.md`) fails when a function of
-the runner other than the check after every frame calls one of the app's records of a drawing, such as
-`NotebookApp::drawn_blocks` or `drawn_caret`, naming the file, the function and the line. The expectations that still
-read one, each for a reason `docs/not-yet.md` gives, are listed in `exceptions.txt` by function.
+the runner other than the check after every frame calls one of the app's records of a drawing, a public method of
+`notebook-app` with `drawn` in its name, such as `NotebookApp::drawn_blocks` or `selection_rects_drawn`, or
+`block_text_offset`, naming the file, the function, the record and the line. The expectations that still read one,
+each for a reason `docs/not-yet.md` gives, and those that read a record of a state, are listed in `exceptions.txt` by
+function and record.
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
 the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,
