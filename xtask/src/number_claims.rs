@@ -3,7 +3,10 @@ use std::path::Path;
 
 use crate::source_files::has_extension;
 use crate::tracked_files::{git_output, is_repository_top};
-use crate::version_lists::{SCHEMA_HASHES_SOURCE, folder_names, read_optional, schema_hashes};
+use crate::version_lists::{
+    LIBRARY_CRATE_FOLDER, SCHEMA_HASHES_SOURCE, folder_names, holds_library_crate, read_optional,
+    schema_hashes,
+};
 
 const DECISION_RECORDS_FOLDER: &str = "docs/adr";
 const OPEN_QUESTIONS_FOLDER: &str = "docs/open-questions";
@@ -16,6 +19,14 @@ const CHECK_NAME_FIELD: &str = "    name: \"";
 const CHECK_RULE_FIELD: &str = "    rule: ";
 const CHECK_FIELDS_PATTERN: &str = "^    (name|rule): ";
 const SYNC_STEPS_FIELD: &str = "steps: &[";
+const SYNC_FILE_PART_DECLARATION: &str = "SYNC_FILE_PART";
+const SOURCES_OF_NUMBERS: [&str; 5] = [
+    SCHEMA_HASHES_SOURCE,
+    SYNC_TABLES_SOURCE,
+    DECISION_RECORDS_FOLDER,
+    OPEN_QUESTIONS_FOLDER,
+    CHECKS_FOLDER,
+];
 
 /// A kind of number that is raised by hand, so that two branches built at the same time can take one number for
 /// two different things.
@@ -165,6 +176,24 @@ pub fn branch_name(reference: &str) -> &str {
     reference.strip_prefix(REMOTE_REFS).unwrap_or(reference)
 }
 
+/// Fails when the root is a git repository that holds `crates/notebook-store` and a file or folder the numbers are
+/// read from is not there, since it has moved and the numbers would be compared silently without it.
+pub fn require_sources_of_numbers(root: &Path) -> Result<(), String> {
+    if !holds_library_crate(root) {
+        return Ok(());
+    }
+    match SOURCES_OF_NUMBERS
+        .iter()
+        .find(|path| !root.join(path).exists())
+    {
+        Some(missing) => Err(format!(
+            "{missing} is missing from a git repository that holds {LIBRARY_CRATE_FOLDER}, so the numbers it \
+             holds cannot be compared"
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Every number of every kind the tree takes.
 pub fn claims(tree: &Tree) -> Result<NumberClaims, String> {
     let mut claims = NumberClaims::new();
@@ -185,7 +214,7 @@ pub fn claims(tree: &Tree) -> Result<NumberClaims, String> {
         }
     }
     for (step, fingerprint) in
-        sync_file_part_steps(&tree.read(SYNC_TABLES_SOURCE)?.unwrap_or_default())
+        sync_file_part_steps(&tree.read(SYNC_TABLES_SOURCE)?.unwrap_or_default())?
     {
         claim(NumberKind::SyncFilePartStep, step.to_string(), fingerprint);
     }
@@ -227,15 +256,14 @@ fn check_rule(text: &str) -> Option<(String, String)> {
     Some((rule.to_owned(), name.to_owned()))
 }
 
-fn sync_file_part_steps(text: &str) -> Vec<(usize, String)> {
-    let Some(steps) = text.lines().find_map(|line| {
-        line.trim()
-            .strip_prefix(SYNC_STEPS_FIELD)?
-            .strip_suffix("],")
-    }) else {
-        return Vec::new();
-    };
-    steps
+fn sync_file_part_steps(text: &str) -> Result<Vec<(usize, String)>, String> {
+    if !text.contains(SYNC_FILE_PART_DECLARATION) {
+        return Ok(Vec::new());
+    }
+    let steps: Vec<(usize, String)> = text
+        .split_once(SYNC_STEPS_FIELD)
+        .and_then(|(_, rest)| Some(rest.split_once(']')?.0))
+        .unwrap_or_default()
         .split(',')
         .map(str::trim)
         .filter(|name| !name.is_empty())
@@ -249,7 +277,14 @@ fn sync_file_part_steps(text: &str) -> Vec<(usize, String)> {
                 format!("{:08x}", fingerprint(&text[start..start + length])),
             ))
         })
-        .collect()
+        .collect();
+    if steps.is_empty() {
+        return Err(format!(
+            "{SYNC_TABLES_SOURCE} declares SYNC_FILE_PART, but none of its steps could be read from a list \
+             `steps: &[...]` of consts written as one string each"
+        ));
+    }
+    Ok(steps)
 }
 
 fn fingerprint(text: &str) -> u32 {

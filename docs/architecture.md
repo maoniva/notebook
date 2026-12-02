@@ -234,7 +234,8 @@ the sync engine.
     `include_bytes!`, and no saved file is of another version; and `SCHEMA_HASHES` has exactly one line for each
     version from 1 to `LIBRARY_FILE_VERSION`. The tests already hold the last line to the tables a new file has and
     each listed step and saved file to what it builds; the check sees, before anything compiles, a step or saved
-    file left out of a list and a version claimed twice after a merge.
+    file left out of a list and a version claimed twice after a merge. In a git repository that holds
+    `crates/notebook-store`, a missing `library_file.rs` means it has moved, and the check cannot run.
 21. A number raised by hand is not taken for two things. For each remote-tracking branch `origin/main` and
     `origin/phase-*` that `HEAD` does not already hold, read with git as last fetched, never checked out, the check
     fails when that branch and this tree give one number different meanings: a library file version with another
@@ -242,13 +243,17 @@ the sync engine.
     `docs/adr/` or an open question of `docs/open-questions/` with another file name, or a rule of this list that
     no check here and there shares a name for. A decision record or open question number taken twice in this tree
     fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves
-    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`).
+    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`). In a git
+    repository that holds `crates/notebook-store` it cannot run when a file or folder it reads the numbers from is
+    missing, or when `SYNC_FILE_PART` is declared and none of its steps can be read, its `steps` list wrapped or
+    not.
 22. No identifier in the workspace's Rust holds words that a `GLOSSARY.md` entry lists under `_Not in code_`, as
     whole words in any case form (`SearchMatch`, `search_match`, `SEARCH_MATCH`) or with an `s` or `es` on a word,
     so `SearchResults` fails for "search result" while `ResearchMatch` passes for "search match". The field holds
     only the avoided words that have no right sense in code; the rest of `_Avoid_` is left to review. Comments,
     string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
-    break it.
+    break it. A field that wraps onto the lines after it is read up to a blank line or the next field, and in a git
+    repository a `GLOSSARY.md` that cannot be read means the check cannot run.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

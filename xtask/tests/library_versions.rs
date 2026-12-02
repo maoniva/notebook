@@ -236,3 +236,20 @@ fn schema_hashes_with_a_version_missing_or_above_the_library_file_version_fail()
     );
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn a_repository_with_notebook_store_but_without_its_library_file_cannot_run() {
+    let outcome = small_workspace("library_versions_moved")
+        .member("notebook-store", &[])
+        .tracked_by_git(&["crates/notebook-store/Cargo.toml"])
+        .check(&["library-versions"]);
+
+    assert_eq!(
+        outcome.output,
+        format!(
+            "library-versions: could not run: crates/notebook-store/src/library_file.rs is missing from a git \
+             repository that holds crates/notebook-store; it declares LIBRARY_FILE_VERSION and UPGRADE_STEPS\n{ALLOW_HINT}"
+        )
+    );
+    assert!(!outcome.succeeded);
+}

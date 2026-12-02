@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use crate::tracked_files::is_repository_top;
+
 /// The file that holds `LIBRARY_FILE_VERSION` and the list of upgrade steps.
 pub const LIBRARY_FILE_SOURCE: &str = "crates/notebook-store/src/library_file.rs";
 /// The folder of the upgrade steps' SQL, one `from_version_<n>.sql` for each.
@@ -10,6 +12,10 @@ pub const SAVED_FILES_FOLDER: &str = "crates/notebook-store-sqlite/tests/library
 pub const SAVED_FILES_TESTS_FOLDER: &str = "crates/notebook-store-sqlite/tests";
 /// The test file that holds `SCHEMA_HASHES`, what each library file version means.
 pub const SCHEMA_HASHES_SOURCE: &str = "crates/notebook-store-sqlite/tests/library_file.rs";
+
+/// The crate whose presence in a git repository makes it Notebook's own, where the files the library checks read
+/// must be there.
+pub const LIBRARY_CRATE_FOLDER: &str = "crates/notebook-store";
 
 const VERSION_DECLARATION: &str = "pub const LIBRARY_FILE_VERSION: i64 = ";
 const UPGRADE_STEPS_DECLARATION: &str = "const UPGRADE_STEPS";
@@ -96,6 +102,12 @@ pub fn read_optional(root: &Path, path: &str) -> Result<Option<String>, String> 
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!("cannot read {path}: {error}")),
     }
+}
+
+/// Whether the root is the top of a git repository that holds `crates/notebook-store`, so that a file the library
+/// checks read is missing only when it has moved, and its absence means they cannot run.
+pub fn holds_library_crate(root: &Path) -> bool {
+    root.join(LIBRARY_CRATE_FOLDER).is_dir() && is_repository_top(root)
 }
 
 /// The names in a folder under the root, or none when there is no such folder.

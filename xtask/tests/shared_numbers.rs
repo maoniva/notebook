@@ -217,3 +217,61 @@ fn a_repository_with_no_branch_of_origin_passes() {
     );
     assert!(outcome.succeeded);
 }
+
+#[test]
+fn a_step_list_that_rustfmt_wrapped_is_read_across_its_lines() {
+    let ours = sync_tables("the step that keeps held records").replace(
+        "steps: &[VERSION_1, VERSION_2],",
+        "steps: &[\n        VERSION_1,\n        VERSION_2,\n    ],",
+    );
+    let theirs = sync_tables("the step that keeps kept records");
+    let fixture = small_workspace("shared_numbers_wrapped_steps").file(SYNC_TABLES, &ours);
+    let outcome = fixture
+        .tracked_by_git(&[SYNC_TABLES])
+        .remote_branch("origin/phase-4-sync", &[(SYNC_TABLES, &theirs)])
+        .check(&["shared-numbers"]);
+
+    assert_eq!(
+        outcome.output.lines().next(),
+        Some(
+            "shared-numbers | origin/phase-4-sync: sync file part step 2 | rule 21: sync file part step 2 is the \
+             SQL of fingerprint baf81630 here and the SQL of fingerprint 98100025 on origin/phase-4-sync; the \
+             branch that merges second takes the next number"
+        )
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_sync_file_part_whose_steps_cannot_be_read_cannot_run() {
+    let unread = sync_tables("the step").replace("steps: &[VERSION_1, VERSION_2],", "steps: STEPS,");
+    let outcome = small_workspace("shared_numbers_unread_steps")
+        .file(SYNC_TABLES, &unread)
+        .check(&["shared-numbers"]);
+
+    assert_eq!(
+        outcome.output,
+        format!(
+            "shared-numbers: could not run: crates/notebook-sync/src/sync_tables.rs declares SYNC_FILE_PART, but \
+             none of its steps could be read from a list `steps: &[...]` of consts written as one string each\n{ALLOW_HINT}"
+        )
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_repository_with_notebook_store_but_without_a_source_of_numbers_cannot_run() {
+    let outcome = small_workspace("shared_numbers_moved")
+        .member("notebook-store", &[])
+        .tracked_by_git(&["crates/notebook-store/Cargo.toml"])
+        .check(&["shared-numbers"]);
+
+    assert_eq!(
+        outcome.output,
+        format!(
+            "shared-numbers: could not run: crates/notebook-store-sqlite/tests/library_file.rs is missing from a \
+             git repository that holds crates/notebook-store, so the numbers it holds cannot be compared\n{ALLOW_HINT}"
+        )
+    );
+    assert!(!outcome.succeeded);
+}

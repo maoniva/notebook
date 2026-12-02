@@ -4,9 +4,9 @@ use std::path::Path;
 use crate::checks::{Check, Violation, line_violation};
 use crate::source_files::has_extension;
 use crate::version_lists::{
-    LIBRARY_FILE_SOURCE, NumberedLine, SAVED_FILES_FOLDER, SAVED_FILES_TESTS_FOLDER,
-    SCHEMA_HASHES_SOURCE, UPGRADE_STEPS_FOLDER, folder_names, library_file_version, number_in_name,
-    read_optional, schema_hashes, upgrade_steps,
+    LIBRARY_CRATE_FOLDER, LIBRARY_FILE_SOURCE, NumberedLine, SAVED_FILES_FOLDER, SAVED_FILES_TESTS_FOLDER,
+    SCHEMA_HASHES_SOURCE, UPGRADE_STEPS_FOLDER, folder_names, holds_library_crate, library_file_version,
+    number_in_name, read_optional, schema_hashes, upgrade_steps,
 };
 use crate::workspace::Workspace;
 
@@ -38,6 +38,12 @@ struct Versions {
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let root = workspace.root();
     let Some(source) = read_optional(root, LIBRARY_FILE_SOURCE)? else {
+        if holds_library_crate(root) {
+            return Err(format!(
+                "{LIBRARY_FILE_SOURCE} is missing from a git repository that holds {LIBRARY_CRATE_FOLDER}; it \
+                 declares LIBRARY_FILE_VERSION and UPGRADE_STEPS"
+            ));
+        }
         return Ok(Vec::new());
     };
     let (version_line, library_file_version) = library_file_version(&source)
