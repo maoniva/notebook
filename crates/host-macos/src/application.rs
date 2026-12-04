@@ -1,7 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::RendererPreparation;
+use drawing_vello::{GraphicsCardRenderer, RendererPreparation};
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -20,7 +20,7 @@ use super::host_view::{HostContentView, Starting, Timing};
 use super::window_placing::frame_top_left;
 use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
-use host_shared::{FrameLog, FramesDrawnBy};
+use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 struct Launch {
     app: Box<dyn App>,
@@ -253,12 +253,7 @@ impl AppDelegate {
         let frame = NSRect::new(NSPoint::ZERO, size);
         let prepared = launch.renderer_preparation.finish();
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
-            let times = renderer.preparation_times();
-            frame_log.graphics_card_ready(
-                FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
-                (times.device, times.shaders),
-                "",
-            );
+            note_graphics_card_ready(frame_log, renderer);
         }
         let content_view = match prepared.and_then(|renderer| {
             let starting = Starting {
@@ -362,4 +357,16 @@ fn main_menu(mtm: MainThreadMarker, quit_title: &str) -> Retained<NSMenu> {
     app_item.setSubmenu(Some(&app_menu));
     menu_bar.addItem(&app_item);
     menu_bar
+}
+
+fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRenderer) {
+    let times = renderer.preparation_times();
+    frame_log.graphics_card_ready(
+        GraphicsCardPreparation {
+            drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
+            device: times.device,
+            shaders: times.shaders,
+        },
+        "",
+    );
 }

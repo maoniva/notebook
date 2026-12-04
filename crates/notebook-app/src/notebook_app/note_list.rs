@@ -56,17 +56,24 @@ impl NotebookApp {
     }
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
+        let marked_row_moved = self.place_note_list(time);
+        if marked_row_moved {
+            self.requests.push(HostRequest::Frame);
+        }
+    }
+
+    fn place_note_list(&mut self, time: HostTime) -> bool {
         let shows = self.notes_sidebar_shows();
         let stays_put_away =
             !shows && !self.model.open_sidebars().notes && self.sidebars.strip.is_none();
         if stays_put_away && self.sidebars.notes_sidebar_put_away {
-            return;
+            return false;
         }
         self.sidebars.notes_sidebar_put_away = stays_put_away;
         let Some(place) = self.notes_sidebar_place() else {
             self.place_sync_status_line(None, None);
             self.place_notebook_switcher(None, 0.0, time);
-            return;
+            return false;
         };
         let (on_strip, sync_status_band) =
             self.place_sync_status_line_and_switcher(place, shows, time);
@@ -84,14 +91,14 @@ impl NotebookApp {
                 state.abilities.scrolling == host_contract::Scrolling::HostScroller
             });
         let Some(note_list) = self.sidebars.note_list.as_mut() else {
-            return;
+            return false;
         };
         if !shows {
             note_list.hide();
-            return;
+            return false;
         }
         if notebook_scroller_first {
-            return;
+            return false;
         }
         note_list.place(
             NoteListPlace {
@@ -103,9 +110,7 @@ impl NotebookApp {
             rows.len(),
         );
         note_list.give_rows((rows, self.model.note_order()), now, &mut self.fonts);
-        if note_list.follow_note_read((note_read, rows), time) {
-            self.requests.push(HostRequest::Frame);
-        }
+        note_list.follow_note_read(note_read, rows, time)
     }
 
     fn place_sync_status_line_and_switcher(
@@ -200,7 +205,7 @@ impl NotebookApp {
             self.sidebars.note_row_menu = None;
         }
         self.sidebars.note_actions.advance(time);
-        self.keep_note_list_in_place(time);
+        let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time);
     }
 
     pub(super) fn note_list_wake_at(&self) -> Option<HostTime> {

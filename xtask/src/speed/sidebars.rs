@@ -56,16 +56,19 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         times.median(),
         times.largest()
     );
-    Ok(measuring::report_against_budget(
+    measuring::report_against_budget(
+        root,
         BUDGET_ROW,
-        &format!(
-            "{} in {} within {at_rank:.2} ms",
-            budget.count, budget.out_of
-        ),
-        times.count() > 0 && at_rank <= budget.milliseconds,
-        &format!(
-            "{} in {} within {} ms",
-            budget.count, budget.out_of, budget.milliseconds
-        ),
-    ))
+        &measuring::Reported {
+            measured: format!(
+                "{} in {} within {at_rank:.2} ms",
+                budget.count, budget.out_of
+            ),
+            within: times.count() > 0 && at_rank <= budget.milliseconds,
+            budget: format!(
+                "{} in {} within {} ms",
+                budget.count, budget.out_of, budget.milliseconds
+            ),
+        },
+    )
 }

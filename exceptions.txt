@@ -34,3 +34,72 @@ drawn-expectations | crates/notebook-test-support/src/script/run/toolbar_checks.
 drawn-expectations | crates/notebook-test-support/src/script/run/toolbar_checks.rs check_toolbar NotebookApp::drawn_toolbar | a toolbar faded to nothing is not in the display list, so `expect toolbar at` reads the record while its opacity is 0 (docs/not-yet.md, "`expect no toolbar`, and `expect toolbar at` while the toolbar's opacity is 0")
 drawn-expectations | crates/notebook-test-support/src/script/run/toolbar_checks.rs check_no_toolbar_placed NotebookApp::drawn_toolbar | `expect no toolbar` says the toolbar is not shown taking presses, a state the frame does not hold while the toolbar fades out (docs/not-yet.md, "`expect no toolbar`, and `expect toolbar at` while the toolbar's opacity is 0")
 drawn-expectations | crates/notebook-test-support/src/script/run/toolbar_checks.rs check_toolbar_controls NotebookApp::drawn_toolbar | `expect toolbar controls` says which controls the toolbar holds and whether each is on or can be pressed, a state rather than a drawing (docs/design/scripts.md, "What the frame drew")
+program-main | apps/script-driver/src/main.rs | predates the check: the script driver's argument parsing, its report and its modules of driving and tracing are logic of its own, to move into a crate below it
+app-identifiers | crates/sync-test-server/tests/real_worker/http.rs | the tests of the real Worker send the user agent notebook-sync-net's client sends, to be answered as the app is
+tuple-parameters | crates/drawing-vello/src/display_list_drawing.rs: fn fill_rect_fading | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs: fn DrivenWindow::mark_text | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs: fn units_in | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-driving/src/macos/scroll_playing.rs: fn send_scroll_event | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-ios/src/floating_caret.rs: fn FloatingCaret::in_text_shown | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-ios/src/paste_control.rs: fn paste_control | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/child_scroll_views.rs: fn set_child | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/host_view/following.rs: fn HostContentView::grow_window | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/host_view/following.rs: fn growth_within_screen | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/host_view/following.rs: fn set_frame_edges | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/host_view/input.rs: fn platform_key | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/scroll_view.rs: fn apply | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/src/window_growing.rs: fn WindowGrowing::new | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-macos/tests/macos_window_growing.rs: fn rounded | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-shared/src/frame_log.rs: fn FrameLog::frame_sizes | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-test-apps/src/document_app.rs: fn DocumentApp::holding | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/host-test-apps/src/document_app.rs: fn DocumentApp::composing | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/calendar/describing.rs: fn Calendar::describe | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/list/drawing.rs: fn List::draw_lines | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/list/pointer.rs: fn List::take_move | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/list/pointer.rs: fn List::take_lift | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/list/row_actions.rs: fn List::describe_actions | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/list/swiping.rs: fn List::describe_swipe_picture | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/menu/describing.rs: fn describe_item | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/menu/placing.rs: fn place_submenu | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/sidebars/buttons.rs: fn Sidebars::describe_side | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/sidebars/buttons.rs: fn described | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/text_field/editing.rs: fn moved | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/src/text_field/pointer.rs: fn TextField::press_text | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/interface-kit/tests/menu.rs: fn pointer | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-app/src/notebook_app/drawing.rs: fn NotebookApp::draw_over_notes | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-app/src/notebook_app/note_list.rs: fn NotebookApp::place_notes_header_and_search_field | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-app/src/notebook_app/sidebar_menus.rs: fn NotebookApp::follow_menu_choice | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/src/across.rs: fn joined | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/src/indents.rs: fn plan_indents | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/src/kinds.rs: fn plan_kinds | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/src/moving.rs: fn plan_block_moves | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/src/note_blocks.rs: fn plan_in_each_note | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/tests/formatting.rs: fn spans_after | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/tests/planning.rs: fn typed | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editing/tests/support.rs: fn written | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editor/src/list_dragging.rs: fn lifted | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-editor/tests/sidebars.rs: fn search_hit_place | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-merge/src/block_text.rs: fn stretches_overlap | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-merge/src/block_text.rs: fn diagonal_start | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-notes-sidebar/src/header.rs: fn NotesSidebarHeader::open_note_order_menu | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-notes-sidebar/src/note_list.rs: fn NoteList::give_rows | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-notes-sidebar/src/notebook_switcher/title.rs: fn NotebookSwitcher::draw_title | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-notes-sidebar/src/notebook_switcher/title.rs: fn draw_backdrop | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-notes-sidebar/src/search_field.rs: fn SearchField::place | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-store/src/read.rs: fn blocks_around | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-sync-net/src/network_server.rs: fn NetworkServer::request | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-test-support/src/script/generated_run/acting.rs: fn Acting::in_recently_deleted | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-test-support/src/script/run/saving_checks.rs: fn ScriptRun::check_note_time | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/notebook-toolbar/tests/placement.rs: fn between | predates the check; changing it waits on the backlog in docs/not-yet.md
+tuple-parameters | crates/sync-test-server/tests/real_worker.rs: fn WorkerServer::request | predates the check; changing it waits on the backlog in docs/not-yet.md
+protected-data-folders | apps/desktop/tests/main.rs | the tests make stand-in folders of the old apps' names under /var/tmp to see the program refuse them
+protected-data-folders | apps/script-driver/tests/main.rs | the test makes a stand-in of the app's own data folder under /var/tmp to see the driver refuse it
+protected-data-folders | crates/notebook-app/tests/library_file.rs | the tests make stand-in data folders of the app's and the old apps' names under /var/tmp to see which the app opens and which it refuses
+protected-data-folders | crates/notebook-store/tests/app_data_folder.rs | the tests check the starts read from tools/protected-data-folders.txt and a stand-in path under /var/tmp against literal values
+protected-data-folders | crates/notebook-test-support/tests/generate_library.rs | the tests make stand-in data folders under /var/tmp to see generate-library refuse them
+protected-data-folders | crates/notebook-test-support/tests/measuring_refusals.rs | the tests make stand-in data folders under /var/tmp to see each measuring program refuse them
+protected-data-folders | crates/notebook-test-support/tests/small_library.rs | the tests make stand-in data folders under /var/tmp to see a generated library refused in each
+protected-data-folders | xtask/tests/protected_data_folder_guards.rs | the tests make stand-in data folders of every protected name under /var/tmp to see the shell and Python guards refuse them
+protected-data-folders | xtask/tests/sync_library_key.rs | the tests make stand-in data folders of every protected name under /var/tmp to see tools/sync-library-key.py refuse them
+protected-data-folders | tools/mac-signing-profile-wizard.sh | it names the old apps' bundle identifiers, not folders, in a warning to the owner in Xcode, and a library file only in its closing message; it sources tools/apple-linux.sh, which guards the folders it uses
+protected-data-folders | tools/sync-check-iphone.sh | the path it copies the library to is in the scenarios app's container on the iPhone, where the test program's data folder bears the app's identifier; the guard checks paths on this machine, and the script guards its own folder

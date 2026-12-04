@@ -1,7 +1,9 @@
-# Sourced by the tasks that run the real program on Linux, so that two runs at once never share a folder, a screen, a
-# bus or a runtime folder, and a window that never shows fails a run instead of hanging it.
+# Sourced by the tasks that run the real program on Linux, after they set repository_root, so that two runs at once
+# never share a folder, a screen, a bus or a runtime folder, and a window that never shows fails a run instead of
+# hanging it.
 #
-# new_run_folder <area> makes /var/tmp/notebook-rust/<area>/<time>-<process>/ and prints its path. It first removes
+# new_run_folder <area> makes <worktree scratch folder>/<area>/<time>-<process>/ and prints its path, under
+# /var/tmp/notebook-rust/worktrees/<checkout>/ (tools/worktree-scratch-folder.sh). It first removes
 # the run folders of that area more than a day old, which runs before it left; each folder it removes it names in
 # full, and it never touches a folder of another name.
 #
@@ -11,7 +13,8 @@
 # focus_window <display> <window> gives that window the keyboard's focus and fails after WINDOW_LOOKUP_SECONDS
 # when the focus never arrives.
 
-TASK_RUNS_ROOT=/var/tmp/notebook-rust
+. "$repository_root/tools/worktree-scratch-folder.sh"
+TASK_RUNS_ROOT=$worktree_scratch_folder
 WINDOW_LOOKUP_SECONDS=10
 RUN_FOLDER_KEPT_MINUTES=1440
 

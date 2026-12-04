@@ -13,6 +13,7 @@ use notebook_sync::SYNC_FILE_PART;
 use sync_protocol::Timestamp;
 use sync_test_server::MemoryServer;
 
+use crate::generated_library::refuse_protected_data_folder;
 use crate::recipe::Recipe;
 use crate::sync_harness::{
     AppSide, DeviceEngine, HARNESS_START, MessagesForTheApp, PartWorkTimes, RoundEnd,
@@ -49,13 +50,15 @@ const OTHER_DEVICE_RECIPE_SEED: u64 = 470;
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, a round fails, or the measured file does not hold the other device's notebook
+/// Returns why when the library file lies in a protected data folder, when storage fails, a round fails, or the measured file does not hold the other device's notebook
 /// at the end.
 pub fn time_saving_while_pulling(
     library_file: &Path,
     other_library_file: &Path,
     out: &mut dyn Write,
 ) -> Result<(), String> {
+    refuse_protected_data_folder(library_file)?;
+    refuse_protected_data_folder(other_library_file)?;
     let (key_store, mut server) = push_the_other_library(other_library_file)?;
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
         .map_err(|error| format!("the storage thread cannot start: {error}"))?;

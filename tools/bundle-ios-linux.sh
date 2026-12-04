@@ -18,6 +18,8 @@ set -eu
 
 app_identifier=com.maoniva.notebook
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 . "$repository_root/tools/apple-linux.sh"
 umask 077
 
@@ -39,6 +41,7 @@ if [ "${1:-}" = "--identifier" ] && [ $# -ge 2 ]; then
 fi
 if [ "${1:-}" = "--starter-library" ] && [ $# -ge 2 ]; then
     starter_library=$2
+    refuse_protected_data_folder "$starter_library"
     shift 2
     [ -f "$starter_library" ] || { echo "$starter_library is not a file" >&2; exit 2; }
 fi
@@ -52,6 +55,7 @@ case "$bundle" in
     *.app) ;;
     *) echo "$bundle does not end in .app" >&2; exit 2 ;;
 esac
+refuse_protected_data_folder "$bundle"
 
 command -v rcodesign >/dev/null || { echo "rcodesign is missing: run tools/setup-linux.sh" >&2; exit 1; }
 icon_folder=$(ios_icon_folder)

@@ -181,7 +181,82 @@ the sync engine.
     which make the engine and hand the app its end, and by the test-only crates, in tests too. So the app, the
     library, the editor and the sidebars cannot name the engine's server, its merge or its tables, and another
     engine can take its place without changing them (ADR 0019).
-13. A script expectation of what a frame drew reads the frame's display list, never the app's record of what it
+13. A script under `tools/` or `.githooks/` runs a heavy cargo command (`build`, `check`, `clippy`, `doc`, `run`,
+    `test`, `bench`, `nextest`, `xtask`, `rustc`, `rustdoc`, `fix`, `install`, `miri`, and their one-letter
+    forms) only inside livetree's queue, so no build of a script takes the machine from the other agents. A command
+    is inside it when it is given to `livetree task ... --`, when its script is the command of a task in `.ltconf`
+    or is run only by scripts inside it, or when its script refuses to run outside a livetree job with
+    `[ -n "${LIVETREE_JOB_TOKEN:-}" ] || exit ...` (or `|| { ...; exit ...; }`) before its first heavy command, as
+    one meant to be run by hand through `livetree task` does. A script that runs a task's script, which runs heavy
+    commands, gives that call to `livetree task ... --` or is inside the queue itself. Cargo's options before the
+    command, such as `--color always`, and command substitutions inside double quotes are read; arithmetic is
+    not. A `--version` and the light commands, such as `fmt`, `vendor` and `metadata`, may run anywhere.
+14. No text file git tracks holds a conflict marker: a line that starts with seven `<`, `>` or `|` and then a space
+    or nothing, or a line of exactly seven `=`. Such a line in a Markdown file right under a line of text underlines
+    a heading, so the check passes it there; the markers around it still fail. `cargo xtask check --docs` runs it,
+    so a push of only Markdown files is checked too.
+15. Each task in `.ltconf` has its row in `docs/tasks.md`: a table row whose first cell names `livetree task
+    <task>`, or, for a task named `<family>-<rest>`, the row of `livetree task <family>` naming the task in a code
+    span, as the `speed` row names `speed-typing`. Each `livetree task <task>` that a table of `docs/tasks.md` or
+    `AGENTS.md` names, and each bare task named in a code span after it in a row's first cell, is in `.ltconf`.
+16. A program holds a `main` and no logic, which goes into a crate below it. A program's `src/main.rs` under `apps/`
+    holds its `//!` doc, `use` lines, `const` items and functions that put the crates below together; it has no
+    `mod`, no type, `impl`, trait, `static` or macro of its own, no loop (`for`, `while`, `loop`) and no `match` of
+    more than two arms. A program has no `src/lib.rs`, which would hold logic beside its `main`, and nothing under
+    `src/bin/`, which would hold a second program. Since `main.rs` declares no `mod`, that file is the whole
+    program.
+17. A kit crate holds no Notebook names, in its tests too: no string literal holds an app identifier, which is
+    anything starting `com.maoniva.` or `com.avinoam.`, the starts of the app data folders' names, and no identifier
+    or string literal holds a name starting `Notebook`, such as `NotebookView`, a class the host registers. A kit
+    crate takes such a name from the program, and its examples and tests name `com.example.app`. The word
+    `Notebook` alone or `Notebooks`, as in sample text, passes.
+18. No `fn` takes a tuple as one parameter, as a tuple pattern (`fn place((x, y): (f32, f32))`) or as a parameter
+    whose type is a tuple or a reference to one. Such a parameter gets round rule 9's limit of parameters; a
+    function that needs more takes a struct. Tuples inside another type, such as `&[(u32, u32)]` or
+    `Option<(u32, u32)>`, and closures' parameters pass; a tuple behind a type alias and a function inside a
+    macro's body are not read. A failure's place is the file and the function, `fn <name>` or `fn <Type>::<name>`
+    for one in an `impl` or trait, so an exception covers that function alone.
+19. Nothing but a person's own use of the app reads or writes a protected data folder: a folder whose name holds,
+    anywhere and in any case, one of the starts in `tools/protected-data-folders.txt`, this app's and the old apps',
+    which hold the owner's real notes. That file is the one list: `notebook-store` builds `app_data_folders_holding`
+    from it, and the guards `tools/protected-data-folders.sh` and `tools/protected_data_folders.py` read it to refuse a
+    path in a protected data folder by its text or through links; the shell guard also refuses a path with `..` in it.
+    The check `protected-data-folders` fails where code under `tools/`, `.githooks/`, `xtask/`, `crates/` or `apps/`,
+    outside comments and Markdown, names such a folder: any of the old apps' starts, or the start the app's identifier
+    shares written as a folder in a path. It also fails where a `.sh` or `.py` script under `tools/` names a data home,
+    a data folder, a library file, a key store, the sync server's address file or a folder it is given with a
+    default under `/var/tmp`, and neither sources the shell guard
+    and calls it nor imports the Python one; whether it passes each path to the guard is left to review. A tool that
+    runs the program on Linux gives it a scratch data home with `use_scratch_data_home`, and the measuring programs of
+    `notebook-test-support` and the script driver refuse a library file in a protected data folder.
+20. Each library file version is covered once. The upgrade steps of `notebook-store` (`UPGRADE_STEPS`) run from
+    their first version to `LIBRARY_FILE_VERSION - 1` with no gap and no step listed twice, each reads its own
+    `upgrades/from_version_<n>.sql`, and that folder holds no step the list leaves out; each version a step upgrades
+    from has its saved file, `notebook-store-sqlite/tests/library-files/version-<n>.sqlite`, which a test reads with
+    `include_bytes!`, and no saved file is of another version; and `SCHEMA_HASHES` has exactly one line for each
+    version from 1 to `LIBRARY_FILE_VERSION`. The tests already hold the last line to the tables a new file has and
+    each listed step and saved file to what it builds; the check sees, before anything compiles, a step or saved
+    file left out of a list and a version claimed twice after a merge. In a git repository that holds
+    `crates/notebook-store`, a missing `library_file.rs` means it has moved, and the check cannot run.
+21. A number raised by hand is not taken for two things. For each remote-tracking branch `origin/main` and
+    `origin/phase-*` that `HEAD` does not already hold, read with git as last fetched, never checked out, the check
+    fails when that branch and this tree give one number different meanings: a library file version with another
+    hash of the tables in `SCHEMA_HASHES`, a step of the sync file part with other SQL, a decision record of
+    `docs/adr/` or an open question of `docs/open-questions/` with another file name, or a rule of this list that
+    no check here and there shares a name for. A decision record or open question number taken twice in this tree
+    fails too. The branch that merges second takes the next number. It passes outside a git repository, and leaves
+    out a rule's text, which is edited often, and the sync Worker's migration tags (`docs/not-yet.md`). In a git
+    repository that holds `crates/notebook-store` it cannot run when a file or folder it reads the numbers from is
+    missing, or when `SYNC_FILE_PART` is declared and none of its steps can be read, its `steps` list wrapped or
+    not.
+22. No identifier in the workspace's Rust holds words that a `GLOSSARY.md` entry lists under `_Not in code_`, as
+    whole words in any case form (`SearchMatch`, `search_match`, `SEARCH_MATCH`) or with an `s` or `es` on a word,
+    so `SearchResults` fails for "search result" while `ResearchMatch` passes for "search match". The field holds
+    only the avoided words that have no right sense in code; the rest of `_Avoid_` is left to review. Comments,
+    string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
+    break it. A field that wraps onto the lines after it is read up to a blank line or the next field, and in a git
+    repository a `GLOSSARY.md` that cannot be read means the check cannot run.
+23. A script expectation of what a frame drew reads the frame's display list, never the app's record of what it
     meant to draw, which would only report the app's own belief back to it (`docs/design/scripts.md`, "What the frame
     drew"). So in the script runner, `notebook-test-support`'s `src/script/`, no function calls a record of a drawing:
     a public method of `notebook-app` with the word `drawn` in its name, such as `drawn_blocks`, `blocks_drawn_at` or
@@ -377,7 +452,9 @@ speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-too
 `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
 press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` timing the app's part on the test host, as `speed-saving` does. They run
 only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
-stops every other job on the machine. The command reads its budgets from this table, by the start of the first cell.
+stops every other job on the machine. The command reads its budgets from this table, by the start of the first cell. A budget known not to hold
+ends with `(not held, #<issue>)`, naming the issue that holds it: the command reports a miss of it with the issue and
+passes, fails only on a miss of a budget without the mark, and says, without failing, when a marked budget holds.
 
 Every budget was set again on 19 November 2026 by ticket #79, when the app moved onto the graphics card (ADR 0010),
 from three runs on the Intel UHD 630 with Mesa 26.0.8's `anv` Vulkan driver, in a headless GNOME Shell 50.1 on Wayland
@@ -408,7 +485,7 @@ other than the scroll.
 | Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing |
 | Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 8 ms | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured |
 | The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 3 ms | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured |
-| Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | 95 in 100 within 3 ms | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured |
+| Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | 95 in 100 within 3 ms (not held, #271) | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured |
 | Taking in the sync engine's messages while a pull is applied: each wake of that run that finds messages from the engine, taking them in, which writes each remote change on the storage thread and waits for it, lays it out, and the frame after it: one slice's write, 8 ms, and 2 ms for the interface thread | 95 in 100 within 10 ms | 95 in 100 within 1.90, 2.07 and 2.28 ms over three runs of about 1,175 wakes, the slowest 22.4 to 24.1 ms; it presents nothing | not measured | not measured | not measured |
 | Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 99 in 100 within 2 ms | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured |
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 95 in 100 within 12 ms | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured |

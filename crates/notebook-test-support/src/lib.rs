@@ -43,7 +43,9 @@ mod watched_app;
 pub use content::notes_of_lines;
 pub use drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
 pub use generate_command::generate_library;
-pub use generated_library::{GeneratedLibraryError, make_generated_library, make_library_file};
+pub use generated_library::{
+    GeneratedLibraryError, make_generated_library, make_library_file, refuse_protected_data_folder,
+};
 pub use generated_runs_command::run_generated_runs;
 pub use library_rows::LibraryRows;
 pub use note_list_times::time_note_list;
@@ -52,7 +54,7 @@ pub use pulling_times::time_saving_while_pulling;
 pub use reading_times::time_reads;
 pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;
-pub use scratch_folder::ScratchFolder;
+pub use scratch_folder::{ScratchFolder, worktree_scratch_folder};
 pub use script::{
     GeneratedRun, GeneratedRunFailure, InputMethodInput, MousePhase, OpenScriptHost, PassedOver,
     ScriptFailure, ScriptHost, assert_script_file_passes, run_script, run_script_file,

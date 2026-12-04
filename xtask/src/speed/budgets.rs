@@ -3,6 +3,7 @@ use std::path::Path;
 /// The document that holds the speed budgets, under the root.
 pub const ARCHITECTURE_FILE: &str = "docs/architecture.md";
 const BUDGETS_HEADING: &str = "## Speed budgets";
+const NOT_HELD: &str = "not held";
 
 /// A budget of a share: at most `count` in `out_of` beyond `milliseconds`, or at least `count` in `out_of`
 /// within it.
@@ -112,7 +113,33 @@ fn unreadable(row: &str, cell: &str, form: &str) -> String {
     format!("the budget of \"{row}\" in {ARCHITECTURE_FILE} reads \"{cell}\", not \"{form}\"")
 }
 
+/// The issue that the row whose first cell starts with `row` names as a budget known not to hold, written
+/// `(not held, #<issue>)` at the end of its budget, or none.
+pub fn not_held_issue(root: &Path, row: &str) -> Result<Option<u32>, String> {
+    Ok(split_not_held(row, &marked_budget_cell(root, row)?)?.1)
+}
+
+fn split_not_held<'cell>(row: &str, cell: &'cell str) -> Result<(&'cell str, Option<u32>), String> {
+    if !cell.contains(NOT_HELD) {
+        return Ok((cell, None));
+    }
+    cell.strip_suffix(')')
+        .and_then(|rest| rest.rsplit_once(&format!(" ({NOT_HELD}, #")))
+        .and_then(|(budget, issue)| Some((budget, Some(issue.parse().ok()?))))
+        .ok_or_else(|| {
+            format!(
+                "the budget of \"{row}\" in {ARCHITECTURE_FILE} says \"{NOT_HELD}\" but not as \"({NOT_HELD}, \
+                 #<issue>)\" at its end"
+            )
+        })
+}
+
 fn budget_cell(root: &Path, row: &str) -> Result<String, String> {
+    let cell = marked_budget_cell(root, row)?;
+    Ok(split_not_held(row, &cell)?.0.to_owned())
+}
+
+fn marked_budget_cell(root: &Path, row: &str) -> Result<String, String> {
     let text = std::fs::read_to_string(root.join(ARCHITECTURE_FILE))
         .map_err(|error| format!("cannot read {ARCHITECTURE_FILE}: {error}"))?;
     text.lines()

@@ -27,6 +27,8 @@ set -eu
 app_identifier=com.maoniva.notebook
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 umask 077
 
 usage="usage: $0 [--identifier <identifier>] <notebook-desktop binary> <app bundle to make, ending in .app>"
@@ -46,6 +48,7 @@ case "$bundle" in
     *.app) ;;
     *) echo "$bundle does not end in .app" >&2; exit 2 ;;
 esac
+refuse_protected_data_folder "$bundle"
 
 command -v rcodesign >/dev/null || { echo "rcodesign is missing: run tools/setup-linux.sh" >&2; exit 1; }
 icon_folder=$(mac_icon_folder)

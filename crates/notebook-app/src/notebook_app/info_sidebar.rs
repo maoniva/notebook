@@ -134,10 +134,8 @@ impl NotebookApp {
     pub(super) fn describe_info_sidebar(&self, descriptions: &mut ControlDescriptions) {
         if let Some(info) = self.sidebars.info.as_ref() {
             info.describe(
-                (
-                    ControlId::new("info sidebar", 0),
-                    self.sidebars.note_actions.open_for(),
-                ),
+                ControlId::new("info sidebar", 0),
+                self.sidebars.note_actions.open_for(),
                 descriptions,
             );
             self.sidebars

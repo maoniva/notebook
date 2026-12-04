@@ -116,11 +116,14 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     for (kind, total) in KINDS.iter().zip(&totals) {
         let budget = budgets::milliseconds(root, kind.budget_row)?;
         within_budgets &= measuring::report_against_budget(
+            root,
             kind.budget_row,
-            &format!("{:.1} ms", total.median()),
-            total.median() <= budget,
-            &format!("{budget} ms"),
-        );
+            &measuring::Reported {
+                measured: format!("{:.1} ms", total.median()),
+                within: total.median() <= budget,
+                budget: format!("{budget} ms"),
+            },
+        )?;
     }
     Ok(within_budgets)
 }

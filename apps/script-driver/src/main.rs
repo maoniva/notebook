@@ -37,7 +37,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 use host_contract::HostState;
-use notebook_app::NotebookApp;
+use notebook_app::{NotebookApp, program_words_or_usage};
 use notebook_test_support::{PassedOver, run_script_file_on, why_a_driven_window_does_not_run};
 
 use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
@@ -52,6 +52,12 @@ const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 
 fn main() -> ExitCode {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let typed_words = arguments
+        .iter()
+        .map(|word| word.to_string_lossy().into_owned());
+    if let Err(code) = program_words_or_usage(typed_words, &[], USAGE) {
+        return code;
+    }
     let words: Vec<&str> = arguments.iter().filter_map(|word| word.to_str()).collect();
     match words.as_slice() {
         ["trace", scroll, "app", library_file, trace_file] => trace(

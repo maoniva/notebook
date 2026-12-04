@@ -14,6 +14,9 @@ set -eu
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 scripts_folder="$repository_root/crates/notebook-test-support/scripts"
 output_root=${NOTEBOOK_DRIVEN_FOLDER:-/var/tmp/notebook-rust/driven}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$output_root"
 
 cd "$repository_root"
 . tools/mac-agent-display.sh

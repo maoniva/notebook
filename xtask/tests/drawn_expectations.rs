@@ -20,7 +20,7 @@ fn with_accessors(name: &str) -> Fixture {
 
 fn read_message(line: usize, accessor: &str) -> String {
     format!(
-        "rule 13: {CARET_CHECKS}:{line} reads NotebookApp::{accessor}, the app's record of what it drew; an \
+        "rule 23: {CARET_CHECKS}:{line} reads NotebookApp::{accessor}, the app's record of what it drew; an \
          expectation of what a frame drew reads the frame's display list"
     )
 }

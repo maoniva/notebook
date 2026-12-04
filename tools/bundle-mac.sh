@@ -8,6 +8,8 @@ set -eu
 
 app_identifier=com.maoniva.notebook
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 
 if [ $# -ne 2 ]; then
     echo "usage: $0 <notebook-desktop binary> <app bundle to make, ending in .app>" >&2
@@ -19,6 +21,7 @@ case "$bundle" in
     *.app) ;;
     *) echo "$bundle does not end in .app" >&2; exit 2 ;;
 esac
+refuse_protected_data_folder "$bundle"
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

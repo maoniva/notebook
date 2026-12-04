@@ -6,6 +6,7 @@ use interface_kit::{ControlState, Role};
 use notebook_store::{StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread;
 
+use crate::generated_library::refuse_protected_data_folder;
 use crate::recipe::Recipe;
 use crate::timing_host::{FRAME_INTERVAL, click, control_rect, open_app, settle};
 
@@ -23,8 +24,9 @@ const RANDOM_SEED: u64 = 129;
 ///
 /// # Errors
 ///
-/// Returns why when storage fails or the notebook switcher or its menu never shows.
+/// Returns why when the library file lies in a protected data folder, when storage fails or the notebook switcher or its menu never shows.
 pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     add_second_notebook(&library_file)?;
     let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);

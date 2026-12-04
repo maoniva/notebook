@@ -23,8 +23,8 @@ fn a_shared_crate_that_uses_what_the_web_lacks_fails_for_the_web_alone() {
 
     assert_eq!(
         outcome.output,
-        "platforms | notebook-app for wasm32-unknown-unknown | rule 7: notebook-app does not compile for the \
-         web (wasm32-unknown-unknown), because a crate it depends on does not\n\
+        "platforms | notebook-app for wasm32-unknown-unknown | rule 7: notebook-app could not be checked for the \
+         web (wasm32-unknown-unknown), because notebook-view, which it depends on, fails\n\
          platforms | notebook-view for wasm32-unknown-unknown | rule 7: notebook-view does not compile for the \
          web (wasm32-unknown-unknown): error[E0433]: cannot find `unix` in `os` at \
          crates/notebook-view/src/lib.rs:3:18\n\
@@ -119,13 +119,67 @@ fn a_build_script_that_fails_is_named() {
 
     assert_eq!(
         outcome.output,
-        "platforms | drawing-vello for aarch64-apple-darwin | rule 7: drawing-vello does not compile for macOS \
-         (aarch64-apple-darwin), because the build script of wgpu v0.0.0 fails\n\
-         platforms | drawing-vello for aarch64-apple-ios | rule 7: drawing-vello does not compile for iOS \
-         (aarch64-apple-ios), because the build script of wgpu v0.0.0 fails\n\
+        "platforms | drawing-vello for aarch64-apple-darwin | rule 7: drawing-vello could not be checked for \
+         macOS (aarch64-apple-darwin), because the build script of wgpu v0.0.0, which it depends on, fails\n\
+         platforms | drawing-vello for aarch64-apple-ios | rule 7: drawing-vello could not be checked for iOS \
+         (aarch64-apple-ios), because the build script of wgpu v0.0.0, which it depends on, fails\n\
          platforms: 2 failures\n"
             .to_owned()
             + NOT_CHECKED
             + ALLOW_HINT
     );
+}
+
+#[test]
+fn a_lint_is_named_as_a_lint_and_not_as_a_failure_to_compile() {
+    let outcome = small_workspace("platforms_lint")
+        .file(
+            "crates/notebook-model/src/lib.rs",
+            "//! A model.\n\npub fn one() -> u32 {\n    return 1;\n}\n",
+        )
+        .check(&["platforms"]);
+
+    assert!(
+        outcome.output.contains(
+            "platforms | notebook-model for wasm32-unknown-unknown | rule 7: notebook-model fails the lint \
+             clippy::needless_return for the web (wasm32-unknown-unknown), which -D warnings makes an error: \
+             unneeded `return` statement at crates/notebook-model/src/lib.rs:4:5\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(outcome.output.contains(
+        "platforms | notebook-view for wasm32-unknown-unknown | rule 7: notebook-view could not be checked for the \
+         web (wasm32-unknown-unknown), because notebook-model, which it depends on, fails\n"
+    ));
+    assert!(!outcome.output.contains("does not compile"));
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_crate_whose_dependency_fails_names_that_dependency_and_not_a_build_script_it_does_not_reach() {
+    let outcome = small_workspace("platforms_unrelated_build_script")
+        .file(
+            "libraries/wgpu/build.rs",
+            "fn main() {\n    std::process::exit(1);\n}\n",
+        )
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "//! A view.\n\npub use std::os::linux::fs::MetadataExt;\n",
+        )
+        .check(&["platforms"]);
+
+    assert!(
+        outcome.output.contains(
+            "platforms | notebook-app for aarch64-apple-darwin | rule 7: notebook-app could not be checked for \
+             macOS (aarch64-apple-darwin), because notebook-view, which it depends on, fails\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(outcome.output.contains(
+        "platforms | notebook-view for aarch64-apple-darwin | rule 7: notebook-view does not compile for macOS \
+         (aarch64-apple-darwin): error[E0433]: cannot find `linux` in `os` at crates/notebook-view/src/lib.rs:3:18\n"
+    ));
+    assert!(!outcome.succeeded);
 }

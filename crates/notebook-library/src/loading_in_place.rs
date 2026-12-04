@@ -148,7 +148,8 @@ impl OpenLibrary {
 
     pub(crate) fn take_in_blocks_around(
         &mut self,
-        (request, notes_since): (PlaceRequest, NotesSinceSent),
+        request: PlaceRequest,
+        notes_since: NotesSinceSent,
         around: BlocksAround,
     ) {
         let BlocksAround {

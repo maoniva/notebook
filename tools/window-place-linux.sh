@@ -6,13 +6,15 @@
 # while resizing was drawn for the size of the window it was presented in. The screen has no window
 # manager, so the window has no frame and its position is the position of its inside. Run it through
 # `livetree task window-place`. Each run writes to a folder of its own,
-# /var/tmp/notebook-rust/window-place/<time>-<process>/, unless a folder is given.
+# /var/tmp/notebook-rust/worktrees/<checkout>/window-place/<time>-<process>/, unless a folder is given.
 #
 # Usage: tools/window-place-linux.sh [output-folder]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/task-run-linux.sh"
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 screen_size=1600x1200
 resize_steps="1150x870 1100x840 1050x810 1000x780 950x740 900x700"
 expected_size=900x700
@@ -22,6 +24,8 @@ cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
 output_folder=${1:-$(new_run_folder window-place)}
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.log "$output_folder"/*.png

@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 
 use notebook_store::app_data_folders_holding;
 
+use crate::program_words::{UnknownOption, program_words};
+
 /// The app's identifier, which names its data folder on every platform.
 pub const APP_IDENTIFIER: &str = "com.maoniva.notebook";
 
@@ -26,6 +28,14 @@ pub enum LibraryFileRefused {
     MoreThanOneNamed {
         /// The program.
         program: String,
+    },
+    /// A program's arguments held a word starting `--`, which the app takes for no library file. The program is
+    /// named as it was run, without its folder.
+    UnknownOption {
+        /// The program.
+        program: String,
+        /// The word.
+        option: String,
     },
     /// The starter library could not be copied into place.
     StarterNotCopied {
@@ -53,6 +63,12 @@ impl std::fmt::Display for LibraryFileRefused {
                 file.display()
             ),
             Self::MoreThanOneNamed { program } => write!(f, "usage: {program} [library-file]"),
+            Self::UnknownOption { program, option } => {
+                write!(
+                    f,
+                    "unknown option {option}; usage: {program} [library-file]"
+                )
+            }
             Self::StarterNotCopied {
                 starter_library,
                 reason,
@@ -79,31 +95,38 @@ impl std::error::Error for LibraryFileRefused {}
 ///
 /// # Errors
 ///
-/// Refuses arguments that name more than one library file.
+/// Refuses arguments that name more than one library file, or that hold a word starting `--`.
 pub fn named_library_file(
     arguments: impl IntoIterator<Item = OsString>,
 ) -> Result<Option<PathBuf>, LibraryFileRefused> {
     let mut arguments = arguments.into_iter();
     let program = arguments.next().map(PathBuf::from).unwrap_or_default();
-    let named = arguments.next().map(PathBuf::from);
-    if arguments.next().is_some() {
-        return Err(LibraryFileRefused::MoreThanOneNamed {
-            program: program
-                .file_name()
-                .unwrap_or(program.as_os_str())
-                .to_string_lossy()
-                .into_owned(),
-        });
+    let program = program
+        .file_name()
+        .unwrap_or(program.as_os_str())
+        .to_string_lossy()
+        .into_owned();
+    let named: Vec<OsString> = arguments.collect();
+    if let Err(UnknownOption(option)) = program_words(
+        named.iter().map(|word| word.to_string_lossy().into_owned()),
+        &[],
+    ) {
+        return Err(LibraryFileRefused::UnknownOption { program, option });
     }
-    Ok(named)
+    let mut named = named.into_iter();
+    let first = named.next().map(PathBuf::from);
+    if named.next().is_some() {
+        return Err(LibraryFileRefused::MoreThanOneNamed { program });
+    }
+    Ok(first)
 }
 
 /// Chooses the library file the app opens, and makes the folder that holds it.
 ///
 /// It is `named` when a file is named, such as on the command line, and otherwise [`LIBRARY_FILE_NAME`] in
 /// `data_folder`, the app's data folder. A file inside another app's data folder is refused before anything is
-/// made, whether its path names that folder or reaches it through a link: any folder whose name starts with
-/// one of [`notebook_store::APP_DATA_FOLDER_PREFIXES`] other than [`APP_IDENTIFIER`] belongs to another app.
+/// made, whether its path names that folder or reaches it through a link: any folder but [`APP_IDENTIFIER`] whose
+/// name holds one of [`notebook_store::app_data_folder_prefixes`], in any case, belongs to another app.
 ///
 /// # Errors
 ///

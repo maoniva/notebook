@@ -62,6 +62,7 @@ pub struct StoredImages {
     scripts_folder: PathBuf,
     script: String,
     update: StoredImageUpdate,
+    drawn_images_folder: PathBuf,
 }
 
 impl StoredImages {
@@ -79,13 +80,25 @@ impl StoredImages {
                 .map(|stem| stem.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             update,
+            drawn_images_folder: PathBuf::from(DRAWN_IMAGES_FOLDER),
+        }
+    }
+
+    /// The same stored images, writing a frame unlike its stored image to `folder` when `NOTEBOOK_DRAWN_IMAGES_FOLDER`
+    /// names none, in place of the folder every checkout shares.
+    #[must_use]
+    pub fn drawing_unlike_frames_in(self, folder: PathBuf) -> Self {
+        Self {
+            drawn_images_folder: folder,
+            ..self
         }
     }
 
     /// Compares `drawn` with its stored image, or writes it as the stored image when `UPDATE_STORED_IMAGES` names
     /// this script, writing a line to `lines` that names the image written. A frame unlike its stored image is
     /// written to the drawn images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
-    /// a run's own, or else the one every run shares.
+    /// a run's own, or else the one [`StoredImages::drawing_unlike_frames_in`] names, or else the one every run
+    /// shares.
     ///
     /// # Errors
     ///
@@ -107,7 +120,7 @@ impl StoredImages {
         {
             return Ok(());
         }
-        let drawn_path = write_drawn_image(drawn)?;
+        let drawn_path = write_drawn_image(&self.drawn_images_folder, drawn)?;
         let difference = if stored_png.is_some() {
             "the last frame differs from the stored image"
         } else {
@@ -145,9 +158,9 @@ fn write_stored_image(
         .map_err(|error| format!("the line naming the stored image written fails: {error}"))
 }
 
-fn write_drawn_image(drawn: DrawnImage<'_>) -> Result<PathBuf, String> {
+fn write_drawn_image(default_folder: &Path, drawn: DrawnImage<'_>) -> Result<PathBuf, String> {
     let drawn_folder = std::env::var_os(DRAWN_IMAGES_FOLDER_VARIABLE)
-        .map_or_else(|| PathBuf::from(DRAWN_IMAGES_FOLDER), PathBuf::from);
+        .map_or_else(|| default_folder.to_path_buf(), PathBuf::from);
     let drawn_path = drawn_folder.join(format!("{}.png", drawn.name));
     std::fs::create_dir_all(&drawn_folder)
         .and_then(|()| std::fs::write(&drawn_path, drawn.png))

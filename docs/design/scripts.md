@@ -16,8 +16,8 @@ ticket extends this one format with the steps and expectations it needs. The run
   them anew never races between scripts (`tests/stored_images.rs` fails when two do). How a frame is compared with
   it, and how it is written anew, is under "Stored images" below, and what the script says in literals beside it is
   under "What the frame drew".
-- Each run makes a new library file under `/var/tmp/notebook-rust/scripts/`, so scripts never share a library. A
-  run that passes removes it; one that fails keeps it and says where.
+- Each run makes a new library file under `/var/tmp/notebook-rust/worktrees/<worktree>/scripts/`, so scripts never
+  share a library. A run that passes removes it; one that fails keeps it and says where.
 - The runner's own tests, in `tests/runner.rs`, run scripts written in the test and check how they fail.
 - The same scripts run against the real program through the script driver, `notebook-script-driver`, which drives a
   real window of the Linux host (`docs/design/driving-a-host.md`); on macOS it runs none until the native host offers
@@ -29,8 +29,9 @@ ticket extends this one format with the steps and expectations it needs. The run
   page of the kit's controls and a script of several devices run only on the test host too; `run_script_on` says
   which of the two passed a script over, and `drive` reports a script of several devices with its own reason. `drive`
   fails when more scripts are not run than the numbers in `tools/drive-linux.sh` allow (`docs/tasks.md`). Each
-  script's saved frames, frame log and report go to `/var/tmp/notebook-rust/driven/<time>-<process>/<name>/`, a
-  folder of its own for each run of `drive`.
+  script's saved frames, frame log and report go to
+  `/var/tmp/notebook-rust/worktrees/<worktree>/driven/<time>-<process>/<name>/`, a folder of its own for each run of
+  `drive`.
 
 ## The shape of a script
 
@@ -307,7 +308,7 @@ them out, before clips, fades and scalings, and checks:
 The check reads the frame `ScriptHost::last_frame` gives, so it runs on the script driver too, and not on a host that
 keeps no frame.
 
-**Keeping it so.** `cargo xtask check drawn-expectations` (rule 13 of `docs/architecture.md`) fails when a function of
+**Keeping it so.** `cargo xtask check drawn-expectations` (rule 23 of `docs/architecture.md`) fails when a function of
 the runner other than the check after every frame calls one of the app's records of a drawing, a public method of
 `notebook-app` with `drawn` in its name, such as `NotebookApp::drawn_blocks` or `selection_rects_drawn`, or
 `block_text_offset`, naming the file, the function, the record and the line. The expectations that still read one,
@@ -571,9 +572,9 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   names nothing, or anything that is not a script in the scripts folder, such as `UPDATE_STORED_IMAGES=1`, is
   refused: every image expectation fails saying so, so a variable left set cannot pass every script. A frame the
   graphics card drew is never written, so a named script fails under `drive`.
-- A frame unlike its stored image is written to `/var/tmp/notebook-rust/drawn-images/<name>.png`, or to the folder
-  `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as the run's own `drawn-images/` under `drive`, and the failure names
-  both and the variable's value that would store it.
+- A frame unlike its stored image is written to `/var/tmp/notebook-rust/worktrees/<worktree>/drawn-images/<name>.png`,
+  or to the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as the run's own `drawn-images/` under `drive`, and the
+  failure names both and the variable's value that would store it.
 
 ## Extending the format
 

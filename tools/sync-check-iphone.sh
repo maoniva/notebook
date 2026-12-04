@@ -13,8 +13,9 @@
 #    wrote since its last checkpoint, and says what it holds of the Mac's notebook.
 #
 # It fails with a line of its own when the Mac's program does not start or ends early, and when the scenarios app is
-# not installed on the phone. The folder needs sync-check-mac.sh, mac-agent-display.sh, in-login-session.sh and
-# mac-env.sh beside it, which finds livetree, so it runs as it is from an ssh shell.
+# not installed on the phone. The folder needs sync-check-mac.sh, mac-agent-display.sh, in-login-session.sh,
+# protected-data-folders.sh, protected-data-folders.txt and mac-env.sh, which finds livetree, beside it, so it runs as
+# it is from an ssh shell.
 #
 # Both programs sync through the test key stores, which iCloud Keychain carries between them in the keychain access
 # group of com.maoniva.notebook.test, never the app's; the libraries are under /var/tmp/notebook-rust/ on the Mac and
@@ -28,6 +29,8 @@ usage="usage: NOTEBOOK_SYNC_SERVER=<address> $0 <folder> <minutes to wait> <seco
 [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
 [ -n "${NOTEBOOK_SYNC_SERVER:-}" ] || { echo "$usage" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
+tools_folder=$here
+. "$tools_folder/protected-data-folders.sh"
 folder=$1
 minutes=$2
 seconds=$3
@@ -36,8 +39,10 @@ library_in_container="Library/Application Support/com.maoniva.notebook/library.s
 device=${NOTEBOOK_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep iPhone |
     grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -n 1)}
 [ -n "$device" ] || { echo "sync check: no iPhone is paired"; exit 1; }
+refuse_protected_data_folder "$folder"
 cd "$folder"
-for tool in sync-check-mac.sh mac-agent-display.sh in-login-session.sh mac-env.sh; do
+for tool in sync-check-mac.sh mac-agent-display.sh in-login-session.sh mac-env.sh protected-data-folders.sh \
+    protected-data-folders.txt; do
     [ -r "$here/$tool" ] || { echo "sync check: $here lacks $tool, which this script needs beside it"; exit 1; }
 done
 

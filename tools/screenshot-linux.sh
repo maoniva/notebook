@@ -15,7 +15,7 @@
 # caret and the selection from what the program last told the input method after the click, the keys and the drag,
 # in the frame log, and fails unless each is the literal one below that the step gives on the large generated
 # library.
-# Each run writes to a folder of its own, /var/tmp/notebook-rust/screenshots/<time>-<process>/, unless a folder is
+# Each run writes to a folder of its own, /var/tmp/notebook-rust/worktrees/<checkout>/screenshots/<time>-<process>/, unless a folder is
 # given. Run it through `livetree task screenshot`.
 #
 # Usage: tools/screenshot-linux.sh [output-folder]
@@ -23,6 +23,8 @@ set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/task-run-linux.sh"
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
 screen_size=1200x900
 wheel_clicks=10
 click_place="603 452"
@@ -44,6 +46,8 @@ cargo build --locked --release -p notebook-desktop -p notebook-test-support --bi
     --bin generate-library
 large_library=$(target/release/generate-library large --if-missing)
 output_folder=${1:-$(new_run_folder screenshots)}
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.png "$output_folder"/frames.log

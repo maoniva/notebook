@@ -2,7 +2,7 @@ use std::path::Path;
 
 use notebook_store::{Save, ViewportAnchorToSave};
 
-use crate::generated_library::write_library_file;
+use crate::generated_library::{refuse_protected_data_folder, write_library_file};
 use crate::recipe::Recipe;
 use crate::script::library_names::LibraryNames;
 use crate::script::steps::BlockName;
@@ -14,7 +14,8 @@ use crate::script::steps::BlockName;
 ///
 /// # Errors
 ///
-/// Returns why when the recipe has no such block or the file cannot be written.
+/// Returns why when the file lies in a protected data folder, the recipe has no such block or the file cannot be
+/// written.
 pub fn save_viewport_anchor(
     recipe: &Recipe,
     path: &Path,
@@ -33,6 +34,7 @@ pub fn save_viewport_anchor(
         }),
         ..Save::default()
     };
+    refuse_protected_data_folder(path)?;
     write_library_file(save, path)
         .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))
 }
@@ -42,8 +44,9 @@ pub fn save_viewport_anchor(
 ///
 /// # Errors
 ///
-/// When the library file cannot be opened or written.
+/// When the library file lies in a protected data folder or cannot be opened or written.
 pub fn save_note_order(path: &Path, note_order: notebook_model::NoteOrder) -> Result<(), String> {
+    refuse_protected_data_folder(path)?;
     let save = Save {
         choices: Some(notebook_store::SavedChoices {
             note_order,

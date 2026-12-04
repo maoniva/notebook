@@ -1,25 +1,42 @@
 //! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace, and of `tools/sync-library-key.py`, run on folders under `/var/tmp`.
+//! workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `.githooks/pre-push` and
+//! `.githooks/commit-msg`, run on folders under `/var/tmp`.
 
+mod app_identifiers;
 mod comments;
+mod commit_message;
+mod conflict_markers;
 mod database_queries;
 mod drawn_expectations;
 mod every_check;
 mod exceptions;
 mod fixture;
+mod glossary_names;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
 mod layers_file;
+mod library_versions;
 mod lint_markers;
 mod platform_checks;
 mod platforms;
+mod pre_push;
+mod program_main;
+mod protected_data_folder_guards;
+mod protected_data_folders;
+mod queued_builds;
+mod scratch;
 mod scroller_requests;
+mod shared_numbers;
 mod source_size;
 mod speed;
 mod speed_while_pulling;
 mod sync_engine;
 mod sync_library_key;
+mod task_rows;
 mod touches_sync;
+mod trim_build_folders;
+mod tuple_parameters;
 mod unsafe_folders;
+mod warm_worktree;

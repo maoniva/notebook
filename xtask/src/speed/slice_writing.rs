@@ -85,13 +85,16 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     println!();
     let at_rank = budgeted_at_rank
         .ok_or_else(|| format!("the log holds no change of {budgeted} blocks, the slice size"))?;
-    Ok(measuring::report_against_budget(
+    measuring::report_against_budget(
+        root,
         BUDGET_ROW,
-        &format!(
-            "{} in {} within {at_rank:.2} ms",
-            budget.count, budget.out_of
-        ),
-        at_rank <= budget.milliseconds,
-        &format!("{} ms", budget.milliseconds),
-    ))
+        &measuring::Reported {
+            measured: format!(
+                "{} in {} within {at_rank:.2} ms",
+                budget.count, budget.out_of
+            ),
+            within: at_rank <= budget.milliseconds,
+            budget: format!("{} ms", budget.milliseconds),
+        },
+    )
 }

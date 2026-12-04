@@ -23,6 +23,18 @@ impl FramesDrawnBy {
     }
 }
 
+/// What preparing the graphics card gave: what draws the frames, and how long making its `device` and compiling its
+/// `shaders` took.
+#[derive(Clone, Copy, Debug)]
+pub struct GraphicsCardPreparation {
+    /// What draws the frames.
+    pub drawn_by: FramesDrawnBy,
+    /// How long making the device took.
+    pub device: Duration,
+    /// How long compiling the shaders took.
+    pub shaders: Duration,
+}
+
 /// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
 /// since the program started and the wall clock.
 pub struct FrameLog {
@@ -125,18 +137,17 @@ impl FrameLog {
         ));
     }
 
-    /// Writes that the graphics card is ready, with what the frames are `drawn_by`, and how long making its `device`
-    /// and compiling its `shaders` took.
+    /// Writes that the graphics card is ready, with what its `preparation` says, and the renderer's `details`.
     ///
     /// The field `software_driver=true|false` comes right after the times, written here whatever renderer the host
     /// draws with: `livetree task input-method` reads it there to tell frames drawn on the graphics card from frames
     /// drawn on the software driver.
-    pub fn graphics_card_ready(
-        &self,
-        drawn_by: FramesDrawnBy,
-        (device, shaders): (Duration, Duration),
-        details: &str,
-    ) {
+    pub fn graphics_card_ready(&self, preparation: GraphicsCardPreparation, details: &str) {
+        let GraphicsCardPreparation {
+            drawn_by,
+            device,
+            shaders,
+        } = preparation;
         let separator = if details.is_empty() { "" } else { " " };
         let software_driver = drawn_by == FramesDrawnBy::SoftwareDriver;
         self.happening(

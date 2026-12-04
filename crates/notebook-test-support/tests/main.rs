@@ -4,6 +4,7 @@ mod display_list_reading;
 mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
+mod measuring_refusals;
 mod other_hosts;
 mod pushing_more_than_one_push_holds;
 mod reading_while_scrolling;
@@ -15,6 +16,7 @@ mod scratch_folders;
 mod small_library;
 mod stored_images;
 mod support;
+mod unknown_options;
 
 mod scripts {
     include!(concat!(env!("OUT_DIR"), "/scripts.rs"));

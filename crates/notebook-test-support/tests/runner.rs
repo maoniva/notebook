@@ -114,9 +114,10 @@ fn a_frame_unlike_its_stored_image_names_both_images() {
         failure_of("unlike-image", &text),
         format!(
             "6: the last frame differs from the stored image {}; it is drawn at \
-             /var/tmp/notebook-rust/drawn-images/small-library-six-clicks-up.png. Run with \
+             {}/drawn-images/small-library-six-clicks-up.png. Run with \
              UPDATE_STORED_IMAGES=unlike-image to store it",
-            stored.display()
+            stored.display(),
+            notebook_test_support::worktree_scratch_folder().display()
         )
     );
 }
@@ -175,12 +176,13 @@ fn update_stored_images_writes_only_the_images_of_the_scripts_it_names() {
     assert_eq!(
         other_failure.message,
         format!(
-            "there is no stored image {}; it is drawn at /var/tmp/notebook-rust/drawn-images/other-frame.png. Run \
-             with UPDATE_STORED_IMAGES=other to store it",
+            "there is no stored image {}; it is drawn at {}/drawn-images/other-frame.png. Run with \
+             UPDATE_STORED_IMAGES=other to store it",
             folder
                 .path()
                 .join("stored-images/other-frame.png")
-                .display()
+                .display(),
+            notebook_test_support::worktree_scratch_folder().display()
         )
     );
 }
@@ -359,7 +361,7 @@ fn a_wrong_selection_is_shown_beside_the_selection_there_is() {
 
 fn script_libraries_of_this_process() -> Vec<PathBuf> {
     let prefix = format!("{}-", std::process::id());
-    std::fs::read_dir("/var/tmp/notebook-rust/scripts")
+    std::fs::read_dir(notebook_test_support::worktree_scratch_folder().join("scripts"))
         .map(|entries| {
             entries
                 .flatten()
@@ -386,7 +388,7 @@ fn a_script_that_fails_keeps_its_library_and_says_where() {
     let failure = run_script(&path, &text).expect_err("the script fails");
 
     let library = failure.kept_library.clone().expect("the library is kept");
-    assert!(library.starts_with("/var/tmp/notebook-rust/scripts"));
+    assert!(library.starts_with(notebook_test_support::worktree_scratch_folder().join("scripts")));
     assert!(library.is_file());
     assert_eq!(
         failure.report(),

@@ -3,7 +3,7 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use host_shared::{FrameLog, FramesDrawnBy};
+use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -42,8 +42,11 @@ fn graphics_card_ready_lines(drawn_by: FramesDrawnBy, details: &str) -> Vec<Stri
     let written = WrittenLines::default();
     let frame_log = FrameLog::writing_to(Instant::now(), Box::new(written.clone()));
     frame_log.graphics_card_ready(
-        drawn_by,
-        (Duration::from_millis(12), Duration::from_micros(3_500)),
+        GraphicsCardPreparation {
+            drawn_by,
+            device: Duration::from_millis(12),
+            shaders: Duration::from_micros(3_500),
+        },
         details,
     );
     written.lines_without_times()

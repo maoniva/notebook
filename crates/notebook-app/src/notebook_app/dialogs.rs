@@ -326,7 +326,7 @@ impl NotebookApp {
         if let OpenDialog::Notebook(shown) = shown {
             shown.check_name();
         }
-        shown.dialog_mut().place((area, room), &mut self.fonts);
+        shown.dialog_mut().place(area, room, &mut self.fonts);
     }
 
     pub(super) fn advance_dialog(&mut self, time: HostTime) {

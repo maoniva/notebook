@@ -123,3 +123,20 @@ fn arguments_that_name_two_library_files_are_refused_with_the_usage() {
         "usage: notebook-desktop [library-file]"
     );
 }
+
+#[test]
+fn an_unknown_option_is_refused_with_the_usage_and_never_taken_for_a_file() {
+    let refusal = named_library_file(["/opt/notebook-desktop", "--help"].map(OsString::from));
+
+    assert_eq!(
+        refusal,
+        Err(LibraryFileRefused::UnknownOption {
+            program: "notebook-desktop".to_owned(),
+            option: "--help".to_owned(),
+        })
+    );
+    assert_eq!(
+        refusal.unwrap_err().to_string(),
+        "unknown option --help; usage: notebook-desktop [library-file]"
+    );
+}

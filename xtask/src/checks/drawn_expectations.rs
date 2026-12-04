@@ -8,7 +8,7 @@ use crate::workspace::Workspace;
 
 pub const CHECK: Check = Check {
     name: "drawn-expectations",
-    rule: 13,
+    rule: 23,
     summary: "a script expectation of what a frame drew reads the display list, not the app's records",
     limits: Some(
         "a record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
@@ -75,7 +75,7 @@ fn records_read(file: &SourceFile, records: &BTreeSet<&str>) -> Vec<Violation> {
             violations.push(Violation {
                 place: format!("{} {function} NotebookApp::{text}", file.path),
                 message: format!(
-                    "rule 13: {}:{} reads NotebookApp::{text}, the app's record of what it drew; an expectation \
+                    "rule 23: {}:{} reads NotebookApp::{text}, the app's record of what it drew; an expectation \
                      of what a frame drew reads the frame's display list",
                     file.path, token.line
                 ),

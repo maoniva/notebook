@@ -46,6 +46,7 @@ use host_contract::HostState;
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
+use crate::scratch_folder::worktree_scratch_folder;
 use crate::script::controls_run::ControlsRun;
 use crate::script::run::{RunPlace, ScriptRun};
 use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
@@ -175,7 +176,7 @@ pub fn run_script_with_stored_image_update(
         &mut |app, state, _, _| Ok(Some(test_host(app, state))),
         &HowToRun {
             pages: PagesOfControls::OnTheTestHost,
-            stored_images: StoredImages::of_script(path, update),
+            stored_images: stored_images_of_script(path, update),
         },
     )
     .map(|_| ())
@@ -197,10 +198,19 @@ pub fn run_script_on(
 ) -> Result<Option<PassedOver>, ScriptFailure> {
     let how = HowToRun {
         pages: PagesOfControls::PassedOver,
-        stored_images: StoredImages::of_script(path, StoredImageUpdate::from_environment()),
+        stored_images: stored_images_of_script(path, StoredImageUpdate::from_environment()),
     };
     run_on(path, text, open_host, &how)
 }
+
+/// The stored images of the script in `script_file`, writing a frame unlike its stored image under this checkout's
+/// own scratch folder.
+pub fn stored_images_of_script(script_file: &Path, update: StoredImageUpdate) -> StoredImages {
+    StoredImages::of_script(script_file, update)
+        .drawing_unlike_frames_in(worktree_scratch_folder().join(DRAWN_IMAGES_AREA))
+}
+
+const DRAWN_IMAGES_AREA: &str = "drawn-images";
 
 /// Why a host other than the test host passed over a script without opening a host for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
