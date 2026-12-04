@@ -7,6 +7,7 @@ mod comments;
 mod commit_message;
 mod conflict_markers;
 mod database_queries;
+mod drawn_expectations;
 mod every_check;
 mod exceptions;
 mod fixture;

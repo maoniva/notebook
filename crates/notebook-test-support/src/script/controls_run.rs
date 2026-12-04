@@ -10,6 +10,8 @@ use interface_kit::DescribesControls;
 
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
+use crate::script::drawn_in_steps::check_drawn_in;
+use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
@@ -33,7 +35,7 @@ impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
         let app = ControlsApp::new(page);
-        let state = host.state_at(scene.app_area, scene.scale);
+        let state = scene.host_state(host);
         let mut run = Self {
             host: TestHost::new(app, state),
             last_refresh_drew: None,
@@ -118,6 +120,12 @@ impl ControlsRun {
                 Ok(())
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
+            DescribedStep::ExpectFocusDrawn(name) => check_focus_drawn(
+                described,
+                name,
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+            ),
             DescribedStep::ExpectFieldSelection { anchor, head } => {
                 check_field_selection(self.host.app().field_selection(), *anchor, *head)
             }
@@ -139,6 +147,11 @@ impl ControlsRun {
                     None => Err("expected a refresh, but the script has not refreshed".to_owned()),
                 }
             }
+            Expectation::DrawnIn(expected) => check_drawn_in(
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+                expected,
+            ),
             Expectation::Outcome(expected) => match self.last_outcome {
                 Some(outcome) if outcome == *expected => Ok(()),
                 Some(outcome) => Err(format!(

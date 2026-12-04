@@ -3,18 +3,17 @@
 # xclip, another program on the same screen: text typed into a new note and copied reaches xclip as plain text, with
 # the app's own format offered beside it, and plain text that xclip puts on the clipboard pastes into the note as
 # blocks, which copying again gives back with the same heads. The screen has no window manager, so the window is
-# given the keyboard's focus before the keys. Run it through `livetree task clipboard`.
+# given the keyboard's focus before the keys. Each run writes to a folder of its own,
+# /var/tmp/notebook-rust/worktrees/<checkout>/clipboard/<time>-<process>/, unless a folder is given. Run it through
+# `livetree task clipboard`.
 #
 # Usage: tools/clipboard-linux.sh [output-folder]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-. "$repository_root/tools/worktree-scratch-folder.sh"
-output_folder=${1:-$worktree_scratch_folder/clipboard}
+. "$repository_root/tools/task-run-linux.sh"
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
-refuse_protected_data_folder "$output_folder"
-use_scratch_data_home "$output_folder/data"
 screen_size=1200x900
 typed_text="Plain text out"
 pasted_text=$(printf 'Groceries\n- Bread\n\t- Whole wheat\n[x] Milk')
@@ -22,6 +21,9 @@ pasted_text=$(printf 'Groceries\n- Bread\n\t- Whole wheat\n[x] Milk')
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
+output_folder=${1:-$(new_run_folder clipboard)}
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.log "$output_folder"/*.png
@@ -69,7 +71,8 @@ clipboard() {
     DISPLAY="$display" xclip -selection clipboard -o "$@"
 }
 
-DISPLAY="$display" xdotool search --sync --name "^Notebook$" windowfocus --sync
+window_id=$(find_window "$display" Notebook)
+focus_window "$display" "$window_id"
 keys ctrl+n
 DISPLAY="$display" xdotool type --delay 50 "$typed_text"
 keys ctrl+a ctrl+c

@@ -1,5 +1,7 @@
 //! Tests of `notebook-test-support` through its public interface, and every script in `scripts/`.
 
+mod display_list_reading;
+mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
 mod measuring_refusals;
@@ -7,10 +9,12 @@ mod other_hosts;
 mod pushing_more_than_one_push_holds;
 mod reading_while_scrolling;
 mod recipes;
+mod records_against_frame;
 mod runner;
 mod saving_while_a_pull_is_applied;
 mod scratch_folders;
 mod small_library;
+mod stored_images;
 mod support;
 mod unknown_options;
 

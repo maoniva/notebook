@@ -2,6 +2,39 @@ use std::cell::RefCell;
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// What draws a host's frames: the graphics card, or the software driver that stands in for one on the processor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FramesDrawnBy {
+    /// The graphics card.
+    GraphicsCard,
+    /// The software driver.
+    SoftwareDriver,
+}
+
+impl FramesDrawnBy {
+    /// What draws the frames of an adapter that `is_software_driver` or not, as the renderer reports it.
+    #[must_use]
+    pub const fn adapter(is_software_driver: bool) -> Self {
+        if is_software_driver {
+            Self::SoftwareDriver
+        } else {
+            Self::GraphicsCard
+        }
+    }
+}
+
+/// What preparing the graphics card gave: what draws the frames, and how long making its `device` and compiling its
+/// `shaders` took.
+#[derive(Clone, Copy, Debug)]
+pub struct GraphicsCardPreparation {
+    /// What draws the frames.
+    pub drawn_by: FramesDrawnBy,
+    /// How long making the device took.
+    pub device: Duration,
+    /// How long compiling the shaders took.
+    pub shaders: Duration,
+}
+
 /// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
 /// since the program started and the wall clock.
 pub struct FrameLog {
@@ -104,13 +137,23 @@ impl FrameLog {
         ));
     }
 
-    /// Writes that the graphics card is ready, with how long making its `device` and compiling its `shaders` took.
-    pub fn graphics_card_ready(&self, device: Duration, shaders: Duration, details: &str) {
+    /// Writes that the graphics card is ready, with what its `preparation` says, and the renderer's `details`.
+    ///
+    /// The field `software_driver=true|false` comes right after the times, written here whatever renderer the host
+    /// draws with: `livetree task input-method` reads it there to tell frames drawn on the graphics card from frames
+    /// drawn on the software driver.
+    pub fn graphics_card_ready(&self, preparation: GraphicsCardPreparation, details: &str) {
+        let GraphicsCardPreparation {
+            drawn_by,
+            device,
+            shaders,
+        } = preparation;
         let separator = if details.is_empty() { "" } else { " " };
+        let software_driver = drawn_by == FramesDrawnBy::SoftwareDriver;
         self.happening(
             "graphics card ready",
             &format!(
-                "{details}{separator}device_ms={:.3} shaders_ms={:.3}",
+                "software_driver={software_driver} {details}{separator}device_ms={:.3} shaders_ms={:.3}",
                 milliseconds(device),
                 milliseconds(shaders)
             ),

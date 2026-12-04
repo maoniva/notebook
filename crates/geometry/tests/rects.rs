@@ -32,3 +32,29 @@ fn a_rectangle_holds_another_only_wholly_inside_it_edges_included() {
     assert!(!BAR.holds(rect(-2.0, 292.0, 60.0, 38.0)));
     assert!(!BAR.holds(rect(330.0, 292.0, 60.0, 38.0)));
 }
+
+#[test]
+fn two_rectangles_together_cover_the_smallest_rectangle_that_holds_both() {
+    assert_eq!(
+        BAR.union(rect(-2.0, 292.0, 60.0, 38.0)),
+        rect(-2.0, 286.0, 376.0, 50.0)
+    );
+    assert_eq!(
+        rect(400.0, 10.0, 10.0, 10.0).union(BAR),
+        rect(16.0, 10.0, 394.0, 326.0)
+    );
+}
+
+#[test]
+fn a_rectangle_holds_another_within_some_slack_past_its_edges() {
+    assert!(BAR.holds_within(rect(15.996, 286.0, 358.008, 50.0), 0.005));
+    assert!(!BAR.holds_within(rect(15.99, 286.0, 358.0, 50.0), 0.005));
+    assert!(!BAR.holds_within(rect(16.0, 286.0, 358.0, 50.01), 0.005));
+}
+
+#[test]
+fn rectangles_are_near_when_their_corners_and_sizes_are_each_within_some_slack() {
+    assert!(BAR.near(rect(16.004, 285.996, 357.996, 50.004), 0.005));
+    assert!(!BAR.near(rect(16.01, 286.0, 358.0, 50.0), 0.005));
+    assert!(!BAR.near(rect(16.0, 286.0, 358.0, 49.99), 0.005));
+}

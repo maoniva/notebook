@@ -7,13 +7,18 @@ mod clipboard_steps;
 mod controls_run;
 mod described_steps;
 mod devices_run;
+mod drawn_blocks;
+mod drawn_fills;
 mod drawn_frames;
+mod drawn_in_steps;
 mod expectations;
+mod focus_ring_checks;
 mod generated_run;
 mod haptic_steps;
 mod input_method_steps;
 mod key_steps;
 mod launch_time;
+mod library_file_saves;
 mod library_names;
 mod list_drag_steps;
 mod menu_bar_steps;
@@ -30,7 +35,6 @@ mod scripted_sync;
 mod scroller_steps;
 mod sidebar_steps;
 mod steps;
-mod stored_image;
 mod sync_steps;
 mod toolbar_steps;
 mod touch_steps;
@@ -42,21 +46,19 @@ use host_contract::HostState;
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
-use notebook_store::{Save, ViewportAnchorToSave};
-
-use crate::generated_library::{refuse_protected_data_folder, write_library_file};
-use crate::recipe::Recipe;
+use crate::scratch_folder::worktree_scratch_folder;
 use crate::script::controls_run::ControlsRun;
-use crate::script::library_names::LibraryNames;
 use crate::script::run::{RunPlace, ScriptRun};
 use crate::script::scene::{Scene, SceneLibrary, SceneLines, is_scene_line};
-use crate::script::steps::{BlockName, Step, read_step};
+use crate::script::steps::{Step, read_step};
 use crate::script::sync_steps::SyncStep;
 use crate::script::words::split_into_words;
 use host_test_apps::ControlsPage;
+use stored_images::{StoredImageUpdate, StoredImages};
 
 pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shortest_failing};
 pub use crate::script::input_method_steps::InputMethodInput;
+pub use crate::script::library_file_saves::{save_note_order, save_viewport_anchor};
 pub use crate::script::mouse_phase::MousePhase;
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
 pub use crate::script::script_host::ScriptHost;
@@ -131,7 +133,7 @@ pub fn run_script_file(path: &Path) -> Result<(), ScriptFailure> {
 pub fn run_script_file_on(
     path: &Path,
     open_host: &mut OpenScriptHost<'_>,
-) -> Result<(), ScriptFailure> {
+) -> Result<Option<PassedOver>, ScriptFailure> {
     let text = read_script(path)?;
     run_script_on(path, &text, open_host)
 }
@@ -154,19 +156,37 @@ fn read_script(path: &Path) -> Result<String, ScriptFailure> {
 ///
 /// Returns the failure of the first line that is not met.
 pub fn run_script(path: &Path, text: &str) -> Result<(), ScriptFailure> {
+    run_script_with_stored_image_update(path, text, StoredImageUpdate::from_environment())
+}
+
+/// Runs the script `text` on the test host, as [`run_script`] does, writing its stored images in place of comparing
+/// them when `update` names it, as `UPDATE_STORED_IMAGES` does for [`run_script`].
+///
+/// # Errors
+///
+/// Returns the failure of the first line that is not met.
+pub fn run_script_with_stored_image_update(
+    path: &Path,
+    text: &str,
+    update: StoredImageUpdate,
+) -> Result<(), ScriptFailure> {
     run_on(
         path,
         text,
         &mut |app, state, _, _| Ok(Some(test_host(app, state))),
-        PagesOfControls::OnTheTestHost,
+        &HowToRun {
+            pages: PagesOfControls::OnTheTestHost,
+            stored_images: stored_images_of_script(path, update),
+        },
     )
+    .map(|_| ())
 }
 
 /// Runs the script `text` on the host `open_host` opens, as if it were the file at `path`, as [`run_script`] does
 /// on the test host.
 ///
-/// A script whose scene names a page of controls runs only on the test host, against the kit's test app, and is
-/// passed over here.
+/// A script whose scene names a page of controls runs only on the test host, against the kit's test app, and so
+/// does a script of several devices; each is passed over here, and the result says which.
 ///
 /// # Errors
 ///
@@ -175,8 +195,30 @@ pub fn run_script_on(
     path: &Path,
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
-) -> Result<(), ScriptFailure> {
-    run_on(path, text, open_host, PagesOfControls::PassedOver)
+) -> Result<Option<PassedOver>, ScriptFailure> {
+    let how = HowToRun {
+        pages: PagesOfControls::PassedOver,
+        stored_images: stored_images_of_script(path, StoredImageUpdate::from_environment()),
+    };
+    run_on(path, text, open_host, &how)
+}
+
+/// The stored images of the script in `script_file`, writing a frame unlike its stored image under this checkout's
+/// own scratch folder.
+pub fn stored_images_of_script(script_file: &Path, update: StoredImageUpdate) -> StoredImages {
+    StoredImages::of_script(script_file, update)
+        .drawing_unlike_frames_in(worktree_scratch_folder().join(DRAWN_IMAGES_AREA))
+}
+
+const DRAWN_IMAGES_AREA: &str = "drawn-images";
+
+/// Why a host other than the test host passed over a script without opening a host for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassedOver {
+    /// The scene names a page of the kit's controls, which only the test host shows.
+    PageOfControls,
+    /// The scene names several devices, which only the test host runs side by side.
+    SeveralDevices,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -185,17 +227,18 @@ enum PagesOfControls {
     PassedOver,
 }
 
+struct HowToRun {
+    pages: PagesOfControls,
+    stored_images: StoredImages,
+}
+
 fn run_on(
     path: &Path,
     text: &str,
     open_host: &mut OpenScriptHost<'_>,
-    pages: PagesOfControls,
-) -> Result<(), ScriptFailure> {
-    let stored_images = path
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join("stored-images");
-    run_lines(text, &stored_images, open_host, pages).map_err(|failed| ScriptFailure {
+    how: &HowToRun,
+) -> Result<Option<PassedOver>, ScriptFailure> {
+    run_lines(text, &how.stored_images, open_host, how.pages).map_err(|failed| ScriptFailure {
         file: path.to_path_buf(),
         line: failed.failure.line,
         message: failed.failure.message,
@@ -213,57 +256,6 @@ pub fn assert_script_file_passes(path: &Path) {
     if let Err(failure) = run_script_file(path) {
         panic!("{}", failure.report());
     }
-}
-
-/// Saves a viewport anchor at the top of block `block` of note `note` into the library of `recipe` at `path`.
-///
-/// The note and the block are counted from 1, as a script's `launch again with the viewport anchor saved at` counts
-/// them. The next launch on the file opens there, with the caret at the start of that block.
-///
-/// # Errors
-///
-/// Returns why when the file lies in a protected data folder, the recipe has no such block or the file cannot be
-/// written.
-pub fn save_viewport_anchor(
-    recipe: &Recipe,
-    path: &Path,
-    note: usize,
-    block: usize,
-) -> Result<(), String> {
-    let names = LibraryNames::of(&recipe.content());
-    let save = Save {
-        viewport_anchor: Some(ViewportAnchorToSave {
-            notebook: names
-                .notebook()
-                .ok_or("the library has no notebook to save a viewport anchor for")?,
-            block: names.block(BlockName { note, block })?,
-            distance_below_viewport_top: 0,
-            height_above_in_note: None,
-        }),
-        ..Save::default()
-    };
-    refuse_protected_data_folder(path)?;
-    write_library_file(save, path)
-        .map_err(|error| format!("the viewport anchor cannot be saved: {error}"))
-}
-
-/// Saves `note_order` as the chosen note order into the library file at `path`, so that the next launch reads its
-/// notes in that order.
-///
-/// # Errors
-///
-/// When the library file lies in a protected data folder or cannot be opened or written.
-pub fn save_note_order(path: &Path, note_order: notebook_model::NoteOrder) -> Result<(), String> {
-    refuse_protected_data_folder(path)?;
-    let save = Save {
-        choices: Some(notebook_store::SavedChoices {
-            note_order,
-            ..notebook_store::SavedChoices::default()
-        }),
-        ..Save::default()
-    };
-    write_library_file(save, path)
-        .map_err(|error| format!("the note order cannot be saved: {error}"))
 }
 
 fn test_host(app: NotebookApp, state: HostState) -> Box<dyn ScriptHost> {
@@ -287,10 +279,10 @@ impl From<Failure> for FailedRun {
 
 fn run_lines(
     text: &str,
-    stored_images: &Path,
+    stored_images: &StoredImages,
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
-) -> Result<(), FailedRun> {
+) -> Result<Option<PassedOver>, FailedRun> {
     let mut scene = Some(SceneLines::default());
     let mut steps = Vec::new();
     let mut last_line = 0;
@@ -340,19 +332,21 @@ enum StepOrStart {
 
 fn take_steps(
     mut steps: Vec<(usize, StepOrStart)>,
-    stored_images: &Path,
+    stored_images: &StoredImages,
     open_host: &mut OpenScriptHost<'_>,
     pages: PagesOfControls,
-) -> Result<(), FailedRun> {
+) -> Result<Option<PassedOver>, FailedRun> {
     let (line, StepOrStart::Start(scene_lines)) = steps.remove(0) else {
         unreachable!("the scene comes before the first step");
     };
     let mut scene = scene_lines.complete(line)?;
     if let SceneLibrary::Controls(page) = scene.library {
         if pages == PagesOfControls::PassedOver {
-            return Ok(());
+            return Ok(Some(PassedOver::PageOfControls));
         }
-        return take_steps_on_a_page(&scene, page, line, &steps).map_err(FailedRun::from);
+        return take_steps_on_a_page(&scene, page, line, &steps)
+            .map(|()| None)
+            .map_err(FailedRun::from);
     }
     scene.test_host_step = steps.iter().find_map(|(_, step)| match step {
         StepOrStart::Step(step, text) if step.only_the_test_host_takes() => Some(text.clone()),
@@ -366,9 +360,9 @@ fn take_steps(
     });
     if !scene.devices.is_empty() {
         if pages == PagesOfControls::PassedOver {
-            return Ok(());
+            return Ok(Some(PassedOver::SeveralDevices));
         }
-        return take_steps_on_devices(&scene, stored_images, open_host, &steps);
+        return take_steps_on_devices(&scene, stored_images, open_host, &steps).map(|()| None);
     }
     let several_hosts = scene.hosts.len() > 1;
     for host in &scene.hosts {
@@ -389,12 +383,12 @@ fn take_steps(
             });
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 fn take_steps_on_devices(
     scene: &Scene,
-    stored_images: &Path,
+    stored_images: &StoredImages,
     open_host: &mut OpenScriptHost<'_>,
     steps: &[(usize, StepOrStart)],
 ) -> Result<(), FailedRun> {

@@ -4,15 +4,17 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use drawing_vello::{Image, ImageSize};
-use geometry::{Point, Size};
+use geometry::{Point, Size, Vector};
 use host_contract::{
-    EventOutcome, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, RequestId, ScrollEvent,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerId,
+    PointerPhase, RequestId, ScrollEvent, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, draw_image};
 use notebook_app::NotebookApp;
 use notebook_model::BlockId;
-use notebook_test_support::{InputMethodInput, MousePhase, ScriptHost, run_script_on};
+use notebook_test_support::{
+    DrawnOn, InputMethodInput, MousePhase, PassedOver, ScriptHost, run_script_on,
+};
 
 use crate::support::remove_kept_library;
 
@@ -31,14 +33,48 @@ pub struct WatchedHost {
     pub loaded_at_each_frame: Rc<RefCell<Vec<Vec<BlockId>>>>,
     pub finish_failure: Option<String>,
     pub drawn_image: Option<DrawnImage>,
+    /// A frame the host shows to an expectation in place of the one it drew, so that the expectation reads it while the
+    /// check after every frame reads the frame the app drew.
+    pub planted_frame: Option<Frame>,
+    pub frame_change: Option<FrameChange>,
+    pub changed_frames: ChangedFrames,
 }
 
-/// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel raised by
-/// `nudge`, as a host whose renderer differs by that much, and how far it says a channel may differ.
+/// A change a watched host makes to each frame the test host draws, given the frame's number from 1, as a host whose
+/// drawing differs that way would draw it.
+pub type FrameChange = fn(usize, &Frame) -> Frame;
+
+/// The frames a watched host gives after its frame change: how many the test host has drawn, and the last, changed.
+#[derive(Default)]
+pub struct ChangedFrames {
+    pub drawn: usize,
+    pub last: Option<Frame>,
+}
+
+/// The image a watched host gives of its last frame: the test host's, with each channel of its first pixel lowered by
+/// `nudge`, as a host whose renderer differs by that much, and which renderer it says drew it.
 #[derive(Clone, Copy, Debug)]
 pub struct DrawnImage {
     pub nudge: u8,
-    pub channel_tolerance: u8,
+    pub drawn_on: DrawnOn,
+}
+
+impl WatchedHost {
+    fn expectation_being_taken(&self) -> bool {
+        self.steps.borrow().last().is_some_and(|step| {
+            step.split_once(": ")
+                .is_some_and(|(_, text)| text.starts_with("expect"))
+        })
+    }
+
+    fn change_frame(&mut self) {
+        let Some(change) = self.frame_change else {
+            return;
+        };
+        self.changed_frames.drawn += 1;
+        let number = self.changed_frames.drawn;
+        self.changed_frames.last = self.host.last_frame().map(|frame| change(number, frame));
+    }
 }
 
 impl ScriptHost for WatchedHost {
@@ -53,6 +89,7 @@ impl ScriptHost for WatchedHost {
     fn refresh(&mut self) -> Result<bool, String> {
         let drew = self.host.refresh().is_some();
         if drew {
+            self.change_frame();
             self.loaded_at_each_frame
                 .borrow_mut()
                 .push(self.host.app().loaded_blocks());
@@ -62,6 +99,7 @@ impl ScriptHost for WatchedHost {
 
     fn force_frame(&mut self) -> Result<(), String> {
         self.host.force_frame();
+        self.change_frame();
         Ok(())
     }
 
@@ -100,11 +138,28 @@ impl ScriptHost for WatchedHost {
 
     fn send_mouse(
         &mut self,
-        _phase: MousePhase,
-        _position: Point,
-        _modifiers: Modifiers,
+        phase: MousePhase,
+        position: Point,
+        modifiers: Modifiers,
     ) -> EventOutcome {
-        EventOutcome::Ignored
+        ScriptHost::send_mouse(&mut self.host, phase, position, modifiers)
+    }
+
+    fn pan_platform_finger(
+        &mut self,
+        start: Point,
+        movement: Vector,
+    ) -> Result<EventOutcome, String> {
+        ScriptHost::pan_platform_finger(&mut self.host, start, movement)
+    }
+
+    fn send_finger(
+        &mut self,
+        pointer: PointerId,
+        phase: PointerPhase,
+        position: Point,
+    ) -> Result<EventOutcome, String> {
+        ScriptHost::send_finger(&mut self.host, pointer, phase, position)
     }
 
     fn send_key(&mut self, key: KeyEvent) -> EventOutcome {
@@ -148,6 +203,14 @@ impl ScriptHost for WatchedHost {
         self.host.last_frame().is_some()
     }
 
+    fn last_frame(&self) -> Option<&Frame> {
+        self.planted_frame
+            .as_ref()
+            .filter(|_| self.expectation_being_taken())
+            .or(self.changed_frames.last.as_ref())
+            .or_else(|| self.host.last_frame())
+    }
+
     fn last_frame_image(&self) -> Result<Option<Image>, String> {
         let drawn = self.drawn_image.ok_or("this host keeps no images")?;
         Ok(self
@@ -160,8 +223,9 @@ impl ScriptHost for WatchedHost {
         Err("this host keeps no images at its scale".to_owned())
     }
 
-    fn frame_channel_tolerance(&self) -> u8 {
-        self.drawn_image.map_or(0, |drawn| drawn.channel_tolerance)
+    fn frames_drawn_on(&self) -> DrawnOn {
+        self.drawn_image
+            .map_or(DrawnOn::Processor, |drawn| drawn.drawn_on)
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {
@@ -176,7 +240,7 @@ impl ScriptHost for WatchedHost {
 fn nudged(image: &Image, nudge: u8) -> Image {
     let mut pixels = image.premultiplied_rgba().to_vec();
     for channel in &mut pixels[..3] {
-        *channel = channel.saturating_add(nudge);
+        *channel = channel.saturating_sub(nudge);
     }
     let size = ImageSize {
         width: image.width(),
@@ -188,7 +252,7 @@ fn nudged(image: &Image, nudge: u8) -> Image {
 fn run_on_watched_host(
     text: &str,
     finish_failure: Option<&str>,
-) -> (Result<(), String>, Vec<String>, Vec<String>) {
+) -> (Result<Option<PassedOver>, String>, Vec<String>, Vec<String>) {
     run_on_watched_host_drawing(Path::new("watched.script"), text, finish_failure, None)
 }
 
@@ -197,7 +261,7 @@ fn run_on_watched_host_drawing(
     text: &str,
     finish_failure: Option<&str>,
     drawn_image: Option<DrawnImage>,
-) -> (Result<(), String>, Vec<String>, Vec<String>) {
+) -> (Result<Option<PassedOver>, String>, Vec<String>, Vec<String>) {
     let steps = Rc::new(RefCell::new(Vec::new()));
     let mut hosts_opened = Vec::new();
     let result = run_script_on(script, text, &mut |app, state, words, _| {
@@ -208,6 +272,9 @@ fn run_on_watched_host_drawing(
             loaded_at_each_frame: Rc::default(),
             finish_failure: finish_failure.map(str::to_owned),
             drawn_image,
+            planted_frame: None,
+            frame_change: None,
+            changed_frames: ChangedFrames::default(),
         });
         Ok(Some(host))
     });
@@ -226,7 +293,7 @@ fn run_on_watched_host_drawing(
 fn another_host_is_opened_with_the_scene_s_host_and_told_each_step_before_it_is_taken() {
     let (result, hosts_opened, steps) = run_on_watched_host(SCRIPT, None);
 
-    assert_eq!(result, Ok(()));
+    assert_eq!(result, Ok(None));
     assert_eq!(hosts_opened, ["linux desktop"]);
     assert_eq!(steps, ["6: refresh", "7: expect viewport offset 5849"]);
 }
@@ -276,7 +343,7 @@ fn a_host_is_told_the_first_step_only_the_test_host_can_take() {
         Ok(None)
     });
 
-    assert_eq!(result, Ok(()));
+    assert_eq!(result, Ok(None));
     assert_eq!(
         told,
         [(
@@ -296,23 +363,48 @@ expect frame like small-library-first-frame
 ";
 
 #[test]
-fn a_frame_may_differ_from_its_stored_image_by_as_much_as_its_host_s_renderer_does() {
-    let within = DrawnImage {
-        nudge: 1,
-        channel_tolerance: 1,
-    };
-    let beyond = DrawnImage {
-        nudge: 2,
-        channel_tolerance: 1,
-    };
-
+fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_one_from_the_processor_not_at_all()
+ {
+    let drawn = |nudge, drawn_on| Some(DrawnImage { nudge, drawn_on });
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
+    let result =
+        |drawn_image| run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, drawn_image).0;
 
-    let (within_result, _, _) =
-        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(within));
-    let (beyond_result, _, _) =
-        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(beyond));
+    let graphics_card_within = result(drawn(4, DrawnOn::GraphicsCard));
+    let graphics_card_beyond = result(drawn(5, DrawnOn::GraphicsCard));
+    let processor_beyond = result(drawn(1, DrawnOn::Processor));
 
-    assert_eq!(within_result, Ok(()));
-    assert!(beyond_result.is_err_and(|failure| failure.contains("differs from the stored image")));
+    assert_eq!(graphics_card_within, Ok(None));
+    for beyond in [graphics_card_beyond, processor_beyond] {
+        assert!(beyond.is_err_and(|failure| failure.contains("differs from the stored image")));
+    }
+}
+
+#[test]
+fn another_host_passes_over_a_page_of_controls_and_says_so() {
+    let text = "controls menu\nhost linux desktop\napp area 400 by 300\n\nrefresh\n";
+    let mut opened = 0;
+
+    let result = run_script_on(Path::new("page.script"), text, &mut |_, _, _, _| {
+        opened += 1;
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(Some(PassedOver::PageOfControls)));
+    assert_eq!(opened, 0);
+}
+
+#[test]
+fn another_host_passes_over_a_script_of_several_devices_and_says_so() {
+    let text = "devices A B\nnote\n  body \"Groceries\"\nhost linux desktop\napp area 1200 by 800\n\
+                launched at 2026-01-01 12:00:00\n\non A: refresh\n";
+    let mut opened = 0;
+
+    let result = run_script_on(Path::new("devices.script"), text, &mut |_, _, _, _| {
+        opened += 1;
+        Ok(None)
+    });
+
+    assert_eq!(result, Ok(Some(PassedOver::SeveralDevices)));
+    assert_eq!(opened, 0);
 }

@@ -1,6 +1,7 @@
 # Dragging the scroll bar of a host that owns its scroller across the whole of the large generated library, from its
-# end to its start, lands far from the loaded blocks with every move, and every frame shows the blocks there from one
-# read around the place. The app moves the scroller only to keep the viewport anchor as the notebook height changes.
+# end to its start, lands far from the loaded blocks with every move, and every frame shows the blocks there, not the
+# frame before kept as it was (ADR 0013), from one read around the place. The app moves the scroller only to keep the
+# viewport anchor as the notebook height changes.
 
 library large
 host ios, macos desktop
@@ -11,7 +12,71 @@ refresh
 expect scroller moves notebook 2769357 of 2770077 for jump
 expect block reads at launch
 
-repeat until no frame, move scroller notebook by -138460 dragging, refresh, expect blocks drawn
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 2630883 2630969 2631211 2631245
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 2492370 2492456 2492594 2492680 2492792 2493112
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 2353907 2353993 2354027 2354139 2354199 2354311 2354527 2354639 2354673
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 2215444 2215764 2215798 2215910 2215996 2216030 2216116 2216228
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 2076676 2077152 2077691
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1938288 1938608 1938850 1938910 1938944 1939056 1939142 1939254
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1800064 1800150 1800236 1800270 1800356 1800390 1800450 1800718
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1661643 1661703 1661893 1661953 1662013 1662047 1662159 1662271
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1523121 1523233 1523319 1523431 1523569 1523603 1523715 1523801
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1384735 1384769 1384803 1384993 1385131
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1246247 1246307 1246367 1246531 1246617 1246781 1246841 1246953 1246987
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 1107826 1107860 1107894 1108136 1108248 1108282
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 969364 969528
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 830783 830947 831085 831171 831205 831291 831377 831533
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 692380 692492 692552 692716 692750 692836 693156
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 553995 554081 554245 554357 554417 554503 554615
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 415534 415620 415654 415740 415826 416068 416128 416162 416248
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 277018 277104 277164 277224 277492 277578 277612 277704
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 138564 138624 138710 138744 138778 138812 139002 139088 139252 139286
+move scroller notebook by -138460 dragging
+refresh
+expect block tops 200 234 554 588 700 786
+
+# At the start, each move past it that still draws a frame draws the notes as far below the top as the scroller is
+# past the start, a bounce of 138303 and more, so the frame shows no block, though the app's record of the blocks it
+# drew still lists those at the start.
+repeat until no frame, move scroller notebook by -138460 dragging, refresh, expect block tops none
 expect viewport offset 0
 expect block reads 20 around a place
 expect scroller moves notebook 2630897 of 2769895 for keep motion, 2077057 of 2771195 for keep motion, 1938597 of 2771921 for keep motion, 692457 of 2771811 for keep motion, 553997 of 2771577 for keep motion, 415537 of 2771053 for keep motion, 138617 of 2771005 for keep motion, 157 of 2770773 for keep motion

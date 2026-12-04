@@ -58,6 +58,9 @@ when written; check it still holds before relying on it, and fix this file when 
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
   `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
   tasks do this already.
+- `livetree task drive`, `screenshot`, `input-method`, `window-place`, `clipboard` and `end-to-end` each write to a
+  folder of their own for each run, `/var/tmp/notebook-rust/worktrees/<worktree>/<task's folder>/<time>-<process>/`,
+  so runs at once in one worktree or in several do not touch each other (`docs/tasks.md`). Each prints its folder.
 - The program draws on the graphics card through Vulkan. Under Xvfb the Intel card cannot present (no DRI3, Mesa says
   "No DRI3 support detected"), so the program draws with the software driver, lavapipe, and its frame log says
   `drawing with the software driver`. To use the card, run a headless GNOME Shell (`gnome-shell --wayland --headless

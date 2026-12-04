@@ -1,0 +1,20 @@
+# A submenu with no room beside its menu on the trailing side opens on the leading side, lapping 4 over the menu with
+# its first item level with the item it opens from.
+controls menu
+host linux desktop
+app area 400 by 300
+
+refresh
+right click at 200 20
+expect handled
+refresh
+expect menu "Fruit" at 200 20, 180 by 176
+move pointer to menu item "Berries"
+wait 200 ms
+refresh
+expect menu "Berries" at 24 123, 180 by 62
+press key escape
+press key escape
+expect handled
+wait 300 ms
+refresh

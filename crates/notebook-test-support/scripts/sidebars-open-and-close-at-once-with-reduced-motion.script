@@ -1,0 +1,38 @@
+# When the platform asks for less motion, the sidebars open and close at once, where they otherwise move on the
+# spring (`notes-sidebar-opens-closes-and-resizes`, `info-sidebar-opens-closes-and-resizes`): the first frame after
+# the key or the button shows them where they rest.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+reduced motion
+
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+
+press keys for show or hide notes sidebar
+expect handled
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect no group "Notes Sidebar"
+expect button "Show Notes Sidebar" is plain
+
+click button "Show Notes Sidebar"
+expect handled
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect group "Notes Sidebar" at 0 0, 250 by 800
+
+press keys for show or hide info sidebar
+expect handled
+refresh
+expect info sidebar shown 970 0 230 by 800 progress 1
+expect group "Info Sidebar" at 970 0, 230 by 800
+expect text column 256 0 688 by 800
+
+click button "Show Info Sidebar"
+expect handled
+refresh
+expect info sidebar shown 1200 0 0 by 800 progress 0
+expect no group "Info Sidebar"

@@ -3,7 +3,7 @@ use std::time::Duration;
 use drawing_vello::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
     Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
     ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
@@ -275,6 +275,10 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn has_drawn_frame(&self) -> bool {
         self.last_frame().is_some()
+    }
+
+    fn last_frame(&self) -> Option<&Frame> {
+        Self::last_frame(self)
     }
 
     fn last_frame_image(&self) -> Result<Option<Image>, String> {

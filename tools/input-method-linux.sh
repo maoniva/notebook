@@ -2,15 +2,18 @@
 # Opens the real program on the small generated library on the graphics card, under a headless GNOME session on
 # this machine's graphics card, scrolls it with the wheel, and composes text with a real input method, IBus with its
 # Chinese pinyin engine: as an X11 window through Xwayland, where IBus answers through XIM, and as a Wayland window,
-# where it answers through text-input-v3. Each runs on a session bus, IBus and settings of its own under the output
-# folder and a short runtime folder of its own, so the desktop's own session is never touched. Keys and the wheel go through Mutter's RemoteDesktop
+# where it answers through text-input-v3. Each runs on a session bus, IBus and settings of its own under the run's
+# folder, /var/tmp/notebook-rust/worktrees/<checkout>/input-method/<time>-<process>/<x11 or wayland>/, and a short
+# runtime folder of its own, which holds IBus's cache and its socket, so the desktop's own session and another run at
+# once are never touched. Keys and the wheel go through Mutter's RemoteDesktop
 # interface, the compositor's own input path. The keys "n i h a o" and space compose and commit 你好 at the caret.
-# The check passes when the frame log says the frames were drawn on the graphics card, not the software driver; a
-# frame was presented after the wheel turned, with the caret moved by the scroll in what the host told the input
-# method; the surrounding text the input method was told, the text of the blocks around the caret, holds 你好; and
-# Alt+Shift+Up, the key for moving blocks up that GNOME leaves to the window, moves the empty block that Return
-# made after the block ending in 你好 to before that block, so the text the input method is told ends in 你好 and no
-# longer in the empty block after it.
+# The check passes when the frame log says the frames were drawn on the graphics card, not the software driver, by
+# the field software_driver=false that FrameLog writes right after the times of the last "graphics card ready" line,
+# with no "drawing with the software driver" line; a frame was presented after the wheel turned, with the caret
+# moved by the scroll in what the host told the input method; the surrounding text the input method was told, the
+# text of the blocks around the caret, holds 你好; and Alt+Shift+Up, the key for moving blocks up that GNOME leaves
+# to the window, moves the empty block that Return made after the block ending in 你好 to before that block, so the
+# text the input method is told ends in 你好 and no longer in the empty block after it.
 # Run it through `livetree task input-method`, with `x11` or `wayland` after `--` to run one.
 #
 # Usage: tools/input-method-linux.sh [x11|wayland ...]
@@ -19,14 +22,12 @@ set -eu
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
-. "$repository_root/tools/worktree-scratch-folder.sh"
-output_root=$worktree_scratch_folder/input-method
 runtime_folders=/var/tmp/notebook-rust/runtime
 committed_text="你好"
 
 if [ "${1:-}" = "--inside" ]; then
     session=$2
-    output_folder=$output_root/$session
+    output_folder=$3
     program=$repository_root/target/release/notebook-desktop
     started_pids=""
     stop_started() {
@@ -96,26 +97,31 @@ cargo build --locked --release -p notebook-desktop -p notebook-test-support --bi
 if [ "$#" -eq 0 ]; then
     set -- x11 wayland
 fi
+. "$repository_root/tools/task-run-linux.sh"
+run_folder=$(new_run_folder input-method)
 failed=0
 for session in "$@"; do
-    output_folder=$output_root/$session
-    rm -rf "$output_folder"
+    output_folder=$run_folder/$session
     use_scratch_data_home "$output_folder/data"
-    mkdir -p "$output_folder/config" "$output_folder/data" "$output_folder/cache" "$runtime_folders"
+    mkdir -p "$output_folder/config" "$output_folder/data" "$runtime_folders"
     runtime_folder=$(mktemp -d "$runtime_folders/input-method.XXXXXX")
     target/release/generate-library small --path "$output_folder/library.sqlite"
     status=0
     env XDG_CONFIG_HOME="$output_folder/config" XDG_RUNTIME_DIR="$runtime_folder" \
-        XDG_CACHE_HOME="$output_folder/cache" \
-        dbus-run-session -- "$0" --inside "$session" || status=$?
+        XDG_CACHE_HOME="$runtime_folder/cache" \
+        dbus-run-session -- "$0" --inside "$session" "$output_folder" || status=$?
     rm -rf "$runtime_folder"
     frames=$output_folder/frames.log
     told=$(grep "^input method" "$frames" | tail -n 1 || true)
-    drawn_on=$(grep "^graphics card ready" "$frames" | tail -n 1 || true)
-    if [ "$status" -eq 0 ] && echo "$drawn_on" | grep -q "software_driver=false"; then
+    drawn_on=$(grep "^graphics card ready: " "$frames" | tail -n 1 || true)
+    software_driver=$(printf "%s\n" "$drawn_on" | sed -n \
+        's/^graphics card ready: since_start_ms=[0-9.]* unix_ms=[0-9.]* software_driver=\([a-z]*\) .*/\1/p')
+    if [ "$status" -eq 0 ] && [ "$software_driver" = false ] &&
+        ! grep -q "^drawing with the software driver: " "$frames"; then
         echo "On $session: drawn on the graphics card: $drawn_on"
     else
-        echo "On $session: not drawn on the graphics card: ${drawn_on:-no graphics card was made ready}" >&2
+        echo "On $session: not drawn on the graphics card: the last graphics card made ready says" \
+            "software_driver=${software_driver:-<no such field after its times>}: ${drawn_on:-none was}" >&2
         failed=1
     fi
     before=$(cat "$output_folder/lines-before-wheel" 2>/dev/null || echo 0)

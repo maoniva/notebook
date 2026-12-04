@@ -1,0 +1,43 @@
+# A blank note that vanishes when the caret leaves it goes for good and never into Recently Deleted, even one that
+# held text the library file saved before it was erased: Recently Deleted stays empty, and the notebook switcher
+# counts no deleted note.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for new note
+type "Tea"
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 3 notes
+press keys for delete backward
+press keys for delete backward
+press keys for delete backward
+expect note 3 blocks body ""
+refresh
+
+click list row 1
+expect note count 2
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 2 notes
+refresh
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", text "No Recently Deleted Notes", menu button "Notebook written in a script"
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

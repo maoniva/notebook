@@ -1,0 +1,49 @@
+# With the keyboard's focus on the note list, the arrow keys, Home and End move the row the keys are on, which the
+# focus ring is drawn around, and leave the notebook view and the marked row where they were. Return on a row takes
+# the notebook view to its note, as a press does: its first block 200 below the viewport top with the caret at its
+# start, and the row marked. The focus stays on the row.
+library small
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+expect list row 4 is marked
+expect viewport anchor at note 4 block 8, -42 pixels below the viewport top
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+expect focus on list "Note List"
+refresh
+press key up
+expect handled
+refresh
+expect list row 3 is focused
+expect list row 4 is marked
+expect focus on list row 3 drawn
+expect viewport anchor at note 4 block 8, -42 pixels below the viewport top
+press key home
+refresh
+expect list row 1 is focused
+press key down
+refresh
+expect focus on list row 2 drawn
+press key end
+refresh
+expect list row 4 is marked, focused
+expect focus on list row 4 drawn
+press key up
+press key up
+press key return
+expect handled
+refresh
+expect list row 2 is marked, focused
+expect viewport anchor at note 2 block 1, 200 pixels below the viewport top
+expect focus on list row 2 drawn
+expect caret at note 2 block 1 offset 0

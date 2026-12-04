@@ -25,6 +25,12 @@ impl DisplayList {
     pub fn items(&self) -> &[DisplayItem] {
         &self.items
     }
+
+    /// The items, from back to front, to be moved elsewhere.
+    #[must_use]
+    pub fn into_items(self) -> Vec<DisplayItem> {
+        self.items
+    }
 }
 
 /// One thing a display list draws.
@@ -170,6 +176,10 @@ pub struct GlyphRun {
     pub origin: Point,
     /// The glyphs.
     pub glyphs: Vec<Glyph>,
+    /// What the run belongs to, as a number the code that drew it chose, such as a block's id, so that a reader of
+    /// the display list can tie the run to it where its place alone cannot: `None` for a run that names nothing. A
+    /// renderer ignores it.
+    pub label: Option<u128>,
 }
 
 /// One glyph of a glyph run.

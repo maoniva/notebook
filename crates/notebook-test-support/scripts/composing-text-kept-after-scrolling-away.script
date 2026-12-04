@@ -1,7 +1,8 @@
-# Composing text stays when the person scrolls far from it before the input method commits it. The composing block
-# is kept loaded while the composition is open, as an unsaved block and the ends of a selection are, so committing
-# puts the text in once and ends the composition. Before, the block was let go of: the commit read the note back and
-# typed beside a composition that stayed open, so ending it put the text in a second time.
+# Composing text stays when the person scrolls far from it before the input method commits it: the input text and the
+# composing range stay as they were through the scroll. The composing block is kept loaded while the composition is
+# open, as an unsaved block and the ends of a selection are, so committing puts the text in once and ends the
+# composition. Before, the block was let go of: the commit read the note back and typed beside a composition that
+# stayed open, so ending it put the text in a second time.
 
 note
   body "Note 1."
@@ -92,10 +93,13 @@ refresh
 expect caret at note 40 block 1 offset 8
 input method composes "x"
 expect composing range 8 to 9
+expect input text "Note 40.x"
 
 repeat until no frame, scroll 10 lines up, refresh
 expect viewport offset 0
 expect blocks loaded from note 1 block 1 to note 40 block 1
+expect input text "Note 40.x"
+expect composing range 8 to 9
 
 input method commits "x"
 expect no composing range

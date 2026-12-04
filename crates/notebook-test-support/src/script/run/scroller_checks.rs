@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostRequest, Modifiers, PointerKind, ScrollDelta, ScrollEvent, ScrollPhase,
-    Scroller, Scrolling,
+    EventOutcome, HostRequest, Modifiers, PointerKind, ScrollBar, ScrollDelta, ScrollEvent,
+    ScrollPhase, Scroller, Scrolling,
 };
 
 use super::ScriptRun;
@@ -58,6 +58,7 @@ impl ScriptRun {
                     scroller.region
                 ))
             }
+            ScrollerStep::ExpectScrollBar { name, shown } => self.check_scroll_bar(name, *shown),
             ScrollerStep::ExpectNone(name) => self.live_scroller(name).map_or(Ok(()), |scroller| {
                 Err(format!(
                     "expected no scroller {name:?}, but one lives over {:?}",
@@ -65,6 +66,25 @@ impl ScriptRun {
                 ))
             }),
         }
+    }
+
+    fn check_scroll_bar(&self, name: &str, expected_shown: bool) -> Result<(), String> {
+        let shown = self.live_scroller(name)?.scroll_bar == ScrollBar::Shown;
+        if shown == expected_shown {
+            return Ok(());
+        }
+        let said = |shown: bool| {
+            if shown {
+                "a scroll bar"
+            } else {
+                "no scroll bar"
+            }
+        };
+        Err(format!(
+            "expected the scroller {name:?} to show {}, but it shows {}",
+            said(expected_shown),
+            if shown { "one" } else { "none" }
+        ))
     }
 
     fn live_scroller(&self, name: &str) -> Result<Scroller, String> {

@@ -2,6 +2,8 @@ use geometry::Rect;
 use host_contract::{InputOffset, InputRange, TextInputDocument};
 
 use super::ScriptRun;
+use crate::drawn_items::drawn_items;
+use crate::script::drawn_fills::{fill_colour, fills_of};
 use crate::script::steps::DrawnFill;
 
 impl ScriptRun {
@@ -63,16 +65,13 @@ impl ScriptRun {
             DrawnFill::Selection => "the selection",
             DrawnFill::FoundWord => "the found word",
         };
-        if !self.host.has_drawn_frame() {
+        let Some(frame) = self.host.last_frame() else {
             return Err(format!(
                 "expected {what} drawn, but no frame has been drawn"
             ));
-        }
-        let app = self.host.app();
-        let drawn = match fill {
-            DrawnFill::Selection => app.selection_rects_drawn(),
-            DrawnFill::FoundWord => app.found_word_rects_drawn(),
         };
+        let colour = fill_colour(fill, self.host.state().preferences.appearance);
+        let drawn = fills_of(&drawn_items(frame), colour);
         if drawn == expected {
             return Ok(());
         }
@@ -89,7 +88,7 @@ impl ScriptRun {
         Err(format!(
             "expected {what} drawn {}, but the last frame drew {}",
             said(expected),
-            said(drawn)
+            said(&drawn)
         ))
     }
 

@@ -71,6 +71,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
+| `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images `UPDATE_STORED_IMAGES` writes | A renderer |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
@@ -128,7 +129,7 @@ adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    sync-test-server
+   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    stored-images    sync-test-server
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
@@ -255,6 +256,14 @@ the sync engine.
     string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
     break it. A field that wraps onto the lines after it is read up to a blank line or the next field, and in a git
     repository a `GLOSSARY.md` that cannot be read means the check cannot run.
+23. A script expectation of what a frame drew reads the frame's display list, never the app's record of what it
+    meant to draw, which would only report the app's own belief back to it (`docs/design/scripts.md`, "What the frame
+    drew"). So in the script runner, `notebook-test-support`'s `src/script/`, no function calls a record of a drawing:
+    a public method of `notebook-app` with the word `drawn` in its name, such as `drawn_blocks`, `blocks_drawn_at` or
+    `selection_rects_drawn`, or `block_text_offset`. The check after every frame (`run/frame_record_checks.rs`),
+    which compares those records with the display list, is the one place that reads them. A record of a state, such
+    as the viewport offset, the bounce or the toolbar's opacity, is read through an exception, which names the file,
+    the function and the method, so that a new record is caught where it is first read.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

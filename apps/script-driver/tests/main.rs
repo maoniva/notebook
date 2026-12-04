@@ -63,6 +63,25 @@ fn a_script_on_a_page_of_the_kits_controls_is_not_run_and_says_so() {
 }
 
 #[test]
+fn a_script_asking_for_reduced_motion_is_not_run_and_says_so() {
+    let output_folder = new_output_folder("reduced-motion");
+    let script = Path::new(SCRIPTS_FOLDER)
+        .join("sidebars-open-and-close-at-once-with-reduced-motion.script");
+
+    let output = run_driver(&[&script, &output_folder]);
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!(
+            "{}: not run: the script's scene asks for reduced motion, which this host's preferences do not set\n",
+            script.display()
+        )
+    );
+    assert!(!output_folder.exists());
+}
+
+#[test]
 fn the_driver_takes_one_script_and_an_output_folder() {
     let output = run_driver(&[Path::new("one.script")]);
 

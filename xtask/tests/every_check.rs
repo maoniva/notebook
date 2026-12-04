@@ -36,7 +36,10 @@ fn check_with_no_names_runs_every_check_in_order() {
          shell or Python file, which is taken for a comment, whether a script passes each path it handles to the \
          guard, and scripts outside tools/ or not ending in .sh or .py\n\
          glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
-         string literals and Markdown\n"
+         string literals and Markdown\n\
+         drawn-expectations: ok\n  not checked: a \
+         record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
+         block_text_offset\n"
     );
     assert!(outcome.succeeded);
 }
@@ -51,7 +54,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
-         shared-numbers, protected-data-folders, glossary-names\n"
+         shared-numbers, protected-data-folders, glossary-names, drawn-expectations\n"
     );
     assert!(!outcome.succeeded);
 }

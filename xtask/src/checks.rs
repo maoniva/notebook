@@ -2,6 +2,7 @@ mod app_identifiers;
 mod comments;
 mod conflict_markers;
 mod database_queries;
+mod drawn_expectations;
 mod glossary_names;
 mod heavy_libraries;
 mod kit_crates;
@@ -78,6 +79,7 @@ pub const ALL: &[Check] = &[
     shared_numbers::CHECK,
     protected_data_folders::CHECK,
     glossary_names::CHECK,
+    drawn_expectations::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

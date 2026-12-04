@@ -1,0 +1,47 @@
+# A blank note left for another note before its save vanishes as one that was saved does: from the note list and the
+# notebook view at once, and from the library file, which never holds it, nor Recently Deleted after a relaunch.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect notebook height 1601
+press keys for new note
+expect note count 3
+expect note 3 blocks body ""
+refresh
+expect list "Note List" counts 3 rows
+expect library notebooks "Notebook written in a script" with 2 notes
+
+click list row 1
+expect handled
+expect note count 2
+expect caret at note 1 block 1 offset 0
+refresh
+expect list "Note List" counts 2 rows
+expect notebook height 1601
+wait 1000 ms
+expect saves saved
+expect library notebooks "Notebook written in a script" with 2 notes
+
+launch again
+refresh
+expect note count 2
+expect note 2 blocks body "Milk"
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect list "Note List" counts 0 rows
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

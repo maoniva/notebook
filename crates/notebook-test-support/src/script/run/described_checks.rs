@@ -6,6 +6,7 @@ use super::ScriptRun;
 use crate::script::described_steps::{
     ControlName, DescribedExpectation, DescribedStep, HeldControl, role_word, state_word,
 };
+use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::pointer_place::PointerPlace;
 use crate::script::touch_steps::{Finger, TouchStep};
 
@@ -33,6 +34,12 @@ impl ScriptRun {
                 })
             }
             DescribedStep::Expect(expectation) => check_described(described, expectation),
+            DescribedStep::ExpectFocusDrawn(name) => check_focus_drawn(
+                described,
+                name,
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+            ),
             DescribedStep::ExpectFieldSelection { anchor, head } => {
                 check_field_selection(self.host.app().dialog_field_selection(), *anchor, *head)
             }
@@ -106,7 +113,10 @@ pub(in crate::script) fn check_described(
     }
 }
 
-fn check_focus_on(described: &[ControlDescription], name: &ControlName) -> Result<(), String> {
+pub(in crate::script) fn check_focus_on(
+    described: &[ControlDescription],
+    name: &ControlName,
+) -> Result<(), String> {
     let control = one_control(described, name)?;
     if control.states.contains(ControlState::Focused) {
         return Ok(());
@@ -361,7 +371,7 @@ fn held_words(held: &[HeldControl]) -> String {
         .join(", ")
 }
 
-fn rect_words(rect: Rect) -> String {
+pub(in crate::script) fn rect_words(rect: Rect) -> String {
     format!(
         "{} {}, {} by {}",
         rect.origin.x, rect.origin.y, rect.size.width, rect.size.height

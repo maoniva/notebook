@@ -1,7 +1,8 @@
 # The keyboard alone sets a written day: the focus reaches a header as one stop, Right moves into it from button to
 # button, stopping at the last, the Note Actions button, where Return opens its menu with
 # its first item highlighted, Return on Set Written Date opens the calendar with the focus on it, the arrow keys
-# move the chosen day, and Return sets it.
+# move the chosen day, and Return sets it. The focus ring is drawn around the header and each button the focus is
+# on.
 note
   body "Alpha"
 note
@@ -26,12 +27,18 @@ press key control tab
 press key control tab
 press key control tab
 expect focus on group "Note Dates"
+refresh
+expect focus on group "Note Dates" drawn
 press key right
 expect focus on button "Created"
+refresh
+expect focus on button "Created" drawn
 press key right
 press key right
 press key right
 expect focus on menu button "Note Actions"
+refresh
+expect focus on menu button "Note Actions" drawn
 press key return
 expect handled
 refresh

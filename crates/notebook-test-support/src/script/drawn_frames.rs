@@ -1,40 +1,82 @@
-use notebook_app::{DrawnPlaces, NotebookApp};
+use host_contract::Frame;
+use notebook_app::NotebookApp;
 
+use crate::script::drawn_blocks::DrawnBlockTexts;
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
 /// The last two frames a script saw drawn, as much of them as `expect no drift` compares.
 #[derive(Default)]
 pub struct DrawnFrames {
-    before_last: Option<DrawnPlaces>,
-    last: Option<DrawnPlaces>,
+    before_last: Option<BlocksOnScreen>,
+    last: Option<BlocksOnScreen>,
+}
+
+struct BlocksOnScreen {
+    text_tops: Vec<(u128, f32)>,
+    moved_up: i64,
+}
+
+impl BlocksOnScreen {
+    fn of(frame: &Frame, app: &NotebookApp) -> Self {
+        let mut text_tops: Vec<(u128, f32)> = DrawnBlockTexts::of(frame)
+            .texts()
+            .iter()
+            .map(|drawn| (drawn.label, drawn.text_corner.y))
+            .collect();
+        text_tops.sort_by(|(_, one), (_, other)| one.total_cmp(other));
+        Self {
+            text_tops,
+            moved_up: app.drawn_scrolled_distance() + i64::from(app.drawn_bounce()),
+        }
+    }
 }
 
 impl DrawnFrames {
-    /// Notes the frame `app` has just drawn.
-    pub fn note(&mut self, app: &NotebookApp) {
-        self.before_last = self.last.replace(DrawnPlaces::of(app));
+    /// Notes `frame`, which `app` has just drawn.
+    pub fn note(&mut self, frame: Option<&Frame>, app: &NotebookApp) {
+        let noted = frame.map(|frame| BlocksOnScreen::of(frame, app));
+        self.before_last = std::mem::replace(&mut self.last, noted);
     }
 
-    /// Checks that every block drawn in both of the last two frames moved on screen by exactly how far scrolling
-    /// moved the viewport between them.
+    /// Checks that the glyphs of every block drawn in both of the last two frames moved on screen by how far
+    /// scrolling moved the viewport between them, to within a pixel, as a scroller's fraction of a pixel moves them.
     pub fn check_no_drift(&self) -> Result<(), String> {
         let (Some(before), Some(last)) = (&self.before_last, &self.last) else {
             return Err("expected no drift, but fewer than two frames have been drawn".to_owned());
         };
-        let Some(drift) = last.drift_since(before).first().copied() else {
+        let scrolled = last.moved_up - before.moved_up;
+        let scrolled_pixels = geometry::pixels_from_whole_i64(scrolled);
+        let drift = (1..)
+            .zip(&last.text_tops)
+            .find_map(|(block_number, (label, top))| {
+                let (_, top_before) = before
+                    .text_tops
+                    .iter()
+                    .find(|(label_before, _)| label_before == label)?;
+                let moved_up = top_before - top;
+                ((moved_up - scrolled_pixels).abs() >= 1.0).then_some((block_number, moved_up))
+            });
+        let Some((block_number, moved_up)) = drift else {
             return Ok(());
         };
         Err(format!(
-            "expected no drift, but block {} of the last frame moved {} pixels {} on screen while scrolling moved \
-             the viewport {} pixels {}",
-            drift.block_number,
-            drift.moved_up.unsigned_abs(),
-            if drift.moved_up < 0 { "down" } else { "up" },
-            drift.scrolled.unsigned_abs(),
-            if drift.scrolled < 0 { "up" } else { "down" },
+            "expected no drift, but block {block_number} of the last frame moved {} pixels {} on screen while \
+             scrolling moved the viewport {} pixels {}",
+            hundredths(moved_up.abs()),
+            if moved_up < 0.0 { "down" } else { "up" },
+            scrolled.unsigned_abs(),
+            if scrolled < 0 { "up" } else { "down" },
         ))
     }
+}
+
+fn hundredths(pixels: f32) -> String {
+    let written = format!("{pixels:.2}");
+    written
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_owned()
 }
 
 fn read_block_tops(values: &mut Values) -> Result<Step, String> {
@@ -94,6 +136,9 @@ pub const DRAWN_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Expect(Expectation::BlocksDrawn))
     }),
     ("expect list numbers", read_list_numbers),
+    ("expect drawing again gives the same frame", |_| {
+        Ok(Step::Expect(Expectation::SameFrameDrawnAgain))
+    }),
     ("expect device pixels", read_device_pixels),
     (
         "expect paper in place of blocks",

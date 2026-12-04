@@ -1,21 +1,20 @@
 #!/bin/sh
 # Runs the program on a small generated library under a virtual X screen of its own, resizes its window in steps as
 # a drag of its corner would and moves it, closes it and opens it again, and checks that it opens at that size and
-# place. It also reads the window's place from the library file, and checks from the frame log that every frame
-# presented while resizing was drawn for the size of the window it was presented in. The screen has no window
+# place. It also reads the window's place from the library file, and checks from the frame log that a frame was
+# drawn during the resize, for a size the window passed through before its last, and that every frame presented
+# while resizing was drawn for the size of the window it was presented in. The screen has no window
 # manager, so the window has no frame and its position is the position of its inside. Run it through
-# `livetree task window-place`.
+# `livetree task window-place`. Each run writes to a folder of its own,
+# /var/tmp/notebook-rust/worktrees/<checkout>/window-place/<time>-<process>/, unless a folder is given.
 #
 # Usage: tools/window-place-linux.sh [output-folder]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
-. "$repository_root/tools/worktree-scratch-folder.sh"
-output_folder=${1:-$worktree_scratch_folder/window-place}
+. "$repository_root/tools/task-run-linux.sh"
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
-refuse_protected_data_folder "$output_folder"
-use_scratch_data_home "$output_folder/data"
 screen_size=1600x1200
 resize_steps="1150x870 1100x840 1050x810 1000x780 950x740 900x700"
 expected_size=900x700
@@ -24,6 +23,9 @@ expected_position="150 100"
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
+output_folder=${1:-$(new_run_folder window-place)}
+refuse_protected_data_folder "$output_folder"
+use_scratch_data_home "$output_folder/data"
 
 mkdir -p "$output_folder"
 rm -f "$output_folder"/library.sqlite* "$output_folder"/*.log "$output_folder"/*.png
@@ -61,7 +63,7 @@ launch() {
         [ "$waited" -lt 100 ] || { echo "the program presented no frame" >&2; exit 1; }
     done
     sleep 0.5
-    window_id=$(DISPLAY="$display" xdotool search --name "^Notebook$" | head -n 1)
+    window_id=$(find_window "$display" Notebook)
 }
 
 close() {
@@ -105,6 +107,9 @@ ffmpeg -loglevel error -y -f x11grab -video_size "$screen_size" -i "$display" -f
 close
 
 frames_while_resizing=$(grep -c "sizes:" "$output_folder/frames.log" || true)
+sizes_passed_through=$(echo "$resize_steps" | tr ' ' '\n' | grep -vxF "$expected_size")
+frames_drawn_during_resize=$(grep -o "sizes: drawn_for=[0-9]*x[0-9]*" "$output_folder/frames.log" |
+    sed 's/.*=//' | grep -cxF "$sizes_passed_through" || true)
 frames_of_another_size=$(grep "sizes:" "$output_folder/frames.log" "$output_folder/frames-reopened.log" |
     awk '{ split($0, field, /[ =]/); drawn = ""; window = "";
            for (i = 1; i <= length(field); i++) {
@@ -119,11 +124,17 @@ echo "Window before closing: $geometry_before_closing"
 echo "Window place in the library file (width, height, x, y, maximised): $saved_place"
 echo "Window after opening again: $geometry_after_reopening"
 echo "Frames presented at the first launch, with their sizes logged: $frames_while_resizing"
+echo "Frames drawn during the resize, for a size before its last: $frames_drawn_during_resize"
 echo "First frame after opening again: $first_frame_reopened"
 echo "Screenshot: $output_folder/after-reopening.png"
 echo "Frame logs: $output_folder/frames.log $output_folder/frames-reopened.log"
 if [ "$geometry_before_closing" != "$expected_position $expected_size" ]; then
     echo "The window was not resized to $expected_size and moved to $expected_position" >&2
+    exit 1
+fi
+if [ "$frames_drawn_during_resize" -eq 0 ]; then
+    echo "No frame was drawn during the resize: none of the first launch's frames was drawn for one of" \
+        $sizes_passed_through >&2
     exit 1
 fi
 if [ "$saved_place" != "(900, 700, 150, 100, 0)" ]; then

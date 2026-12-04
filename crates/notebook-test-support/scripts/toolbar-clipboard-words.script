@@ -130,15 +130,15 @@ clipboard answers
 expect note 1 blocks body "Lunch Lunch Lunch on March 14 at ."
 expect clipboard plain text "noon"
 
-# Select All, scrolled 360 into the bar, selects the whole note, and then leaves the row, since there is
-# nothing more to select.
+# Select All, scrolled 360 into the bar, where 62 of its 88 shows, selects the whole note, and then leaves the row,
+# since there is nothing more to select.
 platform selects 0 to 5
 platform asks for edit menu
 refresh
 clipboard answers
 move scroller "toolbar row" to 360 settled
 refresh
-expect control for select all at 312 305, 88 by 38
+expect control for select all at 312 305, 62 by 38
 click control for select all
 expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 34
 refresh

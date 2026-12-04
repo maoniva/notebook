@@ -7,10 +7,14 @@
 #
 # Places to press are found from what the program reports where it can: the caret's place, which the program tells
 # the input method and writes to its frame log, and the toolbar and the list marker, found on the screen near it.
+# Every step whose frame is compared also checks a literal value, so a step holds while its stored image is made anew:
+# the caret's place and the note list's rows from the frame log, the lifted item's place, the window's place.
 #
 # A frame is compared once the program has settled: the screen is taken again until it equals the stored image, or
-# fails after a while. The caret blinks, so the caret's place is left out of the comparison. With --record, the
-# stored images are written from what the screen shows once it has stayed the same for a second.
+# fails after a while. The caret blinks, so the caret's place is left out of the comparison. A channel of a pixel may
+# differ by as much as the one rule for a frame the graphics card drew, which the program
+# graphics-card-channel-difference of the crate stored-images prints. With --record, the stored images are written
+# from what the screen shows once it has stayed the same for a second.
 #
 # Usage: dbus-run-session -- python3 -I tools/end-to-end-linux.py <output-folder> [--record]
 import os
@@ -31,12 +35,11 @@ from protected_data_folders import refuse_protected_data_folder
 LAUNCH_TIME = "1795348800000"
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
-# The program draws on the graphics card target; the stored frames may be the processor target's, which may differ
-# by drawing_vello::GRAPHICS_CARD_CHANNEL_DIFFERENCE in any channel of any pixel.
-GRAPHICS_CARD_CHANNEL_DIFFERENCE = 2
+CHANNEL_DIFFERENCE_PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "graphics-card-channel-difference")
 CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
 SCREEN_SIZE = (1200, 900)
 WINDOW_TITLE = "Notebook"
+TASK_RUN = os.path.join(REPOSITORY_ROOT, "tools", "task-run-linux.sh")
 PLAIN_KEYBOARD_ENGINE = "xkb:us::eng"
 PINYIN_ENGINE = "libpinyin"
 KINDS = ["body", "large heading", "small heading", "bullet", "numbered", "checkbox"]
@@ -61,6 +64,8 @@ INPUT_METHOD_LINE = re.compile(
 
 
 CONTROL_LINE = re.compile(r'^control (\w+) (".*") at (-?[\d.]+) (-?[\d.]+) ([\d.]+) by ([\d.]+)$')
+VIEWPORT_OFFSET_LINE = re.compile(r"^viewport offset: pixels=(\d+)$")
+LIFTED_ITEM_LINE = re.compile(r"^(?:lifted item drawn at (-?[\d.]+) (-?[\d.]+)|no lifted item)$")
 
 
 class CheckFailed(Exception):
@@ -86,6 +91,7 @@ class Session:
     def __init__(self, output_folder, record):
         self.output_folder = output_folder
         self.record = record
+        self.channel_difference = read_channel_difference()
         self.library = os.path.join(output_folder, "library.sqlite")
         self.launches = 0
         self.app = None
@@ -162,22 +168,29 @@ class Session:
                 [PROGRAM, library or self.library], stderr=log, stdout=output, env=environment
             )
         wait_until(lambda: "presented" in self.frame_log_text(), 10, "the program presented no frame")
-        self.window = self.find_window()
-        self.xdotool("windowfocus", "--sync", self.window)
+        self.window = self.task_run("find_window", WINDOW_TITLE)
+        self.task_run("focus_window", self.window)
         time.sleep(0.3)
 
-    def find_window(self):
-        found = []
-
-        def window_shown():
-            result = subprocess.run(
-                ["xdotool", "search", "--name", "^%s$" % WINDOW_TITLE], capture_output=True, text=True
-            )
-            found[:] = result.stdout.split()
-            return bool(found)
-
-        wait_until(window_shown, 10, "the program's window was not found")
-        return found[0]
+    def task_run(self, function, argument):
+        # Runs a function of tools/task-run-linux.sh on this display, which holds how long to look for a window and
+        # wait for its focus, and gives what it prints.
+        result = subprocess.run(
+            [
+                "sh",
+                "-c",
+                'repository_root=$3; . "$0"; %s "$1" "$2"' % function,
+                TASK_RUN,
+                self.display,
+                argument,
+                REPOSITORY_ROOT,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise CheckFailed(result.stderr.strip())
+        return result.stdout.strip()
 
     def close(self):
         subprocess.run([sys.executable, "-I", CLOSE_WINDOW, self.window], check=True)
@@ -226,6 +239,46 @@ class Session:
         if place is None:
             raise CheckFailed("no %s %r was shown" % (role, label))
         return place
+
+    def control_rect(self, role, label):
+        # The place of the first control with that role and label, as the program last described its controls.
+        for match in self.controls():
+            if match.group(1) == role and eval_string(match.group(2)) == label:
+                return tuple(float(match.group(n)) for n in range(3, 7))
+        return None
+
+    def note_list_rows(self):
+        return [eval_string(match.group(2)) for match in self.controls() if match.group(1) == "ListRow"]
+
+    def viewport_offset(self):
+        # The viewport offset of the last frame drawn at a new one, from the frame log.
+        last = None
+        for line in self.frame_log_text().splitlines():
+            match = VIEWPORT_OFFSET_LINE.match(line)
+            if match:
+                last = int(match.group(1))
+        return last
+
+    def lifted_item(self):
+        # Where the lifted item was last drawn, or None when no item is lifted, from the frame log.
+        last = None
+        for line in self.frame_log_text().splitlines():
+            match = LIFTED_ITEM_LINE.match(line)
+            if match:
+                last = (float(match.group(1)), float(match.group(2))) if match.group(1) else None
+        return last
+
+    def caret_place(self):
+        # The selection's ends and the caret's top left corner, as the program last told the input method.
+        caret = self.caret()
+        return (caret.anchor, caret.cursor, caret.x, caret.y)
+
+    def window_place(self):
+        result = subprocess.run(
+            ["xdotool", "getwindowgeometry", "--shell", self.window], capture_output=True, text=True, timeout=5
+        )
+        fields = dict(line.split("=", 1) for line in result.stdout.split())
+        return tuple(int(fields.get(name, -1)) for name in ("X", "Y", "WIDTH", "HEIGHT"))
 
     def press_control(self, role, label):
         self.click(self.control_place(role, label))
@@ -299,7 +352,7 @@ class Session:
         deadline = time.monotonic() + SETTLE_TIMEOUT
         while True:
             image = self.screen()
-            if same_outside(image, stored, mask, GRAPHICS_CARD_CHANNEL_DIFFERENCE):
+            if same_outside(image, stored, mask, self.channel_difference):
                 image.save(path)
                 print("ok: frame %s" % name)
                 return
@@ -334,6 +387,14 @@ class Session:
 
     def saved_text_size(self):
         return read_saved_text_size(self.library)
+
+
+def read_channel_difference():
+    try:
+        printed = subprocess.run([CHANNEL_DIFFERENCE_PROGRAM], capture_output=True, text=True, check=True).stdout
+        return int(printed)
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        raise CheckFailed("%s gave no channel difference: %s" % (CHANNEL_DIFFERENCE_PROGRAM, error))
 
 
 def caret_mask(caret):
@@ -432,6 +493,15 @@ def read_notebooks(library):
         library,
         "SELECT name, count(notes.note_row) FROM notebooks LEFT JOIN notes "
         "ON notes.notebook_row = notebooks.notebook_row AND notes.deleted IS NULL GROUP BY name ORDER BY name",
+    )
+
+
+def read_deleted_notes(library):
+    return read_rows(
+        library,
+        "SELECT preview FROM notes JOIN notebooks USING (notebook_row) WHERE name = ? AND deleted IS NOT NULL "
+        "ORDER BY deleted",
+        (FIRST_NOTEBOOK,),
     )
 
 
@@ -543,6 +613,13 @@ PASTED_TEXT = "Groceries\n- Bread\n\t- Whole wheat\n[x] Milk"
 APP_CLIPBOARD_FORMAT = "com.maoniva.notebook.fragment"
 PINYIN_KEYS = ["n", "i", "h", "a", "o"]
 WHEEL_CLICKS = 5
+POINTER_NUDGE = 4
+FIRST_NOTEBOOK_ROWS = [
+    "Morning — made under read new cold rendezvous started before",
+    "Forgot vu vu made garden notebook green through bright vu af",
+    "Late without cold started new finished morning made déjà win",
+    "Small while train started started kept fiancée new started w",
+]
 
 
 class Places:
@@ -551,12 +628,25 @@ class Places:
 
 def opened(session, places):
     session.launch()
+    session.expect("the note list lists the notebook's four notes", FIRST_NOTEBOOK_ROWS, session.note_list_rows)
+    session.expect(
+        "the notebook view opens at the end of its last note, with the caret there",
+        (1872, 1872, 458.0, 674.0),
+        session.caret_place,
+    )
+    session.expect("the notebook view opens at the viewport offset 3059", 3059, session.viewport_offset)
     session.expect_frame("opened")
 
 
 def scrolled(session, places):
     session.move_pointer((SCREEN_SIZE[0] / 2, SCREEN_SIZE[1] / 2))
     session.xdotool("click", "--repeat", str(WHEEL_CLICKS), "--delay", "50", "4")
+    session.expect(
+        "the wheel moves the notebook view 300 pixels down the screen, and the caret with it",
+        (1872, 1872, 458.0, 974.0),
+        session.caret_place,
+    )
+    session.expect("the wheel brings the viewport offset 300 pixels up, to 2759", 2759, session.viewport_offset)
     session.expect_frame("scrolled")
 
 
@@ -653,8 +743,10 @@ def list_item_dragged(session, places):
     session.press(marker)
     session.move_pointer((marker[0], marker[1] + line_pitch))
     session.move_pointer((marker[0], marker[1] + line_pitch * 2.5))
+    session.expect("the lifted item is drawn under the pointer", (280.0, 449.0), session.lifted_item)
     session.expect_frame("list-item-lifted")
     session.release()
+    session.expect("the dropped item is no longer lifted", None, session.lifted_item)
     session.expect(
         "the dragged item lands at the end of its list",
         [
@@ -744,11 +836,20 @@ def went_to_a_note(session, places):
 def searched(session, places):
     session.press_control("TextField", "Search")
     session.type(SEARCHED_WORD)
+    session.expect("the note list lists the one note with the word", [FIRST_LINE], session.note_list_rows)
     session.expect_frame("searched")
     # The search field keeps the keyboard's focus, so the input method is told of the field and not of the hit's
-    # selection in the notebook view: the frame shows the word selected.
-    session.press_control("ListRow", FIRST_LINE)
+    # selection in the notebook view, until the note order is chosen (note_order_changed). Typing the word hid the
+    # chrome, so the frame shows the word selected with no toolbar; a pointer move shows the toolbar over it.
+    hit_row = session.control_place("ListRow", FIRST_LINE)
+    session.click(hit_row)
     session.expect_frame("opened-a-hit")
+    session.move_pointer((hit_row[0] + POINTER_NUDGE, hit_row[1]))
+    session.expect(
+        "the toolbar shows over the hit's word, selected",
+        (156.0, 256.0, 326.0, 36.0),
+        lambda: session.control_rect("Group", "Toolbar"),
+    )
     session.press_control("TextField", "Search")
     session.keys("ctrl+a", "BackSpace", "Escape")
 
@@ -775,6 +876,11 @@ def note_order_changed(session, places):
         [(EDITED_ORDER, None)],
         lambda: read_saved_choices(session.library),
     )
+    session.expect(
+        "the notebook view has the keyboard's focus again and tells the input method the hit's selection, Eggs",
+        (41, 45, "Eggs"),
+        lambda: selected_text(session),
+    )
     session.expect_frame("note-order-changed")
 
 
@@ -788,6 +894,12 @@ def deleted_and_restored(session, places):
     )
     session.press_control("MenuButton", "Note Order")
     session.press_control("MenuItem", "Recently Deleted")
+    session.expect("Recently Deleted lists the deleted note", [DELETED_NOTE], session.note_list_rows)
+    session.expect(
+        "the library holds the deleted note, and no other, in Recently Deleted",
+        [(DELETED_NOTE,)],
+        lambda: read_deleted_notes(session.library),
+    )
     session.expect_frame("recently-deleted")
     session.press_control("Button", "Restore")
     session.expect(
@@ -842,6 +954,12 @@ def closed_and_reopened(session, places):
     session.expect("both new notes are in the library file after closing", both_notes,
                    lambda: session.blocks_of_newest_notes(2), timeout=0)
     session.launch()
+    session.expect("the window opens where it was left", (0, 0, 1200, 900), session.window_place)
+    session.expect(
+        "the notebook view opens where it was left, with the caret where it was",
+        (0, 0, 302.0, 262.0),
+        session.caret_place,
+    )
     session.expect_frame("reopened")
     session.expect("the text size is kept", 14, session.saved_text_size)
     session.expect(
@@ -891,6 +1009,12 @@ STEPS = [
     closed_and_reopened,
     main_version_library_opened,
 ]
+
+
+def selected_text(session):
+    caret = session.caret()
+    start, end = sorted((caret.anchor, caret.cursor))
+    return (caret.anchor, caret.cursor, caret.surrounding_text[start:end])
 
 
 def caret_ends(session):

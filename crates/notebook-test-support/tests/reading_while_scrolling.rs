@@ -7,7 +7,7 @@ use host_test::TestHost;
 use notebook_model::BlockId;
 use notebook_test_support::{ScriptHost, run_script_on};
 
-use crate::other_hosts::WatchedHost;
+use crate::other_hosts::{ChangedFrames, WatchedHost};
 
 const SCROLL_UP_TO_THE_START: &str = "library small
 host linux desktop
@@ -31,11 +31,14 @@ fn loaded_at_each_frame(text: &str) -> Vec<Vec<BlockId>> {
                 loaded_at_each_frame: Rc::clone(&loaded),
                 finish_failure: None,
                 drawn_image: None,
+                planted_frame: None,
+                frame_change: None,
+                changed_frames: ChangedFrames::default(),
             });
             Ok(Some(host))
         },
     );
-    assert_eq!(result.map_err(|failure| failure.to_string()), Ok(()));
+    assert_eq!(result.map_err(|failure| failure.to_string()), Ok(None));
     loaded.take()
 }
 

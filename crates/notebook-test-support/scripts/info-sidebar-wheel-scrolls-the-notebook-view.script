@@ -8,7 +8,9 @@ launched at 2026-11-22 09:00:00
 press keys for show or hide info sidebar
 wait 600 ms
 refresh
+expect info sidebar shown 688 0 230 by 600 progress 1
 expect viewport offset 4479
 scroll 3 lines up at 800 300
 refresh
+expect info sidebar shown 688 0 230 by 600 progress 1
 expect viewport offset 4245

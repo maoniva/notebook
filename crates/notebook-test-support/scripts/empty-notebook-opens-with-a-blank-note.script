@@ -1,0 +1,37 @@
+# A notebook that holds no note opens with a blank note, at launch and when switched to, so the note list shows its
+# row, "New Note", marked, and never "No Notes" and its hint, which only a note list with no row shows. No step a
+# person takes leaves a notebook with no note (docs/not-yet.md).
+
+notebook "Empty"
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect notebook named "Empty"
+expect note count 1
+expect note 1 blocks body ""
+expect caret at note 1 block 1 offset 0
+expect group "Notes Sidebar" holds menu button "Note Order", button "New Note", text field "Search", list "Note List", menu button "Empty"
+expect list "Note List" holds list row "New Note" marked
+expect menu button "Empty" reads "1 note"
+expect no text "No Notes"
+
+click menu button "Empty"
+refresh
+click menu item "Work"
+refresh
+expect notebook named "Work"
+expect note count 1
+expect note 1 blocks body ""
+expect list "Note List" holds list row "New Note" marked
+expect no text "No Notes"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

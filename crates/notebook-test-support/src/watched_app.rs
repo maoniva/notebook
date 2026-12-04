@@ -1,0 +1,151 @@
+use geometry::Point;
+use host_contract::{
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostAbilities, HostEvent, HostRequest,
+    HostState, HostTime, TextInputDocument, ThreadWaker, WindowPlace,
+};
+use notebook_app::{DriftLog, NotebookApp};
+
+/// The app a real window runs for a script or a scroll trace, with or without the drift log beside the frame log.
+#[derive(Debug)]
+pub enum WatchedNotebook {
+    /// The app alone.
+    Plain(NotebookApp),
+    /// The app writing its drift and paper to the frame log.
+    Logged(DriftLog),
+}
+
+impl WatchedNotebook {
+    const fn app(&self) -> &NotebookApp {
+        match self {
+            Self::Plain(app) => app,
+            Self::Logged(logged) => logged.app(),
+        }
+    }
+}
+
+/// What a [`WatchedApp`] is told of each frame its app draws.
+pub trait FrameWatch {
+    /// `app` has just drawn `frame`.
+    fn frame_drawn(&mut self, app: &NotebookApp, frame: &Frame);
+}
+
+/// The app a real window runs, telling its watch of each frame drawn and otherwise passing everything to the app.
+#[derive(Debug)]
+pub struct WatchedApp<W> {
+    notebook: WatchedNotebook,
+    watch: W,
+}
+
+impl<W: FrameWatch> WatchedApp<W> {
+    /// Runs `notebook`, telling `watch` of each frame it draws.
+    pub const fn new(notebook: WatchedNotebook, watch: W) -> Self {
+        Self { notebook, watch }
+    }
+
+    /// The app.
+    pub const fn app(&self) -> &NotebookApp {
+        self.notebook.app()
+    }
+
+    /// The watch.
+    pub const fn watch(&self) -> &W {
+        &self.watch
+    }
+
+    const fn running(&self) -> &dyn App {
+        match &self.notebook {
+            WatchedNotebook::Plain(app) => app,
+            WatchedNotebook::Logged(logged) => logged,
+        }
+    }
+
+    fn running_mut(&mut self) -> &mut dyn App {
+        match &mut self.notebook {
+            WatchedNotebook::Plain(app) => app,
+            WatchedNotebook::Logged(logged) => logged,
+        }
+    }
+}
+
+impl<W: FrameWatch> App for WatchedApp<W> {
+    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        self.running_mut().handle_event(event)
+    }
+
+    fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        let frame = self.running_mut().draw_frame(request);
+        self.watch.frame_drawn(self.notebook.app(), &frame);
+        frame
+    }
+
+    fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        self.running_mut().text_input()
+    }
+
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        self.running_mut().text_input_at(now)
+    }
+
+    fn hit_kind(&self, point: Point) -> HitKind {
+        self.running().hit_kind(point)
+    }
+
+    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.running_mut().drain_requests(requests);
+    }
+
+    fn window_place_at_open(&mut self) -> Option<WindowPlace> {
+        self.running_mut().window_place_at_open()
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        self.running_mut().wake_from_threads_with(waker);
+    }
+}
+
+/// A [`FrameWatch`] that keeps the last frame drawn, so that a script reads the display list a real host was given,
+/// as on the test host.
+#[derive(Debug, Default)]
+pub struct LastFrameKept {
+    last_frame: Option<Frame>,
+}
+
+impl LastFrameKept {
+    /// The last frame the app drew, if any.
+    #[must_use]
+    pub const fn last_frame(&self) -> Option<&Frame> {
+        self.last_frame.as_ref()
+    }
+}
+
+impl FrameWatch for LastFrameKept {
+    fn frame_drawn(&mut self, _app: &NotebookApp, frame: &Frame) {
+        self.last_frame = Some(frame.clone());
+    }
+}
+
+/// Why a script does not run in a driven window with `abilities`, or `None` when it does.
+///
+/// The script's scene opens a host in `state`, written `host_words` in the script, and `test_host_step` is the first
+/// step it takes that only the test host can, if any.
+#[must_use]
+pub fn why_a_driven_window_does_not_run(
+    state: &HostState,
+    abilities: HostAbilities,
+    host_words: &str,
+    test_host_step: Option<&str>,
+) -> Option<String> {
+    if state.abilities != abilities {
+        return Some(format!(
+            "the script runs under the host abilities of {host_words}, which this host does not have"
+        ));
+    }
+    if state.preferences.reduce_motion {
+        return Some(
+            "the script's scene asks for reduced motion, which this host's preferences do not set"
+                .to_owned(),
+        );
+    }
+    test_host_step
+        .map(|step| format!("the script's step \"{step}\" is one only the test host can take"))
+}

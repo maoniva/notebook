@@ -1,5 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use drawing_vello::Image;
 use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
@@ -7,10 +8,13 @@ use host_contract::{
 use notebook_editor::ActionRow;
 use notebook_model::NoteId;
 use notebook_store::Save;
+use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
+use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
+use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::key_steps::press_key;
 use crate::script::library_names::LibraryNames;
@@ -19,7 +23,6 @@ use crate::script::scene::{HostKind, Scene, SceneLibrary};
 use crate::script::script_host::ScriptHost;
 use crate::script::scripted_sync::ScriptedSync;
 use crate::script::steps::{Expectation, InputStep, POINTER_SHAPES, Step};
-use crate::script::stored_image::compare_with_stored_image;
 use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 use launching::{AppSettings, LaunchedSync, launched_app};
@@ -32,6 +35,7 @@ mod clipboard_checks;
 mod control_checks;
 pub(in crate::script) mod described_checks;
 mod drawn_checks;
+mod frame_record_checks;
 mod input_method_checks;
 mod launching;
 mod list_drag_checks;
@@ -55,7 +59,7 @@ const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test a
 /// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
     host: Box<dyn ScriptHost>,
-    stored_images: PathBuf,
+    stored_images: StoredImages,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     requests: Vec<HostRequest>,
@@ -82,7 +86,7 @@ impl ScriptRun {
     pub fn start(
         scene: &Scene,
         host: HostKind,
-        stored_images: &Path,
+        stored_images: &StoredImages,
         open_host: &mut OpenScriptHost<'_>,
     ) -> Result<Option<Self>, Failure> {
         let place = RunPlace {
@@ -124,7 +128,7 @@ impl ScriptRun {
         let app = launched_app(&path, app_settings, &storage, launched_sync).map_err(failure)?;
         let Some(host) = open_host(
             app,
-            host.state_at(scene.app_area, scene.scale),
+            scene.host_state(host),
             host.words(),
             scene.test_host_step.as_deref(),
         )
@@ -134,7 +138,7 @@ impl ScriptRun {
         };
         let mut run = Self {
             host,
-            stored_images: stored_images.to_path_buf(),
+            stored_images: stored_images.clone(),
             last_refresh_drew: None,
             last_outcome: None,
             requests: Vec::new(),
@@ -193,8 +197,10 @@ impl ScriptRun {
         taken.and_then(|()| self.check_every_control_labelled())
     }
 
-    fn note_frame_drawn(&mut self) {
-        self.drawn_frames.note(self.host.app());
+    fn note_frame_drawn(&mut self) -> Result<(), String> {
+        self.drawn_frames
+            .note(self.host.last_frame(), self.host.app());
+        self.check_records_against_frame()
     }
 
     fn take_requests(&mut self) {
@@ -224,15 +230,17 @@ impl ScriptRun {
     fn take_input(&mut self, step: &InputStep) -> Result<(), String> {
         let outcome = match *step {
             InputStep::Refresh => {
-                return self.host.refresh().map(|drew| {
-                    self.last_refresh_drew = Some(drew);
-                    if drew {
-                        self.note_frame_drawn();
-                    }
-                });
+                let drew = self.host.refresh()?;
+                self.last_refresh_drew = Some(drew);
+                return if drew {
+                    self.note_frame_drawn()
+                } else {
+                    Ok(())
+                };
             }
             InputStep::ForceFrame => {
-                return self.host.force_frame().map(|()| self.note_frame_drawn());
+                self.host.force_frame()?;
+                return self.note_frame_drawn();
             }
             InputStep::Wait(duration) => {
                 self.host.advance_time(duration);
@@ -264,10 +272,7 @@ impl ScriptRun {
                 self.host.send_lifecycle(lifecycle);
                 return Ok(());
             }
-            InputStep::Storage(storage_step) => {
-                self.take_storage_step(storage_step);
-                return Ok(());
-            }
+            InputStep::Storage(ref storage_step) => return self.take_storage_step(storage_step),
         };
         outcome.map(|outcome| self.last_outcome = Some(outcome))
     }
@@ -313,6 +318,7 @@ impl ScriptRun {
             Expectation::TextSize(expected) => self.check_text_size(*expected),
             Expectation::ListNumbers(expected) => self.check_list_numbers(expected),
             Expectation::FrameLike(name) => self.check_frame_like(name),
+            Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
             Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
@@ -333,6 +339,16 @@ impl ScriptRun {
                 self.check_selection_rects_answered(expected)
             }
             Expectation::FillsDrawn(fill, expected) => self.check_fills_drawn(*fill, expected),
+            Expectation::NoFillDrawn(fill) => check_no_fill_drawn(
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+                *fill,
+            ),
+            Expectation::DrawnIn(expected) => check_drawn_in(
+                self.host.last_frame(),
+                self.host.state().preferences.appearance,
+                expected,
+            ),
             Expectation::NoteCount(count) => self.check_note_count(*count),
             Expectation::Control(name, rect) => self.check_control(name, *rect),
             Expectation::ControlInk(name, ink) => self.check_control_ink(name, *ink),
@@ -400,38 +416,21 @@ impl ScriptRun {
             .last_frame_image()
             .map_err(|why| format!("expected a frame like {name}, but {why}"))?
             .ok_or_else(|| format!("expected a frame like {name}, but no frame has been drawn"))?;
-        compare_with_stored_image(
-            image,
-            &self.stored_images,
-            name,
-            self.host.frame_channel_tolerance(),
-        )
+        self.compare_with_stored_image(name, image)
     }
 }
 
 impl ScriptRun {
-    fn check_caret_drawn(&self, expected: Option<Point>) -> Result<(), String> {
-        let said = |place: Option<Point>| {
-            place.map_or_else(
-                || "no caret".to_owned(),
-                |place| format!("the caret at {} {}", place.x, place.y),
-            )
-        };
-        if !self.host.has_drawn_frame() {
-            return Err(format!(
-                "expected {} drawn, but no frame has been drawn",
-                said(expected)
-            ));
-        }
-        let drawn = self.host.app().drawn_caret().map(|rect| rect.origin);
-        if drawn == expected {
-            return Ok(());
-        }
-        Err(format!(
-            "expected {} drawn, but the last frame drew {}",
-            said(expected),
-            said(drawn)
-        ))
+    fn compare_with_stored_image(&self, name: &str, image: Image) -> Result<(), String> {
+        let png = image.into_png();
+        self.stored_images.compare(
+            DrawnImage {
+                name,
+                png: &png,
+                drawn_on: self.host.frames_drawn_on(),
+            },
+            &mut std::io::stderr(),
+        )
     }
 
     fn check_pointer_shape(&self, expected: PointerShape) -> Result<(), String> {

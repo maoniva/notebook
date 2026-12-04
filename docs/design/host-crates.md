@@ -171,7 +171,7 @@ which the `UITextView` reference is shown at.
 ### `host-driving`
 
 Its interface is what the script driver uses today, under its own names: `driven::{DrivenWindow,
-DrivenWindowOptions, DrivenWindowError, HOST_ABILITIES, FRAME_CHANNEL_TOLERANCE, InputMethodEvent, WheelDelta}`, and
+DrivenWindowOptions, DrivenWindowError, HOST_ABILITIES, InputMethodEvent, WheelDelta}`, and
 on macOS `scroll_trace::{trace_scrolling, trace_native_scrolling, note_frame_contents, FrameContents, compare,
 named_scroll, ...}`, every item moved from `host-macos` above. The script driver's `use host::...` lines change and
 nothing else of it.
@@ -214,8 +214,8 @@ pub fn run_watched<A: App + 'static>(
 host's views, and the four calls, which are there today as calls to `scroll_tracing`: about 40 lines. The 1,500
 lines that record, play and compare leave it.
 
-`note_frame_contents` needs no hook: the script driver's `TracedApp` calls it from its own `draw_frame`, and it goes
-straight to the tracing in `host-driving`.
+`note_frame_contents` needs no hook: the script driver's frame watch, which `notebook_test_support::WatchedApp`
+tells of each frame drawn, calls it, and it goes straight to the tracing in `host-driving`.
 
 ### The iPhone's scenarios
 
@@ -245,7 +245,9 @@ scenario program turns on.
 ### What stays and is not a hook
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
-  `docs/architecture.md` are set on, so it belongs to the shipped apps.
+  `docs/architecture.md` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
+  real program checks against literal values: the caret and selection told to the input method, each frame's drift,
+  the sync status line, and where a list drag's lifted item is drawn (`DriftLog`).
 - **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and
   place after a frame that changed them, so `livetree task end-to-end` presses the real program's controls by their
   labels, as a script does, and finds no place from the screen. It is a variable of its own because describing every

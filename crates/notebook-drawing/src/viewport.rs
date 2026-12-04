@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 use std::ops::Range;
 
-use drawing::{DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList, GlyphRun};
 use geometry::{Point, Rect, Size, Vector, pixels_from_whole, pixels_from_whole_u32};
 use notebook_model::{BlockId, Selection, TextPosition};
 use notebook_view::NotebookView;
@@ -127,6 +127,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
             let found_word = contents
                 .found_word
                 .and_then(|marked| marked.in_block(block));
+            let mut block_list = DisplayList::new();
             layout.draw(
                 DrawnBlock {
                     left_top,
@@ -134,8 +135,9 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
                     found_word,
                 },
                 picture.theme,
-                display_list,
+                &mut block_list,
             );
+            push_labelled(block_list, block, display_list);
             places.push((block, left_top));
         }
     };
@@ -169,6 +171,25 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     }
     put_in_notebook_order(view, &mut places);
     (display_list, places)
+}
+
+/// The label the viewport gives each glyph run of `block`: its id's bytes as one number.
+#[must_use]
+pub const fn glyph_run_label(block: BlockId) -> u128 {
+    u128::from_be_bytes(block.id().to_bytes())
+}
+
+fn push_labelled(block_list: DisplayList, block: BlockId, display_list: &mut DisplayList) {
+    let label = glyph_run_label(block);
+    for item in block_list.into_items() {
+        display_list.push(match item {
+            DisplayItem::GlyphRun(run) => DisplayItem::GlyphRun(GlyphRun {
+                label: Some(label),
+                ..run
+            }),
+            other => other,
+        });
+    }
 }
 
 fn put_in_notebook_order(view: &NotebookView, places: &mut [(BlockId, Point)]) {
