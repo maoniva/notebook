@@ -176,7 +176,15 @@ class Session:
         # Runs a function of tools/task-run-linux.sh on this display, which holds how long to look for a window and
         # wait for its focus, and gives what it prints.
         result = subprocess.run(
-            ["sh", "-c", '. "$0"; %s "$1" "$2"' % function, TASK_RUN, self.display, argument],
+            [
+                "sh",
+                "-c",
+                'repository_root=$3; . "$0"; %s "$1" "$2"' % function,
+                TASK_RUN,
+                self.display,
+                argument,
+                REPOSITORY_ROOT,
+            ],
             capture_output=True,
             text=True,
         )
