@@ -6,15 +6,18 @@ mod checks;
 mod dependency_graph;
 mod exceptions;
 mod layers_file;
+mod number_claims;
 mod runner;
 mod source_files;
 mod speed;
 mod touches_sync;
+mod tracked_files;
+mod version_lists;
 mod workspace;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: cargo xtask check [--docs | check...]\n\nchecks:\n";
+const USAGE: &str = "usage: cargo xtask check [--docs | --quick | check...]\n\nchecks:\n";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();

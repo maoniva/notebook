@@ -121,7 +121,8 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
   return { base: url.origin, miniflare };
 }
 
-const stateRoot = "/var/tmp/notebook-rust/sync-worker-tests";
+const stateRoot =
+  process.env["NOTEBOOK_SYNC_WORKER_TESTS_FOLDER"] ?? "/var/tmp/notebook-rust/sync-worker-tests";
 
 export async function stateDirectory(): Promise<string> {
   await mkdir(stateRoot, { recursive: true });

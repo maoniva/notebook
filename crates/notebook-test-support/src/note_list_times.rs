@@ -7,6 +7,7 @@ use host_contract::{Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
+use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{FRAME_INTERVAL, click_at, open_app, settle_until};
 
 const IN_THE_NOTE_LIST: Point = Point::new(125.0, 478.0);
@@ -24,8 +25,9 @@ const RANDOM_SEED: u64 = 127;
 ///
 /// # Errors
 ///
-/// Returns why when storage fails, the library holds no note, or the note list never shows.
+/// Returns why when the library file lies in a protected data folder, when storage fails, the library holds no note, or the note list never shows.
 pub fn time_note_list(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
     if host.app().note_list_offset().is_none() || host.app().notes().is_empty() {

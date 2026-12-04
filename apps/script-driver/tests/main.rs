@@ -9,7 +9,8 @@ const SCRIPTS_FOLDER: &str = concat!(
 );
 
 fn new_output_folder(name: &str) -> PathBuf {
-    let folder = PathBuf::from("/var/tmp/notebook-rust/tests/notebook-script-driver")
+    let folder = notebook_test_support::worktree_scratch_folder()
+        .join("tests/notebook-script-driver")
         .join(format!("{}-{name}", std::process::id()));
     if folder.exists() {
         std::fs::remove_dir_all(&folder).expect("the old output folder is removed");
@@ -74,6 +75,22 @@ fn the_driver_takes_one_script_and_an_output_folder() {
     );
 }
 
+#[test]
+fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
+    let output_folder = new_output_folder("unknown-option");
+
+    let output = run_driver(&[Path::new("--help"), &output_folder]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "unknown option --help; usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
+         <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
+         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
+    );
+    assert!(!output_folder.exists());
+}
+
 const SCROLL_TRACES_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scroll-traces");
 
 #[test]
@@ -110,7 +127,8 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
         Path::new("a-spin"),
         Path::new("native"),
         Path::new("large"),
-        Path::new("/var/tmp/notebook-rust/tests/notebook-script-driver/never-written.txt"),
+        &notebook_test_support::worktree_scratch_folder()
+            .join("tests/notebook-script-driver/never-written.txt"),
     ]);
 
     assert_eq!(output.status.code(), Some(2));
@@ -120,4 +138,43 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
          past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end \
          and by-hand\n"
     );
+}
+
+#[test]
+fn typing_into_or_tracing_a_library_file_in_the_apps_own_data_folder_is_refused_and_makes_nothing()
+{
+    let folder = new_output_folder("protected-data-folder");
+    let stand_in_data_folder = folder.join("share/com.maoniva.notebook");
+    let library_file = stand_in_data_folder.join("library.sqlite");
+    let log_file = folder.join("typing.log");
+
+    let typing = run_driver(&[Path::new("type"), &library_file, &log_file]);
+    let tracing = run_driver(&[
+        Path::new("trace"),
+        Path::new("by-hand"),
+        Path::new("app"),
+        &library_file,
+        &folder.join("trace.txt"),
+    ]);
+
+    let refusal = format!(
+        "notebook-script-driver: {} lies in com.maoniva.notebook, a protected data folder, where no measuring \
+         program reads or writes\n",
+        library_file.display()
+    );
+    assert_eq!(
+        (
+            typing.status.code(),
+            String::from_utf8_lossy(&typing.stderr)
+        ),
+        (Some(1), refusal.clone().into())
+    );
+    assert_eq!(
+        (
+            tracing.status.code(),
+            String::from_utf8_lossy(&tracing.stderr)
+        ),
+        (Some(1), refusal.into())
+    );
+    assert!(!folder.exists());
 }

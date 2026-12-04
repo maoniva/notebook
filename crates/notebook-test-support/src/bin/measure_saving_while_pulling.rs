@@ -9,14 +9,19 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use notebook_app::program_words_or_usage;
 use notebook_test_support::time_saving_while_pulling;
 
+const USAGE: &str =
+    "usage: measure-saving-while-pulling <library-file> <other-device's-library-file>";
+
 fn main() -> ExitCode {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments = match program_words_or_usage(std::env::args().skip(1), &[], USAGE) {
+        Ok(arguments) => arguments,
+        Err(code) => return code,
+    };
     let [library_file, other_library_file] = arguments.as_slice() else {
-        eprintln!(
-            "usage: measure-saving-while-pulling <library-file> <other-device's-library-file>"
-        );
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
     match time_saving_while_pulling(

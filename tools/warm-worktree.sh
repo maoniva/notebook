@@ -5,8 +5,11 @@
 # files' blocks on btrfs and cost almost no space or time; where the folder's file system cannot make one, it refuses
 # rather than copy for real. For each folder it holds cargo's locks in the primary checkout's folder while it copies,
 # so a build there waits for the copy and the copy is never of a build half done. It copies into a folder beside the
-# destination and renames that into place, so a copy that was stopped leaves no half folder behind. Run again, it
-# keeps each folder that is there and copies only those missing. Then it removes from the copies every build that the
+# destination and renames that into place, so a copy that was stopped leaves no half folder behind; where a build in
+# this worktree made the folder during the copy, it keeps the build's folder and drops the copy. Two runs for the
+# same worktree, such as `livetree init` and `.githooks/post-checkout`, take turns: each holds a lock on
+# target/.warm-worktree-lock for its whole run, so a `*.warming` folder the lock's holder finds is left by a run that
+# stopped, and it removes it. Run again, it keeps each folder that is there and copies only those missing. Then it removes from the copies every build that the
 # latest builds of the checkout's own crates do not reach (tools/trim-build-folders.py), so the worktree starts lean.
 #
 #   tools/warm-worktree.sh [--skip-without-reflink] [--source <target folder>]
@@ -51,6 +54,18 @@ if [ "$(cd "$source_target" 2>/dev/null && pwd -P)" = "$(mkdir -p "$destination_
     echo "warm-worktree: $worktree is the source checkout; nothing to copy"
     exit 0
 fi
+if ! command -v flock >/dev/null 2>&1; then
+    refuse "flock is missing"
+fi
+exec 6>>"$destination_target/.warm-worktree-lock"
+if ! flock --exclusive --nonblock 6; then
+    echo "warm-worktree: another run is warming $destination_target; waiting for it"
+    flock --exclusive 6
+fi
+find "$destination_target" -mindepth 1 -maxdepth 3 -type d -name '*.warming' -prune | while read -r leftover; do
+    rm -rf "$leftover"
+    echo "warm-worktree: removed $leftover, left by a run that stopped"
+done
 source_profiles=$(cd "$source_target" 2>/dev/null && find . -mindepth 2 -maxdepth 3 -type d -name .fingerprint | sed 's|^\./||; s|/\.fingerprint$||' | sort)
 if [ -z "$source_profiles" ]; then
     refuse "$source_target holds no build to copy"
@@ -66,10 +81,6 @@ done
 if [ -z "$missing_profiles" ]; then
     exit 0
 fi
-if ! command -v flock >/dev/null 2>&1; then
-    refuse "flock is missing"
-fi
-
 reflink_probe=$destination_target/.warm-worktree-probe
 if ! cp --reflink=always "$source_target/$(echo "$source_profiles" | head -n 1)/.cargo-lock" "$reflink_probe" 2>/dev/null; then
     rm -f "$reflink_probe"
@@ -90,7 +101,6 @@ copy_profile() {
     destination_profile=$destination_target/$1
     partial_copy=$destination_profile.warming
     mkdir -p "$(dirname "$destination_profile")"
-    rm -rf "$partial_copy"
     profile_copy_start=$(date +%s)
     echo "warm-worktree: copying $source_profile, waiting for any build there to finish"
     hold_lock 7 .cargo-lock
@@ -98,7 +108,11 @@ copy_profile() {
     hold_lock 9 .cargo-artifact-lock
     cp -a --reflink=always "$source_profile" "$partial_copy"
     exec 7<&- 8<&- 9<&-
-    mv "$partial_copy" "$destination_profile"
+    if ! mv --no-target-directory "$partial_copy" "$destination_profile" 2>/dev/null; then
+        rm -rf "$partial_copy"
+        echo "warm-worktree: a build made $destination_profile during the copy; kept it"
+        return
+    fi
     echo "warm-worktree: copied $source_profile to $destination_profile in $(($(date +%s) - profile_copy_start)) s"
 }
 

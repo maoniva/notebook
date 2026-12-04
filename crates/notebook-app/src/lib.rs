@@ -13,7 +13,8 @@
 //! [`named_library_file`] finds the library file a program's arguments name, and [`prepare_library_file`] chooses
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
 //! inside another app's data folder. [`place_starter_library`] copies a starter library that a program brings with it
-//! into place when there is no library yet. [`ProgramApp`] opens the app from a program's arguments and environment, so that
+//! into place when there is no library yet. [`program_words`] refuses a word starting `--` that a program does not
+//! take, so that no program takes `--help` for a file. [`ProgramApp`] opens the app from a program's arguments and environment, so that
 //! a program holds only its `main`.
 
 mod block_layouts;
@@ -26,6 +27,7 @@ mod library_file;
 mod new_ids;
 mod notebook_app;
 mod program;
+mod program_words;
 mod scroll_speed;
 mod service_ids;
 mod settings;
@@ -45,3 +47,4 @@ pub use program::{
     CONTROL_LOG_VARIABLE, ClockStandsStill, FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp,
     ProgramPlaces, fixed_launch_time, random_seed, wall_clock,
 };
+pub use program_words::{UnknownOption, program_words, program_words_or_usage};

@@ -7,12 +7,18 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use notebook_app::program_words_or_usage;
 use notebook_test_support::time_sidebars;
 
+const USAGE: &str = "usage: measure-sidebars <library-file>";
+
 fn main() -> ExitCode {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments = match program_words_or_usage(std::env::args().skip(1), &[], USAGE) {
+        Ok(arguments) => arguments,
+        Err(code) => return code,
+    };
     let [library_file] = arguments.as_slice() else {
-        eprintln!("usage: measure-sidebars <library-file>");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
     match time_sidebars(PathBuf::from(library_file), &mut std::io::stdout()) {

@@ -55,3 +55,18 @@ fn the_program_takes_at_most_one_library() {
     );
     assert!(!home.join(".local").exists());
 }
+
+#[test]
+fn the_program_refuses_an_unknown_option_and_makes_nothing() {
+    let home_folder = new_home_folder();
+    let home = home_folder.path();
+
+    let output = run_program(home, &[Path::new("--help")]);
+
+    assert!(!output.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-desktop: unknown option --help; usage: notebook-desktop [library-file]\n"
+    );
+    assert!(!home.join(".local").exists());
+}

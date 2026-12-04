@@ -16,7 +16,27 @@ fn check_with_no_names_runs_every_check_in_order() {
          programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
          defined classes, which system versions have an API, and running (docs/research/apple-check-from-linux.md)\n\
          source-size: ok\nlint-markers: ok\n  not checked: the lints tables of each Cargo.toml \
-         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\n"
+         (docs/not-yet.md)\ncomments: ok\nscroller-requests: ok\nsync-engine: ok\n\
+         conflict-markers: ok\n  not checked: a line of seven equals signs in a Markdown file right under a line \
+         of text, where it underlines a heading, and in a git repository the files git does not track\n\
+         task-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of what each \
+         task leaves on disk\n\
+         queued-builds: ok\n  not checked: a cargo command inside a quoted string, such as one given to sh -c or \
+         ssh, and tools that are not shell scripts\nprogram-main: ok\n\
+         app-identifiers: ok\n  not checked: names put together at run time or by a macro from pieces\n\
+         tuple-parameters: ok\n  not checked: closures, a tuple behind a type alias, such as type Pair = (f32, f32), and functions \
+         inside a macro's body\n\
+         library-versions: ok\n  not checked: what each step's SQL builds and what a saved file holds, which the \
+         tests of notebook-store-sqlite check\n\
+         shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
+         fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
+         checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
+         protected-data-folders: ok\n  not checked: a folder's name built from pieces at run time, a name of the \
+         app identifier's start written with no / beside it (an argument to Path::join), a # inside a string of a \
+         shell or Python file, which is taken for a comment, whether a script passes each path it handles to the \
+         guard, and scripts outside tools/ or not ending in .sh or .py\n\
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
+         string literals and Markdown\n"
     );
     assert!(outcome.succeeded);
 }
@@ -29,7 +49,9 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
         outcome.output,
         "there is no check named layering; the checks are layers-file, layer-order, kit-crates, \
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
-         source-size, lint-markers, comments, scroller-requests, sync-engine\n"
+         source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
+         queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
+         shared-numbers, protected-data-folders, glossary-names\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -40,7 +62,18 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
         .file("docs/architecture.md", SMALL_PICTURE)
         .check(&["--docs"]);
 
-    assert_eq!(outcome.output, "layer-picture: ok\n");
+    assert_eq!(
+        outcome.output,
+        "layer-picture: ok\nconflict-markers: ok\n  not checked: a line of seven equals signs in a Markdown file \
+         right under a line of text, where it underlines a heading, and in a git repository the files git does not \
+         track\ntask-rows: ok\n  not checked: tasks named outside tables, and the Task column of the table of \
+         what each task leaves on disk\n\
+         shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
+         fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
+         checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
+         string literals and Markdown\n"
+    );
     assert!(outcome.succeeded);
 }
 
@@ -51,6 +84,32 @@ fn check_docs_with_check_names_fails() {
     assert_eq!(
         outcome.output,
         "cargo xtask check takes either --docs or the names of checks, not both\n"
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn check_quick_runs_every_check_but_platforms_in_order() {
+    let workspace = small_workspace("quick_checks").file("docs/architecture.md", SMALL_PICTURE);
+    let every = workspace.check(&[]);
+    let quick = workspace.check(&["--quick"]);
+
+    let platforms = "platforms: ok\n  not checked: linking a program, the targets x86_64-apple-darwin and \
+                     aarch64-apple-ios-sim, the programs, the tools and the test-only crates but the platform \
+                     crates, Objective-C method names in defined classes, which system versions have an API, and \
+                     running (docs/research/apple-check-from-linux.md)\n";
+    assert!(every.output.contains(platforms), "{}", every.output);
+    assert_eq!(quick.output, every.output.replace(platforms, ""));
+    assert!(quick.succeeded);
+}
+
+#[test]
+fn check_quick_with_check_names_fails() {
+    let outcome = small_workspace("quick_and_names").check(&["--quick", "layer-order"]);
+
+    assert_eq!(
+        outcome.output,
+        "cargo xtask check takes either --quick or the names of checks, not both\n"
     );
     assert!(!outcome.succeeded);
 }

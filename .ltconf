@@ -13,6 +13,7 @@ tasks:
   verify:
     cmd: tools/verify.sh
     testThreads: share
+  precheck: tools/precheck.sh
   lint: sh -c "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings"
   generated-runs: cargo run --locked --release -p notebook-test-support --bin run-generated-runs --
   large-library: cargo run --locked --release -p notebook-test-support --bin generate-library -- large

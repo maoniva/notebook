@@ -99,12 +99,12 @@ impl OpenLibrary {
             .position(|summary| summary.id == note)?;
         let summary = notebook.notes.remove(place);
         let (first, last) = (place == 0, place == notebook.notes.len());
-        self.let_go_of_note_blocks(note, (first, last));
+        self.let_go_of_note_blocks(note, first, last);
         self.undo_steps.forget_note(note);
         Some(summary)
     }
 
-    fn let_go_of_note_blocks(&mut self, note: NoteId, (first, last): (bool, bool)) {
+    fn let_go_of_note_blocks(&mut self, note: NoteId, first: bool, last: bool) {
         let Some(start) = self
             .loaded_blocks
             .iter()

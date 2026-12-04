@@ -6,6 +6,7 @@ use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers};
 use host_test::TestHost;
 use notebook_app::NotebookApp;
 
+use crate::generated_library::refuse_protected_data_folder;
 use crate::timing_host::{FRAME_INTERVAL, open_app, settle};
 
 const ROUNDS: u32 = 20;
@@ -24,8 +25,9 @@ const INFO_SIDEBAR_KEY: &str = "2";
 ///
 /// # Errors
 ///
-/// Returns why when storage fails or a sidebar never comes to rest.
+/// Returns why when the library file lies in a protected data folder, when storage fails or a sidebar never comes to rest.
 pub fn time_sidebars(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
+    refuse_protected_data_folder(&library_file)?;
     let mut host = open_app(library_file, RANDOM_SEED)?;
     settle(&mut host);
     for _ in 0..ROUNDS {

@@ -24,6 +24,8 @@ import time
 from PIL import Image, ImageChops, ImageDraw, ImageGrab
 
 REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPOSITORY_ROOT, "tools"))
+from protected_data_folders import refuse_protected_data_folder
 # 22 November 2026 at 12:00:00 UTC, in milliseconds: the program's clock stands still at it in every launch, so that the
 # time of a note made in the run, which its note list row shows to the minute, reads 12:00 PM however long the run takes.
 LAUNCH_TIME = "1795348800000"
@@ -510,11 +512,24 @@ def colour_distance(one, other):
 
 FIRST_LINE = "Lunch with Sam on March 14 at noon."
 FIRST_NOTEBOOK = "Small generated notebook"
-# A saved library file of version 5, the version main had before Phase 2, and the version the program upgrades it to.
+# A saved library file of version 5, the version main had before Phase 2.
 MAIN_VERSION_LIBRARY = os.path.join(
     REPOSITORY_ROOT, "crates", "notebook-store-sqlite", "tests", "library-files", "version-5.sqlite"
 )
-LIBRARY_FILE_VERSION = 12
+# The program upgrades a library file to the version its source names. It is read from that source and not copied
+# here, because a copy went stale when the version moved on.
+LIBRARY_FILE_SOURCE = os.path.join(REPOSITORY_ROOT, "crates", "notebook-store", "src", "library_file.rs")
+
+
+def read_library_file_version():
+    with open(LIBRARY_FILE_SOURCE, encoding="utf-8") as source:
+        found = re.search(r"^pub const LIBRARY_FILE_VERSION: i64 = (\d+);$", source.read(), re.MULTILINE)
+    if found is None:
+        sys.exit(f"no `pub const LIBRARY_FILE_VERSION: i64 = <n>;` line in {LIBRARY_FILE_SOURCE}")
+    return int(found.group(1))
+
+
+LIBRARY_FILE_VERSION = read_library_file_version()
 FIRST_NOTE = "Morning — made under read new cold rendezvous started before"
 DELETED_NOTE = "Forgot vu vu made garden notebook green through bright vu af"
 NEW_NOTEBOOK = "Travel"
@@ -885,6 +900,10 @@ def caret_ends(session):
 
 def main():
     output_folder = sys.argv[1]
+    refuse_protected_data_folder(output_folder)
+    if "XDG_DATA_HOME" not in os.environ:
+        sys.exit("end-to-end: XDG_DATA_HOME is not set, so the program would find its data folder in the home folder")
+    refuse_protected_data_folder(os.environ["XDG_DATA_HOME"])
     record = "--record" in sys.argv[2:]
     session = Session(output_folder, record)
     places = Places()

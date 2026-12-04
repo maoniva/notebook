@@ -7,6 +7,8 @@
 # Usage: tools/first-frame-mac.sh <Notebook.app> <library file> <frame log to write>
 set -eu
 
+tools_folder=$(cd "$(dirname "$0")" && pwd)
+. "$tools_folder/protected-data-folders.sh"
 . "$(dirname "$0")/mac-agent-display.sh"
 on_agent_display "$0" "$@"
 
@@ -14,6 +16,8 @@ on_agent_display "$0" "$@"
 bundle=$1
 library=$2
 frame_log=$3
+refuse_protected_data_folder "$library"
+refuse_protected_data_folder "$frame_log"
 if pgrep -x notebook-desktop >/dev/null; then
     echo "Refused: a notebook-desktop is already running" >&2
     exit 1

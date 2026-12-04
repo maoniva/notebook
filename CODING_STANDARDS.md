@@ -22,14 +22,12 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   "spacing" for margins, "task" for a checkbox list item.
 - One glossary term is one type, or the types' names say what each adds to the term.
 - Test folders, fixtures and scratch paths are named after the crate or behaviour, never after a ticket.
-- A kit crate holds no Notebook names: no `Notebook` prefix on a class the host registers with the platform.
 
 ## Where code sits
 
 - What input means (keys and gestures to actions) lives in `notebook-editor`, and what scrolling input means (wheel
   lines to pixels, a finger's drag, momentum) in the interface kit's scroll view (ADR 0015); `notebook-app` puts
   the parts together, and gives the scroll view its line length.
-- A program holds a `main` and no logic: argument parsing and the like go into a crate below it.
 - One concept has one conversion, in the crate that owns it: pixels and float to integer in `geometry`, not a
   workaround in each crate that needs one.
 - Design values (sizes, margins, colours) come from the theme, not from literals beside the code that uses them.
@@ -40,8 +38,19 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   accessor that only tests call is a finding; where the behaviour cannot be seen from outside, the smallest such
   accessor stays and the test says why.
 - Expected values are literals, not worked out in the test or captured earlier in the same run.
+- A change to what an existing test, script or stored image expects is a finding unless its commit holds a line
+  `Expected value:` saying why the old value was wrong, and the reason given is a good one. `.githooks/commit-msg`
+  asks for the line when a stored image or a script's `expect` line changes; a changed Rust assertion it leaves to
+  the reviewer. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
 
 ## Style
 
 - The Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines, beyond what clippy enforces.
 - Small duplication that has a natural shared home is a finding; say where it should live.
+
+## Tickets and design notes
+
+- Tickets that can be built at the same time name the seams they share (a version number, a piece of the test
+  harness, a type of a protocol), and one blocks the other where both would change the same seam.
+- Design notes written at the same time are read against each other and against the tickets before code starts:
+  two that decide the same thing differently, or one that changes what a ticket asks, is a finding for the owner.

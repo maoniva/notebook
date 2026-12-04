@@ -80,7 +80,7 @@ pub fn edit_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Field
         }
     };
     match &key.key {
-        Key::Named(named) => named_key_edit(*named, (shift, without_shift), unit_for),
+        Key::Named(named) => named_key_edit(*named, shift, without_shift, unit_for),
         Key::Character(text) if without_shift == modifiers(&[shortcut]) => {
             shortcut_edit(text, shift)
         }
@@ -90,7 +90,8 @@ pub fn edit_for_key(key: &KeyEvent, conventions: KeyConventions) -> Option<Field
 
 fn named_key_edit(
     named: NamedKey,
-    (shift, without_shift): (bool, Modifiers),
+    shift: bool,
+    without_shift: Modifiers,
     unit_for: impl Fn(Modifiers) -> Option<FieldUnit>,
 ) -> Option<FieldEdit> {
     let to_end = |direction| FieldEdit::Move {

@@ -326,7 +326,8 @@ target/release/generate-library notebooks --path /var/tmp/notebook-rust/sync-che
 ```
 
 Then copy that folder, `tools/sync-check-mac.sh`, `tools/sync-check-iphone.sh`, `tools/mac-agent-display.sh`,
-`tools/in-login-session.sh` and `tools/mac-env.sh` to `/var/tmp/notebook-rust/sync-check-mac/` on the Mac, side by
+`tools/in-login-session.sh`, `tools/mac-env.sh`, `tools/protected-data-folders.sh` and
+`tools/protected-data-folders.txt` to `/var/tmp/notebook-rust/sync-check-mac/` on the Mac, side by
 side, so the folder runs on its own from an `ssh` shell (`mac-env.sh` finds `livetree`, with no checkout beside it), install the iPhone bundle with
 `xcrun devicectl device install app`, which puts it beside the app, copy the large generated library with its
 viewport anchor at block 4,100 of note 121 into its container as

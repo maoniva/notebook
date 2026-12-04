@@ -11,14 +11,14 @@ const WINDOW: Size = Size::new(390.0, 844.0);
 
 fn library_keys() -> SecretStore {
     SecretStore {
-        service: "com.maoniva.notebook.test-library-key".to_owned(),
+        service: "com.example.app.test-library-key".to_owned(),
         shared: true,
     }
 }
 
 fn device_keys() -> SecretStore {
     SecretStore {
-        service: "com.maoniva.notebook.test-device-key".to_owned(),
+        service: "com.example.app.test-device-key".to_owned(),
         shared: false,
     }
 }

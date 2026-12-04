@@ -70,7 +70,7 @@ impl OpenLibrary {
                 self.take_in_loaded_note(request, read);
             }
             (AwaitedAnswer::Around(request, notes_since), StorageAnswer::BlocksAround(around)) => {
-                self.take_in_blocks_around((request, notes_since), around);
+                self.take_in_blocks_around(request, notes_since, around);
             }
             (AwaitedAnswer::Search(search), StorageAnswer::SearchHits(hits)) => {
                 self.take_in_search_hits(search, hits);

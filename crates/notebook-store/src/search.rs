@@ -20,7 +20,7 @@ pub fn search(
     database: &mut impl Database,
     request: &SearchRequest,
 ) -> Result<Vec<SearchHit>, StoreError> {
-    let terms = search_terms(&request.text);
+    let terms = search_words(&request.text);
     if terms.is_empty() {
         return Ok(Vec::new());
     }
@@ -110,7 +110,7 @@ fn mark_found_words(
     Ok(())
 }
 
-fn search_terms(typed: &str) -> Vec<String> {
+fn search_words(typed: &str) -> Vec<String> {
     let mut terms: Vec<String> = Vec::new();
     for word in typed
         .split(|character: char| !character.is_alphanumeric())

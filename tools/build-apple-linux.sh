@@ -9,14 +9,16 @@
 # macOS, since the Mac's build sets none. A second argument names another program of the workspace to build for the
 # platform in place of the app, such as notebook-script-driver for macOS, at the same place under its own name; one of
 # a package's several programs is named with its package, as notebook-test-support/measure-slice-writing. Run it
-# through livetree, as `livetree task --heavy -- <this> <platform> [program]`. With --debug it builds a developer
-# build in place of the release, under target/<target>/debug, which reads NOTEBOOK_SYNC_SERVER at launch and so
-# syncs through the test key stores. With --with-sync-server it builds in the sync server's address from
-# config/sync-server (tools/built-in-sync-server.sh), so the program syncs through the app's own key stores; without
-# it the build has no address built in, whatever the environment holds.
+# through livetree, as `livetree task --heavy -- <this> <platform> [program]`; outside a livetree job it refuses.
+# With --debug it builds a developer build in place of the release, under target/<target>/debug, which reads
+# NOTEBOOK_SYNC_SERVER at launch and so syncs through the test key stores. With --with-sync-server it builds in the
+# sync server's address from config/sync-server (tools/built-in-sync-server.sh), so the program syncs through the
+# app's own key stores; without it the build has no address built in, whatever the environment holds.
 #
 # Usage: tools/build-apple-linux.sh [--debug] [--with-sync-server] ios|macos [program]
 set -eu
+
+[ -n "${LIVETREE_JOB_TOKEN:-}" ] || { echo "run it through livetree: livetree task --heavy -- $0 $*" >&2; exit 1; }
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/apple-linux.sh"
@@ -28,9 +30,9 @@ if [ "${1:-}" = "--debug" ]; then
     profile=
     shift
 fi
-with_sync_server=no
+with_sync_server=
 if [ "${1:-}" = "--with-sync-server" ]; then
-    with_sync_server=yes
+    with_sync_server=$1
     shift
 fi
 [ $# -eq 1 ] || [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
@@ -49,8 +51,8 @@ for command in clang llvm-ar; do
     command -v "$command" >/dev/null || { echo "$command is missing: run tools/setup-linux.sh" >&2; exit 1; }
 done
 
-if [ "$with_sync_server" = yes ]; then
-    use_built_in_sync_server
+if [ -n "$with_sync_server" ]; then
+    use_built_in_sync_server "$with_sync_server"
 else
     use_no_built_in_sync_server
 fi

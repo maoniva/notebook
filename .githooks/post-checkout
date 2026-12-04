@@ -5,5 +5,9 @@ zero_commit=0000000000000000000000000000000000000000
 previous_commit=$1
 
 [ "$previous_commit" = "$zero_commit" ] || exit 0
+primary_checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+if ! grep -q '^init:' "$primary_checkout/.ltconf" 2>/dev/null; then
+    echo "post-checkout: $primary_checkout/.ltconf has no init section, so livetree init fails here; fast-forward the primary checkout's main (docs/machines.md, \"Build folders\")" >&2
+fi
 [ -x tools/warm-worktree.sh ] || exit 0
 tools/warm-worktree.sh --skip-without-reflink

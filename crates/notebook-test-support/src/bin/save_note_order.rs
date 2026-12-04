@@ -4,13 +4,17 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use notebook_app::program_words_or_usage;
 use notebook_model::NoteOrder;
 use notebook_test_support::save_note_order;
 
 const USAGE: &str = "usage: save-note-order <library-file> <written|created|edited>";
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments = match program_words_or_usage(std::env::args().skip(1), &[], USAGE) {
+        Ok(arguments) => arguments,
+        Err(code) => return code,
+    };
     let [path, order] = arguments.as_slice() else {
         eprintln!("{USAGE}");
         return ExitCode::from(2);

@@ -3,6 +3,12 @@
 The language of Notebook: an app for writing notes that read as one continuous scroll, built as one Rust codebase
 behind a thin host per platform.
 
+Each entry gives a term in bold, what it means, and under _Avoid_ the words it replaces. Under _Not in code_ are
+the avoided words that are wrong in any identifier of this codebase, in any case form (`SearchMatch`,
+`search_match`, `SEARCH_MATCH`) and with an `s` or `es` on a word. `cargo xtask check glossary-names` fails on an
+identifier that holds them as whole words (rule 22 of `docs/architecture.md`). An avoided word that is right in
+another sense, such as "offset" on its own, a library's or a platform's name, is left out of it.
+
 ## Language
 
 ### What you write
@@ -11,6 +17,7 @@ behind a thin host per platform.
 Everything a person keeps in Notebook: all their notebooks and the notes in them. Each device holds a copy, and sync
 keeps the copies the same.
 _Avoid_: Database, store, vault
+_Not in code_: vault
 
 **Notebook**:
 A named collection of notes that reads as one continuous scroll.
@@ -29,6 +36,7 @@ _Avoid_: Paragraph, line, item, node
 **Kind**:
 What sort of block a block is: body, large heading, small heading, bullet, numbered or checkbox.
 _Avoid_: Type; paragraph for body; title for heading; task, checklist item or to-do for checkbox
+_Not in code_: checklist item
 
 **List item**:
 A block whose kind is bullet, numbered or checkbox. One whose kind is checkbox is a checkbox list item.
@@ -37,6 +45,7 @@ A block whose kind is bullet, numbered or checkbox. One whose kind is checkbox i
 List items in one note that follow one another, with their child blocks between them. A numbered item's number
 comes from its place in the list.
 _Avoid_: Checklist
+_Not in code_: checklist
 
 **List marker**:
 What is drawn before a list item's text: a bullet, a number or a checkbox.
@@ -62,6 +71,7 @@ _Avoid_: Parent on its own
 **Child block**:
 A block whose parent block is the list item in question. It can be of any kind.
 _Avoid_: Sub-block, sub-item; child on its own
+_Not in code_: sub block, subblock, sub item, subitem
 
 **Section break**:
 A body block whose entire text is `***`, `...`, `•••` or `…`, drawn as a centred divider inside a note.
@@ -81,6 +91,7 @@ _Avoid_: Run, segment
 **Text offset**:
 A place between two characters of a block's text, counted from the block's start.
 _Avoid_: Offset on its own, character offset, position, index
+_Not in code_: character offset, char offset
 
 **Order key**:
 The value that fixes a block's place among the blocks of its note. A new key can always be made between two
@@ -90,6 +101,7 @@ _Avoid_: Position, index, rank
 **Blank note**:
 A note whose blocks hold nothing but whitespace.
 _Avoid_: Empty note
+_Not in code_: empty note
 
 **Created**:
 When a person began a note.
@@ -114,6 +126,7 @@ _Avoid_: Sort, sort field, sorting
 **Text position**:
 A place in a notebook's text: a block, a text offset in it, and an affinity.
 _Avoid_: Position on its own, notebook position, location, point, cursor
+_Not in code_: notebook position
 
 **Affinity**:
 Which side of its text offset a text position keeps to, the character before or the one after. It matters only where
@@ -142,11 +155,13 @@ _Avoid_: Cursor, insertion point
 The horizontal place that moving the caret up or down tries to keep, set by the last move across a line or the last
 click.
 _Avoid_: Goal column, sticky x
+_Not in code_: goal column, sticky x
 
 **Floating caret**:
 The caret that follows the finger while the person holds the on-screen keyboard's space bar and drags, drawn where
 the finger has taken it, between characters, while the caret itself moves from character to character beneath it.
 _Avoid_: Floating cursor, trackpad cursor
+_Not in code_: trackpad cursor
 
 **Edit**:
 One change to a notebook's content, stated as data. The same edit on the same blocks always gives the same result.
@@ -164,6 +179,7 @@ and however long they pause. Undo, Redo, a press, another kind of edit, deleting
 another note end it. Undoing it also restores the selection
 from before the step.
 _Avoid_: History entry, undo group
+_Not in code_: history entry, undo group
 
 **Fragment**:
 A piece of content lifted out of a notebook: a flat run of whole blocks with part-blocks at the ends, keeping kinds,
@@ -186,6 +202,7 @@ hid the chrome, a scroll rested it and which sidebars show in full, the current 
 the note list shows the notebook's notes or Recently Deleted, and the search text. It changes only when an action is
 applied.
 _Avoid_: UI model, view model, session
+_Not in code_: ui model, view model
 
 ### On screen
 
@@ -199,6 +216,7 @@ A note as laid out in a notebook view: its blocks, with a top margin above them 
 shorter than the viewport gets margins large enough for it to be seen alone. Neither margin is ever less than the
 minimum the theme sets.
 _Avoid_: Note page, slot
+_Not in code_: note page
 
 **Top margin**:
 The blank space in a note view above its first block.
@@ -210,10 +228,12 @@ _Avoid_: Gap, padding, spacing
 **Note separator**:
 The line drawn between two note views. It is not stored: it appears wherever one note ends and the next begins.
 _Avoid_: Divider, rule, notebook separator
+_Not in code_: notebook separator
 
 **Viewport**:
 The part of a notebook view that is on screen.
 _Avoid_: Window, screen, visible area
+_Not in code_: visible area
 
 **Note height**:
 The height of a note's blocks as laid out, without its margins.
@@ -226,19 +246,23 @@ _Avoid_: Guess
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
 note, and any room kept below the last note for an on-screen keyboard.
 _Avoid_: Spine, height map
+_Not in code_: spine, height map
 
 **Viewport offset**:
 How far the top edge of the viewport is from the top of the notebook view: how far a notebook is scrolled.
 _Avoid_: Scroll offset, scroll position, viewport top
+_Not in code_: scroll position
 
 **Block top**:
 How far the top of a block is from the top of the notebook view.
 _Avoid_: Block offset, block position
+_Not in code_: block offset, block position
 
 **Viewport anchor**:
 A block, and how far its top sits below the top of the viewport. When the layout changes, the viewport offset is set
 so that the block keeps that distance. It is also what is saved so that a notebook reopens at the same place.
 _Avoid_: Scroll anchor, pin; anchor on its own
+_Not in code_: scroll anchor
 
 **Text size**:
 The size of body text a person chooses; headings scale from it. It is part of the text layout environment. Font
@@ -250,16 +274,19 @@ Everything outside a notebook's content that changes where lines break and how t
 text, the text size and the fonts. The same content in the same text layout environment always lays out the same
 way.
 _Avoid_: Layout key, layout context, metrics
+_Not in code_: layout key
 
 **Toolbar**:
 The bar of controls that floats over a notebook view beside the selection: one row, which scrolls sideways inside
 the bar when it is wider than the bar.
 _Avoid_: Pill, capsule, formatting bar
+_Not in code_: formatting bar
 
 **List control**:
 The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, numbered,
 checkbox, none.
 _Avoid_: List button, list toggle
+_Not in code_: list button, list toggle
 
 **Edit menu**:
 The platform's own menu of editing commands beside a selection, such as the one iOS shows. Notebook shows it only when
@@ -277,6 +304,7 @@ The control at the end of a notebook view that makes a new note. Under a mouse i
 bottom margin; with a finger it appears only when the person pulls past the end. It adds nothing to the notebook
 height.
 _Avoid_: Plus button, add button
+_Not in code_: plus button, add button
 
 ### Beside the notebook view
 
@@ -288,15 +316,18 @@ _Avoid_: Pane (for a sidebar), drawer, panel
 **Notes sidebar**:
 The sidebar on the left, holding the notebook switcher, search and the note list.
 _Avoid_: Left sidebar, note list pane
+_Not in code_: note list pane
 
 **Info sidebar**:
 The sidebar on the right, showing the dates of each note beside it.
 _Avoid_: Right sidebar, info pane, inspector
+_Not in code_: info pane
 
 **Note list**:
 The list of the current notebook's notes in the notes sidebar, one row for each note, or of its notes in Recently
 Deleted while it shows them.
 _Avoid_: Notes list, table of contents
+_Not in code_: notes list, table of contents
 
 **Recently Deleted**:
 Where a deleted note goes, with its blocks as they were, until the person restores it to its notebook or deletes it
@@ -308,32 +339,38 @@ _Avoid_: Trash, bin, archive
 **Current notebook**:
 The notebook the notebook view and the note list show. A device keeps it, and the app opens in it at launch.
 _Avoid_: Active notebook, selected notebook, open notebook
+_Not in code_: active notebook, selected notebook
 
 **Notebook switcher**:
 The control in the notes sidebar that shows the current notebook and changes it. It also makes, renames and deletes
 notebooks.
 _Avoid_: Notebook picker, notebook menu
+_Not in code_: notebook picker, notebook menu
 
 **Search text**:
 What the person typed into the notes sidebar's search field, which the current notebook's notes are searched for.
 While there is any, the note list shows the search hits in place of every note.
 _Avoid_: Query, search query, search term
+_Not in code_: search query, search term
 
 **Search hit**:
 A note of the current notebook that holds every word of the search text, each as the start of a word, with the
 first of its blocks that holds any of them and where the words are in that block.
 _Avoid_: Result, match, search result
+_Not in code_: search result
 
 **Found word**:
 A word of a search hit's block that a word of the search text starts. The note list cuts a hit's snippet around
 its first found word, and opening the hit selects it and fills behind it in the notebook view until the search text
 changes.
 _Avoid_: Match, search match, highlight
+_Not in code_: search match
 
 **Note preview**:
 The text that stands for a note in its note list row: the note's first line that is not blank, cut short. A note
 has no title, so nothing but its own text is shown.
 _Avoid_: Title, note title, first line
+_Not in code_: note title
 
 ### Settings
 
@@ -342,16 +379,19 @@ One choice a person makes about how the app looks or behaves, such as the font o
 belongs to the library or to one notebook, and a notebook's value is used in place of the library's. Each setting
 has a reach.
 _Avoid_: Preference, option, global setting
+_Not in code_: global setting
 
 **Reach**:
 How far a setting's value travels: to every device, to the devices of each platform with a value for each, or
 nowhere beyond this device. The app gives each setting a reach, and a device can narrow a setting's reach to this
 device.
 _Avoid_: Scope, sync flag
+_Not in code_: sync flag
 
 **Settings pane**:
 The surface that shows the settings and changes them, opened over the app.
 _Avoid_: Settings sheet, settings window, preferences
+_Not in code_: settings sheet, settings window
 
 **Theme**:
 Every design value the app draws with: fonts, sizes, spacing and the colours for both appearance modes. A person
@@ -361,11 +401,13 @@ _Avoid_: Appearance (for this), style, skin
 **Appearance mode**:
 Light or Dark. The appearance mode setting is System, Light or Dark, where System follows the platform.
 _Avoid_: Theme (for this), colour scheme, dark mode
+_Not in code_: colour scheme
 
 **Text width**:
 The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on
 screen its setting is labelled "Note width".
 _Avoid_: Note width (in code), line width, column width
+_Not in code_: note width
 
 ### Sync
 
@@ -373,6 +415,7 @@ _Avoid_: Note width (in code), line width, column width
 The secret that encrypts a library. The device that starts the library makes it, and iCloud Keychain carries it to
 the person's other devices. The server never sees it.
 _Avoid_: Password, seed, master key
+_Not in code_: master key
 
 **Record**:
 The encrypted copy of one notebook, note or block that the server stores. The server can read a record's name,
@@ -386,21 +429,25 @@ _Avoid_: Client, member, peer
 **Round**:
 One pull of everything new on the server, followed by one push of everything this device changed and has not sent.
 _Avoid_: Sync cycle, tick, pass
+_Not in code_: sync cycle
 
 **Remote change**:
 What another device changed, as it reaches this device's library: whole notebooks, notes and blocks, written between
 saves and never an undo step.
 _Avoid_: Remote patch, incoming patch, server update
+_Not in code_: remote patch, incoming patch, server update
 
 **Sync status**:
 What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, sync unavailable, or
 some changes not read.
 _Avoid_: Sync state, connection
+_Not in code_: sync state
 
 **Joining**:
 A device bringing the notes it holds into a library: the first time it syncs, and when it moves from a younger
 library into the oldest one its keychain holds. Both sets of notes are kept.
 _Avoid_: Linking, merging libraries, restoring
+_Not in code_: merging libraries
 
 ### Transcription
 
@@ -441,14 +488,17 @@ A device's hold on a generation run while it sends the run's requests. One devic
 that device pauses, finishes or cancels the run, and another device may take it over once the run has gone a while
 with no new generation.
 _Avoid_: Claim on its own, transcription run claim, lock, owner
+_Not in code_: transcription run claim
 
 **Transcription dialog**:
 The dialog where a person chooses a photo transcription's pages and its options, and starts it.
 _Avoid_: Capture sheet, options sheet, options panel
+_Not in code_: capture sheet, options sheet, options panel
 
 **Context page**:
 The page before the first page of a request, sent for the model to see and not to transcribe.
 _Avoid_: Context image
+_Not in code_: context image
 
 **Provider key**:
 The secret a model's provider gives a person to use its models.
@@ -458,6 +508,7 @@ _Avoid_: API key, token
 Text in a block that came from a generation, whether or not the person has edited it since. Text a person typed
 never is.
 _Avoid_: Model text, machine text
+_Not in code_: model text, machine text
 
 **Source**:
 Where a stretch of generated text came from: its generation, and the stretch of that generation's text.
@@ -490,11 +541,13 @@ A person's statement that a model misread generated text: what the generation sa
 is kept as a resolved alt, and is carried to the other places in its generation run with the same text only when
 the person asks.
 _Avoid_: Replacement, fix, manual alt
+_Not in code_: manual alt
 
 **Written date annotation**:
 An annotation on the date a note's text says it was written. A note holds at most one. Each of its parts, the day,
 the month and the year, is shown, guessed, resolved or auto-resolved.
 _Avoid_: Written date, date mark
+_Not in code_: date mark
 
 **Guessed**:
 A part of a written date annotation that the text does not show and the model filled in.
@@ -504,16 +557,20 @@ _Avoid_: Inferred
 The mode of a notebook view in which annotations are drawn and every edit of generated text is a correction. A
 person turns it on, and it ends when they turn it off or leave the notebook.
 _Avoid_: Showing alts, review mode, Show Alts as a setting
+_Not in code_: showing alts, review mode
 
 **Alt popover**:
 The popover that opens on an alt with its readings.
 _Avoid_: Alt bar, suggestion bar
+_Not in code_: alt bar, suggestion bar
 
 **Date popover**:
 The popover that opens on a written date annotation with its three parts.
 _Avoid_: Date panel, date pill
+_Not in code_: date panel, date pill
 
 **Transcription viewer**:
 The view of one generation run as its generations wrote it, beside the pages it read and the replies the model
 sent. Nothing in it changes a note.
 _Avoid_: Original transcript, original capture, capture viewer
+_Not in code_: original transcript, original capture, capture viewer

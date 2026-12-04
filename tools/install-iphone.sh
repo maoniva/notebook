@@ -9,6 +9,8 @@
 # Usage: tools/install-iphone.sh [--replace-library] <Notebook .app for a device> <library file>
 set -eu
 
+tools_folder=$(cd "$(dirname "$0")" && pwd)
+. "$tools_folder/protected-data-folders.sh"
 app_identifier=com.maoniva.notebook
 library_destination="Library/Application Support/$app_identifier/library.sqlite"
 
@@ -35,9 +37,7 @@ if [ "$identifier" != "$app_identifier" ]; then
 fi
 codesign --verify --strict "$bundle"
 [ -f "$bundle/embedded.mobileprovision" ] || { echo "$bundle is not signed for a device" >&2; exit 1; }
-case "$library" in
-    *com.avinoam.*|*com.maoniva.*) echo "Refused: $library lies in an app's data folder; name a file outside every one" >&2; exit 1 ;;
-esac
+refuse_protected_data_folder "$library"
 [ -f "$library" ] || { echo "$library is not a file" >&2; exit 1; }
 
 xcrun devicectl list devices --quiet --json-output "$scratch/devices.json" >/dev/null

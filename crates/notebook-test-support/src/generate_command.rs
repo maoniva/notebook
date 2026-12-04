@@ -1,14 +1,29 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use notebook_app::program_words_or_usage;
+
 use crate::{
     GeneratedLibraryError, Recipe, make_generated_library, make_library_file, notes_of_lines,
 };
+
+const OPTIONS: [&str; 3] = ["--path", "--if-missing", "--text"];
+
+fn usage() -> String {
+    let names: Vec<&str> = Recipe::ALL.iter().map(|recipe| recipe.name).collect();
+    format!(
+        "usage: generate-library <{}> [--path <file> | --if-missing] | --text <text-file>... --path <file>",
+        names.join("|")
+    )
+}
 
 /// Runs `generate-library` with `arguments`, those after the program's own name, as its program's documentation
 /// says, and gives the exit code: 2 for arguments it does not take.
 #[must_use]
 pub fn generate_library(arguments: &[String]) -> ExitCode {
+    if let Err(code) = program_words_or_usage(arguments.to_vec(), &OPTIONS, &usage()) {
+        return code;
+    }
     if let Some((texts, path)) = texts_and_path(arguments) {
         return library_of_texts(&texts, path);
     }
@@ -21,11 +36,7 @@ pub fn generate_library(arguments: &[String]) -> ExitCode {
         _ => (None, None, false),
     };
     let Some(recipe) = recipe else {
-        let names: Vec<&str> = Recipe::ALL.iter().map(|recipe| recipe.name).collect();
-        eprintln!(
-            "usage: generate-library <{}> [--path <file> | --if-missing] | --text <text-file>... --path <file>",
-            names.join("|")
-        );
+        eprintln!("{}", usage());
         return ExitCode::from(2);
     };
     let path = path.unwrap_or_else(|| recipe.default_path());

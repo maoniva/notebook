@@ -37,29 +37,18 @@ the sidebars, is the current work, and Phase 3, sync, follows it.
 
 ## Commands
 
-Run these from the repository root. `docs/tasks.md` says what each does in full, with its arguments.
+Run these from the repository root.
 
 | Command | What it does |
 |---|---|
 | `livetree task build`, `test`, `lint`, `format` | Build, test through `cargo-nextest`, check formatting and clippy, format |
+| `livetree task precheck` | The step before `verify`, after each change: formatting, the checks that read sources, and clippy on the changed crates, reporting every failure in one run |
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
 | `livetree task verify` | Formatting, clippy, every check and the tests; a push to `main` or a phase branch runs it first |
-| `livetree task screenshot`, `drive`, `input-method`, `window-place`, `clipboard` | Run the real program under a virtual screen of its own and fail when what it shows is wrong |
-| `livetree task end-to-end` | Go through what a person does in the real program on Linux, from clicking and typing to closing and reopening, and fail when a step's library rows, text or frame differ from what is expected |
-| `livetree task speed` | Measure against the budgets in `docs/architecture.md`: the cold open, scrolling with drift, reading, typing and saving; only when a change could affect speed |
-| `livetree task generated-runs` | Run 300 generated multi-device runs of sync, beyond the fixed seeds `test` runs, each failure shrunk to a script |
-| `livetree task large-library` | Make the large generated library |
-| `livetree task sync-worker-test`, `sync-worker-dev`, `sync-worker`, `sync-worker-network-client` | Check the types and run the tests of the sync Worker in `services/sync`, on its own toolchain of pnpm and wrangler; start it locally under `wrangler dev`; run the contract scenarios of `sync-test-server` against it; run only `notebook-sync-net`'s tests against one local Worker, which a push that changes sync code runs after `verify` |
-| `tools/deploy-sync-worker.sh` | The owner's wizard that deploys the sync Worker to Cloudflare and writes its address; never run by an agent. `livetree task deploy-sync-worker-test` runs it against a local stand-in |
-| `tools/setup-linux.sh`, `tools/setup-mac.sh` | Install what the machine lacks |
-| `tools/warm-worktree.sh` | On Linux, run first in a new worktree: copy the primary checkout's compiled `target` folders by reflink, debug, release and each other target's, so the first build of any of them compiles only the workspace's own crates |
-| `tools/trim-build-folders.py --dry-run` | Report what the daily trim of every checkout's `target` would remove; without `--dry-run`, remove it |
-| `tools/sync-mac.sh <folder>` | Check the current branch out on the Mac |
-| `tools/bundle-*.sh`, `tools/install-*.sh`, `tools/in-login-session.sh` | Bundle and install the app on the Mac and the iPhone (`docs/installing.md`) |
-| `tools/share-iphone.sh` | Build, sign and share an iPhone build of the current branch by a link that only the tailnet reaches, for a phone not connected to the Mac; on Linux or on the Mac (`docs/installing.md`) |
-| `tools/mac-app-linux.sh build`, `install <library>` | Build and bundle the Mac app of the current branch on Linux, then copy it to the Mac over `ssh` and install it there (`docs/installing.md`) |
-| `tools/mac-signing-profile-wizard.sh` | The owner's step, once: make the Mac development profile in Xcode and bring it to Linux, so the Mac app reaches iCloud Keychain |
-| `tools/setup-apple-linux.sh ios`, `macos` | Copy from the Mac, once, what building the iPhone app or the Mac app on Linux needs: the SDK and the compiled icon |
+
+`docs/tasks.md` has every other task and tool, each in full with its arguments: running the real program under a
+virtual screen (`drive`, `end-to-end`, `screenshot`), measuring speed, the sync Worker, generated libraries and runs,
+setting up a machine, and building, installing and sharing the Mac and iPhone apps. Read its row before running one.
 
 - The toolchain is pinned in `rust-toolchain.toml`. The lint settings are in `[workspace.lints]` in `Cargo.toml`,
   and the limits on function length, parameters and branching are in `clippy.toml`.
@@ -74,9 +63,9 @@ Run these from the repository root. `docs/tasks.md` says what each does in full,
   which drive the paired iPhone.
 - Scratch data and generated libraries go under `/var/tmp`.
 - Use free services only.
-- The app's data folder is named `com.maoniva.notebook`. The folders of `com.avinoam.notebook` and
-  `com.avinoam.notebook2` belong to the old apps and hold the owner's real notes, and `com.avinoam.notebook-rust`
-  is this app's folder from before its identifier changed: never read or write them.
+- The app's data folder is named `com.maoniva.notebook`. It and the old apps' folders, all listed in
+  `tools/protected-data-folders.txt`, hold the owner's real notes: never read or write them; test on stand-ins under
+  `/var/tmp`. Tools refuse them through that file's guards.
 - The Mac is only sometimes free. Queue what needs it and carry on with Linux work.
 - The owner tests on the Mac and the iPhone only. Develop and check every change on Linux first, and build polish
   that also applies to the Mac on Linux first. Polish that only improves Linux waits.

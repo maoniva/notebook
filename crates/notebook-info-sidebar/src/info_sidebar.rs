@@ -273,7 +273,8 @@ impl InfoSidebar {
     /// actions are open.
     pub fn describe(
         &self,
-        (parent, expanded): (ControlId, Option<NoteId>),
+        parent: ControlId,
+        expanded: Option<NoteId>,
         descriptions: &mut ControlDescriptions,
     ) {
         for header in &self.headers {

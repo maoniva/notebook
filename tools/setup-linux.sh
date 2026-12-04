@@ -100,6 +100,9 @@ fi
 
 primary_checkout=$(dirname "$(git -C "$repository_root" rev-parse --path-format=absolute --git-common-dir)")
 trim_folder=$HOME/.local/share/notebook-rust-builds
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$trim_folder"
 systemd_user_folder=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 mkdir -p "$trim_folder" "$systemd_user_folder"
 install -m 0755 "$repository_root/tools/trim-build-folders.py" "$trim_folder/trim-build-folders.py"
@@ -131,5 +134,6 @@ echo "Build folders are trimmed every day at 04:00 (notebook-rust-trim-build-fol
 
 git -C "$repository_root" config core.hooksPath .githooks
 echo "Pushes to main and phase branches run livetree task verify first, or only the docs checks for a push of Markdown files, and the real Worker's tests of notebook-sync-net for a push that changes sync code (.githooks/pre-push)"
+echo "Commits are refused when the message keeps git's list of conflicted files, or when a stored image or a script's expect line changes without a line Expected value: saying why (.githooks/commit-msg)"
 
 echo "Setup done"

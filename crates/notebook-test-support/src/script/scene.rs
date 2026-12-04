@@ -271,9 +271,9 @@ impl SceneLines {
             line,
             message: format!("the scene names no {what}"),
         };
-        if let Some(empty_note) = self.notes.iter().find(|note| note.blocks.is_empty()) {
+        if let Some(note_without_blocks) = self.notes.iter().find(|note| note.blocks.is_empty()) {
             return Err(Failure {
-                line: empty_note.line,
+                line: note_without_blocks.line,
                 message: "a note holds at least one block".to_owned(),
             });
         }

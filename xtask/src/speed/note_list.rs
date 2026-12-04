@@ -47,28 +47,18 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     let scrolling = report_one(root, &log, "note list frame", SCROLLING_BUDGET_ROW)?;
     let going = report_one(root, &log, "go to note", GOING_BUDGET_ROW)?;
     println!();
-    let within_scrolling = measuring::report_against_budget(
-        SCROLLING_BUDGET_ROW,
-        &scrolling.measured,
-        scrolling.within,
-        &scrolling.budget,
-    );
-    let within_going = measuring::report_against_budget(
-        GOING_BUDGET_ROW,
-        &going.measured,
-        going.within,
-        &going.budget,
-    );
+    let within_scrolling =
+        measuring::report_against_budget(root, SCROLLING_BUDGET_ROW, &scrolling)?;
+    let within_going = measuring::report_against_budget(root, GOING_BUDGET_ROW, &going)?;
     Ok(within_scrolling && within_going)
 }
 
-pub struct Reported {
-    pub measured: String,
-    pub within: bool,
-    pub budget: String,
-}
-
-pub fn report_one(root: &Path, log: &Log, moment: &str, row: &str) -> Result<Reported, String> {
+pub fn report_one(
+    root: &Path,
+    log: &Log,
+    moment: &str,
+    row: &str,
+) -> Result<measuring::Reported, String> {
     let times = Sorted::new(
         log.values_of_every(moment, &["ms"])?
             .into_iter()
@@ -83,7 +73,7 @@ pub fn report_one(root: &Path, log: &Log, moment: &str, row: &str) -> Result<Rep
         times.median(),
         times.largest()
     );
-    Ok(Reported {
+    Ok(measuring::Reported {
         measured: format!(
             "{} in {} within {at_rank:.2} ms",
             budget.count, budget.out_of

@@ -11,21 +11,43 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
-- A `git push` to `main` or a phase branch runs `livetree task verify` first (`.githooks/pre-push`), and then, when
-  its commits change sync code, `livetree task sync-worker-network-client`, which needs Node and pnpm. When verify
-  queues for long, the idle `ssh` connection to GitHub drops, and the push fails with exit code 141 after verify
-  passed. Keep the connection alive:
+- A `git push` to `main` or a phase branch first fetches the branch from the remote and refuses the push when the
+  remote has commits the push lacks, or when the remote cannot be read; then it runs `livetree task verify`,
+  `drive` and `end-to-end` (`.githooks/pre-push`), the last two about 4 minutes more when quiet and 10 under load,
+  and then, when its commits change sync code, `livetree task sync-worker-network-client`, which needs Node and
+  pnpm. Bring the remote's commits in before pushing. When the checks queue for long, the idle `ssh` connection to
+  GitHub drops, and the push fails with exit code 141 after they passed. Keep the connection
+  alive:
   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
   in a folder named after the behaviour or crate the work is about, never after a ticket (`CODING_STANDARDS.md`,
   "Names"): `/var/tmp/notebook-rust/<behaviour>/`.
-- `/var/tmp/notebook-rust/scripts/` and `/var/tmp/notebook-rust/tests/` are shared by every worktree's tests, scripts
-  and `drive` runs at once, a folder `<process id>-<n>` for each, which removes itself when it passes. Remove only a
-  folder you name in full, never by a pattern such as `scripts/3*`: on 23 November 2026 one such clean-up ran during
-  another worktree's `drive` and removed the folders of the scripts it was running, which then failed with "the library
-  cannot be made" and "cannot be removed".
+- Each worktree's tests, scripts and tools write what a run makes under a folder of that worktree's own,
+  `/var/tmp/notebook-rust/worktrees/<worktree>/` (`docs/tasks.md`, "What each task leaves on disk"), so a clean-up
+  there reaches no other worktree's runs. In what is still shared, `/var/tmp/notebook-rust/` outside your own
+  worktree's folder, such as `generated-libraries/` and `runtime/`, remove only a folder you name in full, never by a
+  pattern such as `scripts/3*`. On 23 November 2026, before each worktree had its folder, one such clean-up ran during
+  another worktree's `drive` and removed the folders of the scripts it was running.
+
+### Stopping what you started
+
+- Stop a job you queued or started with `livetree jobs stop <token>`; `livetree jobs` lists them with their tokens.
+- Stop a process you started by its id, or by its process group when it starts others (`kill -- -<group id>`),
+  never by a pattern: `pkill -f` matches its own shell, which then exits with 144, and any other agent's process
+  of the same name, such as another worktree's `wrangler dev`.
+- A queued job builds the tree as it is when the job starts, not when it was queued: leave the sources whole while
+  a job of yours waits, or it compiles a half-written edit.
+- `gdb` and `strace` cannot attach to a running process as the agent's user, because
+  `/proc/sys/kernel/yama/ptrace_scope` is 1 on the Linux machine. To see where a hung test stands, attach as root,
+  which the setting leaves free: `sudo gdb -p <process id> -batch -ex "thread apply all backtrace"`. Or start the
+  program under `gdb` or `strace` in the first place.
+- A quiet lease (`livetree quiet acquire`, which the speed tasks take) blocks every agent's heavy and medium jobs
+  from starting while it is held, and nothing else: jobs already running finish first, which the lease waits for
+  (`--drain-max`), so one stalled job holds it back; light jobs, and processes outside `livetree` such as a Worker
+  left running or the owner's own programs, still run under it. Read the load average beside a measurement before
+  trusting it. Take the lease only for a measurement, inside a `livetree task` job, and never for a build or a test.
 
 ## The Linux machine
 
@@ -36,9 +58,6 @@ when written; check it still holds before relying on it, and fix this file when 
   under a virtual screen of its own (`Xvfb`, or a headless GNOME session) needs no lease: run it as an ordinary
   `livetree task`. The `screenshot`, `drive`, `input-method`, `window-place`, `clipboard`, `end-to-end` and `speed`
   tasks do this already.
-- `livetree task drive` and `livetree task screenshot` write to folders under `/var/tmp/notebook-rust/` that every
-  worktree shares. A failure there that names a missing or removed file is another agent's run: run it again, or
-  run only your scripts with `livetree task drive -- <script-name> ...`.
 - The program draws on the graphics card through Vulkan. Under Xvfb the Intel card cannot present (no DRI3, Mesa says
   "No DRI3 support detected"), so the program draws with the software driver, lavapipe, and its frame log says
   `drawing with the software driver`. To use the card, run a headless GNOME Shell (`gnome-shell --wayland --headless
@@ -82,6 +101,11 @@ when written; check it still holds before relying on it, and fix this file when 
   web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
   notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy.
 - `.ltconf` runs it as `livetree init`'s script, which T3 Code runs for each new worktree of this project.
+- `livetree init` reads the `init` section from the primary checkout's `.ltconf`, `/home/avinoam/code/notebook-rust`,
+  not the worktree's own, while `livetree task` reads the worktree's. Keep the primary checkout on `main`, fast-forwarded
+  to `origin/main`: on 2 December 2026 it was switched to a `main` from before the `init` section, and every
+  `livetree init` then failed with ".ltconf must define an init section". `.githooks/post-checkout` warns when the
+  primary checkout's `.ltconf` has no `init` section.
 - The disk is btrfs, mounted `noatime`, so a file's access time says nothing about its use, and tools that trim by
   it, such as `cargo sweep`, would remove builds still in use. Cargo keeps every build of a crate it ever made, one
   for each set of dependencies, so a `target` grows without end: the primary checkout's reached 42 GB in two days,
