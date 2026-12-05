@@ -476,3 +476,35 @@ fn a_push_of_only_markdown_on_a_base_never_verified_records_nothing() {
     assert!(!work.join(".git/notebook-verified-heads").exists());
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_new_branch_adding_markdown_on_unchecked_code_runs_verify_and_records_nothing() {
+    let folder = scratch("markdown-on-unchecked-branch");
+    let (work, _other) = remote_and_clones(&folder);
+    fs::write(work.join(".git/notebook-verified-heads"), head_of(&work)).expect("main is verified");
+    git(&work, &["switch", "--quiet", "-c", "other"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/a.rs",
+        "pub struct Note;\n",
+    );
+    git(
+        &work,
+        &["push", "--quiet", "--no-verify", "origin", "other"],
+    );
+    git(&work, &["switch", "--quiet", "-c", "bar"]);
+    commit_file(&work, "docs/n.md", "A note\n");
+
+    let pushed = push(&work, &["bar"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(
+        pushed.livetree_runs,
+        "task verify\ntask drive\ntask end-to-end\ntask -- cargo xtask touches-sync\n"
+    );
+    assert_eq!(
+        fs::read_to_string(work.join(".git/notebook-verified-heads")).expect("the verified heads"),
+        String::from_utf8(git(&work, &["rev-parse", "main"]).stdout).expect("a commit name")
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
