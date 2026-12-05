@@ -7,7 +7,7 @@
 # first launch, which compiles the graphics card's shaders, by ticket #78 (ADR 0010).
 #
 # The window opens on the display marked for agents, leased alone, as tools/mac-agent-display.sh does. Typing and
-# saving are reported against the budgets in docs/architecture.md by `cargo xtask speed --logs`; the logs stay in
+# saving are reported against the budgets in xtask/src/speed_budgets.rs by `cargo xtask speed --logs`; the logs stay in
 # /var/tmp/notebook-rust/speed-mac.
 #
 # Run it at the top level, `livetree task --medium --requires-display agent --exclusive -- tools/speed-mac.sh`: a

@@ -1,4 +1,3 @@
-mod budgets;
 mod cold_open;
 mod logs;
 mod measuring;
@@ -29,9 +28,9 @@ pub struct Measurement {
     /// Takes the measurement, writing its logs into the folder, on a copy of the large generated library with the
     /// note order named, or none.
     pub take: fn(&Path, &Path, Option<&str>) -> Result<(), String>,
-    /// Reads the logs in the folder and reports them against the budgets in the workspace's architecture document.
+    /// Reads the logs in the folder and reports them against their budgets in `xtask/src/speed_budgets.rs`.
     /// Returns whether every measurement is within its budget.
-    pub report: fn(&Path, &Path) -> Result<bool, String>,
+    pub report: fn(&Path) -> Result<bool, String>,
     /// Whether it holds its budgets in each note order, so that a run with no note order named takes it once in
     /// each, into a folder of its own named after the order.
     pub in_each_note_order: bool,
@@ -157,7 +156,7 @@ fn measure_and_report(
                 }
                 println!("In the {order} note order:\n");
             }
-            within_budgets &= (measurement.report)(root, &folder)?;
+            within_budgets &= (measurement.report)(&folder)?;
         }
     }
     if measuring {

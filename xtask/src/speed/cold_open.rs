@@ -1,10 +1,10 @@
 use std::path::Path;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::{LAUNCH_STARTED, Log, logs_starting};
 use super::measuring::{self, VirtualScreen};
 use super::statistics::Sorted;
+use crate::speed_budgets::{self, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "cold-open",
@@ -22,29 +22,29 @@ const LAUNCHES_AFTER_AN_INSTALL: usize = 5;
 struct LaunchKind {
     log_prefix: &'static str,
     column: &'static str,
-    budget_row: &'static str,
+    budget: SpeedBudget<f64>,
 }
 
 const KINDS: [LaunchKind; 4] = [
     LaunchKind {
         log_prefix: "after-install",
         column: "After an install",
-        budget_row: "Cold open on Linux, the first launch after an install",
+        budget: speed_budgets::COLD_OPEN_AFTER_INSTALL_MILLISECONDS,
     },
     LaunchKind {
         log_prefix: "first-launch",
         column: "First launch",
-        budget_row: "Cold open on Linux, the first launch on a library file",
+        budget: speed_budgets::COLD_OPEN_FIRST_LAUNCH_MILLISECONDS,
     },
     LaunchKind {
         log_prefix: "later-launch",
         column: "Later launch",
-        budget_row: "Cold open on Linux, a later launch",
+        budget: speed_budgets::COLD_OPEN_LATER_LAUNCH_MILLISECONDS,
     },
     LaunchKind {
         log_prefix: "after-reboot",
         column: "After a reboot",
-        budget_row: "Cold open on Linux after a reboot, with the page cache dropped",
+        budget: speed_budgets::COLD_OPEN_AFTER_REBOOT_MILLISECONDS,
     },
 ];
 
@@ -88,7 +88,7 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
     })
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<bool, String> {
     let launches = KINDS
         .iter()
         .map(|kind| read_launches(folder, kind))
@@ -114,16 +114,15 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     print_totals(&totals);
     let mut within_budgets = true;
     for (kind, total) in KINDS.iter().zip(&totals) {
-        let budget = budgets::milliseconds(root, kind.budget_row)?;
+        let budget = kind.budget.limit;
         within_budgets &= measuring::report_against_budget(
-            root,
-            kind.budget_row,
+            &kind.budget,
             &measuring::Reported {
                 measured: format!("{:.1} ms", total.median()),
                 within: total.median() <= budget,
                 budget: format!("{budget} ms"),
             },
-        )?;
+        );
     }
     Ok(within_budgets)
 }

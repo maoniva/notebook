@@ -10,13 +10,18 @@ const SAME_OFFSET_WITHIN: f64 = 1.0;
 const A_BOUNCE_AT_LEAST: f64 = 1.0;
 const SAME_BOUNCE_WITHIN: f64 = 4.0;
 const SAME_KNOB_LAG_WITHIN: f64 = 0.01;
-const SAME_BOUNCE_DRAWN_WITHIN: f64 = 1.0;
 
-/// The Mac budget for frames late after input in a scroll, as a number of frames beyond the native view's.
-///
-/// That many more of the app's frames may be late for the display's refresh than `NSTextView`'s under the same scroll
-/// in the same run (`docs/architecture.md`).
-pub const LATE_FRAMES_BEYOND_THE_NATIVE_VIEW: usize = 1;
+/// The Mac's budgets for a scroll, which `cargo xtask speed-budget` prints from `xtask/src/speed_budgets.rs`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MacScrollingBudgets {
+    /// How many more of the app's frames may be late for the display's refresh than `NSTextView`'s under the same
+    /// scroll in the same run.
+    pub late_frames_beyond_the_native_view: usize,
+    /// How many frames the app drew may show none of its content.
+    pub frames_drawing_no_blocks: usize,
+    /// How far, in points, a frame may draw the content from where the scroll view's bounce put it.
+    pub bounce_drawn_within_points: f64,
+}
 
 /// What one scroll trace shows: how the scroll view moved, how far it went past each end, and how its frames met
 /// the display's refreshes.
@@ -72,8 +77,10 @@ pub struct ScrollComparison {
     pub native: ScrollTraceSummary,
     /// Each difference, in words.
     pub differences: Vec<String>,
+    /// The budgets it was compared against.
+    pub budgets: MacScrollingBudgets,
     /// Whether the app's frames late after input are within the Mac budget: at most
-    /// [`LATE_FRAMES_BEYOND_THE_NATIVE_VIEW`] more than the native view's.
+    /// [`MacScrollingBudgets::late_frames_beyond_the_native_view`] more than the native view's.
     pub within_mac_budget: bool,
 }
 
@@ -115,7 +122,11 @@ pub fn summarize(trace: &ScrollTrace) -> ScrollTraceSummary {
 
 /// Compares the app's trace of a scroll with the native view's trace of the same scroll.
 #[must_use]
-pub fn compare(app: &ScrollTrace, native: &ScrollTrace) -> ScrollComparison {
+pub fn compare(
+    app: &ScrollTrace,
+    native: &ScrollTrace,
+    budgets: &MacScrollingBudgets,
+) -> ScrollComparison {
     let app = summarize(app);
     let native = summarize(native);
     let mut differences = Vec::new();
@@ -130,18 +141,19 @@ pub fn compare(app: &ScrollTrace, native: &ScrollTrace) -> ScrollComparison {
             app.extent_changes, native.extent_changes
         ));
     }
-    differ_in_reported_frames(&app, &mut differences);
+    differ_in_reported_frames(&app, budgets, &mut differences);
     differ_in_selection_drags(
         &app.selection_drag_holds,
         &native.selection_drag_holds,
         &mut differences,
     );
     let within_mac_budget =
-        app.late_frames <= native.late_frames + LATE_FRAMES_BEYOND_THE_NATIVE_VIEW;
+        app.late_frames <= native.late_frames + budgets.late_frames_beyond_the_native_view;
     ScrollComparison {
         app,
         native,
         differences,
+        budgets: *budgets,
         within_mac_budget,
     }
 }
@@ -187,15 +199,19 @@ fn differ_in_offsets(
     ));
 }
 
-fn differ_in_reported_frames(app: &ScrollTraceSummary, differences: &mut Vec<String>) {
-    if app.frames_without_items > 0 {
+fn differ_in_reported_frames(
+    app: &ScrollTraceSummary,
+    budgets: &MacScrollingBudgets,
+    differences: &mut Vec<String>,
+) {
+    if app.frames_without_items > budgets.frames_drawing_no_blocks {
         differences.push(format!(
             "{} of {} frames the app drew showed none of its content",
             app.frames_without_items, app.frames_reported
         ));
     }
     if let Some(apart) = app.bounce_drawn_apart
-        && apart > SAME_BOUNCE_DRAWN_WITHIN
+        && apart > budgets.bounce_drawn_within_points
     {
         differences.push(format!(
             "the app drew its content up to {apart:.1} points from where the scroll view's bounce put them"
@@ -401,7 +417,9 @@ impl fmt::Display for ScrollComparison {
         writeln!(
             f,
             "frames late after input: {} in the app and {} in the native view, {budget} the Mac budget of {} more",
-            self.app.late_frames, self.native.late_frames, LATE_FRAMES_BEYOND_THE_NATIVE_VIEW
+            self.app.late_frames,
+            self.native.late_frames,
+            self.budgets.late_frames_beyond_the_native_view
         )?;
         if self.differences.is_empty() {
             return writeln!(f, "no differences");

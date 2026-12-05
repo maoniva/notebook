@@ -3,10 +3,10 @@ use std::path::Path;
 use std::process::Command;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
+use crate::speed_budgets;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "search",
@@ -17,7 +17,6 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "search.log";
-const BUDGET_ROW: &str = "Searching";
 
 fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
@@ -35,7 +34,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<bool, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!(
         "Searching: each letter typed into the search field, to the frame that shows the answer to its search, with \
@@ -47,7 +46,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
             .flatten()
             .collect(),
     );
-    let budget = budgets::share_within(root, BUDGET_ROW)?;
+    let budget = speed_budgets::SEARCHING.limit;
     let at_rank = times.at_rank(budget.fraction());
     println!("| What | Times | Median | Budget's share within | Slowest |");
     println!("|---|---|---|---|---|");
@@ -57,9 +56,8 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         times.median(),
         times.largest()
     );
-    measuring::report_against_budget(
-        root,
-        BUDGET_ROW,
+    Ok(measuring::report_against_budget(
+        &speed_budgets::SEARCHING,
         &measuring::Reported {
             measured: format!(
                 "{} in {} within {at_rank:.2} ms",
@@ -71,5 +69,5 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
                 budget.count, budget.out_of, budget.milliseconds
             ),
         },
-    )
+    ))
 }

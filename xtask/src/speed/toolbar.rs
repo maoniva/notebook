@@ -3,14 +3,12 @@ use std::thread;
 use std::time::Duration;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::Log;
 use super::measuring;
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
-use super::typing::{
-    FRAME_BUDGET_ROW, TypedKey, at_rank, keys_between, print_key_times, share_budget,
-};
+use super::typing::{TypedKey, at_rank, keys_between, print_key_times, share_budget};
+use crate::speed_budgets::KEY_TO_FRAME;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "toolbar",
@@ -66,7 +64,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<bool, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let shown = keys_between(
         &log,
@@ -110,19 +108,18 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         median(&shown, TypedKey::drawing) - median(&hidden, TypedKey::drawing),
         median(&shown, TypedKey::to_its_frame) - median(&hidden, TypedKey::to_its_frame),
     );
-    report_frame_budget(root, &shown)
+    Ok(report_frame_budget(&shown))
 }
 
-fn report_frame_budget(root: &Path, shown: &[TypedKey]) -> Result<bool, String> {
-    let frame_budget = budgets::share_within(root, FRAME_BUDGET_ROW)?;
+fn report_frame_budget(shown: &[TypedKey]) -> bool {
+    let frame_budget = KEY_TO_FRAME.limit;
     let frame_at_rank = at_rank(
         &frame_budget,
         &shown.iter().map(TypedKey::to_its_frame).collect::<Vec<_>>(),
     );
     measuring::report_shown_as(
-        root,
-        FRAME_BUDGET_ROW,
-        &format!("{FRAME_BUDGET_ROW}, with the toolbar shown"),
+        &KEY_TO_FRAME,
+        &format!("{}, with the toolbar shown", KEY_TO_FRAME.name),
         &measuring::Reported {
             measured: format!(
                 "{} in {} within {frame_at_rank:.2} ms",

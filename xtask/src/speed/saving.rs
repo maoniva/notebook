@@ -3,10 +3,10 @@ use std::path::Path;
 use std::process::Command;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
+use crate::speed_budgets;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "saving",
@@ -17,7 +17,6 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "saving.log";
-const BUDGET_ROW: &str = "Saving 3 unsaved blocks";
 pub const LONG_NOTE: u32 = 121;
 pub const BLOCK_IN_LONG_NOTE: u32 = 4100;
 
@@ -38,7 +37,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<bool, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let times: Vec<f64> = log
         .values_of_every("save", &["ms"])?
@@ -47,7 +46,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         .collect();
     let first = times.first().copied().unwrap_or(0.0);
     let saves = Sorted::new(times);
-    let budget = budgets::share_within(root, BUDGET_ROW)?;
+    let budget = speed_budgets::SAVING.limit;
     let at_rank = saves.at_rank(budget.fraction());
     println!(
         "Saving: 3 unsaved blocks of the 8,200-block note at a time, with the viewport anchor, waiting for storage \
@@ -64,9 +63,8 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         saves.median(),
         saves.largest()
     );
-    measuring::report_against_budget(
-        root,
-        BUDGET_ROW,
+    Ok(measuring::report_against_budget(
+        &speed_budgets::SAVING,
         &measuring::Reported {
             measured: format!(
                 "{} in {} within {at_rank:.2} ms",
@@ -75,5 +73,5 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
             within: saves.count() > 0 && at_rank <= budget.milliseconds,
             budget: format!("{} ms", budget.milliseconds),
         },
-    )
+    ))
 }

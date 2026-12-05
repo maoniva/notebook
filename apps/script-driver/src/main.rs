@@ -14,7 +14,8 @@
 //! <generated-library> <trace-file>` does the same for the platform's own text view showing that generated library's
 //! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
 //! a trace of the app also writes the desktop program's frame log to standard error.
-//! `notebook-script-driver compare <app-trace> <native-trace>` prints where two traces of one scroll differ.
+//! `notebook-script-driver compare <app-trace> <native-trace> <budget>=<limit>...` prints where two traces of one
+//! scroll differ, against the Mac's budgets for a scroll, each named as `cargo xtask speed-budget` prints it.
 //! `notebook-script-driver type <library-file> <log-file>` types 200 keys and then Select All into the program on the
 //! library file through the host's driven window, on the wall clock, and writes the frame log that
 //! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
@@ -46,7 +47,7 @@ use crate::timed_typing::type_into;
 
 const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
-                     <native-trace>, or type <library-file> <log-file>";
+                     <native-trace> <budget>=<limit>..., or type <library-file> <log-file>";
 const NOT_RUN: u8 = 3;
 const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 
@@ -68,8 +69,8 @@ fn main() -> ExitCode {
         ["trace", scroll, "native", recipe, trace_file] => {
             trace(scroll, &Traced::Native(recipe), Path::new(trace_file))
         }
-        ["compare", app_trace, native_trace] => {
-            print_comparison(Path::new(app_trace), Path::new(native_trace))
+        ["compare", app_trace, native_trace, budgets @ ..] => {
+            print_comparison(Path::new(app_trace), Path::new(native_trace), budgets)
         }
         ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
         _ => match arguments.as_slice() {
