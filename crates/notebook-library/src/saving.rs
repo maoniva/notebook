@@ -214,11 +214,15 @@ impl Saving {
         self.last_edit
     }
 
+    /// When the next save is due: a short delay after the last change of content or of the text size, and no
+    /// sooner than the retry of a save storage refused, whatever that save held. `None` when nothing waits.
     pub fn due(&self) -> Option<Time> {
         let edit = self.last_edit.filter(|_| !self.unsaved.is_empty());
         let text_size_change = self.unsaved_text_size.map(|(_, time)| time);
-        let last_change = edit.max(text_size_change)?;
-        Some(last_change.after(SAVE_DELAY)).max(self.retry_at)
+        let after_last_change = edit
+            .max(text_size_change)
+            .map(|last_change| last_change.after(SAVE_DELAY));
+        after_last_change.max(self.retry_at)
     }
 
     /// Whether a block, note or notebook is unsaved, or sent and not answered yet.
@@ -307,6 +311,7 @@ impl Saving {
             && sidebars.is_none()
             && choices.is_none()
         {
+            self.retry_at = None;
             return None;
         }
         let save = Save {

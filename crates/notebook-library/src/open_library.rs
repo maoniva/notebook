@@ -399,9 +399,10 @@ impl OpenLibrary {
         }
     }
 
-    /// When the unsaved blocks and text size are next due to be saved: a short delay after the last edit or change of
-    /// the text size, or later when storage refused the last save and it waits to be tried again. `None` when nothing
-    /// is unsaved.
+    /// When the next save is due: a short delay after the last edit or change of the text size, or later when
+    /// storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried again,
+    /// whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the viewport
+    /// anchor. `None` when nothing is unsaved and no refused save waits.
     #[must_use]
     pub fn save_due(&self) -> Option<Time> {
         self.saving.due()
