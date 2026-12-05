@@ -310,3 +310,27 @@ fn a_block_kept_beside_takes_the_new_id_and_a_key_between_the_servers_and_the_ne
             .block_with_id(block_id(9))
     );
 }
+
+#[test]
+fn with_no_base_equal_text_takes_the_servers_kind_indent_and_place() {
+    assert_eq!(
+        merged(
+            None,
+            sketch("milk").kind(Kind::Numbered).indent(1).at(&[0x70]),
+            sketch("milk").kind(Kind::Bullet).indent(2).at(&[0x90])
+        ),
+        merged_into(sketch("milk").kind(Kind::Bullet).indent(2).at(&[0x90]))
+    );
+}
+
+#[test]
+fn with_no_base_one_sides_empty_text_takes_the_other_sides_text() {
+    assert_eq!(
+        merged(None, sketch("milk"), sketch("")),
+        merged_into(sketch("milk"))
+    );
+    assert_eq!(
+        merged(None, sketch(""), sketch("milk")),
+        merged_into(sketch("milk"))
+    );
+}

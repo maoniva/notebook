@@ -811,6 +811,9 @@ and a block's place.
    becomes a new block with a new id right after it, with its kind, indent and checked. Its order key is
    `between(server block's key, the next block's key)`.
 
+With no base, a block's text follows these rules against empty text, not the no-base rule of a plain field: equal
+texts are kept, one side's empty text gives the other's, and two other texts keep both.
+
 - **Why keep both.** No merge rule may lose text the person typed. Overlapping edits have no merge that keeps both
   meanings, and two blocks show each version whole, for the person to choose.
 - **Characters, not bytes,** so an edit never splits a character and the result is UTF-8; offsets are counted in

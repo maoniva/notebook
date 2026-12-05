@@ -172,3 +172,36 @@ fn of_two_blocks_at_one_order_key_the_smaller_id_keeps_it() {
         sketch("seven").at(&[0x81]).block_with_id(block_id(7)).block
     );
 }
+
+#[test]
+fn a_note_with_no_base_takes_the_servers_value_of_each_field_that_differs() {
+    let local = NoteFields {
+        notebook: NotebookId::new(id(0xb2)),
+        written: Some(18_356),
+        deleted: Some(at(5)),
+        ..note()
+    };
+    let remote = NoteFields {
+        notebook: NotebookId::new(id(0xb3)),
+        written: Some(17_959),
+        ..note()
+    };
+    assert_eq!(merge_note(None, &local, &remote), remote);
+    let deleted_remote = NoteFields {
+        deleted: Some(at(5)),
+        ..note()
+    };
+    assert_eq!(merge_note(None, &note(), &deleted_remote), deleted_remote);
+}
+
+#[test]
+fn a_notebook_with_no_base_takes_the_servers_name() {
+    let named = |name: &str| NotebookFields {
+        name: name.to_owned(),
+        created: at(0),
+    };
+    assert_eq!(
+        merge_notebook(None, &named("Work"), &named("Home")),
+        named("Home")
+    );
+}

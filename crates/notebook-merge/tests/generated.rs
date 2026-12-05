@@ -180,6 +180,10 @@ fn a_block_changed_alike_on_both_sides_or_on_one_side_only_takes_that_change() {
             BlockMerge::Merged(local.clone())
         );
         prop_assert_eq!(merged(&base, &base, &remote), BlockMerge::Merged(remote));
+        prop_assert_eq!(
+            merge_block(None, &local, &local),
+            BlockMerge::Merged(local.clone())
+        );
         prop_assert_eq!(merged(&base, &local, &base), BlockMerge::Merged(local));
         Ok(())
     });
@@ -410,6 +414,14 @@ fn a_note_changed_alike_on_both_sides_or_on_one_side_only_takes_that_change_and_
             if local.written != base.written && remote.written != base.written {
                 prop_assert_eq!(merged.written, remote.written);
             }
+            prop_assert_eq!(merge_note(None, &local, &local), local);
+            prop_assert_eq!(
+                NoteFields {
+                    modified: remote.modified,
+                    ..merge_note(None, &local, &remote)
+                },
+                remote
+            );
             Ok(())
         },
     );
@@ -436,6 +448,8 @@ fn a_notebook_changed_alike_on_both_sides_or_on_one_side_only_takes_that_change_
     );
     check(&notebooks, |(base, local, remote)| {
         prop_assert_eq!(&merge_notebook(Some(&base), &local, &local), &local);
+        prop_assert_eq!(&merge_notebook(None, &local, &local), &local);
+        prop_assert_eq!(&merge_notebook(None, &local, &remote), &remote);
         prop_assert_eq!(&merge_notebook(Some(&base), &base, &remote), &remote);
         prop_assert_eq!(&merge_notebook(Some(&base), &local, &base), &local);
         let merged = merge_notebook(Some(&base), &local, &remote);
