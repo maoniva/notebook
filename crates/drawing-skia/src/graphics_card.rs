@@ -10,8 +10,8 @@ use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
-    graphics_card_context, surface_of_swapchain_image,
+    AcquiredImage, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice,
+    flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
 };
 use crate::{Image, ImageSize};
 
@@ -45,6 +45,8 @@ pub enum NotPresented {
     NoSwapchainImage(String),
     /// Skia or Vulkan refused the frame.
     Refused(String),
+    /// The window has no area, as when it is minimised, so nothing is drawn until it has one again.
+    WindowHasNoArea,
 }
 
 impl NotPresented {
@@ -56,7 +58,15 @@ impl NotPresented {
                 format!("reason=no_swapchain_image status={status}")
             }
             Self::Refused(why) => format!("reason=refused {why}"),
+            Self::WindowHasNoArea => "reason=window_has_no_area".to_owned(),
         }
+    }
+
+    /// Whether the frame should be drawn again at once: not while the window has no area, which it gets back with a
+    /// resize that asks for a frame of its own.
+    #[must_use]
+    pub const fn is_worth_drawing_again_at_once(&self) -> bool {
+        !matches!(self, Self::WindowHasNoArea)
     }
 }
 
@@ -234,38 +244,35 @@ impl GraphicsCardRenderer {
             .take()
             .or_else(|| (*made_for != settings).then_some(SwapchainFailure::OutOfDate));
         if let Some(failure) = failure {
-            make_again(swapchain, failure, settings)?;
+            make_again(swapchain, failure, settings, to_make_again)?;
             *made_for = settings;
         }
         let acquired = match swapchain.acquire() {
             Ok(acquired) => acquired,
             Err(failure) => {
-                make_again(swapchain, failure, settings)?;
+                make_again(swapchain, failure, settings, to_make_again)?;
                 swapchain.acquire().map_err(|failure| {
                     *to_make_again = Some(failure);
                     NotPresented::NoSwapchainImage(failure.name())
                 })?
             }
         };
-        let mut skia_surface = surface_of_swapchain_image(&mut self.context, &acquired)
+        let drawn = surface_of_swapchain_image(&mut self.context, &acquired)
             .ok_or_else(|| {
                 NotPresented::Refused("Skia cannot draw into the swapchain's images".to_owned())
-            })?;
-        let frame_size = FrameSize {
-            width: whole_pixels_u16(acquired.extent.width),
-            height: whole_pixels_u16(acquired.extent.height),
-        };
-        self.draw_onto(&mut skia_surface, display_list, scale);
-        if surface.readable {
-            surface.last_frame = Some(read_back(&mut skia_surface, frame_size)?);
+            })
+            .and_then(|mut skia_surface| {
+                self.draw_onto(&mut skia_surface, display_list, scale);
+                self.finish_swapchain_frame(&mut skia_surface, &acquired, surface.readable)
+            });
+        match drawn {
+            Ok(Some(frame)) => surface.last_frame = Some(frame),
+            Ok(None) => {}
+            Err(not_drawn) => {
+                *to_make_again = Some(SwapchainFailure::OutOfDate);
+                return Err(not_drawn);
+            }
         }
-        flush_for_presenting(
-            &mut self.context,
-            &mut skia_surface,
-            self.device.queue_family(),
-        )
-        .map_err(NotPresented::Refused)?;
-        drop(skia_surface);
         match swapchain.present(acquired) {
             Ok(make_again) => {
                 *to_make_again = make_again.then_some(SwapchainFailure::OutOfDate);
@@ -277,16 +284,46 @@ impl GraphicsCardRenderer {
             }
         }
     }
+
+    fn finish_swapchain_frame(
+        &mut self,
+        skia_surface: &mut Surface,
+        acquired: &AcquiredImage,
+        readable: bool,
+    ) -> Result<Option<Image>, NotPresented> {
+        let frame_size = FrameSize {
+            width: whole_pixels_u16(acquired.extent.width),
+            height: whole_pixels_u16(acquired.extent.height),
+        };
+        let frame = if readable {
+            Some(read_back(skia_surface, frame_size)?)
+        } else {
+            None
+        };
+        flush_for_presenting(&mut self.context, skia_surface, self.device.queue_family())
+            .map_err(NotPresented::Refused)?;
+        Ok(frame)
+    }
 }
 
 fn make_again(
     swapchain: &mut Swapchain,
     failure: SwapchainFailure,
     settings: SwapchainSettings,
+    to_make_again: &mut Option<SwapchainFailure>,
 ) -> Result<(), NotPresented> {
     swapchain
         .make_again_after(failure, settings)
-        .map_err(NotPresented::Refused)
+        .map_err(|not_made| match not_made {
+            NotMadeAgain::WindowHasNoArea => {
+                *to_make_again = Some(SwapchainFailure::OutOfDate);
+                NotPresented::WindowHasNoArea
+            }
+            NotMadeAgain::Refused { failure, reason } => {
+                *to_make_again = Some(failure);
+                NotPresented::Refused(reason)
+            }
+        })
 }
 
 impl FrameRenderer for GraphicsCardRenderer {

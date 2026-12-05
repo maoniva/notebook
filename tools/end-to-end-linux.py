@@ -347,6 +347,14 @@ class Session:
         if self.record:
             image = self.still_screen(mask)
             image.save(path)
+            if not os.path.exists(self.processor_frame):
+                self.failures.append("frame " + name)
+                print(
+                    "FAILED: frame %s was not written on the processor, %s; the program's output says why"
+                    % (name, self.processor_frame),
+                    file=sys.stderr,
+                )
+                return
             drawn_on_processor = Image.open(self.processor_frame).convert("RGB")
             if not same_outside(image, drawn_on_processor, mask, self.pixel_rule):
                 self.failures.append("frame " + name)

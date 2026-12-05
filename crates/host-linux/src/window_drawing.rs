@@ -93,11 +93,24 @@ impl WindowDrawing {
         self.surface.set_size(size);
         self.window.pre_present_notify();
         self.renderer
-            .draw_frame(&frame.display_list, frame.scale, &mut self.surface)?;
-        if let Some(processor_frames) = &mut self.processor_frames {
-            processor_frames.write(frame, self.surface.size());
-        }
-        Ok(())
+            .draw_frame(&frame.display_list, frame.scale, &mut self.surface)
+    }
+
+    /// Draws `frame`, just presented, again on the processor and writes it, once [`Self::write_processor_frames_to`]
+    /// named a file, and does nothing otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns what failed when the frame could not be drawn or written; the file is then removed, so that no check
+    /// reads the frame before as this one.
+    pub fn write_processor_frame(&mut self, frame: &Frame) -> Result<(), String> {
+        let size = self.surface.size();
+        let Some(processor_frames) = &mut self.processor_frames else {
+            return Ok(());
+        };
+        processor_frames.write(frame, size).inspect_err(|_| {
+            let _already_gone = std::fs::remove_file(&processor_frames.file);
+        })
     }
 
     /// The size the last frame was drawn at, in device pixels.
@@ -119,7 +132,7 @@ impl WindowDrawing {
 
     /// Draws each frame presented from now on on the processor too, with the renderer that draws stored images, and
     /// writes it as a PNG to `file` in place of the one before, for a check of the real program to store as its
-    /// stored image. A frame that cannot be written leaves the one before.
+    /// stored image, through [`Self::write_processor_frame`].
     pub fn write_processor_frames_to(&mut self, file: PathBuf) {
         self.processor_frames = Some(ProcessorFrames {
             renderer: ProcessorRenderer::new(),
@@ -134,19 +147,15 @@ struct ProcessorFrames {
 }
 
 impl ProcessorFrames {
-    fn write(&mut self, frame: &Frame, size: FrameSize) {
+    fn write(&mut self, frame: &Frame, size: FrameSize) -> Result<(), String> {
         let mut image = Image::blank(ImageSize::from(size));
-        if self
-            .renderer
+        self.renderer
             .draw_frame(&frame.display_list, frame.scale, &mut image)
-            .is_err()
-        {
-            return;
-        }
+            .map_err(|not_drawn| format!("the processor did not draw the frame: {not_drawn:?}"))?;
         let written = self.file.with_extension("png.part");
-        if std::fs::write(&written, image.into_png()).is_ok() {
-            let _kept_before = std::fs::rename(&written, &self.file);
-        }
+        std::fs::write(&written, image.into_png())
+            .and_then(|()| std::fs::rename(&written, &self.file))
+            .map_err(|error| format!("{} is not written: {error}", self.file.display()))
     }
 }
 
@@ -175,7 +184,7 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
         GraphicsCardPreparation {
             drawn_by: FramesDrawnBy::adapter(card.is_software_driver),
             device: times.device,
-            shaders: times.context,
+            renderer: times.context,
         },
         &format!("card=\"{}\" driver=\"{}\"", card.name, card.driver),
     );

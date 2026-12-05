@@ -140,7 +140,6 @@ impl GraphicsCardRenderer {
         Ok(Self {
             adapter_description: describe(&adapter.get_info()),
             instance,
-            adapter,
             device,
             queue,
             renderer,

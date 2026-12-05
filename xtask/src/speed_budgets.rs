@@ -238,7 +238,7 @@ pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
 /// 350 ms.
 pub const COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch after an install",
-    "the median of 5, with the kept pipelines and the driver's shader cache emptied, from process start to the first \
+    "the median of 5, with the program's cache folder and the driver's shader cache emptied, from process start to the first \
      presented frame",
     Milliseconds(350.0),
 );

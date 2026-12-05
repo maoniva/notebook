@@ -3,6 +3,7 @@ use std::sync::Arc;
 use ash::vk;
 
 use super::device::VulkanDevice;
+use super::swapchain_failure::{NotMadeAgain, SwapchainFailure};
 use super::window_surface::{WindowHandles, make_window_surface};
 
 const FORMATS_DRAWN: [vk::Format; 2] = [vk::Format::B8G8R8A8_UNORM, vk::Format::R8G8B8A8_UNORM];
@@ -62,39 +63,8 @@ impl std::fmt::Debug for Swapchain {
     }
 }
 
-/// Why the swapchain gave no image, or did not present one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SwapchainFailure {
-    /// The window changed, and the swapchain must be made again for it.
-    OutOfDate,
-    /// The window's surface was lost, and must be made again with the swapchain.
-    SurfaceLost,
-    /// Vulkan failed otherwise.
-    Failed(vk::Result),
-}
-
-impl SwapchainFailure {
-    const fn of(result: vk::Result) -> Self {
-        match result {
-            vk::Result::ERROR_OUT_OF_DATE_KHR | vk::Result::SUBOPTIMAL_KHR => Self::OutOfDate,
-            vk::Result::ERROR_SURFACE_LOST_KHR => Self::SurfaceLost,
-            other => Self::Failed(other),
-        }
-    }
-
-    /// The failure, as the frame log writes it.
-    #[must_use]
-    pub fn name(self) -> String {
-        match self {
-            Self::OutOfDate => "OutOfDate".to_owned(),
-            Self::SurfaceLost => "SurfaceLost".to_owned(),
-            Self::Failed(result) => format!("{result:?}"),
-        }
-    }
-}
-
 impl Swapchain {
-    /// Makes a surface of `window` and a swapchain on it.
+    /// Makes a surface of `window` and a swapchain on it, or only the surface while the window has no area.
     ///
     /// # Errors
     ///
@@ -128,8 +98,10 @@ impl Swapchain {
             window,
         };
         swapchain.make_surface()?;
-        swapchain.make_again(settings)?;
-        Ok(swapchain)
+        match swapchain.make_again(settings) {
+            Ok(()) | Err(NotMadeAgain::WindowHasNoArea) => Ok(swapchain),
+            Err(not_made) => Err(not_made.reason()),
+        }
     }
 
     /// The size of the swapchain's images, in device pixels.
@@ -163,29 +135,37 @@ impl Swapchain {
     ///
     /// # Errors
     ///
-    /// Returns what failed when Vulkan refuses the surface or the swapchain.
+    /// Returns [`NotMadeAgain`] when the window has no area, or the window, Vulkan or the surface refuses, as
+    /// [`Self::make_again`] says.
     pub fn make_again_after(
         &mut self,
         failure: SwapchainFailure,
         settings: SwapchainSettings,
-    ) -> Result<(), String> {
+    ) -> Result<(), NotMadeAgain> {
         if failure == SwapchainFailure::SurfaceLost {
             self.destroy_swapchain();
-            // SAFETY: no swapchain is left on the surface, and the device is idle.
-            unsafe { self.surface_functions.destroy_surface(self.surface, None) };
-            self.surface = vk::SurfaceKHR::null();
-            self.make_surface()?;
+            self.destroy_surface();
         }
         self.make_again(settings)
     }
 
-    /// Makes the swapchain again for `settings`, retiring the one before.
+    /// Makes the swapchain again for `settings`, retiring the one before, and the window's surface first when there
+    /// is none.
     ///
     /// # Errors
     ///
-    /// Returns what failed when the window takes none of the formats Skia draws, or Vulkan refuses the swapchain.
-    pub fn make_again(&mut self, settings: SwapchainSettings) -> Result<(), String> {
+    /// Returns [`NotMadeAgain::WindowHasNoArea`] while the window has no area, and [`NotMadeAgain::Refused`] when
+    /// the surface cannot be made, the window takes none of the formats Skia draws, or Vulkan refuses to tell of the
+    /// surface: each keeps the swapchain before as it was. When Vulkan refuses the new swapchain itself, the one
+    /// before is gone too, and the swapchain has no images until it is made again.
+    pub fn make_again(&mut self, settings: SwapchainSettings) -> Result<(), NotMadeAgain> {
+        if self.surface == vk::SurfaceKHR::null() {
+            self.make_surface().map_err(NotMadeAgain::refused)?;
+        }
         let chosen = self.choose(settings)?;
+        if chosen.extent.width == 0 || chosen.extent.height == 0 {
+            return Err(NotMadeAgain::WindowHasNoArea);
+        }
         let create_info = vk::SwapchainCreateInfoKHR::default()
             .surface(self.surface)
             .min_image_count(chosen.image_count)
@@ -200,23 +180,37 @@ impl Swapchain {
             .present_mode(chosen.present_mode)
             .clipped(true)
             .old_swapchain(self.handle);
-        self.device.wait_until_idle();
+        self.device.wait_until_idle().map_err(|result| {
+            NotMadeAgain::of_vulkan(result, "the graphics card did not finish")
+        })?;
         // SAFETY: the surface is alive, the old swapchain is this surface's and the device is idle, so none of its
         // images is in use; the create info lives until the call returns.
         let handle = unsafe { self.device_functions.create_swapchain(&create_info, None) }
-            .map_err(|error| format!("Vulkan made no swapchain: {error}"));
+            .map_err(|result| NotMadeAgain::of_vulkan(result, "Vulkan made no swapchain"));
         self.destroy_swapchain();
-        self.handle = handle?;
+        let handle = handle?;
         // SAFETY: the swapchain was just made.
-        self.images = unsafe { self.device_functions.get_swapchain_images(self.handle) }
-            .map_err(|error| format!("the swapchain has no images: {error}"))?;
+        let images = unsafe { self.device_functions.get_swapchain_images(handle) };
+        let images = match images {
+            Ok(images) => images,
+            Err(result) => {
+                // SAFETY: the swapchain was just made, and none of its images was acquired.
+                unsafe { self.device_functions.destroy_swapchain(handle, None) };
+                return Err(NotMadeAgain::of_vulkan(
+                    result,
+                    "the swapchain has no images",
+                ));
+            }
+        };
+        self.handle = handle;
+        self.images = images;
         self.format = chosen.format.format;
         self.usage = USAGE_SKIA_WRAPS_AND_READS_BACK;
         self.extent = chosen.extent;
         Ok(())
     }
 
-    fn choose(&self, settings: SwapchainSettings) -> Result<Chosen, String> {
+    fn choose(&self, settings: SwapchainSettings) -> Result<Chosen, NotMadeAgain> {
         let (physical_device, surface) = (self.device.physical_device(), self.surface);
         // SAFETY: the surface is alive and on the device's instance, and these calls only read about it.
         let (capabilities, formats, present_modes) = unsafe {
@@ -229,20 +223,21 @@ impl Swapchain {
                     .get_physical_device_surface_present_modes(physical_device, surface),
             )
         };
-        let capabilities =
-            capabilities.map_err(|error| format!("the surface has no capabilities: {error}"))?;
-        let formats = formats.map_err(|error| format!("the surface lists no formats: {error}"))?;
+        let capabilities = capabilities
+            .map_err(|result| NotMadeAgain::of_vulkan(result, "the surface has no capabilities"))?;
+        let formats = formats
+            .map_err(|result| NotMadeAgain::of_vulkan(result, "the surface lists no formats"))?;
         if !capabilities
             .supported_usage_flags
             .contains(USAGE_SKIA_WRAPS_AND_READS_BACK)
         {
-            return Err(format!(
+            return Err(NotMadeAgain::refused(format!(
                 "the window's images cannot be made for {USAGE_SKIA_WRAPS_AND_READS_BACK:?}, only {:?}",
                 capabilities.supported_usage_flags
-            ));
+            )));
         }
         Ok(Chosen {
-            format: format_drawn(&formats)?,
+            format: format_drawn(&formats).map_err(NotMadeAgain::refused)?,
             present_mode: if present_modes
                 .unwrap_or_default()
                 .contains(&vk::PresentModeKHR::MAILBOX)
@@ -266,8 +261,12 @@ impl Swapchain {
     ///
     /// # Errors
     ///
-    /// Returns why no image was acquired, such as that the swapchain must be made again first.
+    /// Returns why no image was acquired, such as that the swapchain must be made again first, or its surface, when
+    /// it has none.
     pub fn acquire(&mut self) -> Result<AcquiredImage, SwapchainFailure> {
+        if self.surface == vk::SurfaceKHR::null() {
+            return Err(SwapchainFailure::SurfaceLost);
+        }
         if self.handle == vk::SwapchainKHR::null() {
             return Err(SwapchainFailure::OutOfDate);
         }
@@ -289,9 +288,13 @@ impl Swapchain {
                 .and_then(|()| device.reset_fences(&[self.acquired]))
         }
         .map_err(SwapchainFailure::Failed)?;
+        let image = *self
+            .images
+            .get(index as usize)
+            .ok_or(SwapchainFailure::OutOfDate)?;
         Ok(AcquiredImage {
             index,
-            image: self.images[index as usize],
+            image,
             format: self.format,
             usage: self.usage,
             extent: self.extent,
@@ -335,12 +338,22 @@ impl Swapchain {
         Ok(suboptimal || acquired.suboptimal)
     }
 
+    fn destroy_surface(&mut self) {
+        if self.surface == vk::SurfaceKHR::null() {
+            return;
+        }
+        // SAFETY: no swapchain is left on the surface: each caller destroys it first.
+        unsafe { self.surface_functions.destroy_surface(self.surface, None) };
+        self.surface = vk::SurfaceKHR::null();
+    }
+
     fn destroy_swapchain(&mut self) {
         if self.handle == vk::SwapchainKHR::null() {
             return;
         }
-        self.device.wait_until_idle();
-        // SAFETY: the device is idle, so none of the swapchain's images is in use, and every Skia surface on them is
+        let _lost_device_runs_nothing_more = self.device.wait_until_idle();
+        // SAFETY: the device is idle, or lost, when it runs nothing more and its objects may still be destroyed
+        // (Vulkan's "Lost Device"), so none of the swapchain's images is in use; every Skia surface on them is
         // dropped after its frame.
         unsafe { self.device_functions.destroy_swapchain(self.handle, None) };
         self.handle = vk::SwapchainKHR::null();
@@ -351,12 +364,10 @@ impl Swapchain {
 impl Drop for Swapchain {
     fn drop(&mut self) {
         self.destroy_swapchain();
-        // SAFETY: the swapchain on the surface is destroyed, the fence is not waited on, and the window, which the
-        // surface was made of, is dropped only after this.
-        unsafe {
-            self.surface_functions.destroy_surface(self.surface, None);
-            self.device.device().destroy_fence(self.acquired, None);
-        }
+        self.destroy_surface();
+        let _lost_device_runs_nothing_more = self.device.wait_until_idle();
+        // SAFETY: the fence is not waited on: the device is idle, or lost, when it runs nothing more.
+        unsafe { self.device.device().destroy_fence(self.acquired, None) };
     }
 }
 

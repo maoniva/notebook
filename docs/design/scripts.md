@@ -540,7 +540,7 @@ Every step means what it means on the test host, with these differences:
   Skia's processor target (`drawing-skia`), with no graphics card and no driver. A frame from the graphics card is
   compared with its stored image by the counted pixel rule, under "Stored images", and one drawn on the processor
   exactly. `livetree task graphics-card-pixels` holds `drawing-skia`'s own drawing to the same rule,
-  `stored_images::pixels_alike`, on the Intel card and on the software driver in one test, after checking the frame
+  `stored_images::compare_pixels`, on the Intel card and on the software driver in one test, after checking the frame
   read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics
   card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
@@ -572,12 +572,20 @@ runner, the script driver, `graphics-card-pixels` and the end-to-end check all t
   |---|---|---|
   | `graphics-card-pixels`' page, scale 1 | 367 | 448 |
   | `graphics-card-pixels`' page, scale 2 | 126 | 311 |
-  | `drive`, the 38 stored images of the 246 scripts that ran | — | 663 at most |
-  | `end-to-end`, its 23 stored images | — | 556 at most |
+  | `graphics-card-pixels`' two lines of colour emoji, against the stored image `emoji` | 0 | 0 |
+  | `input-method`'s `emoji-are-whole-characters` in a window, `emoji-in-a-note`, on X11 and on Wayland | 0 and 0 | not run |
+  | `drive`, 36 frames of the 35 stored images that the 246 scripts that ran name | not run | 663 at most, `written-date-calendar` |
+  | `end-to-end`, its 23 stored images | not run | 556 at most |
 
-  The largest, 663, with half again, is 995. `input-method` and `speed` run on the Intel card and compare no stored
-  image. A frame that passes the rule may still hide a change of a few hundred pixels; every step whose frame is
-  compared also checks a literal value, and the stored images themselves are compared exactly on the processor.
+  The Intel card column holds every frame compared on the card: `drive` and `end-to-end` run under Xvfb, where
+  the card cannot present, and `speed` compares no stored image (`docs/not-yet.md`, the graphics card under a real
+  X.org server). The scripts name 66 stored images; the other 31 are named only by scripts of another platform's
+  host or of several devices, which the Linux program does not run. The largest, 663, with half again, is 995. Each
+  compare of a graphics card's frame that matches writes its count, `frame like <name>: <count> of the 995 pixels
+  allowed differ by more than 4 in a channel`, on the error output of the test or the script driver, and
+  `end-to-end` prints its own, so the table can be taken again from any run. A frame that passes the rule may
+  still hide a change of a few hundred pixels; every step whose frame is compared also checks a literal value, and
+  the stored images themselves are compared exactly on the processor.
 - **The numbers outside Rust.** `cargo run -p stored-images --bin graphics-card-pixel-rule` prints both, the
   channel difference and the count, for a tool in another language that compares a screen with a stored image:
   `tools/end-to-end-linux.py` reads them at start and holds no number of its own.

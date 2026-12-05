@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use stored_images::{
-    DrawnImage, DrawnOn, StoredImageUpdate, StoredImages, alike, pixels_alike, pixels_differing,
+    DrawnImage, DrawnOn, PixelsCompared, StoredImageUpdate, StoredImages, alike, compare_pixels,
 };
 
 fn grey_png(level: u8) -> Vec<u8> {
@@ -135,12 +135,41 @@ fn a_pixel_counts_when_a_channel_differs_by_more_than_four() {
     let stored = [100, 100, 100, 255, 10, 20, 30, 255, 0, 0, 0, 0];
 
     assert_eq!(
-        pixels_differing(&stored, &[104, 96, 100, 255, 10, 20, 30, 255, 0, 0, 0, 4]),
-        0
+        compare_pixels(
+            &stored,
+            &[104, 96, 100, 255, 10, 20, 30, 255, 0, 0, 0, 4],
+            DrawnOn::GraphicsCard
+        ),
+        PixelsCompared {
+            differing: 0,
+            alike: true
+        }
     );
     assert_eq!(
-        pixels_differing(&stored, &[105, 100, 100, 255, 10, 20, 30, 255, 0, 0, 0, 5]),
-        2
+        compare_pixels(
+            &stored,
+            &[105, 100, 100, 255, 10, 20, 30, 255, 0, 0, 0, 5],
+            DrawnOn::GraphicsCard
+        ),
+        PixelsCompared {
+            differing: 2,
+            alike: true
+        }
+    );
+}
+
+#[test]
+fn pixels_drawn_on_the_processor_are_alike_only_when_none_differs() {
+    assert_eq!(
+        compare_pixels(
+            &[100, 100, 100, 255],
+            &[101, 100, 100, 255],
+            DrawnOn::Processor
+        ),
+        PixelsCompared {
+            differing: 1,
+            alike: false
+        }
     );
 }
 
@@ -148,16 +177,24 @@ fn a_pixel_counts_when_a_channel_differs_by_more_than_four() {
 fn pixels_drawn_on_the_graphics_card_are_alike_only_when_as_many() {
     let stored = [100, 100, 100, 255, 10, 20, 30, 255];
 
-    assert!(pixels_alike(
-        &stored,
-        &[230, 0, 100, 255, 10, 20, 30, 255],
-        DrawnOn::GraphicsCard
-    ));
-    assert!(!pixels_alike(
-        &stored,
-        &[100, 100, 100, 255],
-        DrawnOn::GraphicsCard
-    ));
+    assert_eq!(
+        compare_pixels(
+            &stored,
+            &[230, 0, 100, 255, 10, 20, 30, 255],
+            DrawnOn::GraphicsCard
+        ),
+        PixelsCompared {
+            differing: 1,
+            alike: true
+        }
+    );
+    assert_eq!(
+        compare_pixels(&stored, &[100, 100, 100, 255], DrawnOn::GraphicsCard),
+        PixelsCompared {
+            differing: 0,
+            alike: false
+        }
+    );
 }
 
 #[test]
@@ -226,4 +263,23 @@ fn the_counted_pixel_rule_is_printed_for_tools_outside_rust() {
 
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "4 995\n");
+}
+
+#[test]
+fn a_frame_drawn_on_the_graphics_card_that_matches_says_how_many_pixels_differ() {
+    let folder = ScriptsFolder::new("graphics-card-count");
+    let images = folder.images(None);
+
+    assert_eq!(
+        compared(&images, 110, DrawnOn::GraphicsCard),
+        (
+            Ok(()),
+            "frame like grey: 1 of the 995 pixels allowed differ by more than 4 in a channel\n"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        compared(&images, 100, DrawnOn::Processor),
+        (Ok(()), String::new())
+    );
 }

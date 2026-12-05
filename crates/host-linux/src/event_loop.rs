@@ -26,6 +26,7 @@ use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
+use drawing_skia::NotPresented;
 use host_shared::FrameLog;
 
 /// Opens one window and runs `app` in it until the app closes it.
@@ -339,7 +340,18 @@ fn present_frame<A: App>(
     let frame = open.host.frame(now);
     let frame_drawn = Instant::now();
     let presented = open.drawing.draw(&frame, open.host.frame_size());
-    if presented.is_err() {
+    let processor_frame = if presented.is_ok() {
+        open.drawing.write_processor_frame(&frame)
+    } else {
+        Ok(())
+    };
+    if let Err(not_written) = &processor_frame {
+        eprintln!("notebook: the processor frame: {not_written}");
+    }
+    if presented
+        .as_ref()
+        .is_err_and(NotPresented::is_worth_drawing_again_at_once)
+    {
         open.window.request_redraw();
     }
     if let Some(frame_log) = frame_log {

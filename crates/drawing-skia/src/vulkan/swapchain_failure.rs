@@ -1,0 +1,77 @@
+use ash::vk;
+
+/// Why the swapchain gave no image, or did not present one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwapchainFailure {
+    /// The window changed, and the swapchain must be made again for it.
+    OutOfDate,
+    /// The window's surface was lost, and must be made again with the swapchain.
+    SurfaceLost,
+    /// Vulkan failed otherwise.
+    Failed(vk::Result),
+}
+
+impl SwapchainFailure {
+    pub(super) const fn of(result: vk::Result) -> Self {
+        match result {
+            vk::Result::ERROR_OUT_OF_DATE_KHR | vk::Result::SUBOPTIMAL_KHR => Self::OutOfDate,
+            vk::Result::ERROR_SURFACE_LOST_KHR => Self::SurfaceLost,
+            other => Self::Failed(other),
+        }
+    }
+
+    /// The failure, as the frame log writes it.
+    #[must_use]
+    pub fn name(self) -> String {
+        match self {
+            Self::OutOfDate => "OutOfDate".to_owned(),
+            Self::SurfaceLost => "SurfaceLost".to_owned(),
+            Self::Failed(result) => format!("{result:?}"),
+        }
+    }
+}
+
+/// Why the swapchain was not made again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotMadeAgain {
+    /// The window has no area, as when it is minimised, so there is nothing to present until it has one.
+    WindowHasNoArea,
+    /// Vulkan or the window refused, for `reason`; `failure` is what the next frame makes the swapchain again after,
+    /// [`SwapchainFailure::SurfaceLost`] when the surface was lost meanwhile.
+    Refused {
+        /// What to make the swapchain again after.
+        failure: SwapchainFailure,
+        /// What was refused, for the frame log.
+        reason: String,
+    },
+}
+
+impl NotMadeAgain {
+    pub(super) const fn refused(reason: String) -> Self {
+        Self::Refused {
+            failure: SwapchainFailure::OutOfDate,
+            reason,
+        }
+    }
+
+    pub(super) fn of_vulkan(result: vk::Result, what: &str) -> Self {
+        Self::Refused {
+            failure: match SwapchainFailure::of(result) {
+                SwapchainFailure::SurfaceLost => SwapchainFailure::SurfaceLost,
+                SwapchainFailure::OutOfDate | SwapchainFailure::Failed(_) => {
+                    SwapchainFailure::OutOfDate
+                }
+            },
+            reason: format!("{what}: {result}"),
+        }
+    }
+
+    /// What was not made, as the frame log writes it.
+    #[must_use]
+    pub fn reason(&self) -> String {
+        match self {
+            Self::WindowHasNoArea => "the window has no area".to_owned(),
+            Self::Refused { reason, .. } => reason.clone(),
+        }
+    }
+}

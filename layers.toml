@@ -74,9 +74,15 @@ kit = [
 
 [[heavy]]
 kind = "graphics and windowing"
-libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
-# drawing-skia calls ash itself, for the Linux host's swapchain of our own.
-crates = ["host-driving", "host-linux", "drawing-skia", "drawing-vello"]
+libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "metal"]
+crates = ["host-driving", "host-linux", "drawing-vello"]
+
+[[heavy]]
+kind = "Vulkan binding"
+libraries = ["ash"]
+# drawing-skia calls ash itself, for the Linux host's swapchain of our own; the Linux hosts reach it through
+# drawing-skia.
+crates = ["host-driving", "host-linux", "drawing-skia"]
 
 [[heavy]]
 kind = "renderer"

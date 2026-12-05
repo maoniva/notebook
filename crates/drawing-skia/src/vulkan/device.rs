@@ -63,8 +63,12 @@ impl VulkanDevice {
         // SAFETY: loading the Vulkan loader runs its library's initialisers, which only set up its own state.
         let entry =
             unsafe { Entry::load() }.map_err(|error| format!("no Vulkan loader: {error}"))?;
-        let (instance, window_surface_extensions) = make_instance(&entry)?;
-        match open_device(&instance, choice) {
+        let MadeInstance {
+            instance,
+            window_surface_extensions,
+            api_version,
+        } = make_instance(&entry)?;
+        match open_device(&instance, api_version, choice) {
             Ok(opened) => Ok(Self {
                 entry,
                 instance,
@@ -112,6 +116,7 @@ impl VulkanDevice {
         self.queue_family
     }
 
+    /// The Vulkan version both the instance and the device were made for, the lower of the two.
     pub const fn api_version(&self) -> u32 {
         self.api_version
     }
@@ -121,17 +126,22 @@ impl VulkanDevice {
     }
 
     /// Waits until the device has finished all the work given to it.
-    pub fn wait_until_idle(&self) {
+    ///
+    /// # Errors
+    ///
+    /// Returns Vulkan's result when the wait failed, such as `ERROR_DEVICE_LOST`: a lost device runs nothing more.
+    pub fn wait_until_idle(&self) -> Result<(), vk::Result> {
         // SAFETY: the device is alive while `self` is, and no other thread submits to its queue.
-        let _ignored = unsafe { self.device.device_wait_idle() };
+        unsafe { self.device.device_wait_idle() }
     }
 }
 
 impl Drop for VulkanDevice {
     fn drop(&mut self) {
-        self.wait_until_idle();
-        // SAFETY: every object made from the device and the instance is gone: each swapchain and Skia context holds
-        // the device behind an `Arc`, so this runs after they are dropped.
+        let _lost_device_runs_nothing_more = self.wait_until_idle();
+        // SAFETY: the device is idle, or lost, when it runs nothing more. Every object made from the device and the instance is gone: each swapchain holds the device behind
+        // an `Arc`, and Skia's context is dropped before the device, as the renderer's fields put the context before
+        // its `Arc` of the device.
         unsafe {
             self.device.destroy_device(None);
             self.instance.destroy_instance(None);
@@ -139,7 +149,13 @@ impl Drop for VulkanDevice {
     }
 }
 
-fn make_instance(entry: &Entry) -> Result<(Instance, Vec<&'static CStr>), String> {
+struct MadeInstance {
+    instance: Instance,
+    window_surface_extensions: Vec<&'static CStr>,
+    api_version: u32,
+}
+
+fn make_instance(entry: &Entry) -> Result<MadeInstance, String> {
     // SAFETY: the entry is loaded, and the call only reads the loader's list.
     let offered = unsafe { entry.enumerate_instance_extension_properties(None) }
         .map_err(|error| format!("Vulkan lists no instance extensions: {error}"))?;
@@ -167,16 +183,21 @@ fn make_instance(entry: &Entry) -> Result<(Instance, Vec<&'static CStr>), String
     if loader_version < LOWEST_API_VERSION {
         return Err("the Vulkan loader is older than Vulkan 1.1".to_owned());
     }
+    let api_version = loader_version.min(HIGHEST_API_VERSION);
     let application = vk::ApplicationInfo::default()
         .application_name(c"Notebook")
-        .api_version(loader_version.min(HIGHEST_API_VERSION));
+        .api_version(api_version);
     let create_info = vk::InstanceCreateInfo::default()
         .application_info(&application)
         .enabled_extension_names(&enabled);
     // SAFETY: the create info and the names it points to live until the call returns.
     let instance = unsafe { entry.create_instance(&create_info, None) }
         .map_err(|error| format!("Vulkan made no instance: {error}"))?;
-    Ok((instance, window_surface_extensions))
+    Ok(MadeInstance {
+        instance,
+        window_surface_extensions,
+        api_version,
+    })
 }
 
 struct OpenedDevice {
@@ -194,7 +215,11 @@ struct Candidate {
     properties: vk::PhysicalDeviceProperties,
 }
 
-fn open_device(instance: &Instance, choice: CardChoice) -> Result<OpenedDevice, String> {
+fn open_device(
+    instance: &Instance,
+    instance_version: u32,
+    choice: CardChoice,
+) -> Result<OpenedDevice, String> {
     // SAFETY: the instance is alive, and the call only reads its list of devices.
     let physical_devices = unsafe { instance.enumerate_physical_devices() }
         .map_err(|error| format!("Vulkan lists no devices: {error}"))?;
@@ -224,9 +249,10 @@ fn open_device(instance: &Instance, choice: CardChoice) -> Result<OpenedDevice, 
         .map_err(|error| format!("Vulkan made no device: {error}"))?;
     // SAFETY: the device was made with one queue of this family.
     let queue = unsafe { device.get_device_queue(candidate.queue_family, 0) };
+    let api_version = candidate.properties.api_version.min(instance_version);
     let card = Card {
         name: text(candidate.properties.device_name_as_c_str().ok()),
-        driver: driver_name(instance, &candidate),
+        driver: driver_name(instance, &candidate, api_version),
         is_software_driver: candidate.properties.device_type == vk::PhysicalDeviceType::CPU,
     };
     Ok(OpenedDevice {
@@ -234,7 +260,7 @@ fn open_device(instance: &Instance, choice: CardChoice) -> Result<OpenedDevice, 
         device,
         queue,
         queue_family: candidate.queue_family,
-        api_version: candidate.properties.api_version.min(HIGHEST_API_VERSION),
+        api_version,
         card,
     })
 }
@@ -277,13 +303,13 @@ fn candidate(instance: &Instance, physical_device: vk::PhysicalDevice) -> Option
     })
 }
 
-fn driver_name(instance: &Instance, candidate: &Candidate) -> String {
-    if candidate.properties.api_version < vk::API_VERSION_1_2 {
+fn driver_name(instance: &Instance, candidate: &Candidate, api_version: u32) -> String {
+    if api_version < vk::API_VERSION_1_2 {
         return String::new();
     }
     let mut driver = vk::PhysicalDeviceDriverProperties::default();
     let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut driver);
-    // SAFETY: the device supports Vulkan 1.2, whose driver properties may be chained, and both structures live until
+    // SAFETY: the instance and the device were made for Vulkan 1.2 or later, whose driver properties may be chained, and both structures live until
     // the call returns.
     unsafe { instance.get_physical_device_properties2(candidate.physical_device, &mut properties) };
     let (driver_name, driver_info) = (

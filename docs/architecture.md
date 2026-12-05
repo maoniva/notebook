@@ -58,7 +58,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
-| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for its own tests, and a surface of the graphics card (vello_gpu through wgpu), for the Apple hosts (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the Apple hosts turn on for Apple targets. | Anything else |
+| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for its own tests, and a surface of the graphics card (vello_gpu through wgpu), for the Apple hosts (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal`, which the Apple hosts turn on for Apple targets; it has no way to present on Linux, where the host draws with `drawing-skia`. | Anything else |
 | `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread, and with its feature `vulkan` with Ganesh, Skia's engine for the graphics card, onto a Vulkan swapchain of our own on a window or a surface off the screen, on a graphics card or on the software driver. Its Vulkan code, through `ash`, makes the instance, the window's surface, the device and the swapchain. Ganesh is built only with its feature `metal` or `vulkan`. The only crate that sees Skia. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system: the bundled ones, and the platform's emoji font that the host names, sized as the platform sizes it. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
@@ -146,7 +146,8 @@ the sync engine.
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
 3. Heavy libraries appear only in the crates that wrap them: windowing libraries in `host-linux` and
-   `host-driving`, graphics libraries in `drawing-vello`, and `ash`, the Vulkan binding, in `drawing-skia` too; the
+   `host-driving`, graphics libraries in `drawing-vello`, and `ash`, the Vulkan binding, in `drawing-skia` alone,
+   reaching the Linux hosts only through it; the
    vello renderer in `drawing-vello` alone, and Skia in `drawing-skia` alone; Apple bindings
    in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in

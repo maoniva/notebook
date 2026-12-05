@@ -134,8 +134,10 @@ impl StoredImages {
     }
 
     /// Compares `drawn` with its stored image, or writes it as the stored image when `UPDATE_STORED_IMAGES` names
-    /// this script, or the image itself among a renderer's own tests, writing a line to `lines` that names the image written. A frame unlike its stored image is
-    /// written to the drawn images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
+    /// this script, or the image itself among a renderer's own tests, writing a line to `lines` that names the image
+    /// written. A frame of the graphics card's that matches writes a line to `lines` with how many of its pixels
+    /// differ, which sets the counted pixel rule's number. A frame unlike its stored image is written to the drawn
+    /// images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
     /// a run's own, or else the one [`StoredImages::drawing_unlike_frames_in`] names, or else the one every run
     /// shares.
     ///
@@ -157,10 +159,21 @@ impl StoredImages {
             return write_stored_image(&stored_path, drawn, lines);
         }
         let stored_png = std::fs::read(&stored_path).ok();
-        if stored_png
+        let differing = stored_png
             .as_deref()
-            .is_some_and(|stored| alike(stored, drawn.png, drawn.drawn_on))
+            .and_then(|stored| pngs_differing(stored, drawn.png, drawn.drawn_on));
+        if let Some(differing) =
+            differing.filter(|differing| *differing <= drawn.drawn_on.pixels_differing())
         {
+            if drawn.drawn_on == DrawnOn::GraphicsCard {
+                writeln!(
+                    lines,
+                    "frame like {}: {differing} of the {GRAPHICS_CARD_PIXELS_DIFFERING} pixels allowed differ by more \
+                     than {COUNTED_CHANNEL_DIFFERENCE} in a channel",
+                    drawn.name
+                )
+                .map_err(|error| format!("the count of pixels differing is not written: {error}"))?;
+            }
             return Ok(());
         }
         let drawn_path = write_drawn_image(&self.drawn_images_folder, drawn)?;
@@ -232,37 +245,43 @@ struct PngPixels {
 /// differ by more than [`DrawnOn::channel_difference`] in a channel.
 #[must_use]
 pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
-    let (Some(stored), Some(drawn)) = (pixels_of_png(stored_png), pixels_of_png(drawn_png)) else {
-        return false;
-    };
-    (stored.width, stored.height, stored.colour_type)
+    pngs_differing(stored_png, drawn_png, drawn_on)
+        .is_some_and(|differing| differing <= drawn_on.pixels_differing())
+}
+
+fn pngs_differing(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> Option<usize> {
+    let (stored, drawn) = (pixels_of_png(stored_png)?, pixels_of_png(drawn_png)?);
+    let same_shape = (stored.width, stored.height, stored.colour_type)
         == (drawn.width, drawn.height, drawn.colour_type)
-        && stored.channels.len() == drawn.channels.len()
-        && count_pixels_differing(
+        && stored.channels.len() == drawn.channels.len();
+    same_shape.then(|| {
+        count_pixels_differing(
             &stored.channels,
             &drawn.channels,
             stored.colour_type.samples(),
             drawn_on.channel_difference(),
-        ) <= drawn_on.pixels_differing()
+        )
+    })
 }
 
-/// Whether the pixels `drawn` match the pixels `stored`, by the rule for the renderer that drew them.
-///
-/// Both hold four bytes a pixel, such as premultiplied red, green, blue and alpha. They match when they hold as many
-/// pixels, of which no more than [`DrawnOn::pixels_differing`] differ by more than [`DrawnOn::channel_difference`] in
-/// a channel.
-#[must_use]
-pub fn pixels_alike(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> bool {
-    stored.len() == drawn.len()
-        && count_pixels_differing(stored, drawn, 4, drawn_on.channel_difference())
-            <= drawn_on.pixels_differing()
+/// How the pixels `drawn` compare with the pixels `stored` under the rule for the renderer that drew them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PixelsCompared {
+    /// How many pixels differ by more than [`DrawnOn::channel_difference`] in a channel.
+    pub differing: usize,
+    /// Whether they match: they hold as many pixels, of which no more than [`DrawnOn::pixels_differing`] differ.
+    pub alike: bool,
 }
 
-/// How many of the pixels `drawn`, four bytes each, differ from the pixels `stored` by more than
-/// [`COUNTED_CHANNEL_DIFFERENCE`] in a channel, as the counted pixel rule counts them.
+/// Compares the pixels `drawn` with the pixels `stored`, by the rule for the renderer that drew them. Both hold four
+/// bytes a pixel, such as premultiplied red, green, blue and alpha.
 #[must_use]
-pub fn pixels_differing(stored: &[u8], drawn: &[u8]) -> usize {
-    count_pixels_differing(stored, drawn, 4, COUNTED_CHANNEL_DIFFERENCE)
+pub fn compare_pixels(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> PixelsCompared {
+    let differing = count_pixels_differing(stored, drawn, 4, drawn_on.channel_difference());
+    PixelsCompared {
+        differing,
+        alike: stored.len() == drawn.len() && differing <= drawn_on.pixels_differing(),
+    }
 }
 
 fn count_pixels_differing(

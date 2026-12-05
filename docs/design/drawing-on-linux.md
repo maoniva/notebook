@@ -41,7 +41,13 @@ stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", 
   steps every frame is drawn for the size the swapchain was last made at.
 - **A frame that does not reach the window** (no image from the swapchain: `OutOfDate`, `SurfaceLost`) writes
   `frame not presented: ... reason=...` to the frame log, and the host asks for a redraw. The swapchain is made again
-  once at once and the image asked for again; a surface that was lost is made again from the window first.
+  once at once and the image asked for again; a surface that was lost is made again from the window first. A frame
+  that fails after its image was acquired (Skia cannot wrap, read back or flush it) marks the swapchain to be made
+  again before the next, which gives the image back, so a failure that repeats never runs out of images. A surface
+  or swapchain that cannot be made again is left out, and the next frame tries again, after `SurfaceLost` when the
+  surface was lost meanwhile; no Vulkan call is made on a surface that is not there. While the window has no area,
+  as when it is minimised, no swapchain is made and no frame drawn (`reason=window_has_no_area`), and no redraw is
+  asked for until the window's next resize.
 
 ## With no usable graphics card
 
@@ -51,9 +57,10 @@ stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", 
   There is no second way to present. It is slow, and it is what the app runs on in a virtual X screen: Xvfb has no
   DRI3, and Mesa's Intel driver needs it to present ("No DRI3 support detected").
 - **The frame log says which card drew.** `graphics card ready: <times> software_driver=true|false card="..."
-  driver="..." device_ms= shaders_ms=`, with the field `software_driver` written by `FrameLog` right after the
+  driver="..." device_ms= renderer_ms=`, with the field `software_driver` written by `FrameLog` right after the
   times, which `input-method` reads, for each renderer made, and `drawing with the software driver: <why>` before
-  the second one. Every frame after the last of these lines is drawn by the card it names. `shaders_ms` is the time
+  the second one. Every frame after the last of these lines is drawn by the card it names, and each `frame <n>
+  presented:` line ends with the same `software_driver=` field. `renderer_ms` is the time
   Skia took to make its context, which compiles no pipeline yet: Skia compiles them at their first use.
 - **No software driver either.** The program stops with "the graphics card cannot draw". Drawing on the processor
   in the apps is deferred (`docs/not-yet.md`, the processor renderer as an option for the apps).
@@ -76,7 +83,7 @@ on the software driver, and none names a renderer of its own.
 | `test`, `verify` | No screen | Skia's processor target, through the test host and the tests of `drawing-skia`. `host-linux` builds Skia's graphics card target on Linux, so the tests link Skia's Vulkan files, but no test makes a device. |
 | `graphics-card-pixels` | No screen | `drawing-skia`'s graphics card target off the screen, on the Intel card and on the software driver, each held to the processor target under the counted pixel rule, which the other rows rely on |
 | `screenshot`, `drive`, `clipboard`, `window-place`, `end-to-end` | Xvfb, X11 | The software driver, which the host falls back to because the Intel card cannot present to Xvfb. They check behaviour and frames, not speed. They are the tasks that show the app opens with no usable graphics card. |
-| `input-method` | Headless GNOME Shell on the Intel card: X11 through Xwayland, and Wayland | The Intel card. Opening, scrolling, typing and composing on the graphics card on both window systems, and the check that the frame log names the card, not the software driver |
+| `input-method` | Headless GNOME Shell on the Intel card: X11 through Xwayland, and Wayland | The Intel card. Opening, scrolling, typing and composing on the graphics card on both window systems, and the check that the frame log names the card, not the software driver; then colour emoji in the driven window (`emoji-are-whole-characters`), compared with its stored image under the counted pixel rule: Noto Color Emoji drawn by FreeType on the card in a real window |
 | `speed` | Headless GNOME Shell on the Intel card, Wayland | The Intel card, for numbers of the app as a person runs it |
 
 - **Stored images.** `expect frame like` in a driven script and the end-to-end check compare a frame of the
@@ -84,6 +91,11 @@ on the software driver, and none names a renderer of its own.
   pixel rule (`docs/design/scripts.md`, "Stored images"), so the same stored images serve the test host and the real
   program. The end-to-end check stores its images from the real program's frames drawn again on the processor
   (`NOTEBOOK_PROCESSOR_FRAME`), never from the screen.
+- **Emoji.** Colour emoji from Noto Color Emoji, drawn by FreeType through Skia, are checked against stored images
+  drawn on the processor in three places: `graphics-card-pixels` draws the renderer test's two lines of emoji off
+  the screen on the Intel card and on the software driver; `drive` runs `emoji-are-whole-characters` in a window on
+  the software driver under Xvfb; and `input-method` runs the same script in a window on the Intel card, on X11 and
+  on Wayland. Each compares under the counted pixel rule (`docs/design/scripts.md`, "Stored images").
 - **Input under GNOME Shell.** A headless GNOME Shell gives no keyboard focus to a window that `xdotool` presses keys
   at, and Wayland has no `xdotool`. The tasks under it press keys and turn the wheel through Mutter's RemoteDesktop
   D-Bus interface, which takes the compositor's own input path to the focused window, X11 or Wayland
