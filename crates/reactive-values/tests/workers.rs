@@ -1,12 +1,13 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
 use reactive_values::{
-    Reactive, Readable, WorkRequest, Worker, WorkerState, derived, scope, set_wake,
-    take_in_answers, worker, worker_on,
+    CheckSwitch, Reactive, Readable, WorkRequest, Worker, WorkerState, check_derived_values,
+    derived, scope, set_check_switch, set_interface_thread_wake, take_in_answers, worker,
+    worker_on,
 };
 
 type Requests = Rc<RefCell<Vec<WorkRequest<String, usize>>>>;
@@ -82,7 +83,6 @@ fn an_answer_to_a_request_that_is_no_longer_the_latest_is_dropped() {
     let _ = search.letters.get();
     let first = oldest_request(&search.requests);
     let latest = oldest_request(&search.requests);
-    assert_eq!((first.number(), latest.number()), (1, 2));
 
     answer_on_another_thread(first);
 
@@ -123,18 +123,62 @@ fn dropping_a_worker_value_s_scope_sets_its_stop_flag_and_drops_a_later_answer()
 
 #[test]
 fn a_worker_value_asks_again_only_when_its_inputs_change() {
+    let requests: Requests = Rc::default();
+    let sent = Rc::clone(&requests);
+    let ((query, letters), _owner) = scope("search", || {
+        let query = Reactive::new("query", String::from("milk"));
+        let letters = worker_on(
+            "query letters",
+            move || query.get().trim().to_owned(),
+            move |request| sent.borrow_mut().push(request),
+        );
+        (query, letters)
+    });
+    let _ = letters.get();
+
+    query.set(String::from(" milk "));
+    let _ = letters.get();
+
+    assert_eq!(requests.borrow().len(), 1);
+    query.set(String::from("oats"));
+    let _ = letters.get();
+    assert_eq!(requests.borrow().len(), 2);
+}
+
+#[test]
+fn a_read_takes_in_no_answer_that_arrived_after_its_request_was_sent() {
+    let (search, _owner) = scope("search", search_answered_by_hand);
+    assert_eq!(search.letters.get(), WorkerState::Pending(None));
+
+    answer_on_another_thread(oldest_request(&search.requests));
+
+    assert_eq!(search.letters.get(), WorkerState::Pending(None));
+    assert!(take_in_answers());
+    assert_eq!(search.letters.get(), WorkerState::Ready(4));
+}
+
+#[test]
+fn the_check_switch_finds_no_missed_read_when_an_answer_arrives_before_the_check() {
+    set_check_switch(CheckSwitch::On);
     let ((search, shown), _owner) = scope("search", || {
         let search = search_answered_by_hand();
-        let shown = Reactive::new("search shown", true);
+        let letters = search.letters;
+        let shown = derived("letters shown", move || match letters.get() {
+            WorkerState::Ready(count) => format!("{count} letters"),
+            WorkerState::Pending(_) => String::from("counting"),
+        });
         (search, shown)
     });
-    let _ = search.letters.get();
+    assert_eq!(shown.get(), "counting");
 
-    shown.set(false);
-    search.query.set(String::from("milk"));
-    let _ = search.letters.get();
+    answer_on_another_thread(oldest_request(&search.requests));
 
-    assert_eq!(search.requests.borrow().len(), 1);
+    assert_eq!(
+        check_derived_values().map_err(|missed| missed.to_string()),
+        Ok(())
+    );
+    assert!(take_in_answers());
+    assert_eq!(shown.get(), "4 letters");
 }
 
 #[test]
@@ -177,7 +221,7 @@ fn a_derived_value_that_reads_a_worker_value_runs_again_once_its_answer_is_taken
 
 fn wake_by_message() -> mpsc::Receiver<()> {
     let (woken, wakes) = mpsc::channel();
-    set_wake(move || {
+    set_interface_thread_wake(move || {
         let _ = woken.send(());
     });
     wakes
@@ -185,29 +229,54 @@ fn wake_by_message() -> mpsc::Receiver<()> {
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
+type Gate = Mutex<mpsc::Receiver<()>>;
+
+fn wait_at(gate: &Gate) {
+    let _ = gate
+        .lock()
+        .expect("only the worker thread waits at the gate")
+        .recv_timeout(PATIENCE);
+}
+
 #[test]
 fn work_on_the_worker_thread_answers_and_wakes_the_interface_thread() {
     let wakes = wake_by_message();
+    let (open, gate) = mpsc::channel();
+    let gate: Gate = Mutex::new(gate);
     let ((_, letters), _owner) = scope("search", || {
         let query = Reactive::new("query", String::from("butter"));
         let letters = worker(
             "query letters",
             move || query.get(),
-            |query: &String, _stop| query.len(),
+            move |query: &String, _stop| {
+                wait_at(&gate);
+                query.len()
+            },
         );
         (query, letters)
     });
 
-    let first = letters.get();
+    assert_eq!(letters.get(), WorkerState::Pending(None));
+    let _ = open.send(());
     wakes
         .recv_timeout(PATIENCE)
         .expect("the answer wakes the interface thread");
 
-    assert!(matches!(
-        first,
-        WorkerState::Pending(None) | WorkerState::Ready(6)
-    ));
+    assert!(take_in_answers());
     assert_eq!(letters.get(), WorkerState::Ready(6));
+}
+
+#[test]
+fn a_wake_set_after_the_request_was_sent_is_the_one_the_answer_calls() {
+    let (search, _owner) = scope("search", search_answered_by_hand);
+    let _ = search.letters.get();
+
+    let wakes = wake_by_message();
+    answer_on_another_thread(oldest_request(&search.requests));
+
+    wakes
+        .recv_timeout(PATIENCE)
+        .expect("the answer calls the wake set after its request");
 }
 
 #[test]
@@ -241,4 +310,68 @@ fn work_on_the_worker_thread_sees_its_stop_flag_once_a_newer_request_is_made() {
     stops
         .recv_timeout(PATIENCE)
         .expect("the slow work sees its stop flag");
+}
+
+#[test]
+fn a_request_no_longer_the_latest_before_its_work_starts_is_not_worked_on() {
+    let wakes = wake_by_message();
+    let (open, gate) = mpsc::channel();
+    let gate: Gate = Mutex::new(gate);
+    let (ran, worked_on) = mpsc::channel();
+    let ((query, letters), _owner) = scope("search", || {
+        let query = Reactive::new("query", String::from("first"));
+        let letters = worker(
+            "query letters",
+            move || query.get(),
+            move |query: &String, _stop| {
+                let _ = ran.send(query.clone());
+                if query == "first" {
+                    wait_at(&gate);
+                }
+                query.len()
+            },
+        );
+        (query, letters)
+    });
+    let _ = letters.get();
+    assert_eq!(worked_on.recv_timeout(PATIENCE), Ok(String::from("first")));
+    query.set(String::from("second"));
+    let _ = letters.get();
+    query.set(String::from("third"));
+    let _ = letters.get();
+
+    let _ = open.send(());
+    wakes
+        .recv_timeout(PATIENCE)
+        .expect("the latest answer wakes the interface thread");
+
+    assert_eq!(worked_on.try_iter().collect::<Vec<_>>(), ["third"]);
+    assert!(take_in_answers());
+    assert_eq!(letters.get(), WorkerState::Ready(5));
+}
+
+#[test]
+fn work_that_panics_panics_on_the_interface_thread_naming_the_worker_value() {
+    let wakes = wake_by_message();
+    let ((), _owner) = scope("search", || {
+        let query = Reactive::new("query", String::from("milk"));
+        let letters = worker(
+            "query letters",
+            move || query.get(),
+            |query: &String, _stop| -> usize { panic!("no letters in {query}") },
+        );
+        let _ = letters.get();
+    });
+    wakes
+        .recv_timeout(PATIENCE)
+        .expect("the panic wakes the interface thread");
+
+    let message = crate::panic_message(|| {
+        let _ = take_in_answers();
+    });
+
+    assert_eq!(
+        message,
+        "the work of the worker value `query letters` panicked: no letters in milk"
+    );
 }

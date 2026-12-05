@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::panic::Location;
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use crate::arena::ArenaValue;
@@ -8,16 +9,32 @@ use crate::set_up;
 
 const FIRST_REVISION: u64 = 1;
 
-const TIME_LIMIT: Duration = Duration::from_millis(4);
+const DERIVED_RUN_TIME_LIMIT: Duration = Duration::from_millis(4);
 
 struct DerivedRun {
     name: &'static str,
     reads: Vec<Rc<dyn ArenaValue>>,
+    time_in_inner_runs: Duration,
 }
 
 struct Graph {
     revision: Cell<u64>,
     running: RefCell<Vec<DerivedRun>>,
+}
+
+fn wall_clock() -> Duration {
+    static FIRST_READ: OnceLock<Instant> = OnceLock::new();
+    FIRST_READ.get_or_init(Instant::now).elapsed()
+}
+
+thread_local! {
+    static TIME_LIMIT_CLOCK: Cell<fn() -> Duration> = const { Cell::new(wall_clock) };
+}
+
+/// Sets the clock this thread's time limit reads, as time since any fixed moment, in place of the clock on the wall,
+/// so a test of the limit runs with a fixed clock.
+pub fn set_time_limit_clock(clock: fn() -> Duration) {
+    TIME_LIMIT_CLOCK.set(clock);
 }
 
 thread_local! {
@@ -74,29 +91,38 @@ impl Drop for RunningStackPopped {
 }
 
 /// Runs `compute` as the derived value `name`, recording what it reads. Values cannot be made while it runs. A panic
-/// out of it ends the run. In a debug build, a run longer than the time limit panics naming the value.
+/// out of it ends the run. In a debug build, a run whose own time, without the runs inside it, is longer than the
+/// time limit panics naming the value.
 pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, Sources) {
     GRAPH.with(|graph| {
         graph.running.borrow_mut().push(DerivedRun {
             name,
             reads: Vec::new(),
+            time_in_inner_runs: Duration::ZERO,
         });
     });
     let ended = RunningStackPopped;
-    let started = cfg!(debug_assertions).then(Instant::now);
+    let started = cfg!(debug_assertions).then(|| TIME_LIMIT_CLOCK.get()());
     let value = set_up::outside_set_up(compute);
-    if let Some(started) = started {
-        refuse_run_past_time_limit(name, started.elapsed());
-    }
-    let reads = GRAPH.with(|graph| {
+    let (reads, time_in_inner_runs) = GRAPH.with(|graph| {
         graph
             .running
             .borrow_mut()
             .last_mut()
-            .map(|run| std::mem::take(&mut run.reads))
+            .map(|run| (std::mem::take(&mut run.reads), run.time_in_inner_runs))
+            .unwrap_or_default()
     });
     drop(ended);
-    (value, Sources(reads.unwrap_or_default()))
+    if let Some(started) = started {
+        let ran_for = TIME_LIMIT_CLOCK.get()().saturating_sub(started);
+        GRAPH.with(|graph| {
+            if let Some(outer) = graph.running.borrow_mut().last_mut() {
+                outer.time_in_inner_runs += ran_for;
+            }
+        });
+        refuse_run_past_time_limit(name, ran_for.saturating_sub(time_in_inner_runs));
+    }
+    (value, Sources(reads))
 }
 
 /// The name of the derived value running now, if any.
@@ -117,10 +143,10 @@ pub fn refuse_write_while_running(value_name: &str, written_at: &Location<'stati
     }
 }
 
-fn refuse_run_past_time_limit(name: &str, ran_for: Duration) {
+fn refuse_run_past_time_limit(name: &str, own_time: Duration) {
     assert!(
-        ran_for <= TIME_LIMIT,
-        "the derived value `{name}` ran longer than the time limit of {} ms: move its work into a worker value",
-        TIME_LIMIT.as_millis()
+        own_time <= DERIVED_RUN_TIME_LIMIT,
+        "the value `{name}` was worked out for longer than the time limit of {} ms: move the work into a worker value",
+        DERIVED_RUN_TIME_LIMIT.as_millis()
     );
 }

@@ -94,9 +94,11 @@ missed read.
   value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
-- **The time limit** (#325): a derived value, or a worker value's inputs, that runs longer than the limit panics in
-  debug builds, which fails a script on the test host, naming the value. The limit is 4 ms, in one place in
-  `graph.rs`, until #334 sets it from a measurement of the debug build. Release builds time nothing.
+- **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
+  panics in debug builds, which fails a script on the test host, naming the value. Its own run leaves out the time
+  of the values it brings up to date inside it, so the panic names the value to fix. The limit is 4 ms of the clock
+  on the wall, in one place in `graph.rs`, until #334 sets it from a measurement of the debug build; a test sets a
+  fixed clock with `set_time_limit_clock`. Release builds time nothing.
 
 ### Worker values
 
@@ -112,12 +114,20 @@ own result. It holds exactly what its view shows.
   caller, which sends it where the work runs, such as the app's storage thread for work that reads the library
   (ADR 0008, ADR 0012); the graph never learns what storage is. There is no async runtime.
 - **The answering path.** The work answers on its own thread through the request, with the request's number. The
-  answer waits in the worker value's channel, and the wake the kit gives with `set_wake`, the host's, brings the
-  interface thread round, where `take_in_answers` writes it and stamps the value. A read of a worker value also takes
-  in what waits, so an answer already there when the work starts is taken in within the same frame.
-- **A stale answer.** An answer to a request that is no longer the latest, or to a worker value whose scope was
-  dropped, is dropped. A newer request or the drop sets the old request's stop flag, which the work can check to stop
-  early.
+  answer waits in the worker value's channel, and the wake the kit gives with `set_interface_thread_wake`, the
+  host's, brings the interface thread round. The wake is read when the answer is sent, so a request sent before the
+  wake was set still calls it. There the kit calls `take_in_answers` before the frame, which writes each answer and
+  stamps its value.
+- **Within a frame.** A read takes in an answer only right after it sent a request, so an answer already there when
+  the work starts is taken in within the same frame. Any other answer waits for `take_in_answers`, so one frame sees
+  one state of each worker value, and the check switch's second run of a derived value sees the state its first run
+  saw.
+- **A stale answer.** A newer request or the drop of the worker value's scope sets the old request's stop flag, which
+  the work can check to stop early. An answer to a request whose flag is set is dropped with no wake, and the worker
+  thread does not start a request whose flag was set while it waited.
+- **A panic in the work.** The worker thread catches it and sends its message back with the request's number;
+  `take_in_answers` then panics on the interface thread, naming the worker value: "the work of the worker value
+  `note search` panicked: ...". A failure the work expects belongs in its own result.
 - **The check switch** works out a worker value's inputs again and fails when they differ from the latest request's.
 
 ## Views and components

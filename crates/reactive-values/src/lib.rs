@@ -7,8 +7,9 @@
 //! [`scope`]'s function, and a value made by screen code holds only [`ValueData`].
 //!
 //! A [`Worker`] value is worked out off the interface thread: each change of its inputs sends a numbered request to
-//! the work, whose answer comes back with the wake given to [`set_wake`]. In a debug build a derived value that runs
-//! longer than the time limit panics naming it.
+//! the work, whose answer comes back with the wake given to [`set_interface_thread_wake`] and is written by
+//! [`take_in_answers`]. In a debug build a derived value whose own run is longer than the time limit panics naming
+//! it.
 
 mod arena;
 mod check;
@@ -22,9 +23,10 @@ mod worker;
 pub use arena::{ScopeOwner, live_values, scope};
 pub use check::{CheckSwitch, MissedRead, check_derived_values, set_check_switch};
 pub use derived::{Derived, derived, derived_for_kit};
-pub use graph::revision;
+pub use graph::{revision, set_time_limit_clock};
 pub use reactive::{Reactive, ValueData};
 pub use read::{Mapped, Readable};
 pub use worker::{
-    StopFlag, WorkRequest, Worker, WorkerState, set_wake, take_in_answers, worker, worker_on,
+    StopFlag, WorkRequest, Worker, WorkerState, set_interface_thread_wake, take_in_answers, worker,
+    worker_on,
 };
