@@ -198,9 +198,15 @@ impl<A: App> WindowHost<A> {
         self.wake_at
     }
 
+    /// Whether the time the app asked to be woken at has come by `now`, and it is not woken yet.
+    #[must_use]
+    pub fn wake_is_due(&self, now: HostTime) -> bool {
+        self.wake_at.is_some_and(|wake_at| wake_at <= now)
+    }
+
     /// Wakes the app if the time it asked to be woken at has come by `now`.
     pub fn wake_if_due(&mut self, now: HostTime) {
-        if self.wake_at.is_some_and(|wake_at| wake_at <= now) {
+        if self.wake_is_due(now) {
             self.wake_at = None;
             self.deliver(now, HostEventKind::Wake);
         }

@@ -245,7 +245,7 @@ impl<A: App> DesktopLoop<A> {
 impl<A: App> ApplicationHandler for DesktopLoop<A> {
     fn new_events(&mut self, _event_loop: &dyn ActiveEventLoop, cause: StartCause) {
         let now = self.now();
-        if let (StartCause::ResumeTimeReached { .. }, Some(open)) =
+        if let (StartCause::ResumeTimeReached { .. } | StartCause::Poll, Some(open)) =
             (cause, self.open_window.as_mut())
         {
             open.host.wake_if_due(now);
@@ -290,7 +290,7 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         let now = self.now();
         if let Some(open) = self.open_window.as_mut() {
             open.host.end_turn(now);
-            if !open.host.wants_frame() {
+            if !open.host.wants_frame() && !open.host.wake_is_due(now) {
                 warm_up_step(open, &mut self.warm_up, self.frame_log.as_ref());
             }
         }
