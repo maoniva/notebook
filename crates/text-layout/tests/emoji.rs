@@ -230,3 +230,28 @@ fn a_character_the_bundled_fonts_cover_is_an_emoji_when_the_emoji_variation_sele
     );
     assert_eq!(draws_from_the_emoji_font("a©b"), [false]);
 }
+
+#[test]
+fn a_glyph_run_of_the_emoji_font_names_its_file_and_one_of_a_bundled_font_names_none() {
+    let paragraph = with_emoji_font().lay_out_paragraph(Paragraph::plain("a😀b", BODY), WIDE);
+    let mut display_list = DisplayList::new();
+    paragraph.draw(
+        Point::default(),
+        TextColours {
+            ink: Colour::BLACK,
+            highlight: Colour::WHITE,
+        },
+        &mut display_list,
+    );
+
+    let files: Vec<Option<&Path>> = display_list
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::GlyphRun(glyph_run) => Some(glyph_run.font.file()),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(files, [None, Some(Path::new(TEST_EMOJI_FONT)), None]);
+}

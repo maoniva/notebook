@@ -127,7 +127,8 @@ impl Fonts {
                 }
                 self.font_data_by_blob.insert(
                     (blob_id, index),
-                    FontData::new(Arc::clone(&shared_bytes), index),
+                    FontData::new(Arc::clone(&shared_bytes), index)
+                        .mapped_from(Arc::from(font_file)),
                 );
             }
         }
