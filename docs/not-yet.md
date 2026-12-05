@@ -255,6 +255,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Saved note heights, a saved viewport anchor and written days in a generated library. | `notebook-test-support` (`content.rs`), once `text-layout` can measure a note |
 | Generated multi-device runs of undo, formats, list kinds and indents, moving or copying a note, deleting a notebook, the written day, a launch with edits unsaved, pages of more than one slice, and `changesAvailable`; and shrinking a run on the real Worker (`docs/design/sync.md`, "Generated multi-device runs"). | `notebook-test-support` (`generated_run`) |
 | The in-memory server's rules on request bodies and sockets. It never answers `tooLarge` or `badRequest`, and has no hello deadline or ping; the Worker's own tests cover them. | `sync-test-server`, with requests as text |
+| A test of the 10 s connect and 30 s request timeouts. They are constants that no test can make short. | `notebook-sync-net` (`network_server.rs`, `server_socket.rs`), with the timeouts passed in |
 | TLS checked by a test. The local Worker is plain HTTP. | `notebook-sync-net`'s tests, with a certificate the test makes |
 | The key store in a window a script drives. It answers unavailable, so a script on a real window cannot sync. | `host-driving` |
 
