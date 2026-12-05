@@ -1,13 +1,10 @@
-use notebook_model::{NoteId, NotebookId};
+use notebook_model::{FIRST_NOTEBOOK_NAME, NoteId, NotebookId};
 use notebook_store::{ChangeNumber, ContentId, PartTransaction, StoreError};
 
 use crate::sync_tables::read_agreed;
 
-/// The name the app gives the first notebook of a library that holds none.
-pub const STARTER_NOTEBOOK_NAME: &str = "Notebook";
-
 /// The device's untouched starter notebook, if the file holds one: its only notebook, named
-/// [`STARTER_NOTEBOOK_NAME`], with every note in it blank.
+/// [`FIRST_NOTEBOOK_NAME`], with every note in it blank.
 pub fn untouched_starter_notebook(
     transaction: &mut PartTransaction<'_>,
 ) -> Result<Option<NotebookId>, StoreError> {
@@ -15,7 +12,7 @@ pub fn untouched_starter_notebook(
     let [notebook] = notebooks.as_slice() else {
         return Ok(None);
     };
-    if notebook.name != STARTER_NOTEBOOK_NAME {
+    if notebook.name != FIRST_NOTEBOOK_NAME {
         return Ok(None);
     }
     for note in transaction.read_notebook_notes(notebook.id)? {
@@ -36,7 +33,7 @@ pub fn starter_notebook_to_drop(
     let notebooks = transaction.read_notebooks()?;
     let still_untouched = notebooks
         .iter()
-        .any(|notebook| notebook.id == starter && notebook.name == STARTER_NOTEBOOK_NAME);
+        .any(|notebook| notebook.id == starter && notebook.name == FIRST_NOTEBOOK_NAME);
     if !still_untouched || on_the_server(transaction, ContentId::Notebook(starter))? {
         return Ok(Vec::new());
     }

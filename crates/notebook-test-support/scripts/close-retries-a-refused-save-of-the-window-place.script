@@ -1,0 +1,26 @@
+# A close request whose save holds only the window's place, with nothing typed, keeps the window open while storage
+# refuses that save, and tries it again every 500 ms, as it does a save of edits (`close-retries-refused-saves`). The
+# window closes once storage takes it, and the library file holds the new place.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+window placed 900 by 700 at 40 30
+refresh
+storage refuses saves
+close window
+expect saves refused
+expect window stays open
+wait 500 ms
+expect saves refused
+expect window stays open
+
+storage accepts saves
+wait 500 ms
+expect saves saved
+expect window closes
+expect saved window place 900 by 700 at 40 30

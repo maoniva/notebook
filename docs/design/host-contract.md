@@ -621,7 +621,9 @@ The document exposes **the input text**: a stretch of the app's text around the 
   selection anchor and selection head, so the head may come before the anchor; a caret has both equal.
 - **Blocks are joined by one `"\n"`**, and so are the last block of a note and the first of the next. A replacement
   that contains `"\n"` splits a block, and one that removes a `"\n"` joins two; what that means is
-  `notebook-editor`'s. The document turns `"\r\n"` and `"\r"` in replaced text into `"\n"`.
+  `notebook-editor`'s. The document takes `"\r\n"` and each other character of `Block::LINE_BREAKS` in replaced
+  text as `"\n"`: a carriage return, a vertical tab, a form feed, a next line (U+0085), a line separator (U+2028)
+  and a paragraph separator (U+2029). Composing text leaves them out.
 - **The input text is a stretch, not the whole notebook.** A notebook can hold millions of bytes in blocks that are
   not loaded, and no platform needs it whole. The input text covers at least the selection and the blocks on screen.
   When the selection moves near its edge, the app moves the stretch, and every offset shifts: that is reported as a

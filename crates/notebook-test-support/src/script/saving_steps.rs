@@ -35,6 +35,11 @@ pub const SAVING_STEPS: &[(&str, ReadStep)] = &[
             false,
         ))))
     }),
+    ("storage refuses reads of blocks", |_| {
+        Ok(Step::Input(InputStep::Storage(
+            StorageStep::RefuseBlockReads,
+        )))
+    }),
     ("storage holds replies back", |_| {
         Ok(Step::Input(InputStep::Storage(StorageStep::Replies(
             StorageReplies::HeldBack,
@@ -197,6 +202,7 @@ fn read_expect_viewport_anchor(values: &mut Values) -> Result<Step, String> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StorageStep {
     RefuseSaves(bool),
+    RefuseBlockReads,
     TakesTime(Duration),
     Replies(StorageReplies),
     /// Lets the replies held back through, in order, up to the reply to the first search for this text held back.

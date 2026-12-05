@@ -4,6 +4,7 @@
 mod account;
 mod admission;
 mod base64url;
+mod bodies;
 mod device;
 mod envelope;
 mod keys;

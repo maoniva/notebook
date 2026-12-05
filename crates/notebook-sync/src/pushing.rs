@@ -1,7 +1,7 @@
 use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{
     CLIENT_PUSH_PAYLOAD_BYTES, Generation, PUSH_RECORDS, PushReply, PushRequest, PushResult,
-    RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord,
+    RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord, Version,
 };
 
 use crate::access::SyncAccess;
@@ -15,6 +15,7 @@ struct SentRecord {
     name: RecordName,
     id: ContentId,
     change_number: ChangeNumber,
+    expected_version: Option<Version>,
     payload: Option<Vec<u8>>,
 }
 
@@ -25,12 +26,14 @@ pub struct PushBatch {
     deletions: Vec<(RecordDeletion, SentRecord)>,
     settled: Vec<PushedRecord>,
     sealed_bytes: usize,
+    closed: bool,
 }
 
 impl PushBatch {
-    /// Whether it holds as many records or bytes as a push may.
+    /// Whether it holds as many records or bytes as a push may, or a record that did not fit closed it.
     pub const fn is_full(&self) -> bool {
-        self.saves.len() + self.deletions.len() >= PUSH_RECORDS
+        self.closed
+            || self.saves.len() + self.deletions.len() >= PUSH_RECORDS
             || self.sealed_bytes >= CLIENT_PUSH_PAYLOAD_BYTES
     }
 
@@ -46,14 +49,25 @@ impl PushBatch {
 
     /// Adds the record of `queued`: a save of its payload sealed under `nonce`, a deletion, or nothing to send when
     /// its payload is what was agreed or it never reached the server.
+    ///
+    /// A payload sealed past [`sync_protocol::PAYLOAD_BYTES`] is left out, neither sent nor settled, so it stays
+    /// queued. A save that would take a batch that sends something past [`CLIENT_PUSH_PAYLOAD_BYTES`] is left out too
+    /// and closes the batch, so it waits for the next push.
     pub fn add(&mut self, access: &SyncAccess, queued: QueuedRecord, nonce: [u8; 12]) {
         let QueuedRecord { change, agreed, .. } = queued;
-        let id = change.id;
-        let change_number = change.change_number;
+        let (id, change_number) = (change.id, change.change_number);
         let name =
             RecordName::parse(&record_name(id)).expect("a record name the client makes is valid");
         let expected_version = agreed.as_ref().and_then(|agreed| agreed.version);
-        match (change.content.as_ref().map(payload), agreed) {
+        let plain = change.content.as_ref().map(payload);
+        let sent = SentRecord {
+            name,
+            id,
+            change_number,
+            expected_version,
+            payload: plain.clone(),
+        };
+        match (plain, agreed) {
             (Some(plain), Some(agreed)) if agreed.version.is_some() && plain == agreed.base => {
                 self.settled.push(PushedRecord::Settled {
                     id,
@@ -61,30 +75,7 @@ impl PushBatch {
                     forget: false,
                 });
             }
-            (Some(plain), _) => {
-                let sealed = access
-                    .payload_key
-                    .seal(nonce, &plain, name.as_str().as_bytes());
-                self.sealed_bytes += sealed.len();
-                let save = RecordSave {
-                    name: name.clone(),
-                    kind: RecordKind::parse(record_kind(id))
-                        .expect("a record kind the client makes is valid"),
-                    parent: None,
-                    writer: access.writer.clone(),
-                    expected_version,
-                    payload: RecordPayload::new(sealed).expect("a payload the client seals fits"),
-                };
-                self.saves.push((
-                    save,
-                    SentRecord {
-                        name,
-                        id,
-                        change_number,
-                        payload: Some(plain),
-                    },
-                ));
-            }
+            (Some(_), _) => self.add_save(access, sent, nonce),
             (None, None) => self.settled.push(PushedRecord::Settled {
                 id,
                 change_number,
@@ -92,20 +83,38 @@ impl PushBatch {
             }),
             (None, Some(_)) => {
                 let deletion = RecordDeletion {
-                    name: name.clone(),
+                    name: sent.name.clone(),
                     expected_version,
                 };
-                self.deletions.push((
-                    deletion,
-                    SentRecord {
-                        name,
-                        id,
-                        change_number,
-                        payload: None,
-                    },
-                ));
+                self.deletions.push((deletion, sent));
             }
         }
+    }
+
+    fn add_save(&mut self, access: &SyncAccess, sent: SentRecord, nonce: [u8; 12]) {
+        let plain = sent.payload.as_deref().unwrap_or_default();
+        let sealed = access
+            .payload_key
+            .seal(nonce, plain, sent.name.as_str().as_bytes());
+        let sealed_length = sealed.len();
+        let Some(payload) = RecordPayload::new(sealed) else {
+            return;
+        };
+        if !self.sends_nothing() && self.sealed_bytes + sealed_length > CLIENT_PUSH_PAYLOAD_BYTES {
+            self.closed = true;
+            return;
+        }
+        self.sealed_bytes += sealed_length;
+        let save = RecordSave {
+            name: sent.name.clone(),
+            kind: RecordKind::parse(record_kind(sent.id))
+                .expect("a record kind the client makes is valid"),
+            parent: None,
+            writer: access.writer.clone(),
+            expected_version: sent.expected_version,
+            payload,
+        };
+        self.saves.push((save, sent));
     }
 
     /// The push request, with notebooks saved before notes and notes before blocks, so the other device meets each
@@ -119,11 +128,12 @@ impl PushBatch {
             .map(|(deletion, _)| deletion.clone())
             .collect();
         PushRequest::new(generation, saves, deletions)
-            .expect("a batch within the client's limits is a push")
+            .expect("a batch holds at most 400 records and 2,000,000 sealed bytes")
     }
 
-    /// What to store of the push's `reply`, and the server's copies of the records that conflicted.
-    pub fn results(self, reply: PushReply) -> (Vec<PushedRecord>, Vec<ServerRecord>) {
+    /// What to store of the push's `reply`, the server's copies of the records that conflicted, and the records
+    /// answered `tombstone`.
+    pub fn results(self, reply: PushReply) -> PushResults {
         let sent: Vec<SentRecord> = self
             .saves
             .into_iter()
@@ -132,6 +142,7 @@ impl PushBatch {
             .collect();
         let mut pushed = self.settled;
         let mut conflicts = Vec::new();
+        let mut tombstoned = Vec::new();
         for result in reply.results {
             let name = match &result {
                 PushResult::Saved { name, .. }
@@ -162,14 +173,26 @@ impl PushBatch {
                     id: record.id,
                     version: None,
                 }),
-                PushResult::Tombstone { version, .. } => pushed.push(PushedRecord::VersionMoved {
-                    id: record.id,
-                    version: Some(version),
-                }),
+                PushResult::Tombstone { version, .. } => tombstoned.push((record.id, version)),
             }
         }
-        (pushed, conflicts)
+        PushResults {
+            pushed,
+            conflicts,
+            tombstoned,
+        }
     }
+}
+
+/// What a push's reply says to do.
+#[derive(Debug)]
+pub struct PushResults {
+    /// What to store of each record.
+    pub pushed: Vec<PushedRecord>,
+    /// The server's copies of the records that conflicted.
+    pub conflicts: Vec<ServerRecord>,
+    /// The records answered `tombstone`, each with the tombstone's version, whose storing is left to the caller.
+    pub tombstoned: Vec<(ContentId, Version)>,
 }
 
 const fn kind_rank(id: ContentId) -> u8 {

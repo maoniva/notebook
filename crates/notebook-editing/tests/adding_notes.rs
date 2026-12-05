@@ -79,3 +79,102 @@ fn adding_a_note_is_refused_when_the_end_of_the_notebook_is_not_loaded() {
         Err(Refusal::NeighbourNotLoaded)
     );
 }
+
+fn removed(gone: u8) -> Edit {
+    Edit::RemoveNote { note: note(gone) }
+}
+
+#[test]
+fn removing_a_note_whose_start_or_end_is_not_loaded_is_refused() {
+    let before = blocks(&[
+        written((1, 1, 0x40), BODY, "a0"),
+        written((2, 2, 0x40), BODY, "b0"),
+    ]);
+    let run = |reaches_start, reaches_end| LoadedRun {
+        blocks: &before,
+        reaches_start,
+        reaches_end,
+    };
+    let planned = |gone, run| plan_edit(&removed(gone), run, caret(1, "a0", 0)).map(|_| ());
+
+    assert_eq!(
+        [
+            planned(1, run(false, true)),
+            planned(2, run(true, false)),
+            planned(1, run(true, false)),
+            planned(2, run(false, true)),
+        ],
+        [
+            Err(Refusal::NeighbourNotLoaded),
+            Err(Refusal::NeighbourNotLoaded),
+            Ok(()),
+            Ok(()),
+        ]
+    );
+}
+
+#[test]
+fn removing_a_note_removes_its_blocks_and_its_inverse_puts_it_back_after_the_note_before() {
+    let before = blocks(&[
+        written((1, 1, 0x40), BODY, "a0"),
+        written((2, 2, 0x40), BODY, ""),
+        written((2, 3, 0x80), BODY, ""),
+        written((3, 4, 0x40), BODY, "c0"),
+    ]);
+    let selection = caret(1, "a0", 2);
+
+    let planned = plan_edit(&removed(2), whole_run(&before), selection).expect("a note removed");
+
+    assert_eq!(planned.patch.put_notes, []);
+    assert_eq!(planned.patch.put, []);
+    assert_eq!(planned.patch.remove, [id(2), id(3)]);
+    assert_eq!(planned.patch.remove_notes, [note(2)]);
+    assert_eq!(planned.patch.selection, selection);
+    assert_eq!(
+        planned.inverse.put_notes,
+        [PutNote {
+            note: note(2),
+            place: NotePlace::After(note(1)),
+        }]
+    );
+    assert_eq!(planned.inverse.put, before[1..3]);
+    assert_eq!(planned.inverse.remove, []);
+    assert_eq!(planned.inverse.remove_notes, []);
+    assert_eq!(planned.inverse.selection, selection);
+}
+
+#[test]
+fn the_inverse_of_removing_the_first_note_puts_it_back_before_the_next_note() {
+    let before = blocks(&[
+        written((1, 1, 0x40), BODY, ""),
+        written((2, 2, 0x40), BODY, "b0"),
+    ]);
+
+    let planned =
+        plan_edit(&removed(1), whole_run(&before), caret(2, "b0", 0)).expect("a note removed");
+
+    assert_eq!(
+        planned.inverse.put_notes,
+        [PutNote {
+            note: note(1),
+            place: NotePlace::Before(note(2)),
+        }]
+    );
+}
+
+#[test]
+fn the_inverse_of_removing_the_only_note_puts_it_back_at_the_end() {
+    let before = blocks(&[written((1, 1, 0x40), BODY, "")]);
+
+    let planned =
+        plan_edit(&removed(1), whole_run(&before), caret(1, "", 0)).expect("a note removed");
+
+    assert_eq!(
+        planned.inverse.put_notes,
+        [PutNote {
+            note: note(1),
+            place: NotePlace::AtEnd,
+        }]
+    );
+    assert_eq!(planned.patch.remove, [id(1)]);
+}

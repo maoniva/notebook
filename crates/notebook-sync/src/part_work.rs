@@ -7,17 +7,23 @@ use notebook_store::{
 };
 use sync_protocol::{Cursor, Generation, Version};
 
+mod beside_tombstone;
+mod losing_blocks;
+mod queue_reading;
 mod reading_beside;
 
+use beside_tombstone::queue_beside_tombstone;
+pub use losing_blocks::NoteLosingBlocks;
+use losing_blocks::read_notes_losing_blocks;
+use queue_reading::read_queued_records;
 use reading_beside::read_beside;
 
-use crate::payloads::content_from_payload;
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
-    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, forget_agreed,
-    forget_left_library, parent_of, point_at_library, read_agreed, read_agreed_children,
-    read_cursor, read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed,
-    write_cursor, write_session, write_version,
+    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, count_agreed,
+    forget_agreed, forget_left_library, point_at_library, read_agreed, read_cursor,
+    read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed, write_cursor,
+    write_session, write_tombstone_version, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -44,6 +50,8 @@ pub enum SyncPartWork {
     RecordsPushed(Vec<PushedRecord>),
     /// Read the row of `sync_library`.
     ReadSyncLibrary,
+    /// Count the records this device and the server agreed on.
+    CountAgreed,
     /// Point the file at a library the device joins: forget every version, keep every base, and queue every
     /// notebook, note and block; first finding the device's untouched starter notebook, if it has one.
     JoinLibrary(JoinedLibrary),
@@ -63,7 +71,20 @@ pub enum SyncPartWork {
     },
     /// Mark the records of a page pulled from the start as held by the server.
     ConfirmRecords(Vec<ContentId>),
-    /// Read up to `count` records still unconfirmed after `after`, blocks first, then notes, then notebooks.
+    /// Queue what `record`, answered `tombstone` at `version`, needs that the file holds, each with its version
+    /// forgotten and its base kept so that it is sent and merges as before: a block's note; a note's notebook, when
+    /// `after` is `None`, and its agreed blocks after `after`; at most [`BESIDE_TOMBSTONE_RECORDS`] records a piece.
+    /// The last piece stores the tombstone's version for `record`, so that a round ending before it sends `record`
+    /// against its old version again, and is answered `tombstone` again.
+    QueueBesideTombstone {
+        /// The record answered `tombstone`.
+        record: ContentId,
+        /// The tombstone's version.
+        version: Version,
+        /// The block to queue after, or `None` for the first piece.
+        after: Option<ContentId>,
+    },
+    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then notebooks.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
         after: Option<ContentId>,
@@ -101,6 +122,14 @@ pub enum PushedRecord {
         /// The version to send against next.
         version: Option<Version>,
     },
+    /// Answered `tombstone`: the record is sent again against the tombstone's version, with an empty base, as the
+    /// server holds no copy of it to merge against.
+    Tombstoned {
+        /// The record.
+        id: ContentId,
+        /// The tombstone's version.
+        version: Version,
+    },
 }
 
 /// A record a merge reads, with its place in the server's copy when it is a block.
@@ -131,6 +160,9 @@ pub struct MergeReading {
     pub related: Vec<ReadRecord>,
     /// The notebooks the server deleted that hold a note on this device.
     pub notebooks_holding_notes: Vec<NotebookId>,
+    /// Each note not in Recently Deleted that a block read leaves: a block of it here whose server's copy is gone or
+    /// is in another note.
+    pub notes_losing_blocks: Vec<NoteLosingBlocks>,
 }
 
 /// A place in a note as stored: the block that holds it and the order key after it.
@@ -182,6 +214,8 @@ pub enum PartWorkAnswer {
     Done,
     /// The row of `sync_library`.
     SyncLibrary(SyncLibraryRow),
+    /// How many records this device and the server agreed on.
+    AgreedCount(u64),
     /// The file is pointed at the library joined; the device's untouched starter notebook, if it had one.
     Joined {
         /// The starter notebook.
@@ -191,7 +225,17 @@ pub enum PartWorkAnswer {
     StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
     /// The records still unconfirmed, in order.
     Unconfirmed(Vec<ContentId>),
+    /// The records queued beside a record answered `tombstone`, and the last block read when more may follow.
+    QueuedBeside {
+        /// The records queued.
+        queued: Vec<ContentId>,
+        /// The block the next piece starts after, or `None` when every one is queued.
+        last: Option<ContentId>,
+    },
 }
+
+/// The most of a note's agreed blocks one piece of part work queues beside a record answered `tombstone`.
+pub const BESIDE_TOMBSTONE_RECORDS: u32 = 64;
 
 impl SyncPartWork {
     /// Runs the work in `transaction`.
@@ -222,6 +266,7 @@ impl SyncPartWork {
             Self::ReadSyncLibrary => {
                 Ok(PartWorkAnswer::SyncLibrary(read_sync_library(transaction)?))
             }
+            Self::CountAgreed => Ok(PartWorkAnswer::AgreedCount(count_agreed(transaction)?)),
             Self::JoinLibrary(joined) => {
                 let starter = untouched_starter_notebook(transaction)?;
                 point_at_library(transaction, joined)?;
@@ -250,52 +295,16 @@ impl SyncPartWork {
                 confirm_records(transaction, records)?;
                 Ok(PartWorkAnswer::Done)
             }
+            Self::QueueBesideTombstone {
+                record,
+                version,
+                after,
+            } => queue_beside_tombstone(transaction, *record, *version, *after),
             Self::ReadUnconfirmed { after, count } => Ok(PartWorkAnswer::Unconfirmed(
                 read_unconfirmed(transaction, *after, *count)?,
             )),
         }
     }
-}
-
-fn read_queued_records(
-    transaction: &mut PartTransaction<'_>,
-    after: ChangeNumber,
-    count: u32,
-) -> Result<Vec<QueuedRecord>, StoreError> {
-    let changes = transaction.read_change_queue(after, count)?;
-    let mut queued = Vec::with_capacity(changes.len());
-    for change in changes {
-        let agreed = read_agreed(transaction, change.id)?;
-        let held_back = match (&change.content, &agreed) {
-            (None, Some(agreed)) => deletion_held_back(transaction, change.id, agreed)?,
-            _ => false,
-        };
-        queued.push(QueuedRecord {
-            change,
-            agreed,
-            held_back,
-        });
-    }
-    Ok(queued)
-}
-
-fn deletion_held_back(
-    transaction: &mut PartTransaction<'_>,
-    id: ContentId,
-    agreed: &Agreed,
-) -> Result<bool, StoreError> {
-    if let ContentId::Notebook(_) = id {
-        return Ok(!read_agreed_children(transaction, id, 1)?.is_empty());
-    }
-    let Some(parent) = content_from_payload(id, &agreed.base)
-        .ok()
-        .and_then(|content| parent_of(&content))
-        .filter(|parent| matches!(parent, ContentId::Note(_)))
-    else {
-        return Ok(false);
-    };
-    Ok(transaction.read_content(parent)?.content.is_none()
-        && read_agreed(transaction, parent)?.is_some())
 }
 
 fn read_for_merge(
@@ -340,6 +349,7 @@ fn read_for_merge(
             reading.notebooks.push((notebook, change_number));
         }
     }
+    reading.notes_losing_blocks = read_notes_losing_blocks(transaction, to_read, &reading.records)?;
     Ok(reading)
 }
 
@@ -389,6 +399,9 @@ fn store_pushed(
             transaction.settle_change(*id, *change_number)?;
         }
         PushedRecord::VersionMoved { id, version } => write_version(transaction, *id, *version)?,
+        PushedRecord::Tombstoned { id, version } => {
+            write_tombstone_version(transaction, *id, *version)?;
+        }
     }
     Ok(())
 }

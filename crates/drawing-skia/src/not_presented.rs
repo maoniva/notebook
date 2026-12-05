@@ -2,12 +2,61 @@
 /// the refusal that reaches this count is itself [`NotPresented::RefusedEveryTime`].
 pub const FRAMES_REFUSED_BEFORE_GIVING_UP: u32 = 120;
 
+/// How many frames in a row may find the swapchain out of date or its surface lost before drawing again stops.
+///
+/// It is ten seconds at 60 Hz, longer than a resize takes, and the frame that reaches it is itself
+/// [`NotPresented::RefusedEveryTime`].
+pub const FRAMES_MADE_AGAIN_BEFORE_GIVING_UP: u32 = 600;
+
+/// How many frames in a row were not presented since the last that was, of two kinds counted apart.
+///
+/// The kinds are frames refused, and frames with the swapchain out of date or its surface lost, which is made again
+/// for the next frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NotPresentedInARow {
+    /// Frames the swapchain or Skia refused.
+    pub refused: u32,
+    /// Frames with the swapchain out of date or its surface lost.
+    pub made_again: u32,
+}
+
+impl NotPresentedInARow {
+    /// None of either kind, as after a frame presented.
+    pub const NONE: Self = Self {
+        refused: 0,
+        made_again: 0,
+    };
+}
+
+/// Why the swapchain gave no image to draw into, or did not present one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SwapchainStatus {
+    /// The window changed, as when its size did, and the swapchain is made again for it.
+    OutOfDate,
+    /// The window's surface was lost, and is made again with the swapchain.
+    SurfaceLost,
+    /// Vulkan failed otherwise, with the result named.
+    Failed(String),
+}
+
+impl SwapchainStatus {
+    /// The status, as the frame log writes it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::OutOfDate => "OutOfDate",
+            Self::SurfaceLost => "SurfaceLost",
+            Self::Failed(result) => result,
+        }
+    }
+}
+
 /// Why a frame did not reach the window, which keeps the last frame presented there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotPresented {
-    /// The swapchain gave no image to draw into, for the reason named, such as `OutOfDate` when the window changed
-    /// size; it is made again for the next frame.
-    NoSwapchainImage(String),
+    /// The swapchain gave no image to draw into, or did not present it, as the status says; it is made again for the
+    /// next frame.
+    NoSwapchainImage(SwapchainStatus),
     /// Skia or Vulkan refused the frame.
     Refused(String),
     /// The window has no area, as when it is minimised, so nothing is drawn until it has one again.
@@ -15,8 +64,9 @@ pub enum NotPresented {
     /// The graphics card was lost, as when its driver was reset, for the reason named: this renderer draws nothing
     /// more, and the host draws with another.
     DeviceLost(String),
-    /// The last [`FRAMES_REFUSED_BEFORE_GIVING_UP`] frames were each refused, the last for the reason named: drawing
-    /// again at once is not worth it, and the host draws with another renderer.
+    /// The last [`FRAMES_REFUSED_BEFORE_GIVING_UP`] frames were each refused, or the last
+    /// [`FRAMES_MADE_AGAIN_BEFORE_GIVING_UP`] each found the swapchain out of date or its surface lost, as the words
+    /// say with how many: drawing again at once is not worth it, and the host draws with another renderer.
     RefusedEveryTime(String),
 }
 
@@ -26,14 +76,12 @@ impl NotPresented {
     pub fn reason(&self) -> String {
         match self {
             Self::NoSwapchainImage(status) => {
-                format!("reason=no_swapchain_image status={status}")
+                format!("reason=no_swapchain_image status={}", status.name())
             }
             Self::Refused(why) => format!("reason=refused {why}"),
             Self::WindowHasNoArea => "reason=window_has_no_area".to_owned(),
             Self::DeviceLost(why) => format!("reason=device_lost {why}"),
-            Self::RefusedEveryTime(why) => {
-                format!("reason=refused_every_time frames={FRAMES_REFUSED_BEFORE_GIVING_UP} {why}")
-            }
+            Self::RefusedEveryTime(why) => format!("reason=refused_every_time {why}"),
         }
     }
 
@@ -51,30 +99,47 @@ impl NotPresented {
         matches!(self, Self::DeviceLost(_) | Self::RefusedEveryTime(_))
     }
 
-    /// How many frames have been refused in a row after this one, when `refused_before` were before it: one more for a
-    /// refusal; as many as before for a swapchain out of date, as while the window is resized, or a lost surface,
-    /// which are made again for the next frame; and none once the window has no area, which waits for a resize.
+    /// How many frames were not presented in a row with this one, when `before` were before it: one more made again
+    /// for a swapchain out of date, as while the window is resized, or a lost surface; one more refused for any other
+    /// failure worth drawing again at once; and none of either once the window has no area, which waits for a resize.
     #[must_use]
-    pub fn refused_in_a_row_after(&self, refused_before: u32) -> u32 {
+    pub const fn in_a_row_after(&self, before: NotPresentedInARow) -> NotPresentedInARow {
         match self {
-            Self::WindowHasNoArea => 0,
-            Self::NoSwapchainImage(status)
-                if matches!(status.as_str(), "OutOfDate" | "SurfaceLost") =>
-            {
-                refused_before
+            Self::WindowHasNoArea => NotPresentedInARow::NONE,
+            Self::NoSwapchainImage(SwapchainStatus::OutOfDate | SwapchainStatus::SurfaceLost) => {
+                NotPresentedInARow {
+                    made_again: before.made_again.saturating_add(1),
+                    ..before
+                }
             }
-            _ => refused_before.saturating_add(1),
+            Self::NoSwapchainImage(SwapchainStatus::Failed(_))
+            | Self::Refused(_)
+            | Self::DeviceLost(_)
+            | Self::RefusedEveryTime(_) => NotPresentedInARow {
+                refused: before.refused.saturating_add(1),
+                ..before
+            },
         }
     }
 
-    /// The failure, as the `refused_in_a_row`th frame refused in a row: [`Self::RefusedEveryTime`] from the
-    /// [`FRAMES_REFUSED_BEFORE_GIVING_UP`]th on, for a failure worth drawing again at once, and itself otherwise.
+    /// The failure, counted as `in_a_row` says: for a failure worth drawing again at once,
+    /// [`Self::RefusedEveryTime`] once [`FRAMES_REFUSED_BEFORE_GIVING_UP`] were refused in a row or
+    /// [`FRAMES_MADE_AGAIN_BEFORE_GIVING_UP`] made again, and itself otherwise.
     #[must_use]
-    pub fn counted(self, refused_in_a_row: u32) -> Self {
-        if self.is_worth_drawing_again_at_once()
-            && refused_in_a_row >= FRAMES_REFUSED_BEFORE_GIVING_UP
-        {
-            Self::RefusedEveryTime(self.reason())
+    pub fn counted(self, in_a_row: NotPresentedInARow) -> Self {
+        if !self.is_worth_drawing_again_at_once() {
+            return self;
+        }
+        if in_a_row.refused >= FRAMES_REFUSED_BEFORE_GIVING_UP {
+            Self::RefusedEveryTime(format!(
+                "frames={FRAMES_REFUSED_BEFORE_GIVING_UP} {}",
+                self.reason()
+            ))
+        } else if in_a_row.made_again >= FRAMES_MADE_AGAIN_BEFORE_GIVING_UP {
+            Self::RefusedEveryTime(format!(
+                "frames={FRAMES_MADE_AGAIN_BEFORE_GIVING_UP} {}",
+                self.reason()
+            ))
         } else {
             self
         }

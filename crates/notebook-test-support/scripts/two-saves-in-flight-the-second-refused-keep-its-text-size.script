@@ -1,0 +1,123 @@
+# Two saves in flight are matched to their own answers, the first saved and the second refused. The first, sent with
+# the read of the blocks before an edit in note 4, holds the edit and a larger text size; the second, sent when the
+# app goes to the background before the first is answered, holds a larger text size again and is refused. The newer
+# text size stays, unsaved, and is tried again 5 s later; the edit, saved, stays saved.
+
+note
+  body "Note 1."
+note
+  body "Note 2."
+note
+  body "Note 3."
+note
+  body "Note 4."
+note
+  body "Note 5."
+note
+  body "Note 6."
+note
+  body "Note 7."
+note
+  body "Note 8."
+note
+  body "Note 9."
+note
+  body "Note 10."
+note
+  body "Note 11."
+note
+  body "Note 12."
+note
+  body "Note 13."
+note
+  body "Note 14."
+note
+  body "Note 15."
+note
+  body "Note 16."
+note
+  body "Note 17."
+note
+  body "Note 18."
+note
+  body "Note 19."
+note
+  body "Note 20."
+note
+  body "Note 21."
+note
+  body "Note 22."
+note
+  body "Note 23."
+note
+  body "Note 24."
+note
+  body "Note 25."
+note
+  body "Note 26."
+note
+  body "Note 27."
+note
+  body "Note 28."
+note
+  body "Note 29."
+note
+  body "Note 30."
+note
+  body "Note 31."
+note
+  body "Note 32."
+note
+  body "Note 33."
+note
+  body "Note 34."
+note
+  body "Note 35."
+note
+  body "Note 36."
+note
+  body "Note 37."
+note
+  body "Note 38."
+note
+  body "Note 39."
+note
+  body "Note 40."
+host linux desktop
+app area 800 by 200
+launched at 2026-11-19 09:00:00
+
+refresh
+repeat 20 times, scroll 10 lines up, refresh
+click at 100 100
+type " Edited."
+press keys for larger text size
+expect text size 18
+refresh
+repeat 20 times, scroll 10 lines down, refresh
+expect saves none
+storage holds replies back
+repeat 20 times, scroll 10 lines up, refresh
+expect saves saved
+storage refuses saves
+press keys for larger text size
+expect text size 20
+app goes to background
+expect saves refused
+storage answers at once
+expect text size 20
+storage accepts saves
+app comes to foreground
+wait 5000 ms
+expect saves saved
+
+launch again
+refresh
+expect text size 20
+press keys for move to notebook start
+refresh
+scroll 10 lines down
+refresh
+expect note 4 blocks body "Note 4. Edited."
+scroll 5 lines down
+refresh

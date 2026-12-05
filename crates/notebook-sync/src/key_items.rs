@@ -38,6 +38,9 @@ fn item_bytes<const N: usize>(value: &SecretBytes) -> Option<[u8; N]> {
 }
 
 /// The library key a key store item holds, or `None` unless it is of the form this client writes.
+///
+/// It is public so that notebook-test-support's harness reads the key a device's key store holds the way the engine
+/// does, to seal a test's own record under it; the engine itself reads the key only inside the crate.
 pub fn library_key_of(value: &SecretBytes) -> Option<LibraryKey> {
     item_bytes(value).map(LibraryKey::new)
 }

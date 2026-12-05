@@ -78,5 +78,8 @@ pub fn plan_set_format(
         planned.patch.put.extend(part.patch.put);
         planned.inverse.put.extend(part.inverse.put);
     }
+    if planned.patch.put.is_empty() {
+        return Err(Refusal::ChangesNothing);
+    }
     Ok(planned)
 }

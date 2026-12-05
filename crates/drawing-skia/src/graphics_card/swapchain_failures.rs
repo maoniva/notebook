@@ -1,5 +1,5 @@
-use crate::NotPresented;
 use crate::vulkan::{NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings};
+use crate::{NotPresented, SwapchainStatus};
 
 pub(super) fn make_again(
     swapchain: &mut Swapchain,
@@ -26,9 +26,14 @@ pub(super) fn make_again(
 }
 
 pub(super) fn not_presented_after(failure: SwapchainFailure) -> NotPresented {
-    if failure == SwapchainFailure::DeviceLost {
-        NotPresented::DeviceLost(failure.name())
-    } else {
-        NotPresented::NoSwapchainImage(failure.name())
+    match failure {
+        SwapchainFailure::DeviceLost => NotPresented::DeviceLost(failure.name()),
+        SwapchainFailure::OutOfDate => NotPresented::NoSwapchainImage(SwapchainStatus::OutOfDate),
+        SwapchainFailure::SurfaceLost => {
+            NotPresented::NoSwapchainImage(SwapchainStatus::SurfaceLost)
+        }
+        SwapchainFailure::Failed(_) => {
+            NotPresented::NoSwapchainImage(SwapchainStatus::Failed(failure.name()))
+        }
     }
 }

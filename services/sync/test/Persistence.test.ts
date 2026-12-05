@@ -1,7 +1,7 @@
-import { prepareReply, type SessionToken } from "../src/Protocol/index.ts";
+import { prepareReply } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { admitDevice, claimedLibrary, Client } from "./Support/Client.ts";
+import { admitDevice, claimedLibrary, Client, tokenOf } from "./Support/Client.ts";
 import { recordAt, save, texts } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 import { Socket } from "./Support/Socket.ts";
@@ -19,14 +19,6 @@ afterAll(async () => {
   await server.miniflare.dispose();
   await removeState(state);
 });
-
-function tokenOf(token: SessionToken | null): SessionToken {
-  if (token === null) {
-    throw new Error("not signed in");
-  }
-
-  return token;
-}
 
 test("records, cursors and sessions survive a restart", async () => {
   const { client } = await claimedLibrary(server.base);

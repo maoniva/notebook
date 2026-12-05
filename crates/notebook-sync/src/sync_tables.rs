@@ -5,6 +5,10 @@ use sync_protocol::{
 
 use crate::payloads::content_from_payload;
 
+mod stored_values;
+
+use stored_values::{bad_row, integer, kind_and_id, number, stored_number};
+
 /// The engine's file part, `sync`: its library, what it and the server agreed on, and what it could not read.
 ///
 /// This module holds every statement on the engine's own tables, and none that names a table of storage's: the engine
@@ -205,8 +209,8 @@ pub fn read_cursor(transaction: &mut PartTransaction<'_>) -> Result<Option<Curso
     };
     Ok(Some(Cursor {
         generation: number(generation, Generation::new)?,
-        seq: number(integer(&row[1])?, Sequence::new)?,
-        floor: number(integer(&row[2])?, Sequence::new)?,
+        seq: number(integer(&row[1], "sync_library")?, Sequence::new)?,
+        floor: number(integer(&row[2], "sync_library")?, Sequence::new)?,
     }))
 }
 
@@ -262,20 +266,23 @@ pub fn confirm_records(
     Ok(())
 }
 
-/// Up to `count` records still unconfirmed, after `after` in their order: blocks first, then notes, then notebooks,
-/// each kind by id.
+/// Up to `count` records still unconfirmed, after `after` in their order: notes first, then blocks, then notebooks,
+/// each kind by id, so that a note kept from its deletion is no longer agreed when its blocks are applied.
 pub fn read_unconfirmed(
     transaction: &mut PartTransaction<'_>,
     after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<ContentId>, StoreError> {
-    let (after_kind, after_id) = after.map_or((3, Value::Bytes(Vec::new())), kind_and_id);
+    let (after_place, after_id) = after.map_or((-1, Value::Bytes(Vec::new())), |after| {
+        let (kind, id) = kind_and_id(after);
+        ((kind + 2) % 3, id)
+    });
     let rows = transaction.database().run(
         "SELECT record_kind, id FROM sync_records WHERE unconfirmed = 1 \
-         AND (record_kind < :kind OR (record_kind = :kind AND id > :id)) \
-         ORDER BY record_kind DESC, id LIMIT :count",
+         AND ((record_kind + 2) % 3 > :place OR ((record_kind + 2) % 3 = :place AND id > :id)) \
+         ORDER BY (record_kind + 2) % 3, id LIMIT :count",
         &[
-            (":kind", Value::Integer(after_kind)),
+            (":place", Value::Integer(after_place)),
             (":id", after_id),
             (":count", Value::Integer(i64::from(count))),
         ],
@@ -367,20 +374,24 @@ pub const fn parent_of(content: &Content) -> Option<ContentId> {
     }
 }
 
-/// Every record agreed whose base belongs to `parent`: the blocks of a note or the notes of a notebook, at most
-/// `count`.
+/// Every record agreed whose base belongs to `parent`: the blocks of a note or the notes of a notebook, by id, after
+/// `after` when it is given, at most `count`.
 pub fn read_agreed_children(
     transaction: &mut PartTransaction<'_>,
     parent: ContentId,
+    after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<(ContentId, Agreed)>, StoreError> {
     let (parent_kind, parent_id) = kind_and_id(parent);
+    let after = after.map_or(Value::Null, |after| kind_and_id(after).1);
     let rows = transaction.database().run(
         "SELECT id, version, base FROM sync_records \
-         WHERE record_kind = :kind AND parent_id = :parent ORDER BY id LIMIT :count",
+         WHERE record_kind = :kind AND parent_id = :parent AND (:after IS NULL OR id > :after) \
+         ORDER BY id LIMIT :count",
         &[
             (":kind", Value::Integer(parent_kind + 1)),
             (":parent", parent_id),
+            (":after", after),
             (":count", Value::Integer(i64::from(count))),
         ],
     )?;
@@ -428,6 +439,26 @@ pub fn write_version(
     Ok(())
 }
 
+/// Sets the version of a tombstone the server answered for `content`, with an empty base, which no payload equals,
+/// so that the record is sent against the tombstone's version and brought back under its name.
+pub fn write_tombstone_version(
+    transaction: &mut PartTransaction<'_>,
+    content: ContentId,
+    version: Version,
+) -> Result<(), StoreError> {
+    let (kind, id) = kind_and_id(content);
+    transaction.database().run(
+        "INSERT INTO sync_records (record_kind, id, version, base) VALUES (:kind, :id, :version, x'') \
+         ON CONFLICT (record_kind, id) DO UPDATE SET version = excluded.version, base = x''",
+        &[
+            (":kind", Value::Integer(kind)),
+            (":id", id),
+            (":version", stored_number(version.get())),
+        ],
+    )?;
+    Ok(())
+}
+
 /// Forgets what this device and the server agreed on for `content`, once the record is gone from both.
 pub fn forget_agreed(
     transaction: &mut PartTransaction<'_>,
@@ -441,32 +472,18 @@ pub fn forget_agreed(
     Ok(())
 }
 
-fn kind_and_id(content: ContentId) -> (i64, Value) {
-    match content {
-        ContentId::Notebook(notebook) => (0, Value::Bytes(notebook.id().to_bytes().to_vec())),
-        ContentId::Note(note) => (1, Value::Bytes(note.id().to_bytes().to_vec())),
-        ContentId::Block(block) => (2, Value::Bytes(block.id().to_bytes().to_vec())),
-    }
-}
-
-fn integer(value: &Value) -> Result<i64, StoreError> {
-    match value {
-        Value::Integer(number) => Ok(*number),
-        _ => Err(bad_row("a number of sync_library is not an integer")),
-    }
-}
-
-fn number<T>(stored: i64, new: impl Fn(u64) -> Option<T>) -> Result<T, StoreError> {
-    u64::try_from(stored)
-        .ok()
-        .and_then(new)
-        .ok_or_else(|| bad_row(format!("the number {stored} is out of its range")))
-}
-
-fn stored_number(number: u64) -> Value {
-    Value::Integer(i64::try_from(number).unwrap_or(i64::MAX))
-}
-
-fn bad_row(reason: impl Into<String>) -> StoreError {
-    StoreError::BadRow(reason.into())
+/// How many records this device and the server agreed on.
+pub fn count_agreed(transaction: &mut PartTransaction<'_>) -> Result<u64, StoreError> {
+    let rows = transaction
+        .database()
+        .run("SELECT count(*) FROM sync_records", &[])?;
+    number(
+        integer(
+            rows.first()
+                .and_then(|row| row.first())
+                .unwrap_or(&Value::Null),
+            "sync_records",
+        )?,
+        Some,
+    )
 }

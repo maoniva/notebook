@@ -24,7 +24,8 @@ typed_text="Synced through the Worker"
 largest_wait_seconds=5
 
 cd "$repository_root"
-livetree task --heavy -- cargo build --locked -p notebook-desktop --bin notebook-desktop
+livetree task --heavy -- cargo build --locked -p notebook-desktop --bin notebook-desktop \
+    -p notebook-test-support --bin read-sync-library
 
 rm -rf "$output_folder"
 mkdir -p "$output_folder/first/data" "$output_folder/second/data"
@@ -69,8 +70,9 @@ wait_for_frame() {
 }
 
 library_joined() {
-    sqlite3 "file:$output_folder/$1/library.sqlite?mode=ro" \
-        "SELECT count(*) FROM sync_library WHERE library_id IS NOT NULL" 2>/dev/null || echo 0
+    report=$(target/debug/read-sync-library "$output_folder/$1/library.sqlite") ||
+        { echo "sync-two-programs: the $1 program's library file could not be read; logs in $output_folder" >&2; exit 1; }
+    echo "$report" | sed -n 's/^joined: //p'
 }
 
 blocks_holding_text() {
@@ -83,10 +85,12 @@ first_pid=$!
 wait_for_frame first
 first_window=$(DISPLAY="$display" xdotool search --sync --name "^Notebook$" | head -n 1)
 waited=0
-until [ "$(library_joined first)" = 1 ]; do
+first_joined=$(library_joined first)
+until [ "$first_joined" = 1 ]; do
     sleep 0.1
     waited=$((waited + 1))
     [ "$waited" -lt 300 ] || { echo "sync-two-programs: the first program started no library; logs in $output_folder" >&2; exit 1; }
+    first_joined=$(library_joined first)
 done
 python3 tools/sync-library-key.py --store test-library-keys "$output_folder/first/data" "$output_folder/second/data"
 start_program second

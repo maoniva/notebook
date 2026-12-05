@@ -20,7 +20,10 @@ use crate::warm_up::CompiledProgram;
 use crate::{Image, ImageSize};
 use swapchain_failures::{make_again, not_presented_after};
 
-pub use crate::not_presented::{FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented};
+pub use crate::not_presented::{
+    FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented,
+    NotPresentedInARow, SwapchainStatus,
+};
 
 pub use crate::vulkan::{Card, CardChoice, WindowHandles};
 
@@ -207,7 +210,7 @@ impl GraphicsCardRenderer {
             size,
             readable: false,
             last_frame: None,
-            refused_in_a_row: 0,
+            not_presented_in_a_row: NotPresentedInARow::NONE,
         })
     }
 
@@ -220,7 +223,7 @@ impl GraphicsCardRenderer {
             size,
             readable: true,
             last_frame: None,
-            refused_in_a_row: 0,
+            not_presented_in_a_row: NotPresentedInARow::NONE,
         }
     }
 
@@ -359,13 +362,13 @@ impl FrameRenderer for GraphicsCardRenderer {
         }
         match self.draw_on_window(display_list, scale, target) {
             Ok(()) => {
-                target.refused_in_a_row = 0;
+                target.not_presented_in_a_row = NotPresentedInARow::NONE;
                 Ok(())
             }
             Err(not_presented) => {
-                target.refused_in_a_row =
-                    not_presented.refused_in_a_row_after(target.refused_in_a_row);
-                Err(not_presented.counted(target.refused_in_a_row))
+                target.not_presented_in_a_row =
+                    not_presented.in_a_row_after(target.not_presented_in_a_row);
+                Err(not_presented.counted(target.not_presented_in_a_row))
             }
         }
     }
@@ -410,7 +413,7 @@ pub struct GraphicsCardSurface {
     size: FrameSize,
     readable: bool,
     last_frame: Option<Image>,
-    refused_in_a_row: u32,
+    not_presented_in_a_row: NotPresentedInARow,
 }
 
 impl std::fmt::Debug for GraphicsCardSurface {

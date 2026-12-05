@@ -1,9 +1,9 @@
 # Drawing on the graphics card on Linux
 
 How the Linux host draws its frames on the graphics card with Skia, what it does where no graphics card can present,
-and how each task that runs the real program runs. It was ticket #79's design for the renderer before Skia (ADR 0010), and is ticket #300's for
-Skia (Phase 3.1); it applies ADR 0020 to the Linux host, and ADR 0010's presenting
-stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", holds the seam.
+and how each task that runs the real program runs. It was ticket #79's design for the renderer before Skia (ADR 0010),
+and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host, and ADR 0010's presenting stands.
+`docs/design/host-contract.md`, "Who turns a display list into pixels", holds the seam.
 
 ## A swapchain of our own
 
@@ -49,11 +49,12 @@ stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", 
   as when it is minimised, no swapchain is made and no frame drawn (`reason=window_has_no_area`), and no redraw is
   asked for until the window's next resize.
 - **A graphics card that is lost or refuses every frame.** Vulkan's `ERROR_DEVICE_LOST` from any call of a frame, or
-  Skia's context abandoned after a refusal, is `reason=device_lost`, and the 120th frame refused in a row (two
-  seconds at 60 Hz) `reason=refused_every_time`, where a swapchain out of date or a lost surface, as while the window
-  is resized, adds nothing to the count and a window with no area starts it again; neither asks for a redraw with the same renderer. The host makes
-  the renderer again on the software driver, writing `drawing with the software driver: <why>`, and draws the frame
-  again; when the software driver itself stops so, the program stops with the reason.
+  Skia's context abandoned after a refusal, is `reason=device_lost`, and the 120th frame refused in a row (two seconds
+  at 60 Hz) `reason=refused_every_time frames=120`. A swapchain out of date or a lost surface, as while the window is
+  resized, is counted apart, and only its 600th frame in a row (ten seconds) is `reason=refused_every_time
+  frames=600`; a window with no area starts both counts again. Neither failure asks for a redraw with the same
+  renderer. The host makes the renderer again on the software driver, writing `drawing with the software driver:
+  <why>`, and draws the frame again; when the software driver itself stops so, the program stops with the reason.
 
 ## With no usable graphics card
 

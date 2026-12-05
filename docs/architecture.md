@@ -92,7 +92,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names and the order key kept by the smaller id. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
 | `notebook-sync` | The sync engine: records and their payloads in their canonical encoding; the rounds that pull, apply and push, as a state machine with no input or output (`SyncRounds`); its part work and the receipt of a remote change; and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
 | `notebook-sync-net` | The sync engine's end of the sync contract in the programs: the sync thread, which runs `notebook-sync`'s rounds against the server, with their backoff and the lifecycle, and reaches the library file by part work; the socket thread, which keeps the WebSocket and its ping; the network client behind `SyncServer`, over HTTPS through ureq and the socket through tungstenite, with TLS through rustls and ring; and where a program finds the server's address (`docs/design/sync.md`, "The sync thread") | Merge rules, queries |
-| `notebook-test-support` | Generated libraries, fixtures, the script runner, and the multi-device harness, which steps each device's sync engine with no thread on one in-memory server | Shipped code |
+| `notebook-test-support` | Generated libraries, fixtures, the script runner, the multi-device harness, which steps each device's sync engine with no thread on one in-memory server, and `read-sync-library`, which the tools run to read what a library file holds of sync | Shipped code |
 | `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
@@ -164,7 +164,8 @@ the sync engine.
    (`docs/open-questions/0013-graphite.md`).
 4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
    tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
-   (`docs/not-yet.md`).
+   (`docs/not-yet.md`). No file under `tools/` names the engine's tables, `sync_library`, `sync_records` or
+   `sync_held`: a tool reads them through the `read-sync-library` program of `notebook-test-support`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates and the test-only
    crates that drive one host on its platform (`host-driving`, `host-ios-scenarios` and `notebook-measuring-build`),
    which `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
@@ -177,8 +178,8 @@ the sync engine.
    `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
-9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
-   every warning treated as an error.
+9. A function stays under about 60 lines and takes at most 5 parameters, with a limit on branching, and the linter runs
+   with every warning treated as an error.
 10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
     `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`, a build script's `build.rs`), which `missing_docs` asks
     for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
@@ -264,7 +265,9 @@ the sync engine.
     only the avoided words that have no right sense in code; the rest of `_Avoid_` is left to review. Comments,
     string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
     break it. A field that wraps onto the lines after it is read up to a blank line or the next field, and in a git
-    repository a `GLOSSARY.md` that cannot be read means the check cannot run.
+    repository a `GLOSSARY.md` that cannot be read means the check cannot run. "Offset" on its own is left out of
+    the field, since a scroll view's `offset()` is right, so the check also fails a function named exactly `offset`
+    or `offsets` whose return type names `TextOffset`, the sense the Text offset entry avoids.
 23. A script expectation of what a frame drew reads the frame's display list, never the app's record of what it
     meant to draw, which would only report the app's own belief back to it (`docs/design/scripts.md`, "What the frame
     drew"). So in the script runner, `notebook-test-support`'s `src/script/`, no function calls a record of a drawing:
@@ -273,6 +276,18 @@ the sync engine.
     which compares those records with the display list, is the one place that reads them. A record of a state, such
     as the viewport offset, the bounce or the toolbar's opacity, is read through an exception, which names the file,
     the function and the method, so that a new record is caught where it is first read.
+24. A crate of the sync engine exports nothing that only its own tests use (`CODING_STANDARDS.md`, Tests). Each name
+    its `src/lib.rs` exports, by a `pub use` or as an item declared `pub` there, is reached through the crate's own
+    path, such as `sync_protocol::Route` or `use sync_protocol::{Route}`, in a `.rs` file of another workspace
+    member outside a `tests` folder, or has its line in `exceptions.txt`, whose reason says why the tests cannot see
+    the behaviour without it. An item of the same name in another crate does not count. What a glob or a `pub mod`
+    exports, a name reached through a glob import, a macro's body or another name for the crate, and public methods,
+    fields and variants are left to review (`docs/not-yet.md`).
+25. A crate names each workspace crate it depends on. Each path dependency on a workspace crate in a crate's
+    `[dependencies]` or `[dev-dependencies]` is named, with `-` as `_`, in some `.rs` file of that crate, or has its
+    line in `exceptions.txt`, since a dependency between crates is a decision and one nothing uses still costs every
+    build that links it. Any identifier of the crate's name counts, under `tests/` too, and a crate renamed in
+    `Cargo.toml` or given another library name is not read (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

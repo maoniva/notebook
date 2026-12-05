@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use notebook_sync::RoundEnding;
 use sync_protocol::{ErrorReply, ServerFailure};
 
 /// The first wait after the server could not be reached.
@@ -19,7 +20,8 @@ pub const LONGEST_FAILING_WAIT: Duration = Duration::from_mins(15);
 ///
 /// A server that cannot be reached is tried again after 2 s, doubling to 60 s. One that asks the device to wait,
 /// with `retry`, is tried again after the wait it gave. One that fails, refuses in any other way or breaks the
-/// protocol is tried again after 30 s, doubling to 15 minutes. A round that ends without failure starts both
+/// protocol, and a round that fails on the device, in storage or the key store, is tried again after 30 s, doubling
+/// to 15 minutes. A round that ends without failure starts both
 /// doublings again; a request answered within a round that then fails does not, so a round that pulls and is
 /// refused its push still waits longer each time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,22 +51,27 @@ impl Backoff {
             ServerFailure::Refused(ErrorReply::Retry { retry_after }) => {
                 Duration::from_secs(retry_after.get())
             }
-            ServerFailure::Refused(_) | ServerFailure::BrokeProtocol(_) => {
-                let wait = self.next_failing;
-                self.next_failing = (wait * 2).min(LONGEST_FAILING_WAIT);
-                wait
-            }
+            ServerFailure::Refused(_) | ServerFailure::BrokeProtocol(_) => self.next_failing_wait(),
         }
     }
 
-    /// How long to wait after a round that ended in `failure`, or `None` after one that ended without failure,
-    /// which starts both doublings again.
-    pub fn wait_after_round(&mut self, failure: Option<&ServerFailure>) -> Option<Duration> {
-        if let Some(failure) = failure {
-            return Some(self.wait_after(failure));
+    /// How long to wait after a round that ended as `ending`, or `None` after one that ended without failure, which
+    /// starts both doublings again. A failure on the device, of storage or the key store, waits as a refusal does.
+    pub fn wait_after_round(&mut self, ending: &RoundEnding) -> Option<Duration> {
+        match ending {
+            RoundEnding::WithoutFailure => {
+                self.start_again();
+                None
+            }
+            RoundEnding::ServerFailed(failure) => Some(self.wait_after(failure)),
+            RoundEnding::DeviceFailed => Some(self.next_failing_wait()),
         }
-        self.start_again();
-        None
+    }
+
+    fn next_failing_wait(&mut self) -> Duration {
+        let wait = self.next_failing;
+        self.next_failing = (wait * 2).min(LONGEST_FAILING_WAIT);
+        wait
     }
 
     /// Starts both doublings again, when the app comes to the front.

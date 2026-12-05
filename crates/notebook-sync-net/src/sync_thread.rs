@@ -6,13 +6,14 @@ use std::time::{Duration, Instant};
 use notebook_store::{PartWorkSender, StoreError};
 use notebook_sync::{PartWorkAnswer, RoundStep, SyncPartWork, SyncPartWorkJob, SyncRounds};
 use notebook_sync_contract::{SyncEngine, ToEngine};
-use sync_protocol::{ServerAnswer, ServerFailure, ServerFrame, SignedIn, SocketEvent, SyncServer};
+use sync_protocol::{ServerFailure, ServerFrame, SignedIn, SocketEvent, SyncServer};
 
 use crate::backoff::Backoff;
 use crate::engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
 use crate::network_server::NetworkServer;
 use crate::server_address::SyncServerAddress;
 use crate::server_socket::{PING_INTERVAL, SocketStopper};
+use crate::sync_thread_clock::SyncThreadClock;
 use crate::system_sources::SystemSources;
 
 /// How often the engine reads the key store again while the app is in front, since the key store says nothing when
@@ -22,7 +23,8 @@ pub const KEY_STORE_READ_INTERVAL: Duration = Duration::from_secs(600);
 /// Starts the sync thread and returns the app's end of it.
 ///
 /// The thread syncs the library open on the storage thread with the server at `address`, reaching the library file
-/// through `part_work`, and joins the oldest library whose key the host's key store holds, or starts one.
+/// through `part_work`, and joins the oldest library whose key the host's key store holds, or starts one. It waits
+/// for its backoffs and its reads of the key store by `clock`.
 ///
 /// The thread starts nothing before the app's first [`ToEngine::Foreground`]. It runs a round then, at each
 /// `Foreground` and `Saved`, every [`KEY_STORE_READ_INTERVAL`] while the app is in front, reading the key store
@@ -43,12 +45,14 @@ pub const KEY_STORE_READ_INTERVAL: Duration = Duration::from_secs(600);
 pub fn start_sync_thread(
     address: SyncServerAddress,
     part_work: PartWorkSender,
+    clock: impl SyncThreadClock,
 ) -> std::io::Result<SyncEngine> {
     let (arrivals_sender, arrivals) = mpsc::channel();
     let outbox = Arc::new(AppOutbox::default());
     let rounds = SyncRounds::new(SystemSources::default());
     let mut sync_thread = SyncThread {
         rounds,
+        clock: Box::new(clock),
         server: NetworkServer::new(address),
         part_work,
         outbox: Arc::clone(&outbox),
@@ -56,8 +60,6 @@ pub fn start_sync_thread(
         arrivals_sender: arrivals_sender.clone(),
         in_front: false,
         closed: false,
-        round_under_way: false,
-        round_failure: None,
         round_backoff: Backoff::default(),
         round_retry_at: None,
         key_store_read_at: None,
@@ -77,11 +79,12 @@ pub fn start_sync_thread(
 enum SocketState {
     Shut,
     Opening,
-    Open(Option<SocketStopper>),
+    Open(SocketStopper),
 }
 
 struct SyncThread {
     rounds: SyncRounds,
+    clock: Box<dyn SyncThreadClock>,
     server: NetworkServer,
     part_work: PartWorkSender,
     outbox: Arc<AppOutbox>,
@@ -89,8 +92,6 @@ struct SyncThread {
     arrivals_sender: Sender<Arrival>,
     in_front: bool,
     closed: bool,
-    round_under_way: bool,
-    round_failure: Option<ServerFailure>,
     round_backoff: Backoff,
     round_retry_at: Option<Instant>,
     key_store_read_at: Option<Instant>,
@@ -116,7 +117,7 @@ impl SyncThread {
             let arrival = match deadline {
                 Some(deadline) => self
                     .arrivals
-                    .recv_timeout(deadline.saturating_duration_since(Instant::now())),
+                    .recv_timeout(self.clock.wait_before_looking_again(deadline)),
                 None => self
                     .arrivals
                     .recv()
@@ -137,21 +138,17 @@ impl SyncThread {
             match self.rounds.next_step() {
                 RoundStep::Pull(signed, request) => {
                     let answer = self.server.pull(signed, &request);
-                    self.note_answer(&answer);
                     self.rounds.take_pull_answer(answer);
                 }
                 RoundStep::Push(signed, request) => {
                     let answer = self.server.push(signed, &request);
-                    self.note_answer(&answer);
                     self.rounds.take_push_answer(answer);
                 }
                 RoundStep::Account(request) => {
                     let answer = request.ask(&mut self.server);
-                    self.note_answer(&answer);
                     self.rounds.take_account_answer(answer);
                 }
                 RoundStep::RunPartWork(work) => {
-                    self.round_under_way = true;
                     let answer = self.run_part_work(work);
                     self.rounds.take_part_work_answer(answer);
                 }
@@ -177,20 +174,14 @@ impl SyncThread {
         }
     }
 
-    fn note_answer<T>(&mut self, answer: &ServerAnswer<T>) {
-        self.round_under_way = true;
-        self.round_failure = answer.as_ref().err().cloned();
-    }
-
     fn round_rested(&mut self) {
-        if !std::mem::take(&mut self.round_under_way) {
+        let Some(ending) = self.rounds.take_round_ending() else {
             return;
-        }
-        let failure = self.round_failure.take();
-        let wait = self.round_backoff.wait_after_round(failure.as_ref());
-        if let Some(wait) = wait.filter(|_| self.in_front) {
-            self.round_retry_at = Some(Instant::now() + wait);
-        }
+        };
+        let wait = self.round_backoff.wait_after_round(&ending);
+        self.round_retry_at = wait
+            .filter(|_| self.in_front)
+            .map(|wait| self.clock.now() + wait);
     }
 
     fn run_part_work(&self, work: SyncPartWork) -> Result<PartWorkAnswer, StoreError> {
@@ -212,7 +203,7 @@ impl SyncThread {
                 self.round_backoff.start_again();
                 self.socket_backoff.start_again();
                 self.socket_retry_at = None;
-                self.key_store_read_at = Some(Instant::now() + KEY_STORE_READ_INTERVAL);
+                self.key_store_read_at = Some(self.clock.now() + KEY_STORE_READ_INTERVAL);
                 self.open_socket();
             }
             ToEngine::Background => {
@@ -232,7 +223,7 @@ impl SyncThread {
     }
 
     fn deadline_passed(&mut self) {
-        let now = Instant::now();
+        let now = self.clock.now();
         if self.round_retry_at.is_some_and(|retry_at| retry_at <= now) {
             self.round_retry_at = None;
             self.rounds.want_round();
@@ -270,7 +261,7 @@ impl SyncThread {
     }
 
     fn shut_socket(&mut self) {
-        if let SocketState::Open(Some(stopper)) = &self.socket {
+        if let SocketState::Open(stopper) = &self.socket {
             stopper.stop();
         }
         self.socket = SocketState::Shut;
@@ -282,13 +273,14 @@ impl SyncThread {
         self.socket = SocketState::Shut;
         if self.in_front && !self.closed {
             let failure = failure.cloned().unwrap_or(ServerFailure::NoReply);
-            self.socket_retry_at = Some(Instant::now() + self.socket_backoff.wait_after(&failure));
+            self.socket_retry_at =
+                Some(self.clock.now() + self.socket_backoff.wait_after(&failure));
         }
     }
 
     fn take_socket_news(&mut self, number: u64, news: SocketNews) {
         if number != self.socket_number {
-            if let SocketNews::Opened(Some(stopper)) = news {
+            if let SocketNews::Opened(stopper) = news {
                 stopper.stop();
             }
             return;
@@ -324,8 +316,16 @@ fn run_socket(
             return;
         }
     };
-    let opened = SocketNews::Opened(server.socket_stopper(socket));
-    if arrivals.send(Arrival::Socket(number, opened)).is_err() {
+    let Some(stopper) = server.socket_stopper(socket) else {
+        let unknown =
+            ServerFailure::BrokeProtocol("the socket opened is not the server's".to_owned());
+        let _ended = arrivals.send(Arrival::Socket(number, SocketNews::NotOpened(unknown)));
+        return;
+    };
+    if arrivals
+        .send(Arrival::Socket(number, SocketNews::Opened(stopper)))
+        .is_err()
+    {
         return;
     }
     loop {

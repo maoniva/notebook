@@ -386,6 +386,10 @@ pub struct SearchHit {
 pub enum StorageRequest {
     /// Open the library file at the path, making it when it does not exist.
     Open(PathBuf),
+    /// Open the library file at the path only to read it, changing nothing in it. A file that is not already a
+    /// library of [`LIBRARY_FILE_VERSION`](crate::LIBRARY_FILE_VERSION), with each file part at its version, is
+    /// refused. Requests and part work that write to it then fail.
+    OpenToRead(PathBuf),
     /// Read the window's place on this device.
     ReadWindowPlace,
     /// Read the text size the person chose on this device.
