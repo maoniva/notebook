@@ -227,6 +227,9 @@ and 145 with no warm-up. Most were programs the warm-up had compiled, built agai
 each clip, batch and render pass it is drawn under, though it stores them under one key. Drawing each view again
 cut by a clip on whole pixels and one item of each kind alone left 116; the note order menu, a note dialog and the
 new note control as views left 79, the toolbar's and the selection's above all (`docs/not-yet.md`).
+A `first-use` run of the warm-up alone with these 23 views held both budgets, the slowest frame after the first
+21.9 ms (20.1 to 25.3) after an install and 20.5 ms (18.7 to 25.7) later. Its steps took 9.4 to 25.4 ms for the first
+view and 1.7 to 15.2 ms for the others.
 
 ## On the Mac
 
