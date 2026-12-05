@@ -212,6 +212,24 @@ fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
 }
 
 #[test]
+fn a_key_keeps_its_own_frame_when_the_wall_clock_steps_back_between_them() {
+    let log = typing_log(ONE_FRAME).replace(
+        "since_start_ms=1970.000 unix_ms=2970.000",
+        "since_start_ms=1970.000 unix_ms=1970.000",
+    );
+    let outcome = Fixture::new("speed_typing_clock_step")
+        .file("logs/typing/typing.log", &log)
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "| A key press to its frame | 10.00 | 10.00 | 10.00 | 10.00 |\n\
+         \n\
+         Keys: 20, of which 20 were presented in one frame each\n"
+    ));
+    assert!(outcome.succeeded);
+}
+
+#[test]
 fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
     let outcome = Fixture::new("speed_typing_frames_after")
         .file(
