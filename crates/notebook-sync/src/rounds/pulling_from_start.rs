@@ -93,6 +93,7 @@ impl SyncRounds {
             self.progress.pulled_from_start = false;
             self.finish_page(Applying {
                 deleted_in_page: Vec::new(),
+                notes_losing_blocks: Vec::new(),
                 waiting: Vec::new(),
                 slice: Vec::new(),
                 attempts: 0,

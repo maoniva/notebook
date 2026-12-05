@@ -10,6 +10,7 @@ use super::{
 use crate::merging::{merged_slice, record_to_read};
 use crate::part_work::{MergeReading, PartWorkAnswer, ReceiptRecord, SyncPartWork, SyncReceipt};
 use crate::pulling::{PulledRecord, slice_length};
+use crate::sync_tables::note_of;
 use notebook_sync_contract::SyncStatus;
 
 impl SyncRounds {
@@ -25,6 +26,7 @@ impl SyncRounds {
                 .filter(|pulled| pulled.copy.is_none())
                 .map(|pulled| pulled.id)
                 .collect(),
+            notes_losing_blocks: Vec::new(),
             waiting: records,
             slice: Vec::new(),
             attempts: 0,
@@ -72,9 +74,9 @@ impl SyncRounds {
     }
 
     pub(super) fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
-        for note in notes_touched(&applying.slice, reading) {
-            if !self.progress.notes_touched.contains(&note) {
-                self.progress.notes_touched.push(note);
+        for note in notes_losing_blocks(&applying.slice, reading) {
+            if !applying.notes_losing_blocks.contains(&note) {
+                applying.notes_losing_blocks.push(note);
             }
         }
         let mut items = Vec::new();
@@ -99,9 +101,9 @@ impl SyncRounds {
             return;
         }
         let ends_page = applying.waiting.is_empty();
-        let cursor = applying
-            .cursor
-            .filter(|_| ends_page && !self.cursor_waits());
+        let cursor = applying.cursor.filter(|_| {
+            ends_page && !self.cursor_waits() && applying.notes_losing_blocks.is_empty()
+        });
         let change = RemoteChangeNumber(self.next_change);
         self.next_change += 1;
         applying.awaited = Awaited::ChangeApplied(change);
@@ -163,11 +165,10 @@ impl SyncRounds {
     }
 
     pub(super) fn finish_page(&mut self, mut applying: Applying) {
-        let pull_ends = !matches!(applying.then, AfterApplying::PullNext(_));
-        if pull_ends && !self.progress.notes_touched.is_empty() {
-            let touched = &mut self.progress.notes_touched;
-            let rest = touched.split_off(touched.len().min(NOTES_READ_FOR_BLOCKS));
-            let notes = std::mem::replace(touched, rest);
+        if !applying.notes_losing_blocks.is_empty() {
+            let losing = &mut applying.notes_losing_blocks;
+            let rest = losing.split_off(losing.len().min(NOTES_READ_FOR_BLOCKS));
+            let notes = std::mem::replace(losing, rest);
             applying.awaited = Awaited::NotesWithoutBlocks;
             self.state = RoundState::Applying(applying);
             self.steps.push_back(RoundStep::RunPartWork(
@@ -234,20 +235,17 @@ impl SyncRounds {
     }
 }
 
-fn notes_touched(slice: &[PulledRecord], reading: &MergeReading) -> Vec<NoteId> {
-    let server_copies = slice
+fn notes_losing_blocks(slice: &[PulledRecord], reading: &MergeReading) -> Vec<NoteId> {
+    slice
         .iter()
-        .filter_map(|pulled| pulled.copy.as_ref().map(|copy| &copy.content));
-    let stored = reading
-        .records
-        .iter()
-        .filter_map(|record| record.stored.content.as_ref());
-    server_copies
-        .chain(stored)
-        .filter_map(|content| match content {
-            Content::Note(note) => Some(note.id),
-            Content::Block(note_block) => Some(note_block.note),
-            Content::Notebook(_) => None,
+        .filter_map(|pulled| {
+            let stored = reading
+                .records
+                .iter()
+                .find(|record| record.id == pulled.id)?;
+            let stored_note = note_of(stored.stored.content.as_ref()?)?;
+            let server_note = pulled.copy.as_ref().and_then(|copy| note_of(&copy.content));
+            (server_note != Some(stored_note)).then_some(stored_note)
         })
         .collect()
 }

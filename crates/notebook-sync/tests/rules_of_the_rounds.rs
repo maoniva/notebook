@@ -17,16 +17,10 @@ use notebook_test_support::sync_harness::{
     AppSide, DeviceEngine, HarnessServer, HarnessSources, RoundEnd, sync_library_file,
 };
 use notebook_test_support::{ScratchFolder, make_library_file};
-use sync_protocol::{
-    AdmissionCounterReply, AdmissionRequest, ChallengeReply, ChallengeRequest, ClaimRequest,
-    Cursor, ErrorReply, FetchReply, FetchRequest, LibraryId, LibraryReply, OkReply, PrepareReply,
-    PullReply, PullRequest, PushReply, PushRequest, ServerAnswer, ServerFailure, SessionReply,
-    SessionRequest, SignedIn, SocketEvent, SocketId, SyncServer, Timestamp,
-};
-use sync_test_server::MemoryServer;
-use sync_test_server::contract::ContractServer;
+use sync_protocol::{Cursor, ErrorReply, ServerFailure, SyncServer};
 
 use crate::opened_library::{opened, save};
+use crate::pulls_answered_by::PullsAnsweredBy;
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -102,89 +96,6 @@ fn stored_cursor(part_work: &PartWorkSender) -> Option<Cursor> {
     }
 }
 
-struct GenerationMovingBeforeEveryPull<'a>(&'a mut MemoryServer);
-
-impl SyncServer for GenerationMovingBeforeEveryPull<'_> {
-    fn claim(&mut self, library: LibraryId, request: &ClaimRequest) -> ServerAnswer<LibraryReply> {
-        self.0.claim(library, request)
-    }
-
-    fn admission_counter(&mut self, library: LibraryId) -> ServerAnswer<AdmissionCounterReply> {
-        self.0.admission_counter(library)
-    }
-
-    fn admit(
-        &mut self,
-        library: LibraryId,
-        request: &AdmissionRequest,
-    ) -> ServerAnswer<AdmissionCounterReply> {
-        self.0.admit(library, request)
-    }
-
-    fn challenge(
-        &mut self,
-        library: LibraryId,
-        request: &ChallengeRequest,
-    ) -> ServerAnswer<ChallengeReply> {
-        self.0.challenge(library, request)
-    }
-
-    fn session(
-        &mut self,
-        library: LibraryId,
-        request: &SessionRequest,
-    ) -> ServerAnswer<SessionReply> {
-        self.0.session(library, request)
-    }
-
-    fn prepare(&mut self, signed: SignedIn) -> ServerAnswer<PrepareReply> {
-        self.0.prepare(signed)
-    }
-
-    fn pull(&mut self, signed: SignedIn, request: &PullRequest) -> ServerAnswer<PullReply> {
-        self.0.start_next_generation_by_hand(signed.library);
-        self.0.pull(signed, request)
-    }
-
-    fn fetch_records(
-        &mut self,
-        signed: SignedIn,
-        request: &FetchRequest,
-    ) -> ServerAnswer<FetchReply> {
-        self.0.fetch_records(signed, request)
-    }
-
-    fn push(&mut self, signed: SignedIn, request: &PushRequest) -> ServerAnswer<PushReply> {
-        self.0.push(signed, request)
-    }
-
-    fn delete_library(&mut self, signed: SignedIn) -> ServerAnswer<OkReply> {
-        self.0.delete_library(signed)
-    }
-
-    fn open_socket(&mut self, signed: SignedIn) -> ServerAnswer<SocketId> {
-        self.0.open_socket(signed)
-    }
-
-    fn socket_events(&mut self, socket: SocketId, wait: Duration) -> Vec<SocketEvent> {
-        self.0.socket_events(socket, wait)
-    }
-}
-
-impl ContractServer for GenerationMovingBeforeEveryPull<'_> {
-    fn set_clock(&mut self, now: Timestamp) {
-        ContractServer::set_clock(self.0, now);
-    }
-
-    fn lose_next_reply(&mut self) {
-        ContractServer::lose_next_reply(self.0);
-    }
-
-    fn set_used_bytes(&mut self, library: LibraryId, bytes: u64) {
-        ContractServer::set_used_bytes(self.0, library, bytes);
-    }
-}
-
 fn app_refusing_every_item(app_end: SyncEngine, stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         while !stop.load(Ordering::Relaxed) {
@@ -233,8 +144,13 @@ fn a_round_refused_again_after_pulling_from_0_ends_unavailable() {
             RoundEnd::AtRest,
         )
         .expect("A starts a library");
-    let mut moving =
-        GenerationMovingBeforeEveryPull(server.memory().expect("the in-memory server"));
+    let mut moving = PullsAnsweredBy {
+        server: server.memory().expect("the in-memory server"),
+        pull: Box::new(|server, signed, request| {
+            server.start_next_generation_by_hand(signed.library);
+            server.pull(signed, request)
+        }),
+    };
 
     let done = engine
         .run_round(

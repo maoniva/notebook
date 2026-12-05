@@ -124,7 +124,6 @@ struct RoundProgress {
     refusals_pulled_from_start: u32,
     left_out_of_pushes: Vec<ContentId>,
     sent_unchanged: Vec<ContentId>,
-    notes_touched: Vec<NoteId>,
     server_failure: Option<ServerFailure>,
 }
 
@@ -185,6 +184,7 @@ struct PassAnswered {
 #[derive(Debug)]
 struct Applying {
     deleted_in_page: Vec<ContentId>,
+    notes_losing_blocks: Vec<NoteId>,
     waiting: Vec<PulledRecord>,
     slice: Vec<PulledRecord>,
     attempts: u32,

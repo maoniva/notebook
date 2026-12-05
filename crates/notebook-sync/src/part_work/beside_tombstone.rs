@@ -1,18 +1,18 @@
 use notebook_store::{Content, ContentId, PartTransaction, StoreError};
 
 use super::{BESIDE_TOMBSTONE_RECORDS, PartWorkAnswer};
-use crate::sync_tables::read_agreed_children;
+use crate::sync_tables::{note_of, read_agreed_children};
 
 pub fn queue_beside_tombstone(
     transaction: &mut PartTransaction<'_>,
     record: ContentId,
     after: Option<ContentId>,
 ) -> Result<PartWorkAnswer, StoreError> {
-    let note = match transaction.read_content(record)?.content {
-        Some(Content::Note(note)) => Some(note.id),
-        Some(Content::Block(note_block)) => Some(note_block.note),
-        Some(Content::Notebook(_)) | None => None,
-    };
+    let note = transaction
+        .read_content(record)?
+        .content
+        .as_ref()
+        .and_then(note_of);
     let mut queued = Vec::new();
     let Some(note) = note else {
         return Ok(PartWorkAnswer::QueuedBeside { queued, last: None });

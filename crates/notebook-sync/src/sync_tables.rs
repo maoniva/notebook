@@ -1,3 +1,4 @@
+use notebook_model::NoteId;
 use notebook_store::{Content, ContentId, FilePart, PartTransaction, StoreError, Value};
 use sync_protocol::{
     Cursor, DeviceId, Generation, LibraryId, Sequence, SessionToken, Timestamp, Version,
@@ -356,6 +357,15 @@ pub fn write_agreed(
         ],
     )?;
     Ok(())
+}
+
+/// The note a block belongs to, or a note itself; `None` for a notebook.
+pub const fn note_of(content: &Content) -> Option<NoteId> {
+    match content {
+        Content::Notebook(_) => None,
+        Content::Note(note) => Some(note.id),
+        Content::Block(note_block) => Some(note_block.note),
+    }
 }
 
 /// The note a block belongs to, or the notebook a note does.

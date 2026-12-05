@@ -719,13 +719,15 @@ cursor, so the page is pulled again. A record whose name, envelope or payload ca
 and `sync_held` is not used yet (`docs/not-yet.md`).
 
 **A note never holds no block.** Records arrive in the order the other device pushed them, which is notebooks, then
-notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a
-pull ends with a note holding no block, as when its blocks were removed on one device and its new ones are still
-on another, the sync thread gives it one empty body block, as an item of a remote change that stays queued, so it is
-pushed like an edit. It reads, 64 notes to a piece of part work, the notes the pull's pages touched, those a record
-is or belongs to on the server or on this device. The check waits for the pull's last page, since a page of 400
-records often ends between a note and its blocks. The block's id is the note's, so two devices that each give the
-same note one give it the same block.
+notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a page
+leaves a note holding no block, as when its blocks were removed on one device and its new ones are still on another, the
+sync thread gives it one empty body block, as an item of a remote change that stays queued, so it is pushed like an
+edit. Only a block that leaves a note can leave it empty: a page's records whose copy on this device is a block, while
+the server's copy is gone or is in another note. After each page the sync thread reads those notes, 64 to a piece of
+part work, and gives each one left empty its block before it stores the page's cursor, so a pull that stops before its
+next page still leaves no note empty. A note whose blocks are on a later page is not checked, since the other device
+pushes a note's saved blocks before its deletions. The block's id is the note's, so two devices that each give the same
+note one give it the same block.
 
 ### Pushing
 
