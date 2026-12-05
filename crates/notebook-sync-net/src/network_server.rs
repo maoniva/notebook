@@ -120,14 +120,17 @@ impl NetworkServer {
                 request.call()
             }
         };
-        let mut reply = sent.map_err(|_unreached| ServerFailure::NoReply)?;
+        let mut reply = sent.map_err(failure_of)?;
         let status = reply.status().as_u16();
         let body = reply
             .body_mut()
             .with_config()
             .limit(LARGEST_REPLY_BYTES)
-            .read_to_string()
-            .map_err(|_cut_off| ServerFailure::NoReply)?;
+            .read_to_vec()
+            .map_err(failure_of)?;
+        let body = String::from_utf8(body).map_err(|error| {
+            ServerFailure::BrokeProtocol(format!("the reply is not UTF-8: {error}"))
+        })?;
         answer(status, &body)
     }
 
@@ -169,6 +172,21 @@ pub fn answer<T: DeserializeOwned>(status: u16, body: &str) -> ServerAnswer<T> {
         Err(ServerFailure::BrokeProtocol(format!(
             "{refusal:?} came with status {status}"
         )))
+    }
+}
+
+/// Why a request that ureq could not finish has no reply to act on: a reply that came and breaks HTTP or the
+/// length limit breaks the protocol, and any other failure means no reply came.
+fn failure_of(error: ureq::Error) -> ServerFailure {
+    match error {
+        ureq::Error::BodyExceedsLimit(_) => ServerFailure::BrokeProtocol(format!(
+            "the reply is longer than {LARGEST_REPLY_BYTES} bytes"
+        )),
+        ureq::Error::Protocol(_)
+        | ureq::Error::Http(_)
+        | ureq::Error::LargeResponseHeader(..)
+        | ureq::Error::StatusCode(_) => ServerFailure::BrokeProtocol(error.to_string()),
+        _ => ServerFailure::NoReply,
     }
 }
 

@@ -84,3 +84,53 @@ fn a_long_reply_that_is_no_refusal_is_a_broken_protocol_that_keeps_only_its_star
         reason.chars().count()
     );
 }
+
+fn a_pull() -> PullRequest {
+    PullRequest {
+        cursor: Cursor {
+            generation: Generation::SMALLEST,
+            seq: Sequence::SMALLEST,
+            floor: Sequence::SMALLEST,
+        },
+    }
+}
+
+fn reply_of_200_with(body: &[u8]) -> Vec<u8> {
+    let mut reply =
+        format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).into_bytes();
+    reply.extend(body);
+    reply
+}
+
+#[test]
+fn a_reply_longer_than_16_mib_is_a_broken_protocol() {
+    let body = vec![b' '; 16 * 1024 * 1024 + 1];
+    let mut server = server_answering(reply_of_200_with(&body));
+    assert_eq!(
+        server.pull(SIGNED, &a_pull()),
+        Err(ServerFailure::BrokeProtocol(
+            "the reply is longer than 16777216 bytes".to_owned()
+        ))
+    );
+}
+
+#[test]
+fn a_reply_that_is_not_utf_8_is_a_broken_protocol() {
+    let mut server = server_answering(reply_of_200_with(b"{\"records\":\"\xff\"}"));
+    let answer = server.pull(SIGNED, &a_pull());
+    assert!(
+        matches!(&answer, Err(ServerFailure::BrokeProtocol(reason)) if reason.starts_with("the reply is not UTF-8")),
+        "{answer:?}"
+    );
+}
+
+#[test]
+fn a_server_that_cannot_be_reached_gives_no_reply() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let port = listener.local_addr().expect("its address").port();
+    drop(listener);
+    let address =
+        SyncServerAddress::parse(&format!("http://127.0.0.1:{port}")).expect("an address");
+    let mut server = NetworkServer::new(address);
+    assert_eq!(server.pull(SIGNED, &a_pull()), Err(ServerFailure::NoReply));
+}

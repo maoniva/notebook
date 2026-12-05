@@ -191,6 +191,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A frame on the socket that the device does not know, such as one a newer Worker sends. The socket reads past it. | `notebook-sync-net` (`server_socket.rs`) |
 | `parent_id` for records agreed before version 2 of the sync part, so a deleted note brings none of those blocks back. No library has synced outside the tests. | `notebook-sync` (`sync_tables.rs`) |
 | The key store answered off the main thread. A slow keychain would hold a frame. | `host-apple`, `host-linux` |
+| A cap on the bytes of a push reply's conflicts. The Worker sends each conflict's whole server copy, and a reply past 16 MiB is refused by the device as a broken protocol, so that push waits from 30 s to 15 minutes. | the Worker (`services/sync/src/Records.ts`) |
 | Naming the field of a refused body by its path, as the Worker does. `sync-protocol` gives a line and column. | `sync-protocol` |
 
 ## The interface model
