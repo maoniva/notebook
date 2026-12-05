@@ -7,7 +7,8 @@
 //! `ThreadLink`, `AppOutbox` and `Arrival` are public so that `engine_link` reaches the link the sync thread hands
 //! the app with no server: only `start_sync_thread` builds one otherwise. `SystemSources::timestamp_of` is public so
 //! that `system_sources` gives it a clock set before the epoch and one past the largest timestamp, which the
-//! system's clock cannot be made to show.
+//! system's clock cannot be made to show. `SyncServerAddress::for_build` is public so that `server_address` gives
+//! it the address built in and the kind of build, which `for_program` takes from how the test program was built.
 
 mod backoff;
 mod devices;

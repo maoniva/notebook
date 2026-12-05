@@ -353,8 +353,10 @@ the client sends exactly these fields (after the changes in "The server"):
   developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the local Worker. A program
   built with no address syncs nothing and shows no sync status. `notebook-sync-net`'s `SyncServerAddress::for_program`
   reads both: the address built in is `NOTEBOOK_BUILT_IN_SYNC_SERVER` as the build found it, which a build asked for
-  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build. The bundle and install scripts build with no address
-  unless they are asked for one, so the owner's real library on the Mac is first synced only when the owner says so.
+  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build,
+  where a blank one leaves the address built in. `SyncServerAddress::for_build` makes the choice from the two
+  addresses and the kind of build. The bundle and install scripts build with no address unless they are asked for
+  one, so the owner's real library on the Mac is first synced only when the owner says so.
 
 ## The tables sync adds
 
