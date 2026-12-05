@@ -125,3 +125,11 @@ test("a push whose body has an unknown key of 600 characters is refused with a m
 
   expect([refused.status, refused.body.error, refused.body.error === "badRequest" ? refused.body.message.length : null]).toEqual([400, "badRequest", 500]);
 });
+
+test("a refusal message is never cut through a surrogate pair, so a cut before an emoji keeps 499 UTF-16 units", async () => {
+  const { client } = await claimedLibrary(server.base);
+  const body = `{"generation":1,"saves":[],"deletions":[],"k${"😀".repeat(300)}":1}`;
+  const refused = refusalOf(await client.send(client.route("push"), body));
+
+  expect([refused.status, refused.body.error === "badRequest" ? refused.body.message : null]).toEqual([400, `$.k${"😀".repeat(248)}`]);
+});
