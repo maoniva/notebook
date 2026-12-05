@@ -79,4 +79,19 @@ graphics card and in the first frame. On the Intel card Graphite takes about hal
 window and about five times as long for the iPhone's screen; on the M1 it takes about a quarter as long again. The
 question stays put off: none of the three conditions above holds, and Graphite is nowhere faster.
 
-**The measuring build's section in the simulator** (`tools/graphite-comparison.sh --simulator`) was building on the Mac when these results were written; its first run is still to be added here.
+**The measuring build's section in the simulator** (`tools/graphite-comparison.sh --simulator`), one run of each
+engine on the same M1, 5 December 2026, a first launch after an install each:
+
+| | Ganesh | Graphite |
+|---|---|---|
+| Desktop window: a whole frame | 2.89 (3.18) | 2.43 (2.58) |
+| Desktop window: main thread, graphics card | 1.04, 1.84 | 0.68, 1.76 |
+| Desktop window: first frame | 1080 | 1015 |
+| iPhone's screen: a whole frame | 1.20 (1.74) | 0.91 (1.58) |
+| iPhone's screen: main thread, graphics card | 0.38, 0.81 | 0.25, 0.64 |
+| iPhone's screen: first frame | 8.9 | 31.3 |
+
+In the simulator Graphite drew the later frames faster, by about a sixth to a quarter, and its first frame of the
+iPhone's screen took three times as long. One run each, through the simulator's own Metal layer over the Mac's card,
+which is not the phone's: it is a reason to run the comparison on the phone if the owner wants one, not a reason to
+switch, since on the Mac itself, with the same card, Ganesh was faster.
