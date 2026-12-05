@@ -59,6 +59,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
 | `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for tests, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the hosts turn on for Apple targets and for Linux. | Anything else |
+| `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread. Ganesh, Skia's engine for the graphics card, is built only with its feature `metal` or `vulkan`. The only crate that sees Skia. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system: the bundled ones, and the platform's emoji font that the host names, sized as the platform sizes it. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
@@ -126,7 +127,7 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry         sync-protocol
 
 adapters, used only by layer 6 and by tests:
-   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite    notebook-sync-net
+   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-skia    drawing-vello    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
    notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    stored-images    sync-test-server
@@ -145,7 +146,8 @@ the sync engine.
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
 3. Heavy libraries appear only in the crates that wrap them: windowing libraries in `host-linux` and
-   `host-driving`, graphics libraries in `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings
+   `host-driving`, graphics libraries in `drawing-vello`, the vello renderer in `drawing-vello` alone, and Skia in
+   `drawing-skia` alone; Apple bindings
    in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
@@ -404,6 +406,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Text layout | parley | `text-layout` |
 | Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
 | Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
+| Renderer the app moves to in Phase 3.1, beside vello until vello goes | Skia through skia-safe, pinned to one version with Ganesh: its processor target for tests, and Ganesh on Metal and Vulkan for the apps. Its prebuilt files are fetched once by the setup scripts and read from a folder outside the checkout (ADR 0020, `tools/skia-binaries.sh`). | `drawing-skia` |
 | Decompressing the pictures of Apple Color Emoji on iOS, which keeps them in Apple's `emjc` format compressed with LZFSE | lzfse_rust | `drawing-vello` |
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |

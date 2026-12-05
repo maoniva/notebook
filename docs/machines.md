@@ -159,7 +159,9 @@ committed, into a checkout made the first way, for a quick try.
 
 The Mac cannot resolve `index.crates.io`, so builds there are offline, from crates vendored in
 `/var/tmp/notebook-rust/vendor` and named by `/var/tmp/notebook-rust/.cargo/config.toml`, which every checkout under
-`/var/tmp/notebook-rust/` picks up. The script vendors again whenever `Cargo.lock` has changed. A checkout synced
+`/var/tmp/notebook-rust/` picks up. The script vendors again whenever `Cargo.lock` has changed. It copies Skia's prebuilt files
+for the Mac, the iPhone and the simulator to `/var/tmp/notebook-rust/skia-binaries` too, and the same file points
+`SKIA_BINARIES_URL` there (`tools/skia-binaries.sh`). A checkout synced
 from an older `Cargo.lock` may then miss a crate: sync it again.
 
 ### Shell and toolchain

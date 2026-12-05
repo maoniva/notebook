@@ -1,0 +1,28 @@
+[package]
+name = "drawing-skia"
+description = "Draws a display list with Skia, onto an image in memory with Skia's processor target."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "drawing-skia"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[features]
+metal = ["skia-safe/ganesh", "skia-safe/metal"]
+vulkan = ["skia-safe/ganesh", "skia-safe/vulkan"]
+
+[dependencies]
+drawing = { path = "../drawing" }
+geometry = { path = "../geometry" }
+skia-safe = "=0.157.0"
