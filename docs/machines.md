@@ -222,8 +222,8 @@ none of which is on an `ssh` command's `PATH`.
   scale a number was taken on.
 - The owner's main display runs at 75 Hz and the agent display at 60 Hz (5 December 2026). A display link for a
   window on the agent display reports its 60 Hz refreshes but calls back on the 75 Hz display's beat, and AppKit's
-  display cycle, which lays the program out and applies a wheel's scroll, follows the same beat: an input that
-  arrives between two beats waits up to 13 ms for the next (`docs/speed-measurements.md`, #501).
+  display cycle, which lays the program out and applies a wheel's scroll, follows the same beat: input a timer plays
+  between two beats waits up to 13 ms for the next (`docs/speed-measurements.md`, #501).
 - Momentum needs the owner's hand: `NSScrollView` ignores momentum it did not make. The owner runs
   `tools/compare-scrolling-mac.sh by-hand`, which opens its windows on the owner's own display with no lease,
   scrolls each of the two windows with the trackpad and closes it with its red button.

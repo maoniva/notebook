@@ -4,15 +4,16 @@
 rate, and minds a stutter; or the macOS host takes a wheel's scroll from `NSScrollView` and moves the scroll view
 itself.
 
-**What was found** (#501, 5 December 2026, `docs/speed-measurements.md`, "The Mac's frame budgets and cold opens
-with Skia"): on the owner's Mac the main display, the owner's own, runs at 75 Hz and the display marked for agents at
-60 Hz. A display link made for a window on the 60 Hz display reports that display's refreshes, 16.67 ms apart, but its
-callbacks come on the 75 Hz display's beat, 13.33 ms apart, from 0 to 13 ms after their refresh. AppKit's display
-cycle, in which the macOS host's layout pass draws the app's frame and in which `NSScrollView` applies a wheel's
-scroll, runs on the same beat. A key or a wheel click that arrives between two beats, as a person's does, waits for
-the next one: played from a timer 1 ms after each refresh, a key's frame was drawn 3 to 16 ms after the key, and 109
-to 124 of 334 to 348 refreshes that wanted a frame got none scrolling the notebook view, against 1 to 25 of about 310
-with the input played at the display link's callback, inside the cycle. On a Mac with one display, or with the window on the
+**What was found** (#501, 5 December 2026, `docs/speed-measurements.md`, "The Mac's frame budgets and cold opens with
+Skia", and "A key press to its frame without the read-back, and the trace's wheel clicks"): on the owner's Mac the main
+display, the owner's own, runs at 75 Hz and the display marked for agents at 60 Hz. A display link made for a window on
+the 60 Hz display reports that display's refreshes, 16.67 ms apart, but its callbacks come on the 75 Hz display's beat,
+13.33 ms apart, from 0 to 13 ms after their refresh. AppKit's display cycle, in which the macOS host's layout pass draws
+the app's frame and in which `NSScrollView` applies a wheel's scroll, runs on the same beat. A key or a wheel click that
+arrives between two beats waits for the next one, as shown by a timer standing in for a person's input, not by a
+person's own: played from a timer 1 ms after each refresh, a key's frame was drawn 3 to 16 ms after the key, and 109 to
+124 of 334 to 348 refreshes that wanted a frame got none scrolling the notebook view, against 1 to 25 of about 310 with
+the input played at the display link's callback, inside the cycle. On a Mac with one display, or with the window on the
 main display, the beat and the refresh are one.
 
 **The idea:** after the app has taken a key, lay the content view out at once (`layoutSubtreeIfNeeded`), or from a run

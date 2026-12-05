@@ -293,13 +293,14 @@ changing the window, to read it otherwise.
   click came 2.0, 12.0, 8.6 and 5.3 ms after its refresh, over and over, drifting slowly. A click at the late
   beat is drawn and committed about 4 ms later, after the next refresh, and that refresh counts as one without a
   frame. How many clicks fall on the late beat changes from trace to trace, so a run of three traces counted 1 to 25.
-- **A person's wheel and keys wait for the same beat.** Played from a timer 1 ms after each refresh, as a person's
-  input arrives at any point of the display cycle, a key's frame was drawn 3 to 16 ms after the key and a wheel
-  click's scroll was applied as late: AppKit's display cycle, in which the macOS host draws and `NSScrollView`
-  applies a wheel's scroll, runs on the 75 Hz beat too. 109 to 124 of 334 to 348 refreshes that wanted a frame got
-  none scrolling the notebook view, 134 to 194 of 309 to 389 scrolling the note list and 51 to 55 of about 253 typing. The trace
-  therefore plays its input at the display link's callback, inside the cycle, as before. Neither the app's code nor
-  the trace's makes the beat; laying out before the cycle is open question 0014.
+- **Input from a timer standing in for a person's input waits for the same beat.** Played from a timer 1 ms after
+  each refresh, outside the display cycle as a person's input would arrive, a key's frame was drawn 3 to 16 ms after
+  the key and a wheel click's scroll was applied as late: AppKit's display cycle, in which the macOS host draws and
+  `NSScrollView` applies a wheel's scroll, runs on the 75 Hz beat too. 109 to 124 of 334 to 348 refreshes that wanted
+  a frame got none scrolling the notebook view, 134 to 194 of 309 to 389 scrolling the note list and 51 to 55 of
+  about 253 typing. No person's wheel, trackpad or keyboard was measured: whether they show the same is for the owner
+  to check by hand (#501). The trace therefore plays its input at the display link's callback, inside the cycle, as
+  before. Neither the app's code nor the trace's makes the beat; laying out before the cycle is open question 0014.
 - `MAC_REFRESHES_WITHOUT_A_FRAME` stays at 19 in 100, departing from the rule in `docs/architecture.md` ("Speed
   budgets") that a budget is set from three runs at one sitting, a fifth to a half above the slowest: these runs'
   slowest, 7.7 in 100, would give 10. The count follows where the 75 Hz beat falls in each trace, not the app, so one
