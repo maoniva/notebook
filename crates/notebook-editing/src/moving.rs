@@ -3,7 +3,7 @@ use std::ops::Range;
 use notebook_model::{BlockId, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{LoadedRun, MoveDirection, PlannedEdit, Refusal};
-use crate::note_blocks::{NoteBlocks, plan_in_each_note, rebuilt};
+use crate::note_blocks::{NoteBlocks, plan_in_each_note};
 
 pub fn plan_block_moves(
     run: LoadedRun<'_>,
@@ -68,7 +68,7 @@ fn blocks_stepped_over_going_up(
     let mut shallowest_between = indent_of(before);
     for index in (0..before).rev() {
         let indent = indent_of(index);
-        if indent < moved_indent {
+        if shallowest_between <= moved_indent || indent < moved_indent {
             return Ok(Some(start..moved_start));
         }
         if note.blocks[index].block.kind().is_list_item() && indent < shallowest_between {
@@ -76,7 +76,7 @@ fn blocks_stepped_over_going_up(
         }
         shallowest_between = shallowest_between.min(indent);
     }
-    if note.starts_note() {
+    if shallowest_between <= moved_indent || note.starts_note() {
         Ok(Some(start..moved_start))
     } else {
         Err(Refusal::NeighbourNotLoaded)
@@ -114,7 +114,7 @@ fn moved_past(
             order_key = Some(key.clone());
             NoteBlock {
                 note: note_block.note,
-                block: rebuilt(&note_block.block, |parts| parts.order_key = key),
+                block: note_block.block.clone().with_order_key(key),
             }
         })
         .collect();

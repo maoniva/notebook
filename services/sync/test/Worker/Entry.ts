@@ -1,14 +1,11 @@
 import ordinary, { Library as OrdinaryLibrary } from "../../src/index.ts";
 import type { Env } from "../../src/Env.ts";
-import { attachmentOf } from "../../src/Sockets.ts";
 
-import { armGate, freezeClock, gateReached, heldBody, now, releaseGate } from "./Hooks.ts";
+import { armGate, countWake, freezeClock, gateReached, heldBody, now, releaseGate, takeWakes } from "./Hooks.ts";
 
 const gateHeader = "x-notebook-test-gate";
 
 const clearAlarmHeader = "x-notebook-test-clear-alarm";
-
-const socketsHeader = "x-notebook-test-sockets";
 
 const rowsWrittenHeader = "x-notebook-test-rows-written";
 
@@ -37,6 +34,12 @@ export class Library extends OrdinaryLibrary {
 
     super(ctx, env, now);
     this.#lastRequestCursors = cursors;
+    countWake(ctx.id.name ?? "");
+  }
+
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    countWake(this.ctx.id.name ?? "");
+    await super.webSocketMessage(socket, message);
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -56,10 +59,6 @@ export class Library extends OrdinaryLibrary {
       await this.ctx.storage.deleteAlarm();
 
       return new Response(null, { status: 204 });
-    }
-
-    if (request.headers.has(socketsHeader)) {
-      return new Response(String(this.ctx.getWebSockets().filter((socket) => attachmentOf(socket).deviceID !== null).length));
     }
 
     this.#lastRequestCursors.length = 0;
@@ -85,8 +84,8 @@ async function control(env: Env, action: string, id: string, query: URLSearchPar
       return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [clearAlarmHeader]: "1" } }));
     }
 
-    case "sockets": {
-      return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [socketsHeader]: "1" } }));
+    case "wakes": {
+      return new Response(String(takeWakes(id)));
     }
 
     case "clock": {

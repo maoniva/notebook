@@ -13,6 +13,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Splitting text an older build stored or synced with a vertical tab, a form feed, U+0085, U+2028 or U+2029 into blocks. Reading it puts a space in each place, which is written back when the block is next saved, and a note preview made from it keeps the character until then. | `notebook-model` (`BlockParts::with_older_line_breaks_as_spaces`), `notebook-store`, `notebook-sync` |
 | Composing text that holds a line break. Applying `Compose` leaves line breaks out. | `notebook-editor` (`interface_model/composing.rs`) |
 | Keeping a composition while an input method replaces text in another block. The composition ends first. | `notebook-app` |
 | Hiding the caret while composing, which winit's `Preedit` with no selection asks for. The Linux host puts the caret at the end of the composing text. | `host-linux`, `notebook-app` |
@@ -143,6 +144,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A library that stops once storage refuses a read or its thread ends. The person is told nothing, no edit after it is saved, and a close waits 5 s, trying the save every 500 ms, then closes and loses those edits (the script `a-failed-library-keeps-an-edit-unsaved-at-close`). | `notebook-library`, `notebook-app` |
 | A note preview worked out again after an edit, Undo or Redo of a note whose first loaded block is the first of the loaded blocks. Its row in the note list keeps the preview it was read with until the notebook is read again (`notebook-library`, `follow_previews`; the generated undo run reads the note list after a launch). | `notebook-library` |
 | A note preview cut between whole letters. The cut at 60 characters can fall inside a flag or an accented letter. | `notebook-store` |
+| Telling apart why a `ROLLBACK` after a failed transaction failed. Its failure is dropped and the transaction's own answered, so were the connection left inside the transaction, the next request would fail at `BEGIN` (`docs/design/storage.md`, "Writing"). | `notebook-store` (`library_file.rs`, `in_transaction`), with a `Database` call that says whether a transaction is open |
 | Removing the copies of a library file kept before an upgrade, and keeping a copy before a file part's step (`docs/design/storage.md`, "Upgrading a file"). | `notebook-store` |
 
 ## Content and editing
@@ -255,6 +257,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | On iOS, a check by machine that the caret and the selection handles stay on their text while it scrolls, and a check of the host's wake from another thread. The screenshots of `s9-scrolling.sh` are looked at by eye. | `tools/ios-scenarios/`, `host-ios` |
 | Saved note heights, a saved viewport anchor and written days in a generated library. | `notebook-test-support` (`content.rs`), once `text-layout` can measure a note |
 | Generated multi-device runs of undo, formats, list kinds and indents, moving or copying a note, deleting a notebook, the written day, a launch with edits unsaved, pages of more than one slice, and `changesAvailable`; and shrinking a run on the real Worker (`docs/design/sync.md`, "Generated multi-device runs"). | `notebook-test-support` (`generated_run`) |
+| The Worker's order among a device's challenges issued in the same millisecond. Beyond eight, the in-memory server drops the oldest issued, and the Worker keeps eight of the latest expiry in an order SQLite leaves open; scenario 37 issues them a millisecond apart. | `sync-test-server`, once the Worker orders its challenges by when it issued them |
 | The in-memory server's rules on request bodies and sockets. It never answers `tooLarge` or `badRequest`, and has no hello deadline or ping; the Worker's own tests cover them. | `sync-test-server`, with requests as text |
 | TLS checked by a test. The local Worker is plain HTTP. | `notebook-sync-net`'s tests, with a certificate the test makes |
 | The key store in a window a script drives. It answers unavailable, so a script on a real window cannot sync. | `host-driving` |

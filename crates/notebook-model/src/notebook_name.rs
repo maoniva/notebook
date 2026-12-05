@@ -34,9 +34,15 @@ pub fn notebook_name<'a>(
     Ok(name.to_owned())
 }
 
-/// Whether two notebook names are the same name: equal once the letters A to Z are taken as their lower case, as
-/// SQLite's `NOCASE` compares them. Every other character equals only itself.
+/// Whether two notebook names are the same name: their keys ([`notebook_name_key`]) are equal.
 #[must_use]
-pub const fn same_notebook_name(first: &str, second: &str) -> bool {
-    first.eq_ignore_ascii_case(second)
+pub fn same_notebook_name(first: &str, second: &str) -> bool {
+    notebook_name_key(first) == notebook_name_key(second)
+}
+
+/// The key notebook names are compared and sorted by: the name with the letters A to Z taken as their lower case, as
+/// SQLite's `NOCASE` compares them. Every other character stays as it is.
+#[must_use]
+pub fn notebook_name_key(name: &str) -> String {
+    name.to_ascii_lowercase()
 }

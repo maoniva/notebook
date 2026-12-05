@@ -344,10 +344,12 @@ impl SyncServer for MemoryServer {
         let outcome = self
             .signed(signed)
             .and_then(|(active, _)| active.records.pull(request.cursor));
-        if std::mem::take(&mut self.lose_next_pull_reply) {
+        let pull_reply_lost = std::mem::take(&mut self.lose_next_pull_reply);
+        let answer = self.answer(outcome);
+        if pull_reply_lost {
             return Err(ServerFailure::NoReply);
         }
-        self.answer(outcome)
+        answer
     }
 
     fn fetch_records(

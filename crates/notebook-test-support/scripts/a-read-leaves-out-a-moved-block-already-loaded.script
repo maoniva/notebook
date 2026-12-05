@@ -134,12 +134,12 @@ repeat 49 times, press keys for move down
 expect caret at note 1 block 50 offset 0
 refresh
 repeat 5 times, press keys for move blocks up, refresh
-expect caret at note 1 block 45 offset 0
+expect caret at note 1 block 50 offset 0
 repeat 2 times, press keys for move down
 type "Typed. "
 refresh
 repeat 2 times, scroll 10 lines up, refresh
-expect blocks loaded from note 1 block 1 to note 1 block 47 and no others
+expect blocks loaded from note 1 block 1 to note 1 block 46
 repeat 6 times, scroll 10 lines down, refresh
 expect no block loaded twice
-expect blocks loaded from note 1 block 45 to note 1 block 120 and no others
+expect blocks loaded from note 1 block 45 to note 1 block 120

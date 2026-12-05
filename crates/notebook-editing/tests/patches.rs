@@ -145,7 +145,7 @@ impl GeneratedEdit {
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
     (
-        (0..10_usize, 0..20_usize, 0..20_usize, 0..30_usize),
+        (0..12_usize, 0..20_usize, 0..20_usize, 0..30_usize),
         0..30_usize,
         0..30_usize,
         prop::collection::vec(0..=CHARACTERS.len(), 0..4),
@@ -180,6 +180,12 @@ pub fn edit_on(
     generated: &GeneratedEdit,
     new_block: usize,
 ) -> (Edit, Selection) {
+    if blocks.is_empty() || generated.which == 10 {
+        return note_added(blocks, new_block);
+    }
+    if generated.which == 11 {
+        return note_removed(blocks, generated);
+    }
     if generated.which == 4 {
         return replaced_across(blocks, generated);
     }
@@ -232,6 +238,28 @@ pub fn edit_on(
         },
     };
     (edit, selection)
+}
+
+fn note_added(blocks: &[NoteBlock], new_block: usize) -> (Edit, Selection) {
+    let edit = Edit::AddNote {
+        note: NoteId::new(id(1_650_000_000_000, new_block)),
+        block: BlockId::new(id(1_800_000_000_000, new_block)),
+    };
+    let selected = blocks.first().map_or_else(
+        || BlockId::new(id(1_700_000_000_000, 0)),
+        |note_block| note_block.block.id(),
+    );
+    (edit, Selection::caret(split_position(selected)))
+}
+
+fn note_removed(blocks: &[NoteBlock], generated: &GeneratedEdit) -> (Edit, Selection) {
+    let note = blocks[generated.block % blocks.len()].note;
+    let selected = blocks
+        .iter()
+        .find(|note_block| note_block.note != note)
+        .unwrap_or(&blocks[0]);
+    let edit = Edit::RemoveNote { note };
+    (edit, Selection::caret(split_position(selected.block.id())))
 }
 
 const fn last_block(blocks: &[NoteBlock], generated: &GeneratedEdit) -> BlockId {
@@ -485,13 +513,19 @@ fn planned_edit_changes_only_the_indents_it_names_and_its_inverse_restores_the_b
         let kept_notes: Vec<NoteId> = notes_holding_blocks(&blocks)
             .into_iter()
             .filter(|note| !planned.patch.remove_notes.contains(note))
+            .chain(planned.patch.put_notes.iter().map(|put_note| put_note.note))
             .collect();
         prop_assert_eq!(notes_holding_blocks(&edited), kept_notes);
         let selected = planned.patch.selection.head.block;
+        let removes_the_selected_note = matches!(
+            edit,
+            Edit::RemoveNote { note } if planned.patch.remove_notes == [note]
+        ) && planned.patch.remove.contains(&selected);
         prop_assert!(
             edited
                 .iter()
                 .any(|note_block| note_block.block.id() == selected)
+                || removes_the_selected_note
         );
         apply_patch(&mut edited, &planned.inverse);
         prop_assert_eq!(&edited, &blocks);

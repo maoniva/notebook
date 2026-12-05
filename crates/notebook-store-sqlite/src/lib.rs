@@ -56,6 +56,11 @@ impl SqliteDatabase {
 
 fn database_error(error: rusqlite::Error) -> DatabaseError {
     match error {
+        rusqlite::Error::SqliteFailure(failure, Some(message))
+            if failure.code == rusqlite::ErrorCode::ConstraintViolation =>
+        {
+            DatabaseError::table_rule_broken(message)
+        }
         rusqlite::Error::SqliteFailure(_, Some(message)) => DatabaseError::new(message),
         other => DatabaseError::new(other.to_string()),
     }

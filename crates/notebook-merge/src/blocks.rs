@@ -72,16 +72,12 @@ pub fn block_kept_beside(
 ) -> NoteBlock {
     NoteBlock {
         note: local.note,
-        block: with_order_key(&local.block, OrderKey::between(Some(after), next)).with_id(id),
+        block: local
+            .block
+            .clone()
+            .with_order_key(OrderKey::between(Some(after), next))
+            .with_id(id),
     }
-}
-
-pub fn with_order_key(block: &Block, order_key: OrderKey) -> Block {
-    let parts = BlockParts {
-        order_key,
-        ..block.clone().into_parts()
-    };
-    Block::new(parts).unwrap_or_else(|_| block.clone())
 }
 
 struct Fields {

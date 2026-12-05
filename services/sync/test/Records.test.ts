@@ -121,6 +121,23 @@ test("updating a deleted record answers its tombstone's version, and deleting a 
   ]);
 });
 
+test("deleting a tombstone answers deleted and takes no new sequence number", async () => {
+  const { client } = await claimedLibrary(server.base);
+
+  await client.push({ generation: 1, saves: [save()], deletions: [] });
+  await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 1)] });
+
+  expect([
+    (await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, null)] })).results,
+    (await client.push({ generation: 1, saves: [], deletions: [deletion(firstName, 2)] })).results,
+    await client.pull({ generation: 1, seq: 0, floor: 0 }),
+  ]).toEqual([
+    [{ status: "deleted", name: firstName }],
+    [{ status: "deleted", name: firstName }],
+    { records: [], deletions: [firstName], cursor: { generation: 1, seq: 2, floor: 0 }, moreComing: false },
+  ]);
+});
+
 test("a deletion shows up after the cursor that saw the record", async () => {
   const { client } = await claimedLibrary(server.base);
 

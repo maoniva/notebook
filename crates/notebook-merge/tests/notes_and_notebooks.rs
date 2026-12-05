@@ -127,6 +127,14 @@ fn of_two_notebooks_of_one_name_the_later_is_numbered_without_regard_to_case() {
 }
 
 #[test]
+fn names_alike_only_outside_the_letters_a_to_z_are_both_kept_unnumbered() {
+    assert_eq!(
+        unique_notebook_names(&[notebook(1, "Élan", 5), notebook(2, "élan", 10)]),
+        vec![]
+    );
+}
+
+#[test]
 fn a_numbered_name_skips_the_numbers_other_notebooks_hold() {
     assert_eq!(
         unique_notebook_names(&[

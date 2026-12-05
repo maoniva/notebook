@@ -229,3 +229,24 @@ fn a_block_holding_the_marks_search_uses_is_found_with_no_ranges() {
     assert_eq!(found_notes(&hits), [note_id(0)]);
     assert_eq!(hits[0].found_words, []);
 }
+
+#[test]
+fn a_search_keeps_only_the_first_eight_words_typed() {
+    let mut asker = Asker::open_new();
+    save(
+        &mut asker,
+        notes(&[
+            (
+                0,
+                &["alpha bravo charlie delta echo foxtrot golf hotel india"],
+            ),
+            (1, &["alpha bravo charlie delta echo foxtrot golf hotel"]),
+            (2, &["alpha bravo charlie delta echo foxtrot golf india"]),
+        ]),
+    );
+    let hits = search(
+        &mut asker,
+        "alpha bravo charlie delta echo foxtrot golf hotel india",
+    );
+    assert_eq!(found_notes(&hits), [note_id(0), note_id(1)]);
+}

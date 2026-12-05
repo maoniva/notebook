@@ -22,7 +22,6 @@ interface DeviceRow extends Record<string, SqlStorageValue> {
   readonly sign_pub: ArrayBuffer;
   readonly label: ArrayBuffer;
   readonly added_at: number;
-  readonly added_by: string | null;
   readonly last_seen_at: number | null;
 }
 
@@ -57,23 +56,20 @@ function deviceRow(sql: SqlStorage, device: DeviceID): DeviceRow | undefined {
   return sql.exec<DeviceRow>("SELECT * FROM devices WHERE device_id = ?", device).toArray()[0];
 }
 
-export function admitDevice(sql: SqlStorage, device: DeviceRegistration, addedBy: DeviceID | null, now: number): void {
+export function admitDevice(sql: SqlStorage, device: DeviceRegistration, now: number): void {
   sql.exec(
-    `INSERT INTO devices (device_id, sign_pub, label, added_at, added_by, last_seen_at) VALUES (?, ?, ?, ?, ?, NULL)
+    `INSERT INTO devices (device_id, sign_pub, label, added_at, last_seen_at) VALUES (?, ?, ?, ?, NULL)
      ON CONFLICT (device_id) DO UPDATE SET sign_pub = excluded.sign_pub, label = excluded.label, added_at = excluded.added_at,
-       added_by = excluded.added_by, last_seen_at = NULL`,
+       last_seen_at = NULL`,
     device.deviceID,
     device.signPub,
     device.label,
     now,
-    addedBy,
   );
 }
 
-export function isFounder(sql: SqlStorage, device: DeviceRegistration): boolean {
-  const row = deviceRow(sql, device.deviceID);
-
-  return row !== undefined && row.added_by === null;
+export function isAdmitted(sql: SqlStorage, device: DeviceRegistration): boolean {
+  return deviceRow(sql, device.deviceID) !== undefined;
 }
 
 export function issueChallenge(sql: SqlStorage, request: ChallengeRequest, now: number): ChallengeReply {
