@@ -706,6 +706,7 @@ dependencies = [
  "geometry",
  "png",
  "raw-window-handle",
+ "skia-bindings",
  "skia-safe",
  "stored-images",
  "text-layout",

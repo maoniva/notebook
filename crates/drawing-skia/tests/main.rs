@@ -12,6 +12,8 @@ mod graphics_card_pixels;
 mod groups;
 mod image_pixels;
 mod ink;
+#[cfg(feature = "vulkan")]
+mod kept_pipelines;
 mod rounded_rect_shadow;
 mod shapes;
 mod stored_image;

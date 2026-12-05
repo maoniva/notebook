@@ -2,18 +2,23 @@ use std::ffi::c_void;
 
 use ash::vk::Handle;
 use skia_safe::gpu::vk::{self as skia_vk, GetProcOf};
-use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts};
+use skia_safe::gpu::{self, ContextOptions, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts};
 use skia_safe::{ColorType, Surface};
 
 use super::device::VulkanDevice;
+use super::kept_pipelines::KeptPipelines;
 use super::swapchain::AcquiredImage;
 
-/// Skia's Ganesh context on the device's instance, device and queue.
+/// Skia's Ganesh context on the device's instance, device and queue, which reads and writes `kept_pipelines` when
+/// given. They must outlive the context.
 ///
 /// # Errors
 ///
 /// Returns what failed when Skia refuses the device.
-pub fn graphics_card_context(device: &VulkanDevice) -> Result<DirectContext, String> {
+pub fn graphics_card_context(
+    device: &VulkanDevice,
+    kept_pipelines: Option<&mut Box<KeptPipelines>>,
+) -> Result<DirectContext, String> {
     let entry = device.entry();
     let instance = device.instance();
     let get_proc = |of: GetProcOf| {
@@ -52,7 +57,11 @@ pub fn graphics_card_context(device: &VulkanDevice) -> Result<DirectContext, Str
     // SAFETY: the instance, physical device, device and queue are the device's, which outlives the context: every
     // holder of the context also holds the device behind an `Arc`, dropped after it. No device features are given.
     let backend = unsafe { builder.build() };
-    direct_contexts::make_vulkan(&backend, None)
+    let mut options = ContextOptions::new();
+    if let Some(kept_pipelines) = kept_pipelines {
+        kept_pipelines.hand_to(&mut options);
+    }
+    direct_contexts::make_vulkan(&backend, &options)
         .ok_or_else(|| "Skia made no context on the device".to_owned())
 }
 

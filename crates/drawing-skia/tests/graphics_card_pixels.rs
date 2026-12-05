@@ -149,7 +149,7 @@ fn toolbar_picture_in_a_clip() -> DisplayItem {
 
 fn check_under_the_counted_pixel_rule(choice: CardChoice) {
     let display_list = page_with_a_paragraph();
-    let mut graphics_card = RendererPreparation::start(choice).finish().unwrap();
+    let mut graphics_card = RendererPreparation::start(choice, None).finish().unwrap();
     assert_eq!(
         graphics_card.card().is_software_driver,
         choice == CardChoice::SoftwareDriver
@@ -202,7 +202,7 @@ fn the_graphics_card_and_its_software_driver_draw_what_the_processor_draws_under
 fn colour_emoji_drawn_by_freetype_on_the_graphics_card_and_its_software_driver_match_the_processor_s_stored_image()
  {
     for choice in [CardChoice::GraphicsCard, CardChoice::SoftwareDriver] {
-        let mut graphics_card = RendererPreparation::start(choice).finish().unwrap();
+        let mut graphics_card = RendererPreparation::start(choice, None).finish().unwrap();
         let mut surface = graphics_card.off_screen_surface(FrameSize {
             width: 520,
             height: 128,

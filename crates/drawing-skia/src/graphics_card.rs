@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -10,7 +11,7 @@ use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice,
+    AcquiredImage, KeptPipelines, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice,
     flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
 };
 use crate::{Image, ImageSize};
@@ -84,17 +85,21 @@ pub struct PreparationTimes {
 #[derive(Debug)]
 pub struct RendererPreparation {
     thread: JoinHandle<Result<(VulkanDevice, Duration), String>>,
+    pipeline_folder: Option<PathBuf>,
 }
 
 impl RendererPreparation {
-    /// Starts making the device that `choice` picks ready.
+    /// Starts making the device that `choice` picks ready. Pipelines are kept between launches in `pipeline_folder`
+    /// when it is given: read from it when Skia would compile them, and written to it as Skia compiles them and
+    /// with [`GraphicsCardRenderer::keep_pipelines`].
     #[must_use]
-    pub fn start(choice: CardChoice) -> Self {
+    pub fn start(choice: CardChoice, pipeline_folder: Option<PathBuf>) -> Self {
         Self {
             thread: std::thread::spawn(move || {
                 let started = Instant::now();
                 VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
             }),
+            pipeline_folder,
         }
     }
 
@@ -110,9 +115,11 @@ impl RendererPreparation {
             .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
             .map_err(unavailable)?;
         let started = Instant::now();
-        let context = graphics_card_context(&device).map_err(unavailable)?;
+        let mut kept_pipelines = self.pipeline_folder.map(KeptPipelines::in_folder);
+        let context = graphics_card_context(&device, kept_pipelines.as_mut()).map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
+            kept_pipelines,
             typefaces: Typefaces::default(),
             preparation_times: PreparationTimes {
                 device: device_time,
@@ -129,6 +136,7 @@ impl RendererPreparation {
 /// Each frame is drawn at the surface's size, and on a window presented when drawn.
 pub struct GraphicsCardRenderer {
     context: DirectContext,
+    kept_pipelines: Option<Box<KeptPipelines>>,
     typefaces: Typefaces,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
@@ -147,6 +155,20 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub fn card(&self) -> &Card {
         self.device.card()
+    }
+
+    /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Vulkan's cache
+    /// holds pipelines it has not written yet. The pipelines Skia compiles are written as it compiles them.
+    pub fn keep_pipelines(&mut self) {
+        if self.kept_pipelines.is_some() {
+            self.context.store_vk_pipeline_cache_data();
+        }
+    }
+
+    /// How many kept pipelines were read from the folder they are kept in, in place of compiling them.
+    #[must_use]
+    pub fn kept_pipelines_read(&self) -> usize {
+        self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())
     }
 
     /// How long making the graphics card ready took.
