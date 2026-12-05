@@ -9,7 +9,7 @@ use crate::stored_image::assert_matches_stored_image;
 
 const BODY_FONT: &[u8] = include_bytes!("../../../assets/fonts/Inter-Latin.ttf");
 
-fn fonts() -> [FontData; 2] {
+pub fn fonts() -> [FontData; 2] {
     [
         FontData::new(Arc::new(BODY_FONT), 0),
         FontData::new(Arc::new(std::fs::read(TEST_EMOJI_FONT).unwrap()), 0),

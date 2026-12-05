@@ -7,7 +7,7 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::Frame;
 use host_driving::scroll_trace::{
-    FrameContents, MacScrollingBudgets, RunError, ScrollTrace, ScrollTraceError,
+    FirstUse, FrameContents, MacScrollingBudgets, RunError, ScrollTrace, ScrollTraceError,
     ScrollTraceOptions, WindowOptions, compare, named_scroll, note_frame_contents,
     trace_native_scrolling, trace_scrolling,
 };
@@ -188,6 +188,7 @@ fn window_options(title: &str) -> WindowOptions {
         surface_size: WINDOW_SIZE,
         frame_log: None,
         cache_folder: None,
+        first_use: FirstUse::default(),
         data_folder: None,
         processor_frame_file: None,
     }

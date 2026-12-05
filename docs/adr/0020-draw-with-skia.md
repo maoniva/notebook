@@ -54,4 +54,6 @@ its scroll view's layout pass, at most once in a commit.
 - rust-skia follows Skia's milestones and breaks its interface between them; skia-safe is pinned to one exact
   version, and an upgrade is a ticket of its own, with its checksums.
 - Pipelines are compiled on first use. Whether they are kept between launches, a warm-up frame is drawn, or both, is
-  decided by measuring a first launch after an install and a later launch (#290).
+  decided by measuring a first launch after an install and a later launch (#290). On Linux #301 measured both and
+  kept neither, since neither beat doing nothing by more than the spread between runs; a host can still do either
+  when asked (`docs/design/drawing-on-linux.md`).

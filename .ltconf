@@ -49,3 +49,4 @@ tasks:
   speed-notebooks: cargo xtask speed notebooks
   speed-search: cargo xtask speed search
   speed-sidebars: cargo xtask speed sidebars
+  speed-first-use: cargo xtask speed first-use

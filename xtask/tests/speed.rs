@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use crate::fixture::Fixture;
 
-fn launch_log(start: f64, frame: f64, app: f64) -> String {
+pub fn launch_log(start: f64, frame: f64, app: f64) -> String {
     format!(
         "launch started: unix_ms={start:.3}\n\
          program started: since_start_ms=0.000 unix_ms={:.3}\n\
@@ -120,7 +120,7 @@ fn a_budget_that_cannot_be_printed_lists_those_that_can() {
     assert!(!outcome.succeeded);
 }
 
-fn frame(number: u32, unix_ms: f64, app_ms: f64, draw_ms: f64) -> String {
+pub fn frame(number: u32, unix_ms: f64, app_ms: f64, draw_ms: f64) -> String {
     format!(
         "frame {number} presented: since_start_ms=0.000 unix_ms={unix_ms:.3} app_ms={app_ms:.3} \
          draw_ms={draw_ms:.3}\n"
@@ -387,7 +387,11 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          note-list  scrolls the note list of the large generated library and goes to notes from it\n  \
          notebooks  switches between the large generated library's notebook and a second one\n  \
          search     types searches into the notes sidebar's search field over the large generated library\n  \
-         sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n"
+         sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n  \
+         first-use  launches the program as after an install and again later, each time opening, scrolling, typing \
+         and opening each sidebar, in the arrangement for a first use the program keeps\n  \
+         first-use-arrangements takes first-use in each arrangement for a first use: nothing, the warm-up frame, the \
+         kept pipelines and both\n"
     );
     assert!(!outcome.succeeded);
 }

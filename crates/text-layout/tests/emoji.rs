@@ -255,3 +255,23 @@ fn a_glyph_run_of_the_emoji_font_names_its_file_and_one_of_a_bundled_font_names_
 
     assert_eq!(files, [None, Some(Path::new(TEST_EMOJI_FONT)), None]);
 }
+
+#[test]
+fn the_fonts_drawn_with_are_the_four_bundled_and_the_emoji_font_once_added() {
+    let mut fonts = Fonts::bundled();
+    let file_lengths = |fonts: &Fonts| -> Vec<usize> {
+        fonts
+            .font_data()
+            .iter()
+            .map(|font| font.bytes().len())
+            .collect()
+    };
+    assert_eq!(file_lengths(&fonts), [127_304, 132_056, 268_772, 280_340]);
+
+    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::TextSize);
+
+    assert_eq!(
+        file_lengths(&fonts),
+        [127_304, 132_056, 268_772, 280_340, 95_444]
+    );
+}

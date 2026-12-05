@@ -217,6 +217,13 @@ impl Verdict {
         }
     }
 
+    /// Passes when any one of the verdicts passes, and fails when there are none.
+    pub fn any(verdicts: impl IntoIterator<Item = Self>) -> Self {
+        Self {
+            passes: verdicts.into_iter().any(|verdict| verdict.passes),
+        }
+    }
+
     /// Whether it passes.
     pub const fn passes(self) -> bool {
         self.passes

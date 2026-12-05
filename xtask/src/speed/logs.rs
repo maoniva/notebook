@@ -43,6 +43,11 @@ impl Log {
         })
     }
 
+    /// Where the log was read from.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// The value named `name` on the first line for `moment`.
     pub fn value(&self, moment: &str, name: &str) -> Result<f64, String> {
         let prefix = format!("{moment}: ");

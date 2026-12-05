@@ -103,6 +103,15 @@ impl Fonts {
         }
     }
 
+    /// Every font text is laid out and drawn with: the bundled ones in the order they were added, and then the emoji
+    /// font when one was added.
+    #[must_use]
+    pub fn font_data(&self) -> Vec<FontData> {
+        let mut fonts: Vec<(&(u64, u32), &FontData)> = self.font_data_by_blob.iter().collect();
+        fonts.sort_by_key(|(blob_and_index, _)| **blob_and_index);
+        fonts.into_iter().map(|(_, font)| font.clone()).collect()
+    }
+
     /// Adds the first font of the font file at `font_file` as the emoji font, sized as `sizing` says: text the
     /// bundled fonts cannot draw, and every emoji, is drawn in it. The file is mapped into memory, not read, so a large
     /// font such as Apple Color Emoji costs nothing until a glyph of it is drawn. The fonts stay as they were when the

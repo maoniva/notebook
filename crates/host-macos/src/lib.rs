@@ -57,6 +57,7 @@ use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
 };
 
+pub use host_shared::FirstUse;
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
@@ -123,6 +124,9 @@ pub struct WindowOptions {
     /// The app's own cache folder. The macOS host keeps nothing there: Skia is given no cache of its compiled
     /// pipelines, and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
     pub cache_folder: Option<PathBuf>,
+    /// What the host does so that the frames of a first use draw without a stutter. The macOS host does nothing for
+    /// it yet: it draws no warm-up frame and keeps no pipelines (`docs/not-yet.md`, #303).
+    pub first_use: FirstUse,
     /// The app's own data folder. The macOS host keeps no secrets there: it keeps them in the keychain when the app
     /// is signed with a profile that lets it reach iCloud Keychain, and has no key store otherwise
     /// ([`macos_abilities`]).
