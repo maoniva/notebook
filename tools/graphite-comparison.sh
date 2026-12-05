@@ -35,6 +35,12 @@ engines="$device graphite-$device"
 
 measuring_identifier=com.maoniva.notebook.measuring
 
+refuse_runs_that_are_not_a_count() {
+    case "$1" in
+        '' | *[!0-9]* | 0 | 00*) echo "usage: $0 [--simulator] [runs], with runs a whole number from 1" >&2; exit 2 ;;
+    esac
+}
+
 if [ "${1:-}" = --in-simulator ]; then
     runs=$2
     udid=${LIVETREE_SIMULATOR_UDID:-booted}
@@ -57,6 +63,7 @@ fi
 if [ "${1:-}" = --simulator ]; then
     shift
     runs=${1:-1}
+    refuse_runs_that_are_not_a_count "$runs"
     for engine in ganesh graphite; do
         IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked --release -j 2 \
             -p notebook-ios-measuring --no-default-features --features "$engine-comparison" \
@@ -107,9 +114,7 @@ if [ "${1:-}" = --measure ]; then
 fi
 
 runs=${1:-3}
-case "$runs" in
-    '' | *[!0-9]*) echo "usage: $0 [runs]" >&2; exit 2 ;;
-esac
+refuse_runs_that_are_not_a_count "$runs"
 for engine in $engines; do
     livetree task $build_class -- cargo build --locked --release $build_jobs -p notebook-graphite-comparison \
         --features "$engine" --bin graphite-comparison --target-dir "target/graphite-comparison-$engine"
