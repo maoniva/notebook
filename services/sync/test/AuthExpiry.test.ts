@@ -1,16 +1,13 @@
 import {
-  authMessage,
   type LibraryID,
   pushRequest,
   type SessionToken,
-  sessionRequest,
   stringifyJson,
 } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
-import { challenge, Client, claimedLibrary, refusalOf, type Reply } from "./Support/Client.ts";
-import type { Device } from "./Support/Device.ts";
+import { answerChallenge, challenge, Client, claimedLibrary, refusalOf } from "./Support/Client.ts";
 import { pausedSend, setClock } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
@@ -45,19 +42,13 @@ function clientAt(base: string, library: LibraryID, token: SessionToken | null):
   return client;
 }
 
-async function answer(client: Client, device: Device, nonce: Uint8Array): Promise<Reply> {
-  const signature = await device.sign(authMessage(client.library, nonce));
-
-  return client.send(client.route("session"), stringifyJson(sessionRequest, { deviceID: device.deviceID, nonce, signature }));
-}
-
 test("a challenge lives 60 seconds and a session 7 days, to the millisecond", async () => {
   const { client, device } = await claimedLibrary(await clockAt(issuedAt));
   const { library, token } = client;
   const kept = await challenge(client, device);
   const lapsed = await challenge(client, device);
-  const justInTime = await answer(clientAt(await clockAt(issuedAt + 59_999), library, null), device, kept);
-  const tooLate = await answer(clientAt(await clockAt(issuedAt + 60_000), library, null), device, lapsed);
+  const justInTime = await answerChallenge(clientAt(await clockAt(issuedAt + 59_999), library, null), device, kept);
+  const tooLate = await answerChallenge(clientAt(await clockAt(issuedAt + 60_000), library, null), device, lapsed);
   const lastMoment = await clientAt(await clockAt(issuedAt + 604_799_999), library, token).send(client.route("prepare"));
   const expired = await clientAt(await clockAt(issuedAt + 604_800_000), library, token).send(client.route("prepare"));
 
