@@ -1,7 +1,8 @@
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::time::Duration;
 
-use objc2::rc::{Retained, Weak};
+use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
@@ -17,12 +18,11 @@ use objc2_ui_kit::{
 mod pass;
 mod steps;
 
+use super::MeasuringOptions;
 use super::device::low_power_and_heat;
-use super::options;
+use super::frame_records::FrameRecords;
 use super::plan::LinkRates;
-use super::records::note_tick;
-use crate::refresh_rate::moving_display_link;
-use crate::scroll_view::HostScrollView;
+use host_ios::{AppScene, SceneWatcher, moving_display_link};
 use pass::{Pass, State};
 
 const POLL_SECONDS: f64 = 0.25;
@@ -41,7 +41,7 @@ struct Views {
 
 /// What the measuring controller holds.
 pub struct ControllerIvars {
-    scroll_view: Weak<HostScrollView>,
+    scene: AppScene,
     views: Views,
     state: RefCell<State>,
     link: RefCell<Option<Retained<CADisplayLink>>>,
@@ -54,7 +54,7 @@ pub struct ControllerIvars {
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "HostMeasuringController"]
+    #[name = "NotebookMeasuringController"]
     #[ivars = ControllerIvars]
     struct MeasuringController;
 
@@ -99,7 +99,9 @@ define_class!(
 
         #[unsafe(method(tick:))]
         fn tick(&self, link: &CADisplayLink) {
-            note_tick(link.timestamp(), link.targetTimestamp());
+            self.ivars().state.borrow().records.with_recorder(|recorder| {
+                recorder.note_tick(link.timestamp(), link.targetTimestamp());
+            });
             self.refresh();
         }
 
@@ -164,26 +166,20 @@ impl MeasuringController {
     }
 
     fn begin(&self, pass: Pass) {
-        let Some(scroll_view) = self.ivars().scroll_view.load() else {
-            return;
-        };
         self.ivars().state.borrow_mut().begin(pass);
         UIApplication::sharedApplication(self.mtm()).setIdleTimerDisabled(true);
         self.ivars().views.screen.setHidden(true);
         self.show_banner();
-        scroll_view.need_layout();
+        self.ivars().scene.ask_for_layout_pass();
         self.use_link(Some(LinkRates::Plain));
     }
 
     fn refresh(&self) {
-        let Some(scroll_view) = self.ivars().scroll_view.load() else {
-            return;
-        };
         let mut state = self.ivars().state.borrow_mut();
         if state.pass != Some(Pass::Itself) {
             return;
         }
-        let goes_on = state.refresh(&scroll_view);
+        let goes_on = state.refresh(&self.ivars().scene);
         let rates = state.rates;
         drop(state);
         self.show_banner();
@@ -196,10 +192,9 @@ impl MeasuringController {
 
     fn finish(&self) {
         self.use_link(None);
-        let scroll_view = self.ivars().scroll_view.load();
         let mut state = self.ivars().state.borrow_mut();
-        state.post_whole(scroll_view.as_deref());
-        state.pass = None;
+        state.post_whole(&self.ivars().scene);
+        state.end_pass();
         drop(state);
         UIApplication::sharedApplication(self.mtm()).setIdleTimerDisabled(false);
         self.show_banner();
@@ -335,20 +330,52 @@ fn place_controls(mtm: MainThreadMarker, controller: &MeasuringController, butto
     }
 }
 
-/// Lays the measuring screen over the app in `root`, when [`configure`](super::configure) turned measuring on, and
-/// keeps its controller until the process ends.
-pub fn show_screen(mtm: MainThreadMarker, root: &UIView, scroll_view: &HostScrollView) {
-    let Some(options) = options() else {
+/// The scene watcher that lays the measuring screen over the app when its scene shows.
+pub struct MeasuringScene {
+    options: Option<MeasuringOptions>,
+    records: Rc<FrameRecords>,
+}
+
+impl MeasuringScene {
+    /// Lays the screen of `options` over the app once it shows, recording into `records`.
+    pub const fn new(options: MeasuringOptions, records: Rc<FrameRecords>) -> Self {
+        Self {
+            options: Some(options),
+            records,
+        }
+    }
+}
+
+impl SceneWatcher for MeasuringScene {
+    fn root_in_place_of_app(
+        &mut self,
+        _mtm: MainThreadMarker,
+        _frame: CGRect,
+    ) -> Option<Retained<UIView>> {
+        None
+    }
+
+    fn app_shown(&mut self, scene: AppScene) {
+        let (Some(mtm), Some(options)) = (MainThreadMarker::new(), self.options.take()) else {
+            return;
+        };
+        show_screen(mtm, scene, State::new(options, Rc::clone(&self.records)));
+    }
+}
+
+fn show_screen(mtm: MainThreadMarker, scene: AppScene, state: State) {
+    let Some(window) = scene.scroll_view().and_then(|view| view.window()) else {
         return;
     };
+    let root: &UIView = &window;
     let (views, buttons_top) = screen_views(mtm, root.bounds());
     root.addSubview(&views.screen);
     root.addSubview(&views.banner);
     root.addSubview(&views.next);
     let controller = MeasuringController::alloc(mtm).set_ivars(ControllerIvars {
-        scroll_view: Weak::from(scroll_view),
+        scene,
         views,
-        state: RefCell::new(State::new(options)),
+        state: RefCell::new(state),
         link: RefCell::new(None),
         link_rates: Cell::new(None),
         words_shown: RefCell::new(String::new()),

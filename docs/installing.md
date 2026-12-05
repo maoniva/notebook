@@ -224,16 +224,17 @@ refused is not built (`docs/not-yet.md`).
 
 ## The measuring build
 
-The measuring build is a tool that is kept: the app built with the feature `measuring`, which measures its own
-frames on the phone or in the simulator and posts the numbers to a listener. It installs as
+The measuring build is a tool that is kept: the program `notebook-ios-measuring`, the app with the measuring screen
+of the test-only crate `ios-measuring` over it, which measures its own frames on the phone or in the simulator,
+through the iOS host's frame watcher, and posts the numbers to a listener. The app that ships holds none of it
+(ADR 0016). It installs as
 `com.maoniva.notebook.measuring`, beside the app and never over it, named "Measuring" on the Home Screen, and it
-carries the large generated library as its starter library. Its data folder is in its own container, so it opens
-only that library and never the app's.
+carries the large generated library as its starter library. Its data folder is in its own container, and it takes no library file named, so
+it opens only that library and never the app's. It syncs nothing.
 
 It opens on a screen with two buttons. **Run by itself** pans the strip of sidebars each way with two display links,
 scrolls the notebook view and the note list, types a line in the middle of the notebook view and deletes it, and then
-shows Skia's test draws: a full redraw of three kept frames, and three kept images composed at moving offsets, each
-without and with a wait for the graphics card. **Run by hand** asks for five steps, each named at the top of the
+shows Skia's test draw: a full redraw of three kept frames, drawn by the host in place of the app's frames. **Run by hand** asks for five steps, each named at the top of the
 screen. Each part is posted as it ends and the whole pass at the end, with the phone, its system version, low power
 mode and thermal state, the arrangement for a first use and the time from the program starting to its first frame.
 When the post fails, the screen says so and offers Send again and Copy the numbers.

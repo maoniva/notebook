@@ -23,6 +23,7 @@ unsafe-folders = [
     "crates/host-driving/src/macos",
     "crates/host-ios-scenarios/src",
     "crates/host-ios/src",
+    "crates/ios-measuring/src",
     "crates/host-macos/src",
 ]
 
@@ -34,12 +35,13 @@ platform-crates = [
     "host-ios-scenarios",
     "host-linux",
     "host-macos",
+    "ios-measuring",
 ]
 # `notebook-sync-contract`, which the app depends on, never joins the list.
 sync-engine = ["sync-protocol", "notebook-merge", "notebook-sync", "notebook-sync-net", "sync-test-server"]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-skia", "drawing-vello", "notebook-store-sqlite", "notebook-sync-net"]
-test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "stored-images", "sync-test-server"]
-tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
+test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "ios-measuring", "host-test-apps", "stored-images", "sync-test-server"]
+tools = ["notebook-script-driver", "notebook-ios-scenarios", "notebook-ios-measuring", "xtask"]
 kit = [
     "geometry",
     "drawing",
@@ -70,7 +72,7 @@ kit = [
 3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
 4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]
 5 = ["notebook-app"]
-6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-script-driver", "xtask"]
+6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-ios-measuring", "notebook-script-driver", "xtask"]
 
 [[heavy]]
 kind = "graphics and windowing"
@@ -114,6 +116,7 @@ crates = [
     "host-linux",
     "host-macos",
     "drawing-vello",
+    "ios-measuring",
 ]
 
 [[heavy]]

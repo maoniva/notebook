@@ -2,11 +2,12 @@ use std::fmt::Write;
 
 use geometry::whole_count_nearest;
 
-use super::records::{FrameParts, Section, SectionKind, Tick, cold_open_ms};
+use super::records::{FrameParts, Section, SectionKind, Tick};
 
 const PAUSE_MS: f64 = 250.0;
 const FRAME_BUDGET_SHARE: f64 = 0.95;
-const COLD_OPEN_NUMBER: &str =
+/// The name a post gives the time from the program starting to its first frame presented.
+pub const COLD_OPEN_NUMBER: &str =
     "milliseconds from the program starting to its first frame presented";
 const TICK_COLUMNS: [&str; 4] = ["at_ms", "refresh_ms", "frame_wanted", "frame_presented"];
 const FRAME_COLUMNS: [&str; 9] = [
@@ -35,13 +36,16 @@ pub struct FrameBudgetMeasurements {
     pub drawing_ms_at_share: f64,
     /// The slowest frame's drawing, or 0 with no frame.
     pub slowest_drawing_ms: f64,
-    /// The display link's refreshes in which a layout pass wanted a frame.
+    /// The display link's refreshes in which a layout pass wanted a frame, with each refresh the display link
+    /// skipped after one, while the main thread was held, as the frame wanted was still owed through it.
     pub refreshes_wanting_a_frame: usize,
-    /// Of those, the refreshes that got no frame.
+    /// Of those, the refreshes that got no frame, each skipped refresh among them.
     pub refreshes_without_a_frame: usize,
 }
 
-pub(super) fn count_as_number(count: usize) -> f64 {
+/// `count` as a number for a post.
+#[must_use]
+pub fn count_as_number(count: usize) -> f64 {
     u32::try_from(count).map_or_else(|_| f64::from(u32::MAX), f64::from)
 }
 
@@ -60,8 +64,15 @@ pub fn frame_budget_measurements(sections: &[Section], share: f64) -> FrameBudge
         .collect();
     drawing.sort_by(f64::total_cmp);
     let frames_lost = drawing.iter().filter(|drawn| drawn.is_infinite()).count();
-    let ticks = app_sections.iter().flat_map(|section| &section.ticks);
-    let wanting: Vec<&Tick> = ticks.filter(|tick| tick.frame_wanted).collect();
+    let (refreshes_wanting_a_frame, refreshes_without_a_frame) = app_sections
+        .iter()
+        .map(|section| refreshes_wanting_and_without_a_frame(section))
+        .fold(
+            (0, 0),
+            |(wanting, without), (more_wanting, more_without)| {
+                (wanting + more_wanting, without + more_without)
+            },
+        );
     let ranks = drawing.len();
     let rank = (1..=ranks)
         .find(|&rank| count_as_number(rank) >= share * count_as_number(ranks))
@@ -80,9 +91,28 @@ pub fn frame_budget_measurements(sections: &[Section], share: f64) -> FrameBudge
             .copied()
             .filter(|drawn| drawn.is_finite())
             .fold(0.0, f64::max),
-        refreshes_wanting_a_frame: wanting.len(),
-        refreshes_without_a_frame: wanting.iter().filter(|tick| !tick.frame_presented).count(),
+        refreshes_wanting_a_frame,
+        refreshes_without_a_frame,
     }
+}
+
+fn refreshes_wanting_and_without_a_frame(section: &Section) -> (usize, usize) {
+    let tick_refreshes: Vec<f64> = section.ticks.iter().map(|tick| tick.refresh_ms).collect();
+    let refresh_ms = spread(&tick_refreshes).map_or(0.0, |[median, _, _]| median);
+    let mut wanting = 0;
+    let mut without = 0;
+    for (index, tick) in section.ticks.iter().enumerate() {
+        if !tick.frame_wanted {
+            continue;
+        }
+        let skipped = section
+            .ticks
+            .get(index + 1)
+            .map_or(0, |next| skipped_refreshes(&[*tick, *next], refresh_ms));
+        wanting += 1 + skipped;
+        without += usize::from(!tick.frame_presented) + skipped;
+    }
+    (wanting, without)
 }
 
 fn spread(values: &[f64]) -> Option<[f64; 3]> {
@@ -351,7 +381,7 @@ fn json_of_frame_budgets(measured: &FrameBudgetMeasurements) -> String {
 /// The JSON document of one post.
 ///
 /// It holds `facts`, each a name with its value already as JSON, such as the device and the pass; `numbers`, such
-/// as the footprints, with the time from the program starting to its first frame once it is known; what the app's
+/// as the footprints and the time from the program starting to its first frame ([`COLD_OPEN_NUMBER`]); what the app's
 /// own sections show against the frame budgets; and `sections` with every frame and a summary of each, where
 /// `shortest_refresh_ms` stands in for a section whose refreshes no display link measured.
 #[must_use]
@@ -365,10 +395,8 @@ pub fn json_of_post(
         .iter()
         .map(|(name, value)| format!("{}:{value}", json_string(name)))
         .collect();
-    let cold_open = cold_open_ms().map(|cold_open| (COLD_OPEN_NUMBER.to_owned(), cold_open));
     let numbers: Vec<String> = numbers
         .iter()
-        .chain(cold_open.as_ref())
         .map(|(name, value)| format!("{}:{}", json_string(name), json_number(*value)))
         .collect();
     fields.push(format!("\"numbers\":{{{}}}", numbers.join(",")));

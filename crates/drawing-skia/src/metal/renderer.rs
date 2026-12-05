@@ -184,15 +184,7 @@ impl FrameRenderer for GraphicsCardRenderer {
 }
 
 impl GraphicsCardRenderer {
-    pub(super) const fn context_mut(&mut self) -> &mut DirectContext {
-        &mut self.context
-    }
-
-    pub(super) const fn context_and_typefaces(&mut self) -> (&mut DirectContext, &mut Typefaces) {
-        (&mut self.context, &mut self.typefaces)
-    }
-
-    pub(super) fn wrapped(&mut self, target: &MetalTexture) -> Result<Surface, NotDrawn> {
+    fn wrapped(&mut self, target: &MetalTexture) -> Result<Surface, NotDrawn> {
         let size = target.size();
         let texture = std::ptr::from_ref(target.texture());
         // SAFETY: the pointer is to a live Metal texture, which `target` keeps for the whole frame; Skia retains it

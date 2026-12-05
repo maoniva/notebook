@@ -17,8 +17,6 @@
 # NOTEBOOK_SYNC_SERVER at launch and so syncs through the test key stores. With --with-sync-server it builds in the
 # sync server's address from config/sync-server (tools/built-in-sync-server.sh), so the program syncs through the
 # app's own key stores; without it the build has no address built in, whatever the environment holds.
-# NOTEBOOK_BUILD_FEATURES names cargo features to build the program with, such as `measuring` for the measuring build
-# of notebook-ios (docs/installing.md, "The measuring build").
 #
 # Usage: tools/build-apple-linux.sh [--debug] [--with-sync-server] ios|macos [program]
 #        tools/build-apple-linux.sh [--debug] --test-program ios|macos <package> [cargo arguments]
@@ -61,8 +59,7 @@ else
         */*) package=${program%%/*}; program=${program#*/} ;;
         *) package=$program ;;
     esac
-    set -- build --locked $profile -p "$package" --bin "$program" \
-        ${NOTEBOOK_BUILD_FEATURES:+--features "$NOTEBOOK_BUILD_FEATURES"}
+    set -- build --locked $profile -p "$package" --bin "$program"
 fi
 [ -d "$sdk_link" ] || { echo "No $sdk_prefix SDK at $sdk_link: run tools/setup-apple-linux.sh $apple_platform" >&2; exit 1; }
 for command in clang llvm-ar; do

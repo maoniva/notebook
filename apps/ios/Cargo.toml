@@ -15,9 +15,6 @@ test = false
 [lints]
 workspace = true
 
-[features]
-measuring = ["host-ios/measuring"]
-
 [dependencies]
 host-ios = { path = "../../crates/host-ios" }
 notebook-app = { path = "../../crates/notebook-app" }

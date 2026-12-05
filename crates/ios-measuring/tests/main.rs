@@ -1,16 +1,36 @@
+//! Tests of `ios-measuring` through its public interface: the records against a fixed clock, the frame watcher, the
+//! plan, the posts and the tools' listener.
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use host_ios::measuring::{
-    FRAMES_OF_EACH_PART, FrameTimes, HandStep, LinkRates, Part, SectionKind, Step, TestMode,
-    TypedKey, begin_section, end_section, fill_drawing_times, frame_budget_measurements,
-    frames_in_section, json_of_post, json_string, kept_frame_shown, note_cause, note_event_time,
-    note_finished_frames, note_frame, note_frame_unchanged, note_frame_wanted, note_layout_pass,
-    note_program_started, note_tick, note_touch, post_json, self_driving_steps, sliding_shift,
-    text_of_summaries, typed_keys,
+use drawing::DisplayList;
+use geometry::{Scale, Size};
+use host_contract::Frame;
+use host_ios::{FrameCause, FrameWatcher};
+use ios_measuring::{
+    COLD_OPEN_NUMBER, FRAMES_OF_EACH_PART, FrameRecords, FrameTimes, HandStep, LinkRates, Part,
+    Recorder, SectionKind, Step, TypedKey, frame_budget_measurements, json_of_post, json_string,
+    kept_frame_shown, post_json, self_driving_steps, text_of_summaries, typed_keys,
 };
+
+struct Clock(Instant);
+
+impl Clock {
+    fn new() -> Self {
+        Self(Instant::now())
+    }
+
+    fn at(&self, milliseconds: u64) -> Instant {
+        self.0 + Duration::from_millis(milliseconds)
+    }
+
+    fn recorder(&self) -> Recorder {
+        Recorder::new(self.0)
+    }
+}
 
 const fn presented(app_part_ms: u64) -> FrameTimes {
     FrameTimes {
@@ -21,17 +41,19 @@ const fn presented(app_part_ms: u64) -> FrameTimes {
 
 #[test]
 fn a_section_holds_its_ticks_and_touches_and_only_the_frames_presented() {
-    begin_section("pan to the notes sidebar", SectionKind::App);
-    note_tick(10.0, 10.016);
-    note_touch(10.001);
-    note_cause("touch");
-    note_event_time(Duration::from_micros(250));
-    note_frame(presented(2), true);
-    note_layout_pass(Duration::from_millis(3));
-    note_frame(presented(2), false);
-    assert_eq!(frames_in_section(), 1);
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.begin_section("pan to the notes sidebar", SectionKind::App, clock.at(0));
+    recorder.note_tick(10.0, 10.016);
+    recorder.note_touch(10.001);
+    recorder.note_cause("touch");
+    recorder.note_event_time(Duration::from_micros(250));
+    recorder.note_frame(presented(2), true, clock.at(100));
+    recorder.note_layout_pass(Duration::from_millis(3));
+    recorder.note_frame(presented(2), false, clock.at(100));
+    assert_eq!(recorder.frames_in_section(), 1);
 
-    let section = end_section().unwrap();
+    let section = recorder.end_section(clock.at(1000)).unwrap();
 
     assert_eq!(section.label, "pan to the notes sidebar");
     assert_eq!(section.touches_ms, [10_001.0]);
@@ -45,24 +67,30 @@ fn a_section_holds_its_ticks_and_touches_and_only_the_frames_presented() {
     assert_eq!(frame.drawing_on_main_thread_ms, 1.5);
     assert_eq!(frame.layout_pass_ms, Some(3.0));
     assert_eq!(frame.drawing_ms, None);
-    assert!(end_section().is_none());
+    assert!(recorder.end_section(clock.at(1000)).is_none());
 }
 
 #[test]
 fn each_tick_says_whether_a_frame_was_wanted_and_whether_one_was_presented() {
-    begin_section("by hand: scrolling the notebook view", SectionKind::ByHand);
-    note_tick(1.000, 1.016);
-    note_tick(1.016, 1.032);
-    note_frame_wanted();
-    note_frame(presented(1), true);
-    note_tick(1.032, 1.048);
-    note_frame_wanted();
-    note_frame(presented(1), false);
-    note_tick(1.048, 1.064);
-    note_frame_wanted();
-    note_frame_unchanged();
-    note_tick(1.096, 1.112);
-    let section = end_section().unwrap();
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.begin_section(
+        "by hand: scrolling the notebook view",
+        SectionKind::ByHand,
+        clock.at(0),
+    );
+    recorder.note_tick(1.000, 1.016);
+    recorder.note_tick(1.016, 1.032);
+    recorder.note_frame_wanted();
+    recorder.note_frame(presented(1), true, clock.at(100));
+    recorder.note_tick(1.032, 1.048);
+    recorder.note_frame_wanted();
+    recorder.note_frame(presented(1), false, clock.at(100));
+    recorder.note_tick(1.048, 1.064);
+    recorder.note_frame_wanted();
+    recorder.note_frame_unchanged();
+    recorder.note_tick(1.096, 1.112);
+    let section = recorder.end_section(clock.at(1000)).unwrap();
 
     let flags: Vec<(bool, bool)> = section
         .ticks
@@ -94,19 +122,21 @@ fn each_tick_says_whether_a_frame_was_wanted_and_whether_one_was_presented() {
 
 #[test]
 fn a_frame_gets_its_drawing_time_when_the_graphics_card_reports_it_finished() {
-    begin_section("scrolling the notebook view", SectionKind::App);
-    note_frame(presented(1), true);
-    note_frame(presented(1), true);
-    note_frame(presented(1), true);
-    let mut sections = [end_section().unwrap()];
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.begin_section("scrolling the notebook view", SectionKind::App, clock.at(0));
+    recorder.note_frame(presented(1), true, clock.at(100));
+    recorder.note_frame(presented(1), true, clock.at(100));
+    recorder.note_frame(presented(1), true, clock.at(100));
+    let mut sections = [recorder.end_section(clock.at(1000)).unwrap()];
 
-    note_finished_frames([Duration::from_millis(4)], 0);
-    fill_drawing_times(&mut sections);
+    recorder.note_finished_frames(&[Duration::from_millis(4)], 0);
+    recorder.fill_drawing_times(&mut sections);
     assert_eq!(sections[0].frames[0].drawing_ms, Some(4.0));
     assert_eq!(sections[0].frames[1].drawing_ms, None);
 
-    note_finished_frames([Duration::from_millis(6)], 1);
-    fill_drawing_times(&mut sections);
+    recorder.note_finished_frames(&[Duration::from_millis(6)], 1);
+    recorder.fill_drawing_times(&mut sections);
     let drawn: Vec<Option<f64>> = sections[0]
         .frames
         .iter()
@@ -121,36 +151,44 @@ fn a_frame_gets_its_drawing_time_when_the_graphics_card_reports_it_finished() {
 
 #[test]
 fn a_frame_presented_outside_any_section_still_takes_its_turn_at_the_graphics_card() {
-    note_frame(presented(1), true);
-    begin_section("typing", SectionKind::App);
-    note_frame(presented(1), true);
-    let mut sections = [end_section().unwrap()];
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.note_frame(presented(1), true, clock.at(100));
+    recorder.begin_section("typing", SectionKind::App, clock.at(0));
+    recorder.note_frame(presented(1), true, clock.at(100));
+    let mut sections = [recorder.end_section(clock.at(1000)).unwrap()];
 
-    note_finished_frames([Duration::from_millis(9), Duration::from_millis(3)], 0);
-    fill_drawing_times(&mut sections);
+    recorder.note_finished_frames(&[Duration::from_millis(9), Duration::from_millis(3)], 0);
+    recorder.fill_drawing_times(&mut sections);
 
     assert_eq!(sections[0].frames[0].drawing_ms, Some(3.0));
 }
 
 #[test]
 fn the_frame_budgets_are_measured_over_the_app_s_sections_alone() {
-    begin_section("pan to the notes sidebar", SectionKind::App);
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.begin_section("pan to the notes sidebar", SectionKind::App, clock.at(0));
     for (at, drawing_ms) in [(1.000, 2), (1.016, 3), (1.032, 5)] {
-        note_tick(at, at + 0.016);
-        note_frame_wanted();
-        note_frame(presented(drawing_ms), true);
+        recorder.note_tick(at, at + 0.016);
+        recorder.note_frame_wanted();
+        recorder.note_frame(presented(drawing_ms), true, clock.at(100));
     }
-    note_tick(1.048, 1.064);
-    note_frame_wanted();
-    let pan = end_section().unwrap();
-    begin_section("Skia: full redraw of the app area", SectionKind::TestDraw);
-    note_tick(2.0, 2.016);
-    note_frame_wanted();
-    note_frame(presented(1), true);
-    let test_draw = end_section().unwrap();
+    recorder.note_tick(1.048, 1.064);
+    recorder.note_frame_wanted();
+    let pan = recorder.end_section(clock.at(1000)).unwrap();
+    recorder.begin_section(
+        "Skia: full redraw of the app area",
+        SectionKind::TestDraw,
+        clock.at(0),
+    );
+    recorder.note_tick(2.0, 2.016);
+    recorder.note_frame_wanted();
+    recorder.note_frame(presented(1), true, clock.at(100));
+    let test_draw = recorder.end_section(clock.at(1000)).unwrap();
     let mut sections = [pan, test_draw];
-    note_finished_frames([2, 3, 5, 40].map(Duration::from_millis), 0);
-    fill_drawing_times(&mut sections);
+    recorder.note_finished_frames(&[2, 3, 5, 40].map(Duration::from_millis), 0);
+    recorder.fill_drawing_times(&mut sections);
 
     let measured = frame_budget_measurements(&sections, 0.95);
 
@@ -169,33 +207,29 @@ fn the_frame_budgets_are_measured_over_the_app_s_sections_alone() {
 
 #[test]
 fn the_cold_open_is_the_time_from_the_program_starting_to_its_first_frame_presented() {
-    note_program_started(
-        Instant::now()
-            .checked_sub(Duration::from_millis(300))
-            .unwrap(),
-    );
-    note_frame(presented(1), false);
-    note_frame(presented(1), true);
-    note_frame(presented(1), true);
+    let clock = Clock::new();
+    let mut recorder = Recorder::new(clock.at(40));
+    recorder.note_program_started(clock.at(0));
 
-    let json = json_of_post(&[], &[], &[], 16.667);
+    recorder.note_frame(presented(1), false, clock.at(480));
+    recorder.note_frame(presented(1), true, clock.at(512));
+    recorder.note_frame(presented(1), true, clock.at(530));
 
-    let cold_open: f64 = json
-        .split("\"milliseconds from the program starting to its first frame presented\":")
-        .nth(1)
-        .and_then(|rest| rest.split([',', '}']).next())
-        .unwrap()
-        .parse()
-        .unwrap();
-    assert!((300.0..1300.0).contains(&cold_open), "{cold_open}");
+    assert_eq!(recorder.cold_open_ms(), Some(512.0));
+    let json = json_of_post(&[], &[(COLD_OPEN_NUMBER.to_owned(), 512.0)], &[], 16.667);
+    assert!(json.contains(
+        "\"numbers\":{\"milliseconds from the program starting to its first frame presented\":512.000}"
+    ));
 }
 
 #[test]
 fn a_post_is_json_with_every_frame_and_a_summary_of_each_section() {
-    begin_section("by \"hand\"", SectionKind::ByHand);
-    note_cause("scroll");
-    note_frame(presented(2), true);
-    let section = end_section().unwrap();
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.begin_section("by \"hand\"", SectionKind::ByHand, clock.at(0));
+    recorder.note_cause("scroll");
+    recorder.note_frame(presented(2), true, clock.at(100));
+    let section = recorder.end_section(clock.at(1000)).unwrap();
 
     let json = json_of_post(
         &[("pass", json_string("by-hand"))],
@@ -222,17 +256,12 @@ fn a_post_is_json_with_every_frame_and_a_summary_of_each_section() {
 }
 
 #[test]
-fn a_test_mode_shows_one_part_at_a_time_or_slides_the_three_steadily() {
+fn the_redraw_shows_each_kept_frame_in_turn_for_a_steady_while() {
     assert_eq!(kept_frame_shown(0, 3), 0);
     assert_eq!(kept_frame_shown(FRAMES_OF_EACH_PART - 1, 3), 0);
     assert_eq!(kept_frame_shown(FRAMES_OF_EACH_PART, 3), 1);
     assert_eq!(kept_frame_shown(3 * FRAMES_OF_EACH_PART, 3), 0);
     assert_eq!(kept_frame_shown(7, 0), 0);
-    assert_eq!(sliding_shift(0.0), -1.0);
-    assert!((sliding_shift(1.25) - 0.0).abs() < 1e-9);
-    assert!((sliding_shift(2.5) - 1.0).abs() < 1e-9);
-    assert!((sliding_shift(5.0) + 1.0).abs() < 1e-9);
-    assert!(TestMode::Compose.slides() && !TestMode::Redraw.slides());
     assert_eq!(HandStep::ALL.len(), 5);
     assert_eq!(
         HandStep::ALL[2].label(),
@@ -256,7 +285,7 @@ fn the_typing_section_types_a_line_and_takes_it_back_out() {
 }
 
 #[test]
-fn the_pass_that_drives_itself_measures_the_app_then_skia_s_test_draws() {
+fn the_pass_that_drives_itself_measures_the_app_then_skia_s_test_draw() {
     let steps = self_driving_steps();
     let has = |wanted: fn(&Step) -> bool| steps.iter().any(wanted);
 
@@ -276,42 +305,77 @@ fn the_pass_that_drives_itself_measures_the_app_then_skia_s_test_draws() {
             ..
         }
     )));
-    assert!(has(|step| matches!(step, Step::ScrollMainView(_))));
+    assert!(has(|step| matches!(step, Step::ScrollNotebookView(_))));
     assert!(has(|step| matches!(step, Step::ScrollNoteList(_))));
-    assert!(has(|step| matches!(step, Step::Type(_))));
-    for mode in [TestMode::Redraw, TestMode::Compose] {
-        for waits_for_graphics_card in [false, true] {
-            assert!(
-                steps.contains(&Step::Draw {
-                    mode,
-                    frames: 300,
-                    waits_for_graphics_card
-                }),
-                "{mode:?} waiting {waits_for_graphics_card}"
-            );
-        }
-    }
     let kept = steps
         .iter()
         .filter(|step| matches!(step, Step::KeepFrame(_)))
         .count();
     assert_eq!(kept, 3);
-    let place = |wanted: &Step| steps.iter().position(|step| step == wanted).unwrap();
-    let first_test_draw = steps
+    let redraw = steps
         .iter()
-        .position(|step| matches!(step, Step::Draw { .. }))
+        .position(|step| *step == Step::Redraw(300))
         .unwrap();
     let typing = steps
         .iter()
         .position(|step| matches!(step, Step::Type(_)))
         .unwrap();
-    assert!(typing < first_test_draw);
-    assert!(place(&Step::KeepImages) < first_test_draw);
-    assert_eq!(steps[first_test_draw - 1], Step::PostSoFar);
+    assert!(typing < redraw);
+    assert_eq!(steps[redraw + 1], Step::PostSoFar);
     assert_eq!(
         steps.last(),
-        Some(&Step::Footprint("at rest after the images were let go"))
+        Some(&Step::Footprint("at rest after the test draw"))
     );
+}
+
+#[test]
+fn a_refresh_the_display_link_skipped_while_a_frame_was_owed_counts_as_one_without_a_frame() {
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    recorder.begin_section("scrolling the notebook view", SectionKind::App, clock.at(0));
+    for at in [1.000, 1.016, 1.064, 1.080] {
+        recorder.note_tick(at, at + 0.016);
+        recorder.note_frame_wanted();
+        recorder.note_frame(presented(1), true, clock.at(100));
+    }
+    let sections = [recorder.end_section(clock.at(1000)).unwrap()];
+
+    let measured = frame_budget_measurements(&sections, 0.95);
+
+    assert_eq!(measured.refreshes_wanting_a_frame, 6);
+    assert_eq!(measured.refreshes_without_a_frame, 2);
+}
+
+#[test]
+fn the_frame_watcher_records_the_host_s_frames_and_gives_a_frame_in_place_of_the_app_s_once() {
+    let records = FrameRecords::new(Instant::now());
+    let frame = Frame {
+        size: Size::default(),
+        scale: Scale(2.0),
+        display_list: DisplayList::default(),
+        paste_control: None,
+        over_selection: DisplayList::default(),
+    };
+    records.begin_section("Skia: full redraw", SectionKind::TestDraw);
+
+    records.draw_in_place_of_app(frame.clone());
+    let given = [
+        records.frame_in_place_of_app(),
+        records.frame_in_place_of_app(),
+    ];
+    records.frame_asked(FrameCause::InPlaceOfApp);
+    records.frame_drawn(presented(0), true);
+    records.frame_drawn(presented(0), false);
+    records.frames_finished(&[Duration::from_millis(3)], 0);
+    let mut sections = [records.end_section().unwrap()];
+    records.with_recorder(|recorder| recorder.fill_drawing_times(&mut sections));
+
+    assert_eq!(given, [Some(frame), None]);
+    assert_eq!(records.take_frames_not_presented(), 1);
+    assert_eq!(records.take_frames_not_presented(), 0);
+    assert_eq!(sections[0].frames.len(), 1);
+    assert_eq!(sections[0].frames[0].cause, "test draw");
+    assert_eq!(sections[0].frames[0].drawing_ms, Some(3.0));
 }
 
 #[test]
@@ -357,6 +421,8 @@ fn a_post_to_no_listener_says_why_it_failed() {
 
 #[test]
 fn the_listener_of_the_tools_stores_a_post_as_json_that_reads_back() {
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
     let folder = format!(
         "/var/tmp/notebook-rust/tests/{}-measuring-listener",
         std::process::id()
@@ -378,13 +444,13 @@ fn the_listener_of_the_tools_stores_a_post_as_json_that_reads_back() {
         .and_then(|rest| rest.split(',').next())
         .unwrap()
         .to_owned();
-    begin_section("pan to the notes sidebar", SectionKind::App);
-    note_cause("touch");
-    note_frame(presented(1), true);
+    recorder.begin_section("pan to the notes sidebar", SectionKind::App, clock.at(0));
+    recorder.note_cause("touch");
+    recorder.note_frame(presented(1), true, clock.at(100));
     let json = json_of_post(
         &[("pass", json_string("itself"))],
         &[],
-        &[end_section().unwrap()],
+        &[recorder.end_section(clock.at(1000)).unwrap()],
         8.333,
     );
 
@@ -410,22 +476,24 @@ fn the_listener_of_the_tools_stores_a_post_as_json_that_reads_back() {
 
 #[test]
 fn the_listener_of_the_tools_holds_a_whole_post_to_the_simulator_s_budgets() {
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
     let folder = format!(
         "/var/tmp/notebook-rust/tests/{}-measuring-budgets",
         std::process::id()
     );
     std::fs::create_dir_all(&folder).unwrap();
-    begin_section("scrolling the notebook view", SectionKind::App);
+    recorder.begin_section("scrolling the notebook view", SectionKind::App, clock.at(0));
     for at in [1.000, 1.016, 1.032] {
-        note_tick(at, at + 0.016);
-        note_frame_wanted();
-        note_frame(presented(1), true);
+        recorder.note_tick(at, at + 0.016);
+        recorder.note_frame_wanted();
+        recorder.note_frame(presented(1), true, clock.at(100));
     }
-    note_tick(1.048, 1.064);
-    note_frame_wanted();
-    let mut sections = [end_section().unwrap()];
-    note_finished_frames([4, 6, 12].map(Duration::from_millis), 0);
-    fill_drawing_times(&mut sections);
+    recorder.note_tick(1.048, 1.064);
+    recorder.note_frame_wanted();
+    let mut sections = [recorder.end_section(clock.at(1000)).unwrap()];
+    recorder.note_finished_frames(&[4, 6, 12].map(Duration::from_millis), 0);
+    recorder.fill_drawing_times(&mut sections);
     let post = format!("{folder}/whole.json");
     std::fs::write(&post, json_of_post(&[], &[], &sections, 16.667)).unwrap();
     let script = concat!(
@@ -461,4 +529,50 @@ fn the_listener_of_the_tools_holds_a_whole_post_to_the_simulator_s_budgets() {
          simulator-refreshes-without-a-frame: 1 of 4 refreshes that wanted a frame got none, over 1 in 100\n"
     );
     assert!(!over.status.success());
+}
+
+#[test]
+fn the_listener_of_the_tools_holds_a_post_whose_frames_were_mostly_lost_as_over_its_budget() {
+    let clock = Clock::new();
+    let mut recorder = clock.recorder();
+    let folder = format!(
+        "/var/tmp/notebook-rust/tests/{}-measuring-lost",
+        std::process::id()
+    );
+    std::fs::create_dir_all(&folder).unwrap();
+    recorder.begin_section("scrolling the notebook view", SectionKind::App, clock.at(0));
+    for at in [1.000, 1.016] {
+        recorder.note_tick(at, at + 0.016);
+        recorder.note_frame_wanted();
+        recorder.note_frame(presented(1), true, clock.at(100));
+    }
+    let mut sections = [recorder.end_section(clock.at(1000)).unwrap()];
+    recorder.note_finished_frames(&[Duration::from_millis(4)], 1);
+    recorder.fill_drawing_times(&mut sections);
+    let post = format!("{folder}/whole.json");
+    std::fs::write(&post, json_of_post(&[], &[], &sections, 16.667)).unwrap();
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tools/measuring-listener.py"
+    );
+
+    let held = Command::new("python3")
+        .args([
+            script,
+            "hold",
+            &post,
+            "simulator-frame-drawing=95/100/12.5",
+            "simulator-refreshes-without-a-frame=25/100",
+        ])
+        .output()
+        .unwrap();
+
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(String::from_utf8_lossy(&held.stderr), "");
+    assert_eq!(
+        String::from_utf8_lossy(&held.stdout),
+        "simulator-frame-drawing: 95 in 100 of 2 frames lost to the graphics card's report, over 12.5 ms\n\
+         simulator-refreshes-without-a-frame: 0 of 2 refreshes that wanted a frame got none, within 25 in 100\n"
+    );
+    assert!(!held.status.success());
 }

@@ -7,7 +7,7 @@
 # /var/tmp/notebook-rust/iphone-measuring/. `status` says whether it runs and lists what it stored, `address` prints
 # what the build is told to post to, and `stop` stops it.
 #
-# `share` builds the app with the feature `measuring`, told the listener's address, and shares it as
+# `share` builds the measuring build, notebook-ios-measuring, told the listener's address, and shares it as
 # com.maoniva.notebook.measuring with the large generated library through `tools/share-iphone.sh --measuring`, on a
 # Serve port of its own, so the build of the app that is shared stays shared. `share --stop` and `share --status`
 # take that share down and say what it is.
@@ -22,13 +22,19 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 usage="usage: $0 listen | status | address | stop | share [--stop | --status]"
 
 tailnet_address() {
-    tailscale ip -4 | head -n 1
+    tailscale ip -4 2>/dev/null | head -n 1
+}
+
+listener_address() {
+    address=$(tailnet_address)
+    [ -n "$address" ] || { echo "This machine has no tailnet address: is Tailscale up?" >&2; exit 1; }
+    printf '%s:%s\n' "$address" "$port"
 }
 
 case "${1:-}" in
     listen)
-        address=$(tailnet_address)
-        [ -n "$address" ] || { echo "This machine has no tailnet address" >&2; exit 1; }
+        address=$(listener_address)
+        address=${address%:*}
         mkdir -p "$folder/bin"
         cp "$repository_root/tools/measuring-listener.py" "$folder/bin/"
         systemctl --user stop "$unit" 2>/dev/null || true
@@ -55,7 +61,7 @@ case "${1:-}" in
         ls -l "$folder"/*.json 2>/dev/null || echo "Nothing is stored in $folder yet."
         ;;
     address)
-        printf '%s:%s\n' "$(tailnet_address)" "$port"
+        listener_address
         ;;
     stop)
         systemctl --user stop "$unit" 2>/dev/null || true
@@ -65,7 +71,10 @@ case "${1:-}" in
         shift
         case "${1:-}" in
             --stop | --status) exec "$repository_root/tools/share-iphone.sh" --measuring - "$1" ;;
-            '') exec "$repository_root/tools/share-iphone.sh" --measuring "$(tailnet_address):$port" ;;
+            '')
+                listener=$(listener_address)
+                exec "$repository_root/tools/share-iphone.sh" --measuring "$listener"
+                ;;
             *) echo "$usage" >&2; exit 2 ;;
         esac
         ;;

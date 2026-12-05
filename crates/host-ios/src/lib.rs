@@ -17,6 +17,7 @@ mod edge_scrolling;
 mod floating_caret;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
+mod frame_watcher;
 #[cfg(target_os = "ios")]
 mod key_presses;
 mod key_store_check;
@@ -25,8 +26,6 @@ mod keyboard_following;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
-/// The measuring build's records, built on every platform so that they are tested on Linux.
-pub mod measuring;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;
@@ -59,10 +58,13 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
+pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
 pub use host_shared::FirstUse;
 pub use key_store_check::check_key_store;
 pub use layout_pass_work::LayoutPassWork;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
+#[cfg(target_os = "ios")]
+pub use refresh_rate::moving_display_link;
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;

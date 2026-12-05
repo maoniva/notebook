@@ -5,13 +5,15 @@
 # `cargo xtask speed-budget` prints; the measuring build's pans of the strip, scrolls and typing are the sections held
 # to them, and its test draws are not.
 #
-# The tool builds notebook-ios with the measuring feature for the simulator, bundles it as
+# The tool builds notebook-ios-measuring for the simulator, bundles it as
 # com.maoniva.notebook.measuring carrying the large generated library as its starter library, and listens for its
 # posts on 127.0.0.1. In a simulator livetree leases, each run installs the bundle, launches it with
 # NOTEBOOK_MEASURING_STARTS_ITSELF and NOTEBOOK_FRAME_LOG set, waits for the post of the whole pass, holds it and
 # uninstalls the bundle, so that each run is a first launch after an install. The posts and each run's frame log stay
 # in /var/tmp/notebook-rust/measuring-simulator; the frame log says whether the warm-up frame was drawn, which the
 # arrangement for a first use decides (NOTEBOOK_FIRST_USE, or the kept one). It fails when a run is over a budget.
+# The frame log is written first under ~/Library/Caches/notebook-measuring-simulator, since `simctl launch --stderr`
+# cannot write under /var/tmp (docs/machines.md), and the folder is deleted once each log is copied out.
 #
 # Run it on the Mac from a checkout's root: `. tools/mac-env.sh && tools/measuring-simulator.sh [runs]`.
 set -eu
@@ -36,13 +38,13 @@ if [ "${1:-}" != --in-simulator ]; then
     livetree task --medium -- cargo build --locked --release -j 2 -p notebook-test-support -p xtask \
         --bin generate-library --bin xtask
     IPHONEOS_DEPLOYMENT_TARGET=17.0 NOTEBOOK_MEASURING_BUILD="simulator $(git rev-parse --short HEAD 2>/dev/null || echo build)" \
-        livetree task --medium -- cargo build --locked --release -j 2 -p notebook-ios --features measuring \
+        livetree task --medium -- cargo build --locked --release -j 2 -p notebook-ios-measuring \
         --target aarch64-apple-ios-sim
     large_library=$(target/release/generate-library large --if-missing | tail -n 1)
     rm -rf "$results_folder" "$stderr_folder"
     mkdir -p "$results_folder" "$stderr_folder"
     tools/bundle-ios.sh --identifier "$measuring_identifier" --starter-library "$large_library" \
-        target/aarch64-apple-ios-sim/release/notebook-ios "$results_folder/Measuring.app"
+        target/aarch64-apple-ios-sim/release/notebook-ios-measuring "$results_folder/Measuring.app"
     target/release/xtask speed-budget simulator-frame-drawing >"$results_folder/drawing-budget.txt"
     target/release/xtask speed-budget simulator-refreshes-without-a-frame >"$results_folder/refreshes-budget.txt"
     status=0

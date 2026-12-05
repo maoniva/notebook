@@ -48,34 +48,9 @@ pub(super) fn play(played: &Played) {
             );
         }
         ScrollInputStep::NoteListWheelClick { lines } => {
-            if let Some(note_list) = note_list_scroll_view(&window, &scroll_view) {
-                let unit = CGScrollEventUnit::Line;
-                let phase = ScrollEventPhase::Absent;
-                let delta_y = f64::from(lines);
-                with_tracing(|tracing| {
-                    let at_ms = tracing.ms_now();
-                    tracing.trace.entries.push(ScrollTraceEntry::ScrollEvent {
-                        at_ms,
-                        gesture: phase,
-                        momentum: phase,
-                        delta_y,
-                    });
-                });
-                send_scroll_event(&note_list, unit, (0.0, delta_y), phase);
-            }
+            turn_note_list_wheel(&window, &scroll_view, lines);
         }
-        ScrollInputStep::Key { text, command } => {
-            if !command {
-                with_tracing(|tracing| {
-                    let at_ms = tracing.ms_now();
-                    tracing
-                        .trace
-                        .entries
-                        .push(ScrollTraceEntry::KeyTyped { at_ms });
-                });
-            }
-            press_and_release_key(&window, text, command);
-        }
+        ScrollInputStep::Key { text, command } => type_key(&window, text, command),
         ScrollInputStep::Rest => {}
         ScrollInputStep::JumpToStart => jump(&scroll_view, false),
         ScrollInputStep::JumpToEnd => jump(&scroll_view, true),
@@ -94,6 +69,37 @@ pub(super) fn play(played: &Played) {
             drag_selection(&window, &scroll_view, past_the_end);
         }
     }
+}
+
+fn turn_note_list_wheel(window: &NSWindow, scroll_view: &NSScrollView, lines: i32) {
+    let Some(note_list) = note_list_scroll_view(window, scroll_view) else {
+        return;
+    };
+    let phase = ScrollEventPhase::Absent;
+    let delta_y = f64::from(lines);
+    with_tracing(|tracing| {
+        let at_ms = tracing.ms_now();
+        tracing.trace.entries.push(ScrollTraceEntry::ScrollEvent {
+            at_ms,
+            gesture: phase,
+            momentum: phase,
+            delta_y,
+        });
+    });
+    send_scroll_event(&note_list, CGScrollEventUnit::Line, (0.0, delta_y), phase);
+}
+
+fn type_key(window: &NSWindow, text: &str, command: bool) {
+    if !command {
+        with_tracing(|tracing| {
+            let at_ms = tracing.ms_now();
+            tracing
+                .trace
+                .entries
+                .push(ScrollTraceEntry::KeyTyped { at_ms });
+        });
+    }
+    press_and_release_key(window, text, command);
 }
 
 fn press_knob(window: &NSWindow, scroll_view: &NSScrollView) {

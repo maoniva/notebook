@@ -77,9 +77,14 @@ def hold(post, drawing_budget, refreshes_budget):
         sys.exit(f"{drawing_name}: the build measures 95 in 100, not {count} in {out_of}")
     frames = measured["frames_finished"] + measured["frames_lost"]
     drawing_ms = measured["drawing_ms_95_in_100"]
-    drawing_held = frames > 0 and drawing_ms <= float(within_ms)
+    if drawing_ms is None:
+        drawing_held = False
+        at_share = "lost to the graphics card's report"
+    else:
+        drawing_held = frames > 0 and drawing_ms <= float(within_ms)
+        at_share = f"within {drawing_ms:.3f} ms"
     print(
-        f"{drawing_name}: {count} in {out_of} of {frames} frames within {drawing_ms:.3f} ms, "
+        f"{drawing_name}: {count} in {out_of} of {frames} frames {at_share}, "
         f"{'within' if drawing_held else 'over'} {within_ms} ms"
     )
     wanting = measured["refreshes_wanting_a_frame"]

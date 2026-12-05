@@ -158,8 +158,6 @@ impl SceneDelegate {
         let _ = ivars.window.set(window);
         if let Some(scroll_view) = scroll_view {
             scroll_view.note_window_opened();
-            #[cfg(feature = "measuring")]
-            crate::measuring::show_screen(mtm, &root, &scroll_view);
             let _ = ivars.scroll_view.set(scroll_view);
         }
     }

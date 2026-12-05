@@ -24,7 +24,7 @@ pub enum Part {
     /// The notes sidebar, left of the notebook view.
     NotesSidebar,
     /// The notebook view.
-    MainView,
+    NotebookView,
     /// The info sidebar, right of the notebook view.
     InfoSidebar,
 }
@@ -35,39 +35,16 @@ impl Part {
     pub const fn words(self) -> &'static str {
         match self {
             Self::NotesSidebar => "the notes sidebar",
-            Self::MainView => "the notebook view",
+            Self::NotebookView => "the notebook view",
             Self::InfoSidebar => "the info sidebar",
         }
     }
 }
 
-/// A test draw the pass that drives itself makes with Skia in place of the app's frames.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TestMode {
-    /// A kept frame drawn again whole from its display list, as the app draws every frame.
-    Redraw,
-    /// An image Skia keeps on the graphics card of each kept frame, the three composed at moving offsets.
-    Compose,
-}
+/// What the redraw test draw measures, as its section's label and as the screen shows while it runs.
+pub const REDRAW_WORDS: &str = "Skia: full redraw of the app area with nothing kept";
 
-impl TestMode {
-    /// What the mode measures, as its section's label begins and as the screen shows while it runs.
-    #[must_use]
-    pub const fn words(self) -> &'static str {
-        match self {
-            Self::Redraw => "Skia: full redraw of the app area with nothing kept",
-            Self::Compose => "Skia: composing 3 kept full-screen images at moving offsets",
-        }
-    }
-
-    /// Whether the mode shows the three parts side by side, sliding, rather than one part at a time.
-    #[must_use]
-    pub const fn slides(self) -> bool {
-        matches!(self, Self::Compose)
-    }
-}
-
-/// How many frames a mode that shows one part at a time shows each part for, so that the screen is steady.
+/// How many frames the redraw shows each kept frame for, so that the screen is steady.
 pub const FRAMES_OF_EACH_PART: u32 = 100;
 
 /// The kept frame a redraw shows at its frame `frame`, of `kept` frames: each for [`FRAMES_OF_EACH_PART`] frames,
@@ -78,21 +55,6 @@ pub fn kept_frame_shown(frame: u32, kept: usize) -> usize {
         return 0;
     }
     usize::try_from(frame / FRAMES_OF_EACH_PART).unwrap_or(0) % kept
-}
-
-/// How far right, in widths of the screen, the three parts lie `seconds` into a mode that slides them.
-///
-/// They go from the third part alone at -1, through the second at 0, to the first at 1, and back, at 0.8 of a width
-/// a second.
-#[must_use]
-pub fn sliding_shift(seconds: f64) -> f64 {
-    const WIDTHS_A_SECOND: f64 = 0.8;
-    let along = (WIDTHS_A_SECOND * seconds.max(0.0)) % 4.0;
-    if along <= 2.0 {
-        along - 1.0
-    } else {
-        3.0 - along
-    }
 }
 
 /// Where a point that moves `travelled` back and forth over `reach` is.
@@ -137,7 +99,7 @@ pub enum HandStep {
     /// Swiping the info sidebar open and closed.
     InfoSidebarPans,
     /// Scrolling the notebook view.
-    MainViewScroll,
+    NotebookViewScroll,
     /// Scrolling the note list, with the notes sidebar open.
     NoteListScroll,
     /// Typing in a note.
@@ -149,7 +111,7 @@ impl HandStep {
     pub const ALL: [Self; 5] = [
         Self::NotesSidebarPans,
         Self::InfoSidebarPans,
-        Self::MainViewScroll,
+        Self::NotebookViewScroll,
         Self::NoteListScroll,
         Self::Typing,
     ];
@@ -160,7 +122,7 @@ impl HandStep {
         match self {
             Self::NotesSidebarPans => "by hand: the strip's pans to the notes sidebar and back",
             Self::InfoSidebarPans => "by hand: the strip's pans to the info sidebar and back",
-            Self::MainViewScroll => "by hand: scrolling the notebook view",
+            Self::NotebookViewScroll => "by hand: scrolling the notebook view",
             Self::NoteListScroll => "by hand: scrolling the note list",
             Self::Typing => "by hand: typing",
         }
@@ -172,7 +134,7 @@ impl HandStep {
         match self {
             Self::NotesSidebarPans => "Swipe the notes sidebar open and closed ten times.",
             Self::InfoSidebarPans => "Swipe the info sidebar open and closed ten times.",
-            Self::MainViewScroll => "Scroll the notebook up and down for ten seconds.",
+            Self::NotebookViewScroll => "Scroll the notebook up and down for ten seconds.",
             Self::NoteListScroll => {
                 "Open the notes sidebar and scroll the note list for ten seconds."
             }
@@ -203,38 +165,19 @@ pub enum Step {
     /// Keeps the frame on screen as `Part`'s, for the test draws.
     KeepFrame(Part),
     /// Scrolls the notebook view down and back at this many points a second for 300 refreshes.
-    ScrollMainView(f64),
+    ScrollNotebookView(f64),
     /// Scrolls the note list down and back at this many points a second for 300 refreshes.
     ScrollNoteList(f64),
     /// Places the caret in the middle of the notebook view and types this line, a key every 4 refreshes, then
     /// deletes it.
     Type(&'static str),
-    /// Has Skia keep an image on the graphics card of each kept frame.
-    KeepImages,
-    /// Makes this many test draws of one mode, one at each refresh, in place of the app's frames.
-    Draw {
-        /// What is drawn.
-        mode: TestMode,
-        /// How many frames.
-        frames: u32,
-        /// Whether each frame waits for the graphics card to finish before the next.
-        waits_for_graphics_card: bool,
-    },
-    /// Lets go of the images Skia keeps.
-    DropImages,
+    /// Draws the kept frames again whole, in place of the app's frames, one at each refresh, for this many frames.
+    Redraw(u32),
     /// Posts the sections recorded since the last post.
     PostSoFar,
 }
 
 const ROUNDS: usize = 2;
-
-const fn draw(mode: TestMode, waits_for_graphics_card: bool) -> Step {
-    Step::Draw {
-        mode,
-        frames: 300,
-        waits_for_graphics_card,
-    }
-}
 
 fn pans(rates: LinkRates) -> [Step; 4] {
     let pan = |to, from_fraction, to_fraction| Step::Pan {
@@ -245,18 +188,17 @@ fn pans(rates: LinkRates) -> [Step; 4] {
     };
     [
         pan(Part::NotesSidebar, 0.15, 0.85),
-        pan(Part::MainView, 0.85, 0.15),
+        pan(Part::NotebookView, 0.85, 0.15),
         pan(Part::InfoSidebar, 0.85, 0.15),
-        pan(Part::MainView, 0.15, 0.85),
+        pan(Part::NotebookView, 0.15, 0.85),
     ]
 }
 
 /// The steps of the pass that drives itself, in order.
 ///
 /// They are the strip's pan each way with each display link, scrolling the notebook view and the note list, typing,
-/// and then Skia's test draws: a full redraw of each kept frame and composing kept images, each without and with a
-/// wait for the graphics card. Each is posted as it ends, so that the app's own sections are posted before any test
-/// draw.
+/// and then Skia's test draw, a full redraw of each kept frame. Each is posted as it ends, so that the app's own
+/// sections are posted before the test draw.
 #[must_use]
 pub fn self_driving_steps() -> Vec<Step> {
     let mut steps = vec![Step::Rest(1.5), Step::Footprint("at rest")];
@@ -270,7 +212,7 @@ pub fn self_driving_steps() -> Vec<Step> {
             }
             steps.push(back_from_notes);
             if first {
-                steps.push(Step::KeepFrame(Part::MainView));
+                steps.push(Step::KeepFrame(Part::NotebookView));
             }
             steps.push(to_info);
             if first {
@@ -282,8 +224,8 @@ pub fn self_driving_steps() -> Vec<Step> {
     }
     let [to_notes, back_from_notes, _, _] = pans(LinkRates::Moving);
     steps.extend([
-        Step::ScrollMainView(1500.0),
-        Step::ScrollMainView(300.0),
+        Step::ScrollNotebookView(1500.0),
+        Step::ScrollNotebookView(300.0),
         Step::PostSoFar,
         to_notes,
         Step::ScrollNoteList(1500.0),
@@ -294,18 +236,10 @@ pub fn self_driving_steps() -> Vec<Step> {
         Step::Rest(0.5),
         Step::PostSoFar,
         Step::Rest(1.0),
-        Step::KeepImages,
-        Step::Footprint("with 3 Skia images held"),
+        Step::Redraw(300),
         Step::PostSoFar,
-        draw(TestMode::Redraw, false),
-        draw(TestMode::Compose, false),
-        Step::PostSoFar,
-        draw(TestMode::Redraw, true),
-        draw(TestMode::Compose, true),
-        Step::PostSoFar,
-        Step::DropImages,
         Step::Rest(0.5),
-        Step::Footprint("at rest after the images were let go"),
+        Step::Footprint("at rest after the test draw"),
     ]);
     steps
 }

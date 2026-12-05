@@ -1,15 +1,18 @@
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::super::MeasuringOptions;
 use super::super::device::{device_json, footprint_megabytes, low_power_and_heat};
+use super::super::frame_records::FrameRecords;
 use super::super::plan::{HandStep, LinkRates, Step, self_driving_steps};
 use super::super::posting::post_json;
-use super::super::records::{Section, SectionKind, begin_section, end_section, fill_drawing_times};
-use super::super::summary::{json_of_post, json_string, text_of_summaries};
+use super::super::records::{Section, SectionKind};
+use super::super::summary::{COLD_OPEN_NUMBER, json_of_post, json_string, text_of_summaries};
 use super::steps::Active;
-use crate::scroll_view::HostScrollView;
+use host_contract::Frame;
+use host_ios::AppScene;
 
 const LOW_POWER_WORDS: &str = "LOW POWER MODE IS ON. Turn it off in Settings, Battery, before a run, for numbers \
     that compare. A run works either way and records which it was.\n\n";
@@ -34,8 +37,13 @@ impl Pass {
 
 type PostResult = (String, Result<String, String>);
 
+fn whole_post_name(run: &str, pass: Option<Pass>) -> String {
+    format!("{run}-{}-whole", pass.map_or("none", Pass::words))
+}
+
 pub(super) struct State {
     pub(super) options: MeasuringOptions,
+    pub(super) records: Rc<FrameRecords>,
     device_at_launch: String,
     device: String,
     pub(super) shortest_refresh_ms: f64,
@@ -51,9 +59,12 @@ pub(super) struct State {
     parts_posted: usize,
     pub(super) numbers: Vec<(String, f64)>,
     pub(super) problems: Vec<String>,
+    pub(super) kept_frames: Vec<Frame>,
+    pub(super) finger_refused: bool,
     results: Receiver<PostResult>,
     sender: Sender<PostResult>,
     pub(super) whole: Option<String>,
+    whole_name: Option<String>,
     whole_sent: Option<Result<String, String>>,
     banner: Option<String>,
 }
@@ -68,12 +79,13 @@ fn device_with_power(device_at_launch: &str) -> (String, bool, isize) {
 }
 
 impl State {
-    pub(super) fn new(options: MeasuringOptions) -> Self {
+    pub(super) fn new(options: MeasuringOptions, records: Rc<FrameRecords>) -> Self {
         let (device_at_launch, shortest_refresh_ms) = device_json();
         let (device, _, _) = device_with_power(&device_at_launch);
         let (sender, results) = channel();
         Self {
             options,
+            records,
             device_at_launch,
             device,
             shortest_refresh_ms,
@@ -89,9 +101,12 @@ impl State {
             parts_posted: 0,
             numbers: Vec::new(),
             problems: Vec::new(),
+            kept_frames: Vec::new(),
+            finger_refused: false,
             results,
             sender,
             whole: None,
+            whole_name: None,
             whole_sent: None,
             banner: None,
         }
@@ -116,7 +131,10 @@ impl State {
         self.parts_posted = 0;
         self.numbers.clear();
         self.problems.clear();
+        self.kept_frames.clear();
+        self.finger_refused = false;
         self.whole = None;
+        self.whole_name = None;
         self.whole_sent = None;
         self.active = None;
         self.rates = LinkRates::Plain;
@@ -145,7 +163,8 @@ impl State {
 
     fn begin_hand_step(&mut self) {
         let step = HandStep::ALL[self.hand_step.min(HandStep::ALL.len() - 1)];
-        begin_section(step.label(), SectionKind::ByHand);
+        self.records
+            .begin_section(step.label(), SectionKind::ByHand);
         self.banner = Some(format!(
             "Step {} of {}. {} Then press {}.",
             self.hand_step + 1,
@@ -175,6 +194,10 @@ impl State {
         }
     }
 
+    pub(super) const fn end_pass(&mut self) {
+        self.pass = None;
+    }
+
     pub(super) fn banner(&self) -> Option<&str> {
         self.banner.as_deref()
     }
@@ -191,6 +214,11 @@ impl State {
             .collect();
         let pass = self.pass.map_or("none", Pass::words);
         let simulator = std::env::var("SIMULATOR_MODEL_IDENTIFIER").unwrap_or_default();
+        let cold_open = self
+            .records
+            .with_recorder(|recorder| recorder.cold_open_ms())
+            .map(|cold_open| (COLD_OPEN_NUMBER.to_owned(), cold_open));
+        let numbers: Vec<(String, f64)> = self.numbers.iter().cloned().chain(cold_open).collect();
         json_of_post(
             &[
                 ("build", json_string(&self.options.build)),
@@ -202,7 +230,7 @@ impl State {
                 ("device", self.device.clone()),
                 ("problems", format!("[{}]", problems.join(","))),
             ],
-            &self.numbers,
+            &numbers,
             sections,
             self.shortest_refresh_ms,
         )
@@ -210,23 +238,30 @@ impl State {
 
     fn send(&self, name: String, json: String) {
         let (listener, sender) = (self.options.listener.clone(), self.sender.clone());
-        let _ = std::thread::Builder::new()
+        let failed_to_start = (name.clone(), sender.clone());
+        let spawned = std::thread::Builder::new()
             .name("measuring post".to_owned())
             .spawn(move || {
                 let result = post_json(&listener, &name, &json);
                 let _ = sender.send((name, result));
             });
-    }
-
-    fn take_drawing_times(&mut self, scroll_view: Option<&HostScrollView>) {
-        if let Some(scroll_view) = scroll_view {
-            scroll_view.with_drawing_for_measuring(|drawing, _| drawing.note_finished_frames());
+        if let Err(error) = spawned {
+            let (name, sender) = failed_to_start;
+            let _ = sender.send((
+                name,
+                Err(format!("no thread could be started to post: {error}")),
+            ));
         }
-        fill_drawing_times(&mut self.sections);
     }
 
-    pub(super) fn post_so_far(&mut self, scroll_view: &HostScrollView) {
-        self.take_drawing_times(Some(scroll_view));
+    fn take_drawing_times(&mut self, scene: &AppScene) {
+        scene.tell_watcher_of_finished_frames();
+        self.records
+            .with_recorder(|recorder| recorder.fill_drawing_times(&mut self.sections));
+    }
+
+    pub(super) fn post_so_far(&mut self, scene: &AppScene) {
+        self.take_drawing_times(scene);
         self.parts_posted += 1;
         let post = format!("part-{:02}", self.parts_posted);
         let json = self.json_of(&post, &self.sections[self.sections_posted..]);
@@ -235,25 +270,25 @@ impl State {
         self.send(format!("{}-{pass}-{post}", self.run), json);
     }
 
-    pub(super) fn post_whole(&mut self, scroll_view: Option<&HostScrollView>) {
-        self.take_drawing_times(scroll_view);
+    pub(super) fn post_whole(&mut self, scene: &AppScene) {
+        self.take_drawing_times(scene);
         let json = self.json_of("whole", &self.sections);
-        let pass = self.pass.map_or("none", Pass::words);
-        self.send(format!("{}-{pass}-whole", self.run), json.clone());
+        let name = whole_post_name(&self.run, self.pass);
+        self.send(name.clone(), json.clone());
         self.whole = Some(json);
+        self.whole_name = Some(name);
         self.whole_sent = None;
     }
 
     pub(super) fn send_whole_again(&mut self) {
-        if let Some(whole) = self.whole.clone() {
-            let pass = self.pass.map_or("none", Pass::words);
-            self.send(format!("{}-{pass}-whole", self.run), whole);
+        if let (Some(whole), Some(name)) = (self.whole.clone(), self.whole_name.clone()) {
+            self.send(name, whole);
             self.whole_sent = None;
         }
     }
 
     pub(super) fn keep_section(&mut self) {
-        if let Some(section) = end_section() {
+        if let Some(section) = self.records.end_section() {
             self.sections.push(section);
         }
     }

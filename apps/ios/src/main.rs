@@ -12,11 +12,8 @@
 //! key stores with an address from `NOTEBOOK_SYNC_SERVER` in a developer build, and through the app's own only with
 //! the one built in. On any platform other than iOS it stops at once with an error.
 //! `NOTEBOOK_FIRST_USE` names the arrangement for a first use, `nothing` or `warm-up-frame`, as on the Mac; with none
-//! it takes the one the programs keep. Built with the feature `measuring`, as the measuring build installed as
-//! `com.maoniva.notebook.measuring`, it opens under the measuring screen of `host_ios::measuring`, and posts what it
-//! measures to the listener `NOTEBOOK_MEASURING_LISTENER` named when it was built or names when it runs; with
-//! `NOTEBOOK_MEASURING_STARTS_ITSELF` set, it starts the pass that drives itself with no touch, as in the simulator.
-//! The text input scenarios run `notebook-ios-scenarios` instead, which this program does not contain.
+//! it takes the one the programs keep. The text input scenarios run `notebook-ios-scenarios` and the measuring build
+//! runs `notebook-ios-measuring` instead, neither of which this program contains.
 
 use std::error::Error;
 use std::process::ExitCode;
@@ -83,20 +80,6 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         std::env::var(FIRST_USE_VARIABLE).unwrap_or_else(|_| FirstUse::KEPT_ARRANGEMENT.to_owned());
     let first_use = FirstUse::arrangement_named(&first_use_arrangement, opened.app.font_data())
         .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
-    #[cfg(feature = "measuring")]
-    host_ios::measuring::configure(host_ios::measuring::MeasuringOptions {
-        listener: std::env::var("NOTEBOOK_MEASURING_LISTENER").unwrap_or_else(|_| {
-            option_env!("NOTEBOOK_MEASURING_LISTENER")
-                .unwrap_or("127.0.0.1:47490")
-                .to_owned()
-        }),
-        build: option_env!("NOTEBOOK_MEASURING_BUILD")
-            .unwrap_or("a build that was not named")
-            .to_owned(),
-        starts_itself: std::env::var_os("NOTEBOOK_MEASURING_STARTS_ITSELF").is_some(),
-        first_use: first_use_arrangement,
-        program_started,
-    });
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,

@@ -30,7 +30,7 @@
 # a binary --binary names.
 #
 # With `--measuring <listener host:port>` first, on Linux, it shares the measuring build in place of the app
-# (tools/iphone-measuring.sh): notebook-ios built with the feature `measuring` and told that listener, as
+# (tools/iphone-measuring.sh): the program notebook-ios-measuring, told that listener, as
 # com.maoniva.notebook.measuring, which installs beside the app, with the large generated library unless --library
 # names another. That share has a folder, a Serve port (47444 to 127.0.0.1:47481) and a unit of its own, so it
 # leaves the app's shared build alone; `--measuring - --stop` and `--measuring - --status` act on it.
@@ -214,7 +214,7 @@ with_sync_server=""
 if [ -n "$measuring_listener" ]; then
     library=large
     case "$measuring_listener" in
-        *:*[0-9]) ;;
+        ?*:[0-9]*[0-9] | ?*:[0-9]) ;;
         *) echo "--measuring takes the listener as host:port" >&2; exit 2 ;;
     esac
 fi
@@ -272,13 +272,14 @@ if [ -z "$binary" ]; then
         IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
             cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
     elif [ -n "$measuring_listener" ]; then
-        NOTEBOOK_BUILD_FEATURES=measuring NOTEBOOK_MEASURING_LISTENER=$measuring_listener \
+        NOTEBOOK_MEASURING_LISTENER=$measuring_listener \
             NOTEBOOK_MEASURING_BUILD="branch $branch, commit $short_commit, build $build_number" \
-            livetree task --heavy -- tools/build-apple-linux.sh ios
+            livetree task --heavy -- tools/build-apple-linux.sh ios notebook-ios-measuring
     else
         livetree task --heavy -- tools/build-apple-linux.sh $with_sync_server ios
     fi
     binary=target/aarch64-apple-ios/release/notebook-ios
+    [ -z "$measuring_listener" ] || binary=target/aarch64-apple-ios/release/notebook-ios-measuring
 fi
 [ -f "$binary" ] || { echo "$binary is not a file" >&2; exit 1; }
 
