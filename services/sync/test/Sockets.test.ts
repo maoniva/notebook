@@ -1,7 +1,7 @@
-import { okReply, pingFrame, pongFrame, prepareReply, type SessionToken } from "../src/Protocol/index.ts";
+import { okReply, pingFrame, pongFrame, prepareReply } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 
-import { admitDevice, claimedLibrary } from "./Support/Client.ts";
+import { admitDevice, claimedLibrary, tokenOf } from "./Support/Client.ts";
 import { clearAlarm, setClock, takeWakes } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
@@ -25,14 +25,6 @@ afterAll(async () => {
   await server.miniflare.dispose();
   await removeState(state);
 });
-
-function tokenOf(token: SessionToken | null): SessionToken {
-  if (token === null) {
-    throw new Error("not signed in");
-  }
-
-  return token;
-}
 
 test("a socket that sends a valid token is ready for its device", async () => {
   const linked = await claimedLibrary(server.base);

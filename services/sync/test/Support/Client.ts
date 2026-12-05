@@ -90,6 +90,12 @@ export function tokenOf(token: SessionToken | null): SessionToken {
   return token;
 }
 
+export async function challenge(client: Client, device: Device): Promise<Uint8Array> {
+  const { nonce } = await client.call(client.route("challenge"), challengeRequest, { deviceID: device.deviceID }, challengeReply);
+
+  return new Uint8Array(nonce);
+}
+
 export function refusalOf(reply: Reply): Refused {
   return { status: reply.status, body: parseJson(errorReply, reply.text) };
 }

@@ -56,14 +56,14 @@ interface TextBinding {
 }
 
 const deployedVars: ReadonlyMap<string, string> = new Map(
-  [...readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8").matchAll(/^([A-Z_]+) = "([^"]*)"$/gmu)].map(([, name, value]): [string, string] => [name ?? "", value ?? ""]),
+  [...readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8").matchAll(/^([A-Za-z_]+) = "([^"]*)"$/gmu)].map(([, name, value]): [string, string] => [name ?? "", value ?? ""]),
 );
 
 function deployed(name: string): string {
   const value = deployedVars.get(name);
 
   if (value === undefined) {
-    throw new Error(`wrangler.toml has no ${name} in [vars]`);
+    throw new Error(`wrangler.toml has no ${name}`);
   }
 
   return value;
@@ -97,7 +97,7 @@ export async function startServer(options: ServerOptions): Promise<TestServer> {
       {
         config: {
           name: "notebook-sync",
-          compatibilityDate: "2026-10-19",
+          compatibilityDate: deployed("compatibility_date"),
           manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: await bundle(options.build ?? "test") } } },
           exports: { Library: { type: "durable-object", storage: "sqlite" } },
           env: {

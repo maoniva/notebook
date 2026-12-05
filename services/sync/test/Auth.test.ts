@@ -1,7 +1,5 @@
 import {
   authMessage,
-  challengeReply,
-  challengeRequest,
   claimLibraryRequest,
   okReply,
   prepareReply,
@@ -12,7 +10,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
 import { Device } from "./Support/Device.ts";
-import { admitDevice, Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
+import { admitDevice, challenge, Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
 let state: string;
@@ -28,12 +26,6 @@ afterAll(async () => {
   await server.miniflare.dispose();
   await removeState(state);
 });
-
-async function challenge(client: Client, device: Device): Promise<Uint8Array> {
-  const { nonce } = await client.call(client.route("challenge"), challengeRequest, { deviceID: device.deviceID }, challengeReply);
-
-  return new Uint8Array(nonce);
-}
 
 test("the first claim creates generation 1 and a retry by the founder answers the same", async () => {
   const client = new Client(server.base, newLibraryID());

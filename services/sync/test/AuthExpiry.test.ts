@@ -1,7 +1,5 @@
 import {
   authMessage,
-  challengeReply,
-  challengeRequest,
   type LibraryID,
   pushRequest,
   type SessionToken,
@@ -11,7 +9,7 @@ import {
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
-import { Client, claimedLibrary, refusalOf, type Reply } from "./Support/Client.ts";
+import { challenge, Client, claimedLibrary, refusalOf, type Reply } from "./Support/Client.ts";
 import type { Device } from "./Support/Device.ts";
 import { pausedSend, setClock } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
@@ -45,12 +43,6 @@ function clientAt(base: string, library: LibraryID, token: SessionToken | null):
   client.token = token;
 
   return client;
-}
-
-async function challenge(client: Client, device: Device): Promise<Uint8Array> {
-  const { nonce } = await client.call(client.route("challenge"), challengeRequest, { deviceID: device.deviceID }, challengeReply);
-
-  return new Uint8Array(nonce);
 }
 
 async function answer(client: Client, device: Device, nonce: Uint8Array): Promise<Reply> {
