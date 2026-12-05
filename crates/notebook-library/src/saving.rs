@@ -436,12 +436,14 @@ impl Saving {
 
     fn keep_unsaved_again(&mut self, number: RequestNumber, sent: SentSave) {
         let mut unsaved = sent.changes;
+        let mut text_size_sent_later = false;
         for (_, newer) in self.sent.iter().filter(|(other, _)| other.0 > number.0) {
             unsaved.forget_what_is_in(&newer.changes);
+            text_size_sent_later |= newer.text_size.is_some();
         }
         unsaved.put_under(std::mem::take(&mut self.unsaved));
         self.unsaved = unsaved;
-        if let Some(text_size) = sent.text_size {
+        if let Some(text_size) = sent.text_size.filter(|_| !text_size_sent_later) {
             self.unsaved_text_size
                 .get_or_insert((text_size, sent.sent_at));
         }
