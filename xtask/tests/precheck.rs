@@ -244,3 +244,20 @@ fn a_failed_step_prints_its_problem_lines_and_its_log_at_the_end() {
     assert!(log.contains("layer-order: passed"));
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_base_written_with_an_equals_sign_is_the_ref_clippy_diffs_against() {
+    let folder = scratch("base-equals");
+    let work = workspace(&folder);
+    integration_and_ticket_branches(&work);
+
+    let checked = precheck(&work, &["--base=integration"]);
+
+    assert!(checked.succeeded, "{}", checked.printed);
+    assert_eq!(
+        checked.cargo_runs,
+        "fmt --all --check\nxtask check --quick\n\
+         clippy --locked --keep-going --all-targets -p notebook-view -- -D warnings\n"
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

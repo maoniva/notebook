@@ -22,6 +22,10 @@ while [ $# -gt 0 ]; do
             base_ref=$2
             shift 2
             ;;
+        --base=*)
+            base_ref=${1#--base=}
+            shift
+            ;;
         *)
             clippy_packages="$clippy_packages $1"
             shift
