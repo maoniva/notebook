@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Output, Stdio};
@@ -34,7 +35,7 @@ impl Scratch {
         }
         let worktree = folder.join("worktree");
         fs::create_dir_all(&worktree).expect("a worktree folder");
-        let initialised = Command::new("git")
+        let initialised = in_folder_repository(&mut Command::new("git"))
             .args(["init", "--quiet"])
             .current_dir(&worktree)
             .status()
@@ -69,7 +70,7 @@ impl Scratch {
 
     fn warm_command(&self) -> Command {
         let mut command = Command::new("sh");
-        command
+        in_folder_repository(&mut command)
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../tools/warm-worktree.sh"))
             .arg("--source")
             .arg(&self.source_target)
