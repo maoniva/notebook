@@ -3,7 +3,8 @@ use sync_protocol::{
 };
 
 use crate::contract::run::{
-    FIRST_CURSOR, block, cursor, deletion, device, names, ok, record, server_record, shown, version,
+    FIRST_CURSOR, block, cursor, deletion, device, names, ok, record, record_by, server_record,
+    shown, version,
 };
 use crate::contract::scenario;
 
@@ -217,12 +218,13 @@ scenario!(
 );
 
 scenario!(
-    "16: the writer a save names comes back on the record.",
+    "16: the writer a save names comes back on the record, and an update by another writer names that writer.",
     fn scenario_16_the_writer_round_trips(run, 16) {
-        run.save(record(&block(1), "alpha", None));
+        let first = run.save(record(&block(1), "alpha", None));
+        run.save(record_by("device-two", &block(1), "beta", Some(first)));
         let page = run.page(FIRST_CURSOR);
         let writers: Vec<&str> = page.records.iter().map(|record| record.writer.as_str()).collect();
-        assert_eq!(writers, ["device-one"]);
+        assert_eq!(writers, ["device-two"]);
     }
 );
 
