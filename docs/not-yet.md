@@ -193,6 +193,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Telling the person that the device joined another library, or that its library was gone. The status reads "Syncing…". | `notebook-app`, with the settings sheet |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit and the server down all show "Sync unavailable". | the Worker, `notebook-sync` |
 | "Syncing…" during one request that takes more than a second. The line changes once the request is answered. | `notebook-sync-net` (`sync_thread.rs`), with requests off the sync thread |
+| `Backoff` kept out of `notebook-sync-net`'s exports. Its tests step the waits between attempts through it, since the sync thread reads the system's clock for them; `exceptions.txt` excuses it from `sync-exports`. | `notebook-sync-net` (`backoff.rs`, `sync_thread.rs`), with the sync thread's waits on its `SyncThreadClock` |
 | A push at `Background` of the rows a failed round left in the change queue. They wait for the next `Saved` or `Foreground` (`docs/design/sync.md`, "Rounds"). | `notebook-sync-net` (`sync_thread.rs`), asking for a round at `Background` when the queue holds rows |
 | Reconnecting the moment the network returns. Retries back off to at most 60 s. | a host ability for reachability, `notebook-sync` |
 | A library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). | `notebook-sync`, or a paid plan |
@@ -233,6 +234,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | In the platforms check: the targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim`, at about 40 seconds each cold, and the programs `notebook-ios` and `notebook-desktop` for their own platforms. | `xtask/src/checks/platforms.rs`, `rust-toolchain.toml` |
 | `notebook-store-sqlite` in the platforms check for macOS and iOS. Its C cannot be compiled for Apple on Linux; the built-in SQLite stays on purpose. | a way to compile C for Apple on Linux, then its two lines in `exceptions.txt` go |
 | The sync Worker's migration tags in the shared-numbers check, until a second migration is planned. | `xtask/src/number_claims.rs` |
+| In `sync-exports`: what a `pub use` of a glob or a `pub mod` exports, a name another crate reaches through a glob import or inside a macro's body, a crate imported under another name, and public methods, fields and variants. A name counts only through the crate's own path, such as `sync_protocol::Route` or `use sync_protocol::{Route}`. | `xtask/src/checks/sync_exports.rs` |
 | In `glossary-names`: of the functions that give a `TextOffset`, only those named exactly `offset` or `offsets` fail; a name such as `start_offset` or a variable `offset` is left to review. | `xtask/src/checks/glossary_names.rs` |
 
 ## Tests and scripts

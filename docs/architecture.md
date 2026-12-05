@@ -266,6 +266,13 @@ the sync engine.
     which compares those records with the display list, is the one place that reads them. A record of a state, such
     as the viewport offset, the bounce or the toolbar's opacity, is read through an exception, which names the file,
     the function and the method, so that a new record is caught where it is first read.
+24. A crate of the sync engine exports nothing that only its own tests use (`CODING_STANDARDS.md`, Tests). Each name
+    its `src/lib.rs` exports, by a `pub use` or as an item declared `pub` there, is reached through the crate's own
+    path, such as `sync_protocol::Route` or `use sync_protocol::{Route}`, in a `.rs` file of another workspace
+    member outside a `tests` folder, or has its line in `exceptions.txt`, whose reason says why the tests cannot see
+    the behaviour without it. An item of the same name in another crate does not count. What a glob or a `pub mod`
+    exports, a name reached through a glob import, a macro's body or another name for the crate, and public methods,
+    fields and variants are left to review (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

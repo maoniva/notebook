@@ -106,3 +106,22 @@ protected-data-folders | tools/mac-signing-profile-wizard.sh | it names the old 
 protected-data-folders | tools/sync-check-iphone.sh | the path it copies the library to is in the scenarios app's container on the iPhone, where the test program's data folder bears the app's identifier; the guard checks paths on this machine, and the script guards its own folder
 database-queries | crates/notebook-store-sqlite/tests/failing_statements.rs | the tests' connection names the statements it fails by how they start, to stand in for SQLite failing them; the crate's own code has no query
 database-queries | crates/notebook-store-sqlite/tests/block_writing_statements.rs | the tests' connection tells the statements storage sends to write blocks by how they start, to count them; the crate's own code has no query
+sync-exports | notebook-sync-net::Backoff | the tests in tests/backoff.rs step the waits between attempts through it, which stays public until the sync thread waits on a clock the tests can step (docs/not-yet.md, "`Backoff` kept out of `notebook-sync-net`'s exports")
+sync-exports | notebook-sync-net::AppOutbox | the tests in tests/engine_link.rs hand the app's end of the engine link to the thread through it, as the program does through start_program_sync
+sync-exports | notebook-sync-net::ThreadLink | the tests in tests/engine_link.rs drive the sync thread's end of the engine link through it, which the program reaches only through start_program_sync
+sync-exports | notebook-sync-net::Arrival | the tests in tests/engine_link.rs read what the engine link hands the sync thread through it, which the program reaches only through start_program_sync
+sync-exports | notebook-sync-net::NetworkServer | the tests run the network client against a scripted server, a bad server and the real Worker through it, which the program reaches only through start_program_sync
+sync-exports | notebook-sync-net::AddressSource | the tests in tests/server_address.rs read where an address came from through it, which the program reads through ProgramSync's field
+sync-exports | notebook-sync-net::NotAnAddress | the tests in tests/server_address.rs see each address refused through it, which the program sees through ProgramSyncRefused
+sync-exports | notebook-sync-net::SyncThreadClock | the tests give the sync thread a clock they step through it, where the program gives it the system's
+sync-exports | notebook-sync-net::SystemSources | the tests in tests/system_sources.rs check how it turns the system's time into a timestamp, which the program reaches only through start_program_sync
+sync-exports | notebook-sync::SyncAccess | a test pushes against a copy that cannot be read by building the access it holds through it, which the rounds otherwise build for themselves
+sync-exports | notebook-sync::AccountRequest | the stepped device of the tests answers the engine's account requests through it, as the sync thread does
+sync-exports | notebook-sync::PayloadProblem | the tests in tests/payloads.rs check each payload refused through it, which the rounds only count as unreadable
+sync-exports | notebook-sync::content_from_payload | the tests in tests/payloads.rs check the payload's canonical form both ways through it, which the rounds use only inside the crate
+sync-exports | notebook-sync::content_of_record_name | the tests in tests/record_names.rs check record names both ways through it, which the rounds use only inside the crate
+sync-exports | notebook-sync::record_kind | the tests check record names both ways and name the record a test pushes through it, which the rounds use only inside the crate
+sync-exports | notebook-sync::record_name | the tests check record names both ways and name the record a test pushes through it, which the rounds use only inside the crate
+sync-exports | sync-protocol::decode_base64url | the tests in tests/base64url.rs check the encoding against the protocol's vectors through it, which the crate uses only inside itself
+sync-exports | sync-protocol::encode_base64url | the tests in tests/base64url.rs check the encoding against the protocol's vectors through it, which the crate uses only inside itself
+sync-exports | sync-protocol::RegistrationProblem | the tests in tests/device.rs check each registration refused through it, which the server answers only as a refusal

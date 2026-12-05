@@ -6,12 +6,6 @@ use std::fmt;
 /// `livetree task sync-worker-dev` starts.
 pub const SERVER_ADDRESS_VARIABLE: &str = "NOTEBOOK_SYNC_SERVER";
 
-/// The environment variable a build reads the address to build in from.
-///
-/// `tools/built-in-sync-server.sh` sets it from `config/sync-server` only for a build asked for it with
-/// `--with-sync-server` (`docs/installing.md`).
-pub const BUILT_IN_ADDRESS_VARIABLE: &str = "NOTEBOOK_BUILT_IN_SYNC_SERVER";
-
 const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVER");
 
 /// Where a program's sync server address came from.
@@ -23,7 +17,7 @@ const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVE
 pub enum AddressSource {
     /// [`SERVER_ADDRESS_VARIABLE`], read at launch by a developer build.
     TheEnvironment,
-    /// The address built in from [`BUILT_IN_ADDRESS_VARIABLE`].
+    /// The address built in from `NOTEBOOK_BUILT_IN_SYNC_SERVER`.
     BuiltIn,
 }
 
@@ -83,7 +77,7 @@ impl SyncServerAddress {
     }
 
     /// The address a program syncs with, and where it came from, as [`Self::for_build`] chooses it with the
-    /// address built in from [`BUILT_IN_ADDRESS_VARIABLE`] and whether this is a debug build.
+    /// address built in from `NOTEBOOK_BUILT_IN_SYNC_SERVER` and whether this is a debug build.
     ///
     /// # Errors
     ///

@@ -33,6 +33,7 @@ mod source_size;
 mod speed;
 mod speed_while_pulling;
 mod sync_engine;
+mod sync_exports;
 mod sync_library_key;
 mod task_rows;
 mod touches_sync;

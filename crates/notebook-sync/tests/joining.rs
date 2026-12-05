@@ -1,7 +1,5 @@
 use notebook_store::Save;
-use notebook_sync::{
-    DEVICE_KEY_ACCOUNT, KEY_ITEM_FORM, RoundEnding, SESSION_RENEWED_BEFORE_MILLISECONDS,
-};
+use notebook_sync::RoundEnding;
 use notebook_sync_contract::KeyStore;
 use notebook_test_support::sync_harness::{HARNESS_START, HarnessServer};
 use notebook_test_support::{ScratchFolder, make_library_file};
@@ -64,8 +62,6 @@ fn a_device_with_an_empty_key_store_writes_its_device_key_and_a_library_key_in_t
             Asked::Session(library),
         ]
     );
-    assert_eq!(DEVICE_KEY_ACCOUNT, "device");
-    assert_eq!(KEY_ITEM_FORM, 1);
 }
 
 #[test]
@@ -112,7 +108,6 @@ fn a_device_relaunched_more_than_a_day_before_its_session_expires_asks_the_serve
 
     relaunched.round(server.contract());
 
-    assert_eq!(SESSION_RENEWED_BEFORE_MILLISECONDS, 86_400_000);
     assert_eq!(relaunched.library(), Some(library));
     assert_eq!(relaunched.account_requests(), []);
     assert_eq!(
@@ -217,7 +212,7 @@ fn a_key_whose_library_refuses_the_admission_is_skipped_for_the_next_oldest_and_
         2,
     );
     let mut b_keys = a_keys.another_device();
-    let mut wrong_key = vec![KEY_ITEM_FORM];
+    let mut wrong_key = vec![1];
     wrong_key.extend_from_slice(&[3; 16]);
     b_keys
         .library_keys
@@ -288,7 +283,7 @@ fn a_claim_that_met_no_reply_is_made_again_at_the_next_round_for_the_same_librar
 fn a_library_key_another_device_wrote_first_is_claimed_with_and_kept() {
     let mut server = HarnessServer::default();
     let folder = ScratchFolder::new("tests/joining-key-already-there").expect("a folder");
-    let mut theirs = vec![KEY_ITEM_FORM];
+    let mut theirs = vec![1];
     theirs.extend_from_slice(&[5; 16]);
     let a_keys = FakeKeyStore {
         written_first_by_another: Some(theirs.clone()),

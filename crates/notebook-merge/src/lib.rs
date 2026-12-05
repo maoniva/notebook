@@ -18,4 +18,4 @@ mod plain_fields;
 pub use blocks::{BlockMerge, block_kept_beside, merge_block};
 pub use notebooks::{NamedNotebook, NotebookFields, merge_notebook, unique_notebook_names};
 pub use notes::{NoteFields, merge_note, moved_to_recently_deleted};
-pub use order_keys::{MovedBlock, order_key_clash};
+pub use order_keys::order_key_clash;

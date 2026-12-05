@@ -38,7 +38,8 @@ fn check_with_no_names_runs_every_check_in_order() {
          glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n\
          drawn-expectations: ok\n  not checked: a \
          record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
-         block_text_offset\n"
+         block_text_offset\n\
+         sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -53,7 +54,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
-         shared-numbers, protected-data-folders, glossary-names, drawn-expectations\n"
+         shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports\n"
     );
     assert!(!outcome.succeeded);
 }

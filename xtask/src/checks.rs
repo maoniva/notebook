@@ -20,6 +20,7 @@ mod scroller_requests;
 mod shared_numbers;
 mod source_size;
 mod sync_engine;
+mod sync_exports;
 mod task_rows;
 mod tuple_parameters;
 mod unsafe_folders;
@@ -80,6 +81,7 @@ pub const ALL: &[Check] = &[
     protected_data_folders::CHECK,
     glossary_names::CHECK,
     drawn_expectations::CHECK,
+    sync_exports::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

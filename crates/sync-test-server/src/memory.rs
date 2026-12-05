@@ -90,11 +90,6 @@ impl MemoryServer {
         self.now = now;
     }
 
-    /// Changes the limits the server keeps.
-    pub const fn set_settings(&mut self, settings: ServerSettings) {
-        self.settings = settings;
-    }
-
     /// Loses the reply to the next request, after the server has done its work.
     pub const fn lose_next_reply(&mut self) {
         self.lose_next_reply = true;
