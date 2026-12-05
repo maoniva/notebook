@@ -205,7 +205,7 @@ Shrinking vello_gpu's glyph atlas from 4096 to 1024 pixels made no difference th
 
 ## A cold open budget for Linux
 
-The budget table in `docs/architecture.md` is provisional until the last ticket of Phase 0 measures the walking
+The budget table then in `docs/architecture.md`, now `xtask/src/speed_budgets.rs`, was provisional until the last ticket of Phase 0 measures the walking
 skeleton. This report proposes the numbers that ticket should start from:
 
 | What | Proposed budget | Measured here |

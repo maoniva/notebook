@@ -145,7 +145,7 @@ on macOS. `KeyTaker` is no longer re-exported; callers take it from `host-apple`
 Moved to `host-driving`: `DrivenWindow`, `DrivenWindowOptions`, `DrivenWindowError`, `trace_scrolling`,
 `trace_native_scrolling`, `ScrollTraceError`, `FrameContents`, `note_frame_contents`, `ScrollTrace`,
 `ScrollTraceEntry`, `UnreadableTraceLine`, `ScrollComparison`, `ScrollTraceSummary`, `compare`, `summarize`,
-`LATE_FRAMES_BEYOND_THE_NATIVE_VIEW`, `ScrollInputStep`, `ScrollTraceOptions`, `SCROLL_NAMES`, `named_scroll`,
+`MacScrollingBudgets`, `ScrollInputStep`, `ScrollTraceOptions`, `SCROLL_NAMES`, `named_scroll`,
 `SelectionDragHold`, `SAME_SELECTION_DRAG_WITHIN`, and the private `keep_in_sight`, whose only callers are the
 driven window and the tracing.
 
@@ -245,7 +245,7 @@ scenario program turns on.
 ### What stays and is not a hook
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
-  `docs/architecture.md` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
+  `xtask/src/speed_budgets.rs` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
   real program checks against literal values: the caret and selection told to the input method, each frame's drift,
   the sync status line, and where a list drag's lifted item is drawn (`DriftLog`).
 - **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and
@@ -465,14 +465,14 @@ split, at the same sitting.
   | A drag of the scroll bar | 30 against 25 | 35 against 24 (an earlier run) |
 
   The trackpad drag's 14 to 17 late frames are over the budget on both sides of the split, where
-  `docs/architecture.md` recorded 1 on 19 November. The commit of 19 November measured as badly at a later sitting
-  (15 to 20 against 2), so the Mac changed, not the code (`docs/architecture.md`, "Scrolling on the Mac").
+  `docs/speed-measurements.md` records 1 on 19 November. The commit of 19 November measured as badly at a later sitting
+  (15 to 20 against 2), so the Mac changed, not the code (`docs/speed-measurements.md`, "Scrolling on the Mac").
 - **`tools/speed-mac.sh`:** within every budget, and the same as before the split. The work for one keystroke 95
   in 100 within 1.49 ms (1.48 before), a key press to its frame 99 in 100 within 18.48 ms (18.85), every key in one
   frame, saving 95 in 100 within 0.97 ms (1.40), and a later launch's cold open a median of 176.4 ms (171.4). The
-  keystroke and key-to-frame numbers are higher than `docs/architecture.md`'s of 19 November (0.45 and 5.99 ms) on
+  keystroke and key-to-frame numbers are higher than `docs/speed-measurements.md`'s of 19 November (0.45 and 5.99 ms) on
   both sides of the split, because the driven window's read-back of each frame became fast enough for the Mac to
-  idle between keys (`docs/architecture.md`, "On the Mac").
+  idle between keys (`docs/speed-measurements.md`, "On the Mac").
 - **`tools/first-frame-mac.sh`:** not run. It refuses while a `notebook-desktop` runs, so that it never stops one
   of the owner's, and the owner's `Notebook Rust.app` was open throughout.
 - **The shipped apps installed and opened** are for the owner to try by hand.

@@ -1,12 +1,15 @@
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::str::FromStr;
 use std::time::Instant;
 
 use geometry::Size;
 use host_contract::Frame;
 use host_driving::scroll_trace::{
-    FrameContents, RunError, ScrollTrace, ScrollTraceError, ScrollTraceOptions, WindowOptions,
-    compare, named_scroll, note_frame_contents, trace_native_scrolling, trace_scrolling,
+    FrameContents, MacScrollingBudgets, RunError, ScrollTrace, ScrollTraceError,
+    ScrollTraceOptions, WindowOptions, compare, named_scroll, note_frame_contents,
+    trace_native_scrolling, trace_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
@@ -66,18 +69,67 @@ pub fn trace(scroll: &str, traced: &Traced<'_>, trace_file: &Path) -> ExitCode {
     }
 }
 
-/// Reads the app's and the native view's traces of one scroll and prints where they differ.
-pub fn print_comparison(app_trace: &Path, native_trace: &Path) -> ExitCode {
-    match (read_trace(app_trace), read_trace(native_trace)) {
-        (Ok(app), Ok(native)) => {
-            print!("{}", compare(&app, &native));
+const LATE_FRAMES_BUDGET: &str = "mac-scrolling-late-frames-beyond-the-native-view";
+const FRAMES_DRAWING_NO_BLOCKS_BUDGET: &str = "mac-scrolling-frames-drawing-no-blocks";
+const BOUNCE_DRAWN_WITHIN_BUDGET: &str = "mac-scrolling-bounce-drawn-within";
+
+/// Reads the app's and the native view's traces of one scroll and prints where they differ, against the Mac's budgets
+/// for a scroll, each given as `<budget>=<limit>`.
+pub fn print_comparison(app_trace: &Path, native_trace: &Path, budgets: &[&str]) -> ExitCode {
+    let compared = read_budgets(budgets).and_then(|budgets| {
+        Ok(compare(
+            &read_trace(app_trace)?,
+            &read_trace(native_trace)?,
+            &budgets,
+        ))
+    });
+    match compared {
+        Ok(comparison) => {
+            print!("{comparison}");
             ExitCode::SUCCESS
         }
-        (Err(why), _) | (_, Err(why)) => {
+        Err(why) => {
             eprintln!("notebook-script-driver: {why}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn read_budgets(budgets: &[&str]) -> Result<MacScrollingBudgets, String> {
+    let mut limits = Vec::new();
+    for budget in budgets {
+        let (name, limit) = budget
+            .split_once('=')
+            .ok_or_else(|| format!("{budget} is not <budget>=<limit>"))?;
+        if ![
+            LATE_FRAMES_BUDGET,
+            FRAMES_DRAWING_NO_BLOCKS_BUDGET,
+            BOUNCE_DRAWN_WITHIN_BUDGET,
+        ]
+        .contains(&name)
+        {
+            return Err(format!("there is no budget for a scroll named {name}"));
+        }
+        limits.push((name, limit));
+    }
+    Ok(MacScrollingBudgets {
+        late_frames_beyond_the_native_view: read_limit(&limits, LATE_FRAMES_BUDGET)?,
+        frames_without_items: read_limit(&limits, FRAMES_DRAWING_NO_BLOCKS_BUDGET)?,
+        bounce_drawn_within_points: read_limit(&limits, BOUNCE_DRAWN_WITHIN_BUDGET)?,
+    })
+}
+
+fn read_limit<Limit: FromStr<Err: Display>>(
+    limits: &[(&str, &str)],
+    budget: &str,
+) -> Result<Limit, String> {
+    let (_, limit) = limits
+        .iter()
+        .find(|(name, _)| *name == budget)
+        .ok_or_else(|| format!("no limit was given for the budget {budget}"))?;
+    limit.parse().map_err(|error| {
+        format!("the limit {limit} of the budget {budget} cannot be read: {error}")
+    })
 }
 
 fn read_trace(path: &Path) -> Result<ScrollTrace, String> {
