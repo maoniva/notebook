@@ -22,7 +22,7 @@ const fn millis(milliseconds: u64) -> Duration {
     Duration::from_millis(milliseconds)
 }
 
-const VIEWS: [(Sidebar, Slide, Duration); 18] = [
+const VIEWS: [(Sidebar, Slide, Duration); 20] = [
     (Sidebar::Notes, Slide::Opening, millis(20)),
     (Sidebar::Notes, Slide::Opening, millis(60)),
     (Sidebar::Notes, Slide::Opening, millis(150)),
@@ -32,6 +32,7 @@ const VIEWS: [(Sidebar, Slide, Duration); 18] = [
     (Sidebar::Notes, Slide::Closing, millis(215)),
     (Sidebar::Notes, Slide::Closing, millis(235)),
     (Sidebar::Notes, Slide::Closing, millis(245)),
+    (Sidebar::Notes, Slide::Closing, millis(350)),
     (Sidebar::Info, Slide::Opening, millis(20)),
     (Sidebar::Info, Slide::Opening, millis(60)),
     (Sidebar::Info, Slide::Opening, millis(150)),
@@ -41,6 +42,7 @@ const VIEWS: [(Sidebar, Slide, Duration); 18] = [
     (Sidebar::Info, Slide::Closing, millis(215)),
     (Sidebar::Info, Slide::Closing, millis(235)),
     (Sidebar::Info, Slide::Closing, millis(245)),
+    (Sidebar::Info, Slide::Closing, millis(350)),
 ];
 const SAMPLE_PREVIEWS: [&str; 4] = [
     "Groceries for the week",

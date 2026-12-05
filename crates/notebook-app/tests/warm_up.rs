@@ -32,7 +32,7 @@ fn text_starts(display_list: &DisplayList) -> Vec<f32> {
 }
 
 #[test]
-fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_to_a_sliver_the_notes_sidebar_first()
+fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_to_a_sliver_and_gone_the_notes_sidebar_first()
  {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
@@ -47,9 +47,9 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 18);
+    assert_eq!(views.len(), 20);
     let [notes_opening, notes_open, notes_closing, info_open] =
-        [0, 3, 4, 12].map(|number| text_starts(&views[number]));
+        [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
     assert_eq!(
         notes_open[8..],
@@ -59,6 +59,19 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         ]
     );
     assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.0479]);
+    assert_eq!(
+        (
+            narrowest_fill_at_the_left_edge(&views[9]),
+            text_starts(&views[9])
+        ),
+        (
+            Some(480.0),
+            vec![
+                300.563_96, 354.668_46, 445.877_44, 303.311_52, 303.311_52, 302.863_28, 302.896_48,
+                303.311_52
+            ]
+        )
+    );
     assert_eq!(
         [5, 6, 7, 8].map(|number| narrowest_fill_at_the_left_edge(&views[number])),
         [
