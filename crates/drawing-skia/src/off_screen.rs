@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameSize};
 use geometry::Scale;
-use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
+use skia_safe::{Color, Surface};
 
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 use ganesh::EngineContext;
@@ -104,9 +104,12 @@ impl OffScreenDrawing {
             .as_ref()
             .is_none_or(|(made_for, _)| *made_for != size)
         {
-            let surface = self.engine.surface(&rgba_info(size)).ok_or_else(|| {
-                format!("Skia made no texture of {} by {}", size.width, size.height)
-            })?;
+            let surface = self
+                .engine
+                .surface(&ImageSize::from(size).skia_info_of_premultiplied_rgba())
+                .ok_or_else(|| {
+                    format!("Skia made no texture of {} by {}", size.width, size.height)
+                })?;
             self.surface = Some((size, surface));
         }
         let Some((_, surface)) = &mut self.surface else {
@@ -133,23 +136,8 @@ impl OffScreenDrawing {
         let Some((size, surface)) = &mut self.surface else {
             return Err("no frame was drawn".to_owned());
         };
-        let mut image = Image::blank(ImageSize::from(*size));
-        if self
-            .engine
-            .read_pixels(surface, &rgba_info(*size), &mut image)
-        {
-            Ok(image)
-        } else {
-            Err("Skia could not read the frame back from the graphics card".to_owned())
-        }
+        self.engine
+            .read_back(surface, ImageSize::from(*size))
+            .ok_or_else(|| "Skia could not read the frame back from the graphics card".to_owned())
     }
-}
-
-fn rgba_info(size: FrameSize) -> ImageInfo {
-    ImageInfo::new(
-        (i32::from(size.width), i32::from(size.height)),
-        ColorType::RGBA8888,
-        AlphaType::Premul,
-        None,
-    )
 }

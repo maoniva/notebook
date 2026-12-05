@@ -1,6 +1,6 @@
 use drawing::{DisplayList, FrameRenderer};
 use geometry::Scale;
-use skia_safe::{AlphaType, Canvas, Color, ColorType, ImageInfo};
+use skia_safe::{Canvas, Color};
 
 use crate::Image;
 use crate::display_list_drawing::draw_display_list;
@@ -44,13 +44,7 @@ impl FrameRenderer for ProcessorRenderer {
         scale: Scale,
         target: &mut Image,
     ) -> Result<(), ImageNotDrawable> {
-        let size = target.size();
-        let info = ImageInfo::new(
-            (i32::from(size.width), i32::from(size.height)),
-            ColorType::RGBA8888,
-            AlphaType::Premul,
-            None,
-        );
+        let info = target.size().skia_info_of_premultiplied_rgba();
         let canvas = Canvas::from_raster_direct(&info, target.premultiplied_rgba_mut(), None, None)
             .ok_or(ImageNotDrawable)?;
         canvas.clear(Color::TRANSPARENT);

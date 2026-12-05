@@ -3,8 +3,11 @@
 # machine's graphics card: Vulkan on Linux, Metal on the Mac. It builds graphite-comparison once with Ganesh and once
 # with Graphite, each into a target folder of its own, since no prebuilt file of Skia holds both engines; makes the
 # large generated library when it is missing; and runs each engine the number of times named, 3 when none is, under
-# a quiet lease, each run on a fresh copy of the library. Each run's report is written to standard output and kept
-# in /var/tmp/notebook-rust/graphite-comparison. It needs no display: it draws into a texture off the screen.
+# a quiet lease, each run on a fresh copy of the library. On Linux each run of an engine is two launches: the first
+# with Mesa's shader cache in a new empty folder (MESA_SHADER_CACHE_DIR), as after an install, so that its first
+# frame compiles every pipeline, and a later launch on the cache the first filled. Metal's shader caches on the Mac
+# are the system's, which the tool leaves alone, so there each launch after the first finds them warm. Each run's
+# report is written to standard output and kept in /var/tmp/notebook-rust/graphite-comparison. It needs no display: it draws into a texture off the screen.
 #
 # Nothing else runs it: not a pull request, `verify` nor `livetree task speed` (docs/tasks.md says when to).
 #
@@ -82,12 +85,19 @@ if [ "${1:-}" = --measure ]; then
     run=1
     while [ "$run" -le "$runs" ]; do
         for engine in $engines; do
-            cp "$results_folder/large.sqlite" "$results_folder/opened.sqlite"
-            report=$results_folder/$engine-run-$run.txt
-            "target/graphite-comparison-$engine/release/graphite-comparison" "$results_folder/opened.sqlite" \
-                >"$report"
-            echo "== $engine, run $run"
-            cat "$report"
+            shader_cache=$results_folder/shader-cache-$engine-run-$run
+            rm -rf "$shader_cache"
+            mkdir -p "$shader_cache"
+            for launch in first-launch later-launch; do
+                cp "$results_folder/large.sqlite" "$results_folder/opened.sqlite"
+                report=$results_folder/$engine-run-$run-$launch.txt
+                MESA_SHADER_CACHE_DIR=$shader_cache \
+                    "target/graphite-comparison-$engine/release/graphite-comparison" \
+                    "$results_folder/opened.sqlite" >"$report"
+                echo "== $engine, run $run, $launch"
+                cat "$report"
+            done
+            rm -rf "$shader_cache"
         done
         run=$((run + 1))
     done

@@ -161,6 +161,10 @@ the sync engine.
    `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
    two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
    are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
+   Skia's Graphite engine is built only behind the Graphite comparison's build switch, the features
+   `graphite-vulkan` and `graphite-metal`: with no build switch on, nothing in the workspace's build turns on
+   Graphite in skia-safe or skia-bindings, so no crate of the app or the hosts carries it
+   (`docs/open-questions/0013-graphite.md`).
 4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
    tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
    (`docs/not-yet.md`).

@@ -1,4 +1,5 @@
 use drawing::FrameSize;
+use skia_safe::{AlphaType, ColorType, ImageInfo};
 
 /// How many image pixels wide and tall an image is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -7,6 +8,17 @@ pub struct ImageSize {
     pub width: u16,
     /// The height, in image pixels.
     pub height: u16,
+}
+
+impl ImageSize {
+    pub(crate) fn skia_info_of_premultiplied_rgba(self) -> ImageInfo {
+        ImageInfo::new(
+            (i32::from(self.width), i32::from(self.height)),
+            ColorType::RGBA8888,
+            AlphaType::Premul,
+            None,
+        )
+    }
 }
 
 impl From<FrameSize> for ImageSize {
@@ -67,6 +79,26 @@ impl Image {
 
     pub(crate) const fn size(&self) -> ImageSize {
         self.size
+    }
+
+    #[cfg(any(
+        feature = "vulkan",
+        feature = "metal",
+        feature = "graphite-vulkan",
+        feature = "graphite-metal"
+    ))]
+    pub(crate) fn read_back_through_engine(
+        size: ImageSize,
+        read: impl FnOnce(&ImageInfo, &mut [u8], usize) -> bool,
+    ) -> Option<Self> {
+        let mut image = Self::blank(size);
+        let row_bytes = usize::from(size.width) * 4;
+        read(
+            &size.skia_info_of_premultiplied_rgba(),
+            &mut image.premultiplied_rgba,
+            row_bytes,
+        )
+        .then_some(image)
     }
 
     pub(crate) fn premultiplied_rgba_mut(&mut self) -> &mut [u8] {

@@ -9,7 +9,7 @@ use objc2_metal::{
     MTLTextureUsage,
 };
 use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
-use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
+use skia_safe::{Color, ColorType, Surface};
 
 use super::device::MetalDevice;
 use super::texture::MetalTexture;
@@ -205,20 +205,9 @@ impl GraphicsCardRenderer {
 }
 
 fn read_back(surface: &mut Surface, size: FrameSize) -> Option<Image> {
-    let mut image = Image::blank(ImageSize {
-        width: size.width,
-        height: size.height,
-    });
-    let info = ImageInfo::new(
-        (i32::from(size.width), i32::from(size.height)),
-        ColorType::RGBA8888,
-        AlphaType::Premul,
-        None,
-    );
-    let row_bytes = usize::from(size.width) * 4;
-    surface
-        .read_pixels(&info, image.premultiplied_rgba_mut(), row_bytes, (0, 0))
-        .then_some(image)
+    Image::read_back_through_engine(ImageSize::from(size), |info, pixels, row_bytes| {
+        surface.read_pixels(info, pixels, row_bytes, (0, 0))
+    })
 }
 
 /// The graphics card being made ready.

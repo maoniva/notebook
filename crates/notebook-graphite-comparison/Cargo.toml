@@ -41,6 +41,7 @@ engine = [
     "dep:host-contract",
     "dep:host-test",
     "dep:notebook-app",
+    "dep:notebook-model",
     "dep:notebook-store",
     "dep:notebook-store-sqlite",
 ]
@@ -52,6 +53,7 @@ geometry = { path = "../geometry", optional = true }
 host-contract = { path = "../host-contract", optional = true }
 host-test = { path = "../host-test", optional = true }
 notebook-app = { path = "../notebook-app", optional = true }
+notebook-model = { path = "../notebook-model", optional = true }
 notebook-store = { path = "../notebook-store", optional = true }
 notebook-store-sqlite = { path = "../notebook-store-sqlite", optional = true }
 

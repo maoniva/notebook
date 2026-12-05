@@ -2,7 +2,7 @@ use skia_safe::gpu::Mipmapped;
 use skia_safe::gpu::graphite::{self, Context, InsertRecordingInfo, InsertStatus, Recorder};
 use skia_safe::{ImageInfo, Surface};
 
-use crate::Image;
+use crate::{Image, ImageSize};
 
 #[cfg(feature = "graphite-metal")]
 use crate::metal::MetalDevice;
@@ -88,19 +88,10 @@ impl EngineContext {
         }
     }
 
-    pub fn read_pixels(
-        &mut self,
-        surface: &mut Surface,
-        info: &ImageInfo,
-        image: &mut Image,
-    ) -> bool {
-        let row_bytes = usize::from(image.width()) * 4;
-        self.context.read_pixels(
-            surface,
-            info,
-            image.premultiplied_rgba_mut(),
-            row_bytes,
-            (0, 0),
-        )
+    pub fn read_back(&mut self, surface: &mut Surface, size: ImageSize) -> Option<Image> {
+        Image::read_back_through_engine(size, |info, pixels, row_bytes| {
+            self.context
+                .read_pixels(surface, info, pixels, row_bytes, (0, 0))
+        })
     }
 }

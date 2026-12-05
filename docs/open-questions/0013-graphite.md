@@ -1,8 +1,9 @@
 # Graphite in place of Ganesh
 
-**Comes up again when:** rust-skia wraps Graphite fully and a measurement shows it faster than Ganesh; or the display
-list gains a new kind of item, or a view becomes much heavier to draw than today's; or skia-safe is raised to a
-new version; or a frame budget or a first use budget fails with Ganesh.
+**Comes up again when:** the display list gains a new kind of item, or a view becomes much heavier to draw than
+today's; or skia-safe is raised to a new version; or a frame budget or a first use budget fails with Ganesh. Each
+calls for running the comparison again (`docs/tasks.md`, "The Graphite comparison"), and a faster result there is a
+reason to look again, not a switch.
 
 **The idea:** the apps draw with Graphite, Skia's newer engine for the graphics card, in place of Ganesh, which
 ADR 0020 chose.
@@ -43,20 +44,25 @@ at a scale of 1 (280 display items) and once as an iPhone's screen of 393 by 852
 2556 pixels (78 display items). For each view it times making the engine's context, a first frame, and 100 frames
 after it: the main thread, which makes the canvas calls and records them, and the graphics card, which is handed the
 frame and waited for. Three runs of each engine, taken in turn; each cell gives the three runs' medians of the 100
-frames, in milliseconds, with the highest 95th of 100 in brackets.
+frames, in milliseconds, with the highest 95th of 100 in brackets, unless a table says otherwise.
 
-**Linux, the Intel UHD 630 through Vulkan**, 5 December 2026, load average 5 to 6 on 12 cores:
+**Linux, the Intel UHD 630 through Vulkan**, 5 December 2026, load average 3 to 4 on 12 cores, the app launched at a
+fixed time. Each run launches each engine twice: first with Mesa's shader cache in a new empty folder, as after an
+install, then again on the cache that launch filled. The later frames' cells give the range of the six launches'
+medians, with the highest 95th of 100 in brackets:
 
 | | Ganesh | Graphite |
 |---|---|---|
-| Desktop window: a whole frame | 4.9, 4.1, 4.8 (7.2) | 7.3, 7.2, 7.5 (9.6) |
-| Desktop window: main thread | 2.6, 1.3, 2.3 | 3.6, 3.6, 3.9 |
-| Desktop window: graphics card | 2.4, 2.3, 2.4 | 3.7, 3.7, 3.6 |
-| Desktop window: first frame | 28.5, 26.1, 26.2 | 34.9, 32.1, 32.5 |
-| iPhone's screen: a whole frame | 0.8, 1.5, 0.8 (2.6) | 4.3, 3.9, 3.7 (5.1) |
-| iPhone's screen: main thread | 0.2, 0.7, 0.2 | 1.8, 1.3, 1.2 |
-| iPhone's screen: graphics card | 0.6, 0.8, 0.5 | 2.4, 2.4, 2.4 |
-| iPhone's screen: first frame | 10.7, 10.6, 11.1 | 14.0, 14.1, 13.9 |
+| Desktop window: a whole frame | 3.3 to 4.9 (6.6) | 5.4 to 6.1 (8.3) |
+| Desktop window: main thread | 0.9 to 2.6 | 1.7 to 1.9 |
+| Desktop window: graphics card | 2.3 to 2.4 | 3.7 |
+| Desktop window: first frame, shader cache empty | 92, 81, 80 | 178, 178, 175 |
+| Desktop window: first frame, shader cache filled | 27.7, 27.7, 26.6 | 33.6, 34.6, 33.4 |
+| iPhone's screen: a whole frame | 0.75 to 0.84 (1.5) | 3.1 to 4.4 (5.1) |
+| iPhone's screen: main thread | 0.22 to 0.27 | 0.8 to 1.9 |
+| iPhone's screen: graphics card | 0.53 to 0.58 | 2.3 to 2.5 |
+| iPhone's screen: first frame, shader cache empty | 11.8, 13.5, 11.4 | 17.4, 15.1, 14.9 |
+| iPhone's screen: first frame, shader cache filled | 11.7, 11.4, 11.5 | 15.3, 14.9, 16.4 |
 
 **The Mac, an Apple M1 through Metal**, 5 December 2026, load average falling from 12 to 6 on 8 cores while the
 owner's apps ran. The first run of each engine was the first launch of its program, with Metal's shader caches empty
@@ -76,8 +82,9 @@ the later runs' first frames:
 
 **What they show.** Ganesh is faster than Graphite on both machines, in both views, on the main thread, on the
 graphics card and in the first frame. On the Intel card Graphite takes about half as long again for the desktop
-window and about five times as long for the iPhone's screen; on the M1 it takes about a quarter as long again. The
-question stays put off: none of the three conditions above holds, and Graphite is nowhere faster.
+window and about five times as long for the iPhone's screen, and with Mesa's shader cache empty its first frame of
+the desktop window takes about twice as long as Ganesh's; on the M1 it takes about a quarter as long again. The
+question stays put off: none of the three conditions above holds, and on neither machine itself is Graphite faster.
 
 **The measuring build's section in the simulator** (`tools/graphite-comparison.sh --simulator`), one run of each
 engine on the same M1, 5 December 2026, a first launch after an install each:

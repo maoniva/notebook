@@ -5,12 +5,14 @@ use drawing::{DisplayList, FrameSize};
 use geometry::{Scale, Size, whole_pixels_covering, whole_pixels_u16};
 use host_contract::HostState;
 use host_test::{TestHost, ios_state, linux_desktop_state};
-use notebook_app::{NotebookApp, wall_clock};
+use notebook_app::NotebookApp;
+use notebook_model::Time;
 use notebook_store_sqlite::start_storage_thread;
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const MOST_FRAMES_TO_SETTLE: u32 = 2000;
 const RANDOM_SEED: u64 = 305;
+const FIXED_LAUNCH_TIME: Time = Time::from_unix_millis(1_796_472_000_000);
 
 /// A view the comparison draws the app in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,8 +52,8 @@ pub struct RealFrame {
     pub size: FrameSize,
 }
 
-/// Opens `library_file` in `view` and takes the app's frame once the library has opened, its notebook view has a
-/// viewport anchor, and nothing moves.
+/// Opens `library_file` in `view`, launched at one fixed time so that every run draws the same frame, and takes the
+/// app's frame once the library has opened, its notebook view has a viewport anchor, and nothing moves.
 ///
 /// # Errors
 ///
@@ -59,7 +61,12 @@ pub struct RealFrame {
 /// `MOST_FRAMES_TO_SETTLE` frames, so that no frame of an unopened app is timed.
 pub fn real_frame(library_file: &Path, view: ComparedView) -> Result<RealFrame, String> {
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
-    let app = NotebookApp::new(storage, library_file.to_owned(), wall_clock(), RANDOM_SEED);
+    let app = NotebookApp::new(
+        storage,
+        library_file.to_owned(),
+        FIXED_LAUNCH_TIME,
+        RANDOM_SEED,
+    );
     let mut host = TestHost::new(app, view.host_state());
     if !settled_with_the_library_open(&mut host) {
         return Err(format!(
