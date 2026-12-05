@@ -54,6 +54,16 @@ macro_rules! scenario {
 
 use scenario;
 
+/// Starts the library of `scenario` on `server` with the scenarios' founding device, and signs it in, for a test
+/// of a client that needs a session and is no scenario of its own.
+///
+/// # Panics
+///
+/// When the server refuses the claim or the session.
+pub fn founded_library(server: &mut dyn ContractServer, scenario: u8) -> sync_protocol::SignedIn {
+    run::Run::start(server, scenario).founder
+}
+
 /// A contract scenario: it runs against a server and panics when the server breaks the contract.
 pub type Scenario = fn(&mut dyn ContractServer);
 

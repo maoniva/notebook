@@ -1,5 +1,4 @@
 mod contract;
-mod devices;
 mod generated_run;
 mod network;
 mod syncing;
