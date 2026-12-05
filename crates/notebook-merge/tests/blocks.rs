@@ -334,3 +334,15 @@ fn with_no_base_one_sides_empty_text_takes_the_other_sides_text() {
         merged_into(sketch("milk"))
     );
 }
+
+#[test]
+fn underline_added_on_one_side_and_highlight_removed_on_the_other_over_one_word_is_underlined() {
+    assert_eq!(
+        merged(
+            Some(sketch("word").formatted(0, 4, Formats::HIGHLIGHT)),
+            sketch("word").formatted(0, 4, Formats::HIGHLIGHT.with(Formats::UNDERLINE)),
+            sketch("word")
+        ),
+        merged_into(sketch("word").formatted(0, 4, Formats::UNDERLINE))
+    );
+}

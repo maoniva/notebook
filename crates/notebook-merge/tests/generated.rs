@@ -44,7 +44,7 @@ fn some_characters(length: std::ops::Range<usize>) -> impl Strategy<Value = Char
     proptest::collection::vec(
         (
             proptest::sample::select(vec!['a', 'b', ' ', 'é', '😀']),
-            0_u8..4,
+            0_u8..32,
         ),
         length,
     )
@@ -66,7 +66,7 @@ fn some_side_edit() -> impl Strategy<Value = SideEdit> {
         some_characters(0..4),
         0_usize..8,
         0_usize..4,
-        0_u8..4,
+        0_u8..32,
     )
         .prop_map(|(at, removing, inserted, start, length, to)| SideEdit {
             at,
@@ -237,7 +237,7 @@ fn a_format_changed_on_one_side_over_text_the_other_did_not_touch_is_in_the_resu
         some_characters(4..8),
         0_usize..2,
         1_usize..3,
-        0_u8..4,
+        0_u8..32,
         some_side_edit(),
     );
     check(&cases, |(base, start, length, to, mut remote_edit)| {
@@ -486,27 +486,41 @@ fn notebooks_numbered_have_unique_names_the_oldest_of_each_keeps_its_name_and_or
 type BlocksAtKeys = Vec<(u8, u8)>;
 
 fn some_arrivals() -> impl Strategy<Value = (BlocksAtKeys, BlocksAtKeys)> {
-    let held_keys = proptest::collection::btree_set(0x80_u8..0x84, 0..4);
-    let arriving = proptest::collection::btree_map(100_u8..140, 0x80_u8..0x84, 0..4);
-    (held_keys, arriving).prop_map(|(held_keys, arriving)| {
-        let held = held_keys
-            .into_iter()
-            .zip(1..)
-            .map(|(order_key, id)| (id, order_key))
-            .collect();
-        (held, arriving.into_iter().collect())
+    let blocks = proptest::collection::vec((1_u8..40, 0x80_u8..0x84), 0..8);
+    (blocks, 0_usize..5).prop_map(|(blocks, held_count)| {
+        let mut ids = BTreeSet::new();
+        let mut held_keys = BTreeSet::new();
+        let (mut held, mut arriving) = (Vec::new(), Vec::new());
+        for (id, order_key) in blocks {
+            if !ids.insert(id) {
+                continue;
+            }
+            if held.len() < held_count && held_keys.insert(order_key) {
+                held.push((id, order_key));
+            } else {
+                arriving.push((id, order_key));
+            }
+        }
+        (held, arriving)
     })
 }
 
 #[test]
-fn after_any_arrivals_order_keys_are_unique_and_the_smaller_id_of_each_clash_keeps_its_key() {
+fn after_any_arrivals_order_keys_are_unique_and_each_key_is_held_by_the_smallest_id_that_claimed_it()
+ {
     check(&some_arrivals(), |(held, arriving)| {
-        let mut note: BTreeMap<OrderKey, BlockId> = held
-            .iter()
-            .map(|&(id, order_key)| (key(&[order_key]), block_id(id)))
-            .collect();
-        for (id, order_key) in arriving {
+        let mut note: BTreeMap<OrderKey, BlockId> = BTreeMap::new();
+        let mut claims: BTreeMap<OrderKey, BTreeSet<BlockId>> = BTreeMap::new();
+        let mut claim = |order_key: &OrderKey, id| {
+            claims.entry(order_key.clone()).or_default().insert(id);
+        };
+        for &(id, order_key) in &held {
+            claim(&key(&[order_key]), block_id(id));
+            note.insert(key(&[order_key]), block_id(id));
+        }
+        for &(id, order_key) in &arriving {
             let (id, order_key) = (block_id(id), key(&[order_key]));
+            claim(&order_key, id);
             let Some(&holder) = note.get(&order_key) else {
                 note.insert(order_key, id);
                 continue;
@@ -516,11 +530,17 @@ fn after_any_arrivals_order_keys_are_unique_and_the_smaller_id_of_each_clash_kee
                 .nth(1)
                 .map(|(key, _)| key.clone());
             let moved = order_key_clash(id, holder, &order_key, next.as_ref());
-            prop_assert_eq!(moved.id, id.max(holder));
+            prop_assert!(moved.id == id || moved.id == holder);
             prop_assert!(moved.order_key > order_key);
             prop_assert!(next.as_ref().is_none_or(|next| moved.order_key < *next));
-            note.insert(order_key, id.min(holder));
+            let stays = if moved.id == id { holder } else { id };
+            note.insert(order_key, stays);
+            claim(&moved.order_key, moved.id);
             prop_assert!(note.insert(moved.order_key, moved.id).is_none());
+        }
+        prop_assert_eq!(note.len(), held.len() + arriving.len());
+        for (order_key, holder) in &note {
+            prop_assert_eq!(Some(holder), claims[order_key].first());
         }
         Ok(())
     });
