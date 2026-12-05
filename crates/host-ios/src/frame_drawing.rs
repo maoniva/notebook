@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use drawing::{FontData, FrameSize};
+use drawing::FrameSize;
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
@@ -53,14 +53,8 @@ impl FrameDrawing {
     }
 
     /// Draws with `renderer` from now on, onto a layer added over the drawing view, and what goes over the selection
-    /// onto a second layer added over the view above the platform's selection views. With `warm_up_fonts`, it first
-    /// draws the warm-up frame of those fonts off the screen, so that the pipelines its frames need are compiled.
-    pub fn use_renderer(
-        &mut self,
-        renderer: GraphicsCardRenderer,
-        frame_log: Option<&FrameLog>,
-        warm_up_fonts: Option<&[FontData]>,
-    ) {
+    /// onto a second layer added over the view above the platform's selection views.
+    pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
             let times = renderer.preparation_times();
             frame_log.graphics_card_ready(
@@ -73,16 +67,6 @@ impl FrameDrawing {
             );
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
-        if let Some(fonts) = warm_up_fonts {
-            let drawn = layer_drawing.draw_warm_up_frame(fonts);
-            if let Some(frame_log) = frame_log {
-                let details = drawn.map_or_else(
-                    |not_presented| not_presented.reason(),
-                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
-                );
-                frame_log.happening("warm-up frame drawn", &details);
-            }
-        }
         let over_selection = layer_drawing.add_layer_over_selection();
         self.over_selection_view.layer().addSublayer(over_selection);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());

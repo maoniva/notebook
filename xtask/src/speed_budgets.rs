@@ -187,6 +187,14 @@ pub const FIRST_USE_SLOWEST_FRAME_MILLISECONDS: SpeedBudget<Milliseconds> = Spee
     )
 };
 
+/// 33.3 ms, two refreshes of the virtual monitor's 60 Hz, on the launch a person sees every day.
+pub const FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
+    "No stutter on a later launch on Linux",
+    "the slowest frame after the first of 5 later launches, each opening, scrolling with the wheel, typing and \
+     opening each sidebar, with the caches the launch after an install filled",
+    Milliseconds(33.3),
+);
+
 /// 95 in 100 within 4 ms.
 pub const READING: SpeedBudget<ShareWithin> = on_linux(
     "Reading one screen of blocks from storage",

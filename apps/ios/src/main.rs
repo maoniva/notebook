@@ -78,7 +78,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     }
     let first_use_arrangement =
         std::env::var(FIRST_USE_VARIABLE).unwrap_or_else(|_| FirstUse::KEPT_ARRANGEMENT.to_owned());
-    let first_use = FirstUse::arrangement_named(&first_use_arrangement, opened.app.font_data())
+    let first_use = FirstUse::arrangement_named(&first_use_arrangement)
         .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
     let options = IosOptions {
         frame_log: opened.frame_log,

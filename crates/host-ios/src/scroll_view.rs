@@ -1,7 +1,6 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing::FontData;
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName};
 use objc2::rc::{Retained, Weak};
@@ -239,14 +238,13 @@ impl HostScrollView {
         }
     }
 
-    /// Draws the app's frames with `renderer` from now on, on the graphics card, first drawing the warm-up frame of
-    /// `warm_up_fonts` off the screen when they are given.
-    pub fn use_renderer(&self, renderer: GraphicsCardRenderer, warm_up_fonts: Option<&[FontData]>) {
+    /// Draws the app's frames with `renderer` from now on, on the graphics card.
+    pub fn use_renderer(&self, renderer: GraphicsCardRenderer) {
         let mut running = self.ivars().running.borrow_mut();
         let running = &mut *running;
         running
             .drawing
-            .use_renderer(renderer, running.timing.frame_log.as_ref(), warm_up_fonts);
+            .use_renderer(renderer, running.timing.frame_log.as_ref());
         self.need_layout();
     }
 

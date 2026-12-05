@@ -109,6 +109,11 @@ impl Swapchain {
         self.extent
     }
 
+    /// The format of the swapchain's images, one of those Skia draws.
+    pub const fn format(&self) -> vk::Format {
+        self.format
+    }
+
     fn make_surface(&mut self) -> Result<(), String> {
         let surface = make_window_surface(&self.device, &*self.window)?;
         // SAFETY: the surface was just made on the device's instance, and the queue family is the device's.

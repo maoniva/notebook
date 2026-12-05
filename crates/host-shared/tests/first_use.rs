@@ -1,52 +1,35 @@
-use std::sync::Arc;
-
-use drawing::FontData;
 use host_shared::FirstUse;
-
-fn font() -> FontData {
-    FontData::new(Arc::new(vec![0_u8; 4]), 0)
-}
 
 #[test]
 fn each_arrangement_for_a_first_use_is_named_for_what_it_does() {
-    let fonts = vec![font()];
-    let arranged = |name| FirstUse::arrangement_named(name, fonts.clone());
-    assert_eq!(
-        arranged("nothing"),
+    let arranged = |warm_up, keep_pipelines| {
         Some(FirstUse {
-            warm_up_fonts: None,
-            keep_pipelines: false
+            warm_up,
+            keep_pipelines,
         })
+    };
+    assert_eq!(
+        FirstUse::arrangement_named("nothing"),
+        arranged(false, false)
     );
     assert_eq!(
-        arranged("warm-up-frame"),
-        Some(FirstUse {
-            warm_up_fonts: Some(fonts.clone()),
-            keep_pipelines: false
-        })
+        FirstUse::arrangement_named("warm-up"),
+        arranged(true, false)
     );
     assert_eq!(
-        arranged("kept-pipelines"),
-        Some(FirstUse {
-            warm_up_fonts: None,
-            keep_pipelines: true
-        })
+        FirstUse::arrangement_named("kept-pipelines"),
+        arranged(false, true)
     );
-    assert_eq!(
-        arranged("both"),
-        Some(FirstUse {
-            warm_up_fonts: Some(fonts.clone()),
-            keep_pipelines: true
-        })
-    );
-    assert_eq!(arranged("everything"), None);
+    assert_eq!(FirstUse::arrangement_named("both"), arranged(true, true));
+    assert_eq!(FirstUse::arrangement_named("warm-up-frame"), None);
+    assert_eq!(FirstUse::arrangement_named("everything"), None);
 }
 
 #[test]
 fn the_programs_keep_the_arrangement_that_does_nothing_for_a_first_use() {
     assert_eq!(FirstUse::KEPT_ARRANGEMENT, "nothing");
     assert_eq!(
-        FirstUse::arrangement_named(FirstUse::KEPT_ARRANGEMENT, vec![font()]),
+        FirstUse::arrangement_named(FirstUse::KEPT_ARRANGEMENT),
         Some(FirstUse::default())
     );
 }

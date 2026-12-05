@@ -123,8 +123,8 @@ impl GraphicsCardRenderer {
         self.preparation_times
     }
 
-    /// A texture of `size` device pixels that no layer shows, to draw a frame onto off the screen, such as the
-    /// warm-up frame, or none when either side is longer than [`LONGEST_TEXTURE_SIDE`] or the device makes none.
+    /// A texture of `size` device pixels that no layer shows, made as a layer's drawable is, to draw a frame onto
+    /// off the screen, such as a warm-up, or none when either side is longer than [`LONGEST_TEXTURE_SIDE`] or the device makes none.
     #[must_use]
     pub fn off_screen_texture(&self, size: FrameSize) -> Option<MetalTexture> {
         let (width, height) = (
@@ -190,6 +190,15 @@ impl FrameRenderer for GraphicsCardRenderer {
             return Err(NotDrawn::NotSubmitted);
         }
         Ok(())
+    }
+
+    fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &MetalTexture,
+    ) -> Result<(), NotDrawn> {
+        crate::warm_up::warm_up_like_texture(self, display_list, scale, target)
     }
 }
 

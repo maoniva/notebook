@@ -101,6 +101,10 @@ impl<W: FrameWatch> App for WatchedApp<W> {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         self.running_mut().wake_from_threads_with(waker);
     }
+
+    fn warm_up_display_list(&mut self, number: usize) -> Option<drawing::DisplayList> {
+        self.running_mut().warm_up_display_list(number)
+    }
 }
 
 /// A [`FrameWatch`] that keeps the last frame drawn, so that a script reads the display list a real host was given,

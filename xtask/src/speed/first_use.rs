@@ -8,7 +8,8 @@ use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
 use crate::speed_budgets::{
-    BudgetLimit as _, COLD_OPEN_AFTER_INSTALL_MILLISECONDS, FIRST_USE_SLOWEST_FRAME_MILLISECONDS,
+    BudgetLimit as _, COLD_OPEN_AFTER_INSTALL_MILLISECONDS,
+    FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS, FIRST_USE_SLOWEST_FRAME_MILLISECONDS,
 };
 
 pub const MEASUREMENT: Measurement = Measurement {
@@ -22,8 +23,8 @@ pub const MEASUREMENT: Measurement = Measurement {
 
 pub const ARRANGEMENTS_MEASUREMENT: Measurement = Measurement {
     name: "first-use-arrangements",
-    summary: "takes first-use in each arrangement for a first use: nothing, the warm-up frame, the kept pipelines \
-              and both",
+    summary: "takes first-use in each arrangement for a first use: nothing, the warm-up, the kept pipelines and \
+              both",
     take: take_every_arrangement,
     report: report_every_arrangement,
     in_each_note_order: false,
@@ -31,7 +32,7 @@ pub const ARRANGEMENTS_MEASUREMENT: Measurement = Measurement {
 
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 const KEPT: &str = "kept";
-const ARRANGEMENTS: [&str; 4] = ["nothing", "warm-up-frame", "kept-pipelines", "both"];
+const ARRANGEMENTS: [&str; 4] = ["nothing", "warm-up", "kept-pipelines", "both"];
 const LAUNCHES: usize = 5;
 const AFTER_AN_INSTALL: &str = "after-install";
 const LATER_LAUNCH: &str = "later-launch";
@@ -45,6 +46,8 @@ const MILLISECONDS_BETWEEN_CLICKS: u32 = 4;
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
 const WAIT_AFTER_A_STEP: Duration = Duration::from_millis(500);
 const STEP_STARTED: &str = "first use step started";
+const WARM_UP_ENDED: &str = "warm-up ended";
+const PROGRAM_COMPILED: &str = "program compiled";
 const USE_ENDED: &str = "first use ended";
 const STEPS: [&str; 4] = [
     "turning the wheel",
@@ -145,6 +148,7 @@ fn start_step(program: &RunningProgram, step: &str) -> Result<(), String> {
 struct Launch {
     cold_open: f64,
     slowest_frame: f64,
+    compiled_after_the_warm_up: Vec<String>,
 }
 
 fn read_launch(log: &Log) -> Result<Launch, String> {
@@ -183,12 +187,14 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
     Ok(Launch {
         cold_open: first.presented_at - launch_started,
         slowest_frame,
+        compiled_after_the_warm_up: log.quoted_after(WARM_UP_ENDED, PROGRAM_COMPILED, "name"),
     })
 }
 
 struct Cell {
     cold_open: Sorted,
     slowest_frame: Sorted,
+    compiled_after_the_warm_up: Vec<String>,
 }
 
 fn read_cell(folder: &Path, arrangement: &str, kind: &str) -> Result<Cell, String> {
@@ -206,6 +212,15 @@ fn read_cell(folder: &Path, arrangement: &str, kind: &str) -> Result<Cell, Strin
     Ok(Cell {
         cold_open: Sorted::new(launches.iter().map(|launch| launch.cold_open).collect()),
         slowest_frame: Sorted::new(launches.iter().map(|launch| launch.slowest_frame).collect()),
+        compiled_after_the_warm_up: {
+            let mut names: Vec<String> = launches
+                .iter()
+                .flat_map(|launch| launch.compiled_after_the_warm_up.iter().cloned())
+                .collect();
+            names.sort();
+            names.dedup();
+            names
+        },
     })
 }
 
@@ -245,9 +260,17 @@ fn print_rows(rows: &[Row]) -> Vec<measuring::Verdict> {
         );
     }
     println!();
-    rows.iter()
-        .map(|row| verdict_of(row.arrangement, &row.after_an_install))
-        .collect()
+    for row in rows {
+        let compiled = &row.after_an_install.compiled_after_the_warm_up;
+        if !compiled.is_empty() {
+            println!(
+                "{}: compiled after the warm-up, after an install: {}",
+                row.arrangement,
+                compiled.join("; ")
+            );
+        }
+    }
+    rows.iter().map(verdict_of).collect()
 }
 
 fn print_header() {
@@ -259,7 +282,8 @@ fn print_header() {
     );
 }
 
-fn verdict_of(arrangement: &str, after_an_install: &Cell) -> measuring::Verdict {
+fn verdict_of(row: &Row) -> measuring::Verdict {
+    let (arrangement, after_an_install) = (row.arrangement, &row.after_an_install);
     measuring::Verdict::all([
         measuring::report_shown_as(
             &COLD_OPEN_AFTER_INSTALL_MILLISECONDS,
@@ -272,6 +296,12 @@ fn verdict_of(arrangement: &str, after_an_install: &Cell) -> measuring::Verdict 
             &format!("{arrangement}: the slowest frame after the first, after an install"),
             &format!("{:.1} ms", after_an_install.slowest_frame.largest()),
             after_an_install.slowest_frame.largest(),
+        ),
+        measuring::report_shown_as(
+            &FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS,
+            &format!("{arrangement}: the slowest frame after the first, later launch"),
+            &format!("{:.1} ms", row.later_launch.slowest_frame.largest()),
+            row.later_launch.slowest_frame.largest(),
         ),
     ])
 }
@@ -290,22 +320,26 @@ fn report_every_arrangement(folder: &Path) -> Result<measuring::Verdict, String>
     let simplest = rows
         .iter()
         .zip(&verdicts)
-        .find(|(row, _)| holds_both(&row.after_an_install));
+        .find(|(row, _)| holds_every_budget(row));
     match simplest {
         Some((row, _)) => println!(
-            "\nThe simplest arrangement that holds both budgets: {}",
+            "\nThe simplest arrangement that holds every budget: {}",
             row.arrangement
         ),
-        None => println!("\nNo arrangement holds both budgets"),
+        None => println!("\nNo arrangement holds every budget"),
     }
     Ok(measuring::Verdict::any(verdicts))
 }
 
-fn holds_both(after_an_install: &Cell) -> bool {
+fn holds_every_budget(row: &Row) -> bool {
+    let after_an_install = &row.after_an_install;
     COLD_OPEN_AFTER_INSTALL_MILLISECONDS
         .limit
         .holds(after_an_install.cold_open.median())
         && FIRST_USE_SLOWEST_FRAME_MILLISECONDS
             .limit
             .holds(after_an_install.slowest_frame.largest())
+        && FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS
+            .limit
+            .holds(row.later_launch.slowest_frame.largest())
 }

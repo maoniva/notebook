@@ -20,7 +20,8 @@ pub use device::{CardChoice, VulkanDevice};
 pub use graphite_context::graphite_context;
 #[cfg(feature = "vulkan")]
 pub use skia_context::{
-    GaneshContext, flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
+    GaneshContext, color_type_of, flush_for_presenting, graphics_card_context,
+    surface_of_swapchain_image,
 };
 #[cfg(feature = "vulkan")]
 pub use swapchain::{AcquiredImage, Swapchain, SwapchainSettings};

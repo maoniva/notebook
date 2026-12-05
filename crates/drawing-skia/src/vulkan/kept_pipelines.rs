@@ -1,5 +1,6 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use skia_bindings::{GrContextOptions, GrContextOptions_PersistentCache, SkData, SkString};
@@ -42,6 +43,7 @@ pub struct KeptPipelines {
     folder: PathBuf,
     read: AtomicUsize,
     written: AtomicUsize,
+    compiled: Mutex<Vec<String>>,
 }
 
 impl std::fmt::Debug for KeptPipelines {
@@ -64,6 +66,7 @@ impl KeptPipelines {
                 folder,
                 read: AtomicUsize::new(0),
                 written: AtomicUsize::new(0),
+                compiled: Mutex::new(Vec::new()),
             })
         })
     }
@@ -76,6 +79,15 @@ impl KeptPipelines {
     /// How many pipelines Ganesh has written to the folder.
     pub fn written(&self) -> usize {
         self.written.load(Ordering::Relaxed)
+    }
+
+    /// The descriptions Ganesh gave of the programs it compiled and stored since this was last asked, oldest
+    /// first.
+    pub fn take_compiled(&self) -> Vec<String> {
+        self.compiled
+            .lock()
+            .map(|mut compiled| std::mem::take(&mut *compiled))
+            .unwrap_or_default()
     }
 
     /// Hands these kept pipelines to the context made with `options`.
@@ -178,8 +190,25 @@ unsafe extern "C" fn store(
     cache: *mut KeptPipelines,
     key: *const SkData,
     pipeline: *const SkData,
-    _description: *const SkString,
+    description: *const SkString,
 ) {
+    // SAFETY: as in `store_without_description`, and Ganesh lends a live description for the call.
+    let (cache, described) = unsafe { (&*cache, text_of(description)) };
+    if let Ok(mut compiled) = cache.compiled.lock() {
+        compiled.push(described);
+    }
     // SAFETY: as in `store_without_description`.
-    unsafe { store_without_description(cache, key, pipeline) };
+    unsafe { store_without_description(std::ptr::from_ref(cache).cast_mut(), key, pipeline) };
+}
+
+unsafe fn text_of(string: *const SkString) -> String {
+    let mut size = 0;
+    // SAFETY: the caller passes a live `SkString`, whose characters stay put while it lives.
+    let characters = unsafe { skia_bindings::C_SkString_c_str_size(string, &raw mut size) };
+    if characters.is_null() {
+        return String::new();
+    }
+    // SAFETY: an `SkString` holds `size` bytes at the pointer it gives.
+    String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(characters.cast::<u8>(), size) })
+        .into_owned()
 }

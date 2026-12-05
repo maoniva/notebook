@@ -44,6 +44,15 @@ pub trait App {
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         let _ = waker;
     }
+
+    /// The display list numbered `number`, counted from 0, of those the host's renderer warms up with: views the
+    /// app draws, at the app area's size, which the renderer draws off the screen so that a later frame showing
+    /// them needs nothing prepared. `None` past the last. A host asks for them in order, one at a time while the app
+    /// is idle, after its first frame is presented. The default has none.
+    fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> {
+        let _ = number;
+        None
+    }
 }
 
 impl<T: App + ?Sized> App for Box<T> {
@@ -77,6 +86,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
         (**self).wake_from_threads_with(waker);
+    }
+
+    fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> {
+        (**self).warm_up_display_list(number)
     }
 }
 

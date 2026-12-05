@@ -970,6 +970,7 @@ name = "host-shared"
 version = "0.0.0"
 dependencies = [
  "drawing",
+ "geometry",
  "host-contract",
 ]
 

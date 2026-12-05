@@ -112,11 +112,16 @@ fn apple_color_emoji_is_drawn_in_colour_by_core_text_from_its_file() {
 }
 
 #[test]
-fn the_warm_up_frame_is_drawn_off_the_screen_and_presents_nothing() {
+fn a_warm_up_is_drawn_off_the_screen_and_presents_nothing() {
     let mut drawing = layer_drawing();
     drawing.keep_frames_readable();
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    });
 
-    let drawn = drawing.draw_warm_up_frame(&Fonts::bundled().font_data());
+    let drawn = drawing.warm_up(&display_list, Scale(2.0), SIZE);
 
     assert!(drawn.is_ok(), "{drawn:?}");
     assert!(drawing.last_frame().is_none());

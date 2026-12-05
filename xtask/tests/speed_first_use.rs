@@ -72,7 +72,8 @@ fn the_first_use_report_holds_the_cold_open_and_the_slowest_frame_after_the_firs
              kept: the cold open after an install: 200.0 ms, within 240 ms\n\
              kept: the slowest frame after the first, after an install: 22.0 ms, within 33.3 ms\
              , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
-             once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n"
+             once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n\
+             kept: the slowest frame after the first, later launch: 9.0 ms, within 33.3 ms\n"
         )
     );
     assert!(outcome.succeeded);
@@ -87,7 +88,8 @@ fn a_frame_after_the_first_over_two_refreshes_is_reported_as_not_held_with_its_i
     ]);
 
     assert!(outcome.output.ends_with(
-        "kept: the slowest frame after the first, after an install: 35.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n"
+        "kept: the slowest frame after the first, after an install: 35.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n\
+         kept: the slowest frame after the first, later launch: 9.0 ms, within 33.3 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -108,11 +110,11 @@ fn a_first_use_whose_step_drew_no_frame_is_not_reported() {
 }
 
 #[test]
-fn the_first_use_arrangements_pass_when_one_of_them_holds_both_budgets() {
+fn the_first_use_arrangements_pass_when_one_of_them_holds_every_budget() {
     let mut fixture = Fixture::new("speed_first_use_arrangements");
     for (arrangement, slowest_ms) in [
         ("nothing", 80.0),
-        ("warm-up-frame", 40.0),
+        ("warm-up", 40.0),
         ("kept-pipelines", 20.0),
         ("both", 18.0),
     ] {
@@ -144,16 +146,17 @@ fn the_first_use_arrangements_pass_when_one_of_them_holds_both_budgets() {
         "both: the slowest frame after the first, after an install: 18.0 ms, within 33.3 ms\
          , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
          once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n\
+         both: the slowest frame after the first, later launch: 9.0 ms, within 33.3 ms\n\
          \n\
-         The simplest arrangement that holds both budgets: kept-pipelines\n"
+         The simplest arrangement that holds every budget: kept-pipelines\n"
     ));
     assert!(outcome.succeeded);
 }
 
 #[test]
-fn the_first_use_arrangements_say_when_none_holds_both_budgets() {
+fn the_first_use_arrangements_say_when_none_holds_every_budget() {
     let mut fixture = Fixture::new("speed_first_use_arrangements_over");
-    for arrangement in ["nothing", "warm-up-frame", "kept-pipelines", "both"] {
+    for arrangement in ["nothing", "warm-up", "kept-pipelines", "both"] {
         fixture = fixture
             .file(
                 &format!("logs/first-use-arrangements/{arrangement}-after-install-01.log"),
@@ -169,6 +172,54 @@ fn the_first_use_arrangements_say_when_none_holds_both_budgets() {
     assert!(
         outcome
             .output
-            .ends_with("\nNo arrangement holds both budgets\n")
+            .ends_with("\nNo arrangement holds every budget\n")
     );
+}
+
+#[test]
+fn a_later_launch_with_a_frame_over_two_refreshes_is_reported_over_its_budget() {
+    let mut fixture = Fixture::new("speed_first_use_later_launch_over");
+    fixture = fixture
+        .file(
+            "logs/first-use/kept-after-install-01.log",
+            &first_use_log(10_000.0, 200.0, 20.0, 4),
+        )
+        .file(
+            "logs/first-use/kept-later-launch-01.log",
+            &first_use_log(15_000.0, 140.0, 47.8, 4),
+        );
+    let outcome = fixture.speed(&["first-use", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "kept: the slowest frame after the first, later launch: 47.8 ms, over the budget of 33.3 ms\n"
+    ));
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn the_programs_compiled_after_the_warm_up_are_named() {
+    let compiled = |name: &str| {
+        format!("program compiled: since_start_ms=1.000 unix_ms=1.000 name=\"{name}\"\n")
+    };
+    let mut after_install = first_use_log(10_000.0, 200.0, 20.0, 4);
+    after_install = after_install.replacen(
+        "first use step started",
+        &format!(
+            "{}warm-up ended: since_start_ms=1.000 unix_ms=1.000 \n{}first use step started",
+            compiled("BitmapText + Porter Duff"),
+            compiled("BitmapText + Blend + Rect + Porter Duff")
+        ),
+        1,
+    );
+    let fixture = Fixture::new("speed_first_use_compiled_after_the_warm_up")
+        .file("logs/first-use/kept-after-install-01.log", &after_install)
+        .file(
+            "logs/first-use/kept-later-launch-01.log",
+            &first_use_log(15_000.0, 140.0, 9.0, 4),
+        );
+    let outcome = fixture.speed(&["first-use", "--logs", "logs"]);
+
+    assert!(outcome.output.contains(
+        "\nkept: compiled after the warm-up, after an install: BitmapText + Blend + Rect + Porter Duff\n"
+    ));
 }

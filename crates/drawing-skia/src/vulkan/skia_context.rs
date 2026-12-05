@@ -47,6 +47,14 @@ impl GaneshContext {
     pub fn kept_pipelines_read(&self) -> usize {
         self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())
     }
+
+    /// The descriptions Ganesh gave of the programs it compiled since this was last asked, while pipelines are
+    /// kept, and none otherwise.
+    pub fn take_compiled_programs(&self) -> Vec<String> {
+        self.kept_pipelines
+            .as_ref()
+            .map_or_else(Vec::new, |kept| kept.take_compiled())
+    }
 }
 
 /// Skia's Ganesh context on the device's instance, device and queue, which keeps its pipelines in `pipeline_folder`
@@ -76,16 +84,25 @@ pub fn graphics_card_context(
     })
 }
 
+/// The colour type Skia draws an image of `format` in, for the formats Skia draws a swapchain's images in.
+pub const fn color_type_of(format: ash::vk::Format) -> Option<ColorType> {
+    match format {
+        ash::vk::Format::B8G8R8A8_UNORM => Some(ColorType::BGRA8888),
+        ash::vk::Format::R8G8B8A8_UNORM => Some(ColorType::RGBA8888),
+        _ => None,
+    }
+}
+
 /// A Skia surface whose pixels are the swapchain's image `acquired`, which the caller presents once Skia has drawn
 /// and flushed it.
 pub fn surface_of_swapchain_image(
     context: &mut DirectContext,
     acquired: &AcquiredImage,
 ) -> Option<Surface> {
-    let (format, color_type) = match acquired.format {
-        ash::vk::Format::B8G8R8A8_UNORM => (skia_vk::Format::B8G8R8A8_UNORM, ColorType::BGRA8888),
-        ash::vk::Format::R8G8B8A8_UNORM => (skia_vk::Format::R8G8B8A8_UNORM, ColorType::RGBA8888),
-        _ => return None,
+    let color_type = color_type_of(acquired.format)?;
+    let format = match color_type {
+        ColorType::BGRA8888 => skia_vk::Format::B8G8R8A8_UNORM,
+        _ => skia_vk::Format::R8G8B8A8_UNORM,
     };
     // SAFETY: the image is the swapchain's, which outlives this surface: the surface is dropped once its frame is
     // flushed, before the swapchain is made again or dropped.

@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use drawing::{FontData, FrameRenderer, FrameSize};
+use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
     CardChoice, GraphicsCardRenderer, GraphicsCardSurface, Image, ImageSize, NotPresented,
-    ProcessorRenderer, RendererPreparation, WARM_UP_FRAME_SIZE, warm_up_frame,
+    ProcessorRenderer, RendererPreparation,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -41,7 +41,6 @@ impl std::fmt::Debug for WindowDrawing {
 #[derive(Debug)]
 pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
-    warm_up_fonts: Option<Vec<FontData>>,
     pipelines_cache_folder: Option<PathBuf>,
 }
 
@@ -58,7 +57,6 @@ impl WindowDrawingPreparation {
                 CardChoice::GraphicsCard,
                 pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
             ),
-            warm_up_fonts: first_use.warm_up_fonts,
             pipelines_cache_folder,
         }
     }
@@ -107,34 +105,28 @@ impl WindowDrawing {
                 )?
             }
         };
-        let mut drawing = Self {
+        Ok(Self {
             surface,
             renderer,
             window: Arc::clone(window),
             processor_frames: None,
-        };
-        if let Some(fonts) = preparation.warm_up_fonts {
-            drawing.draw_warm_up_frame(&fonts, frame_log);
-        }
-        Ok(drawing)
+        })
     }
 
-    fn draw_warm_up_frame(&mut self, fonts: &[FontData], frame_log: Option<&FrameLog>) {
+    /// Warms the renderer up with `display_list` at `scale`, as it would be drawn onto the window, and writes the
+    /// pipelines it compiled to the folder they are kept in, when they are kept. Gives what the frame log says of
+    /// it: how long it took and how many kept pipelines were read so far, or why it was not drawn.
+    pub fn warm_up(&mut self, display_list: &DisplayList, scale: Scale) -> String {
         let started = Instant::now();
-        let mut surface = self.renderer.off_screen_surface(WARM_UP_FRAME_SIZE);
-        let drawn = self
-            .renderer
-            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut surface);
-        if let Some(frame_log) = frame_log {
-            let details = match drawn {
-                Ok(()) => format!(
-                    "ms={:.3} kept_pipelines_read={}",
-                    started.elapsed().as_secs_f64() * 1000.0,
-                    self.renderer.kept_pipelines_read()
-                ),
-                Err(not_drawn) => not_drawn.reason(),
-            };
-            frame_log.happening("warm-up frame drawn", &details);
+        let warmed_up = self.renderer.warm_up(display_list, scale, &self.surface);
+        self.renderer.keep_pipelines();
+        match warmed_up {
+            Ok(()) => format!(
+                "ms={:.3} kept_pipelines_read={}",
+                started.elapsed().as_secs_f64() * 1000.0,
+                self.renderer.kept_pipelines_read()
+            ),
+            Err(not_drawn) => not_drawn.reason(),
         }
     }
 
@@ -152,6 +144,17 @@ impl WindowDrawing {
             .draw_frame(&frame.display_list, frame.scale, &mut self.surface)?;
         self.renderer.keep_pipelines();
         Ok(())
+    }
+
+    /// Writes to the frame log each program the graphics card compiled since this was last called, which it can tell
+    /// only while pipelines are kept, and forgets them otherwise.
+    pub fn log_compiled_programs(&self, frame_log: Option<&FrameLog>) {
+        let compiled = self.renderer.take_compiled_programs();
+        if let Some(frame_log) = frame_log {
+            for name in compiled {
+                frame_log.happening("program compiled", &format!("name=\"{name}\""));
+            }
+        }
     }
 
     /// Draws `frame`, just presented, again on the processor and writes it, once [`Self::write_processor_frames_to`]

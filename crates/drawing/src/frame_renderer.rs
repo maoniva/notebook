@@ -36,4 +36,23 @@ pub trait FrameRenderer {
         scale: Scale,
         target: &mut Self::Target,
     ) -> Result<(), Self::NotDrawn>;
+
+    /// Warms up by drawing `display_list` off the screen, at `scale`, as it would be drawn onto `target`, so that
+    /// what the renderer prepares for such a frame, such as the graphics card's pipelines, is ready before a frame
+    /// onto `target` needs it. `target` shows nothing of it. The default does nothing, for a renderer that prepares
+    /// nothing a frame would wait for.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Self::NotDrawn`] when the renderer could not draw it, which leaves the next frames to prepare what
+    /// they need themselves.
+    fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &Self::Target,
+    ) -> Result<(), Self::NotDrawn> {
+        let _ = (display_list, scale, target);
+        Ok(())
+    }
 }

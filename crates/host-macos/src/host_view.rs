@@ -1,7 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
-use drawing::FontData;
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
 use objc2::rc::{Retained, Weak};
@@ -38,8 +37,6 @@ pub struct Starting {
     pub app: Box<dyn App>,
     pub timing: Timing,
     pub renderer: GraphicsCardRenderer,
-    /// When given, the fonts of a warm-up frame drawn off the screen before the first frame.
-    pub warm_up_fonts: Option<Vec<FontData>>,
 }
 
 /// When the program started, and the frame log, if there is one.
@@ -256,20 +253,9 @@ impl HostContentView {
             app,
             timing,
             renderer,
-            warm_up_fonts,
         } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer);
-        if let Some(fonts) = warm_up_fonts {
-            let drawn = views.drawing.draw_warm_up_frame(&fonts);
-            if let Some(frame_log) = &timing.frame_log {
-                let details = drawn.map_or_else(
-                    |not_presented| not_presented.reason(),
-                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
-                );
-                frame_log.happening("warm-up frame drawn", &details);
-            }
-        }
+        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer);
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),

@@ -82,7 +82,6 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
         first_use_arrangement
             .as_deref()
             .unwrap_or(FirstUse::KEPT_ARRANGEMENT),
-        opened.app.font_data(),
     )
     .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
     let options = WindowOptions {

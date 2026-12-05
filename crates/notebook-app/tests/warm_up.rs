@@ -1,0 +1,67 @@
+use drawing::DisplayList;
+use geometry::Scale;
+use host_contract::Frame;
+use notebook_test_support::{DrawnShape, drawn_items};
+
+use crate::support::{WINDOW, open_small_library};
+
+fn text_starts(display_list: &DisplayList) -> Vec<f32> {
+    let frame = Frame {
+        size: WINDOW,
+        scale: Scale(1.0),
+        display_list: display_list.clone(),
+        paste_control: None,
+        over_selection: DisplayList::new(),
+    };
+    drawn_items(&frame)
+        .iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Text(_)))
+        .map(|item| item.bounds.origin.x)
+        .collect()
+}
+
+#[test]
+fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_the_notes_sidebar_first()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+
+    let views = host.warm_up();
+
+    let notebook_view = [
+        50.563_965, 104.668_46, 195.877_44, 282.7119, 53.311_523, 53.311_523, 52.863_28,
+        52.896_484, 53.311_523,
+    ];
+    assert_eq!(
+        text_starts(&host.force_frame().display_list.clone()),
+        notebook_view
+    );
+    assert_eq!(views.len(), 14);
+    let [notes_opening, notes_open, notes_closing, info_open] =
+        [0, 3, 4, 10].map(|number| text_starts(&views[number]));
+    assert_eq!(notes_opening, notebook_view);
+    assert_eq!(
+        notes_open[8..],
+        [
+            19.142_578, 18.537_11, 19.142_578, 18.537_11, 19.142_578, 18.537_11, 18.736_328,
+            18.537_11, 24.679_688, 165.152_34, 38.736_33
+        ]
+    );
+    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.0479]);
+    assert_eq!(info_open[..9], notebook_view);
+    assert_eq!(info_open[9..], [266.5957, 320.5371, 266.8789, 320.5371]);
+}
+
+#[test]
+fn warming_up_leaves_the_app_as_it_was() {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    let before = host.force_frame().clone();
+    let _requests_at_launch = host.take_requests();
+    let notes_sidebar_before = host.app().notes_sidebar_place();
+
+    let _views = host.warm_up();
+
+    assert_eq!(host.take_requests(), Vec::new());
+    assert_eq!(host.app().notes_sidebar_place(), notes_sidebar_before);
+    assert_eq!(*host.force_frame(), before);
+}

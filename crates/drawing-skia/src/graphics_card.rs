@@ -167,6 +167,14 @@ impl GraphicsCardRenderer {
         self.context.kept_pipelines_read()
     }
 
+    /// The programs Ganesh compiled since this was last asked, each named by its parts, for a check that a warm-up
+    /// left none for a later frame to compile. Ganesh names them only to kept pipelines, so this gives none unless
+    /// pipelines are kept, on x86-64.
+    #[must_use]
+    pub fn take_compiled_programs(&self) -> Vec<String> {
+        crate::warm_up::program_names(self.context.take_compiled_programs())
+    }
+
     /// How long making the graphics card ready took.
     #[must_use]
     pub const fn preparation_times(&self) -> PreparationTimes {
@@ -363,6 +371,29 @@ impl FrameRenderer for GraphicsCardRenderer {
             return Ok(());
         }
         self.draw_on_window(display_list, scale, target)
+    }
+
+    fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        target: &GraphicsCardSurface,
+    ) -> Result<(), NotPresented> {
+        let format = match &target.kind {
+            SurfaceKind::Window { swapchain, .. } => swapchain.format(),
+            SurfaceKind::OffScreen => ash::vk::Format::R8G8B8A8_UNORM,
+        };
+        crate::warm_up::warm_up_like_swapchain(
+            self.context.context(),
+            &mut self.typefaces,
+            &crate::warm_up::SwapchainFrame {
+                display_list,
+                scale,
+                format,
+                size: target.size(),
+            },
+        )
+        .map_err(NotPresented::Refused)
     }
 }
 

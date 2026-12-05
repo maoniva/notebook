@@ -2,6 +2,7 @@
 
 mod drawn;
 mod emoji;
+mod every_kind_of_item;
 mod fading_rect;
 mod filled_rects;
 mod glyphs;
@@ -25,4 +26,3 @@ mod rounded_rect_shadow;
 mod shapes;
 mod stored_image;
 mod variable_font;
-mod warm_up_frame;
