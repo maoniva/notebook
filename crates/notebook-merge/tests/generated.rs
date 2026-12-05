@@ -6,7 +6,7 @@ use notebook_merge::{
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NotebookId, OrderKey, Span,
-    TextOffset, Time,
+    TextOffset, Time, notebook_name_key, same_notebook_name,
 };
 use proptest::prelude::*;
 use proptest::test_runner::{Config, FileFailurePersistence, RngAlgorithm, TestRng, TestRunner};
@@ -388,12 +388,12 @@ fn notebooks_numbered_have_unique_names_the_oldest_of_each_keeps_its_name_and_or
                     .map_or_else(|| notebook.name.clone(), |(_, name)| name.clone())
             })
             .collect();
-        let unique: BTreeSet<String> = names.iter().map(|name| name.to_ascii_lowercase()).collect();
+        let unique: BTreeSet<String> = names.iter().map(|name| notebook_name_key(name)).collect();
         prop_assert_eq!(unique.len(), names.len());
         for notebook in &notebooks {
             let oldest = notebooks
                 .iter()
-                .filter(|other| other.name.eq_ignore_ascii_case(&notebook.name))
+                .filter(|other| same_notebook_name(&other.name, &notebook.name))
                 .min_by_key(|other| (other.created, other.id))
                 .expect("the notebook itself");
             prop_assert!(renamed.iter().all(|(id, _)| *id != oldest.id));

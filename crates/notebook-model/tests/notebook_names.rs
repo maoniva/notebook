@@ -1,4 +1,4 @@
-use notebook_model::{NotebookNameProblem, notebook_name, same_notebook_name};
+use notebook_model::{NotebookNameProblem, notebook_name, notebook_name_key, same_notebook_name};
 
 #[test]
 fn a_notebook_name_is_what_was_typed_without_the_whitespace_around_it() {
@@ -49,4 +49,12 @@ fn names_the_old_app_refused_for_its_folders_are_allowed() {
         notebook_name("Recently Deleted", ["Journal"]),
         Ok("Recently Deleted".to_owned())
     );
+}
+
+#[test]
+fn a_notebook_name_key_folds_only_the_letters_a_to_z() {
+    assert_eq!(notebook_name_key("Journal"), "journal");
+    assert_eq!(notebook_name_key("jOURNAL"), "journal");
+    assert_eq!(notebook_name_key("Élan"), "Élan");
+    assert_eq!(notebook_name_key("élan"), "élan");
 }
