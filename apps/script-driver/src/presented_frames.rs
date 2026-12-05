@@ -73,13 +73,3 @@ impl PresentedFrames {
         Ok(name)
     }
 }
-
-/// The pixels of a frame the real program presented, as the image a script compares with its stored image.
-pub fn script_image_of_presented_frame(presented: &Image) -> drawing_skia::Image {
-    let size = drawing_skia::ImageSize {
-        width: presented.width(),
-        height: presented.height(),
-    };
-    drawing_skia::Image::from_premultiplied_rgba(size, presented.premultiplied_rgba())
-        .unwrap_or_else(|| unreachable!("a presented frame's pixels fill an image of its size"))
-}

@@ -116,7 +116,8 @@ that, and the budgets in `docs/architecture.md` were set again from these runs.
 ## Consequences
 
 - `drawing-vello`'s graphics card libraries (wgpu, naga, vello_gpu) are built for the hosts that ask for them: Apple
-  targets after ticket #78, and Linux after ticket #79, so a build of the workspace on Linux compiles them. No test
+  targets after ticket #78, until ticket #302 moved them to Skia (ADR 0020), and Linux after ticket #79, so a build
+  of the workspace on Linux compiles them. No test
   makes a device; the one check of the graphics card's pixels is its own task, `graphics-card-pixels`.
 - Tests no longer see the apps' own pixels. A script's frame on the test host comes from the processor target; a driven
   window's frame is read back from the graphics card, on Linux under Xvfb from the software driver, and the two

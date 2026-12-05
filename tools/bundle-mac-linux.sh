@@ -1,7 +1,8 @@
 #!/bin/sh
 # Makes the macOS app bundle "Notebook" (com.maoniva.notebook) on Linux, as tools/bundle-mac.sh does on the
 # Mac, from a notebook-desktop built by `tools/build-apple-linux.sh macos`. The icon is the one actool compiled on the
-# Mac for this checkout's assets/icon (`tools/setup-apple-linux.sh macos`).
+# Mac for this checkout's assets/icon (`tools/setup-apple-linux.sh macos`). The licences of what it links, Skia's among
+# them, go in Contents/Resources/Licences from assets/licences.
 #
 # With a Mac development profile in the signing folder (~/.config/notebook-rust-signing unless
 # NOTEBOOK_SIGNING_FOLDER names another), a .provisionprofile that tools/mac-signing-profile-wizard.sh has the owner
@@ -64,6 +65,8 @@ trap 'rm -rf "$scratch"' EXIT
 rm -rf "$bundle"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 cp "$binary" "$bundle/Contents/MacOS/notebook-desktop"
+mkdir -p "$bundle/Contents/Resources/Licences"
+cp "$repository_root"/assets/licences/*.txt "$bundle/Contents/Resources/Licences/"
 cp "$icon_folder/AppIcon.icns" "$icon_folder/Assets.car" "$bundle/Contents/Resources/"
 python3 "$repository_root/tools/mac-info-plist.py" "$bundle/Contents/Info.plist" "$app_identifier" \
     "$icon_folder/partial-info.plist"

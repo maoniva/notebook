@@ -20,13 +20,13 @@ workspace = true
 
 [dependencies]
 drawing = { path = "../drawing" }
-drawing-vello = { path = "../drawing-vello" }
+drawing-skia = { path = "../drawing-skia" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-shared = { path = "../host-shared" }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-drawing-vello = { path = "../drawing-vello", features = ["metal"] }
+drawing-skia = { path = "../drawing-skia", features = ["metal"] }
 objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
@@ -66,8 +66,20 @@ objc2-security = { version = "=0.3.2", default-features = false, features = [
     "SecBase",
     "SecItem",
 ] }
+objc2-metal = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "MTLAllocation",
+    "MTLCommandBuffer",
+    "MTLCommandQueue",
+    "MTLDevice",
+    "MTLDrawable",
+    "MTLPixelFormat",
+    "MTLResource",
+    "MTLTexture",
+] }
 objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "objc2-metal",
     "CABase",
     "CADisplayLink",
     "CAFrameRateRange",
@@ -82,3 +94,4 @@ objc2-security = { version = "=0.3.2", default-features = false, features = ["Se
 
 [dev-dependencies]
 host-test-apps = { path = "../host-test-apps" }
+text-layout = { path = "../text-layout" }

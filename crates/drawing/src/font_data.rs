@@ -1,6 +1,10 @@
+use std::path::Path;
 use std::sync::Arc;
 
 /// The bytes of a font file, shared, and which font of the file to use.
+///
+/// When the bytes were mapped from a file, it names the file too, so that a platform's font machinery can open the
+/// font from its file in place of a copy of its bytes.
 ///
 /// Two values are equal when they share the same bytes, not merely equal bytes, so a renderer can keep what it
 /// prepared for a font for as long as the font is in use.
@@ -8,13 +12,31 @@ use std::sync::Arc;
 pub struct FontData {
     bytes: Arc<dyn AsRef<[u8]> + Send + Sync>,
     index: u32,
+    file: Option<Arc<Path>>,
 }
 
 impl FontData {
     /// The font at `index` in the font file held in `bytes`. The index is 0 unless the file is a collection.
     #[must_use]
     pub fn new(bytes: Arc<dyn AsRef<[u8]> + Send + Sync>, index: u32) -> Self {
-        Self { bytes, index }
+        Self {
+            bytes,
+            index,
+            file: None,
+        }
+    }
+
+    /// The same font, whose bytes are those of the file at `file`.
+    #[must_use]
+    pub fn mapped_from(mut self, file: Arc<Path>) -> Self {
+        self.file = Some(file);
+        self
+    }
+
+    /// The file the bytes were mapped from, when they were.
+    #[must_use]
+    pub fn file(&self) -> Option<&Path> {
+        self.file.as_deref()
     }
 
     /// The bytes of the font file.
@@ -78,6 +100,7 @@ impl std::fmt::Debug for FontData {
         f.debug_struct("FontData")
             .field("bytes", &self.bytes().len())
             .field("index", &self.index)
+            .field("file", &self.file)
             .finish()
     }
 }

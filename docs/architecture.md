@@ -58,8 +58,8 @@ the `notebook-` prefix. Crates without it are kit crates.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
-| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for its own tests, and a surface of the graphics card (vello_gpu through wgpu), for the Apple hosts (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal`, which the Apple hosts turn on for Apple targets; it has no way to present on Linux, where the host draws with `drawing-skia`. | Anything else |
-| `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread, and with its feature `vulkan` with Ganesh, Skia's engine for the graphics card, onto a Vulkan swapchain of our own on a window or a surface off the screen, on a graphics card or on the software driver. Its Vulkan code, through `ash`, makes the instance, the window's surface, the device and the swapchain. Ganesh is built only with its feature `metal` or `vulkan`. The only crate that sees Skia. | Anything else |
+| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for its own tests, and a surface of the graphics card (vello_gpu through wgpu) (ADR 0010). No host draws with it: Linux, the Mac and the iPhone draw with `drawing-skia`, and the last ticket of Phase 3.1 deletes it. Its graphics card libraries are built only with its feature `metal`, which no crate turns on. | Anything else |
+| `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread; with its feature `vulkan`, with Ganesh, Skia's engine for the graphics card, onto a Vulkan swapchain of our own on a window or a surface off the screen, on a graphics card or on the software driver, its Vulkan code, through `ash`, making the instance, the window's surface, the device and the swapchain; and with its feature `metal`, with Ganesh onto Metal textures, from one Skia context made from a Metal device and a command queue, with glyphs by Core Text. Ganesh is built only with its feature `metal` or `vulkan`. The only crate that sees Skia. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system: the bundled ones, and the platform's emoji font that the host names, sized as the platform sizes it. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
@@ -149,7 +149,8 @@ the sync engine.
    `host-driving`, graphics libraries in `drawing-vello`, and `ash`, the Vulkan binding, in `drawing-skia` alone,
    reaching the Linux hosts only through it; the
    vello renderer in `drawing-vello` alone, and Skia in `drawing-skia` alone; Apple bindings
-   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
+   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, Metal's in `drawing-skia` too,
+   and in `drawing-vello` and `host-linux` only as
    the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
    `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
@@ -405,7 +406,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
-| Renderer in the apps | On Linux, Skia's Ganesh on Vulkan, onto a swapchain of our own on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0020, `docs/design/drawing-on-linux.md`). On macOS and iOS, vello_gpu on the graphics card through wgpu's Metal, presented inside the scroll view's commit (ADR 0010), until they move to Skia. | `drawing-skia` on Linux, `drawing-vello` on Apple targets |
+| Renderer in the apps | On Linux, Skia's Ganesh on Vulkan, onto a swapchain of our own on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0020, `docs/design/drawing-on-linux.md`). On macOS and iOS, Skia's Ganesh on Metal, with glyphs by Core Text, presented inside the scroll view's commit by `host-apple` (ADR 0010, ADR 0020, `docs/design/host-contract.md`). | `drawing-skia` |
 | Vulkan on Linux, for Skia's swapchain of our own | ash, the plain Vulkan binding, with the window's handles read through raw-window-handle | `drawing-skia` |
 | Renderer in tests | Skia's processor target, from the same drawing calls as its graphics card target, with glyphs by FreeType (ADR 0020) | `drawing-skia` |
 | Renderer the app moves to in Phase 3.1, beside vello until vello goes | Skia through skia-safe, pinned to one version with Ganesh: its processor target for tests, and Ganesh on Metal and Vulkan for the apps. Its prebuilt files are fetched once by the setup scripts and read from a folder outside the checkout (ADR 0020, `tools/skia-binaries.sh`). | `drawing-skia` |
@@ -413,6 +414,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
+| Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device and the command queue in `drawing-skia`, which draws onto a texture its caller gives it, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
 | Sync's JSON | serde_json, on serde | `sync-protocol` |
@@ -464,8 +466,8 @@ their dates, machines and tickets, are in `docs/speed-measurements.md`.
   processor target, and no test makes a device; the one check that does is its own task, `graphics-card-pixels`.
   The graphics card target is built with the feature `vulkan` on Linux, which `host-linux` turns on, so a build of the
   workspace on Linux links Skia's Ganesh and Vulkan files once, in an adapter below every Notebook crate (rule 3),
-  into every test program that uses `drawing-skia`, without calling them. vello's crates still build for the Apple
-  hosts until they move to Skia.
+  into every test program that uses `drawing-skia`, without calling them. No host builds vello's crates: only `drawing-vello`'s
+  own tests use them, until the last ticket of Phase 3.1 deletes it.
 - **One test program per crate,** because each test file is otherwise a separate link.
 - **Libraries are optimised in the dev profile** (`opt-level = 2` for every package outside the workspace). Text
   shaping and SQLite built without optimisation made a script that scrolls the large generated library take over a

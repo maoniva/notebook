@@ -1,7 +1,8 @@
 #!/bin/sh
 # Makes the iOS app bundle "Notebook" (com.maoniva.notebook) for an iPhone on Linux, as
 # tools/bundle-ios.sh --device does on the Mac, from a notebook-ios built by tools/build-apple-linux.sh. The icon is
-# the one actool compiled on the Mac for this checkout's assets/icon (tools/setup-apple-linux.sh). It signs for
+# the one actool compiled on the Mac for this checkout's assets/icon (tools/setup-apple-linux.sh), and the licences of
+# what it links, Skia's among them, go in Licences from assets/licences. It signs for
 # development with rcodesign and the owner's key in the signing folder (~/.config/notebook-rust-signing unless
 # NOTEBOOK_SIGNING_FOLDER names another): signing.p12, its password in p12-password, and the provisioning profiles
 # there, chosen by tools/bundle-ios.sh's rules (tools/choose-signing-profile.py). rcodesign's output, which names the certificate, goes only to
@@ -70,6 +71,8 @@ trap 'rm -rf "$scratch"' EXIT
 rm -rf "$bundle"
 mkdir -p "$bundle"
 cp "$binary" "$bundle/notebook-ios"
+mkdir -p "$bundle/Licences"
+cp "$repository_root"/assets/licences/*.txt "$bundle/Licences/"
 cp "$icon_folder/Assets.car" "$icon_folder"/AppIcon*.png "$bundle/"
 [ -z "$starter_library" ] || cp "$starter_library" "$bundle/starter-library.sqlite"
 python3 "$repository_root/tools/ios-info-plist.py" "$bundle/Info.plist" "$app_identifier" "$build_number" \

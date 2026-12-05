@@ -1,0 +1,111 @@
+use std::path::Path;
+
+use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
+use drawing_skia::{Image, RendererPreparation};
+use geometry::{Point, Rect, Scale, Size};
+use host_apple::LayerDrawing;
+use host_contract::Frame;
+use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
+
+const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
+const SIZE: FrameSize = FrameSize {
+    width: 40,
+    height: 20,
+};
+
+fn layer_drawing() -> LayerDrawing {
+    LayerDrawing::new(
+        RendererPreparation::start()
+            .finish()
+            .expect("the Mac's graphics card draws"),
+    )
+}
+
+const fn frame(display_list: DisplayList) -> Frame {
+    Frame {
+        size: Size::new(20.0, 10.0),
+        scale: Scale(2.0),
+        display_list,
+        paste_control: None,
+        over_selection: DisplayList::new(),
+    }
+}
+
+fn last_frame_drawn(display_list: DisplayList) -> Image {
+    let mut drawing = layer_drawing();
+    drawing.keep_frames_readable();
+    drawing
+        .draw(&frame(display_list), SIZE)
+        .expect("the frame is presented");
+    drawing.last_frame().expect("the frame is read back")
+}
+
+fn pixel(image: &Image, x: usize, y: usize) -> [u8; 4] {
+    let start = (y * usize::from(image.width()) + x) * 4;
+    image.premultiplied_rgba()[start..start + 4]
+        .try_into()
+        .unwrap()
+}
+
+#[test]
+fn a_frame_presented_on_the_layer_fills_its_rectangles_at_the_scale_and_leaves_the_rest_clear() {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    });
+
+    let image = last_frame_drawn(display_list);
+
+    assert_eq!((image.width(), image.height()), (40, 20));
+    assert_eq!(pixel(&image, 0, 0), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 19, 9), [200, 0, 0, 255]);
+    assert_eq!(pixel(&image, 20, 9), [0, 0, 0, 0]);
+    assert_eq!(pixel(&image, 0, 10), [0, 0, 0, 0]);
+}
+
+#[test]
+fn a_layer_whose_frames_are_not_kept_readable_keeps_no_last_frame() {
+    let mut drawing = layer_drawing();
+
+    drawing
+        .draw(&frame(DisplayList::new()), SIZE)
+        .expect("the frame is presented");
+
+    assert!(drawing.last_frame().is_none());
+}
+
+#[test]
+fn apple_color_emoji_is_drawn_in_colour_by_core_text_from_its_file() {
+    let mut fonts = Fonts::bundled();
+    fonts.add_emoji_font(Path::new(APPLE_COLOR_EMOJI), EmojiSizing::CoreText);
+    let style = ParagraphStyle {
+        font_size: 14,
+        line_height: 18,
+        weight: 400,
+        bold_weight: 700,
+    };
+    let paragraph = fonts.lay_out_paragraph(Paragraph::plain("😀", style), 40);
+    let mut display_list = DisplayList::new();
+    paragraph.draw(
+        Point::default(),
+        TextColours {
+            ink: Colour::BLACK,
+            highlight: Colour::WHITE,
+        },
+        &mut display_list,
+    );
+
+    let image = last_frame_drawn(display_list);
+
+    let yellow = image
+        .premultiplied_rgba()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|[red, green, blue, alpha]| {
+            *alpha == 255 && *red > 200 && *green > 150 && *blue < 100
+        })
+        .count();
+    assert!(yellow > 100, "{yellow} yellow pixels");
+}

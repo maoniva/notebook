@@ -170,6 +170,25 @@ table was measured, the budget of a key press to its frame was 16.7 ms.
   after the key for about half the keys and the fourth for most of the rest; an empty frame reaches it at the second
   at the soonest. Laying out at once and presenting without the transaction changed nothing.
 
+### With Skia on Metal
+
+Measured on 4 December 2026 by `tools/speed-mac.sh` (ticket #302) on the same M1 Mac, display and library, with
+the Mac drawing with Skia's Ganesh engine on Metal and glyphs by Core Text, at a load average of 4 to 6 from other
+agents' builds. The budgets are today's, set on Linux; [#303](https://github.com/maoniva/notebook/issues/303) sets
+the Mac's own with Skia.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | On the Mac with Skia |
+|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 1.59 ms, the median 1.50 ms; within its 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 14.18 ms, the median 12.14 ms, every key in one frame; the slowest 26.47 ms. Drawing on the graphics card and presenting took a median of 10.56 ms; within its 36 ms |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.77 ms; within its 3 ms |
+| Cold open, a later launch, the median of 10 | none | 195.8 ms, from 192.6 to 205.2; the Metal device 23 to 25 ms on its own thread and Skia's context 27 to 29 ms on the main thread |
+| Select All in the 8,200-block note | none | 542.5 ms from the key to its frame, 534.6 ms of it handling the key and 5.8 ms drawing and presenting |
+
+- The driven window reads every frame back, and Skia's `read_pixels` waits there for the graphics card to finish the
+  frame, where wgpu's copy was read only when asked for. That wait is in the drawing time above and is not in the
+  app, which reads nothing back; it was not measured apart.
+
 ## In the iOS simulator
 
 Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro

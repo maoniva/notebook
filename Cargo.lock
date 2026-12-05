@@ -704,6 +704,8 @@ dependencies = [
  "ash",
  "drawing",
  "geometry",
+ "objc2",
+ "objc2-metal",
  "png",
  "raw-window-handle",
  "skia-safe",
@@ -1130,7 +1132,7 @@ name = "host-apple"
 version = "0.0.0"
 dependencies = [
  "drawing",
- "drawing-vello",
+ "drawing-skia",
  "geometry",
  "host-contract",
  "host-shared",
@@ -1138,8 +1140,10 @@ dependencies = [
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
+ "objc2-metal",
  "objc2-quartz-core",
  "objc2-security",
+ "text-layout",
 ]
 
 [[package]]
@@ -1156,7 +1160,6 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "drawing-skia",
- "drawing-vello",
  "geometry",
  "host-apple",
  "host-contract",
@@ -1178,7 +1181,6 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "drawing-skia",
- "drawing-vello",
  "geometry",
  "host-apple",
  "host-contract",
@@ -1224,7 +1226,7 @@ name = "host-macos"
 version = "0.0.0"
 dependencies = [
  "drawing",
- "drawing-vello",
+ "drawing-skia",
  "geometry",
  "host-apple",
  "host-contract",
