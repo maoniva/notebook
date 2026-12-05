@@ -1,9 +1,9 @@
 # Drawing on the graphics card on Linux
 
 How the Linux host draws its frames on the graphics card with Skia, what it does where no graphics card can present,
-and how each task that runs the real program runs. It was ticket #79's design for the renderer before Skia (ADR 0010), and is ticket #300's for
-Skia (Phase 3.1); it applies ADR 0020 to the Linux host, and ADR 0010's presenting
-stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", holds the seam.
+and how each task that runs the real program runs. It was ticket #79's design for the renderer before Skia (ADR 0010),
+and is ticket #300's for Skia (Phase 3.1); it applies ADR 0020 to the Linux host, and ADR 0010's presenting stands.
+`docs/design/host-contract.md`, "Who turns a display list into pixels", holds the seam.
 
 ## A swapchain of our own
 
