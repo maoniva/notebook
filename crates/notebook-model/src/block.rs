@@ -39,6 +39,36 @@ impl Kind {
             other => other,
         }
     }
+
+    /// The pair of numbers storage and the sync payload keep for the kind: the kind's number, 0 to 5, and whether
+    /// a checkbox is checked, 0 or 1, which is 0 for every other kind.
+    #[must_use]
+    pub const fn stored_numbers(self) -> (u8, u8) {
+        match self {
+            Self::Body => (0, 0),
+            Self::LargeHeading => (1, 0),
+            Self::SmallHeading => (2, 0),
+            Self::Bullet => (3, 0),
+            Self::Numbered => (4, 0),
+            Self::Checkbox { checked } => (5, checked as u8),
+        }
+    }
+
+    /// The kind storage keeps as `kind` and `checked`, or `None` for a pair no kind has.
+    #[must_use]
+    pub const fn from_stored_numbers(kind: u8, checked: u8) -> Option<Self> {
+        match (kind, checked) {
+            (0, 0) => Some(Self::Body),
+            (1, 0) => Some(Self::LargeHeading),
+            (2, 0) => Some(Self::SmallHeading),
+            (3, 0) => Some(Self::Bullet),
+            (4, 0) => Some(Self::Numbered),
+            (5, 0 | 1) => Some(Self::Checkbox {
+                checked: checked == 1,
+            }),
+            _ => None,
+        }
+    }
 }
 
 const SECTION_BREAK_TEXTS: [&str; 4] = ["***", "...", "•••", "…"];

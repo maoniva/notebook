@@ -113,7 +113,7 @@ pub fn block_from_row(row: &Row, first: usize) -> Result<Block, StoreError> {
 
 /// The values a block's row is written with, bound by the names of [`BLOCK_COLUMNS`], and `:note_id`.
 pub fn block_values(note: NoteId, block: &Block) -> Vec<(&'static str, Value)> {
-    let (kind, checkbox_checked) = kind_numbers(block.kind());
+    let (kind, checkbox_checked) = block.kind().stored_numbers();
     vec![
         (":id", id_value(block.id().id())),
         (":note_id", id_value(note.id())),
@@ -129,31 +129,16 @@ pub fn block_values(note: NoteId, block: &Block) -> Vec<(&'static str, Value)> {
     ]
 }
 
-const fn kind_numbers(kind: Kind) -> (u8, u8) {
-    match kind {
-        Kind::Body => (0, 0),
-        Kind::LargeHeading => (1, 0),
-        Kind::SmallHeading => (2, 0),
-        Kind::Bullet => (3, 0),
-        Kind::Numbered => (4, 0),
-        Kind::Checkbox { checked } => (5, checked as u8),
-    }
-}
-
 pub fn kind_from_numbers(kind: i64, checkbox_checked: i64) -> Result<Kind, StoreError> {
-    match (kind, checkbox_checked) {
-        (0, 0) => Ok(Kind::Body),
-        (1, 0) => Ok(Kind::LargeHeading),
-        (2, 0) => Ok(Kind::SmallHeading),
-        (3, 0) => Ok(Kind::Bullet),
-        (4, 0) => Ok(Kind::Numbered),
-        (5, 0 | 1) => Ok(Kind::Checkbox {
-            checked: checkbox_checked == 1,
-        }),
-        _ => Err(bad_row(format!(
-            "kind {kind} with checkbox_checked {checkbox_checked}"
-        ))),
-    }
+    u8::try_from(kind)
+        .ok()
+        .zip(u8::try_from(checkbox_checked).ok())
+        .and_then(|(kind, checked)| Kind::from_stored_numbers(kind, checked))
+        .ok_or_else(|| {
+            bad_row(format!(
+                "kind {kind} with checkbox_checked {checkbox_checked}"
+            ))
+        })
 }
 
 fn spans_to_bytes(spans: &[Span]) -> Vec<u8> {

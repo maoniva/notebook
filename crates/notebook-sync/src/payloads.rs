@@ -11,7 +11,6 @@ pub const PAYLOAD_FORMAT: u8 = 1;
 
 const WRITTEN_IS_SET: u8 = 1;
 const DELETED_IS_SET: u8 = 2;
-const CHECKED: u8 = 1;
 const SPAN_RECORD_BYTES: usize = 9;
 
 /// Why a payload cannot be taken in.
@@ -76,14 +75,7 @@ pub fn payload(content: &Content) -> Vec<u8> {
 fn put_block(bytes: &mut Vec<u8>, note_block: &NoteBlock) {
     let block = &note_block.block;
     bytes.extend_from_slice(&note_block.note.id().to_bytes());
-    let (kind, flags) = match block.kind() {
-        Kind::Body => (0, 0),
-        Kind::LargeHeading => (1, 0),
-        Kind::SmallHeading => (2, 0),
-        Kind::Bullet => (3, 0),
-        Kind::Numbered => (4, 0),
-        Kind::Checkbox { checked } => (5, if checked { CHECKED } else { 0 }),
-    };
+    let (kind, flags) = block.kind().stored_numbers();
     bytes.extend_from_slice(&[kind, flags, block.indent().get()]);
     let order_key = block.order_key().as_bytes();
     let key_length = u16::try_from(order_key.len()).expect("an order key is shorter than 64 KB");
@@ -187,17 +179,8 @@ fn read_note(reader: &mut Reader<'_>, id: NoteId) -> Result<Content, PayloadProb
 fn read_block(reader: &mut Reader<'_>, id: BlockId) -> Result<Content, PayloadProblem> {
     let note = NoteId::new(reader.id()?);
     let [kind, flags, indent] = reader.array()?;
-    let kind = match (kind, flags) {
-        (0, 0) => Kind::Body,
-        (1, 0) => Kind::LargeHeading,
-        (2, 0) => Kind::SmallHeading,
-        (3, 0) => Kind::Bullet,
-        (4, 0) => Kind::Numbered,
-        (5, 0 | CHECKED) => Kind::Checkbox {
-            checked: flags == CHECKED,
-        },
-        _ => return Err(unreadable(format!("kind {kind} with flags {flags}"))),
-    };
+    let kind = Kind::from_stored_numbers(kind, flags)
+        .ok_or_else(|| unreadable(format!("kind {kind} with flags {flags}")))?;
     let indent = Indent::new(indent).map_err(|error| unreadable(error.to_string()))?;
     let key_length = usize::from(u16::from_le_bytes(reader.array()?));
     let order_key = OrderKey::from_bytes(reader.take(key_length)?.to_vec())
