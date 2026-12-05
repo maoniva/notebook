@@ -8,6 +8,7 @@ mod glyphs;
 #[cfg(any(feature = "metal", feature = "vulkan"))]
 mod graphics_card_engine;
 mod groups;
+mod image_pixels;
 mod ink;
 mod rounded_rect_shadow;
 mod shapes;
