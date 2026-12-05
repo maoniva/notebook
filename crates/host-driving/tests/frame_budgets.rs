@@ -1,5 +1,6 @@
 use host_driving::scroll_trace::{
-    FrameBudgetReport, MacFrameBudgets, ScrollTrace, ScrollTraceEntry, hold_to_frame_budgets,
+    FrameBudgetReport, MacFrameBudgets, ScrollInputStep, ScrollTrace, ScrollTraceEntry,
+    hold_to_frame_budgets, named_scroll,
 };
 
 const BUDGETS: MacFrameBudgets = MacFrameBudgets {
@@ -108,5 +109,94 @@ frame-finished 25.000 drawing 7.000
             report.refreshes_within_budget,
         ),
         (7.0, 2, 0, true, true)
+    );
+}
+
+fn count(steps: &[ScrollInputStep], wanted: ScrollInputStep) -> usize {
+    steps.iter().filter(|step| **step == wanted).count()
+}
+
+#[test]
+fn the_typing_run_types_two_hundred_keys_one_every_third_refresh() {
+    let typing = named_scroll("typing").expect("typing is a named run");
+
+    let keys: Vec<usize> = typing
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| matches!(step, ScrollInputStep::Key { command: false, .. }))
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(keys.len(), 200);
+    assert_eq!(keys[1] - keys[0], 3);
+    assert_eq!(
+        typing[keys[0]],
+        ScrollInputStep::Key {
+            text: "t",
+            command: false
+        }
+    );
+}
+
+#[test]
+fn the_note_list_run_opens_the_notes_sidebar_and_turns_the_wheel_over_its_list_down_and_back() {
+    let note_list = named_scroll("note-list-scroll").expect("the note list's scroll is a named run");
+
+    let opening = ScrollInputStep::Key {
+        text: "1",
+        command: true,
+    };
+    assert_eq!(note_list.iter().position(|step| *step == opening), Some(0));
+    assert_eq!(
+        count(&note_list, ScrollInputStep::NoteListWheelClick { lines: -1 }),
+        120
+    );
+    assert_eq!(
+        count(&note_list, ScrollInputStep::NoteListWheelClick { lines: 1 }),
+        120
+    );
+}
+
+#[test]
+fn the_notebook_view_run_turns_the_wheel_at_each_refresh_from_the_end_towards_the_start() {
+    let notebook_view =
+        named_scroll("notebook-view-scroll").expect("the notebook view's scroll is a named run");
+
+    assert_eq!(
+        count(&notebook_view, ScrollInputStep::WheelClick { lines: 1 }),
+        300
+    );
+    let first_click = notebook_view
+        .iter()
+        .position(|step| *step == ScrollInputStep::WheelClick { lines: 1 })
+        .expect("the wheel turns");
+    assert_eq!(notebook_view[first_click + 1], ScrollInputStep::WheelClick { lines: 1 });
+    assert_eq!(notebook_view[0], ScrollInputStep::JumpToEnd);
+}
+
+#[test]
+fn the_first_use_run_scrolls_types_and_opens_and_closes_each_sidebar_from_where_the_library_opened() {
+    let first_use = named_scroll("first-use").expect("the first use is a named run");
+
+    assert!(!first_use.contains(&ScrollInputStep::JumpToStart));
+    assert!(!first_use.contains(&ScrollInputStep::JumpToEnd));
+    assert_eq!(count(&first_use, ScrollInputStep::WheelClick { lines: -1 }), 120);
+    for sidebar in ["1", "2"] {
+        assert_eq!(
+            count(
+                &first_use,
+                ScrollInputStep::Key {
+                    text: sidebar,
+                    command: true
+                }
+            ),
+            2
+        );
+    }
+    assert_eq!(
+        first_use
+            .iter()
+            .filter(|step| matches!(step, ScrollInputStep::Key { command: false, .. }))
+            .count(),
+        19
     );
 }

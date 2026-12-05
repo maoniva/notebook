@@ -250,7 +250,7 @@ pub fn draw_frame<A: App>(
     host: &mut ScrollerHost<A>,
     views: &mut HostViews,
     now: HostTime,
-    frame_log: Option<&mut FrameLog>,
+    mut frame_log: Option<&mut FrameLog>,
 ) -> bool {
     let frame_started = Instant::now();
     let frame = host.frame(now);
@@ -263,13 +263,22 @@ pub fn draw_frame<A: App>(
     let frame_drawn = Instant::now();
     let presented = views.drawing.draw(&frame, host.frame_size());
     tell_watcher(|watcher| watcher.frame_drawn(frame_started.elapsed()));
-    if let Some(frame_log) = frame_log {
+    if let Some(frame_log) = frame_log.as_deref_mut() {
         match &presented {
             Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
             Err(not_presented) => {
                 frame_log.happening("frame not presented", &not_presented.reason());
             }
         }
+    }
+    for finished in views.drawing.finished_frames() {
+        if let Some(frame_log) = frame_log.as_deref() {
+            frame_log.happening(
+                "frame finished",
+                &format!("drawing_ms={:.3}", finished.drawing.as_secs_f64() * 1000.0),
+            );
+        }
+        tell_watcher(|watcher| watcher.frame_finished(finished));
     }
     let was_presented = presented.is_ok();
     views.frames_drawn += u64::from(was_presented);

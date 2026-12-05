@@ -8,49 +8,46 @@ use std::time::Duration;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{NSEvent, NSEventType, NSScrollView, NSView, NSWindow};
+use objc2_app_kit::{NSEvent, NSScrollView, NSView, NSWindow};
 use objc2_core_foundation::{
     CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
 };
-use objc2_core_graphics::CGScrollEventUnit;
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::keep_in_sight;
-use super::scroll_playing::{
-    give_pressed_view, jump, knob_middle, mouse_event, post_mouse, selection_drag_point,
-    selection_press_point, send_scroll_event, track_point,
-};
+use super::scroll_playing::knob_middle;
+use super::trace_steps::play;
 use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
 use crate::scroll_trace::{ScrollInputStep, ScrollTraceOptions};
-use host_macos::ScrollEventPhase;
+use host_apple::FinishedFrame;
 use host_macos::parts::phase_of;
 
 const FIRST: isize = 0;
 const AFTER_THE_COMMIT_OF_CORE_ANIMATION: isize = 2_000_001;
 const MILLISECONDS_IN_A_SECOND: f64 = 1000.0;
 
-struct Tracing {
-    started_s: f64,
-    trace: ScrollTrace,
-    window: Retained<NSWindow>,
-    scroll_view: Retained<NSScrollView>,
-    steps: VecDeque<ScrollInputStep>,
-    plays_a_scroll: bool,
-    closing: bool,
-    committed_scroller_offset: Option<f64>,
-    drawn_since_commit: bool,
-    seen_extent: Option<(f64, f64)>,
-    pressed_pointer: Option<NSPoint>,
-    pressed_view: Option<Retained<NSView>>,
-    trace_file: PathBuf,
-    display_link: Option<Retained<CADisplayLink>>,
-    commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
-    turn_started_s: Option<f64>,
+pub(super) struct Tracing {
+    pub(super) started_s: f64,
+    pub(super) trace: ScrollTrace,
+    pub(super) window: Retained<NSWindow>,
+    pub(super) scroll_view: Retained<NSScrollView>,
+    pub(super) steps: VecDeque<ScrollInputStep>,
+    pub(super) plays_a_scroll: bool,
+    pub(super) closing: bool,
+    pub(super) committed_scroller_offset: Option<f64>,
+    pub(super) drawn_since_commit: bool,
+    pub(super) seen_extent: Option<(f64, f64)>,
+    pub(super) pressed_pointer: Option<NSPoint>,
+    pub(super) pressed_view: Option<Retained<NSView>>,
+    pub(super) trace_file: PathBuf,
+    pub(super) display_link: Option<Retained<CADisplayLink>>,
+    pub(super) commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
+    pub(super) turn_started_s: Option<f64>,
 }
 
 thread_local! {
-    static TRACING: RefCell<Option<Tracing>> = const { RefCell::new(None) };
+    pub(super) static TRACING: RefCell<Option<Tracing>> = const { RefCell::new(None) };
 }
 
 define_class!(
@@ -198,6 +195,17 @@ pub fn note_frame_drawn(took: Duration) {
     });
 }
 
+/// Notes a frame the graphics card finished, if a trace is being recorded.
+pub fn note_frame_finished(finished: FinishedFrame) {
+    with_tracing(|tracing| {
+        let at_ms = tracing.ms_at(finished.finished_at_s);
+        tracing.trace.entries.push(ScrollTraceEntry::FrameFinished {
+            at_ms,
+            drawing_ms: finished.drawing.as_secs_f64() * MILLISECONDS_IN_A_SECOND,
+        });
+    });
+}
+
 /// Notes what the frame the app just drew showed, if a trace is being recorded.
 pub fn note_frame_contents(contents: FrameContents) {
     with_tracing(|tracing| {
@@ -211,7 +219,7 @@ pub fn note_frame_contents(contents: FrameContents) {
     });
 }
 
-fn with_tracing(note: impl FnOnce(&mut Tracing)) {
+pub(super) fn with_tracing(note: impl FnOnce(&mut Tracing)) {
     TRACING.with(|slot| {
         if let Ok(mut slot) = slot.try_borrow_mut()
             && let Some(tracing) = slot.as_mut()
@@ -278,17 +286,17 @@ fn refreshed(display_link: &CADisplayLink) {
     }
 }
 
-enum Played {
+pub(super) enum Played {
     Step(ScrollInputStep),
     Close,
 }
 
 impl Tracing {
-    fn ms_at(&self, at_s: f64) -> f64 {
+    pub(super) fn ms_at(&self, at_s: f64) -> f64 {
         (at_s - self.started_s) * MILLISECONDS_IN_A_SECOND
     }
 
-    fn ms_now(&self) -> f64 {
+    pub(super) fn ms_now(&self) -> f64 {
         self.ms_at(CACurrentMediaTime())
     }
 
@@ -343,151 +351,4 @@ impl Tracing {
             took_ms,
         });
     }
-}
-
-fn play(played: &Played) {
-    let Some((window, scroll_view, pressed_pointer)) = TRACING.with_borrow(|slot| {
-        slot.as_ref().map(|tracing| {
-            (
-                tracing.window.clone(),
-                tracing.scroll_view.clone(),
-                tracing.pressed_pointer,
-            )
-        })
-    }) else {
-        return;
-    };
-    let step = match *played {
-        Played::Close => {
-            window.performClose(None);
-            return;
-        }
-        Played::Step(step) => step,
-    };
-    match step {
-        ScrollInputStep::Gesture { gesture, delta_y } => {
-            send_scroll_event(
-                &scroll_view,
-                CGScrollEventUnit::Pixel,
-                (0.0, delta_y),
-                gesture,
-            );
-        }
-        ScrollInputStep::WheelClick { lines } => {
-            send_scroll_event(
-                &scroll_view,
-                CGScrollEventUnit::Line,
-                (0.0, f64::from(lines)),
-                ScrollEventPhase::Absent,
-            );
-        }
-        ScrollInputStep::Rest => {}
-        ScrollInputStep::JumpToStart => jump(&scroll_view, false),
-        ScrollInputStep::JumpToEnd => jump(&scroll_view, true),
-        ScrollInputStep::KnobPress => press_knob(&window, &scroll_view),
-        ScrollInputStep::KnobDrag { track_fraction } => {
-            drag_knob(&window, &scroll_view, track_fraction);
-        }
-        ScrollInputStep::KnobRelease => {
-            if let Some(pointer) = pressed_pointer {
-                post_mouse(&window, NSEventType::LeftMouseUp, pointer);
-            }
-        }
-        ScrollInputStep::SelectionRelease => release_selection(&window, pressed_pointer),
-        ScrollInputStep::SelectionPress => press_selection(&window, &scroll_view),
-        ScrollInputStep::SelectionDrag { past_the_end } => {
-            drag_selection(&window, &scroll_view, past_the_end);
-        }
-    }
-}
-
-fn press_knob(window: &NSWindow, scroll_view: &NSScrollView) {
-    let Some(scroller) = scroll_view.verticalScroller() else {
-        return;
-    };
-    scroll_view.flashScrollers();
-    let fraction = knob_middle(&scroller);
-    let pointer = track_point(&scroller, fraction);
-    note_knob_dragged(pointer, fraction);
-    if let Some(press) = mouse_event(window, NSEventType::LeftMouseDown, pointer) {
-        scroller.mouseDown(&press);
-    }
-}
-
-fn drag_knob(window: &NSWindow, scroll_view: &NSScrollView, track_fraction: f64) {
-    let Some(scroller) = scroll_view.verticalScroller() else {
-        return;
-    };
-    let pointer = track_point(&scroller, track_fraction);
-    post_mouse(window, NSEventType::LeftMouseDragged, pointer);
-    note_knob_dragged(pointer, track_fraction);
-}
-
-fn note_knob_dragged(pointer: NSPoint, track_fraction: f64) {
-    with_tracing(|tracing| {
-        let at_ms = tracing.ms_now();
-        tracing.pressed_pointer = Some(pointer);
-        tracing.trace.entries.push(ScrollTraceEntry::KnobDragged {
-            at_ms,
-            track_fraction,
-        });
-    });
-}
-
-fn press_selection(window: &NSWindow, scroll_view: &NSScrollView) {
-    let pointer = selection_press_point(scroll_view);
-    let pressed_view = window
-        .contentView()
-        .and_then(|content_view| content_view.hitTest(pointer));
-    with_tracing(|tracing| {
-        tracing.pressed_pointer = Some(pointer);
-        tracing.pressed_view.clone_from(&pressed_view);
-    });
-    if let (Some(view), Some(press)) = (
-        pressed_view,
-        mouse_event(window, NSEventType::LeftMouseDown, pointer),
-    ) {
-        view.mouseDown(&press);
-    }
-}
-
-fn drag_selection(window: &NSWindow, scroll_view: &NSScrollView, past_the_end: f64) {
-    let pointer = selection_drag_point(scroll_view, past_the_end);
-    let pressed_view = TRACING.with_borrow(|slot| {
-        slot.as_ref()
-            .and_then(|tracing| tracing.pressed_view.clone())
-    });
-    give_pressed_view(
-        window,
-        pressed_view.as_deref(),
-        NSEventType::LeftMouseDragged,
-        pointer,
-    );
-    with_tracing(|tracing| {
-        let at_ms = tracing.ms_now();
-        tracing.pressed_pointer = Some(pointer);
-        tracing
-            .trace
-            .entries
-            .push(ScrollTraceEntry::SelectionDragged {
-                at_ms,
-                past_the_end,
-            });
-    });
-}
-
-fn release_selection(window: &NSWindow, pointer: Option<NSPoint>) {
-    let Some(pointer) = pointer else {
-        return;
-    };
-    let pressed_view = TRACING.with_borrow_mut(|slot| {
-        slot.as_mut()
-            .and_then(|tracing| tracing.pressed_view.take())
-    });
-    give_pressed_view(
-        window,
-        pressed_view.as_deref(),
-        NSEventType::LeftMouseUp,
-        pointer,
-    );
 }

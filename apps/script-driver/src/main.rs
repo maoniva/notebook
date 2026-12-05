@@ -13,7 +13,8 @@
 //! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native
 //! <generated-library> <trace-file>` does the same for the platform's own text view showing that generated library's
 //! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
-//! a trace of the app also writes the desktop program's frame log to standard error.
+//! a trace of the app also writes the desktop program's frame log to standard error, and with `NOTEBOOK_FIRST_USE`
+//! naming an arrangement for a first use, as the desktop program reads it, the host follows it.
 //! `notebook-script-driver compare <app-trace> <native-trace> <budget>=<limit>...` prints where two traces of one
 //! scroll differ, against the Mac's budgets for a scroll, each named as `cargo xtask speed-budget` prints it.
 //! `notebook-script-driver frames <trace-file> <budget>=<limit>...` prints how a trace's frames stand against the

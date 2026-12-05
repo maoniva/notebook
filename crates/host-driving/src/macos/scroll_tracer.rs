@@ -4,7 +4,10 @@ use std::time::Duration;
 
 use objc2_app_kit::{NSEvent, NSScrollView, NSWindow};
 
-use super::scroll_tracing::{note_frame_drawn, note_scroll_event, note_scroller_moved, start};
+use super::scroll_tracing::{
+    note_frame_drawn, note_frame_finished, note_scroll_event, note_scroller_moved, start,
+};
+use host_apple::FinishedFrame;
 use crate::scroll_trace::ScrollTraceOptions;
 use host_macos::WindowWatcher;
 
@@ -39,5 +42,9 @@ impl WindowWatcher for ScrollTracer {
 
     fn frame_drawn(&self, took: Duration) {
         note_frame_drawn(took);
+    }
+
+    fn frame_finished(&self, finished: FinishedFrame) {
+        note_frame_finished(finished);
     }
 }

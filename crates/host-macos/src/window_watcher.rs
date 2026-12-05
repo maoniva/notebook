@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use host_apple::FinishedFrame;
 use objc2_app_kit::{NSEvent, NSScrollView, NSWindow};
 
 /// What a program outside the host is told of the host's windows on macOS, such as a tool that records a trace of
@@ -17,6 +18,8 @@ pub trait WindowWatcher {
     fn scroller_moved(&self);
     /// The host drew and presented a frame of the app, which `took` from the start of the layout pass.
     fn frame_drawn(&self, took: Duration);
+    /// The graphics card finished a frame the host presented, as `finished` says.
+    fn frame_finished(&self, finished: FinishedFrame);
 }
 
 thread_local! {
