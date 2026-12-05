@@ -327,10 +327,14 @@ fn one_of_two_alike_assertions_taken_out_needs_a_line() {
     repository.commit(&["-m", "Widening twice leaves the width"]);
 
     let removed = repository
-        .write("crates/model/tests/main.rs", "assert_eq!(width(), 12);\nwiden();\n")
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width(), 12);\nwiden();\n",
+        )
         .commit(&["-m", "Widen once"]);
 
-    let refused = expected_values_refused("  crates/model/tests/main.rs: assert_eq!(width(), 12)\n");
+    let refused =
+        expected_values_refused("  crates/model/tests/main.rs: assert_eq!(width(), 12)\n");
     assert_eq!(outcome(&removed), (false, refused.as_str()));
     repository.remove();
 }

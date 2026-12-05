@@ -5,7 +5,10 @@ cd "$(dirname "$0")/.."
 
 verified_heads_file="$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
 starting_head=$(git rev-parse HEAD)
-if [ -z "$(git status --porcelain)" ]; then
+tree_is_clean() {
+    tree_status=$(git status --porcelain) && [ -z "$tree_status" ]
+}
+if tree_is_clean; then
     started_clean=yes
 else
     started_clean=no
@@ -33,6 +36,8 @@ if [ "$started_clean" = no ]; then
     echo "verify: the worktree had changes not committed when verify started, so no commit is recorded as verified"
 elif [ "$(git rev-parse HEAD)" != "$starting_head" ]; then
     echo "verify: HEAD moved while verify ran, so no commit is recorded as verified"
+elif ! tree_is_clean; then
+    echo "verify: the worktree changed while verify ran, so no commit is recorded as verified"
 else
     echo "$starting_head" >>"$verified_heads_file"
     echo "verify: recorded $starting_head as verified"

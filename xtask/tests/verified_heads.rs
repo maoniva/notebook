@@ -7,7 +7,9 @@ use std::process::{Command, Stdio};
 const STAND_IN_CARGO: &str = "#!/bin/sh\n\
                               if [ -f \"$(dirname \"$0\")/../tests-fail\" ] && [ \"$1\" = nextest ]; then exit 1; fi\n\
                               if [ -f \"$(dirname \"$0\")/../tests-commit\" ] && [ \"$1\" = nextest ]; then\n\
-                              git commit --quiet --allow-empty -m 'During verify'\nfi\n";
+                              git commit --quiet --allow-empty -m 'During verify'\nfi\n\
+                              if [ -f \"$(dirname \"$0\")/../tests-edit\" ] && [ \"$1\" = nextest ]; then\n\
+                              echo 'edited' > notes.txt\nfi\n";
 
 const STAND_IN_GH: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/../gh-runs\"\n\
                            case \"$*\" in\n\
@@ -182,6 +184,21 @@ fn verify_during_which_head_moved_records_nothing() {
     assert_eq!(moved.exit_code, 0, "{}", moved.printed);
     assert!(moved.printed.ends_with(
         "verify: all passed\nverify: HEAD moved while verify ran, so no commit is recorded as verified\n"
+    ));
+    assert_eq!(verified_heads(&folder), "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn verify_during_which_the_tree_was_edited_records_nothing() {
+    let folder = scratch("edited");
+    fs::write(folder.join("tests-edit"), "").expect("the stand-in's switch");
+
+    let edited = verify(&folder);
+
+    assert_eq!(edited.exit_code, 0, "{}", edited.printed);
+    assert!(edited.printed.ends_with(
+        "verify: all passed\nverify: the worktree changed while verify ran, so no commit is recorded as verified\n"
     ));
     assert_eq!(verified_heads(&folder), "");
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
