@@ -67,7 +67,8 @@ Each notebook, note and block is one record, named after its kind and its id:
 
 `<id>` is the 16-byte id (`docs/design/storage.md`, "Ids and row numbers") written as a UUID in lowercase
 hexadecimal with hyphens, 8-4-4-4-12, such as `block.0190a4b2-6c00-7000-8000-000000000001`. The Worker allows names of
-up to 160 characters of `A-Za-z0-9._:-` and kinds of up to 16 of `a-z0-9`; the longest name here is 45.
+up to 160 characters of `A-Za-z0-9._:-` whose first is a letter or a digit, and kinds of up to 16 of `a-z0-9` whose
+first is a letter; the longest name here is 45.
 
 - **Glossary words, not abbreviations.** `nb.` and `blk.` save five bytes a record; the name is in every request and
   log, and a reader should not need a key to it.
@@ -572,8 +573,9 @@ its backoff. One round runs at a time; a reason that comes during a round starts
   round that ends without a failure starts the doublings again, and a request answered in a round that then fails
   does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
   once.
-- **At `Background`** the round under way finishes its request, a push starts if the change queue holds rows, and the
-  socket closes. A device syncs only while the app is open.
+- **At `Background`** the round under way finishes, the socket closes, and any wait for a retry is forgotten. Rows
+  that a failed round left in the change queue wait for the next `Saved` or `Foreground`. A device syncs only while
+  the app is open.
 
 ### Pulling
 
@@ -1242,7 +1244,9 @@ given up is shut at once.
 
 A program's engine joins on its own (#158): the sync thread runs `notebook-sync`'s rounds, which ask the key store
 through the app and the server through `RoundStep::Account`, and takes the time and random bytes from the system
-(`notebook-sync-net`'s `SystemSources`). It reads the key store again at each `Foreground` and every
+(`notebook-sync-net`'s `SystemSources`). It waits for its backoffs and its reads of the key store by a
+`SyncThreadClock`, the system's in a program and one the test moves in `notebook-sync-net`'s tests, which run it
+against a scripted server on a local port. It reads the key store again at each `Foreground` and every
 `KEY_STORE_READ_INTERVAL` (10 minutes) while the app is in front, and opens the socket again on whichever library
 the device is signed in to after joining another or signing in again. A socket's `libraryDeleted` or
 `unauthorized` asks for a round, whose requests then meet `notFound` or `unauthorized` and act on it.
@@ -1596,11 +1600,12 @@ from a seeded source.
 | 20 a deleted library answers `notFound` on every route and its socket closes with `libraryDeleted` | changed: deletion in place of reset |
 | 21 a push by another device sends `changesAvailable` | ported |
 | 24 throttling refuses pull and push with a delay; 25 the quota refuses only pushes | ported |
-| 26 a pull whose reply never arrives gives no part of a page, and the next pull gives the whole page | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client |
+| 26 a pull of 401 records whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole first page of 400, its cursor and `moreComing`, then the last page: a pull that moved the server's state fails it | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client, whose answer is a whole page or none by its type, which gives the "no part of a page" half |
 | 28 a save against the tombstone's version brings the record back under its name | new |
 | 29 two admissions at once both succeed, one after reading the counter again | new |
-| 30 a claim retried answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
+| 30 a claim retried by an admitted device, the one that made the library or one admitted by its proof, answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter and admits nobody | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
 | 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
+| 37 a device keeps its eight newest challenges: of nine a millisecond apart, the first no longer opens a session | new: the cap of the Worker's `Devices`, which the in-memory server keeps too |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
 How the contract runs (#152):

@@ -188,11 +188,13 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Telling the person that the device joined another library, or that its library was gone. The status reads "Syncing…". | `notebook-app`, with the settings sheet |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit and the server down all show "Sync unavailable". | the Worker, `notebook-sync` |
 | "Syncing…" during one request that takes more than a second. The line changes once the request is answered. | `notebook-sync-net` (`sync_thread.rs`), with requests off the sync thread |
+| A push at `Background` of the rows a failed round left in the change queue. They wait for the next `Saved` or `Foreground` (`docs/design/sync.md`, "Rounds"). | `notebook-sync-net` (`sync_thread.rs`), asking for a round at `Background` when the queue holds rows |
 | Reconnecting the moment the network returns. Retries back off to at most 60 s. | a host ability for reachability, `notebook-sync` |
 | A library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). | `notebook-sync`, or a paid plan |
 | A frame on the socket that the device does not know, such as one a newer Worker sends. The socket reads past it. | `notebook-sync-net` (`server_socket.rs`) |
 | `parent_id` for records agreed before version 2 of the sync part, so a deleted note brings none of those blocks back. No library has synced outside the tests. | `notebook-sync` (`sync_tables.rs`) |
 | The key store answered off the main thread. A slow keychain would hold a frame. | `host-apple`, `host-linux` |
+| A cap on the bytes of a push reply's conflicts. The Worker sends each conflict's whole server copy, and a reply past 16 MiB is refused by the device as a broken protocol, so that push waits from 30 s to 15 minutes. | the Worker (`services/sync/src/Records.ts`) |
 | Naming the field of a refused body by its path, as the Worker does. `sync-protocol` gives a line and column. | `sync-protocol` |
 
 ## The interface model
@@ -255,7 +257,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | On iOS, a check by machine that the caret and the selection handles stay on their text while it scrolls, and a check of the host's wake from another thread. The screenshots of `s9-scrolling.sh` are looked at by eye. | `tools/ios-scenarios/`, `host-ios` |
 | Saved note heights, a saved viewport anchor and written days in a generated library. | `notebook-test-support` (`content.rs`), once `text-layout` can measure a note |
 | Generated multi-device runs of undo, formats, list kinds and indents, moving or copying a note, deleting a notebook, the written day, a launch with edits unsaved, pages of more than one slice, and `changesAvailable`; and shrinking a run on the real Worker (`docs/design/sync.md`, "Generated multi-device runs"). | `notebook-test-support` (`generated_run`) |
+| The Worker's order among a device's challenges issued in the same millisecond. Beyond eight, the in-memory server drops the oldest issued, and the Worker keeps eight of the latest expiry in an order SQLite leaves open; scenario 37 issues them a millisecond apart. | `sync-test-server`, once the Worker orders its challenges by when it issued them |
 | The in-memory server's rules on request bodies and sockets. It never answers `tooLarge` or `badRequest`, and has no hello deadline or ping; the Worker's own tests cover them. | `sync-test-server`, with requests as text |
+| A test of the 10 s connect and 30 s request timeouts. They are constants that no test can make short. | `notebook-sync-net` (`network_server.rs`, `server_socket.rs`), with the timeouts passed in |
 | TLS checked by a test. The local Worker is plain HTTP. | `notebook-sync-net`'s tests, with a certificate the test makes |
 | The key store in a window a script drives. It answers unavailable, so a script on a real window cannot sync. | `host-driving` |
 

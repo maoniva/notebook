@@ -13,6 +13,7 @@ use crate::engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
 use crate::network_server::NetworkServer;
 use crate::server_address::SyncServerAddress;
 use crate::server_socket::{PING_INTERVAL, SocketStopper};
+use crate::sync_thread_clock::SyncThreadClock;
 use crate::system_sources::SystemSources;
 
 /// How often the engine reads the key store again while the app is in front, since the key store says nothing when
@@ -22,7 +23,8 @@ pub const KEY_STORE_READ_INTERVAL: Duration = Duration::from_secs(600);
 /// Starts the sync thread and returns the app's end of it.
 ///
 /// The thread syncs the library open on the storage thread with the server at `address`, reaching the library file
-/// through `part_work`, and joins the oldest library whose key the host's key store holds, or starts one.
+/// through `part_work`, and joins the oldest library whose key the host's key store holds, or starts one. It waits
+/// for its backoffs and its reads of the key store by `clock`.
 ///
 /// The thread starts nothing before the app's first [`ToEngine::Foreground`]. It runs a round then, at each
 /// `Foreground` and `Saved`, every [`KEY_STORE_READ_INTERVAL`] while the app is in front, reading the key store
@@ -43,12 +45,14 @@ pub const KEY_STORE_READ_INTERVAL: Duration = Duration::from_secs(600);
 pub fn start_sync_thread(
     address: SyncServerAddress,
     part_work: PartWorkSender,
+    clock: impl SyncThreadClock,
 ) -> std::io::Result<SyncEngine> {
     let (arrivals_sender, arrivals) = mpsc::channel();
     let outbox = Arc::new(AppOutbox::default());
     let rounds = SyncRounds::new(SystemSources::default());
     let mut sync_thread = SyncThread {
         rounds,
+        clock: Box::new(clock),
         server: NetworkServer::new(address),
         part_work,
         outbox: Arc::clone(&outbox),
@@ -82,6 +86,7 @@ enum SocketState {
 
 struct SyncThread {
     rounds: SyncRounds,
+    clock: Box<dyn SyncThreadClock>,
     server: NetworkServer,
     part_work: PartWorkSender,
     outbox: Arc<AppOutbox>,
@@ -116,7 +121,7 @@ impl SyncThread {
             let arrival = match deadline {
                 Some(deadline) => self
                     .arrivals
-                    .recv_timeout(deadline.saturating_duration_since(Instant::now())),
+                    .recv_timeout(self.clock.wait_before_looking_again(deadline)),
                 None => self
                     .arrivals
                     .recv()
@@ -189,7 +194,7 @@ impl SyncThread {
         let failure = self.round_failure.take();
         let wait = self.round_backoff.wait_after_round(failure.as_ref());
         if let Some(wait) = wait.filter(|_| self.in_front) {
-            self.round_retry_at = Some(Instant::now() + wait);
+            self.round_retry_at = Some(self.clock.now() + wait);
         }
     }
 
@@ -212,7 +217,7 @@ impl SyncThread {
                 self.round_backoff.start_again();
                 self.socket_backoff.start_again();
                 self.socket_retry_at = None;
-                self.key_store_read_at = Some(Instant::now() + KEY_STORE_READ_INTERVAL);
+                self.key_store_read_at = Some(self.clock.now() + KEY_STORE_READ_INTERVAL);
                 self.open_socket();
             }
             ToEngine::Background => {
@@ -232,7 +237,7 @@ impl SyncThread {
     }
 
     fn deadline_passed(&mut self) {
-        let now = Instant::now();
+        let now = self.clock.now();
         if self.round_retry_at.is_some_and(|retry_at| retry_at <= now) {
             self.round_retry_at = None;
             self.rounds.want_round();
@@ -282,7 +287,8 @@ impl SyncThread {
         self.socket = SocketState::Shut;
         if self.in_front && !self.closed {
             let failure = failure.cloned().unwrap_or(ServerFailure::NoReply);
-            self.socket_retry_at = Some(Instant::now() + self.socket_backoff.wait_after(&failure));
+            self.socket_retry_at =
+                Some(self.clock.now() + self.socket_backoff.wait_after(&failure));
         }
     }
 

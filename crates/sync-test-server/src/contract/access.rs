@@ -86,17 +86,17 @@ scenario!(
 );
 
 scenario!(
-    "30: a claim retried by a device the library has admitted answers the same, and the claim of a device it has not admitted is `libraryExists`.",
-    fn scenario_30_a_claim_retried_by_its_device_answers_the_same_and_another_device_is_refused(run, 30) {
+    "30: a claim retried by a device the library has admitted, the one that made it or one admitted by its proof, answers the same, and the claim of a device it has not admitted is `libraryExists`.",
+    fn scenario_30_a_claim_retried_by_an_admitted_device_answers_the_same_and_another_device_is_refused(run, 30) {
         let library = run.library;
-        let retried = claim(run.server, library, &device(1));
+        run.admit(&device(2));
+        let by_founder = claim(run.server, library, &device(1));
+        let by_admitted = claim(run.server, library, &device(2));
         let other = claim(run.server, library, &device(3));
+        let same = Ok(LibraryReply { library, generation: Generation::SMALLEST });
         assert_eq!(
-            (retried, other),
-            (
-                Ok(LibraryReply { library, generation: Generation::SMALLEST }),
-                Err(refused(ErrorReply::LibraryExists))
-            )
+            (by_founder, by_admitted, other),
+            (same.clone(), same, Err(refused(ErrorReply::LibraryExists)))
         );
     }
 );
@@ -258,14 +258,50 @@ scenario!(
 );
 
 scenario!(
-    "34: a proof other than the one the counter names is `notFound` and leaves the counter where it was.",
+    "34: a proof other than the one the counter names is `notFound`, admits nobody and leaves the counter where it was.",
     fn scenario_34_a_wrong_proof_leaves_the_counter(run, 34) {
         let wrong = run.admit_with(&device(2), 1);
         let after_wrong = run.admission_counter();
+        let refused_sign_in = run.sign_in(&device(2)).map(|_| ());
         let right = run.admit_with(&device(2), 0);
         assert_eq!(
-            (wrong, after_wrong, right),
-            (Err(refused(ErrorReply::NotFound)), 0, Ok(counter(1)))
+            (wrong, after_wrong, refused_sign_in, right),
+            (
+                Err(refused(ErrorReply::NotFound)),
+                0,
+                Err(refused(ErrorReply::NotLinked)),
+                Ok(counter(1))
+            )
         );
+    }
+);
+
+scenario!(
+    "37: a device keeps its eight newest challenges: of nine asked for a millisecond apart, the first no longer opens a session, and the second and the ninth do.",
+    fn scenario_37_a_device_keeps_its_eight_newest_challenges(run, 37) {
+        let library = run.library;
+        let founder = device(1);
+        let nonces: Vec<_> = (1..=9)
+            .map(|millisecond| {
+                run.set_clock(millisecond);
+                ok(
+                    run.server.challenge(library, &ChallengeRequest { device_id: founder.device_id() }),
+                    "the challenge",
+                )
+                .nonce
+            })
+            .collect();
+        let mut session = |nonce| {
+            let request = SessionRequest {
+                device_id: founder.device_id(),
+                nonce,
+                signature: founder.sign(&auth_message(library, &nonce)),
+            };
+            run.server.session(library, &request).map(|_| ())
+        };
+        let first = session(nonces[0]);
+        let second = session(nonces[1]);
+        let ninth = session(nonces[8]);
+        assert_eq!((first, second, ninth), (Err(refused(ErrorReply::Unauthorized)), Ok(()), Ok(())));
     }
 );

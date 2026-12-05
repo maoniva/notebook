@@ -1,5 +1,5 @@
 mod http;
-mod socket;
+pub mod socket;
 
 use std::time::Duration;
 
@@ -8,11 +8,10 @@ use serde::de::DeserializeOwned;
 use sync_protocol::{
     AdmissionCounterReply, AdmissionRequest, ChallengeReply, ChallengeRequest, ClaimRequest,
     FetchReply, FetchRequest, LibraryAction, LibraryId, LibraryReply, OkReply, PrepareReply,
-    PullReply, PullRequest, PushReply, PushRequest, Route, ServerAnswer, ServerFailure,
-    SessionReply, SessionRequest, SessionToken, SignedIn, SocketEvent, SocketId, SyncServer,
-    Timestamp, to_json,
+    PullReply, PullRequest, PushReply, PushRequest, Route, ServerAnswer, SessionReply,
+    SessionRequest, SessionToken, SignedIn, SocketEvent, SocketId, SyncServer, to_json,
 };
-use sync_test_server::contract::ContractServer;
+use sync_test_server::contract::WorkerTestBuild;
 
 use crate::contract_scenarios;
 use crate::real_worker::socket::WorkerSocket;
@@ -21,11 +20,10 @@ const WORKER_VARIABLE: &str = "NOTEBOOK_SYNC_WORKER";
 
 struct WorkerServer {
     address: String,
-    lose_next_reply: bool,
     sockets: Vec<WorkerSocket>,
 }
 
-fn worker_server() -> WorkerServer {
+fn worker_server() -> WorkerTestBuild<WorkerServer> {
     let base = std::env::var(WORKER_VARIABLE).unwrap_or_else(|_| {
         panic!("{WORKER_VARIABLE} names no Worker; run these through `livetree task sync-worker`")
     });
@@ -33,29 +31,32 @@ fn worker_server() -> WorkerServer {
         .strip_prefix("http://")
         .unwrap_or(&base)
         .trim_end_matches('/');
-    WorkerServer {
-        address: address.to_owned(),
-        lose_next_reply: false,
-        sockets: Vec::new(),
-    }
+    let hook_address = address.to_owned();
+    WorkerTestBuild::new(
+        WorkerServer {
+            address: address.to_owned(),
+            sockets: Vec::new(),
+        },
+        move |path| call_test_hook(&hook_address, path),
+    )
 }
 
 contract_scenarios!(worker_server());
 
-impl WorkerServer {
-    fn control(&self, path: &str) {
-        let head = http::head("GET", &self.address, path, None);
-        let reply = http::send(&self.address, &head, None)
-            .unwrap_or_else(|failure| panic!("the Worker's test hook {path}: {failure:?}"));
-        assert_eq!(
-            reply.status, 204,
-            "the Worker's test hook {path}: {}",
-            reply.body
-        );
-    }
+fn call_test_hook(address: &str, path: &str) {
+    let head = http::head("GET", address, path, None);
+    let reply = http::send(address, &head, None)
+        .unwrap_or_else(|failure| panic!("the Worker's test hook {path}: {failure:?}"));
+    assert_eq!(
+        reply.status, 204,
+        "the Worker's test hook {path}: {}",
+        reply.body
+    );
+}
 
+impl WorkerServer {
     fn request<T: DeserializeOwned>(
-        &mut self,
+        &self,
         (library, action): (LibraryId, LibraryAction),
         token: Option<SessionToken>,
         body: Option<&str>,
@@ -68,14 +69,11 @@ impl WorkerServer {
             token,
         );
         let reply = http::send(&self.address, &head, body)?;
-        if std::mem::take(&mut self.lose_next_reply) {
-            return Err(ServerFailure::NoReply);
-        }
         http::answer(&reply)
     }
 
     fn post<B: Serialize, T: DeserializeOwned>(
-        &mut self,
+        &self,
         library: LibraryId,
         action: LibraryAction,
         body: &B,
@@ -84,7 +82,7 @@ impl WorkerServer {
     }
 
     fn signed<B: Serialize, T: DeserializeOwned>(
-        &mut self,
+        &self,
         signed: SignedIn,
         action: LibraryAction,
         body: Option<&B>,
@@ -173,22 +171,5 @@ impl SyncServer for WorkerServer {
             .and_then(|index| self.sockets.get_mut(index))
             .map(|socket| socket.events(wait))
             .unwrap_or_default()
-    }
-}
-
-impl ContractServer for WorkerServer {
-    fn set_clock(&mut self, now: Timestamp) {
-        self.control(&format!("/__test/clock/{}", now.get()));
-    }
-
-    fn lose_next_reply(&mut self) {
-        self.lose_next_reply = true;
-    }
-
-    fn set_used_bytes(&mut self, library: LibraryId, bytes: u64) {
-        self.control(&format!(
-            "/__test/used-bytes/{}?bytes={bytes}",
-            library.to_text()
-        ));
     }
 }
