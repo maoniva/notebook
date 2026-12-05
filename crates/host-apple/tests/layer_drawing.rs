@@ -2,10 +2,11 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
-use drawing_skia::{Image, RendererPreparation};
+use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing};
 use host_contract::Frame;
+use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
@@ -160,11 +161,16 @@ fn apple_color_emoji_is_drawn_in_colour_by_core_text_from_its_file() {
 }
 
 #[test]
-fn the_warm_up_frame_is_drawn_off_the_screen_and_presents_nothing() {
+fn a_warm_up_is_drawn_off_the_screen_and_presents_nothing() {
     let mut drawing = layer_drawing();
     drawing.keep_frames_readable();
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    });
 
-    let drawn = drawing.draw_warm_up_frame(&Fonts::bundled().font_data());
+    let drawn = drawing.warm_up(&display_list, Scale(2.0), SIZE);
 
     assert!(drawn.is_ok(), "{drawn:?}");
     assert!(drawing.last_frame().is_none());
@@ -253,4 +259,19 @@ fn an_off_screen_texture_larger_than_every_apple_device_draws_is_refused() {
     });
 
     assert!(refused.is_none());
+}
+
+#[test]
+fn an_off_screen_texture_made_like_a_layer_s_drawable_takes_its_size_and_pixel_format() {
+    let renderer = RendererPreparation::start()
+        .finish()
+        .expect("the Mac's graphics card draws");
+    let like = TextureLike {
+        size: SIZE,
+        pixel_format: MTLPixelFormat::RGBA16Float,
+    };
+
+    let made = renderer.off_screen_texture_like(like);
+
+    assert_eq!(made.map(|texture| texture.like()), Some(like));
 }

@@ -9,6 +9,7 @@ use notebook_notes_sidebar::{
     NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow, SyncStatusLine,
     strip_trailing_gutter,
 };
+use notebook_store::NoteSummary;
 
 use super::NotebookApp;
 use super::toolbar::theme_for;
@@ -56,13 +57,21 @@ impl NotebookApp {
     }
 
     pub(super) fn keep_note_list_in_place(&mut self, time: HostTime) {
-        let marked_row_moved = self.place_note_list(time);
+        self.keep_note_list_in_place_showing(time, None);
+    }
+
+    pub(super) fn keep_note_list_in_place_showing(
+        &mut self,
+        time: HostTime,
+        sample_notes: Option<&[NoteSummary]>,
+    ) {
+        let marked_row_moved = self.place_note_list(time, sample_notes);
         if marked_row_moved {
             self.requests.push(HostRequest::Frame);
         }
     }
 
-    fn place_note_list(&mut self, time: HostTime) -> bool {
+    fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let shows = self.notes_sidebar_shows();
         let stays_put_away =
             !shows && !self.model.open_sidebars().notes && self.sidebars.strip.is_none();
@@ -81,10 +90,15 @@ impl NotebookApp {
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
         let search_rows = self.search_rows();
-        let rows = note_list_rows(
-            &self.library,
-            self.model.note_list_shows(),
-            search_rows.as_deref(),
+        let rows = sample_notes.map_or_else(
+            || {
+                note_list_rows(
+                    &self.library,
+                    self.model.note_list_shows(),
+                    search_rows.as_deref(),
+                )
+            },
+            NoteListRows::Notes,
         );
         let notebook_scroller_first = self.view.is_none()
             && self.host_state.is_some_and(|state| {
@@ -205,7 +219,7 @@ impl NotebookApp {
             self.sidebars.note_row_menu = None;
         }
         self.sidebars.note_actions.advance(time);
-        let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time);
+        let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
     }
 
     pub(super) fn note_list_wake_at(&self) -> Option<HostTime> {

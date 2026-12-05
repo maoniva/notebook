@@ -95,7 +95,7 @@ struct ScrollerPlace {
 /// already reported is not reported again, and nothing is reported of a scroller that does not live.
 #[derive(Debug)]
 pub struct ScrollerHost<A: App> {
-    app: A,
+    pub(crate) app: A,
     state: HostState,
     view: ViewSize,
     frame_wanted: bool,

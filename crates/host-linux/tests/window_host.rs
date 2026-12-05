@@ -281,6 +281,33 @@ fn the_app_is_woken_once_the_time_it_asked_for_comes() {
 }
 
 #[test]
+fn a_wake_is_due_from_the_time_the_app_asked_for_until_it_is_woken() {
+    let mut host = WindowHost::new(
+        RecordingApp::responding(|kind| match kind {
+            HostEventKind::Started(_) => {
+                vec![HostRequest::WakeAt(HostTime(Duration::from_millis(100)))]
+            }
+            _ => Vec::new(),
+        }),
+        AT_SCALE_TWO,
+        AT_START,
+    );
+
+    let due_before = host.wake_is_due(HostTime(Duration::from_millis(99)));
+    let due_at = host.wake_is_due(HostTime(Duration::from_millis(100)));
+    host.wake_if_due(HostTime(Duration::from_millis(100)));
+
+    assert_eq!(
+        (
+            due_before,
+            due_at,
+            host.wake_is_due(HostTime(Duration::from_millis(120)))
+        ),
+        (false, true, false)
+    );
+}
+
+#[test]
 fn a_host_service_is_answered_as_unavailable_once_the_turn_ends() {
     let mut host = WindowHost::new(
         RecordingApp::responding(|kind| match kind {

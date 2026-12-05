@@ -1,11 +1,9 @@
 use drawing::FrameRenderer;
-use drawing_skia::{
-    Image, ImageSize, OffScreenDrawing, ProcessorRenderer, WARM_UP_FRAME_SIZE, warm_up_frame,
-};
+use drawing_skia::{Image, ImageSize, OffScreenDrawing, ProcessorRenderer};
 use geometry::Scale;
 use stored_images::{DrawnOn, compare_pixels};
 
-use crate::warm_up_frame::fonts;
+use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
 
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 const ENGINE: &str = "Ganesh";
@@ -14,8 +12,8 @@ const ENGINE: &str = "Graphite";
 
 #[test]
 fn a_frame_drawn_off_screen_is_what_the_processor_draws_and_says_where_its_time_went() {
-    let display_list = warm_up_frame(&fonts());
-    let mut processor_image = Image::blank(ImageSize::from(WARM_UP_FRAME_SIZE));
+    let display_list = every_kind_of_item(&fonts());
+    let mut processor_image = Image::blank(ImageSize::from(EVERY_KIND_OF_ITEM_SIZE));
     ProcessorRenderer::new()
         .draw_frame(&display_list, Scale(1.0), &mut processor_image)
         .unwrap();
@@ -27,7 +25,7 @@ fn a_frame_drawn_off_screen_is_what_the_processor_draws_and_says_where_its_time_
     let frames: Vec<_> = (0..3)
         .map(|_| {
             off_screen
-                .draw(&display_list, Scale(1.0), WARM_UP_FRAME_SIZE)
+                .draw(&display_list, Scale(1.0), EVERY_KIND_OF_ITEM_SIZE)
                 .unwrap()
         })
         .collect();
@@ -43,7 +41,10 @@ fn a_frame_drawn_off_screen_is_what_the_processor_draws_and_says_where_its_time_
     );
     assert_eq!(
         (drawn.width(), drawn.height()),
-        (WARM_UP_FRAME_SIZE.width, WARM_UP_FRAME_SIZE.height)
+        (
+            EVERY_KIND_OF_ITEM_SIZE.width,
+            EVERY_KIND_OF_ITEM_SIZE.height
+        )
     );
     let compared = compare_pixels(
         processor_image.premultiplied_rgba(),

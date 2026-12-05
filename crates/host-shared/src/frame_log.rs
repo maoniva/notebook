@@ -186,10 +186,11 @@ impl FrameLog {
         ));
     }
 
-    /// Writes that the warm-up frame was drawn, in the time it took, with how many kept pipelines were read for it
-    /// where the host keeps them, or why it was not drawn.
-    pub fn warm_up_frame_drawn(
+    /// Writes that the warm-up's display list numbered `number` was drawn, in the time it took, with how many kept
+    /// pipelines were read so far where the host keeps them, or why it was not drawn.
+    pub fn warm_up_drawn(
         &self,
+        number: usize,
         drawn: Result<Duration, String>,
         kept_pipelines_read: Option<usize>,
     ) {
@@ -203,7 +204,7 @@ impl FrameLog {
             }
             Err(why) => why,
         };
-        self.happening("warm-up frame drawn", &details);
+        self.happening("warm-up drawn", &format!("number={number} {details}"));
     }
 
     /// Writes that the graphics card is ready, with what its `preparation` says, and the renderer's `details`.

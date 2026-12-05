@@ -453,6 +453,10 @@ impl App for NotebookApp {
         outcome
     }
 
+    fn warm_up_display_list(&mut self, number: usize) -> Option<::drawing::DisplayList> {
+        self.warm_up_view(number)
+    }
+
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.remember_selection_head_note();
         self.draw_frame_for(request)

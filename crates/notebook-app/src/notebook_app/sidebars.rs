@@ -16,13 +16,15 @@ use notebook_editor::{Action, ChromeRegion, NamedAction, OpenSidebars, Sidebar};
 use notebook_store::{SavedSidebar, SavedSidebars};
 use notebook_view::ViewportAnchor;
 
+mod warm_up;
+
 use super::NotebookApp;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
     pub(super) strip: Option<interface_kit::SidebarStrip>,

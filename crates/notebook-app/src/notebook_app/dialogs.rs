@@ -20,7 +20,7 @@ use super::keyboard_focus::NOTEBOOK_VIEW;
 
 /// The one dialog that shows, over everything: one that makes, renames or deletes a notebook, the calendar that sets
 /// a note's written day as a finger shows it, or one that asks before a note is deleted.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum OpenDialog {
     /// A dialog of the notebook switcher's.
     Notebook(NotebookDialog),

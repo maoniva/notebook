@@ -1,7 +1,17 @@
 use drawing::FrameSize;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_metal::MTLTexture;
+use objc2_metal::{MTLPixelFormat, MTLTexture};
+
+/// What a texture is made as, for drawing off the screen as a frame onto it would be drawn: its size in device pixels
+/// and its pixel format, with one sample to a pixel, as every layer's drawable has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextureLike {
+    /// The width and height, in device pixels.
+    pub size: FrameSize,
+    /// The pixel format.
+    pub pixel_format: MTLPixelFormat,
+}
 
 /// A Metal texture a frame is drawn onto, such as the texture of a layer's next drawable.
 ///
@@ -48,6 +58,15 @@ impl MetalTexture {
             texture,
             readable: false,
             drawn_frame: None,
+        }
+    }
+
+    /// What the texture is made as: its size and pixel format.
+    #[must_use]
+    pub fn like(&self) -> TextureLike {
+        TextureLike {
+            size: self.size(),
+            pixel_format: self.texture.pixelFormat(),
         }
     }
 

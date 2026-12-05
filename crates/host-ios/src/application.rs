@@ -1,7 +1,6 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing::FontData;
 use drawing_skia::RendererPreparation;
 use host_contract::{App, Lifecycle};
 use objc2::rc::{Allocated, Retained};
@@ -30,7 +29,6 @@ thread_local! {
 struct WaitingLaunch {
     launch: Launch,
     renderer_preparation: RendererPreparation,
-    warm_up_fonts: Option<Vec<FontData>>,
 }
 
 /// Runs `app` until the platform ends the process. The graphics card is made ready on a thread of its own from the
@@ -52,7 +50,6 @@ pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
                 timing: Timing { started, frame_log },
             },
             renderer_preparation,
-            warm_up_fonts: options.first_use.warm_up_fonts,
         }));
     });
     let _ = (AppDelegate::class(), SceneDelegate::class());
@@ -143,7 +140,7 @@ impl SceneDelegate {
         if let Some(scroll_view) = &scroll_view {
             match waiting.renderer_preparation.finish() {
                 Ok(renderer) => {
-                    scroll_view.use_renderer(renderer, waiting.warm_up_fonts.as_deref());
+                    scroll_view.use_renderer(renderer);
                 }
                 Err(unavailable) => scroll_view.with_frame_log(|frame_log| {
                     note_unavailable(&unavailable.to_string(), frame_log);

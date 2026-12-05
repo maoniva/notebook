@@ -83,7 +83,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
             .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
         Err(_) => FirstUseArrangement::KEPT,
     };
-    let first_use = FirstUse::arranged(first_use_arrangement, opened.app.font_data());
+    let first_use = FirstUse::arranged(first_use_arrangement);
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,

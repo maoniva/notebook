@@ -1,11 +1,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use drawing::{DisplayList, FontData, FrameRenderer, FrameSize};
-use drawing_skia::{
-    DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE,
-    warm_up_frame,
-};
+use drawing::{DisplayList, FrameRenderer, FrameSize};
+use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
 use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
@@ -198,21 +195,26 @@ impl LayerDrawing {
         self.finished_frames()
     }
 
-    /// Draws the warm-up frame of `fonts` onto a texture off the screen, so that the graphics card's pipelines for
-    /// every kind of display item are compiled before the first frame, and gives how long it took on the main
-    /// thread.
+    /// Warms the renderer up with `display_list` at `scale`, as the layer's drawable of `size` device pixels would
+    /// show it, off the screen, so that the graphics card's pipelines a frame showing it needs are compiled before
+    /// it, and gives how long it took on the main thread.
     ///
     /// # Errors
     ///
-    /// Returns [`NotPresented::NotDrawn`] when the device made no texture or Skia did not draw the frame.
-    pub fn draw_warm_up_frame(&mut self, fonts: &[FontData]) -> Result<Duration, NotPresented> {
+    /// Returns [`NotPresented::NotDrawn`] when the device made no texture or Skia did not draw it.
+    pub fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        size: FrameSize,
+    ) -> Result<Duration, NotPresented> {
         let started = Instant::now();
-        let mut texture = self
-            .renderer
-            .off_screen_texture(WARM_UP_FRAME_SIZE)
-            .ok_or(NotPresented::NotDrawn(NotDrawn::TextureNotDrawable))?;
+        let like_the_layer = TextureLike {
+            size,
+            pixel_format: self.layer.pixelFormat(),
+        };
         self.renderer
-            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut texture)
+            .warm_up_like(display_list, scale, like_the_layer)
             .map_err(NotPresented::NotDrawn)?;
         Ok(started.elapsed())
     }

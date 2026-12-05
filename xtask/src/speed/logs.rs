@@ -77,6 +77,32 @@ impl Log {
             .collect()
     }
 
+    /// Whether a line is for `moment`.
+    pub fn has(&self, moment: &str) -> bool {
+        let prefix = format!("{moment}: ");
+        self.text.lines().any(|line| line.starts_with(&prefix))
+    }
+
+    /// The quoted text named `name` on every line for `moment` that follows the first line for `after`, in order,
+    /// or none when no line is for `after`.
+    pub fn quoted_after(&self, after: &str, moment: &str, name: &str) -> Vec<String> {
+        let (after, prefix, quoted) = (
+            format!("{after}: "),
+            format!("{moment}: "),
+            format!("{name}=\""),
+        );
+        self.text
+            .lines()
+            .skip_while(|line| !line.starts_with(&after))
+            .filter_map(|line| line.strip_prefix(&prefix))
+            .filter_map(|line| {
+                let start = line.find(&quoted)? + quoted.len();
+                let length = line[start..].find('"')?;
+                Some(line[start..start + length].to_owned())
+            })
+            .collect()
+    }
+
     /// Every frame presented, in order.
     pub fn presented_frames(&self) -> Result<Vec<PresentedFrame>, String> {
         self.text

@@ -1,7 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
-use drawing::FontData;
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
 use objc2::rc::{Retained, Weak};
@@ -24,11 +23,12 @@ use super::trackpad_haptics::TrackpadHaptics;
 use host_apple::{
     MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, signed_for_keychain,
 };
-use host_shared::FrameLog;
+use host_shared::{FirstUse, FrameLog, WarmUp};
 
 mod following;
 mod input;
 mod placing;
+mod warming_up;
 
 use following::Following;
 
@@ -38,8 +38,7 @@ pub struct Starting {
     pub app: Box<dyn App>,
     pub timing: Timing,
     pub renderer: GraphicsCardRenderer,
-    /// When given, the fonts of a warm-up frame drawn off the screen before the first frame.
-    pub warm_up_fonts: Option<Vec<FontData>>,
+    pub first_use: FirstUse,
 }
 
 /// When the program started, and the frame log, if there is one.
@@ -55,6 +54,7 @@ struct Running {
     views: HostViews,
     visible: bool,
     keys: KeysToApp,
+    warm_up: WarmUp,
 }
 
 pub struct ContentViewIvars {
@@ -62,6 +62,7 @@ pub struct ContentViewIvars {
     ended: Cell<bool>,
     window_focused: Cell<bool>,
     lay_out_again: Cell<Option<MainThreadWake>>,
+    warm_up_step: Cell<Option<MainThreadWake>>,
     following: RefCell<Following>,
 }
 
@@ -256,19 +257,10 @@ impl HostContentView {
             app,
             timing,
             renderer,
-            warm_up_fonts,
+            first_use,
         } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer);
-        if let Some(fonts) = warm_up_fonts {
-            let drawn = views.drawing.draw_warm_up_frame(&fonts);
-            if let Some(frame_log) = &timing.frame_log {
-                frame_log.warm_up_frame_drawn(
-                    drawn.map_err(|not_presented| not_presented.reason()),
-                    None,
-                );
-            }
-        }
+        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer);
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),
@@ -277,12 +269,14 @@ impl HostContentView {
             views,
             visible: true,
             keys: KeysToApp::default(),
+            warm_up: WarmUp::new(&first_use),
         };
         let this = Self::alloc(mtm).set_ivars(ContentViewIvars {
             running: RefCell::new(running),
             ended: Cell::new(false),
             window_focused: Cell::new(false),
             lay_out_again: Cell::new(None),
+            warm_up_step: Cell::new(None),
             following: RefCell::new(Following::default()),
         });
         // SAFETY: `initWithFrame:` is NSView's designated initialiser, and takes a rectangle.
@@ -301,6 +295,10 @@ impl HostContentView {
                     content_view.setNeedsLayout(true);
                 }
             })));
+        content_view
+            .ivars()
+            .warm_up_step
+            .set(Some(content_view.warm_up_step_wake()));
         content_view
     }
 
@@ -458,7 +456,7 @@ impl HostContentView {
             }
             (None, None) => return false,
         };
-        let _ = lay_out_pass(
+        let presented = lay_out_pass(
             host,
             &mut running.views,
             now,
@@ -469,7 +467,9 @@ impl HostContentView {
         {
             lay_out_again.wake();
         }
-        host.wants_close()
+        let wants_close = host.wants_close();
+        self.after_lay_out_pass(running, presented);
+        wants_close
     }
 
     /// Whether the app agreed to close the window and the program is ending.

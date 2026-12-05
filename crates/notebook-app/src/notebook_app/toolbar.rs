@@ -17,7 +17,7 @@ use notebook_toolbar::{
 use super::NotebookApp;
 use crate::caret_placing::NotesShift;
 
-fn toolbar_width(state: HostState) -> f32 {
+pub(super) fn toolbar_width(state: HostState) -> f32 {
     width_for_toolbar(&input_room(state), state.abilities.primary_pointer)
 }
 

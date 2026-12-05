@@ -21,6 +21,7 @@ mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
 mod thread_wakes;
+mod warm_up;
 
 pub use fallback_preferences::fallback_preferences;
 pub use first_use::{FirstUse, FirstUseArrangement};
@@ -34,3 +35,4 @@ pub use platform_clipboard::{
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
 pub use thread_wakes::ThreadWakes;
+pub use warm_up::{AppActivity, WarmUp};

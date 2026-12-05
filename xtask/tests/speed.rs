@@ -383,7 +383,7 @@ fn speed_with_an_unknown_measurement_lists_the_measurements() {
          sidebars   opens and closes the info sidebar and the notes sidebar over the large generated library\n  \
          first-use  launches the program as after an install and again later, each time opening, scrolling, typing \
          and opening each sidebar, in the arrangement for a first use the program keeps\n  \
-         first-use-arrangements takes first-use in each arrangement for a first use: nothing, the warm-up frame, the \
+         first-use-arrangements takes first-use in each arrangement for a first use: nothing, the warm-up, the \
          kept pipelines and both\n"
     );
     assert!(!outcome.succeeded);

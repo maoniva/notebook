@@ -7,3 +7,4 @@ mod macos_pasteboard;
 mod macos_scroll_passing;
 mod macos_window_growing;
 mod scroller_host_requests;
+mod scroller_warm_up;

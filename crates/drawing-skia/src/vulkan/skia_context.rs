@@ -9,7 +9,9 @@ use skia_safe::{ColorType, Surface};
 
 use super::backend_context::with_backend_context;
 use super::device::VulkanDevice;
-use super::kept_pipelines::KeptPipelines;
+use super::kept_pipelines::{
+    KeptPipelines, ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound, StoredProgram,
+};
 use super::swapchain::AcquiredImage;
 
 /// Skia's Ganesh context, with the pipelines it keeps between launches when it keeps them, which it is dropped
@@ -54,10 +56,39 @@ impl GaneshContext {
     pub fn kept_pipelines_read(&self) -> usize {
         self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())
     }
+
+    /// The programs kept in memory for the session, while they are kept there.
+    pub fn programs_in_memory(&self) -> ProgramsInMemory {
+        self.kept_pipelines
+            .as_ref()
+            .map_or_else(ProgramsInMemory::default, |kept| kept.programs_in_memory())
+    }
+
+    /// The programs built from memory since this was last asked, when any were built or kept since.
+    pub fn take_programs_built_from_memory(&self) -> Option<ProgramsBuiltFromMemory> {
+        self.kept_pipelines.as_ref()?.take_built_from_memory()
+    }
+
+    /// Whether the programs Ganesh compiles are named, which they are while pipelines are kept in a folder or
+    /// named.
+    pub fn names_programs(&self) -> bool {
+        self.kept_pipelines
+            .as_ref()
+            .is_some_and(|kept| kept.names())
+    }
+
+    /// The programs Ganesh compiled since this was last asked, while pipelines are kept or named, and none otherwise.
+    pub fn take_compiled_programs(&self) -> Vec<StoredProgram> {
+        self.kept_pipelines
+            .as_ref()
+            .map_or_else(Vec::new, |kept| kept.take_compiled())
+    }
 }
 
 /// Skia's Ganesh context on the device's instance, device and queue, which keeps its pipelines in `pipeline_folder`
-/// when it is given, on a target where they can be kept.
+/// when it is given, names the programs it compiles when it keeps them or `names_programs` asks, and keeps each it
+/// compiles in memory for the session within `programs_in_memory` when it is given, on a target where they can be
+/// kept.
 ///
 /// # Errors
 ///
@@ -65,9 +96,21 @@ impl GaneshContext {
 pub fn graphics_card_context(
     device: &VulkanDevice,
     pipeline_folder: Option<PathBuf>,
+    names_programs: bool,
+    programs_in_memory: Option<ProgramsInMemoryBound>,
 ) -> Result<GaneshContext, String> {
     let mut options = ContextOptions::new();
-    let mut kept_pipelines = pipeline_folder.and_then(KeptPipelines::in_folder);
+    let kept_pipelines = match pipeline_folder {
+        Some(folder) => KeptPipelines::in_folder(folder),
+        None if names_programs || programs_in_memory.is_some() => KeptPipelines::nowhere(),
+        None => None,
+    };
+    let kept_pipelines =
+        kept_pipelines.map(|kept| if names_programs { kept.naming() } else { kept });
+    let mut kept_pipelines = match programs_in_memory {
+        Some(bound) => kept_pipelines.map(|kept| kept.keeping_in_memory(bound)),
+        None => kept_pipelines,
+    };
     if let Some(kept_pipelines) = &mut kept_pipelines {
         // SAFETY: the context is made into a `GaneshContext` beside them, which drops it first.
         unsafe { kept_pipelines.hand_to(&mut options) };
@@ -83,16 +126,25 @@ pub fn graphics_card_context(
     })
 }
 
+/// The colour type Skia draws an image of `format` in, for the formats Skia draws a swapchain's images in.
+pub const fn color_type_of(format: ash::vk::Format) -> Option<ColorType> {
+    match format {
+        ash::vk::Format::B8G8R8A8_UNORM => Some(ColorType::BGRA8888),
+        ash::vk::Format::R8G8B8A8_UNORM => Some(ColorType::RGBA8888),
+        _ => None,
+    }
+}
+
 /// A Skia surface whose pixels are the swapchain's image `acquired`, which the caller presents once Skia has drawn
 /// and flushed it.
 pub fn surface_of_swapchain_image(
     context: &mut DirectContext,
     acquired: &AcquiredImage,
 ) -> Option<Surface> {
-    let (format, color_type) = match acquired.format {
-        ash::vk::Format::B8G8R8A8_UNORM => (skia_vk::Format::B8G8R8A8_UNORM, ColorType::BGRA8888),
-        ash::vk::Format::R8G8B8A8_UNORM => (skia_vk::Format::R8G8B8A8_UNORM, ColorType::RGBA8888),
-        _ => return None,
+    let color_type = color_type_of(acquired.format)?;
+    let format = match color_type {
+        ColorType::BGRA8888 => skia_vk::Format::B8G8R8A8_UNORM,
+        _ => skia_vk::Format::R8G8B8A8_UNORM,
     };
     // SAFETY: the image is the swapchain's, which outlives this surface: the surface is dropped once its frame is
     // flushed, before the swapchain is made again or dropped.

@@ -10,7 +10,7 @@
 # posts on 127.0.0.1. In a simulator livetree leases, each run installs the bundle, launches it with
 # NOTEBOOK_MEASURING_STARTS_ITSELF and NOTEBOOK_FRAME_LOG set, waits for the post of the whole pass, holds it and
 # uninstalls the bundle, so that each run is a first launch after an install. The posts and each run's frame log stay
-# in /var/tmp/notebook-rust/measuring-simulator; the frame log says whether the warm-up frame was drawn, which the
+# in /var/tmp/notebook-rust/measuring-simulator; the frame log says how many warm-up views were drawn, which the
 # arrangement for a first use decides (NOTEBOOK_FIRST_USE, or the kept one). It fails when a run is over a budget.
 # The frame log is written first under ~/Library/Caches/notebook-measuring-simulator, since `simctl launch --stderr`
 # cannot write under /var/tmp (docs/machines.md), and the folder is deleted once each log is copied out.
@@ -101,7 +101,7 @@ while [ "$run" -le "$runs" ]; do
     whole=$(ls "$results_folder"/posts/*-itself-whole.json 2>/dev/null | tail -n 1)
     if [ "$whole_came" = 1 ]; then
         cp "$whole" "$run_folder/whole.json"
-        echo "run $run: warm-up frames drawn: $(grep -c 'warm-up frame drawn' "$run_folder/frame-log.txt" || true)"
+        echo "run $run: warm-up views drawn: $(grep -c 'warm-up drawn' "$run_folder/frame-log.txt" || true)"
         python3 -I "$tools_folder/measuring-listener.py" hold "$run_folder/whole.json" "$drawing_budget" \
             "$refreshes_budget" || over=1
     fi

@@ -11,7 +11,7 @@
 //! thread of its own, joining the oldest library whose key iCloud Keychain holds, or starting one: through the test
 //! key stores with an address from `NOTEBOOK_SYNC_SERVER` in a developer build, and through the app's own only with
 //! the one built in. On any platform other than iOS it stops at once with an error.
-//! `NOTEBOOK_FIRST_USE` names the arrangement for a first use, `nothing` or `warm-up-frame`, as on the Mac; with none
+//! `NOTEBOOK_FIRST_USE` names the arrangement for a first use, `nothing` or `warm-up`, as on the Mac; with none
 //! it takes the one the programs keep. The text input scenarios run `notebook-ios-scenarios` and the measuring build
 //! runs `notebook-ios-measuring` instead, neither of which this program contains.
 
@@ -82,7 +82,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
             .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
         Err(_) => FirstUseArrangement::KEPT,
     };
-    let first_use = FirstUse::arranged(first_use_arrangement, opened.app.font_data());
+    let first_use = FirstUse::arranged(first_use_arrangement);
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,

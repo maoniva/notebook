@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use drawing::FrameSize;
+use drawing::{DisplayList, FrameSize};
 use geometry::{
     Insets, Point, Scale, Size, Vector, pixels_from_device, pixels_from_f64, whole_pixels_u16,
 };
@@ -20,10 +20,10 @@ mod services;
 mod window_changes;
 
 use super::window_placing::WindowPlacing;
-use host_shared::ThreadWakes;
 pub use host_shared::WheelDelta;
 use host_shared::fallback_preferences;
 use host_shared::{PlatformClipboard, PlatformKeyStore};
+use host_shared::{ThreadWakes, WarmUp};
 use input_method::InputMethodPushes;
 pub use input_method::{
     InputMethodEvent, InputMethodRequest, InputMethodState, MOST_SURROUNDING_TEXT_BYTES,
@@ -174,6 +174,11 @@ impl<A: App> WindowHost<A> {
         frame
     }
 
+    /// The next display list `warm_up` takes from the app, while the app is idle.
+    pub fn warm_up_display_list(&mut self, warm_up: &mut WarmUp) -> Option<(usize, DisplayList)> {
+        warm_up.next_display_list(&mut self.app)
+    }
+
     /// The size a frame is drawn at: the surface's, in device pixels. A frame drawn for an earlier size is drawn
     /// as it is, clipped or with nothing beyond it, and never stretched.
     pub fn frame_size(&self) -> FrameSize {
@@ -193,9 +198,15 @@ impl<A: App> WindowHost<A> {
         self.wake_at
     }
 
+    /// Whether the time the app asked to be woken at has come by `now`, and it is not woken yet.
+    #[must_use]
+    pub fn wake_is_due(&self, now: HostTime) -> bool {
+        self.wake_at.is_some_and(|wake_at| wake_at <= now)
+    }
+
     /// Wakes the app if the time it asked to be woken at has come by `now`.
     pub fn wake_if_due(&mut self, now: HostTime) {
-        if self.wake_at.is_some_and(|wake_at| wake_at <= now) {
+        if self.wake_is_due(now) {
             self.wake_at = None;
             self.deliver(now, HostEventKind::Wake);
         }

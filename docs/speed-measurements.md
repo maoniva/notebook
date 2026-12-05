@@ -69,7 +69,8 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
 | Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land. The budget is 55 ms, about a quarter above the slowest, 44.41 ms |
 | Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing |
 | Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing |
-| No stutter on a first use on Linux: the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the wheel, typing and opening each sidebar (`first-use`, ticket #301) | `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | **Not held**: 33.5, 45.1 and 36.5 ms over three runs, the notes sidebar's first opening (#497); the budget is two refreshes, 33.3 ms |
+| No stutter on a first use on Linux: the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the wheel, typing and opening each sidebar (`first-use`, ticket #301) | `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | Not held by #301: 33.5, 45.1 and 36.5 ms over three runs, the notes sidebar's first opening; held since #497, with the app's views warmed up: 22.8, 25.7 and 24.2 ms over three runs; the budget is two refreshes, 33.3 ms |
+| No stutter on a later launch on Linux: the slowest frame after the first of 5 later launches, each opening, scrolling with the wheel, typing and opening each sidebar, with the caches the launch after an install filled (`first-use`, #497) | `FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | 23.0, 20.7 and 23.7 ms over three runs with the warm-up; 20 to 26 ms in every arrangement by #301; the budget is two refreshes, 33.3 ms |
 
 - The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
   because its launch read adds the library file's text layout environment, which writes to the file and waits for
@@ -177,6 +178,81 @@ frame is 3.9 ms under nothing's, within nothing's spread of 11.3 ms, and on a la
 already makes quick, every arrangement's slowest frame is within 20 to 26 ms. So the program draws no warm-up frame and
 keeps no pipelines (`NOTEBOOK_FIRST_USE` unset), and `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` is recorded as not held
 until #497.
+
+### With the app's views warmed up
+
+Measured on 5 December 2026 by #497, three runs of `livetree task speed -- first-use-arrangements` at one sitting,
+on the same machine, monitor, library and launches as above. The warm-up is now the app's own views: once the first
+frame is presented, the host draws, one a step while the app is idle, display lists the app draws with its own code
+(`App::warm_up_display_list`): each sidebar at three points of its slide open, wholly open and at 60, 200 and 350 ms
+into its slide shut, the notes sidebar first, with a few sample notes in the note list while the notebook's notes are not read
+yet. Each is drawn off the screen into a texture of the swapchain's format, at the window's size and scale. These runs
+took 14 of them; the slivers below made 20, and the note order menu, a note dialog and the new note control 23.
+
+| Run | Arrangement | Cold open after an install | Slowest frame after the first, after an install | Cold open, later launch | Slowest frame after the first, later launch |
+|---|---|---|---|---|---|
+| 1 | Nothing | 171.4 (156.2 to 181.0) | 33.0 (18.7 to 37.0) | 127.8 (95.4 to 128.6) | 20.1 (19.3 to 21.4) |
+| 1 | The warm-up | 176.1 (147.9 to 184.1) | 21.5 (19.2 to 22.8) | 126.2 (104.4 to 129.9) | 19.7 (19.5 to 23.0) |
+| 1 | The kept pipelines | 156.8 (154.4 to 181.6) | 34.5 (30.7 to 35.9) | 119.5 (95.7 to 123.0) | 20.8 (19.2 to 25.7) |
+| 1 | Both | 179.6 (151.4 to 186.4) | 20.8 (19.4 to 23.4) | 122.2 (102.0 to 124.1) | 22.3 (20.6 to 25.8) |
+| 2 | Nothing | 158.9 (149.2 to 173.0) | 32.6 (32.4 to 36.1) | 127.1 (123.7 to 141.5) | 21.4 (20.4 to 24.1) |
+| 2 | The warm-up | 177.8 (172.3 to 178.8) | 22.1 (19.6 to 25.7) | 125.6 (100.3 to 127.8) | 19.6 (19.0 to 20.7) |
+| 2 | The kept pipelines | 158.6 (156.8 to 181.2) | 35.7 (20.0 to 36.4) | 117.7 (98.2 to 125.3) | 21.1 (19.4 to 23.2) |
+| 2 | Both | 157.3 (155.0 to 182.9) | 21.5 (19.6 to 23.0) | 122.3 (108.6 to 123.2) | 20.8 (19.6 to 25.7) |
+| 3 | Nothing | 177.9 (158.6 to 180.3) | 33.0 (25.0 to 34.6) | 125.4 (102.1 to 126.1) | 20.8 (20.2 to 22.5) |
+| 3 | The warm-up | 168.7 (157.1 to 178.8) | 20.7 (19.7 to 24.2) | 99.3 (92.5 to 127.2) | 19.9 (18.6 to 23.7) |
+| 3 | The kept pipelines | 180.4 (179.7 to 183.8) | 36.6 (23.8 to 45.7) | 121.7 (96.8 to 123.6) | 20.6 (20.3 to 21.8) |
+| 3 | Both | 181.3 (176.8 to 183.1) | 21.9 (19.3 to 28.2) | 99.7 (87.8 to 127.3) | 21.9 (20.0 to 23.7) |
+
+After an install the first view's step took 13.8 to 16.1 ms and each other 0.8 to 11.6 ms; on a later launch the first
+took 4.6 to 6.0 ms. `speed` names each program Ganesh compiles after the warm-up has ended: none in the warm-up's 15
+launches, and two in one launch of both in the third run, a plain quad and a layer's image, each under a rectangular
+clip (`docs/not-yet.md`).
+
+**Kept: the warm-up.** It holds the slowest frame after the first after an install in all three runs, as both does,
+and nothing and the kept pipelines miss it in all three; the kept pipelines add nothing to the warm-up. So the
+program keeps the warm-up alone (`FirstUse::KEPT_ARRANGEMENT`), `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` is held, and
+`FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS` holds in every arrangement.
+
+After these runs the warm-up's slide shut gained slivers of 4.7, 1.5 and 0.4 px at 215, 235 and 245 ms, beside
+8.3 px at 200 ms and the sidebar gone at 350 ms, 20 views in all, for the frame on the Mac in which the notes sidebar
+vanishes (below); a build of 18 views without the point at 350 ms was measured first. One
+`first-use` run with the kept arrangement set to both, for the names of the programs, and 30 more views of the notes
+sidebar sliding shut every 2 ms from 200 to 258 ms: in each of its 5 launches after an install the 0.4 px sliver
+compiled the two programs the third run had compiled after the warm-up, and nothing compiled after the 18 views, nor
+after the warm-up ended. Its slowest frame after the first was 25.5 ms after an install and 22.4 ms later. `first-use` runs of the warm-up alone, as the program keeps it, held both budgets with 18 views, the slowest frame after the first 19.2 ms (18.8 to 24.6) after an install and 20.0 ms (18.6 to 22.5) later, and with the 20 views, 21.0 ms (19.4 to 22.9) after an install and 20.2 ms (19.5 to 21.1) later.
+
+`livetree task warm-up-check` on 5 December 2026 drove the 246 scripts that run on Linux, on the software driver,
+with the warm-up and the programs named. With the 20 views as they stood, 144 compiled a program after the warm-up,
+and 145 with no warm-up. Most were programs the warm-up had compiled, built again: Ganesh builds a program apart for
+each clip, batch and render pass it is drawn under, though it stores them under one key. Drawing each view again
+cut by a clip on whole pixels and one item of each kind alone left 116; the note order menu, a note dialog and the
+new note control as views left 79, the toolbar's and the selection's above all (`docs/not-yet.md`).
+A `first-use` run of the warm-up alone with these 23 views held both budgets, the slowest frame after the first
+21.9 ms (20.1 to 25.3) after an install and 20.5 ms (18.7 to 25.7) later. Its steps took 9.4 to 25.4 ms for the first
+view and 1.7 to 15.2 ms for the others.
+
+After merging main, 261 scripts ran on Linux, and the warm-up check found 82 that compiled a program after the
+warm-up. Those 82 rebuilt 108 programs, and 11 of them compiled 15 programs the warm-up never readied. The renderer
+now keeps in memory, for the session, each program it compiles while it warms up, so a rebuild reads the compiled
+shaders and only makes the pipeline. With it, the check found 11 scripts compiling after the warm-up. None of them
+rebuilt a program; the programs they compiled are the same 15 the warm-up never readied. 109 rebuilds read the
+program from memory. One script kept at most 33 programs, 149,316 bytes. Three `first-use` runs at one sitting, the
+warm-up alone, held every budget:
+
+- Slowest frame after the first, after an install: 24.8, 21.9 and 24.7 ms (medians 20.5, 20.9 and 22.8).
+- Slowest frame after the first, later: 24.9, 24.1 and 23.3 ms.
+- Cold open after an install: 175.7, 167.5 and 164.8 ms.
+
+Against the three runs before, the frames are within their spread. In the last run's 10 launches, memory held at
+most 27 programs, 116,608 bytes.
+
+A 24th view then drew the toolbar and the new note control with a control hovered, held and on, and the toolbar
+in a narrower room too. With it the check found 3 scripts compiling after the warm-up, none rebuilding a program
+(`docs/not-yet.md`). 12 rebuilds read the program from memory, and one script kept at most 35 programs, 156,688
+bytes. A `first-use` run with the 24 views held every budget. The slowest frame after the first was
+22.3 ms (20.5 to 25.5) after an install and 21.9 ms (20.2 to 26.9) later, and the cold open after an install
+174.7 ms.
 
 ## On the Mac
 
@@ -362,6 +438,37 @@ frame there. The cold open is the median, from the fastest to the slowest.
   each).
 - An earlier run on 5 December 2026 lost the warm-up frame's launches after the first two to windows that opened off
   the agent display (`docs/machines.md`); the table is from the run after, which counted all ten.
+
+### A first use on the Mac with the app's views warmed up
+
+Measured on 5 December 2026 by #497 with `tools/first-use-mac.sh nothing warm-up`, three runs at one sitting, on the
+same Mac, display, library and launches as above, at a load average of 4.6 to 6.1. The macOS host warms up as the
+Linux host does, once its first frame is presented, one of the app's 20 views a step from a run loop source while the
+app wants no layout and no frame, each drawn off the screen into a texture like the layer's (`BGRA8Unorm`) at the
+window's size and scale. Each cell lists each launch's slowest frame after the first, the app's part and the drawing
+on the main thread, in milliseconds; the cold opens' medians were 716 to 729 ms after an install and 216 to 224 ms
+later, alike in both arrangements.
+
+| Run | Arrangement | After an install | Later |
+|---|---|---|---|
+| 1 | Nothing | 126.1, 114.0, 136.1, 112.5, 114.8 | 115.3, 115.6, 7.3, 10.0, 9.7 |
+| 1 | The warm-up | 6.8, 34.7, 6.4, 8.8, 6.9 | 6.3, 7.8, 8.2, 37.1, 36.4 |
+| 2 | Nothing | 117.2, 116.1, 114.3, 114.0, 113.7 | 173.5, 9.9, 8.3, 6.9, 40.1 |
+| 2 | The warm-up | 6.7, 8.4, 6.8, 6.5, 21.2 | 13.5, 10.1, 8.7, 10.7, 8.5 |
+| 3 | Nothing | 130.1, 112.4, 135.7, 119.3, 118.5 | 6.6, 7.0, 11.8, 11.0, 12.9 |
+| 3 | The warm-up | 13.9, 26.7, 6.5, 12.8, 7.5 | 6.2, 10.2, 8.8, 79.4, 6.8 |
+
+- After an install the warm-up takes away the notes sidebar's first opening's stutter: no frame's drawing is over two
+  refreshes in its 15 launches, against every launch with nothing. The one frame over, 34.7 ms, was 32.8 ms of the
+  app's own part late in the trace. The warm-up's steps took 117 to 124 ms for the first view and up to 65 ms for
+  others while Metal compiled, on the main thread, between frames of the idle app.
+- Later, four launches with nothing and one with the warm-up drew one frame of 40 to 174 ms, each the frame in which the
+  notes sidebar vanishes as it slides shut, the main thread drawing it while the graphics card took about 4 ms of it.
+  In the launch with the warm-up every warm-up step took 0.6 to 4.5 ms, so Metal held all 20 views' pipelines, and yet
+  that frame took 79.4 ms; why is not found (`docs/not-yet.md`). The other two later frames over were 35.9 ms of the
+  app's own part, and 36.0 ms of drawing late in the trace.
+- Before the point at 350 ms joined the slivers, a build of 18 views drew that vanishing frame in 41 to 58 ms in all 15
+  launches after an install of three runs; the build of 14 views, without the slivers, in 1 of 5 (78.0 ms).
 
 ## In the iOS simulator
 
