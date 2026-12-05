@@ -364,9 +364,9 @@ impl FrameRenderer for GraphicsCardRenderer {
                 target.refused_in_a_row = 0;
                 Ok(())
             }
-            Err(NotPresented::WindowHasNoArea) => Err(NotPresented::WindowHasNoArea),
             Err(not_presented) => {
-                target.refused_in_a_row = target.refused_in_a_row.saturating_add(1);
+                target.refused_in_a_row =
+                    not_presented.refused_in_a_row_after(target.refused_in_a_row);
                 Err(not_presented.counted(target.refused_in_a_row))
             }
         }

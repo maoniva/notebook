@@ -58,3 +58,33 @@ fn a_window_with_no_area_waits_for_a_resize_however_long_it_lasts() {
         (false, false)
     );
 }
+
+#[test]
+fn a_swapchain_out_of_date_or_a_lost_surface_leaves_the_refusals_in_a_row_as_they_were() {
+    let out_of_date = NotPresented::NoSwapchainImage("OutOfDate".to_owned());
+    let surface_lost = NotPresented::NoSwapchainImage("SurfaceLost".to_owned());
+
+    assert_eq!(
+        (
+            out_of_date.refused_in_a_row_after(119),
+            surface_lost.refused_in_a_row_after(119)
+        ),
+        (119, 119)
+    );
+}
+
+#[test]
+fn a_refusal_adds_one_to_the_refusals_in_a_row_and_a_window_with_no_area_starts_them_again() {
+    let refused =
+        NotPresented::Refused("Vulkan made no swapchain: ERROR_INITIALIZATION_FAILED".to_owned());
+    let no_image = NotPresented::NoSwapchainImage("ERROR_UNKNOWN".to_owned());
+
+    assert_eq!(
+        (
+            refused.refused_in_a_row_after(7),
+            no_image.refused_in_a_row_after(7),
+            NotPresented::WindowHasNoArea.refused_in_a_row_after(7)
+        ),
+        (8, 8, 0)
+    );
+}

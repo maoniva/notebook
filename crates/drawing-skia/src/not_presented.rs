@@ -51,6 +51,22 @@ impl NotPresented {
         matches!(self, Self::DeviceLost(_) | Self::RefusedEveryTime(_))
     }
 
+    /// How many frames have been refused in a row after this one, when `refused_before` were before it: one more for a
+    /// refusal; as many as before for a swapchain out of date, as while the window is resized, or a lost surface,
+    /// which are made again for the next frame; and none once the window has no area, which waits for a resize.
+    #[must_use]
+    pub fn refused_in_a_row_after(&self, refused_before: u32) -> u32 {
+        match self {
+            Self::WindowHasNoArea => 0,
+            Self::NoSwapchainImage(status)
+                if matches!(status.as_str(), "OutOfDate" | "SurfaceLost") =>
+            {
+                refused_before
+            }
+            _ => refused_before.saturating_add(1),
+        }
+    }
+
     /// The failure, as the `refused_in_a_row`th frame refused in a row: [`Self::RefusedEveryTime`] from the
     /// [`FRAMES_REFUSED_BEFORE_GIVING_UP`]th on, for a failure worth drawing again at once, and itself otherwise.
     #[must_use]
