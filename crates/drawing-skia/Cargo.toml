@@ -1,6 +1,6 @@
 [package]
 name = "drawing-skia"
-description = "Draws a display list with Skia: onto an image in memory with Skia's processor target, and with the feature vulkan onto a swapchain of our own or a surface off the screen on the graphics card."
+description = "Draws a display list with Skia: onto an image in memory with Skia's processor target, and with the feature vulkan onto a swapchain of our own or a surface off the screen on the graphics card, and with the feature metal onto a Metal texture the caller gives, with glyphs by Core Text."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

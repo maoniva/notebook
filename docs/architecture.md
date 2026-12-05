@@ -414,7 +414,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
-| Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device, the command queue and textures off the screen in `drawing-skia`, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
+| Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device and the command queue in `drawing-skia`, which draws onto a texture its caller gives it, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
 | Sync's JSON | serde_json, on serde | `sync-protocol` |
@@ -466,8 +466,8 @@ their dates, machines and tickets, are in `docs/speed-measurements.md`.
   processor target, and no test makes a device; the one check that does is its own task, `graphics-card-pixels`.
   The graphics card target is built with the feature `vulkan` on Linux, which `host-linux` turns on, so a build of the
   workspace on Linux links Skia's Ganesh and Vulkan files once, in an adapter below every Notebook crate (rule 3),
-  into every test program that uses `drawing-skia`, without calling them. vello's crates still build for the Apple
-  hosts until they move to Skia.
+  into every test program that uses `drawing-skia`, without calling them. No host builds vello's crates: only `drawing-vello`'s
+  own tests use them, until the last ticket of Phase 3.1 deletes it.
 - **One test program per crate,** because each test file is otherwise a separate link.
 - **Libraries are optimised in the dev profile** (`opt-level = 2` for every package outside the workspace). Text
   shaping and SQLite built without optimisation made a script that scrolls the large generated library take over a
