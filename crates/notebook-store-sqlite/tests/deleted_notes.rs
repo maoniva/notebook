@@ -1,11 +1,11 @@
-use notebook_model::{NoteId, Time};
+use notebook_model::{NoteId, NoteOrder, Time};
 use notebook_store::{
-    DeletedNote, LaunchRequest, LaunchedNotebook, NotePart, NoteRequest, NoteSummary, Save,
-    StorageAnswer, StorageRequest, StoreError,
+    BlocksRequest, DeletedNote, Direction, LaunchRequest, LaunchedNotebook, NotePart, NoteRequest,
+    NoteSummary, PlaceRequest, Save, StorageAnswer, StorageRequest, StoreError,
 };
 
 use crate::support::{
-    Asker, CREATED, ENVIRONMENT, note_id, note_to_put, notebook_id, notebook_save,
+    Asker, CREATED, ENVIRONMENT, block_id, note_id, note_to_put, notebook_id, notebook_save,
 };
 
 fn saved(asker: &mut Asker, save: Save) {
@@ -88,6 +88,37 @@ fn a_deleted_note_is_in_no_read_of_its_notebook() {
         ]
     );
     assert_eq!(notebook.notebooks[0].note_count, 2);
+}
+
+#[test]
+fn reading_from_a_block_of_a_deleted_note_is_answered_as_an_unknown_block() {
+    let mut asker = asker_with_two_of_four_notes_deleted();
+    let request = BlocksRequest {
+        from: block_id(4),
+        direction: Direction::Forward,
+        count: 5,
+        note_order: NoteOrder::Modified,
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::ReadBlocks(request)),
+        Err(StoreError::UnknownBlock)
+    );
+}
+
+#[test]
+fn reading_around_a_place_in_a_deleted_note_is_answered_as_an_unknown_note() {
+    let mut asker = asker_with_two_of_four_notes_deleted();
+    let request = PlaceRequest {
+        note: note_id(2),
+        order: 0,
+        blocks_before: 2,
+        blocks_after: 2,
+        note_order: NoteOrder::Modified,
+    };
+    assert_eq!(
+        asker.ask(StorageRequest::ReadAround(request)),
+        Err(StoreError::UnknownNote)
+    );
 }
 
 #[test]
