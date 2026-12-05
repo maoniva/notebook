@@ -2,6 +2,7 @@
 //! the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the
 //! message it signs. Nonces, keys and times are passed in; nothing here reads a clock, makes a random number or does
 //! input or output.
+#![warn(unnameable_types)]
 
 mod account;
 mod base64url;
