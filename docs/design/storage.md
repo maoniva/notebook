@@ -1733,6 +1733,10 @@ pub trait PartWork: Send {
 | `read_content(ContentId)` | A `StoredContent`: the notebook, note or block as stored (`NotebookToPut`, `NoteToPut` or `NoteBlock`), or none, and its change number when queued |
 | `read_note_blocks(NoteId)` | Every block of a note, in order |
 | `read_block_at_order_key(NoteId, &OrderKey)` | The block of a note holding an order key, if one does |
+| `read_order_key_after(NoteId, &OrderKey)` | The order key of the block of a note right after an order key, if one comes after it |
+| `read_notebook_holds_notes(NotebookId)` | Whether a notebook holds any note; a note in Recently Deleted counts, since removing the notebook would take it too |
+| `read_notebooks()` | Every notebook, as a `NotebookToPut`, by id |
+| `read_notebook_notes(NotebookId)` | Every note of a notebook, in Recently Deleted or not, by id |
 | `read_change_queue(after, count)` | Up to `count` `QueuedChange`s whose number is after `after`, oldest first, each with what it names as stored now, or none when it was removed |
 | `settle_change(ContentId, ChangeNumber)` | Settles a row by the queue rule, and says whether it was removed |
 | `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order |
