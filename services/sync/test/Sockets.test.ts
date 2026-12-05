@@ -6,6 +6,7 @@ import { clearAlarm, setClock, takeWakes } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 import { Socket } from "./Support/Socket.ts";
+import { UnansweredCloseSocket } from "./Support/UnansweredCloseSocket.ts";
 import { pause } from "./Support/Wait.ts";
 
 let state: string;
@@ -99,6 +100,27 @@ test("deleting the library tells every socket and closes it", async () => {
   await linked.client.call(linked.client.route("deleteLibrary"), null, null, okReply);
 
   expect([await socket.next(), await socket.closed]).toEqual([{ type: "libraryDeleted" }, { code: 4404 }]);
+});
+
+test("deleting the library tells a ready socket while another is still closing", async () => {
+  const linked = await claimedLibrary(server.base);
+  const closing = await UnansweredCloseSocket.open(server.base, linked.client.library);
+  const ready = await Socket.open(server.base, linked.client.library);
+
+  await ready.hello(tokenOf(linked.client.token));
+  closing.sendText("{");
+
+  const refusal = await closing.untilClosedByServer();
+  const deleted = await linked.client.send(linked.client.route("deleteLibrary"));
+
+  closing.destroy();
+
+  expect([refusal, deleted, await ready.next(), await ready.closed]).toEqual([
+    ['{"type":"unauthorized"}'],
+    { status: 200, text: '{"ok":true}' },
+    { type: "libraryDeleted" },
+    { code: 4404 },
+  ]);
 });
 
 test("a socket that never says hello is closed after the hello timeout, even while the library hibernates", async () => {

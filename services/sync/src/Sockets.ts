@@ -69,7 +69,7 @@ export function broadcast(
   }
 }
 
-function isOpen(socket: WebSocket): boolean {
+export function isOpen(socket: WebSocket): boolean {
   return socket.readyState === WebSocket.OPEN;
 }
 
@@ -93,6 +93,10 @@ export function nextHelloDeadline(sockets: readonly WebSocket[]): number | null 
 
 export async function greet(socket: WebSocket, message: string, sql: SqlStorage, now: () => number): Promise<void> {
   let token: string;
+
+  if (!isOpen(socket)) {
+    return;
+  }
 
   try {
     token = parseJson(clientFrame, message).token;

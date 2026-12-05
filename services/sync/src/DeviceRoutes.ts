@@ -18,7 +18,7 @@ import { admitDevice, checkRegistration, isAdmitted, issueChallenge, newSession,
 import { jsonReply, notFound, Refusal, refusalReply, reply, unauthorized } from "./Http.ts";
 import { installRecovery, recover, recoveryCounter } from "./Recovery.ts";
 import { createLibrary, eraseLibrary, libraryState } from "./Schema.ts";
-import { refuse } from "./Sockets.ts";
+import { isOpen, refuse } from "./Sockets.ts";
 
 export async function claimLibrary(context: LibraryContext, request: Request): Promise<Response> {
   const claim = await requestBody(request, claimLibraryRequest);
@@ -53,7 +53,7 @@ async function deleteLibrary(context: LibraryContext, signed: Signed): Promise<R
     eraseLibrary(context.sql, now);
   });
 
-  for (const socket of context.sockets()) {
+  for (const socket of context.sockets().filter(isOpen)) {
     refuse(socket, { type: "libraryDeleted" }, deletedCloseCode);
   }
 
