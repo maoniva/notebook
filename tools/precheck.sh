@@ -137,7 +137,7 @@ fi
 
 echo "precheck: the steps:$summary"
 if [ -n "$failed_steps" ]; then
-    printf '%s\n' "${failure_reports#?}"
+    printf '%s\n' "${failure_reports#?}" >&2
     echo "precheck: failed:${failed_steps#,}" >&2
     exit 1
 fi

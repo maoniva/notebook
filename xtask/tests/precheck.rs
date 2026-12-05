@@ -14,6 +14,7 @@ const STAND_IN_CARGO: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$(dirname \"
 struct Precheck {
     succeeded: bool,
     printed: String,
+    errors: String,
     cargo_runs: String,
 }
 
@@ -119,6 +120,7 @@ fn precheck(work: &Path, arguments: &[&str]) -> Precheck {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         ),
+        errors: String::from_utf8_lossy(&output.stderr).into_owned(),
         cargo_runs: fs::read_to_string(folder.join("cargo-runs")).unwrap_or_default(),
     }
 }
@@ -221,7 +223,7 @@ fn a_failed_step_prints_its_problem_lines_and_its_log_at_the_end() {
 
     assert!(!checked.succeeded);
     let report: Vec<&str> = checked
-        .printed
+        .errors
         .lines()
         .skip_while(|line| !line.starts_with("precheck: the checks that read the source failed"))
         .collect();
