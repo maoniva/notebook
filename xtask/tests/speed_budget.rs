@@ -37,7 +37,7 @@ fn the_mac_s_cold_open_budgets_are_printed_in_milliseconds() {
     assert_eq!(
         (after_install.output.as_str(), later.output.as_str()),
         (
-            "mac-cold-open-after-install=1500\n",
+            "mac-cold-open-after-install=1000\n",
             "mac-cold-open-later-launch=300\n"
         )
     );
@@ -81,7 +81,7 @@ fn a_budget_that_cannot_be_printed_lists_those_that_can() {
          view, a scroll of the note list and typing, each the app driving itself\n  \
          mac-refreshes-without-a-frame: 19/100, held on the Mac app; refreshes that wanted a frame and got none, of \
          those that wanted one, in the same three\n  \
-         mac-cold-open-after-install: 1500, held on the Mac app; the median of 5 first launches after an install, \
+         mac-cold-open-after-install: 1000, held on the Mac app; the median of 5 first launches after an install, \
          with the Metal shader caches emptied, from spawning notebook-desktop to its first frame presented, in \
          milliseconds\n  \
          mac-cold-open-later-launch: 300, held on the Mac app; the median of 10 later launches, from spawning \

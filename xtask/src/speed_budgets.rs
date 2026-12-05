@@ -332,13 +332,13 @@ pub const MAC_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedBudget 
     not_held: None,
 };
 
-/// 1500 ms.
+/// 1000 ms: the slowest of three runs' medians was 668.5 ms (`docs/speed-measurements.md`).
 pub const MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<u32> = SpeedBudget {
     name: "mac-cold-open-after-install",
     measures: "the median of 5 first launches after an install, with the Metal shader caches emptied, from spawning \
                notebook-desktop to its first frame presented, in milliseconds",
     held_on: MAC_APP,
-    limit: 1500,
+    limit: 1000,
     not_held: None,
 };
 

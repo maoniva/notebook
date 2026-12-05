@@ -243,7 +243,7 @@ wanted a frame is one after input that drew a frame, or one the trace's frame ti
 |---|---|---|---|
 | A frame's drawing, the main thread and the graphics card | `MAC_FRAME_DRAWING` | 95 in 100 within 6.75 to 7.10 ms scrolling the notebook view, 7.09 to 7.49 ms scrolling the note list, 3.00 to 3.29 ms typing; the slowest frame 21.6 to 32.9 ms | 95 in 100 within 9 ms, a fifth above 7.49 ms, from the starting 8.3 ms |
 | Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 15 to 55 in 314 to 354 scrolling the notebook view, at most 15.5 in 100; 1 or 2 of 240 or 241 scrolling the note list; 1 or 2 of 201 or 202 typing | At most 19 in 100, a fifth above 15.5, from the starting 1 in 100 |
-| Cold open, the first launch after an install, with the Metal shader caches emptied: the median of 5 or 6 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 649.8 and 649.7 ms, from 639.4 to 1195.8; 668.5 ms by `tools/first-use-mac.sh`, slowest 1192.3 | 1500 ms, a quarter above 1195.8 |
+| Cold open, the first launch after an install, with the Metal shader caches emptied: the median of 5 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 649.8 and 649.7 ms, from 639.4 to 1195.8; 668.5 ms by `tools/first-use-mac.sh`, slowest 1192.3 | 1000 ms, just under a half above 668.5, the slowest of the three medians |
 | Cold open, a later launch: the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 203.8 and 211.2 ms, from 199.8 to 247.5 | 300 ms, a fifth above 247.5 |
 
 - The notebook view's refreshes without a frame are not the drawing's, which held 95 in 100 within 7.10 ms there. At
