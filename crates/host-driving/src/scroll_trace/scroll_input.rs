@@ -299,3 +299,18 @@ fn selection_drag(distances_past_the_end: &[f64], hold_refreshes: usize) -> Vec<
     steps.push(ScrollInputStep::SelectionRelease);
     steps
 }
+
+/// How long after a refresh of the display a trace plays the input of that refresh, in seconds.
+pub const STEP_AFTER_THE_REFRESH_S: f64 = 0.001;
+
+/// When a trace plays the input a display link's callback took, in seconds of the host's clock.
+///
+/// It is a fixed time after the refresh the callback looks ahead to, `next_refresh_s`, or at once, at `now_s`, when
+/// that time has passed.
+/// A display link's callback can come at any time in its refresh: with a display at 75 Hz as the main display, the
+/// callbacks for a window on a display at 60 Hz come on the 75 Hz display's beat, from about 0 to 13 ms after
+/// their refresh. An input played at the callback would then reach the app at a different time in each refresh.
+#[must_use]
+pub fn step_played_at_s(next_refresh_s: f64, now_s: f64) -> f64 {
+    (next_refresh_s + STEP_AFTER_THE_REFRESH_S).max(now_s)
+}

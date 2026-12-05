@@ -12,14 +12,17 @@ use objc2_app_kit::{NSEvent, NSScrollView, NSView, NSWindow};
 use objc2_core_foundation::{
     CFRetained, CFRunLoop, CFRunLoopActivity, CFRunLoopObserver, kCFRunLoopCommonModes,
 };
-use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoopCommonModes};
+use objc2_foundation::{
+    NSArray, NSObject, NSObjectNSDelayedPerforming, NSObjectProtocol, NSPoint, NSRunLoop,
+    NSRunLoopCommonModes,
+};
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::keep_in_sight;
 use super::scroll_playing::knob_middle;
 use super::trace_steps::play;
 use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
-use crate::scroll_trace::{ScrollInputStep, ScrollTraceOptions};
+use crate::scroll_trace::{ScrollInputStep, ScrollTraceOptions, step_played_at_s};
 use host_apple::FinishedFrame;
 use host_macos::parts::phase_of;
 
@@ -33,6 +36,7 @@ pub(super) struct Tracing {
     pub(super) window: Retained<NSWindow>,
     pub(super) scroll_view: Retained<NSScrollView>,
     pub(super) steps: VecDeque<ScrollInputStep>,
+    pub(super) steps_to_play: VecDeque<Played>,
     pub(super) plays_a_scroll: bool,
     pub(super) closing: bool,
     pub(super) committed_scroller_offset: Option<f64>,
@@ -61,7 +65,12 @@ define_class!(
     impl RefreshTarget {
         #[unsafe(method(refresh:))]
         fn refresh(&self, display_link: &CADisplayLink) {
-            refreshed(display_link);
+            refreshed(self, display_link);
+        }
+
+        #[unsafe(method(playStep:))]
+        fn play_step(&self, _nothing: Option<&AnyObject>) {
+            play_next_step();
         }
     }
 );
@@ -119,6 +128,7 @@ pub fn start(window: &NSWindow, scroll_view: &NSScrollView, options: ScrollTrace
         scroll_view: scroll_view.retain(),
         plays_a_scroll: !options.scroll.is_empty(),
         steps: options.scroll.into(),
+        steps_to_play: VecDeque::new(),
         closing: false,
         committed_scroller_offset: None,
         drawn_since_commit: false,
@@ -278,19 +288,50 @@ unsafe extern "C-unwind" fn commit_ended(
     with_tracing(Tracing::note_commit);
 }
 
-fn refreshed(display_link: &CADisplayLink) {
-    let step = TRACING.with(|slot| {
+fn refreshed(target: &RefreshTarget, display_link: &CADisplayLink) {
+    let step_taken = TRACING.with(|slot| {
         let Ok(mut slot) = slot.try_borrow_mut() else {
-            return None;
+            return false;
         };
-        let tracing = slot.as_mut()?;
+        let Some(tracing) = slot.as_mut() else {
+            return false;
+        };
         let at_ms = tracing.ms_at(display_link.timestamp());
         let interval_ms = display_link.duration() * MILLISECONDS_IN_A_SECOND;
         tracing
             .trace
             .entries
             .push(ScrollTraceEntry::Refresh { at_ms, interval_ms });
-        tracing.next_step()
+        let Some(step) = tracing.next_step() else {
+            return false;
+        };
+        tracing.steps_to_play.push_back(step);
+        true
+    });
+    if step_taken {
+        let now_s = CACurrentMediaTime();
+        let delay_s = step_played_at_s(display_link.targetTimestamp(), now_s) - now_s;
+        // SAFETY: `playStep:` is the target's own method, which takes an object it ignores and returns nothing, and
+        // `NSRunLoopCommonModes` is a constant Foundation defines and never frees. The run loop retains the target
+        // until the step is played.
+        unsafe {
+            target.performSelector_withObject_afterDelay_inModes(
+                sel!(playStep:),
+                None,
+                delay_s,
+                &NSArray::from_slice(&[NSRunLoopCommonModes]),
+            );
+        }
+    }
+}
+
+fn play_next_step() {
+    let step = TRACING.with(|slot| {
+        slot.try_borrow_mut()
+            .ok()?
+            .as_mut()?
+            .steps_to_play
+            .pop_front()
     });
     if let Some(step) = step {
         play(&step);

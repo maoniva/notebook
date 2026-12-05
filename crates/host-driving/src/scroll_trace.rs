@@ -12,7 +12,10 @@ pub use comparison::{
 };
 pub use frame_budgets::{FrameBudgetReport, MacFrameBudgets, hold_to_frame_budgets};
 pub use host_macos::{FirstUse, RunError, ScrollEventPhase, WindowOptions};
-pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
+pub use scroll_input::{
+    SCROLL_NAMES, STEP_AFTER_THE_REFRESH_S, ScrollInputStep, ScrollTraceOptions, named_scroll,
+    step_played_at_s,
+};
 pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
 pub use trace_entries::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};
 
