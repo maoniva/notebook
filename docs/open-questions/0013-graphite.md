@@ -25,6 +25,58 @@ ADR 0020 chose.
 **Decided for now** (#291, 24 November 2026): the app draws with Ganesh. Graphite is compared off the screen, in a
 program of its own (#305).
 
+**What brings it up again**, and when to run the comparison (`docs/tasks.md`, "The Graphite comparison"):
+
+- a new kind of display item, or a view much heavier to draw than today's;
+- skia-safe raised to a new version;
+- a frame budget or a first use budget that fails with Ganesh.
+
+A faster result is a reason to look again, not a switch: a switch would need two small shims, a texture of
+Graphite's on Vulkan for Linux's swapchain and precompiling everywhere. On Metal, Graphite can already draw into a
+window's own texture.
+
 ## Results
 
-Filled in by #305, the comparison on the Mac and the iPhone.
+`tools/graphite-comparison.sh` (#305) draws the app's real frame of the large generated library into a texture off
+the screen, with each engine built from skia-safe 0.157.0's prebuilt files: once as a desktop window of 1200 by 900
+at a scale of 1 (280 display items) and once as an iPhone's screen of 393 by 852 points at a scale of 3, 1179 by
+2556 pixels (78 display items). For each view it times making the engine's context, a first frame, and 100 frames
+after it: the main thread, which makes the canvas calls and records them, and the graphics card, which is handed the
+frame and waited for. Three runs of each engine, taken in turn; each cell gives the three runs' medians of the 100
+frames, in milliseconds, with the highest 95th of 100 in brackets.
+
+**Linux, the Intel UHD 630 through Vulkan**, 5 December 2026, load average 5 to 6 on 12 cores:
+
+| | Ganesh | Graphite |
+|---|---|---|
+| Desktop window: a whole frame | 4.9, 4.1, 4.8 (7.2) | 7.3, 7.2, 7.5 (9.6) |
+| Desktop window: main thread | 2.6, 1.3, 2.3 | 3.6, 3.6, 3.9 |
+| Desktop window: graphics card | 2.4, 2.3, 2.4 | 3.7, 3.7, 3.6 |
+| Desktop window: first frame | 28.5, 26.1, 26.2 | 34.9, 32.1, 32.5 |
+| iPhone's screen: a whole frame | 0.8, 1.5, 0.8 (2.6) | 4.3, 3.9, 3.7 (5.1) |
+| iPhone's screen: main thread | 0.2, 0.7, 0.2 | 1.8, 1.3, 1.2 |
+| iPhone's screen: graphics card | 0.6, 0.8, 0.5 | 2.4, 2.4, 2.4 |
+| iPhone's screen: first frame | 10.7, 10.6, 11.1 | 14.0, 14.1, 13.9 |
+
+**The Mac, an Apple M1 through Metal**, 5 December 2026, load average falling from 12 to 6 on 8 cores while the
+owner's apps ran. The first run of each engine was the first launch of its program, with Metal's shader caches empty
+for it; its first frame of the desktop window took 639 ms with Ganesh and 771 ms with Graphite, and the cells give
+the later runs' first frames:
+
+| | Ganesh | Graphite |
+|---|---|---|
+| Desktop window: a whole frame | 1.59, 1.54, 1.54 (1.68) | 1.93, 1.91, 1.90 (2.08) |
+| Desktop window: main thread | 0.45, 0.41, 0.40 | 0.67, 0.64, 0.64 |
+| Desktop window: graphics card | 1.13, 1.13, 1.13 | 1.27, 1.26, 1.27 |
+| Desktop window: first frame | 17.0, 16.7 | 20.9, 20.8 |
+| iPhone's screen: a whole frame | 0.59, 0.59, 0.59 (0.63) | 0.75, 0.75, 0.75 (0.82) |
+| iPhone's screen: main thread | 0.10, 0.10, 0.09 | 0.22, 0.22, 0.22 |
+| iPhone's screen: graphics card | 0.49, 0.49, 0.49 | 0.53, 0.53, 0.53 |
+| iPhone's screen: first frame | 5.1, 5.1, 5.1 | 22.4, 5.8, 5.8 |
+
+**What they show.** Ganesh is faster than Graphite on both machines, in both views, on the main thread, on the
+graphics card and in the first frame. On the Intel card Graphite takes about half as long again for the desktop
+window and about five times as long for the iPhone's screen; on the M1 it takes about a quarter as long again. The
+question stays put off: none of the three conditions above holds, and Graphite is nowhere faster.
+
+**The measuring build's section in the simulator** (`tools/graphite-comparison.sh --simulator`) was building on the Mac when these results were written; its first run is still to be added here.
