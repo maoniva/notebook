@@ -15,7 +15,7 @@ its scroll view's layout pass, at most once in a commit.
   (`docs/research/skia-as-the-renderer.md`, on the branch `research/skia-as-the-renderer`). A faster renderer speeds
   up every frame whose content changes, typing and scrolling among them, which kept layers never would.
 - **Ganesh, not Graphite.** skia-safe 0.157 wraps Ganesh fully on Metal and Vulkan, and Graphite only in part, and
-  Graphite was slower than Ganesh on the Linux card on every count. `docs/open-questions/0008-graphite.md` says what
+  Graphite was slower than Ganesh on the Linux card on every count. `docs/open-questions/0013-graphite.md` says what
   brings Graphite up again.
 - **Glyphs are drawn by each platform's own font machinery**: FreeType on Linux and in the tests, Core Text on the
   Mac and the iPhone, with Skia's glyph atlas, the platform's colour emoji drawn natively, and hinting off, glyphs

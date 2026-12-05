@@ -61,7 +61,7 @@ else
     esac
     set -- build --locked $profile -p "$package" --bin "$program"
 fi
-[ -d "$sdk_link" ] || { echo "No $sdk_prefix SDK at $sdk_link: run tools/setup-apple-linux.sh $1" >&2; exit 1; }
+[ -d "$sdk_link" ] || { echo "No $sdk_prefix SDK at $sdk_link: run tools/setup-apple-linux.sh $apple_platform" >&2; exit 1; }
 for command in clang llvm-ar; do
     command -v "$command" >/dev/null || { echo "$command is missing: run tools/setup-linux.sh" >&2; exit 1; }
 done

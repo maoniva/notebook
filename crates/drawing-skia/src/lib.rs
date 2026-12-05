@@ -5,4 +5,4 @@ mod image;
 mod processor;
 
 pub use image::{Image, ImageSize};
-pub use processor::ProcessorRenderer;
+pub use processor::{ImageNotDrawable, ProcessorRenderer};

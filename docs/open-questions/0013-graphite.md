@@ -2,7 +2,7 @@
 
 **Comes up again when:** rust-skia wraps Graphite fully and a measurement shows it faster than Ganesh; or the display
 list gains a new kind of item, or a view becomes much heavier to draw than today's; or skia-safe is raised to a
-version whose Graphite changed; or a frame budget or a first use budget fails with Ganesh.
+new version; or a frame budget or a first use budget fails with Ganesh.
 
 **The idea:** the apps draw with Graphite, Skia's newer engine for the graphics card, in place of Ganesh, which
 ADR 0020 chose.

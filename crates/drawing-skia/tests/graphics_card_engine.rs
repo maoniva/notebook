@@ -1,7 +1,3 @@
-//! Ganesh, Skia's engine for the graphics card, is built with the feature `metal` or `vulkan`. Until a target of the
-//! graphics card stands behind `FrameRenderer`, this test names the call that makes Ganesh's context, so that the
-//! test program links Ganesh's code for the graphics library, as a host's program will.
-
 use skia_safe::gpu::{DirectContext, direct_contexts};
 
 #[cfg(feature = "metal")]

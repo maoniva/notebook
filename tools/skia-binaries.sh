@@ -9,12 +9,16 @@
 #
 # `fetch_skia_binaries` downloads each file not yet in the folder and checks every file against its checksum,
 # refusing one that differs and naming it. `set_skia_binaries_url <cargo config file>` points SKIA_BINARIES_URL at
-# the folder in that file's [env] table, leaving the rest of the file as it was.
+# the folder in that file's [env] table, in place of the value that table held, leaving the rest of the file as it
+# was.
 #
 # The folder is in the home folder, not under /var/tmp, whose files systemd-tmpfiles deletes 30 days after they were
 # last used, which would leave a cold build with no file to read.
 
 skia_binaries_folder=${NOTEBOOK_SKIA_FOLDER:-${XDG_DATA_HOME:-$HOME/.local/share}/notebook-rust-skia}
+tools_folder=$repository_root/tools
+. "$tools_folder/protected-data-folders.sh"
+refuse_protected_data_folder "$skia_binaries_folder"
 skia_binaries_list=$repository_root/tools/skia-binaries.sha256
 skia_release=$(sed -n '/^name = "skia-bindings"$/{n;s/^version = "\(.*\)"$/\1/p;}' "$repository_root/Cargo.lock")
 [ -n "$skia_release" ] || { echo "Cargo.lock names no version of skia-bindings" >&2; exit 1; }
@@ -64,9 +68,10 @@ set_skia_binaries_url() {
     mkdir -p "$(dirname "$skia_config")"
     touch "$skia_config"
     awk -v url_line="$skia_url_line" '
-        /^SKIA_BINARIES_URL[ \t]*=/ { next }
+        /^[ \t]*\[/ { in_env = ($0 ~ /^[ \t]*\[[ \t]*env[ \t]*\][ \t]*(#.*)?$/) }
+        in_env && /^[ \t]*SKIA_BINARIES_URL[ \t]*=/ { next }
         { print }
-        /^\[env\][ \t]*$/ { print url_line; written = 1 }
+        in_env && !written && /^[ \t]*\[/ { print url_line; written = 1 }
         END { if (!written) { if (NR > 0) print ""; print "[env]"; print url_line } }
     ' "$skia_config" >"$skia_config.new"
     mv "$skia_config.new" "$skia_config"
