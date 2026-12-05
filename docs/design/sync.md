@@ -628,7 +628,10 @@ not taken in.
    hands it to `notebook-library`, which:
    - **saves first.** When the open library holds an unsaved edit in a note the change names, the note itself or
      any block of it, or to a notebook it names, it saves those edits now, as an ordinary save, and waits for it as
-     for any save;
+     for any save. When storage refuses that save, the change still meets an unsaved edit, so the library sends
+     storage nothing of it and answers every item refused: the engine reads and merges them again once the edit is
+     saved (the script `a-remote-change-waits-while-the-save-before-it-is-refused`). Writing the change over the
+     unsaved edit would leave the edit to be saved later over the other device's text;
    - sends storage one `ApplyRemoteChange` request and **waits for its answer**. In one transaction storage writes
      each item whose change number is still the one step 1 read, and removes the queue row that writing it made
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of

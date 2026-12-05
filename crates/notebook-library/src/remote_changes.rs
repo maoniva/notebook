@@ -51,7 +51,9 @@ impl OpenLibrary {
     /// waits for its answer; and gives what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`]
     /// applies.
     ///
-    /// A failure of storage refuses every item.
+    /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
+    /// refused, for the engine to read and merge again once the edit is saved. A failure of storage refuses every
+    /// item too.
     pub fn write_remote_change(
         &mut self,
         change: RemoteChange,
@@ -59,15 +61,17 @@ impl OpenLibrary {
         now: Time,
     ) -> RemoteChangeTaken {
         let ids: Vec<ContentId> = change.items.iter().map(|item| item.id).collect();
+        self.remote_written = None;
         if self.unsaved_meets(&change) {
             self.save(view, now);
         }
-        self.remote_written = None;
-        self.send(
-            StorageRequest::ApplyRemoteChange(Box::new(change)),
-            AwaitedAnswer::RemoteChange,
-        );
-        self.wait_for_replies();
+        if !self.unsaved_meets(&change) {
+            self.send(
+                StorageRequest::ApplyRemoteChange(Box::new(change)),
+                AwaitedAnswer::RemoteChange,
+            );
+            self.wait_for_replies();
+        }
         match self.remote_written.take() {
             Some(RemoteChangeAnswer::Written(written)) => self.patch_of_remote_change(written),
             Some(RemoteChangeAnswer::NotWritten) | None => RemoteChangeTaken {
