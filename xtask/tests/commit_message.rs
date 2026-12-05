@@ -404,6 +404,39 @@ fn an_assertion_weakened_or_with_no_literals_taken_out_needs_a_line() {
 }
 
 #[test]
+fn a_list_that_grows_needs_no_line_and_an_assertion_reading_another_name_does() {
+    let repository = Repository::new("rust-assertion-names");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(numbers, [\"01\", \"02\"]);\nassert_eq!(model.width(), 12);\nassert_eq!(notes.len(), 3);\n",
+    );
+    repository.commit(&["-m", "Assert the scenarios, the width and the notes"]);
+
+    let grown = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(numbers, [\"01\", \"02\", \"03\"]);\nassert_eq!(model.width(), 12);\n\
+             assert_eq!(notes.len(), 3);\n",
+        )
+        .commit(&["-m", "Run scenario 3 too"]);
+    let renamed = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(numbers, [\"01\", \"02\", \"03\"]);\nassert_eq!(model.height(), 12);\n\
+             assert_eq!(other.len(), 3);\n",
+        )
+        .commit(&["-m", "Assert other things"]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(model.width(), 12)\n  crates/model/tests/main.rs: \
+         assert_eq!(notes.len(), 3)\n",
+    );
+    assert_eq!(outcome(&grown), (true, ""));
+    assert_eq!(outcome(&renamed), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
 fn a_moved_or_reformatted_assertion_or_one_outside_a_test_or_in_a_string_needs_no_line() {
     let repository = Repository::new("rust-assertion-moved");
     repository

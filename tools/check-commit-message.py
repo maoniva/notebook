@@ -16,13 +16,14 @@ gains back, or when a test that was already there loses an assertion that no tes
 it, however laid out: in Rust a test is a `.rs` file in a `tests` folder and an assertion `assert!`, `assert_eq!`,
 `assert_ne!` or a `prop_assert` macro, and in a TypeScript test under `services/` an `expect(...)` with the calls
 chained on it. An assertion that holds a literal value (a string, a character, a number or a boolean) is kept when
-an assertion the commit adds is of the same kind (the same macro, or the same calls chained on `expect`), holds the
-same literal values and operators, and reads one of the same names, so one that reads its value through another
-value does not count; one that changes a value, a sign, an operator or its kind, or that holds no literal value,
-does. Nor does one in a string or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's
-output and changes with each new check. A renamed file counts as the one it was. A new file and a deleted file do
-not count. A merge is not checked for this: its changes are those of the commits it brings,
-each checked as it was made. An amend is checked for what it stages on top of the commit it replaces.
+an assertion the commit adds is of the same kind (the same macro, or the same calls chained on `expect`), has the
+same operators, holds every literal value it held and maybe more, and reads every name it read, method names among
+them, so one that reads its value through another value or whose list grew does not count; one that changes or
+drops a value, a sign, an operator, a name or its kind, or that holds no literal value, does. Nor does one in a
+string or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each
+new check. A renamed file counts as the one it was. A new file and a deleted file do not count. A merge is not
+checked for this: its changes are those of the commits it brings, each checked as it was made. An amend is checked
+for what it stages on top of the commit it replaces.
 """
 
 import argparse
@@ -216,10 +217,10 @@ def file_at(revision: str, path: str) -> str:
     return git("show", f"{revision}:{path}")
 
 
-def assertion_signature(assertion: str, rust: bool) -> tuple[str, Counter[str]]:
+def assertion_signature(assertion: str, rust: bool) -> tuple[str, Counter[str], Counter[str]]:
     """What an assertion asserts, apart from the names it reads: its kind, the Rust macro, such as `assert_ne`, or the
-    calls chained on `expect(...)`, such as `not.toBe`, and its literal values (strings, characters, numbers and
-    booleans) and operators, each as written."""
+    calls chained on `expect(...)`, such as `not.toBe`, its literal values (strings, characters, numbers and booleans)
+    and its operators, each as written."""
     mask = code_mask(assertion, rust)
     tokens: Counter[str] = Counter()
     start = None
@@ -239,8 +240,25 @@ def assertion_signature(assertion: str, rust: bool) -> tuple[str, Counter[str]]:
         kind = ".".join(re.findall(r"\.\s*(\w+)", code[argument_end:]))
         body = code[opening:]
     tokens.update(LITERAL_WORD.findall(body))
-    tokens.update(OPERATOR.findall(body))
-    return kind, tokens
+    return kind, tokens, Counter(OPERATOR.findall(body))
+
+
+def asserts_at_least(
+    old: tuple[str, Counter[str], Counter[str]],
+    old_names: set[str],
+    new: tuple[str, Counter[str], Counter[str]],
+    new_names: set[str],
+) -> bool:
+    """Whether the new assertion asserts all the old one did: the same kind and operators, every literal value of the
+    old one and maybe more, such as a list that grew, and every name the old one read, method names among them."""
+    old_kind, old_literals, old_operators = old
+    new_kind, new_literals, new_operators = new
+    return (
+        old_kind == new_kind
+        and old_operators == new_operators
+        and old_literals <= new_literals
+        and old_names <= new_names
+    )
 
 
 def assertion_names(assertion: str, rust: bool) -> set[str]:
@@ -261,11 +279,10 @@ def holds_a_literal(assertion: str, rust: bool) -> bool:
 def removed_assertions(name_status: str, base: str, commit: str | None) -> list[tuple[str, str]]:
     """The assertions taken out of tests that were there before and are still there, or changed. An assertion found
     again, however laid out, in any test the commit changes is kept, and so is one that holds a literal value when an
-    assertion the commit adds has the same kind, literal values and operators and reads one of the same names, such
-    as one that reads its value through another value."""
+    assertion the commit adds asserts at least as much (`asserts_at_least`)."""
     fields = name_status.split("\0")
     after: Counter[str] = Counter()
-    after_signatures: dict[str, tuple[str, Counter[str]]] = {}
+    after_signatures: dict[str, tuple[str, Counter[str], Counter[str]]] = {}
     after_names: dict[str, set[str]] = {}
     before: list[tuple[str, str, bool]] = []
     index = 0
@@ -301,7 +318,7 @@ def removed_assertions(name_status: str, base: str, commit: str | None) -> list[
                 (
                     key
                     for key, count in after.items()
-                    if count > 0 and after_signatures[key] == signature and names & after_names[key]
+                    if count > 0 and asserts_at_least(signature, names, after_signatures[key], after_names[key])
                 ),
                 None,
             )
