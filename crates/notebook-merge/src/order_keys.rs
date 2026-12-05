@@ -13,6 +13,10 @@ pub struct MovedBlock {
 ///
 /// The block with the smaller id keeps the key, and the other takes a key between it and `next`, the next key in the
 /// note.
+///
+/// # Panics
+///
+/// If `next` is not greater than `order_key`.
 #[must_use]
 pub fn order_key_clash(
     arriving: BlockId,

@@ -1,6 +1,8 @@
+use notebook_merge::moved_to_recently_deleted;
 use notebook_model::NoteId;
 use notebook_store::{Content, ContentId, NoteToPut, RemoteItem};
 
+use crate::merging::fields::note_fields;
 use crate::part_work::{MergeReading, ReadRecord, ReceiptRecord};
 use crate::payloads::{content_from_payload, payload};
 use crate::pulling::PulledRecord;
@@ -77,5 +79,6 @@ fn moved_to_recently_deleted_here(read: &ReadRecord) -> bool {
     let Some(Content::Note(base)) = base else {
         return false;
     };
-    read.stored.change_number.is_some() && local.deleted.is_some() && local.deleted != base.deleted
+    read.stored.change_number.is_some()
+        && moved_to_recently_deleted(&note_fields(&base), &note_fields(local))
 }
