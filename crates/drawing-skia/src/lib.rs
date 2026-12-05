@@ -19,6 +19,8 @@ mod graphics_card;
 mod image;
 #[cfg(feature = "metal-device")]
 mod metal;
+#[cfg(feature = "vulkan")]
+mod not_presented;
 #[cfg(any(
     feature = "vulkan",
     feature = "metal",
@@ -34,8 +36,8 @@ mod warm_up_frame;
 
 #[cfg(feature = "vulkan")]
 pub use graphics_card::{
-    Card, CardChoice, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable,
-    NotPresented, PreparationTimes, RendererPreparation, WindowHandles,
+    Card, CardChoice, FRAMES_REFUSED_BEFORE_GIVING_UP, GraphicsCardRenderer, GraphicsCardSurface,
+    GraphicsCardUnavailable, NotPresented, PreparationTimes, RendererPreparation, WindowHandles,
 };
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]

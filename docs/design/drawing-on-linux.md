@@ -48,6 +48,11 @@ stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", 
   surface was lost meanwhile; no Vulkan call is made on a surface that is not there. While the window has no area,
   as when it is minimised, no swapchain is made and no frame drawn (`reason=window_has_no_area`), and no redraw is
   asked for until the window's next resize.
+- **A graphics card that is lost or refuses every frame.** Vulkan's `ERROR_DEVICE_LOST` from any call of a frame, or
+  Skia's context abandoned after a refusal, is `reason=device_lost`, and the 120th frame refused in a row (two
+  seconds at 60 Hz) `reason=refused_every_time`; neither asks for a redraw with the same renderer. The host makes
+  the renderer again on the software driver, writing `drawing with the software driver: <why>`, and draws the frame
+  again; when the software driver itself stops so, the program stops with the reason.
 
 ## With no usable graphics card
 

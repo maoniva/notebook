@@ -16,6 +16,8 @@ use crate::vulkan::{
 };
 use crate::{Image, ImageSize};
 
+pub use crate::not_presented::{FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented};
+
 pub use crate::vulkan::{Card, CardChoice, WindowHandles};
 
 /// Why the graphics card cannot draw: Vulkan offers no device of the choice, or refused a device, a surface or a
@@ -36,39 +38,6 @@ impl std::error::Error for GraphicsCardUnavailable {}
 
 const fn unavailable(reason: String) -> GraphicsCardUnavailable {
     GraphicsCardUnavailable { reason }
-}
-
-/// Why a frame did not reach the window, which keeps the last frame presented there.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NotPresented {
-    /// The swapchain gave no image to draw into, for the reason named, such as `OutOfDate` when the window changed
-    /// size; it is made again for the next frame.
-    NoSwapchainImage(String),
-    /// Skia or Vulkan refused the frame.
-    Refused(String),
-    /// The window has no area, as when it is minimised, so nothing is drawn until it has one again.
-    WindowHasNoArea,
-}
-
-impl NotPresented {
-    /// The reason, as the frame log writes it.
-    #[must_use]
-    pub fn reason(&self) -> String {
-        match self {
-            Self::NoSwapchainImage(status) => {
-                format!("reason=no_swapchain_image status={status}")
-            }
-            Self::Refused(why) => format!("reason=refused {why}"),
-            Self::WindowHasNoArea => "reason=window_has_no_area".to_owned(),
-        }
-    }
-
-    /// Whether the frame should be drawn again at once: not while the window has no area, which it gets back with a
-    /// resize that asks for a frame of its own.
-    #[must_use]
-    pub const fn is_worth_drawing_again_at_once(&self) -> bool {
-        !matches!(self, Self::WindowHasNoArea)
-    }
 }
 
 /// How long making the graphics card ready took.
@@ -201,6 +170,7 @@ impl GraphicsCardRenderer {
             size,
             readable: false,
             last_frame: None,
+            refused_in_a_row: 0,
         })
     }
 
@@ -213,6 +183,7 @@ impl GraphicsCardRenderer {
             size,
             readable: true,
             last_frame: None,
+            refused_in_a_row: 0,
         }
     }
 
@@ -271,7 +242,7 @@ impl GraphicsCardRenderer {
                 make_again(swapchain, failure, settings, to_make_again)?;
                 swapchain.acquire().map_err(|failure| {
                     *to_make_again = Some(failure);
-                    NotPresented::NoSwapchainImage(failure.name())
+                    not_presented_after(failure)
                 })?
             }
         };
@@ -287,6 +258,13 @@ impl GraphicsCardRenderer {
             Ok(Some(frame)) => surface.last_frame = Some(frame),
             Ok(None) => {}
             Err(not_drawn) => {
+                if self.context.context().abandoned() {
+                    *to_make_again = Some(SwapchainFailure::DeviceLost);
+                    return Err(NotPresented::DeviceLost(format!(
+                        "Skia's context is abandoned: {}",
+                        not_drawn.reason()
+                    )));
+                }
                 *to_make_again = Some(SwapchainFailure::OutOfDate);
                 return Err(not_drawn);
             }
@@ -298,7 +276,7 @@ impl GraphicsCardRenderer {
             }
             Err(failure) => {
                 *to_make_again = Some(failure);
-                Err(NotPresented::NoSwapchainImage(failure.name()))
+                Err(not_presented_after(failure))
             }
         }
     }
@@ -343,9 +321,21 @@ fn make_again(
             }
             NotMadeAgain::Refused { failure, reason } => {
                 *to_make_again = Some(failure);
-                NotPresented::Refused(reason)
+                if failure == SwapchainFailure::DeviceLost {
+                    NotPresented::DeviceLost(reason)
+                } else {
+                    NotPresented::Refused(reason)
+                }
             }
         })
+}
+
+fn not_presented_after(failure: SwapchainFailure) -> NotPresented {
+    if failure == SwapchainFailure::DeviceLost {
+        NotPresented::DeviceLost(failure.name())
+    } else {
+        NotPresented::NoSwapchainImage(failure.name())
+    }
 }
 
 impl FrameRenderer for GraphicsCardRenderer {
@@ -362,7 +352,17 @@ impl FrameRenderer for GraphicsCardRenderer {
             target.last_frame = Some(self.draw_off_screen(display_list, scale, target.size)?);
             return Ok(());
         }
-        self.draw_on_window(display_list, scale, target)
+        match self.draw_on_window(display_list, scale, target) {
+            Ok(()) => {
+                target.refused_in_a_row = 0;
+                Ok(())
+            }
+            Err(NotPresented::WindowHasNoArea) => Err(NotPresented::WindowHasNoArea),
+            Err(not_presented) => {
+                target.refused_in_a_row = target.refused_in_a_row.saturating_add(1);
+                Err(not_presented.counted(target.refused_in_a_row))
+            }
+        }
     }
 }
 
@@ -382,6 +382,7 @@ pub struct GraphicsCardSurface {
     size: FrameSize,
     readable: bool,
     last_frame: Option<Image>,
+    refused_in_a_row: u32,
 }
 
 impl std::fmt::Debug for GraphicsCardSurface {

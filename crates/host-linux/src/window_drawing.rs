@@ -21,11 +21,13 @@ const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 ///
 /// Where the graphics card cannot present to the window, as on an X server with no way to share the card's memory,
 /// the frames are drawn with the software driver instead, through the same Vulkan code, and the frame log says so.
+/// So they are when the graphics card is lost while the program runs, or refuses frame after frame.
 pub struct WindowDrawing {
     surface: GraphicsCardSurface,
     renderer: GraphicsCardRenderer,
     window: Arc<dyn Window>,
     processor_frames: Option<ProcessorFrames>,
+    frames_readable: bool,
 }
 
 impl std::fmt::Debug for WindowDrawing {
@@ -112,6 +114,7 @@ impl WindowDrawing {
             renderer,
             window: Arc::clone(window),
             processor_frames: None,
+            frames_readable: false,
         };
         if let Some(fonts) = preparation.warm_up_fonts {
             drawing.draw_warm_up_frame(&fonts, frame_log);
@@ -179,7 +182,39 @@ impl WindowDrawing {
 
     /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.
     pub const fn keep_frames_readable(&mut self) {
+        self.frames_readable = true;
         self.surface.keep_frames_readable();
+    }
+
+    /// Draws the next frames with the software driver, after the renderer drawing them stopped for good, as
+    /// `not_presented` says: the graphics card was lost, or refused frame after frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the frames were already drawn with the software driver, or it cannot draw onto the
+    /// window.
+    pub fn draw_with_software_driver(
+        &mut self,
+        not_presented: &NotPresented,
+        frame_log: Option<&FrameLog>,
+    ) -> Result<(), RunError> {
+        if self.renderer.card().is_software_driver {
+            return Err(RunError::from_platform(format!(
+                "the software driver stopped drawing: {}",
+                not_presented.reason()
+            )));
+        }
+        if let Some(frame_log) = frame_log {
+            frame_log.happening("drawing with the software driver", &not_presented.reason());
+        }
+        let (renderer, mut surface) =
+            on_software_driver(&self.window, self.surface.size(), frame_log, None)?;
+        if self.frames_readable {
+            surface.keep_frames_readable();
+        }
+        self.renderer = renderer;
+        self.surface = surface;
+        Ok(())
     }
 
     /// The pixels of the last frame presented, read back from the graphics card, once frames are kept readable.
