@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -59,12 +60,9 @@ impl Repository {
     }
 
     fn run(arguments: &[&str], folder: &Path) -> Run {
-        let output = Command::new("git")
+        let output = in_folder_repository(&mut Command::new("git"))
             .args(arguments)
             .current_dir(folder)
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_INDEX_FILE")
-            .env_remove("GIT_WORK_TREE")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_EDITOR", "true")
@@ -93,7 +91,7 @@ impl Repository {
     }
 
     fn check_commit(&self, commit: &str) -> Run {
-        let output = Command::new("python3")
+        let output = in_folder_repository(&mut Command::new("python3"))
             .arg(repository_root().join("tools/check-commit-message.py"))
             .args(["--commit", commit])
             .current_dir(&self.root)

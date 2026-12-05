@@ -110,8 +110,21 @@ def list_worktrees(primary_checkout: Path) -> list[Path]:
     return [Path(line.removeprefix("worktree ")) for line in porcelain.splitlines() if line.startswith("worktree ")]
 
 
+def environment_of_folder_repository() -> dict[str, str]:
+    """This process's environment without the variables that point git at one repository, which git hands a hook,
+    so that git finds the repository of the folder it runs in."""
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], check=True, capture_output=True, text=True)
+    return {name: value for name, value in os.environ.items() if name not in local.stdout.split()}
+
+
 def git_output(folder: Path, *arguments: str) -> str:
-    return subprocess.run(["git", "-C", str(folder), *arguments], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(folder), *arguments],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=environment_of_folder_repository(),
+    ).stdout.strip()
 
 
 def find_orphan_targets(worktrees: list[Path]) -> list[Path]:
