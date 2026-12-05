@@ -1,5 +1,5 @@
 mod http;
-mod socket;
+pub mod socket;
 
 use std::time::Duration;
 

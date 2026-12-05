@@ -3,6 +3,7 @@
 
 mod memory_server;
 mod real_worker;
+mod socket_frames;
 mod worker_test_build;
 
 macro_rules! contract_scenarios {
