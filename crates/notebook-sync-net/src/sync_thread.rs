@@ -179,9 +179,9 @@ impl SyncThread {
             return;
         };
         let wait = self.round_backoff.wait_after_round(&ending);
-        if let Some(wait) = wait.filter(|_| self.in_front) {
-            self.round_retry_at = Some(self.clock.now() + wait);
-        }
+        self.round_retry_at = wait
+            .filter(|_| self.in_front)
+            .map(|wait| self.clock.now() + wait);
     }
 
     fn run_part_work(&self, work: SyncPartWork) -> Result<PartWorkAnswer, StoreError> {

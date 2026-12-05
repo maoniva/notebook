@@ -254,3 +254,25 @@ fn the_library_keys_are_read_again_every_10_minutes_in_front_and_not_in_the_back
     let_a_moment_pass(&mut device);
     assert_eq!(device.library_key_reads, 2);
 }
+
+#[test]
+fn a_round_that_succeeds_forgets_the_retry_a_failed_round_scheduled() {
+    let server = ScriptedServer::start();
+    let clock = TestClock::new();
+    let mut device = device_up_to_date(&server, &clock);
+    assert_eq!(server.requests_of("pull"), 2);
+
+    server.refuse(LibraryAction::Pull, ErrorReply::Internal);
+    device.save_block(1, "Saved while the server fails");
+    wait_for_next_wait(&mut device, &clock, 30 * SECOND);
+    assert_eq!(server.requests_of("pull"), 3);
+
+    server.stop_refusing();
+    device.save_block(2, "Saved once the server answers");
+    device.wait_until("the save's push", |_| server.requests_of("push") == 1);
+    let looked = clock.times_looked();
+    device.wait_until("the round to end", |_| clock.times_looked() > looked + 1);
+    clock.advance(30 * SECOND);
+    let_a_moment_pass(&mut device);
+    assert_eq!(server.requests_of("pull"), 4);
+}
