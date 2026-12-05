@@ -69,6 +69,7 @@ impl MetalTexture {
     }
 
     /// The copy of the frame last drawn onto the texture, while it is kept readable.
+    #[must_use]
     pub const fn take_drawn_frame(&mut self) -> Option<DrawnFrame> {
         self.drawn_frame.take()
     }
