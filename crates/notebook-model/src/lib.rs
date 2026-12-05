@@ -19,7 +19,7 @@ mod text;
 
 pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
 pub use fragment::{Fragment, FragmentBlock, FragmentError};
-pub use id::{BlockId, Id, NoteId, NotebookId, Time};
+pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use note_order::{NoteDates, NoteOrder};
 pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
