@@ -33,6 +33,13 @@ pub struct ViewToSave {
     pub viewport_anchor: Option<ViewportAnchorToSave>,
 }
 
+/// The request a save is sent as, and when.
+#[derive(Clone, Copy, Debug)]
+pub struct SaveRequest {
+    pub number: RequestNumber,
+    pub sent_at: Time,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SentSave {
     changes: Changes,
@@ -260,7 +267,6 @@ impl Saving {
         self.change_of(block).is_some()
     }
 
-    /// The latest change of `block` not saved yet: unsaved, or in the latest save sent that changes it.
     fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {
         self.unsaved.change_of(block).or_else(|| {
             self.sent
@@ -281,14 +287,17 @@ impl Saving {
         });
     }
 
-    /// The save of what is unsaved, to be sent as the request `number`, kept as sent until its answer is taken in.
+    /// The save of what is unsaved, to be sent as `request`, kept as sent until its answer is taken in.
     pub fn save_to_send(
         &mut self,
         notebook: &OpenNotebook,
         view: Option<ViewToSave>,
-        now: Time,
-        number: RequestNumber,
+        request: SaveRequest,
     ) -> Option<Save> {
+        let SaveRequest {
+            number,
+            sent_at: now,
+        } = request;
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
         let note_heights = self.note_heights_to_send(view.as_ref());

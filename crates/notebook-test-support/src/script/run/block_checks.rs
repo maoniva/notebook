@@ -87,7 +87,6 @@ impl ScriptRun {
         }
     }
 
-    /// The blocks of the note numbered `note`, from 1, as block lines, when they are all loaded.
     pub(in crate::script) fn note_block_lines(
         &self,
         note: usize,

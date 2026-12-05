@@ -11,7 +11,7 @@ use notebook_store::{
     StoreError,
 };
 
-use crate::saving::{Saving, ViewToSave};
+use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
 
@@ -420,8 +420,6 @@ impl OpenLibrary {
         true
     }
 
-    /// Sends at `now` a save of what is unsaved, with what `view` holds that is not saved yet, without waiting for
-    /// its answer, and says whether it sent one.
     pub(crate) fn send_save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
         if self.failure.is_some() {
             self.saving.put_off(now);
@@ -430,8 +428,11 @@ impl OpenLibrary {
         let Some(notebook) = self.notebook.as_ref() else {
             return false;
         };
-        let number = RequestNumber(self.next_request_number);
-        let Some(save) = self.saving.save_to_send(notebook, view, now, number) else {
+        let request = SaveRequest {
+            number: RequestNumber(self.next_request_number),
+            sent_at: now,
+        };
+        let Some(save) = self.saving.save_to_send(notebook, view, request) else {
             return false;
         };
         self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);

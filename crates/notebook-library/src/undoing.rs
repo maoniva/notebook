@@ -156,11 +156,6 @@ impl OpenLibrary {
         ready.then_some(applied)
     }
 
-    /// Whether `put`, one of the blocks `applied` puts, lands where the loaded blocks show its place: where it is
-    /// already, under the same order key; between two loaded blocks of its note that `applied` leaves where they are;
-    /// or past the first or last such block on a side where the loaded blocks reach the note's start or end, a block
-    /// of another note being loaded there, or the notebook's. A note none of whose blocks
-    /// are loaded is left to the places of the notes `applied` puts.
     fn lands_among_loaded(&self, put: &NoteBlock, applied: &Patch) -> bool {
         let loaded = self.loaded_blocks();
         let in_place = loaded.iter().any(|loaded| {

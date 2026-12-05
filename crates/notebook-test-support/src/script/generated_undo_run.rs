@@ -34,8 +34,6 @@ launched at 2026-11-19 09:00:00
 sidebars at first launch of the app
 ";
 
-/// The library the run starts from, written in the script: six notes of nine blocks of every kind, each
-/// block's text ending in its note's number so that the note list tells them apart, and the host.
 fn library_and_host() -> String {
     let mut text = String::new();
     for note in 1..=NOTES {
@@ -175,9 +173,6 @@ fn script_place() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/generated-undo-run.script")
 }
 
-/// Runs the app once without `edits` and once with them, to read what every note holds before and after them, and
-/// writes the script that takes them,
-/// undoes them all and redoes them all, checking both.
 fn write_script(edits: &[String]) -> Result<String, String> {
     let mut lines: Vec<String> = [
         "refresh",
@@ -255,9 +250,6 @@ impl Learning {
         steps.iter().try_for_each(|step| self.take(step))
     }
 
-    /// Loads each note whole in turn, from the first, and gives the steps that do so, each followed by the
-    /// expectation of what the note holds, and then the expectations of how many notes there are and when each was
-    /// created.
     fn read_notes(&mut self) -> Result<Vec<String>, String> {
         let mut lines = Vec::new();
         let notes = self.run.app().notes().len();
@@ -293,8 +285,6 @@ impl Learning {
         Ok(lines)
     }
 
-    /// Saves, launches the app again so that the notes' summaries are read from the library file, grows the window
-    /// until the note list shows every row, and gives the steps with the expectation of what it shows.
     fn read_note_list(&mut self) -> Result<Vec<String>, String> {
         let mut lines = Vec::new();
         for step in [
