@@ -52,7 +52,16 @@ impl PushBatch {
     /// A payload sealed past [`sync_protocol::PAYLOAD_BYTES`] is left out, neither sent nor settled, so it stays queued. A save that
     /// would take a batch that sends something past [`CLIENT_PUSH_PAYLOAD_BYTES`] is left out too and closes the
     /// batch, so it waits for the next push.
-    pub fn add(&mut self, access: &SyncAccess, queued: QueuedRecord, nonce: [u8; 12]) {
+    ///
+    /// A record `sent_unchanged` is sent even when its payload is what was agreed, as one brought back beside a
+    /// record answered `tombstone`.
+    pub fn add(
+        &mut self,
+        access: &SyncAccess,
+        queued: QueuedRecord,
+        nonce: [u8; 12],
+        sent_unchanged: bool,
+    ) {
         let QueuedRecord { change, agreed, .. } = queued;
         let id = change.id;
         let change_number = change.change_number;
@@ -60,7 +69,9 @@ impl PushBatch {
             RecordName::parse(&record_name(id)).expect("a record name the client makes is valid");
         let expected_version = agreed.as_ref().and_then(|agreed| agreed.version);
         match (change.content.as_ref().map(payload), agreed) {
-            (Some(plain), Some(agreed)) if agreed.version.is_some() && plain == agreed.base => {
+            (Some(plain), Some(agreed))
+                if !sent_unchanged && agreed.version.is_some() && plain == agreed.base =>
+            {
                 self.settled.push(PushedRecord::Settled {
                     id,
                     change_number,
@@ -138,8 +149,9 @@ impl PushBatch {
             .expect("a batch holds at most 400 records and 2,000,000 sealed bytes")
     }
 
-    /// What to store of the push's `reply`, and the server's copies of the records that conflicted.
-    pub fn results(self, reply: PushReply) -> (Vec<PushedRecord>, Vec<ServerRecord>) {
+    /// What to store of the push's `reply`, the server's copies of the records that conflicted, and the records
+    /// answered `tombstone`.
+    pub fn results(self, reply: PushReply) -> PushResults {
         let sent: Vec<SentRecord> = self
             .saves
             .into_iter()
@@ -148,6 +160,7 @@ impl PushBatch {
             .collect();
         let mut pushed = self.settled;
         let mut conflicts = Vec::new();
+        let mut tombstoned = Vec::new();
         for result in reply.results {
             let name = match &result {
                 PushResult::Saved { name, .. }
@@ -178,14 +191,32 @@ impl PushBatch {
                     id: record.id,
                     version: None,
                 }),
-                PushResult::Tombstone { version, .. } => pushed.push(PushedRecord::VersionMoved {
-                    id: record.id,
-                    version: Some(version),
-                }),
+                PushResult::Tombstone { version, .. } => {
+                    tombstoned.push(record.id);
+                    pushed.push(PushedRecord::VersionMoved {
+                        id: record.id,
+                        version: Some(version),
+                    });
+                }
             }
         }
-        (pushed, conflicts)
+        PushResults {
+            pushed,
+            conflicts,
+            tombstoned,
+        }
     }
+}
+
+/// What a push's reply says to do.
+#[derive(Debug)]
+pub struct PushResults {
+    /// What to store of each record.
+    pub pushed: Vec<PushedRecord>,
+    /// The server's copies of the records that conflicted.
+    pub conflicts: Vec<ServerRecord>,
+    /// The records answered `tombstone`.
+    pub tombstoned: Vec<ContentId>,
 }
 
 const fn kind_rank(id: ContentId) -> u8 {

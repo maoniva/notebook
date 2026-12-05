@@ -367,20 +367,24 @@ pub const fn parent_of(content: &Content) -> Option<ContentId> {
     }
 }
 
-/// Every record agreed whose base belongs to `parent`: the blocks of a note or the notes of a notebook, at most
-/// `count`.
+/// Every record agreed whose base belongs to `parent`: the blocks of a note or the notes of a notebook, by id, after
+/// `after` when it is given, at most `count`.
 pub fn read_agreed_children(
     transaction: &mut PartTransaction<'_>,
     parent: ContentId,
+    after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<(ContentId, Agreed)>, StoreError> {
     let (parent_kind, parent_id) = kind_and_id(parent);
+    let after = after.map_or(Value::Null, |after| kind_and_id(after).1);
     let rows = transaction.database().run(
         "SELECT id, version, base FROM sync_records \
-         WHERE record_kind = :kind AND parent_id = :parent ORDER BY id LIMIT :count",
+         WHERE record_kind = :kind AND parent_id = :parent AND (:after IS NULL OR id > :after) \
+         ORDER BY id LIMIT :count",
         &[
             (":kind", Value::Integer(parent_kind + 1)),
             (":parent", parent_id),
+            (":after", after),
             (":count", Value::Integer(i64::from(count))),
         ],
     )?;

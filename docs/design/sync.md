@@ -958,7 +958,10 @@ are (`docs/not-yet.md`).
 edited record against its base version and is answered `tombstone(version)`, the deletion's own version; it pushes the
 record again against that version, and the Worker brings it back under its name ("The server"). It does the same, in
 the same pass, for every record the edited one needs that it holds: the note's other blocks, the note, and the note's
-notebook. Other devices pull them as new records. No id changes, so no undo step, selection or saved anchor needs
+notebook. It queues them in part work of at most 64 blocks a piece once the reply is stored, and the next pass sends
+each, unchanged as it is, against its own version, so that each meets its own tombstone and comes back the same way;
+a record sent so brings nothing more back when it is answered `tombstone` in turn. Other devices pull them as new
+records. No id changes, so no undo step, selection or saved anchor needs
 mapping, and no alias table exists.
 
 - **Why bring it back.** The edit is work the person meant to keep. Giving the note new ids, as Solid did, would also

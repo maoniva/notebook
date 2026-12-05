@@ -164,6 +164,16 @@ impl<'a> PartTransaction<'a> {
         change_queue::settle_change(&mut self.database, content, change_number)
     }
 
+    /// Puts `content` in the change queue with a new change number, unless the queue holds it already, so that the
+    /// sync engine sends it in a later push.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure.
+    pub fn queue_change(&mut self, content: ContentId) -> Result<(), StoreError> {
+        change_queue::queue_change(&mut self.database, content)
+    }
+
     /// Queues every notebook, then every note, then every block, each with a new change number.
     ///
     /// # Errors

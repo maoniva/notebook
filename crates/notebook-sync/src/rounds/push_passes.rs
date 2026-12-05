@@ -1,10 +1,10 @@
-use notebook_store::ChangeNumber;
+use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{PushReply, ServerAnswer, ServerRecord};
 
-use super::{QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds};
+use super::{AfterApplying, QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds};
 use crate::part_work::{QueuedRecord, SyncPartWork};
-use crate::pulling::PulledRecord;
-use crate::pushing::PushBatch;
+use crate::pulling::{PulledRecord, opened_records};
+use crate::pushing::{PushBatch, PushResults};
 use crate::record_names::content_of_record_name;
 use crate::rounds::PUSH_PASSES;
 
@@ -18,11 +18,17 @@ impl SyncRounds {
         };
         match answer {
             Ok(reply) => {
-                let (pushed, conflicts) = batch.results(reply);
+                let PushResults {
+                    pushed,
+                    conflicts,
+                    mut tombstoned,
+                } = batch.results(reply);
+                tombstoned.retain(|id| !self.progress.sent_unchanged.contains(id));
                 self.state = RoundState::WritingPushed {
                     pass,
                     conflicts,
                     sent: true,
+                    tombstoned,
                 };
                 self.steps
                     .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(pushed)));
@@ -68,7 +74,8 @@ impl SyncRounds {
             }
             let mut nonce = [0; 12];
             self.sources.fill_random(&mut nonce);
-            batch.add(self.syncing_access(), row, nonce);
+            let sent_unchanged = self.progress.sent_unchanged.contains(&row.change.id);
+            batch.add(self.syncing_access(), row, nonce, sent_unchanged);
         }
         if let Some(after) = after.filter(|_| !read_every_row && !batch.is_full()) {
             self.read_queue(pass, batch, after);
@@ -80,6 +87,7 @@ impl SyncRounds {
                 pass,
                 conflicts: Vec::new(),
                 sent: false,
+                tombstoned: Vec::new(),
             };
             self.steps
                 .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(settled)));
@@ -104,5 +112,69 @@ impl SyncRounds {
             .filter_map(|record| content_of_record_name(record.name.as_str()))
             .filter(|id| !opened.iter().any(|pulled| pulled.id == *id));
         self.progress.left_out_of_pushes.extend(not_opened);
+    }
+
+    /// Goes on once what a push's reply says is stored: queues what each record answered `tombstone` needs, applies
+    /// the copies of those that conflicted, then makes the next pass, or ends the pushes when this one sent nothing.
+    pub(super) fn records_pushed_stored(
+        &mut self,
+        pass: u32,
+        conflicts: Vec<ServerRecord>,
+        sent: bool,
+        tombstoned: Vec<ContentId>,
+    ) {
+        if let Some(record) = tombstoned.first().copied() {
+            self.queue_beside(pass, conflicts, tombstoned, record, None);
+        } else if !conflicts.is_empty() {
+            let records = opened_records(self.syncing_access(), &conflicts, &[]);
+            self.leave_out_conflicts_not_opened(&conflicts, &records);
+            self.start_applying(records, None, AfterApplying::Push(pass + 1));
+        } else if sent {
+            self.round_wanted |= pass == PUSH_PASSES;
+            self.start_push_pass(pass + 1);
+        } else {
+            self.push_ended();
+        }
+    }
+
+    fn queue_beside(
+        &mut self,
+        pass: u32,
+        conflicts: Vec<ServerRecord>,
+        tombstoned: Vec<ContentId>,
+        record: ContentId,
+        after: Option<ContentId>,
+    ) {
+        self.state = RoundState::QueueingBeside {
+            pass,
+            conflicts,
+            tombstoned,
+        };
+        self.steps
+            .push_back(RoundStep::RunPartWork(SyncPartWork::QueueBesideTombstone {
+                record,
+                after,
+            }));
+    }
+
+    /// Takes the records queued beside the first of `tombstoned`, which go in the next pass even though unchanged,
+    /// so that each meets its own tombstone and comes back.
+    pub(super) fn queued_beside(
+        &mut self,
+        pass: u32,
+        conflicts: Vec<ServerRecord>,
+        mut tombstoned: Vec<ContentId>,
+        queued: Vec<ContentId>,
+        last: Option<ContentId>,
+    ) {
+        self.progress.sent_unchanged.extend(queued);
+        if let (Some(record), Some(last)) = (tombstoned.first().copied(), last) {
+            self.queue_beside(pass, conflicts, tombstoned, record, Some(last));
+            return;
+        }
+        if !tombstoned.is_empty() {
+            tombstoned.remove(0);
+        }
+        self.records_pushed_stored(pass, conflicts, true, tombstoned);
     }
 }

@@ -108,6 +108,7 @@ struct RoundProgress {
     pulled_from_start: bool,
     refusals_pulled_from_start: u32,
     left_out_of_pushes: Vec<ContentId>,
+    sent_unchanged: Vec<ContentId>,
     notes_touched: Vec<NoteId>,
 }
 
@@ -154,6 +155,12 @@ enum RoundState {
         pass: u32,
         conflicts: Vec<ServerRecord>,
         sent: bool,
+        tombstoned: Vec<ContentId>,
+    },
+    QueueingBeside {
+        pass: u32,
+        conflicts: Vec<ServerRecord>,
+        tombstoned: Vec<ContentId>,
     },
 }
 
@@ -401,20 +408,18 @@ impl SyncRounds {
                     pass,
                     conflicts,
                     sent,
+                    tombstoned,
                 },
                 PartWorkAnswer::Done,
-            ) => {
-                if !conflicts.is_empty() {
-                    let records = opened_records(self.syncing_access(), &conflicts, &[]);
-                    self.leave_out_conflicts_not_opened(&conflicts, &records);
-                    self.start_applying(records, None, AfterApplying::Push(pass + 1));
-                } else if sent {
-                    self.round_wanted |= pass == PUSH_PASSES;
-                    self.start_push_pass(pass + 1);
-                } else {
-                    self.push_ended();
-                }
-            }
+            ) => self.records_pushed_stored(pass, conflicts, sent, tombstoned),
+            (
+                RoundState::QueueingBeside {
+                    pass,
+                    conflicts,
+                    tombstoned,
+                },
+                PartWorkAnswer::QueuedBeside { queued, last },
+            ) => self.queued_beside(pass, conflicts, tombstoned, queued, last),
             (_, _) => self.end_round(SyncStatus::Unavailable),
         }
     }

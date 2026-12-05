@@ -65,6 +65,14 @@ pub enum SyncPartWork {
     ConfirmRecords(Vec<ContentId>),
     /// Read which of these notes the file holds with no block.
     ReadNotesWithoutBlocks(Vec<NoteId>),
+    /// Queue what `record`, answered `tombstone`, needs that the file holds: its note and the note's notebook, when
+    /// `after` is `None`, and up to [`BESIDE_TOMBSTONE_RECORDS`] of the note's other agreed blocks after `after`.
+    QueueBesideTombstone {
+        /// The record answered `tombstone`.
+        record: ContentId,
+        /// The block to queue after, or `None` for the first piece.
+        after: Option<ContentId>,
+    },
     /// Read up to `count` records still unconfirmed after `after`, blocks first, then notes, then notebooks.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
@@ -195,7 +203,17 @@ pub enum PartWorkAnswer {
     Unconfirmed(Vec<ContentId>),
     /// The notes the file holds with no block.
     NotesWithoutBlocks(Vec<NoteId>),
+    /// The records queued beside a record answered `tombstone`, and the last block read when more may follow.
+    QueuedBeside {
+        /// The records queued.
+        queued: Vec<ContentId>,
+        /// The block the next piece starts after, or `None` when every one is queued.
+        last: Option<ContentId>,
+    },
 }
+
+/// The most of a note's agreed blocks one piece of part work queues beside a record answered `tombstone`.
+pub const BESIDE_TOMBSTONE_RECORDS: u32 = 64;
 
 impl SyncPartWork {
     /// Runs the work in `transaction`.
@@ -254,6 +272,9 @@ impl SyncPartWork {
                 confirm_records(transaction, records)?;
                 Ok(PartWorkAnswer::Done)
             }
+            Self::QueueBesideTombstone { record, after } => {
+                queue_beside_tombstone(transaction, *record, *after)
+            }
             Self::ReadNotesWithoutBlocks(notes) => Ok(PartWorkAnswer::NotesWithoutBlocks(
                 read_notes_without_blocks(transaction, notes)?,
             )),
@@ -262,6 +283,47 @@ impl SyncPartWork {
             )),
         }
     }
+}
+
+fn queue_beside_tombstone(
+    transaction: &mut PartTransaction<'_>,
+    record: ContentId,
+    after: Option<ContentId>,
+) -> Result<PartWorkAnswer, StoreError> {
+    let note = match transaction.read_content(record)?.content {
+        Some(Content::Note(note)) => Some(note.id),
+        Some(Content::Block(note_block)) => Some(note_block.note),
+        Some(Content::Notebook(_)) | None => None,
+    };
+    let mut queued = Vec::new();
+    let Some(note) = note else {
+        return Ok(PartWorkAnswer::QueuedBeside { queued, last: None });
+    };
+    let mut beside = Vec::new();
+    if after.is_none() {
+        if let Some(Content::Note(stored)) = transaction.read_content(ContentId::Note(note))?.content {
+            beside.push(ContentId::Notebook(stored.notebook));
+        }
+        beside.push(ContentId::Note(note));
+    }
+    let blocks = read_agreed_children(
+        transaction,
+        ContentId::Note(note),
+        after,
+        BESIDE_TOMBSTONE_RECORDS,
+    )?;
+    let last = blocks
+        .last()
+        .map(|(block, _)| *block)
+        .filter(|_| blocks.len() == BESIDE_TOMBSTONE_RECORDS as usize);
+    beside.extend(blocks.into_iter().map(|(block, _)| block));
+    for id in beside {
+        if id != record && transaction.read_content(id)?.content.is_some() {
+            transaction.queue_change(id)?;
+            queued.push(id);
+        }
+    }
+    Ok(PartWorkAnswer::QueuedBeside { queued, last })
 }
 
 fn read_notes_without_blocks(
@@ -306,7 +368,7 @@ fn deletion_held_back(
     agreed: &Agreed,
 ) -> Result<bool, StoreError> {
     if let ContentId::Notebook(_) = id {
-        return Ok(!read_agreed_children(transaction, id, 1)?.is_empty());
+        return Ok(!read_agreed_children(transaction, id, None, 1)?.is_empty());
     }
     let Some(parent) = content_from_payload(id, &agreed.base)
         .ok()

@@ -241,6 +241,22 @@ impl DeviceEngine {
         app: &mut AppSide<'_>,
         end: RoundEnd,
     ) -> Result<RoundDone, String> {
+        self.run_round_holding_the_first_push(server, app, end, &mut |_server| Ok(()))
+    }
+
+    /// Runs a round as [`Self::run_round`] does, but holds its first push until `before_push` has done its work on
+    /// the server, as another device syncing between this one's pull and its push.
+    ///
+    /// # Errors
+    ///
+    /// Says why when the engine waits for an app that sends nothing, storage fails, or `before_push` fails.
+    pub fn run_round_holding_the_first_push(
+        &mut self,
+        server: &mut dyn ContractServer,
+        app: &mut AppSide<'_>,
+        end: RoundEnd,
+        before_push: &mut dyn FnMut(&mut dyn ContractServer) -> Result<(), String>,
+    ) -> Result<RoundDone, String> {
         self.rounds.want_round();
         let mut done = RoundDone::default();
         loop {
@@ -256,6 +272,9 @@ impl DeviceEngine {
                     self.rounds.take_pull_answer(answer);
                 }
                 RoundStep::Push(signed, request) => {
+                    if done.pushes == 0 {
+                        before_push(server)?;
+                    }
                     done.pushes += 1;
                     if end == RoundEnd::AtRestLosingThePushReply && !done.push_reply_lost {
                         done.push_reply_lost = true;
