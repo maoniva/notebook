@@ -10,8 +10,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sync_protocol::{
     ClientFrame, ErrorReply, LibraryAction, LibraryId, PING_FRAME, PONG_FRAME, Route, ServerAnswer,
-    ServerFailure, ServerFrame, SessionToken, SignedIn, SocketEvent, SyncServer, Timestamp,
-    parse_json, to_json,
+    ServerFailure, ServerFrame, SessionToken, SignedIn, SocketEvent, SocketId, SyncServer,
+    Timestamp, parse_json, to_json,
 };
 use sync_test_server::MemoryServer;
 use tungstenite::protocol::CloseFrame;
@@ -263,15 +263,24 @@ fn serve_connection(shared: &Arc<Shared>, stream: TcpStream) {
             .push(action.method_and_path().1.to_owned());
         wait_while_held(shared, action);
         if action == LibraryAction::Socket {
-            serve_socket(shared, library, head.raw, reader, writer);
+            let stream = ConnectionReadFromItsHeadAgain {
+                reading: io::Cursor::new(head.raw).chain(reader),
+                writer,
+            };
+            serve_socket(shared, library, stream);
             return;
         }
         let mut body = vec![0; head.content_length];
         if reader.read_exact(&mut body).is_err() {
             return;
         }
-        let body = String::from_utf8(body).unwrap_or_default();
-        let Some((status, reply)) = answer(shared, library, action, head.token, &body) else {
+        let request = LibraryRequest {
+            library,
+            action,
+            token: head.token,
+            body: String::from_utf8(body).unwrap_or_default(),
+        };
+        let Some((status, reply)) = answer(shared, &request) else {
             let _gone = writer.shutdown(Shutdown::Both);
             return;
         };
@@ -304,69 +313,81 @@ fn body_of<T: DeserializeOwned>(body: &str) -> Option<T> {
     parse_json(body).ok()
 }
 
-fn answer(
-    shared: &Shared,
+struct LibraryRequest {
     library: LibraryId,
     action: LibraryAction,
     token: Option<SessionToken>,
-    body: &str,
-) -> Option<(u16, String)> {
+    body: String,
+}
+
+fn answer(shared: &Shared, request: &LibraryRequest) -> Option<(u16, String)> {
     let refusal = lock(&shared.knobs)
         .refused
         .iter()
-        .find(|(refused, _)| *refused == action)
+        .find(|(refused, _)| *refused == request.action)
         .map(|(_, refusal)| refusal.clone());
     if let Some(refusal) = refusal {
         return reply_of::<()>(Err(ServerFailure::Refused(refusal)));
     }
-    let mut memory = lock(&shared.memory);
-    let signed = token.map(|token| SignedIn { library, token });
-    match action {
-        LibraryAction::Claim => reply_of(memory.claim(library, &body_of(body)?)),
+    let (reply, session) = answer_from_memory(&mut lock(&shared.memory), request);
+    if let Some(session) = session {
+        lock(&shared.log).sessions.push(session);
+    }
+    reply
+}
+
+fn answer_from_memory(
+    memory: &mut MemoryServer,
+    request: &LibraryRequest,
+) -> (Option<(u16, String)>, Option<SessionToken>) {
+    let library = request.library;
+    let body = request.body.as_str();
+    let signed = request.token.map(|token| SignedIn { library, token });
+    let reply = match request.action {
+        LibraryAction::Claim => {
+            body_of(body).and_then(|asked| reply_of(memory.claim(library, &asked)))
+        }
         LibraryAction::RecoveryCounter => reply_of(memory.admission_counter(library)),
-        LibraryAction::Recover => reply_of(memory.admit(library, &body_of(body)?)),
-        LibraryAction::Challenge => reply_of(memory.challenge(library, &body_of(body)?)),
+        LibraryAction::Recover => {
+            body_of(body).and_then(|asked| reply_of(memory.admit(library, &asked)))
+        }
+        LibraryAction::Challenge => {
+            body_of(body).and_then(|asked| reply_of(memory.challenge(library, &asked)))
+        }
         LibraryAction::Session => {
-            let answer = memory.session(library, &body_of(body)?);
-            if let Ok(session) = &answer {
-                lock(&shared.log).sessions.push(session.token);
-            }
-            reply_of(answer)
+            let Some(asked) = body_of(body) else {
+                return (None, None);
+            };
+            let answer = memory.session(library, &asked);
+            let session = answer.as_ref().ok().map(|session| session.token);
+            return (reply_of(answer), session);
         }
         LibraryAction::Prepare => reply_of(as_signed(signed, |signed| memory.prepare(signed))),
-        LibraryAction::Pull => {
-            let request = body_of(body)?;
-            reply_of(as_signed(signed, |signed| memory.pull(signed, &request)))
-        }
-        LibraryAction::FetchRecords => {
-            let request = body_of(body)?;
+        LibraryAction::Pull => body_of(body)
+            .and_then(|asked| reply_of(as_signed(signed, |signed| memory.pull(signed, &asked)))),
+        LibraryAction::FetchRecords => body_of(body).and_then(|asked| {
             reply_of(as_signed(signed, |signed| {
-                memory.fetch_records(signed, &request)
+                memory.fetch_records(signed, &asked)
             }))
-        }
-        LibraryAction::Push => {
-            let request = body_of(body)?;
-            reply_of(as_signed(signed, |signed| memory.push(signed, &request)))
-        }
+        }),
+        LibraryAction::Push => body_of(body)
+            .and_then(|asked| reply_of(as_signed(signed, |signed| memory.push(signed, &asked)))),
         LibraryAction::Delete => {
             reply_of(as_signed(signed, |signed| memory.delete_library(signed)))
         }
         LibraryAction::Socket => None,
-    }
+    };
+    (reply, None)
 }
 
 struct ConnectionReadFromItsHeadAgain {
-    head: io::Cursor<Vec<u8>>,
-    rest: BufReader<TcpStream>,
+    reading: io::Chain<io::Cursor<Vec<u8>>, BufReader<TcpStream>>,
     writer: TcpStream,
 }
 
 impl Read for ConnectionReadFromItsHeadAgain {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        if (self.head.position() as usize) < self.head.get_ref().len() {
-            return self.head.read(buf);
-        }
-        self.rest.read(buf)
+        self.reading.read(buf)
     }
 }
 
@@ -380,20 +401,9 @@ impl Write for ConnectionReadFromItsHeadAgain {
     }
 }
 
-fn serve_socket(
-    shared: &Arc<Shared>,
-    library: LibraryId,
-    head: Vec<u8>,
-    rest: BufReader<TcpStream>,
-    writer: TcpStream,
-) {
-    let Ok(connection) = writer.try_clone() else {
+fn serve_socket(shared: &Arc<Shared>, library: LibraryId, stream: ConnectionReadFromItsHeadAgain) {
+    let Ok(connection) = stream.writer.try_clone() else {
         return;
-    };
-    let stream = ConnectionReadFromItsHeadAgain {
-        head: io::Cursor::new(head),
-        rest,
-        writer,
     };
     let Ok(mut websocket) = tungstenite::accept(stream) else {
         return;
@@ -421,18 +431,27 @@ fn serve_socket(
         commands,
     });
     let _read_timeout_set = connection.set_read_timeout(Some(POLL));
-    keep_socket(shared, &mut websocket, &connection, socket, &commanded);
-    let _gone = connection.shutdown(Shutdown::Both);
+    let sides = SocketSides {
+        connection,
+        memory_socket: socket,
+        commanded,
+    };
+    keep_socket(shared, &mut websocket, &sides);
+    let _gone = sides.connection.shutdown(Shutdown::Both);
     lock(&shared.sockets).retain(|open| open.number != number);
     lock(&shared.log).sockets_ended += 1;
+}
+
+struct SocketSides {
+    connection: TcpStream,
+    memory_socket: SocketId,
+    commanded: Receiver<SocketCommand>,
 }
 
 fn keep_socket(
     shared: &Shared,
     websocket: &mut WebSocket<ConnectionReadFromItsHeadAgain>,
-    connection: &TcpStream,
-    socket: sync_protocol::SocketId,
-    commanded: &Receiver<SocketCommand>,
+    sides: &SocketSides,
 ) {
     loop {
         match websocket.read() {
@@ -451,7 +470,8 @@ fn keep_socket(
                 if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
             Err(_) => return,
         }
-        for event in lock(&shared.memory).socket_events(socket, Duration::ZERO) {
+        let events = lock(&shared.memory).socket_events(sides.memory_socket, Duration::ZERO);
+        for event in events {
             match event {
                 SocketEvent::Frame(frame) => {
                     if websocket.send(Message::text(to_json(&frame))).is_err() {
@@ -469,7 +489,7 @@ fn keep_socket(
                 }
             }
         }
-        while let Ok(command) = commanded.try_recv() {
+        while let Ok(command) = sides.commanded.try_recv() {
             match command {
                 SocketCommand::Send(frame) => {
                     if websocket.send(Message::text(to_json(&frame))).is_err() {
@@ -477,7 +497,7 @@ fn keep_socket(
                     }
                 }
                 SocketCommand::Drop => {
-                    let _gone = connection.shutdown(Shutdown::Both);
+                    let _gone = sides.connection.shutdown(Shutdown::Both);
                     return;
                 }
             }

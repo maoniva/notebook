@@ -18,14 +18,16 @@ fn device_up_to_date(server: &ScriptedServer, clock: &TestClock) -> TestDevice {
     device.wait_until(
         "up to date, and the round its socket's ready asked for",
         |device| {
-            let log = server.log();
-            let after_the_socket = log
+            let pulled_after_the_socket = server
+                .log()
                 .requests
                 .iter()
-                .skip_while(|request| *request != "socket");
+                .skip_while(|request| *request != "socket")
+                .skip(1)
+                .any(|request| request == "pull");
             device.status == Some(SyncStatus::UpToDate)
                 && server.open_sockets() == 1
-                && after_the_socket.skip(1).any(|request| request == "pull")
+                && pulled_after_the_socket
         },
     );
     let looked = clock.times_looked();

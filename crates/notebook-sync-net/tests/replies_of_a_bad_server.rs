@@ -97,7 +97,7 @@ fn a_long_reply_that_is_no_refusal_is_a_broken_protocol_that_keeps_only_its_star
     );
 }
 
-fn a_pull() -> PullRequest {
+const fn a_pull() -> PullRequest {
     PullRequest {
         cursor: Cursor {
             generation: Generation::SMALLEST,
