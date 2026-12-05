@@ -3,6 +3,14 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+verified_heads_file="$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
+starting_head=$(git rev-parse HEAD)
+if [ -z "$(git status --porcelain)" ]; then
+    started_clean=yes
+else
+    started_clean=no
+fi
+
 run_step() {
     step_name=$1
     shift
@@ -20,3 +28,12 @@ run_step "clippy" cargo clippy --locked --workspace --all-targets -- -D warnings
 run_step "the architecture's checks" cargo xtask check
 run_step "tests" cargo nextest run --locked --workspace
 echo "verify: all passed"
+
+if [ "$started_clean" = no ]; then
+    echo "verify: the worktree had changes not committed when verify started, so no commit is recorded as verified"
+elif [ "$(git rev-parse HEAD)" != "$starting_head" ]; then
+    echo "verify: HEAD moved while verify ran, so no commit is recorded as verified"
+else
+    echo "$starting_head" >>"$verified_heads_file"
+    echo "verify: recorded $starting_head as verified"
+fi

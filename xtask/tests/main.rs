@@ -1,6 +1,7 @@
 //! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
 //! workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`, `.githooks/pre-push`,
-//! `tools/check-finding-commits.py` and `.githooks/commit-msg`, run on folders under `/var/tmp`.
+//! `tools/check-finding-commits.py`, `tools/verify.sh`,
+//! `tools/merge-needs-verified-head.py` and `.githooks/commit-msg`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
 mod comments;
@@ -44,4 +45,5 @@ mod touches_sync;
 mod trim_build_folders;
 mod tuple_parameters;
 mod unsafe_folders;
+mod verified_heads;
 mod warm_worktree;

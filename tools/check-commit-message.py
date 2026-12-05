@@ -16,8 +16,8 @@ gains back, or when a test that was already there loses an assertion that no tes
 it, however laid out: in Rust a test is a `.rs` file in a `tests` folder and an assertion `assert!`, `assert_eq!`,
 `assert_ne!` or a `prop_assert` macro, and in a TypeScript test under `services/` an `expect(...)` with the calls
 chained on it. One in a string or a comment does not count. A renamed file counts as the one it was. A new file
-and a deleted file do not count. A merge is not checked for this: its changes are those of the commits it brings, each checked as it was
-made. An amend is checked for what it stages on top of the commit it replaces.
+and a deleted file do not count. A merge is not checked for this: its changes are those of the commits it brings,
+each checked as it was made. An amend is checked for what it stages on top of the commit it replaces.
 """
 
 import argparse
