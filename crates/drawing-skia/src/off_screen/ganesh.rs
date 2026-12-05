@@ -26,7 +26,7 @@ impl EngineContext {
     #[cfg(feature = "vulkan")]
     pub fn new(choice: CardChoice) -> Result<Self, String> {
         let device = VulkanDevice::new(choice)?;
-        let context = graphics_card_context(&device, None, false, false)?;
+        let context = graphics_card_context(&device, None, false, None)?;
         Ok(Self { context, device })
     }
 

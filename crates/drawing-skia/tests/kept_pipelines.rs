@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 use drawing::{
     Colour, DisplayItem, DisplayList, FontData, FrameRenderer, FrameSize, Glyph, GlyphRun, PathStep,
 };
-use drawing_skia::{CardChoice, CompiledProgram, GraphicsCardRenderer, RendererPreparation};
+use drawing_skia::{
+    CardChoice, CompiledProgram, GraphicsCardRenderer, ProgramsInMemory, ProgramsInMemoryBound,
+    RendererPreparation,
+};
 use geometry::{Point, Rect, Scale, Scaling, Size};
 
 use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
@@ -382,47 +385,155 @@ fn a_program_built_again_for_a_scissor_keeps_the_key_it_was_first_built_with() {
     assert_eq!(curves(renderer.take_compiled_programs()), whole);
 }
 
-#[test]
-fn a_program_kept_in_memory_is_built_again_for_a_scissor_without_compiling() {
-    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
-        .naming_compiled_programs()
-        .keeping_programs_in_memory()
-        .finish()
-        .unwrap();
-    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+fn curve_cut_by_a_scissor() -> DisplayList {
     let mut cut = DisplayList::new();
     cut.push(DisplayItem::Clip {
         rect: rect(40.0, 40.0, 100.0, 140.0),
         corner_radius: 0.0,
         items: stroked_curve(),
     });
+    cut
+}
+
+fn keeping_in_memory(within: ProgramsInMemoryBound) -> GraphicsCardRenderer {
+    RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .keeping_programs_in_memory_within(within)
+        .finish()
+        .unwrap()
+}
+
+#[test]
+fn a_program_kept_in_memory_is_built_again_for_a_scissor_without_compiling() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .for_warm_up()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
     renderer
         .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
         .unwrap();
     let whole = renderer.take_compiled_programs();
-    let kept_after_the_whole_curve = renderer.programs_in_memory();
+    let built_while_drawing_whole = renderer.take_programs_built_from_memory();
 
-    renderer.draw_frame(&cut, Scale(1.0), &mut surface).unwrap();
+    renderer
+        .draw_frame(&curve_cut_by_a_scissor(), Scale(1.0), &mut surface)
+        .unwrap();
 
-    assert!(names_of(&whole).contains(&"DrawAtlasPathShader + Porter Duff"));
-    assert_eq!(renderer.take_compiled_programs(), Vec::new());
-    let kept = renderer.programs_in_memory();
     assert_eq!(
-        (kept.read, kept.kept, kept.bytes),
-        (
-            kept_after_the_whole_curve.read + 1,
-            kept_after_the_whole_curve.kept,
-            kept_after_the_whole_curve.bytes
-        )
+        names_of(&whole),
+        [
+            "tessellate_MiddleOutShader + Disable Color",
+            "QuadPerEdgeAAGeometryProcessor + Porter Duff",
+            "DrawAtlasPathShader + Porter Duff"
+        ]
     );
-    assert!(kept.kept > 0 && kept.bytes > 0, "{kept:?}");
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    assert_eq!(
+        renderer.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 3,
+            bytes: 15_356,
+            read: 1
+        }
+    );
+    assert_eq!(
+        built_while_drawing_whole.map(|built| built.to_string()),
+        Some("count=0 kept=3 bytes=15356".to_owned())
+    );
+    assert_eq!(
+        renderer
+            .take_programs_built_from_memory()
+            .map(|built| built.to_string()),
+        Some("count=1 kept=3 bytes=15356".to_owned())
+    );
+    assert_eq!(renderer.take_programs_built_from_memory(), None);
 }
 
 #[test]
-fn a_renderer_neither_keeping_nor_naming_its_programs_names_none() {
-    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+fn a_frame_drawn_with_programs_built_from_memory_has_the_pixels_of_one_compiled_afresh() {
+    let mut from_memory = keeping_in_memory(ProgramsInMemoryBound::FOR_WARM_UP);
+    let mut afresh = RendererPreparation::start(CardChoice::SoftwareDriver, None)
         .finish()
         .unwrap();
+    let mut from_memory_surface = from_memory.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let mut afresh_surface = afresh.off_screen_surface(CLIPPED_FRAME_SIZE);
+    from_memory
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut from_memory_surface)
+        .unwrap();
 
-    assert!(!renderer.names_compiled_programs());
+    from_memory
+        .draw_frame(
+            &curve_cut_by_a_scissor(),
+            Scale(1.0),
+            &mut from_memory_surface,
+        )
+        .unwrap();
+    afresh
+        .draw_frame(&curve_cut_by_a_scissor(), Scale(1.0), &mut afresh_surface)
+        .unwrap();
+
+    assert_eq!(from_memory.programs_in_memory().read, 1);
+    assert_eq!(
+        from_memory_surface.last_frame().unwrap(),
+        afresh_surface.last_frame().unwrap()
+    );
+}
+
+#[test]
+fn programs_in_memory_beyond_their_bound_drop_the_oldest_first() {
+    let mut renderer = keeping_in_memory(ProgramsInMemoryBound {
+        programs: 1,
+        bytes: usize::MAX,
+    });
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    renderer
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
+        .unwrap();
+    let whole = renderer.take_compiled_programs();
+
+    renderer
+        .draw_frame(&curve_cut_by_a_scissor(), Scale(1.0), &mut surface)
+        .unwrap();
+
+    assert_eq!(
+        names_of(&whole),
+        [
+            "tessellate_MiddleOutShader + Disable Color",
+            "QuadPerEdgeAAGeometryProcessor + Porter Duff",
+            "DrawAtlasPathShader + Porter Duff"
+        ]
+    );
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    assert_eq!(
+        renderer.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 1,
+            bytes: 4_136,
+            read: 1
+        }
+    );
+}
+
+#[test]
+fn programs_in_memory_beyond_their_bytes_drop_the_oldest_first() {
+    let mut renderer = keeping_in_memory(ProgramsInMemoryBound {
+        programs: usize::MAX,
+        bytes: 1,
+    });
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+
+    renderer
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
+        .unwrap();
+
+    assert_eq!(
+        renderer.programs_in_memory(),
+        ProgramsInMemory {
+            kept: 0,
+            bytes: 0,
+            read: 0
+        }
+    );
 }

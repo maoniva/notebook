@@ -360,18 +360,20 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `pub(super)` in `toolbar.rs`; `notebook-test-support`'s forwarder in
     `watched_app.rs`; and `TestHost::warm_up` in `host-test`.
   - `host-shared`: `warm_up.rs` (`WarmUp`) and `FrameLog::warm_up_drawn`.
-  - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list` and
-    `WindowDrawing::warm_up` and its keeping of programs in memory (`programs_kept_in_memory`, `prepared_as`, and the
-    `programs built from memory` line of `log_compiled_programs`); `host-apple`'s `warm_up_steps.rs` and `LayerDrawing::warm_up`; `host-macos`'s
-    `host_view/warming_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with its
-    `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.
-  - `drawing-skia`: the `warm_up` module, `GraphicsCardRenderer::warm_up_like` and `TextureLike` on Metal; the
-    programs kept in memory for the session, `KeptPipelines::keeping_in_memory` with `ProgramsInMemory`,
-    `RendererPreparation::keeping_programs_in_memory` and `GraphicsCardRenderer::programs_in_memory`, which build
-    a program Ganesh builds again for another clip, batch or render pass without compiling it; and the
-    naming of compiled programs for the check: `KeptPipelines::naming_only` and the descriptions it captures,
-    `RendererPreparation::naming_compiled_programs` and `GraphicsCardRenderer::take_compiled_programs`, with
-    `WindowDrawing::log_compiled_programs` in `host-linux`.
+  - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list`,
+    `WindowDrawing::warm_up`, the call to `RendererPreparation::for_warm_up` in `WindowDrawingPreparation::start`
+    and the `programs built from memory` line of `log_compiled_programs`; `host-apple`'s `warm_up_steps.rs` and
+    `LayerDrawing::warm_up`; `host-macos`'s `host_view/warming_up.rs`; and `host-driving`'s
+    `linux/driven_window/warming_up.rs` with its `checks_the_warm_up` option, which the script driver sets from
+    `NOTEBOOK_WARM_UP_CHECK`.
+  - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like` and `TextureLike`; the
+    programs kept in memory for the session,
+    `vulkan/kept_pipelines/in_memory.rs` with `KeptPipelines::keeping_in_memory`, `RendererPreparation::for_warm_up`
+    and `keeping_programs_in_memory_within`, `GraphicsCardRenderer::programs_in_memory` and
+    `take_programs_built_from_memory`, which build a program Ganesh builds again for another clip, batch or render
+    pass without compiling it; and the naming of compiled programs for the check: `KeptPipelines::nowhere` and
+    `naming` with the descriptions it captures, `RendererSettings`, `RendererPreparation::naming_compiled_programs`
+    and `GraphicsCardRenderer::take_compiled_programs`, with `WindowDrawing::log_compiled_programs` in `host-linux`.
   - The checks: `tools/warm-up-check-linux.sh` and its `livetree task warm-up-check`, and `speed first-use`'s lines on
     programs compiled after the warm-up in `xtask`.
 

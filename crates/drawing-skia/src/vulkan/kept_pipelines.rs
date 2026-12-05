@@ -1,10 +1,13 @@
-use std::collections::HashMap;
 use std::ffi::c_void;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+mod in_memory;
+
+use in_memory::KeptInMemory;
+pub use in_memory::{ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound};
 use skia_bindings::{GrContextOptions, GrContextOptions_PersistentCache, SkData, SkString};
 use skia_safe::gpu::ContextOptions;
 
@@ -49,18 +52,6 @@ pub struct StoredProgram {
     pub key: u64,
 }
 
-/// The programs kept in memory for the session ([`KeptPipelines::keeping_in_memory`]): how many, how many bytes
-/// they take, and how many times Ganesh built a program again from one in place of compiling it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ProgramsInMemory {
-    /// How many programs are kept.
-    pub kept: usize,
-    /// The bytes of their keys and compiled shaders.
-    pub bytes: usize,
-    /// How many times Ganesh read one in place of compiling it.
-    pub read: usize,
-}
-
 #[repr(C)]
 pub struct KeptPipelines {
     virtual_methods: *const VirtualMethods,
@@ -69,8 +60,8 @@ pub struct KeptPipelines {
     written: AtomicUsize,
     compiled: Mutex<Vec<StoredProgram>>,
     not_written: Mutex<Vec<String>>,
-    in_memory: Option<Mutex<HashMap<Vec<u8>, Vec<u8>>>>,
-    read_from_memory: AtomicUsize,
+    names: bool,
+    in_memory: Option<Mutex<KeptInMemory>>,
 }
 
 impl std::fmt::Debug for KeptPipelines {
@@ -83,18 +74,31 @@ impl std::fmt::Debug for KeptPipelines {
 }
 
 impl KeptPipelines {
-    /// Pipelines kept in `folder`, which is made when the first is written, on x86-64, where the object is laid out
+    /// Pipelines kept in `folder`, which is made when the first is written, and named ([`Self::naming`]), on x86-64, where the object is laid out
     /// as Ganesh reads it, and none elsewhere.
     #[must_use]
     pub fn in_folder(folder: PathBuf) -> Option<Box<Self>> {
-        Self::kept_in(Some(folder))
+        Self::kept_in(Some(folder)).map(Self::naming)
     }
 
-    /// Pipelines kept nowhere, which only take the descriptions of the programs Ganesh compiles, on x86-64 alone as
-    /// [`Self::in_folder`].
+    /// Pipelines kept nowhere, to be named ([`Self::naming`]) or kept in memory ([`Self::keeping_in_memory`]), on
+    /// x86-64 alone as [`Self::in_folder`].
     #[must_use]
-    pub fn naming_only() -> Option<Box<Self>> {
+    pub fn nowhere() -> Option<Box<Self>> {
         Self::kept_in(None)
+    }
+
+    /// The same pipelines, which also take the description Ganesh gives each program it compiles
+    /// ([`Self::take_compiled`]), and take none otherwise. Ganesh describes each while it has any kept pipelines.
+    #[must_use]
+    pub fn naming(mut self: Box<Self>) -> Box<Self> {
+        self.names = true;
+        self
+    }
+
+    /// Whether they take the descriptions of the programs Ganesh compiles.
+    pub const fn names(&self) -> bool {
+        self.names
     }
 
     fn kept_in(folder: Option<PathBuf>) -> Option<Box<Self>> {
@@ -106,58 +110,35 @@ impl KeptPipelines {
                 written: AtomicUsize::new(0),
                 compiled: Mutex::new(Vec::new()),
                 not_written: Mutex::new(Vec::new()),
+                names: false,
                 in_memory: None,
-                read_from_memory: AtomicUsize::new(0),
             })
         })
     }
 
-    /// The same pipelines, which also keep each program Ganesh compiles in memory for the session, so that a
-    /// program Ganesh builds again for another clip, batch or render pass is built from its compiled shaders in
-    /// place of compiling them again. Ganesh still makes the pipeline.
+    /// The same pipelines, which also keep each program Ganesh compiles in memory for the session, within
+    /// `bound`, so that a program Ganesh builds again for another clip, batch or render pass is built from its
+    /// compiled shaders in place of compiling them again. Ganesh still makes the pipeline.
     #[must_use]
-    pub fn keeping_in_memory(mut self: Box<Self>) -> Box<Self> {
-        self.in_memory = Some(Mutex::new(HashMap::new()));
+    pub fn keeping_in_memory(mut self: Box<Self>, bound: ProgramsInMemoryBound) -> Box<Self> {
+        self.in_memory = Some(Mutex::new(KeptInMemory::within(bound)));
         self
+    }
+
+    fn kept_in_memory(&self) -> Option<std::sync::MutexGuard<'_, KeptInMemory>> {
+        self.in_memory.as_ref()?.lock().ok()
     }
 
     /// The programs kept in memory, none when they are not kept there.
     pub fn programs_in_memory(&self) -> ProgramsInMemory {
-        let read = self.read_from_memory.load(Ordering::Relaxed);
-        let Some(in_memory) = self
-            .in_memory
-            .as_ref()
-            .and_then(|in_memory| in_memory.lock().ok())
-        else {
-            return ProgramsInMemory {
-                read,
-                ..ProgramsInMemory::default()
-            };
-        };
-        ProgramsInMemory {
-            kept: in_memory.len(),
-            bytes: in_memory
-                .iter()
-                .map(|(key, program)| key.len() + program.len())
-                .sum(),
-            read,
-        }
+        self.kept_in_memory()
+            .map_or_else(ProgramsInMemory::default, |kept| kept.programs_in_memory())
     }
 
-    fn program_in_memory(&self, key: &[u8]) -> Option<Vec<u8>> {
-        let program = self.in_memory.as_ref()?.lock().ok()?.get(key).cloned()?;
-        self.read_from_memory.fetch_add(1, Ordering::Relaxed);
-        Some(program)
-    }
-
-    fn keep_in_memory(&self, key: &[u8], pipeline: &[u8]) {
-        if let Some(mut in_memory) = self
-            .in_memory
-            .as_ref()
-            .and_then(|in_memory| in_memory.lock().ok())
-        {
-            in_memory.insert(key.to_vec(), pipeline.to_vec());
-        }
+    /// The programs Ganesh built from memory since this was last asked, when it built any or kept another since,
+    /// and none otherwise or when they are not kept there.
+    pub fn take_built_from_memory(&self) -> Option<ProgramsBuiltFromMemory> {
+        self.kept_in_memory()?.take_built()
     }
 
     /// How many kept pipelines Ganesh has read from the folder.
@@ -214,7 +195,9 @@ impl KeptPipelines {
     }
 
     fn keep(&self, key: &[u8], pipeline: &[u8]) {
-        self.keep_in_memory(key, pipeline);
+        if let Some(mut kept) = self.kept_in_memory() {
+            kept.keep(key, pipeline);
+        }
         let Some(folder) = self.folder.as_deref() else {
             return;
         };
@@ -268,7 +251,8 @@ unsafe extern "C" fn load(
     // SAFETY: Ganesh calls with the cache handed to it, which outlives its context, and a live key.
     let (cache, key) = unsafe { (&*cache, bytes_of(key)) };
     let data = cache
-        .program_in_memory(key)
+        .kept_in_memory()
+        .and_then(|mut kept| kept.read(key))
         .or_else(|| {
             let pipeline = cache.pipeline_of(key)?;
             cache.read.fetch_add(1, Ordering::Relaxed);
@@ -305,7 +289,7 @@ unsafe extern "C" fn store(
 ) {
     // SAFETY: as in `store_without_description`, and Ganesh lends a live description for the call.
     let (cache, description) = unsafe { (&*cache, text_of(description)) };
-    if let Ok(mut compiled) = cache.compiled.lock() {
+    if let Some(mut compiled) = cache.names.then(|| cache.compiled.lock().ok()).flatten() {
         let mut key_hasher = DefaultHasher::new();
         // SAFETY: as in `store_without_description`.
         unsafe { bytes_of(key) }.hash(&mut key_hasher);

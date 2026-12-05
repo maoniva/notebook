@@ -11,14 +11,15 @@ use skia_safe::{Color, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, GaneshContext, ProgramsInMemory, Swapchain, SwapchainFailure, SwapchainSettings,
-    VulkanDevice, flush_for_presenting, surface_of_swapchain_image,
+    AcquiredImage, GaneshContext, ProgramsBuiltFromMemory, ProgramsInMemory, Swapchain,
+    SwapchainFailure, SwapchainSettings, VulkanDevice, flush_for_presenting,
+    surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
 use crate::{Image, ImageSize};
 use swapchain_failures::{make_again, not_presented_after};
 
-pub use preparation::{PreparationTimes, RendererPreparation};
+pub use preparation::{PreparationTimes, RendererPreparation, RendererSettings};
 
 pub use crate::not_presented::{
     FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented,
@@ -56,6 +57,7 @@ pub struct GraphicsCardRenderer {
     typefaces: Typefaces,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
+    settings: RendererSettings,
 }
 
 impl std::fmt::Debug for GraphicsCardRenderer {
@@ -96,7 +98,7 @@ impl GraphicsCardRenderer {
     /// Whether [`Self::take_compiled_programs`] names the programs Ganesh compiles: when pipelines are kept or the
     /// preparation asked it to name them ([`RendererPreparation::naming_compiled_programs`]), on x86-64.
     #[must_use]
-    pub const fn names_compiled_programs(&self) -> bool {
+    pub fn names_compiled_programs(&self) -> bool {
         self.context.names_programs()
     }
 
@@ -108,10 +110,23 @@ impl GraphicsCardRenderer {
     }
 
     /// The programs kept in memory for the session, while the preparation asked to keep them
-    /// ([`RendererPreparation::keeping_programs_in_memory`]), and none otherwise.
+    /// ([`RendererPreparation::for_warm_up`]), and none otherwise.
     #[must_use]
     pub fn programs_in_memory(&self) -> ProgramsInMemory {
         self.context.programs_in_memory()
+    }
+
+    /// The programs built from memory since this was last asked, with how many are kept and their bytes, for the
+    /// frame log, when any were built or kept since, and none otherwise or when they are not kept in memory.
+    #[must_use]
+    pub fn take_programs_built_from_memory(&self) -> Option<ProgramsBuiltFromMemory> {
+        self.context.take_programs_built_from_memory()
+    }
+
+    /// What the renderer was prepared with besides its device and its pipeline folder, to prepare another alike.
+    #[must_use]
+    pub const fn settings(&self) -> RendererSettings {
+        self.settings
     }
 
     /// How long making the graphics card ready took.

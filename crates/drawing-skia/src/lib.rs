@@ -40,7 +40,8 @@ mod warm_up;
 pub use graphics_card::{
     Card, CardChoice, FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP,
     GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, NotPresented,
-    NotPresentedInARow, PreparationTimes, RendererPreparation, SwapchainStatus, WindowHandles,
+    NotPresentedInARow, PreparationTimes, RendererPreparation, RendererSettings, SwapchainStatus,
+    WindowHandles,
 };
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]
@@ -59,6 +60,6 @@ pub use processor::{ImageNotDrawable, ProcessorRenderer};
 #[cfg(feature = "graphite-vulkan")]
 pub use vulkan::CardChoice;
 #[cfg(feature = "vulkan")]
-pub use vulkan::ProgramsInMemory;
+pub use vulkan::{ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound};
 #[cfg(feature = "vulkan")]
 pub use warm_up::CompiledProgram;

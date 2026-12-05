@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::{GraphicsCardRenderer, GraphicsCardUnavailable, unavailable};
 use crate::typefaces::Typefaces;
-use crate::vulkan::{CardChoice, VulkanDevice, graphics_card_context};
+use crate::vulkan::{CardChoice, ProgramsInMemoryBound, VulkanDevice, graphics_card_context};
 
 /// How long making the graphics card ready took.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -16,14 +16,39 @@ pub struct PreparationTimes {
     pub context: Duration,
 }
 
+/// What a renderer is prepared with besides its device and its pipeline folder.
+///
+/// Whether it names the programs Skia compiles and keeps them in memory, so that a renderer made again, such as on
+/// the software driver after the graphics card failed, is prepared alike.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RendererSettings {
+    names_programs: bool,
+    programs_in_memory: Option<ProgramsInMemoryBound>,
+}
+
+impl RendererSettings {
+    /// Starts making the device that `choice` picks ready, as [`RendererPreparation::start`] does, prepared with
+    /// these settings.
+    #[must_use]
+    pub fn start(
+        self,
+        choice: CardChoice,
+        pipeline_folder: Option<PathBuf>,
+    ) -> RendererPreparation {
+        RendererPreparation {
+            settings: self,
+            ..RendererPreparation::start(choice, pipeline_folder)
+        }
+    }
+}
+
 /// The graphics card being made ready on a thread of its own: Vulkan's instance and device, which Skia's context is
 /// made on once [`RendererPreparation::finish`] is called.
 #[derive(Debug)]
 pub struct RendererPreparation {
     thread: JoinHandle<Result<(VulkanDevice, Duration), String>>,
     pipeline_folder: Option<PathBuf>,
-    names_programs: bool,
-    programs_in_memory: bool,
+    settings: RendererSettings,
 }
 
 impl RendererPreparation {
@@ -38,28 +63,41 @@ impl RendererPreparation {
                 VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
             }),
             pipeline_folder,
-            names_programs: false,
-            programs_in_memory: false,
+            settings: RendererSettings::default(),
         }
     }
 
     /// The same preparation, whose renderer names each program Skia compiles
     /// ([`GraphicsCardRenderer::take_compiled_programs`]) even where it keeps no pipelines, for a check of what a
-    /// warm-up leaves to compile. It costs a description of each program, so a program that ships does not ask it.
+    /// warm-up leaves to compile. It costs a copy of each program's description, which Ganesh makes anyway whenever
+    /// the renderer keeps pipelines in a folder or in memory, so a program that ships does not ask it.
     #[must_use]
     pub const fn naming_compiled_programs(mut self) -> Self {
-        self.names_programs = true;
+        self.settings.names_programs = true;
         self
     }
 
-    /// The same preparation, whose renderer keeps each program Skia compiles in memory for the session, so that a
-    /// program Skia builds again for another clip, batch or render pass skips compiling its shaders
-    /// ([`GraphicsCardRenderer::programs_in_memory`]). It is part of the warm-up, which leaves those builds to later
-    /// frames, and costs the memory of the programs, on x86-64.
+    /// The same preparation, whose renderer is warmed up: it keeps each program Skia compiles in memory for the
+    /// session, within [`ProgramsInMemoryBound::FOR_WARM_UP`], since Skia builds a program again for each clip, batch
+    /// and render pass it is drawn under, which a warm-up cannot all foresee. A build again then skips compiling the
+    /// program's shaders ([`GraphicsCardRenderer::programs_in_memory`]). On x86-64 alone.
     #[must_use]
-    pub const fn keeping_programs_in_memory(mut self) -> Self {
-        self.programs_in_memory = true;
+    pub const fn for_warm_up(self) -> Self {
+        self.keeping_programs_in_memory_within(ProgramsInMemoryBound::FOR_WARM_UP)
+    }
+
+    /// The same preparation, whose renderer keeps each program Skia compiles in memory within `bound`, as
+    /// [`Self::for_warm_up`] does within its own.
+    #[must_use]
+    pub const fn keeping_programs_in_memory_within(mut self, bound: ProgramsInMemoryBound) -> Self {
+        self.settings.programs_in_memory = Some(bound);
         self
+    }
+
+    /// What the renderer is prepared with besides its device and its pipeline folder.
+    #[must_use]
+    pub const fn settings(&self) -> RendererSettings {
+        self.settings
     }
 
     /// Waits for the device, and makes Skia's context on it.
@@ -77,8 +115,8 @@ impl RendererPreparation {
         let context = graphics_card_context(
             &device,
             self.pipeline_folder,
-            self.names_programs,
-            self.programs_in_memory,
+            self.settings.names_programs,
+            self.settings.programs_in_memory,
         )
         .map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
@@ -89,6 +127,7 @@ impl RendererPreparation {
                 context: started.elapsed(),
             },
             device: Arc::new(device),
+            settings: self.settings,
         })
     }
 }
