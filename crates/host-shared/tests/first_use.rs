@@ -26,10 +26,13 @@ fn each_arrangement_for_a_first_use_is_named_for_what_it_does() {
 }
 
 #[test]
-fn the_programs_keep_the_arrangement_that_does_nothing_for_a_first_use() {
-    assert_eq!(FirstUse::KEPT_ARRANGEMENT, "nothing");
+fn the_programs_keep_the_arrangement_that_warms_up_and_keeps_no_pipelines() {
+    assert_eq!(FirstUse::KEPT_ARRANGEMENT, "warm-up");
     assert_eq!(
         FirstUse::arrangement_named(FirstUse::KEPT_ARRANGEMENT),
-        Some(FirstUse::default())
+        Some(FirstUse {
+            warm_up: true,
+            keep_pipelines: false,
+        })
     );
 }

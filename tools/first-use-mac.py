@@ -2,7 +2,7 @@
 
 Usage: first-use-mac.py <release-folder> <library> <output-folder> <launches> <arrangement>...
 
-For each arrangement named (nothing, warm-up-frame), it launches, as many times as asked, both as the first launch
+For each arrangement named (nothing, warm-up), it launches, as many times as asked, both as the first launch
 after an install, with the system's Metal shader caches emptied first, and as a later launch:
 
 - notebook-desktop on a fresh copy of the library, from just before the process is spawned to the frame log's first

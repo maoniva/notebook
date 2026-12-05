@@ -9,10 +9,10 @@ pub struct FirstUse {
 }
 
 impl FirstUse {
-    /// The arrangement the programs start with when none is asked for, on Linux, the Mac and the iPhone: nothing,
-    /// since neither a warm-up frame nor kept pipelines beat it by more than the spread between runs on Linux
-    /// (`docs/speed-measurements.md`).
-    pub const KEPT_ARRANGEMENT: &str = "nothing";
+    /// The arrangement the programs start with when none is asked for, on Linux, the Mac and the iPhone: the
+    /// warm-up alone, the simplest that holds no stutter after an install on Linux in three runs, where kept
+    /// pipelines add nothing to it (`docs/speed-measurements.md`).
+    pub const KEPT_ARRANGEMENT: &str = "warm-up";
 
     /// The arrangement named `name`, for measuring each: `nothing`, `warm-up`, `kept-pipelines`, or `both`. Any
     /// other name is none.

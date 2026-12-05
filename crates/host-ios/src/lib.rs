@@ -105,9 +105,8 @@ pub struct IosOptions {
     /// When given, what is told of the app's scene when it connects, such as a tool that drives a text input
     /// scenario. A program that ships gives none.
     pub scene_watcher: Option<Box<dyn SceneWatcher>>,
-    /// What the host does so that the first frames draw without a stutter: with warm-up fonts, it draws the warm-up
-    /// frame off the screen before the first frame. Skia keeps no compiled pipelines on Metal, so `keep_pipelines`
-    /// is not read.
+    /// What the host does so that the first frames draw without a stutter. The iOS host does not warm up yet, and
+    /// Skia keeps no compiled pipelines on Metal, so it is not read (`docs/not-yet.md`).
     pub first_use: FirstUse,
 }
 

@@ -171,21 +171,13 @@ pub const COLD_OPEN_AFTER_REBOOT_MILLISECONDS: SpeedBudget<Milliseconds> = on_li
     Milliseconds(240.0),
 );
 
-/// 33.3 ms, two refreshes of the virtual monitor's 60 Hz. Not held: the notes sidebar's first opening after an
-/// install takes 34 to 47 ms.
-pub const FIRST_USE_SLOWEST_FRAME_MILLISECONDS: SpeedBudget<Milliseconds> = SpeedBudget {
-    not_held: Some(NotHeld {
-        issue: 497,
-        not_yet_row: "No stutter on the notes sidebar's first opening after an install on Linux",
-    }),
-    ..on_linux(
-        "No stutter on a first use on Linux",
-        "the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the \
-         wheel, typing and opening each sidebar, with the program's cache folder and the driver's shader cache \
-         emptied",
-        Milliseconds(33.3),
-    )
-};
+/// 33.3 ms, two refreshes of the virtual monitor's 60 Hz.
+pub const FIRST_USE_SLOWEST_FRAME_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
+    "No stutter on a first use on Linux",
+    "the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the wheel, \
+     typing and opening each sidebar, with the program's cache folder and the driver's shader cache emptied",
+    Milliseconds(33.3),
+);
 
 /// 33.3 ms, two refreshes of the virtual monitor's 60 Hz, on the launch a person sees every day.
 pub const FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(

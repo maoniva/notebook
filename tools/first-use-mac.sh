@@ -1,12 +1,12 @@
 #!/bin/sh
 # Measures the Mac app's first use in each arrangement for a first use that the Mac has (tools/first-use-mac.py):
-# nothing and the warm-up frame, since Skia keeps no pipelines on the Mac (docs/not-yet.md). Each arrangement is
+# nothing and the warm-up, since Skia keeps no pipelines on the Mac (docs/not-yet.md). Each arrangement is
 # launched five times as the first launch after an install, with the system's Metal shader caches emptied, and five
 # times as a later launch, for its cold open and the slowest frame after the first while the app scrolls, types and
 # opens and closes each sidebar, driving itself. The windows open on the display marked for agents, leased alone
 # (tools/mac-agent-display.sh), with the large generated library. The logs stay in /var/tmp/notebook-rust/first-use-mac.
 #
-# Run it at the top level: `tools/first-use-mac.sh [arrangement ...]`, nothing and warm-up-frame when none is named,
+# Run it at the top level: `tools/first-use-mac.sh [arrangement ...]`, nothing and warm-up when none is named,
 # with FIRST_USE_LAUNCHES set for other than five launches of each.
 set -eu
 
@@ -25,7 +25,7 @@ if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
         --bin save-viewport-anchor
 fi
 if [ "$#" -eq 0 ]; then
-    set -- nothing warm-up-frame
+    set -- nothing warm-up
 fi
 on_agent_display --exclusive "$0" "$@"
 

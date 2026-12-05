@@ -1269,6 +1269,7 @@ pub trait App {
     fn hit_kind(&self, point: Point) -> HitKind;
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {}
+    fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> { None }
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 }
 
