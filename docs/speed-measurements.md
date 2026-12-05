@@ -295,10 +295,12 @@ log has noted the frame presented, so the time to the frame no longer holds Skia
   none scrolling the notebook view, 134 to 194 of 309 to 389 scrolling the note list and 51 to 55 of about 253 typing. The trace
   therefore plays its input at the display link's callback, inside the cycle, as before. Neither the app's code nor
   the trace's makes the beat; laying out before the cycle is open question 0014.
-- `MAC_REFRESHES_WITHOUT_A_FRAME` stays at 19 in 100: these runs' slowest, 7.7 in 100, would allow 10, but the runs
-  of 5 December, with the same trace and the same drawing, reached 15.5 in 100, since the count follows where the 75
-  Hz beat falls in each trace. On a Mac whose window is on the main display the beat is the refresh and the budget
-  could go back towards 1 in 100.
+- `MAC_REFRESHES_WITHOUT_A_FRAME` stays at 19 in 100, departing from the rule in `docs/architecture.md` ("Speed
+  budgets") that a budget is set from three runs at one sitting, a fifth to a half above the slowest: these runs'
+  slowest, 7.7 in 100, would give 10. The count follows where the 75 Hz beat falls in each trace, not the app, so one
+  sitting cannot set this budget, and it is set from the slowest run over both sittings: the runs of 5 December, with
+  the same trace and the same drawing, reached 15.5 in 100, and 19 is a fifth above that. On a Mac whose window is on
+  the main display the beat is the refresh and the budget could go back towards 1 in 100.
 
 ### A first use with Skia on Metal
 
