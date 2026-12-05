@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::identifiers::RefusalMessage;
+use crate::json::NoFields;
 use crate::numbers::{Generation, RetryAfter};
 
 /// The body of a refused request, with what the device needs to act on it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "error", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(tag = "error", rename_all = "camelCase", from = "ErrorReplyText")]
 pub enum ErrorReply {
     /// The body broke a rule of the protocol.
     BadRequest {
@@ -55,6 +56,49 @@ impl ErrorReply {
             Self::Retry { .. } => 429,
             Self::Internal => 500,
             Self::QuotaExceeded => 507,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "error", rename_all = "camelCase", deny_unknown_fields)]
+enum ErrorReplyText {
+    BadRequest {
+        message: RefusalMessage,
+    },
+    Unauthorized(NoFields),
+    NotLinked(NoFields),
+    NotFound(NoFields),
+    GenerationMismatch {
+        generation: Generation,
+    },
+    LibraryExists(NoFields),
+    CursorExpired(NoFields),
+    TooLarge(NoFields),
+    Retry {
+        #[serde(rename = "retryAfter")]
+        retry_after: RetryAfter,
+    },
+    Internal(NoFields),
+    QuotaExceeded(NoFields),
+}
+
+impl From<ErrorReplyText> for ErrorReply {
+    fn from(text: ErrorReplyText) -> Self {
+        match text {
+            ErrorReplyText::BadRequest { message } => Self::BadRequest { message },
+            ErrorReplyText::Unauthorized(NoFields) => Self::Unauthorized,
+            ErrorReplyText::NotLinked(NoFields) => Self::NotLinked,
+            ErrorReplyText::NotFound(NoFields) => Self::NotFound,
+            ErrorReplyText::GenerationMismatch { generation } => {
+                Self::GenerationMismatch { generation }
+            }
+            ErrorReplyText::LibraryExists(NoFields) => Self::LibraryExists,
+            ErrorReplyText::CursorExpired(NoFields) => Self::CursorExpired,
+            ErrorReplyText::TooLarge(NoFields) => Self::TooLarge,
+            ErrorReplyText::Retry { retry_after } => Self::Retry { retry_after },
+            ErrorReplyText::Internal(NoFields) => Self::Internal,
+            ErrorReplyText::QuotaExceeded(NoFields) => Self::QuotaExceeded,
         }
     }
 }

@@ -143,14 +143,32 @@ fn a_push_that_names_a_record_twice_or_holds_too_much_is_refused() {
 #[test]
 fn a_fetch_names_one_to_64_records_each_once() {
     let body = |names: &str| format!(r#"{{"generation":1,"names":[{names}]}}"#);
+    let names = |count: usize| {
+        (0..count)
+            .map(|index| format!(r#""note.{index}""#))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
 
     assert_eq!(
         [
             refusal::<FetchRequest>(&body(r#""note.a""#)),
             refusal::<FetchRequest>(&body("")),
             refusal::<FetchRequest>(&body(r#""note.a","note.a""#)),
+            refusal::<FetchRequest>(&body(&names(64))),
+            refusal::<FetchRequest>(&body(&names(65)))
+                .split(" at line")
+                .next()
+                .unwrap_or_default()
+                .to_owned(),
         ],
-        ["", "names is empty", "names a record twice"]
+        [
+            "",
+            "names is empty",
+            "names a record twice",
+            "",
+            "names more than 64 records"
+        ]
     );
 }
 
@@ -176,56 +194,101 @@ fn tagged_unions_refuse_unknown_tags() {
 }
 
 #[test]
-fn error_replies_parse_each_kind_with_its_status() {
-    let replies: Vec<Option<(ErrorReply, u16)>> = [
-        r#"{"error":"notFound"}"#,
+fn error_replies_parse_each_kind_with_its_status_and_write_the_same_text() {
+    let texts = [
         r#"{"error":"badRequest","message":"no"}"#,
+        r#"{"error":"unauthorized"}"#,
+        r#"{"error":"notLinked"}"#,
+        r#"{"error":"notFound"}"#,
         r#"{"error":"generationMismatch","generation":2}"#,
+        r#"{"error":"libraryExists"}"#,
+        r#"{"error":"cursorExpired"}"#,
+        r#"{"error":"tooLarge"}"#,
         r#"{"error":"retry","retryAfter":3}"#,
+        r#"{"error":"internal"}"#,
         r#"{"error":"quotaExceeded"}"#,
-    ]
-    .iter()
-    .map(|text| {
-        parse_json::<ErrorReply>(text)
-            .ok()
-            .map(|reply| (reply.clone(), reply.http_status()))
-    })
-    .collect();
+    ];
+    let replies: Vec<Option<(u16, String)>> = texts
+        .iter()
+        .map(|text| {
+            parse_json::<ErrorReply>(text)
+                .ok()
+                .map(|reply| (reply.http_status(), to_json(&reply)))
+        })
+        .collect();
 
     assert_eq!(
         replies,
+        [400, 401, 401, 404, 409, 409, 410, 413, 429, 500, 507]
+            .iter()
+            .zip(texts)
+            .map(|(status, text)| Some((*status, text.to_owned())))
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn error_replies_parse_to_their_kinds() {
+    assert_eq!(
         [
-            Some((ErrorReply::NotFound, 404)),
-            Some((
-                ErrorReply::BadRequest {
-                    message: RefusalMessage::parse("no").unwrap_or_else(|| panic!("a message"))
-                },
-                400
-            )),
-            Some((
-                ErrorReply::GenerationMismatch {
-                    generation: generation(2)
-                },
-                409
-            )),
-            Some((
-                ErrorReply::Retry {
-                    retry_after: RetryAfter::new(3).unwrap_or(RetryAfter::SMALLEST)
-                },
-                429
-            )),
-            Some((ErrorReply::QuotaExceeded, 507)),
+            r#"{"error":"badRequest","message":"no"}"#,
+            r#"{"error":"generationMismatch","generation":2}"#,
+            r#"{"error":"retry","retryAfter":3}"#,
+            r#"{"error":"tooLarge"}"#,
+        ]
+        .map(|text| parse_json::<ErrorReply>(text).ok()),
+        [
+            Some(ErrorReply::BadRequest {
+                message: RefusalMessage::parse("no").unwrap_or_else(|| panic!("a message"))
+            }),
+            Some(ErrorReply::GenerationMismatch {
+                generation: generation(2)
+            }),
+            Some(ErrorReply::Retry {
+                retry_after: RetryAfter::new(3).unwrap_or(RetryAfter::SMALLEST)
+            }),
+            Some(ErrorReply::TooLarge),
         ]
     );
 }
 
 #[test]
-fn a_retry_waits_at_least_a_second() {
+fn a_refusal_of_a_kind_the_protocol_does_not_have_is_refused() {
     assert_eq!(
-        refusal::<ErrorReply>(r#"{"error":"retry","retryAfter":0}"#)
+        [
+            refusal::<ErrorReply>(r#"{"error":"blobExists"}"#),
+            refusal::<ErrorReply>(r#"{"error":"deviceRevoked"}"#),
+        ]
+        .map(|refusal| refusal
+            .split(", expected")
+            .next()
+            .unwrap_or_default()
+            .to_owned()),
+        [
+            "unknown variant `blobExists`",
+            "unknown variant `deviceRevoked`"
+        ]
+    );
+}
+
+#[test]
+fn a_retry_waits_from_a_second_to_a_day() {
+    let retry = |seconds: u64| {
+        refusal::<ErrorReply>(&format!(r#"{{"error":"retry","retryAfter":{seconds}}}"#))
             .split(" at line")
-            .next(),
-        Some("must be an integer from 1 to 86400")
+            .next()
+            .unwrap_or_default()
+            .to_owned()
+    };
+
+    assert_eq!(
+        [retry(0), retry(1), retry(86_400), retry(86_401)],
+        [
+            "must be an integer from 1 to 86400",
+            "",
+            "",
+            "must be an integer from 1 to 86400"
+        ]
     );
 }
 
@@ -301,5 +364,26 @@ fn the_socket_says_hello_with_the_token_and_hears_each_frame() {
                 "refused"
             ]
         )
+    );
+}
+
+#[test]
+fn a_refusal_or_frame_with_no_fields_of_its_own_refuses_an_unknown_field() {
+    assert_eq!(
+        [
+            refusal::<ErrorReply>(r#"{"error":"notFound","message":"x"}"#),
+            refusal::<ErrorReply>(r#"{"error":"unauthorized","generation":1}"#),
+            refusal::<ServerFrame>(r#"{"type":"libraryDeleted","cursor":null}"#),
+        ]
+        .map(|refusal| refusal
+            .split(" at line")
+            .next()
+            .unwrap_or_default()
+            .to_owned()),
+        [
+            "unknown field `message`, there are no fields",
+            "unknown field `generation`, there are no fields",
+            "unknown field `cursor`, there are no fields"
+        ]
     );
 }
