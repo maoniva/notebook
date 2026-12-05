@@ -86,14 +86,31 @@ fn the_last_frame_is_read_back_when_asked_for_and_is_the_last_one_presented() {
     }
     let first_read = drawing.last_frame().expect("the frame is read back");
     let second_read = drawing.last_frame().expect("the frame is kept");
+    let larger = Frame {
+        size: Size::new(30.0, 15.0),
+        ..frame(filled(Colour::opaque(0, 200, 0)))
+    };
     drawing
-        .draw(&frame(filled(Colour::opaque(0, 200, 0))), SIZE)
+        .draw(
+            &larger,
+            FrameSize {
+                width: 60,
+                height: 30,
+            },
+        )
         .expect("the frame is presented");
-    let after_another_frame = drawing.last_frame().expect("the frame is read back");
+    let after_a_larger_frame = drawing.last_frame().expect("the frame is read back");
 
+    assert_eq!((first_read.width(), first_read.height()), (40, 20));
     assert_eq!(pixel(&first_read, 39, 19), [0, 0, 200, 255]);
+    assert_eq!((second_read.width(), second_read.height()), (40, 20));
     assert_eq!(pixel(&second_read, 39, 19), [0, 0, 200, 255]);
-    assert_eq!(pixel(&after_another_frame, 39, 19), [0, 200, 0, 255]);
+    assert_eq!(
+        (after_a_larger_frame.width(), after_a_larger_frame.height()),
+        (60, 30)
+    );
+    assert_eq!(pixel(&after_a_larger_frame, 39, 19), [0, 200, 0, 255]);
+    assert_eq!(pixel(&after_a_larger_frame, 59, 29), [0, 0, 0, 0]);
 }
 
 #[test]
