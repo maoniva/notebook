@@ -67,6 +67,8 @@ impl FrameLogClocks for SystemClocks {
 /// about 0.5 ms on the Mac (#502). Since each line reads the wall clock, a step of it between two lines moves one
 /// against the other: the time between two moments of the program is the difference of their times since it
 /// started.
+/// `cargo xtask speed cold-open` takes its steps that way, so when the wall clock steps during a launch they no longer
+/// add up to its total, which is held to the wall clock time the launch started.
 pub struct FrameLog {
     program_started: Instant,
     clocks: Box<dyn FrameLogClocks>,
