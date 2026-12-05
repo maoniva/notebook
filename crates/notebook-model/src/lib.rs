@@ -15,6 +15,7 @@ mod note_preview;
 mod notebook_name;
 mod order_key;
 mod selection;
+mod summaries;
 mod text;
 
 pub use block::{Block, BlockError, BlockParts, Kind, NoteBlock};
@@ -28,4 +29,5 @@ pub use notebook_name::{
 };
 pub use order_key::{OrderKey, OrderKeyError};
 pub use selection::{Affinity, Selection, TextPosition};
+pub use summaries::{DeletedNote, NoteSummary, NotebookSummary, SearchHit};
 pub use text::{Formats, Indent, IndentError, Span, TextOffset, TextOffsetError};

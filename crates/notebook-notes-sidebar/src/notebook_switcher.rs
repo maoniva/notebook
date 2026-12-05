@@ -10,8 +10,7 @@ use interface_kit::{
     MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
 };
 use notebook_editor::Action;
-use notebook_model::NotebookId;
-use notebook_store::NotebookSummary;
+use notebook_model::{NotebookId, NotebookSummary};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
 
 mod title;
