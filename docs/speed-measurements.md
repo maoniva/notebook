@@ -247,6 +247,13 @@ warm-up alone, held every budget:
 Against the three runs before, the frames are within their spread. In the last run's 10 launches, memory held at
 most 27 programs, 116,608 bytes.
 
+A 24th view then drew the toolbar and the new note control with a control hovered, held and on, and the toolbar
+in a narrower room too. With it the check found 3 scripts compiling after the warm-up, none rebuilding a program
+(`docs/not-yet.md`). 12 rebuilds read the program from memory, and one script kept at most 35 programs, 156,688
+bytes. A `first-use` run with the 24 views held every budget. The slowest frame after the first was
+22.3 ms (20.5 to 25.5) after an install and 21.9 ms (20.2 to 26.9) later, and the cold open after an install
+174.7 ms.
+
 ## On the Mac
 
 Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on

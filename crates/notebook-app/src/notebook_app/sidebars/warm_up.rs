@@ -1,16 +1,22 @@
 use std::time::Duration;
 
 use drawing::DisplayList;
-use geometry::Point;
-use host_contract::{FrameRequest, HostTime};
+use geometry::{Point, Rect};
+use host_contract::{
+    FrameRequest, HostState, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase,
+};
+use interface_kit::BarLook;
 use notebook_editor::{OpenSidebars, Sidebar};
-use notebook_model::{Id, NoteId, Time};
+use notebook_model::{Formats, Id, NoteId, Time};
 use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
 use notebook_store::NoteSummary;
+use notebook_toolbar::{SelectionHolds, Toolbar, ToolbarState};
 
 use super::sides_of;
 use crate::notebook_app::NotebookApp;
 use crate::notebook_app::dialogs::OpenDialog;
+use crate::notebook_app::toolbar::{theme_for, toolbar_width};
 
 const WHOLE_SLIDE: Duration = Duration::from_secs(5);
 
@@ -29,14 +35,20 @@ enum Shown {
     NoteOrderMenu,
     NoteDialog,
     NewNoteControl,
+    ControlsHoveredHeldAndOn,
 }
 
-const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 3] = [
+const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 4] = [
     Shown::NoteOrderMenu,
     Shown::NoteDialog,
     Shown::NewNoteControl,
+    Shown::ControlsHoveredHeldAndOn,
 ];
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
+const WHOLE_TOOLBAR: BarLook = BarLook {
+    opacity: u8::MAX,
+    scale: 1.0,
+};
 
 const VIEWS: [(Sidebar, Slide, Duration); 20] = [
     (Sidebar::Notes, Slide::Opening, millis(20)),
@@ -100,6 +112,9 @@ impl NotebookApp {
             row.draw_faded(u8::MAX, &mut frame.display_list);
             row.draw_faded(NEW_NOTE_CONTROL_FADING, &mut frame.display_list);
         }
+        if shown == Some(Shown::ControlsHoveredHeldAndOn) {
+            self.draw_controls_hovered_held_and_on(state, time, &mut frame.display_list);
+        }
         self.sidebars = kept_sidebars;
         self.model = kept_model;
         self.wakes = kept_wakes;
@@ -144,13 +159,12 @@ impl NotebookApp {
     fn show_for_warm_up(&mut self, shown: Shown, time: HostTime) {
         match shown {
             Shown::NoteOrderMenu => self.open_note_order_menu(false, time),
-            Shown::NewNoteControl => {}
+            Shown::NewNoteControl | Shown::ControlsHoveredHeldAndOn => {}
             Shown::NoteDialog => {
                 let Some(state) = self.host_state else {
                     return;
                 };
-                let theme = crate::notebook_app::toolbar::theme_for(state)
-                    .for_pointer(state.abilities.primary_pointer);
+                let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
                 let asks = NoteDialogAsks::Delete {
                     note: sample_notes(self.wall_time(time))[0].id,
                     preview: Some(SAMPLE_PREVIEWS[0].to_owned()),
@@ -160,6 +174,65 @@ impl NotebookApp {
                 self.place_dialog();
             }
         }
+    }
+}
+
+impl NotebookApp {
+    fn draw_controls_hovered_held_and_on(
+        &mut self,
+        state: HostState,
+        time: HostTime,
+        display_list: &mut DisplayList,
+    ) {
+        let mut row = Self::new_note_row(state);
+        row.place_at(Point::new(0.0, 0.0));
+        if let Some(control) = row.control_rect(0) {
+            for phase in [PointerPhase::Move, PointerPhase::Down] {
+                row.handle_pointer(&pointed_at_middle_of(control, phase));
+                row.draw(display_list);
+            }
+        }
+        let mut toolbar = Toolbar::new(&mut self.fonts, theme_for(state), state.abilities);
+        toolbar.show_state(
+            &mut self.fonts,
+            ToolbarState {
+                formats: Formats::BOLD,
+                can_undo: true,
+                selection: SelectionHolds::Characters,
+                ..ToolbarState::default()
+            },
+        );
+        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        let width = toolbar_width(state);
+        for room_width in [width, width / 2.0] {
+            toolbar.arrange_within(room_width);
+            toolbar.place_at(Point::new(0.0, 0.0), area);
+            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+        }
+        toolbar.arrange_within(width);
+        toolbar.place_at(Point::new(0.0, 0.0), area);
+        let controls = toolbar.control_rects();
+        for (phase, (_, control)) in [PointerPhase::Move, PointerPhase::Down]
+            .into_iter()
+            .zip(controls)
+        {
+            toolbar.handle_pointer(&pointed_at_middle_of(control, phase), time);
+            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+        }
+    }
+}
+
+fn pointed_at_middle_of(control: Rect, phase: PointerPhase) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(0),
+        kind: PointerKind::Mouse,
+        phase,
+        position: Point::new(
+            control.origin.x + control.size.width / 2.0,
+            control.origin.y + control.size.height / 2.0,
+        ),
+        button: (phase == PointerPhase::Down).then_some(PointerButton::Primary),
+        modifiers: Modifiers::default(),
     }
 }
 
