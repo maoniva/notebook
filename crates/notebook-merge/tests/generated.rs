@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use notebook_merge::{
-    BlockMerge, NamedNotebook, NoteFields, merge_block, merge_note, order_key_clash,
-    unique_notebook_names,
+    BlockMerge, NamedNotebook, NoteFields, NotebookFields, merge_block, merge_note, merge_notebook,
+    order_key_clash, unique_notebook_names,
 };
 use notebook_model::{
     Block, BlockId, BlockParts, Formats, Id, Indent, Kind, NoteBlock, NotebookId, OrderKey, Span,
@@ -353,6 +353,100 @@ fn a_merged_note_keeps_the_later_modified_and_merging_it_again_changes_nothing()
             Ok(())
         },
     );
+}
+
+fn some_note() -> impl Strategy<Value = NoteFields> {
+    (
+        0_u8..3,
+        0_i64..3,
+        0_i64..2,
+        proptest::option::of(0_i32..2),
+        0_u8..3,
+    )
+        .prop_map(
+            |(notebook, created, modified, written, deleted)| NoteFields {
+                notebook: NotebookId::new(Id::from_bytes([notebook; 16])),
+                created: at(created),
+                written,
+                ..note_fields(deleted, modified)
+            },
+        )
+}
+
+#[test]
+fn a_note_changed_alike_on_both_sides_or_on_one_side_only_takes_that_change_and_a_clash_the_servers()
+ {
+    check(
+        &(some_note(), some_note(), some_note()),
+        |(base, local, remote)| {
+            let merged_but_modified =
+                |base: &NoteFields, local: &NoteFields, remote: &NoteFields| NoteFields {
+                    modified: at(0),
+                    ..merge_note(Some(base), local, remote)
+                };
+            let but_modified = |note: NoteFields| NoteFields {
+                modified: at(0),
+                ..note
+            };
+            prop_assert_eq!(
+                merged_but_modified(&base, &local, &local),
+                but_modified(local)
+            );
+            prop_assert_eq!(
+                merged_but_modified(&base, &base, &remote),
+                but_modified(remote)
+            );
+            prop_assert_eq!(
+                merged_but_modified(&base, &local, &base),
+                but_modified(local)
+            );
+            let merged = merge_note(Some(&base), &local, &remote);
+            if local.notebook != base.notebook && remote.notebook != base.notebook {
+                prop_assert_eq!(merged.notebook, remote.notebook);
+            }
+            if local.created != base.created && remote.created != base.created {
+                prop_assert_eq!(merged.created, remote.created);
+            }
+            if local.written != base.written && remote.written != base.written {
+                prop_assert_eq!(merged.written, remote.written);
+            }
+            Ok(())
+        },
+    );
+}
+
+fn some_notebook_fields() -> impl Strategy<Value = NotebookFields> {
+    (
+        proptest::sample::select(vec!["Journal", "Work", "Home"]),
+        0_i64..3,
+    )
+        .prop_map(|(name, created)| NotebookFields {
+            name: name.to_owned(),
+            created: at(created),
+        })
+}
+
+#[test]
+fn a_notebook_changed_alike_on_both_sides_or_on_one_side_only_takes_that_change_and_a_clash_the_servers()
+ {
+    let notebooks = (
+        some_notebook_fields(),
+        some_notebook_fields(),
+        some_notebook_fields(),
+    );
+    check(&notebooks, |(base, local, remote)| {
+        prop_assert_eq!(&merge_notebook(Some(&base), &local, &local), &local);
+        prop_assert_eq!(&merge_notebook(Some(&base), &base, &remote), &remote);
+        prop_assert_eq!(&merge_notebook(Some(&base), &local, &base), &local);
+        let merged = merge_notebook(Some(&base), &local, &remote);
+        if local.name != base.name && remote.name != base.name {
+            prop_assert_eq!(&merged.name, &remote.name);
+        }
+        if local.created != base.created && remote.created != base.created {
+            prop_assert_eq!(merged.created, remote.created);
+        }
+        Ok(())
+    });
 }
 
 fn some_notebooks() -> impl Strategy<Value = Vec<NamedNotebook>> {
