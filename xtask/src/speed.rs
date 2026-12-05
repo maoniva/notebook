@@ -1,4 +1,5 @@
 mod cold_open;
+mod first_use;
 mod logs;
 mod measuring;
 mod note_list;
@@ -50,7 +51,11 @@ pub const ALL: &[Measurement] = &[
     notebook_switching::MEASUREMENT,
     search::MEASUREMENT,
     sidebars::MEASUREMENT,
+    first_use::MEASUREMENT,
 ];
+
+/// The measurements taken only when named, after those of [`ALL`].
+pub const ONLY_WHEN_NAMED: &[Measurement] = &[first_use::ARRANGEMENTS_MEASUREMENT];
 
 /// The usage of `cargo xtask speed`, with the list of measurements.
 pub fn usage() -> String {
@@ -60,7 +65,7 @@ pub fn usage() -> String {
                      With --logs, it reports the logs already in <folder>/<measurement>, or in a folder of each note \
                      order in it.\n\nmeasurements:\n"
         .to_owned();
-    for measurement in ALL {
+    for measurement in ALL.iter().chain(ONLY_WHEN_NAMED) {
         writeln!(usage, "  {:<10} {}", measurement.name, measurement.summary).unwrap_or_default();
     }
     usage
@@ -74,7 +79,11 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
     };
     let mut selected = Vec::new();
     for name in &names {
-        let Some(measurement) = ALL.iter().find(|measurement| measurement.name == name) else {
+        let Some(measurement) = ALL
+            .iter()
+            .chain(ONLY_WHEN_NAMED)
+            .find(|measurement| measurement.name == name)
+        else {
             eprint!("there is no measurement named {name}\n\n{}", usage());
             return ExitCode::FAILURE;
         };
