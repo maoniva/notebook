@@ -34,6 +34,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
 
 ## Tests
 
+- A test's devices, libraries and fixtures come from `notebook-test-support`, whose crate doc lists them, such as
+  `sync_harness` for several devices; a stepper or fixture of a test's own beside them is a finding.
 - A test reads what the host sees: the frames, the display list and the requests the contract carries. A public
   accessor that only tests call is a finding; where the behaviour cannot be seen from outside, the smallest such
   accessor stays and the test says why.
