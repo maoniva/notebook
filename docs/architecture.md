@@ -458,8 +458,8 @@ the owner. The budgets are code, in `xtask/src/speed_budgets.rs`. Each budget th
 for a frame and for a cold open are not: `tools/compare-scrolling-mac.sh` and `tools/speed-mac.sh` read them by name
 through `cargo xtask speed-budget`, and the script driver and the script refuse a run that lacks one only when they
 run (`docs/not-yet.md`). The simulator's budgets for a frame are read the same way, by `tools/measuring-simulator.sh`,
-and held to the measuring build's own sections: its pans, scrolls and typing, not its test draws. The runs they were set from, with
-their dates, machines and tickets, are in `docs/speed-measurements.md`.
+and held to the measuring build's own sections: its pans, scrolls and typing, not its test draws. The runs every
+budget was set from, with their dates, machines and tickets, are in `docs/speed-measurements.md`.
 
 ## Build speed
 
