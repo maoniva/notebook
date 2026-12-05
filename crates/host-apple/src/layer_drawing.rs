@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FontData, FrameRenderer, FrameSize};
 use drawing_skia::{
-    GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE, warm_up_frame,
+    DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE,
+    warm_up_frame,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -55,7 +56,7 @@ pub struct LayerDrawing {
     layer: Retained<CAMetalLayer>,
     over_selection: Option<Retained<CAMetalLayer>>,
     frames_readable: bool,
-    last_frame: Option<Image>,
+    last_frame: Option<LastFrame>,
     awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
     frames_lost: u32,
 }
@@ -241,7 +242,7 @@ impl LayerDrawing {
             over.setHidden(nothing_over);
         }
         if self.frames_readable {
-            self.last_frame = texture.drawn_image().cloned();
+            self.last_frame = texture.take_drawn_frame().map(LastFrame::Unread);
         }
         Ok(command_buffer)
     }
@@ -271,16 +272,34 @@ impl LayerDrawing {
         Ok(command_buffer)
     }
 
-    /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.
+    /// Keeps a copy of each frame presented from now on on the graphics card, for [`Self::last_frame`], as a driven
+    /// window does. Drawing and presenting a frame does not wait for the graphics card to finish it.
     pub const fn keep_frames_readable(&mut self) {
         self.frames_readable = true;
     }
 
-    /// The pixels of the last frame presented, read back from the graphics card, once frames are kept readable.
-    #[must_use]
-    pub fn last_frame(&self) -> Option<Image> {
-        self.last_frame.clone()
+    /// The pixels of the last frame presented, once frames are kept readable: read back from the graphics card the
+    /// first time they are asked for, waiting for it to finish drawing the frame. A frame that cannot be read is kept,
+    /// to be read when next asked for.
+    pub fn last_frame(&mut self) -> Option<Image> {
+        let image = match self.last_frame.take()? {
+            LastFrame::Unread(drawn_frame) => {
+                let Some(image) = self.renderer.read_back(&drawn_frame) else {
+                    self.last_frame = Some(LastFrame::Unread(drawn_frame));
+                    return None;
+                };
+                image
+            }
+            LastFrame::Read(image) => image,
+        };
+        self.last_frame = Some(LastFrame::Read(image.clone()));
+        Some(image)
     }
+}
+
+enum LastFrame {
+    Unread(DrawnFrame),
+    Read(Image),
 }
 
 fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {

@@ -252,7 +252,7 @@ impl<A: App> DrivenWindow<A> {
             .ok_or_else(|| failure("no image was presented"))
     }
 
-    fn presented_image(&self) -> Option<Image> {
+    fn presented_image(&mut self) -> Option<Image> {
         self.views.drawing.last_frame()
     }
 
