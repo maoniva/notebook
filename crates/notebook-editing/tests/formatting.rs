@@ -1,4 +1,4 @@
-use notebook_editing::{Edit, plan_edit};
+use notebook_editing::{Edit, Refusal, plan_edit};
 use notebook_model::{Formats, Selection, TextPosition};
 
 use crate::support::{BODY, at, blocks, id, note, span, whole_run, written};
@@ -37,10 +37,7 @@ fn spans_after(
     .expect("a format over one block is planned");
     assert_eq!(planned.patch.selection, selection);
     assert_eq!(planned.inverse.selection, selection);
-    planned.patch.put.first().map_or_else(
-        || before[0].block.spans().to_vec(),
-        |put| put.block.spans().to_vec(),
-    )
+    planned.patch.put[0].block.spans().to_vec()
 }
 
 #[test]
@@ -143,4 +140,26 @@ fn a_format_across_blocks_and_notes_changes_each_block_the_range_touches_and_is_
     );
     assert_eq!(planned.inverse.remove, []);
     assert_eq!(planned.inverse.selection, selection);
+}
+
+#[test]
+fn a_format_the_range_already_has_or_at_a_caret_changes_nothing() {
+    let before = blocks(&[written((1, 1, 0x40), BODY, TWELVE).with_spans(vec![span(2, 6, BOLD)])]);
+    let planned = |start: usize, end: usize| {
+        let selection = Selection {
+            anchor: at(1, TWELVE, start),
+            head: at(1, TWELVE, end),
+        };
+        plan_edit(
+            &formatted(selection.anchor, selection.head, BOLD, true),
+            whole_run(&before),
+            selection,
+        )
+        .map(|_| ())
+    };
+
+    assert_eq!(
+        [planned(2, 6), planned(9, 9)],
+        [Err(Refusal::ChangesNothing), Err(Refusal::ChangesNothing)]
+    );
 }

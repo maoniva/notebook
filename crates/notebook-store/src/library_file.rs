@@ -158,7 +158,7 @@ fn in_transaction<D: Database, T>(
         Ok(result)
     });
     if result.is_err() {
-        database.run_batch("ROLLBACK")?;
+        let _rollback_failure = database.run_batch("ROLLBACK");
     }
     result
 }

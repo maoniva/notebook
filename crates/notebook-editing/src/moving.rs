@@ -68,7 +68,7 @@ fn blocks_stepped_over_going_up(
     let mut shallowest_between = indent_of(before);
     for index in (0..before).rev() {
         let indent = indent_of(index);
-        if indent < moved_indent {
+        if shallowest_between <= moved_indent || indent < moved_indent {
             return Ok(Some(start..moved_start));
         }
         if note.blocks[index].block.kind().is_list_item() && indent < shallowest_between {
@@ -76,7 +76,7 @@ fn blocks_stepped_over_going_up(
         }
         shallowest_between = shallowest_between.min(indent);
     }
-    if note.starts_note() {
+    if shallowest_between <= moved_indent || note.starts_note() {
         Ok(Some(start..moved_start))
     } else {
         Err(Refusal::NeighbourNotLoaded)

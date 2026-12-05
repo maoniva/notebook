@@ -1,12 +1,13 @@
 use notebook_editing::apply_patch;
-use notebook_editing::{LoadedRun, StepJoining, UndoSteps, plan_edit};
-use notebook_model::NoteBlock;
+use notebook_editing::{LoadedRun, Refusal, StepJoining, UndoSteps, plan_edit};
+use notebook_model::{Kind, NoteBlock};
 use proptest::prelude::*;
 
 use crate::patches::{
     changes_only_the_indents_it_names, dropped, generated_block, generated_edit, moved,
     notebook_blocks,
 };
+use crate::support::{BODY, blocks, caret, id, written};
 
 fn shown(blocks: &[NoteBlock]) -> Vec<String> {
     blocks
@@ -68,4 +69,49 @@ proptest! {
         prop_assert_eq!(shown(&edited), shown(&blocks));
         prop_assert_eq!(&edited, &blocks);
     }
+}
+
+fn moved_up(first: u8) -> notebook_editing::Edit {
+    notebook_editing::Edit::MoveBlocks {
+        first: id(first),
+        last: id(first),
+        direction: notebook_editing::MoveDirection::Up,
+    }
+}
+
+#[test]
+fn moving_a_block_up_needs_the_start_of_its_note_only_when_a_shallower_list_item_could_lie_there() {
+    let flat = blocks(&[
+        written((1, 1, 0x40), BODY, "a"),
+        written((1, 2, 0x60), BODY, "b"),
+        written((1, 3, 0x80), BODY, "c"),
+    ]);
+    let deeper_before = blocks(&[
+        written((1, 1, 0x40), Kind::Bullet, "a").indented(2),
+        written((1, 2, 0x60), BODY, "b").indented(1),
+    ]);
+    let without_start = |blocks| LoadedRun {
+        blocks,
+        reaches_start: false,
+        reaches_end: true,
+    };
+
+    let planned = plan_edit(&moved_up(3), without_start(&flat), caret(3, "c", 0))
+        .expect("a move up past a block as shallow as it");
+    let refused = plan_edit(
+        &moved_up(2),
+        without_start(&deeper_before),
+        caret(2, "b", 0),
+    );
+
+    assert_eq!(
+        planned
+            .patch
+            .put
+            .iter()
+            .map(|put| (put.block.id(), put.block.order_key().as_bytes().to_vec()))
+            .collect::<Vec<_>>(),
+        [(id(3), vec![0x50])]
+    );
+    assert_eq!(refused.map(|_| ()), Err(Refusal::NeighbourNotLoaded));
 }
