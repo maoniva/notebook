@@ -77,22 +77,106 @@ fn functions_giving_a_text_offset<'a>(
 ) -> Vec<(usize, &'a str)> {
     let text = |at: usize| tokens.get(at).map_or("", |token| file.token_text(token));
     let mut found = Vec::new();
+    let mut in_text_offset_impl: Vec<bool> = Vec::new();
+    let mut impl_start = None;
     for at in 0..tokens.len() {
-        let name = text(at + 1);
-        if text(at) != "fn" || !BARE_OFFSET_NAMES.contains(&name) {
-            continue;
-        }
-        let signature_end = (at..tokens.len())
-            .find(|&end| matches!(text(end), "{" | ";" | "where"))
-            .unwrap_or(tokens.len());
-        let return_type_start = (at..signature_end)
-            .find(|&arrow| text(arrow) == "-" && text(arrow + 1) == ">")
-            .unwrap_or(signature_end);
-        if (return_type_start..signature_end).any(|place| text(place) == TEXT_OFFSET_TYPE) {
-            found.push((tokens[at + 1].line, file.token_text(&tokens[at + 1])));
+        let self_is_text_offset = in_text_offset_impl.last().copied().unwrap_or(false);
+        match text(at) {
+            "impl" if starts_an_item(at.checked_sub(1).map_or("", text)) => {
+                impl_start = Some(at);
+            }
+            "{" => in_text_offset_impl.push(impl_start.take().map_or(
+                self_is_text_offset,
+                |start| impl_type_is_text_offset(&text, start, at),
+            )),
+            "}" => {
+                in_text_offset_impl.pop();
+            }
+            "fn" if BARE_OFFSET_NAMES.contains(&text(at + 1))
+                && gives_a_text_offset(&text, at + 2, self_is_text_offset) =>
+            {
+                found.push((tokens[at + 1].line, file.token_text(&tokens[at + 1])));
+            }
+            _ => {}
         }
     }
     found
+}
+
+fn starts_an_item(before: &str) -> bool {
+    matches!(before, "" | "}" | ";" | "]" | "{" | "unsafe")
+}
+
+fn impl_type_is_text_offset<'t>(text: &impl Fn(usize) -> &'t str, start: usize, end: usize) -> bool {
+    let mut type_start = start + 1;
+    if text(type_start) == "<" {
+        type_start = after_closing(text, type_start, "<", ">");
+    }
+    if let Some(for_at) = (type_start..end).find(|&place| text(place) == "for") {
+        type_start = for_at + 1;
+    }
+    let type_end = (type_start..end)
+        .find(|&place| matches!(text(place), "<" | "where"))
+        .unwrap_or(end);
+    (type_start..type_end).last().is_some_and(|place| text(place) == TEXT_OFFSET_TYPE)
+}
+
+fn gives_a_text_offset<'t>(
+    text: &impl Fn(usize) -> &'t str,
+    after_name: usize,
+    self_is_text_offset: bool,
+) -> bool {
+    let mut place = after_name;
+    if text(place) == "<" {
+        place = after_closing(text, place, "<", ">");
+    }
+    if text(place) != "(" {
+        return false;
+    }
+    place = after_closing(text, place, "(", ")");
+    if text(place) != "-" || text(place + 1) != ">" {
+        return false;
+    }
+    place += 2;
+    let mut depth = 0_usize;
+    loop {
+        match text(place) {
+            "" => return false,
+            "(" | "[" | "<" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            ">" if text(place - 1) != "-" => depth = depth.saturating_sub(1),
+            "{" | ";" | "where" if depth == 0 => return false,
+            TEXT_OFFSET_TYPE => return true,
+            "Self" if self_is_text_offset => return true,
+            _ => {}
+        }
+        place += 1;
+    }
+}
+
+fn after_closing<'t>(
+    text: &impl Fn(usize) -> &'t str,
+    open_at: usize,
+    open: &str,
+    close: &str,
+) -> usize {
+    let mut depth = 0_usize;
+    let mut place = open_at;
+    loop {
+        let token = text(place);
+        if token.is_empty() {
+            return place;
+        }
+        if token == open {
+            depth += 1;
+        } else if token == close && !(close == ">" && text(place - 1) == "-") {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return place + 1;
+            }
+        }
+        place += 1;
+    }
 }
 
 fn identifier_problem(identifier: &str, fragments: &[KeptOutFragment]) -> Option<String> {

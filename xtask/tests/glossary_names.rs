@@ -201,3 +201,33 @@ fn a_function_named_offset_that_gives_a_text_offset_fails_and_one_that_gives_a_n
     );
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn a_return_type_after_an_arrow_or_array_in_a_parameter_and_self_in_an_impl_of_text_offset_are_read() {
+    let outcome = small_workspace("glossary_names_signatures")
+        .file(
+            "crates/notebook-model/src/lib.rs",
+            "pub fn offset(at: impl Fn() -> TextOffset) -> f32 {\n    0.0\n}\n\
+             pub fn offsets(bytes: [u8; 2]) -> Vec<TextOffset> {\n    Vec::new()\n}\n\
+             impl TextOffset {\n    pub const fn offset(self) -> Self {\n        self\n    }\n}\n\
+             impl<T> Shown for Vec<T> {\n    fn offset(&self) -> Self {\n        Self::new()\n    }\n}\n",
+        )
+        .check(&["glossary-names"]);
+
+    let place = "glossary-names | crates/notebook-model/src/lib.rs | rule 22: crates/notebook-model/src/lib.rs";
+    let problem = |name: &str| {
+        format!(
+            "names the function {name}, which gives a TextOffset; \"offset\" on its own is a word GLOSSARY.md \
+             avoids for a text offset, so the name is text_{name}"
+        )
+    };
+    assert_eq!(
+        outcome.output,
+        format!(
+            "{place}:4 {}\n{place}:8 {}\nglossary-names: 2 failures\n{NOT_CHECKED}{ALLOW_HINT}",
+            problem("offsets"),
+            problem("offset"),
+        )
+    );
+    assert!(!outcome.succeeded);
+}
