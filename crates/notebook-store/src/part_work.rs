@@ -109,6 +109,15 @@ impl<'a> PartTransaction<'a> {
         change_queue::notebook_holds_notes(&mut self.database, notebook)
     }
 
+    /// Whether `note` holds any block.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure.
+    pub fn read_note_holds_a_block(&mut self, note: NoteId) -> Result<bool, StoreError> {
+        change_queue::note_holds_a_block(&mut self.database, note)
+    }
+
     /// Every notebook, by id.
     ///
     /// # Errors

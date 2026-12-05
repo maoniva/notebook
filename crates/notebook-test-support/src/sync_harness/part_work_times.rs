@@ -47,6 +47,7 @@ impl TimedPartWork {
             SyncPartWork::ReadStarterToDrop(_) => ("ReadStarterToDrop", 0),
             SyncPartWork::StartPullFromStart { .. } => ("StartPullFromStart", 0),
             SyncPartWork::ConfirmRecords(records) => ("ConfirmRecords", records.len()),
+            SyncPartWork::ReadNotesWithoutBlocks(notes) => ("ReadNotesWithoutBlocks", notes.len()),
             SyncPartWork::ReadUnconfirmed { count, .. } => (
                 "ReadUnconfirmed",
                 usize::try_from(*count).unwrap_or(usize::MAX),

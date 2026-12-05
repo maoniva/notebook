@@ -287,6 +287,16 @@ pub fn notebook_holds_notes(
     Ok(!rows.is_empty())
 }
 
+/// Whether `note` holds any block.
+pub fn note_holds_a_block(database: &mut impl Database, note: NoteId) -> Result<bool, StoreError> {
+    let rows = database.run(
+        "SELECT 1 FROM blocks AS b JOIN notes AS n ON n.note_row = b.note_row \
+         WHERE n.id = :id LIMIT 1",
+        &[(":id", id_value(note.id()))],
+    )?;
+    Ok(!rows.is_empty())
+}
+
 /// Every notebook, by id.
 pub fn read_notebooks(database: &mut impl Database) -> Result<Vec<NotebookToPut>, StoreError> {
     let rows = database.run("SELECT id, name, created FROM notebooks ORDER BY id", &[])?;

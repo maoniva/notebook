@@ -63,6 +63,8 @@ pub enum SyncPartWork {
     },
     /// Mark the records of a page pulled from the start as held by the server.
     ConfirmRecords(Vec<ContentId>),
+    /// Read which of these notes the file holds with no block.
+    ReadNotesWithoutBlocks(Vec<NoteId>),
     /// Read up to `count` records still unconfirmed after `after`, blocks first, then notes, then notebooks.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
@@ -191,6 +193,8 @@ pub enum PartWorkAnswer {
     StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
     /// The records still unconfirmed, in order.
     Unconfirmed(Vec<ContentId>),
+    /// The notes the file holds with no block.
+    NotesWithoutBlocks(Vec<NoteId>),
 }
 
 impl SyncPartWork {
@@ -250,11 +254,28 @@ impl SyncPartWork {
                 confirm_records(transaction, records)?;
                 Ok(PartWorkAnswer::Done)
             }
+            Self::ReadNotesWithoutBlocks(notes) => Ok(PartWorkAnswer::NotesWithoutBlocks(
+                read_notes_without_blocks(transaction, notes)?,
+            )),
             Self::ReadUnconfirmed { after, count } => Ok(PartWorkAnswer::Unconfirmed(
                 read_unconfirmed(transaction, *after, *count)?,
             )),
         }
     }
+}
+
+fn read_notes_without_blocks(
+    transaction: &mut PartTransaction<'_>,
+    notes: &[NoteId],
+) -> Result<Vec<NoteId>, StoreError> {
+    let mut without_blocks = Vec::new();
+    for note in notes {
+        let stored = transaction.read_content(ContentId::Note(*note))?;
+        if stored.content.is_some() && !transaction.read_note_holds_a_block(*note)? {
+            without_blocks.push(*note);
+        }
+    }
+    Ok(without_blocks)
 }
 
 fn read_queued_records(

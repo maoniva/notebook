@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-use notebook_model::NotebookId;
+use notebook_model::{NoteId, NotebookId};
 use notebook_store::{ContentId, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
@@ -32,6 +32,9 @@ pub const SLICE_RECORDS: usize = 16;
 
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
+
+/// The most notes one piece of part work reads to learn whether each holds a block.
+pub const NOTES_READ_FOR_BLOCKS: usize = 64;
 
 /// The most pushes a round makes before it yields to another (`docs/design/sync.md`, "Pushing").
 pub const PUSH_PASSES: u32 = 8;
@@ -105,6 +108,7 @@ struct RoundProgress {
     pulled_from_start: bool,
     refusals_pulled_from_start: u32,
     left_out_of_pushes: Vec<ContentId>,
+    notes_touched: Vec<NoteId>,
 }
 
 impl fmt::Debug for SyncRounds {
@@ -179,6 +183,8 @@ enum AfterApplying {
 enum Awaited {
     ReadForMerge,
     ChangeApplied(RemoteChangeNumber),
+    NotesWithoutBlocks,
+    BlocksGiven(RemoteChangeNumber),
     CursorWritten,
 }
 
