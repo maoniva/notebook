@@ -290,7 +290,7 @@ The controls for the list kinds, outdent, indent, undo, redo and more are **draw
 a grid of 24 units scaled to the picture's size, stroked with round ends at 1.75 units. They are drawn by us, since
 Apple's symbols may not be bundled. The display list draws them with `DisplayItem::StrokePath` and `FillRoundedRect`,
 the bar's clip with `DisplayItem::Clip` and its shadow with `DisplayItem::RoundedRectShadow`; both renderer targets draw
-these, and the test in `drawing-vello` holds the graphics card to the processor's pixels for them. B, I, U and S are
+these, and `graphics-card-pixels`, in `drawing-skia`, holds the graphics card to the processor's pixels for them. B, I, U and S are
 letters drawn in their own formats, and the headings' segments read T1, T2 and Aa.
 
 ## The plus

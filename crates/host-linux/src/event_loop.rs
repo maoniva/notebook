@@ -26,9 +26,8 @@ use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
+use drawing_skia::NotPresented;
 use host_shared::FrameLog;
-
-const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
@@ -44,12 +43,7 @@ const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     let app_made = Instant::now();
-    let preparation = WindowDrawingPreparation::start(
-        options
-            .cache_folder
-            .as_ref()
-            .map(|folder| folder.join(PIPELINES_FOLDER)),
-    );
+    let preparation = WindowDrawingPreparation::start();
     let event_loop = EventLoop::new().map_err(RunError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
@@ -115,12 +109,15 @@ impl<A: App> DesktopLoop<A> {
             frame_log.window_opened();
         }
         let mut host = WindowHost::new(app, surface_size(&*window), self.now());
-        let drawing = WindowDrawing::new(
+        let mut drawing = WindowDrawing::new(
             preparation,
             &window,
             host.frame_size(),
             self.frame_log.as_ref(),
         )?;
+        if let Some(file) = &self.options.processor_frame_file {
+            drawing.write_processor_frames_to(file.clone());
+        }
         let proxy = event_loop.create_proxy();
         host.signal_thread_wakes_with(move || proxy.wake_up());
         if let Some(clipboard) = X11Clipboard::connect() {
@@ -343,7 +340,18 @@ fn present_frame<A: App>(
     let frame = open.host.frame(now);
     let frame_drawn = Instant::now();
     let presented = open.drawing.draw(&frame, open.host.frame_size());
-    if presented.is_err() {
+    let processor_frame = if presented.is_ok() {
+        open.drawing.write_processor_frame(&frame)
+    } else {
+        Ok(())
+    };
+    if let Err(not_written) = &processor_frame {
+        eprintln!("notebook: the processor frame: {not_written}");
+    }
+    if presented
+        .as_ref()
+        .is_err_and(NotPresented::is_worth_drawing_again_at_once)
+    {
         open.window.request_redraw();
     }
     if let Some(frame_log) = frame_log {

@@ -534,23 +534,16 @@ Every step means what it means on the test host, with these differences:
 - `app area` cannot be taller or wider than the display the driven window opens on: the agent display on the Mac is
   1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
   (`docs/not-yet.md`).
-- Which renderer drew a frame: on the Mac, Skia's Ganesh on Metal (`drawing-skia`), on its graphics card; on Linux,
-  under Xvfb, the graphics card target of `drawing-vello` (vello_gpu) on the software driver. The driven window reads
-  each frame back after presenting it. The
-  stored images and the test host are drawn by Skia's processor target (`drawing-skia`), with no graphics card and
-  no driver. Until the Linux host draws with Skia too, `drive`, `end-to-end` and `screenshot` on Linux compare
-  vello's frames with Skia's stored images, and their frame comparisons fail; none of them is part of `verify`
-  (`docs/not-yet.md`). **The rule for stored images:** a
-  frame drawn on the graphics card may differ from the stored image by at most 4 in any channel of any pixel, and one
-  drawn on the processor not at all (`stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, under "Stored images"). On 19 November 2026 every stored image a script
-  compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
-  `toolbar-shown-over-a-selection`, 8 pixels at 2. On Linux the same day, every script passed on the software driver
-  under it, and the end-to-end check's frames differed by 2 at about a dozen pixels on glyph edges, by 1 elsewhere.
-  On 22 November 2026 a colour emoji's picture in `emoji-are-whole-characters` differed by 3 at two pixels of its
-  edge on the software driver, and an `sbix` picture drawn smaller than its size by 4 at two pixels in the check
-  `graphics-card-pixels`, which raised the number from 2 to 4.
-  `livetree task graphics-card-pixels` holds its own drawing to the same rule, `stored_images::alike`, on the Intel
-  card and on the software driver in one test, after checking the frame read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics card.
+- Which renderer drew a frame: on Linux, `drawing-skia`'s graphics card target, Skia's Ganesh on Vulkan, under Xvfb
+  on the software driver; on the Mac, Skia's Ganesh on Metal, on its graphics card,
+  with glyphs by Core Text, so its frames are compared with no stored image ("Skipped on the Mac", below).
+  The driven window reads each frame back after presenting it. The stored images and the test host are drawn by
+  Skia's processor target (`drawing-skia`), with no graphics card and no driver. A frame from the graphics card is
+  compared with its stored image by the counted pixel rule, under "Stored images", and one drawn on the processor
+  exactly. `livetree task graphics-card-pixels` holds `drawing-skia`'s own drawing to the same rule,
+  `stored_images::compare_pixels`, on the Intel card and on the software driver in one test, after checking the frame
+  read back is the size it was drawn at. A stored image is drawn on the processor and never stored from the graphics
+  card.
 - After the last step the driver waits half a second with nothing happening and fails if a frame is presented, so
   a script ends with the app at rest. The test host fails too when, after the last step, the app asks for a frame
   that differs from the one it last drew, so that a script whose last step changes what is drawn ends with a
@@ -559,22 +552,50 @@ Every step means what it means on the test host, with these differences:
 ## Stored images
 
 `stored-images`, a kit test crate, holds the one rule for comparing a frame with its stored image, and the script
-runner and the script driver both call it; 3.1's counted pixel rule replaces it there once.
+runner, the script driver, `graphics-card-pixels` and the end-to-end check all take it from there.
 
-- **The rule.** A stored image is drawn by Skia's processor target, as the test host draws its frames. A frame drawn on the processor, as the test host
-  draws it, matches it only exactly; a frame drawn on the graphics card or its software driver, as the driven
-  windows draw it, may differ by `stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, 4, in any channel of any pixel.
-  The sizes and colour types are the same in both. A script host says which renderer drew its frames
-  (`ScriptHost::frames_drawn_on`), not how far they may differ.
+- **The rule.** A stored image is drawn by Skia's processor target, as the test host draws its frames. A frame drawn
+  on the processor, as the test host draws it, matches it only exactly. A frame drawn on the graphics card or its
+  software driver, as the driven windows and the real program draw it, matches it by **the counted pixel rule**: at
+  most `stored_images::GRAPHICS_CARD_PIXELS_DIFFERING`, 995, of its pixels may differ by more than
+  `stored_images::COUNTED_CHANNEL_DIFFERENCE`, 4, in a channel. The sizes and colour types are the same in both. A
+  script host says which renderer drew its frames (`ScriptHost::frames_drawn_on`), not how far they may differ. It
+  replaced vello's rule of at most 4 in any channel of any pixel, which Skia cannot meet: its processor and graphics
+  card targets draw the edges of shapes and glyphs a little differently, by up to tens in a channel at a few hundred
+  edge pixels.
 - **Skipped on the Mac.** A stored image holds FreeType's glyphs, and on the Mac Core Text draws them, so no frame of
   the macOS host's driven window can match one. There `drive` skips the comparison of every `expect frame like` and
   `expect over the selection like` (`ScriptHost::skip_stored_image`), which still fails when no frame has been drawn,
   keeps every other expectation, writes each
   skip in the script's report, and counts the skips in its last line: `stored images skipped, since Core Text draws
   the glyphs: <n>`.
-- **The number outside Rust.** `cargo run -p stored-images --bin graphics-card-channel-difference` prints it, for a
-  tool in another language that compares a screen with a stored image: `tools/end-to-end-linux.py` reads it at
-  start, so its frames are held to the same 4 and not to the 2 it once kept of its own.
+- **How the number was set.** It is the largest count measured over every frame compared, on the Intel card and on
+  the software driver, with half again added, the top of the margin the speed budgets use, since the software
+  driver's counts run higher than the card's. One number serves every frame size: the pixels that differ sit on
+  edges, so their count follows what is drawn, not the frame's area. Measured on 4 December 2026 with skia-safe
+  0.157.0, Mesa's Intel driver on an Intel UHD Graphics 630 and Mesa's lavapipe on LLVM 21:
+
+  | Frames compared | Intel card | Software driver |
+  |---|---|---|
+  | `graphics-card-pixels`' page, scale 1 | 367 | 448 |
+  | `graphics-card-pixels`' page, scale 2 | 126 | 311 |
+  | `graphics-card-pixels`' two lines of colour emoji, against the stored image `emoji` | 0 | 0 |
+  | `input-method`'s `emoji-are-whole-characters` in a window, `emoji-in-a-note`, on X11 and on Wayland | 0 and 0 | not run |
+  | `drive`, 36 frames of the 35 stored images that the 246 scripts that ran name | not run | 663 at most, `written-date-calendar` |
+  | `end-to-end`, its 23 stored images | not run | 556 at most |
+
+  The Intel card column holds every frame compared on the card: `drive` and `end-to-end` run under Xvfb, where
+  the card cannot present, and `speed` compares no stored image (`docs/not-yet.md`, the graphics card under a real
+  X.org server). The scripts name 66 stored images; the other 31 are named only by scripts of another platform's
+  host or of several devices, which the Linux program does not run. The largest, 663, with half again, is 995. Each
+  compare of a graphics card's frame that matches writes its count, `frame like <name>: <count> of the 995 pixels
+  allowed differ by more than 4 in a channel`, on the error output of the test or the script driver, and
+  `end-to-end` prints its own, so the table can be taken again from any run. A frame that passes the rule may
+  still hide a change of a few hundred pixels; every step whose frame is compared also checks a literal value, and
+  the stored images themselves are compared exactly on the processor.
+- **The numbers outside Rust.** `cargo run -p stored-images --bin graphics-card-pixel-rule` prints both, the
+  channel difference and the count, for a tool in another language that compares a screen with a stored image:
+  `tools/end-to-end-linux.py` reads them at start and holds no number of its own.
 - **Writing them anew.** `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of
   compared, separated by commas: `UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold livetree task test --
   --no-capture toolbar_shadow toolbar_bold`. Each image written prints a line, `wrote the stored image <path>`, on

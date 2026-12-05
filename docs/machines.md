@@ -206,6 +206,9 @@ none of which is on an `ssh` command's `PATH`.
   image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
   hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are
   `host-apple`'s, in `tests/layer_drawing.rs`.
+- `notebook-script-driver`'s test `a_script_asking_for_reduced_motion_is_not_run_and_says_so` fails on the Mac: its
+  script is for `linux desktop` alone, so the driver there turns it away for its host abilities before it reaches
+  reduced motion.
 - `tools/sync-mac.sh` copies the vendored crates with `rsync --checksum`: compared by size and time alone, as plain
   `rsync -a` does, a vendored file differed on the Mac on 4 December 2026 although the copy on Linux was right, and
   every build there failed with "the listed checksum ... has changed".

@@ -2,7 +2,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::{Scale, Size, device_pixels_covering, pixels_from_f64};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
@@ -101,7 +101,7 @@ impl<A: App> DrivenWindow<A> {
     /// made.
     pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, RunError> {
         let program_started = Instant::now();
-        let preparation = WindowDrawingPreparation::start(None);
+        let preparation = WindowDrawingPreparation::start();
         let mut event_loop = EventLoop::new().map_err(RunError::from_platform)?;
         let window_place_at_open = app.window_place_at_open();
         let attributes = window_attributes(

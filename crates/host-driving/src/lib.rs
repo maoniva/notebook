@@ -30,6 +30,7 @@ pub mod driven {
 
     #[cfg(target_os = "linux")]
     pub use crate::linux::{DrivenWindow, DrivenWindowOptions};
+    pub use drawing_skia::Image as PresentedImage;
     #[cfg(target_os = "linux")]
     pub use host_linux::HOST_ABILITIES;
     #[cfg(target_os = "linux")]

@@ -1,6 +1,6 @@
 [package]
 name = "drawing-skia"
-description = "Draws a display list with Skia, onto an image in memory with Skia's processor target."
+description = "Draws a display list with Skia: onto an image in memory with Skia's processor target, and with the feature vulkan onto a swapchain of our own or a surface off the screen on the graphics card."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,9 +20,10 @@ workspace = true
 
 [features]
 metal = ["skia-safe/ganesh", "skia-safe/metal", "dep:objc2", "dep:objc2-metal"]
-vulkan = ["skia-safe/ganesh", "skia-safe/vulkan"]
+vulkan = ["skia-safe/ganesh", "skia-safe/vulkan", "dep:ash", "dep:raw-window-handle"]
 
 [dependencies]
+ash = { version = "=0.38.0", optional = true }
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 objc2 = { version = "=0.6.5", optional = true }
@@ -39,6 +40,7 @@ objc2-metal = { version = "=0.3.2", optional = true, default-features = false, f
     "MTLTypes",
 ] }
 png = "=0.18.1"
+raw-window-handle = { version = "=0.6.2", optional = true }
 skia-safe = "=0.157.0"
 
 [dev-dependencies]

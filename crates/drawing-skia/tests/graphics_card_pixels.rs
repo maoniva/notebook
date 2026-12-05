@@ -1,12 +1,13 @@
 use drawing::{
     Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize, Path, PathStep, RoundedRectShadow,
 };
-use drawing_vello::{
-    Image, ImageSize, PreparationSettings, ProcessorRenderer, RendererPreparation,
-};
+use drawing_skia::{CardChoice, Image, ImageSize, ProcessorRenderer, RendererPreparation};
 use geometry::{Point, Rect, Scale, Scaling, Size};
-use stored_images::{DrawnOn, channels_alike};
-use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
+use stored_images::{DrawnOn, compare_pixels};
+use text_layout::{Paragraph, ParagraphStyle, TextColours};
+
+use crate::emoji::{emoji_in_both_appearances, emoji_lines, fonts_with_emoji};
+use crate::stored_image::assert_drawn_on_matches_stored_image;
 
 const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
                       from top to bottom without opening anything.";
@@ -16,8 +17,7 @@ const SIZE: FrameSize = FrameSize {
 };
 
 fn page_with_a_paragraph() -> DisplayList {
-    let mut fonts = Fonts::bundled();
-    let paragraph = fonts.lay_out_paragraph(
+    let paragraph = fonts_with_emoji().lay_out_paragraph(
         Paragraph::plain(
             SAMPLE,
             ParagraphStyle {
@@ -59,12 +59,8 @@ fn page_with_a_paragraph() -> DisplayList {
         },
         &mut display_list,
     );
-    for item in crate::emoji::emoji_lines(192.0, Colour::opaque(30, 30, 40), Colour::WHITE).items()
-    {
-        display_list.push(item.clone());
-    }
-    for item in crate::emoji::sbix_line(256.0).items() {
-        display_list.push(item.clone());
+    for item in emoji_lines(192.0, Colour::opaque(30, 30, 40), Colour::WHITE).into_items() {
+        display_list.push(item);
     }
     display_list.push(toolbar_picture_in_a_clip());
     display_list.push(growing_bar());
@@ -151,34 +147,23 @@ fn toolbar_picture_in_a_clip() -> DisplayItem {
     }
 }
 
-fn largest_channel_difference(processor: &Image, graphics_card: &Image) -> u8 {
-    processor
-        .premultiplied_rgba()
-        .iter()
-        .zip(graphics_card.premultiplied_rgba())
-        .map(|(processor, graphics_card)| processor.abs_diff(*graphics_card))
-        .max()
-        .unwrap_or(0)
-}
-
-fn check_within_the_recorded_difference(settings: &PreparationSettings) {
+fn check_under_the_counted_pixel_rule(choice: CardChoice) {
     let display_list = page_with_a_paragraph();
-    let mut graphics_card = RendererPreparation::start_with(settings.clone())
-        .finish()
-        .unwrap();
+    let mut graphics_card = RendererPreparation::start(choice).finish().unwrap();
     assert_eq!(
-        graphics_card.adapter().is_software_driver,
-        settings.software_driver
+        graphics_card.card().is_software_driver,
+        choice == CardChoice::SoftwareDriver
     );
     for scale in [Scale(1.0), Scale(2.0)] {
         let mut processor_image = Image::blank(ImageSize::from(SIZE));
-        let Ok(()) =
-            ProcessorRenderer::new().draw_frame(&display_list, scale, &mut processor_image);
+        ProcessorRenderer::new()
+            .draw_frame(&display_list, scale, &mut processor_image)
+            .unwrap();
         let mut surface = graphics_card.off_screen_surface(SIZE);
         graphics_card
             .draw_frame(&display_list, scale, &mut surface)
             .unwrap();
-        let graphics_card_image = surface.read_last_frame().unwrap();
+        let graphics_card_image = surface.last_frame().unwrap();
 
         assert_eq!(
             (graphics_card_image.width(), graphics_card_image.height()),
@@ -186,26 +171,68 @@ fn check_within_the_recorded_difference(settings: &PreparationSettings) {
             "at scale {}, the frame read back from the graphics card is not the size it was drawn at",
             scale.0
         );
-        let largest = largest_channel_difference(&processor_image, &graphics_card_image);
+        let compared = compare_pixels(
+            processor_image.premultiplied_rgba(),
+            graphics_card_image.premultiplied_rgba(),
+            DrawnOn::GraphicsCard,
+        );
+        println!(
+            "{} at scale {}: {} pixels differ by more than the counted channel difference",
+            graphics_card.card().name,
+            scale.0,
+            compared.differing
+        );
         assert!(
-            channels_alike(
-                processor_image.premultiplied_rgba(),
-                graphics_card_image.premultiplied_rgba(),
-                DrawnOn::GraphicsCard
-            ),
-            "at scale {}, the graphics card's frame is unlike the processor's by the stored images' rule; a channel \
-             differs by {largest}",
-            scale.0
+            compared.alike,
+            "at scale {}, the graphics card's frame is unlike the processor's under the counted pixel rule: {} \
+             pixels differ",
+            scale.0, compared.differing
         );
     }
 }
 
 #[test]
-fn the_graphics_card_and_its_software_driver_draw_what_the_processor_draws_within_the_recorded_difference()
+fn the_graphics_card_and_its_software_driver_draw_what_the_processor_draws_under_the_counted_pixel_rule()
  {
-    check_within_the_recorded_difference(&PreparationSettings::default());
-    check_within_the_recorded_difference(&PreparationSettings {
-        software_driver: true,
-        pipeline_cache_folder: None,
-    });
+    check_under_the_counted_pixel_rule(CardChoice::GraphicsCard);
+    check_under_the_counted_pixel_rule(CardChoice::SoftwareDriver);
+}
+
+#[test]
+fn colour_emoji_drawn_by_freetype_on_the_graphics_card_and_its_software_driver_match_the_processor_s_stored_image()
+ {
+    for choice in [CardChoice::GraphicsCard, CardChoice::SoftwareDriver] {
+        let mut graphics_card = RendererPreparation::start(choice).finish().unwrap();
+        let mut surface = graphics_card.off_screen_surface(FrameSize {
+            width: 520,
+            height: 128,
+        });
+        graphics_card
+            .draw_frame(&emoji_in_both_appearances(), Scale(1.0), &mut surface)
+            .unwrap();
+        let mut processor_image = Image::blank(ImageSize {
+            width: 520,
+            height: 128,
+        });
+        ProcessorRenderer::new()
+            .draw_frame(
+                &emoji_in_both_appearances(),
+                Scale(1.0),
+                &mut processor_image,
+            )
+            .unwrap();
+        let graphics_card_image = surface.last_frame().unwrap();
+        println!(
+            "{}, emoji: {} pixels differ by more than the counted channel difference",
+            graphics_card.card().name,
+            compare_pixels(
+                processor_image.premultiplied_rgba(),
+                graphics_card_image.premultiplied_rgba(),
+                DrawnOn::GraphicsCard
+            )
+            .differing
+        );
+
+        assert_drawn_on_matches_stored_image(&graphics_card_image, "emoji", DrawnOn::GraphicsCard);
+    }
 }

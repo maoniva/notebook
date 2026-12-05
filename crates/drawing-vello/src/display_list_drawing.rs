@@ -69,6 +69,7 @@ pub struct PreparedFont {
     pub vello_font: peniko::FontData,
     /// Its glyphs are pictures in a `CBDT` table, as Noto Color Emoji's are, which glifo draws and the graphics card
     /// target can draw only from its glyph atlas, and both targets draw from their atlases so as to draw them alike.
+    /// Only the graphics card target reads it.
     #[cfg(feature = "graphics-card")]
     pub has_picture_glyphs: bool,
 }

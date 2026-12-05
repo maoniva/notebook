@@ -35,5 +35,12 @@ does: a watcher it tells of what it does, or the parts its window is made of. Th
 - `host-test-apps` holds the small apps the hosts' tests run, which four test programs share.
 - A host's public interface grows by its `parts` and its watcher, which only test tools use.
 - The frame log stays in the shipped programs: it measures the real program, which the speed budgets are set on.
+- The processor frame stays in the Linux host too (ticket #300): with `NOTEBOOK_PROCESSOR_FRAME` set, the host draws
+  each frame it presents again on the processor and writes it as a PNG, from which the end-to-end check stores its
+  images. A stored image must be drawn by Skia's processor target, never taken from the screen, and must be the real
+  program's own frame, whose display list only the real program holds; a watcher in a test-only crate cannot do it,
+  since the shipped program cannot depend on that crate. The seam is one field of `WindowOptions` and some thirty
+  lines that draw with the processor renderer `drawing-skia` already holds, so it adds no library. The macOS host
+  has the field too, because the program builds one `WindowOptions` on every platform, and writes nothing.
 - The `platforms` check lints the test-only crates that hold a platform's code for the Apple targets, as it lints
   the adapters, so their Apple code is checked from Linux.

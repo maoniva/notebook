@@ -356,6 +356,10 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 the display list and the scale, and a target that knows its own size in device pixels. Each adapter has its own
 target:
 
+- `drawing-skia`'s graphics card target, Skia's Ganesh engine, draws on Linux onto a swapchain of our own that the
+  host made from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn; where
+  the graphics card cannot present to the window it draws with the software driver through the same Vulkan code
+  (`docs/design/drawing-on-linux.md`).
 - `drawing-skia`'s Metal target, Skia's Ganesh engine, draws on the Mac and the iPhone onto a Metal texture: the
   texture of the next drawable of a `CAMetalLayer` that `host-apple` holds, with `framebufferOnly` off, which Skia's
   blend modes need. The adapter holds a Metal device, a command queue and one Skia context made from them; for each
@@ -366,11 +370,9 @@ target:
   presents the drawable, whose layer presents with the transaction, so the frame reaches the screen in the same
   commit as the scroll view's move (ADR 0010, ADR 0015). The iPhone draws what goes over the selection onto a
   second, see-through layer above the platform's selection views, presented with the same commit.
-- `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the Linux host
-  made from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn; where the
-  graphics card cannot present to the window it draws with the software driver (`docs/design/drawing-on-linux.md`).
 - `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
-  with it: the test host draws this way only when a test asks for an image.
+  with it: the test host draws this way only when a test asks for an image, and the Linux host only when
+  `livetree task end-to-end` asks for each frame drawn again for its stored images.
 
 A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
 the seam. It keeps the renderer between frames, so whatever the renderer caches, such as glyph outlines or compiled

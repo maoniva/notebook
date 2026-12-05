@@ -1,8 +1,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use drawing_skia::RendererPreparation;
-use drawing_vello::{Image, ImageSize};
+use drawing_skia::{Image, RendererPreparation};
 use geometry::{Point, Scale, Size};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
@@ -254,12 +253,7 @@ impl<A: App> DrivenWindow<A> {
     }
 
     fn presented_image(&self) -> Option<Image> {
-        let drawn = self.views.drawing.last_frame()?;
-        let size = ImageSize {
-            width: drawn.width(),
-            height: drawn.height(),
-        };
-        Image::from_premultiplied_rgba(size, drawn.premultiplied_rgba())
+        self.views.drawing.last_frame()
     }
 
     fn lay_out(&mut self) -> bool {

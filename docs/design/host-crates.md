@@ -53,7 +53,7 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 |---|---|---|---|---|
 | `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract` | adapter, kit |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`metal`), objc2 with Metal | adapter, kit |
-| `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`vulkan`), winit, clipboard-rs | adapter, kit |
+| `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`vulkan`), winit, clipboard-rs | adapter, kit |
 | `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with AppKit | adapter, kit |
 | `host-ios` | The host for iOS, on UIKit, without the scenario hooks | about 4,560 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with UIKit | adapter, kit |
 | `host` | The one window of a desktop program on its platform's host: `host::window` names `host-linux` on Linux and `host-macos` on macOS | about 40 | `host-linux` on Linux, `host-macos` on macOS | adapter, kit |
@@ -339,7 +339,7 @@ dependency on a crate above it: they test the rules as that host runs them, thro
   `drive-mac.sh`, `compare-scrolling-mac.sh` and `speed-mac.sh` already build `-p notebook-script-driver` and do
   not change.
 - **`.ltconf`**: `graphics-card-pixels` runs `-p drawing-vello -p host`; no test of `host` is in that profile, so
-  `-p host` goes.
+  `-p host` goes. Since ticket #300 it runs `-p drawing-skia`.
 
 ## The order of the moves
 

@@ -254,8 +254,10 @@ impl ScriptHost for WatchedHost {
 
 fn nudged(image: &Image, nudge: u8) -> Image {
     let mut pixels = image.premultiplied_rgba().to_vec();
-    for channel in &mut pixels[..3] {
-        *channel = channel.saturating_sub(nudge);
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        for channel in &mut pixel[..3] {
+            *channel = channel.saturating_sub(nudge);
+        }
     }
     let size = ImageSize {
         width: image.width(),
@@ -378,7 +380,7 @@ expect frame like small-library-first-frame
 ";
 
 #[test]
-fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_one_from_the_processor_not_at_all()
+fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_in_every_pixel_and_one_from_the_processor_not_at_all()
  {
     let drawn = |nudge, drawn_on| {
         Some(DrawnImage {

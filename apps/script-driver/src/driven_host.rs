@@ -20,7 +20,7 @@ use notebook_test_support::{
 };
 
 use crate::driven_report::DrivenReport;
-use crate::presented_frames::{PresentedFrames, script_image_of_presented_frame};
+use crate::presented_frames::PresentedFrames;
 
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
@@ -426,17 +426,11 @@ impl ScriptHost for DrivenHost {
                  per pixel"
             ));
         }
-        Ok(self
-            .window
-            .last_image()
-            .map(script_image_of_presented_frame))
+        Ok(self.window.last_image().cloned())
     }
 
     fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
-        Ok(self
-            .window
-            .last_image()
-            .map(script_image_of_presented_frame))
+        Ok(self.window.last_image().cloned())
     }
 
     fn frames_drawn_on(&self) -> DrawnOn {

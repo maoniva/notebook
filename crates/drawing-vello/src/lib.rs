@@ -1,8 +1,8 @@
 //! Turns a display list into vello's drawing calls, in one place, and draws them onto one of two targets, each
 //! behind the seam [`drawing::FrameRenderer`]: an [`Image`] in memory on the processor, with
 //! [`ProcessorRenderer`], for tests; and a [`GraphicsCardSurface`] of the
-//! graphics card, with [`GraphicsCardRenderer`], for the apps. The graphics card target is built only with the
-//! feature `metal` or `vulkan`, which names the graphics library it draws through.
+//! graphics card, with [`GraphicsCardRenderer`], for the Apple apps. The graphics card target is built only with the
+//! feature `metal`.
 
 mod display_list_drawing;
 mod emjc;

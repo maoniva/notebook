@@ -127,6 +127,9 @@ pub struct WindowOptions {
     /// is signed with a profile that lets it reach iCloud Keychain, and has no key store otherwise
     /// ([`macos_abilities`]).
     pub data_folder: Option<PathBuf>,
+    /// A file for each frame presented drawn on the processor too, which the Linux host writes for a check of the
+    /// real program. The macOS host writes none (`docs/not-yet.md`).
+    pub processor_frame_file: Option<PathBuf>,
 }
 
 /// Why [`run`] returned at once: the program does not run on macOS.
