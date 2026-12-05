@@ -249,8 +249,9 @@ wanted a frame is one after input that drew a frame, or one the trace's frame ti
 - The notebook view's refreshes without a frame are not the drawing's, which held 95 in 100 within 7.10 ms there. At
   each one looked at, the trace's wheel click reached the app 12 to 13 ms after its refresh, against about 3 ms for
   the rest, so its frame came a refresh later (`docs/not-yet.md`). A trial run earlier in the ticket lost 2 of 301.
-- A key press to its frame through the driven window was 99 in 100 within 50.23 ms at the first sitting, over its
-  36 ms, and within 22.06 ms at the second; the work for one keystroke 2.41 and 2.37 ms, within its 3 ms.
+- A key press to its frame through the driven window was 99 in 100 within 50.23 ms at the first sitting and within
+  22.06 ms at the second, both over `KEY_TO_FRAME`'s 20 ms, which #301 tightened from 36 ms from Linux runs; #501
+  holds getting the Mac within it (`docs/not-yet.md`); the work for one keystroke 2.41 and 2.37 ms, within its 3 ms.
 - The after-install cold opens' slowest, 1072.4 and 1195.8 ms, was each run's first launch; the rest took 639 to
   659 ms. Why the first is slower is not measured.
 
