@@ -333,7 +333,7 @@ fn the_reading_report_holds_the_screen_reads_of_both_launches_to_the_budget() {
          | First launch | 1.5 | 15.0 | 20 | 0.21 | 0.90 | 4.00 |\n\
          | Later launch | 1.5 | 0.9 | 20 | 0.21 | 0.90 | 3.50 |\n\
          \n\
-         Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 4 ms\n"
+         Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 95 in 100 within 4 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -350,7 +350,8 @@ fn reading_over_its_budget_fails_naming_the_budget() {
     assert!(outcome.output.ends_with(
         "| Later launch | 1.5 | 0.9 | 20 | 0.21 | 4.20 | 4.50 |\n\
          \n\
-         Reading one screen of blocks from storage: 95 in 100 within 4.20 ms, over the budget of 4 ms\n"
+         Reading one screen of blocks from storage: 95 in 100 within 4.20 ms, over the budget of 95 in 100 within \
+         4 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -583,7 +584,7 @@ fn the_saving_report_holds_the_saves_to_the_budget() {
          |---|---|---|---|---|\n\
          | 20 | 2.00 | 0.61 | 2.00 | 4.00 |\n\
          \n\
-         Saving 3 unsaved blocks: 95 in 100 within 2.00 ms, within 3 ms\n"
+         Saving 3 unsaved blocks: 95 in 100 within 2.00 ms, within 95 in 100 within 3 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -597,7 +598,7 @@ fn saving_over_its_budget_fails_naming_the_budget() {
     assert!(outcome.output.ends_with(
         "| 20 | 5.50 | 0.61 | 5.50 | 6.00 |\n\
          \n\
-         Saving 3 unsaved blocks: 95 in 100 within 5.50 ms, over the budget of 3 ms\n"
+         Saving 3 unsaved blocks: 95 in 100 within 5.50 ms, over the budget of 95 in 100 within 3 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -636,7 +637,7 @@ fn the_slice_writing_report_holds_the_slice_size_to_the_budget() {
          | 4 | 20 | 1.01 | 1.10 | 1.19 | 9.00 |\n\
          | 8 | 20 | 2.01 | 2.10 | 2.19 | 9.00 |\n\
          \n\
-         Writing a remote change of one slice: 95 in 100 within 2.19 ms, within 8 ms\n"
+         Writing a remote change of one slice: 95 in 100 within 2.19 ms, within 95 in 100 within 8 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -653,7 +654,8 @@ fn the_slice_writing_report_fails_when_the_slice_size_is_over_the_budget() {
     assert!(outcome.output.ends_with(
         "| 8 | 20 | 8.01 | 8.11 | 8.19 | 9.00 |\n\
          \n\
-         Writing a remote change of one slice: 95 in 100 within 8.19 ms, over the budget of 8 ms\n"
+         Writing a remote change of one slice: 95 in 100 within 8.19 ms, over the budget of 95 in 100 within \
+         8 ms\n"
     ));
     assert!(!outcome.succeeded);
 }

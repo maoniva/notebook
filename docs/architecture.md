@@ -447,7 +447,7 @@ slows the program down fails and the noise between runs does not, and a budget o
 the owner. The budgets are code, in `xtask/src/speed_budgets.rs`. Each budget that
 `livetree task speed` holds is tied by the compiler to the measurement that reads it. The Mac's budgets for a scroll
 are not: `tools/compare-scrolling-mac.sh` reads them by name through `cargo xtask speed-budget`, and the script driver
-refuses a comparison that lacks one only when it runs. The runs they were set from, with
+refuses a comparison that lacks one only when it runs (`docs/not-yet.md`). The runs they were set from, with
 their dates, machines and tickets, are in `docs/speed-measurements.md`.
 
 ## Build speed

@@ -7,7 +7,7 @@ use super::logs::Log;
 use super::measuring;
 use super::note_list::report_one;
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
-use crate::speed_budgets::{self, ShareBudget, SpeedBudget};
+use crate::speed_budgets::{self, ShareWithin, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "saving-while-pulling",
@@ -19,7 +19,7 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "saving-while-pulling.log";
-const MOMENTS: [(&str, SpeedBudget<ShareBudget>); 3] = [
+const MOMENTS: [(&str, SpeedBudget<ShareWithin>); 3] = [
     ("key", speed_budgets::TYPING_WHILE_PULLING),
     ("save", speed_budgets::SAVING_WHILE_PULLING),
     ("taking in", speed_budgets::TAKING_IN_WHILE_PULLING),
@@ -43,7 +43,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let pulled = log.value("pulled", "blocks")?;
     println!(
@@ -59,9 +59,7 @@ fn report(folder: &Path) -> Result<bool, String> {
         reported.push((budget, report_one(&log, moment, &budget)?));
     }
     println!();
-    let mut within_every = true;
-    for (budget, one) in reported {
-        within_every &= measuring::report_against_budget(&budget, &one);
-    }
-    Ok(within_every)
+    Ok(measuring::Verdict::all(
+        reported.iter().map(|(budget, one)| one.report(budget)),
+    ))
 }

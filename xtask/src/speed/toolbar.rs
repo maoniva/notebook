@@ -7,7 +7,7 @@ use super::logs::Log;
 use super::measuring;
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
-use super::typing::{TypedKey, at_rank, keys_between, print_key_times, share_budget};
+use super::typing::{TypedKey, at_rank, keys_between, print_key_times};
 use crate::speed_budgets::KEY_TO_FRAME;
 
 pub const MEASUREMENT: Measurement = Measurement {
@@ -64,7 +64,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let shown = keys_between(
         &log,
@@ -111,7 +111,7 @@ fn report(folder: &Path) -> Result<bool, String> {
     Ok(report_frame_budget(&shown))
 }
 
-fn report_frame_budget(shown: &[TypedKey]) -> bool {
+fn report_frame_budget(shown: &[TypedKey]) -> measuring::Verdict {
     let frame_budget = KEY_TO_FRAME.limit;
     let frame_at_rank = at_rank(
         &frame_budget,
@@ -120,13 +120,10 @@ fn report_frame_budget(shown: &[TypedKey]) -> bool {
     measuring::report_shown_as(
         &KEY_TO_FRAME,
         &format!("{}, with the toolbar shown", KEY_TO_FRAME.name),
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {frame_at_rank:.2} ms",
-                frame_budget.count, frame_budget.out_of
-            ),
-            within: frame_at_rank <= frame_budget.milliseconds,
-            budget: share_budget(&frame_budget),
-        },
+        &format!(
+            "{} in {} within {frame_at_rank:.2} ms",
+            frame_budget.count, frame_budget.out_of
+        ),
+        Some(frame_at_rank),
     )
 }

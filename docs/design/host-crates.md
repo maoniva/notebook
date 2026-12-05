@@ -245,7 +245,7 @@ scenario program turns on.
 ### What stays and is not a hook
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
-  `docs/architecture.md` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
+  `xtask/src/speed_budgets.rs` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
   real program checks against literal values: the caret and selection told to the input method, each frame's drift,
   the sync status line, and where a list drag's lifted item is drawn (`DriftLog`).
 - **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and

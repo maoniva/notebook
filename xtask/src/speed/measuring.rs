@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::speed_budgets::{SPEED_BUDGETS_FILE, SpeedBudget};
+use crate::speed_budgets::{BudgetLimit, NotHeld, SPEED_BUDGETS_FILE, SpeedBudget};
 
 pub use super::virtual_screen::{RunningProgram, VirtualScreen};
 
@@ -195,47 +195,69 @@ pub fn unix_milliseconds() -> f64 {
         .map_or(0.0, |since| since.as_secs_f64() * 1000.0)
 }
 
-/// A measurement as it compares with its budget.
-pub struct Reported {
-    /// The measurement, in the budget's terms.
-    pub measured: String,
-    /// Whether it is within the budget.
-    pub within: bool,
-    /// The budget.
-    pub budget: String,
+/// Whether a measurement's budgets passed: each within, or over a budget recorded as not held. Only a budget's report
+/// makes one, so a measurement cannot pass without being held to a budget.
+#[must_use]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Verdict {
+    passes: bool,
 }
 
-/// Prints how a measurement compares with its budget, and returns whether it passes: within its budget, or over a
-/// budget recorded as not held.
-pub fn report_against_budget<Limit>(budget: &SpeedBudget<Limit>, reported: &Reported) -> bool {
-    report_shown_as(budget, budget.name, reported)
+impl Verdict {
+    /// Passes when every one of the verdicts passes, and fails when there are none.
+    pub fn all(verdicts: impl IntoIterator<Item = Self>) -> Self {
+        let mut any = false;
+        let mut passes = true;
+        for verdict in verdicts {
+            any = true;
+            passes &= verdict.passes;
+        }
+        Self {
+            passes: any && passes,
+        }
+    }
+
+    /// Whether it passes.
+    pub const fn passes(self) -> bool {
+        self.passes
+    }
+}
+
+/// Prints how a measurement, written as `measured_words`, compares with its budget, which decides whether it is
+/// within it.
+pub fn report_against_budget<Limit: BudgetLimit>(
+    budget: &SpeedBudget<Limit>,
+    measured_words: &str,
+    measured: Limit::Measured,
+) -> Verdict {
+    report_shown_as(budget, budget.name, measured_words, measured)
 }
 
 /// As `report_against_budget`, printing the measurement under another name than its budget's.
-pub fn report_shown_as<Limit>(
-    speed_budget: &SpeedBudget<Limit>,
+pub fn report_shown_as<Limit: BudgetLimit>(
+    budget: &SpeedBudget<Limit>,
     shown_as: &str,
-    reported: &Reported,
-) -> bool {
-    let Reported {
-        measured,
-        within,
-        budget,
-    } = reported;
-    let not_held_issue = speed_budget.not_held.map(|not_held| not_held.issue);
-    match (within, not_held_issue) {
-        (true, None) => println!("{shown_as}: {measured}, within {budget}"),
-        (false, None) => println!("{shown_as}: {measured}, over the budget of {budget}"),
-        (false, Some(issue)) => {
-            println!("{shown_as}: {measured}, over the budget of {budget}, not held, #{issue}");
-        }
-        (true, Some(issue)) => println!(
-            "{shown_as}: {measured}, within {budget}, though {SPEED_BUDGETS_FILE} records it as not held, #{issue}; \
-             once it holds in three runs, take its record of not held out of {SPEED_BUDGETS_FILE} and say so on \
-             #{issue}"
+    measured_words: &str,
+    measured: Limit::Measured,
+) -> Verdict {
+    let within = budget.limit.holds(measured);
+    let limit = budget.limit.words();
+    match (within, budget.not_held) {
+        (true, None) => println!("{shown_as}: {measured_words}, within {limit}"),
+        (false, None) => println!("{shown_as}: {measured_words}, over the budget of {limit}"),
+        (false, Some(NotHeld { issue, not_yet_row })) => println!(
+            "{shown_as}: {measured_words}, over the budget of {limit}, not held, #{issue} (docs/not-yet.md, \
+             \"{not_yet_row}\")"
+        ),
+        (true, Some(NotHeld { issue, not_yet_row })) => println!(
+            "{shown_as}: {measured_words}, within {limit}, though {SPEED_BUDGETS_FILE} records it as not held, \
+             #{issue} (docs/not-yet.md, \"{not_yet_row}\"); once it holds in three runs, take its record of not held \
+             out of {SPEED_BUDGETS_FILE} and say so on #{issue}"
         ),
     }
-    *within || not_held_issue.is_some()
+    Verdict {
+        passes: within || budget.not_held.is_some(),
+    }
 }
 
 /// A `livetree` quiet lease, which keeps every agent's heavy and medium jobs off the machine while it is held.

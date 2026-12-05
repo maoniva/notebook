@@ -267,6 +267,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The glyph atlas on the Mac and the iPhone, at a scale of 2 and 3. Also not understood: the app's own part took longer in every run with the atlas (`docs/research/key-to-glass.md`). | `drawing-vello` |
 | The note list as the real program presents it. `measure-note-list` times the app's part on the test host, which draws no pixels. | `xtask`, `tools/speed.sh` |
 | A remote change of new blocks timed, and the changes over 15 ms counted (`docs/design/storage.md`, "What sync will need"). | `xtask speed` (`slice_writing.rs`) |
+| The Mac's budgets for a scroll tied to their measurement by the compiler. `xtask speed-budget` prints them by name, and `notebook-script-driver compare` checks those names only when it runs on the Mac. | `xtask` (`speed_budgets.rs`), `notebook-script-driver` (`scroll_traces.rs`), with the comparison run from `xtask` |
 
 ## Building
 

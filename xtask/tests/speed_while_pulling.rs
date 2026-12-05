@@ -35,8 +35,9 @@ fn the_report_of_saving_while_pulling_holds_keys_saves_and_taking_in_to_their_bu
              \n\
              The work for one keystroke while a pull is applied: 95 in 100 within 1.20 ms, within 95 in 100 within 3 ms\n\
              Saving while a pull is applied: 95 in 100 within 2.50 ms, within 95 in 100 within 3 ms, though \
-             xtask/src/speed_budgets.rs records it as not held, #271; once it holds in three runs, take its record of \
-             not held out of xtask/src/speed_budgets.rs and say so on #271\n\
+             xtask/src/speed_budgets.rs records it as not held, #271 (docs/not-yet.md, \"Part work within 64 rows in \
+             every case\"); once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs \
+             and say so on #271\n\
              Taking in the sync engine's messages while a pull is applied: 95 in 100 within 2.19 ms, within 95 in 100 \
              within 10 ms\n"
         ),
@@ -75,7 +76,7 @@ fn a_miss_of_a_budget_recorded_as_not_held_is_reported_with_its_issue_and_passes
     assert!(
         outcome.output.contains(
             "Saving while a pull is applied: 95 in 100 within 40.00 ms, over the budget of 95 in 100 within 3 ms, \
-             not held, #271\n"
+             not held, #271 (docs/not-yet.md, \"Part work within 64 rows in every case\")\n"
         ),
         "{}",
         outcome.output

@@ -34,7 +34,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!(
         "Searching: each letter typed into the search field, to the frame that shows the answer to its search, with \
@@ -58,16 +58,10 @@ fn report(folder: &Path) -> Result<bool, String> {
     );
     Ok(measuring::report_against_budget(
         &speed_budgets::SEARCHING,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {at_rank:.2} ms",
-                budget.count, budget.out_of
-            ),
-            within: times.count() > 0 && at_rank <= budget.milliseconds,
-            budget: format!(
-                "{} in {} within {} ms",
-                budget.count, budget.out_of, budget.milliseconds
-            ),
-        },
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
+        (times.count() > 0).then_some(at_rank),
     ))
 }

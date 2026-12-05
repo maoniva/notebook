@@ -18,7 +18,7 @@ pub struct MacScrollingBudgets {
     /// scroll in the same run.
     pub late_frames_beyond_the_native_view: usize,
     /// How many frames the app drew may show none of its content.
-    pub frames_drawing_no_blocks: usize,
+    pub frames_without_items: usize,
     /// How far, in points, a frame may draw the content from where the scroll view's bounce put it.
     pub bounce_drawn_within_points: f64,
 }
@@ -204,7 +204,7 @@ fn differ_in_reported_frames(
     budgets: &MacScrollingBudgets,
     differences: &mut Vec<String>,
 ) {
-    if app.frames_without_items > budgets.frames_drawing_no_blocks {
+    if app.frames_without_items > budgets.frames_without_items {
         differences.push(format!(
             "{} of {} frames the app drew showed none of its content",
             app.frames_without_items, app.frames_reported

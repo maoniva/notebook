@@ -77,7 +77,7 @@ fn turn_wheel_to_the_start(
     Ok((MOST_TURNS * CLICKS_PER_TURN, false))
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let wheel_started = log.value(WHEEL_STARTED, "unix_ms")?;
     let clicks = log.value(WHEEL_STOPPED, "clicks")?;
@@ -121,24 +121,26 @@ fn report(folder: &Path) -> Result<bool, String> {
     let share = whole_count(slow_frames) / whole_count(frames.len()).max(1.0);
     let within_slow_frames = measuring::report_against_budget(
         &SCROLLING_SLOW_FRAMES,
-        &measuring::Reported {
-            measured: format!(
-                "{:.2} frames in {} over {} ms",
-                share * budget.out_of,
-                budget.out_of,
-                budget.milliseconds
-            ),
-            within: share <= budget.fraction(),
-            budget: format!("{} in {}", budget.count, budget.out_of),
-        },
+        &format!(
+            "{:.2} frames in {} over {} ms",
+            share * budget.out_of,
+            budget.out_of,
+            budget.milliseconds
+        ),
+        share,
     );
     let within_drift = report_drift(&log, &folder.join(LOG_FILE))?;
     let within_paper = report_paper(&log, &folder.join(LOG_FILE))?;
     let within_app_part = report_longest_app_part(&frames);
-    Ok(within_slow_frames && within_drift && within_paper && within_app_part)
+    Ok(measuring::Verdict::all([
+        within_slow_frames,
+        within_drift,
+        within_paper,
+        within_app_part,
+    ]))
 }
 
-fn report_paper(log: &Log, log_path: &Path) -> Result<bool, String> {
+fn report_paper(log: &Log, log_path: &Path) -> Result<measuring::Verdict, String> {
     let papers: Vec<f64> = log
         .values_of_every(FRAME_PAPER, &["pixels"])?
         .into_iter()
@@ -150,36 +152,28 @@ fn report_paper(log: &Log, log_path: &Path) -> Result<bool, String> {
             log_path.display()
         ));
     }
-    let budget = SCROLLING_PAPER_FRAMES.limit;
     let with_paper = papers.iter().filter(|pixels| **pixels > 0.0).count();
     let most = Sorted::new(papers.clone()).largest();
     Ok(measuring::report_against_budget(
         &SCROLLING_PAPER_FRAMES,
-        &measuring::Reported {
-            measured: format!(
-                "{with_paper} of {} frames, {most:.0} pixels at most",
-                papers.len()
-            ),
-            within: u64::try_from(with_paper).unwrap_or(u64::MAX) <= budget,
-            budget: format!("{budget} frames"),
-        },
+        &format!(
+            "{with_paper} of {} frames, {most:.0} pixels at most",
+            papers.len()
+        ),
+        with_paper,
     ))
 }
 
-fn report_longest_app_part(frames: &[PresentedFrame]) -> bool {
-    let budget = SCROLLING_APP_PART_MILLISECONDS.limit;
+fn report_longest_app_part(frames: &[PresentedFrame]) -> measuring::Verdict {
     let longest = Sorted::new(frames.iter().map(|frame| frame.app).collect()).largest();
     measuring::report_against_budget(
         &SCROLLING_APP_PART_MILLISECONDS,
-        &measuring::Reported {
-            measured: format!("{longest:.1} ms at the longest"),
-            within: longest <= budget,
-            budget: format!("{budget} ms"),
-        },
+        &format!("{longest:.1} ms at the longest"),
+        longest,
     )
 }
 
-fn report_drift(log: &Log, log_path: &Path) -> Result<bool, String> {
+fn report_drift(log: &Log, log_path: &Path) -> Result<measuring::Verdict, String> {
     let drifts: Vec<f64> = log
         .values_of_every(FRAME_DRIFT, &["pixels"])?
         .into_iter()
@@ -191,19 +185,15 @@ fn report_drift(log: &Log, log_path: &Path) -> Result<bool, String> {
             log_path.display()
         ));
     }
-    let budget = SCROLLING_DRIFT_PIXELS.limit;
     let drifted = drifts.iter().filter(|pixels| **pixels > 0.0).count();
     let most = Sorted::new(drifts.clone()).largest();
     Ok(measuring::report_against_budget(
         &SCROLLING_DRIFT_PIXELS,
-        &measuring::Reported {
-            measured: format!(
-                "{most:.0} pixels at most, in {drifted} of {} frames",
-                drifts.len()
-            ),
-            within: most <= f64::from(u32::try_from(budget).unwrap_or(u32::MAX)),
-            budget: format!("{budget} pixels"),
-        },
+        &format!(
+            "{most:.0} pixels at most, in {drifted} of {} frames",
+            drifts.len()
+        ),
+        most,
     ))
 }
 

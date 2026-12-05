@@ -37,7 +37,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let budgeted = log.value("budgeted slice", "blocks")?;
     let changes = log.values_of_every("slice", &["ms", "blocks"])?;
@@ -86,13 +86,10 @@ fn report(folder: &Path) -> Result<bool, String> {
         .ok_or_else(|| format!("the log holds no change of {budgeted} blocks, the slice size"))?;
     Ok(measuring::report_against_budget(
         &speed_budgets::SLICE_WRITING,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {at_rank:.2} ms",
-                budget.count, budget.out_of
-            ),
-            within: at_rank <= budget.milliseconds,
-            budget: format!("{} ms", budget.milliseconds),
-        },
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
+        Some(at_rank),
     ))
 }

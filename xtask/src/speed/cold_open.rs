@@ -4,7 +4,7 @@ use super::Measurement;
 use super::logs::{LAUNCH_STARTED, Log, logs_starting};
 use super::measuring::{self, VirtualScreen};
 use super::statistics::Sorted;
-use crate::speed_budgets::{self, SpeedBudget};
+use crate::speed_budgets::{self, Milliseconds, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "cold-open",
@@ -22,7 +22,7 @@ const LAUNCHES_AFTER_AN_INSTALL: usize = 5;
 struct LaunchKind {
     log_prefix: &'static str,
     column: &'static str,
-    budget: SpeedBudget<f64>,
+    budget: SpeedBudget<Milliseconds>,
 }
 
 const KINDS: [LaunchKind; 4] = [
@@ -88,7 +88,7 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
     })
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let launches = KINDS
         .iter()
         .map(|kind| read_launches(folder, kind))
@@ -112,19 +112,15 @@ fn report(folder: &Path) -> Result<bool, String> {
         .map(|kind| Sorted::new(kind.iter().map(|launch| launch.total).collect()))
         .collect();
     print_totals(&totals);
-    let mut within_budgets = true;
-    for (kind, total) in KINDS.iter().zip(&totals) {
-        let budget = kind.budget.limit;
-        within_budgets &= measuring::report_against_budget(
-            &kind.budget,
-            &measuring::Reported {
-                measured: format!("{:.1} ms", total.median()),
-                within: total.median() <= budget,
-                budget: format!("{budget} ms"),
-            },
-        );
-    }
-    Ok(within_budgets)
+    Ok(measuring::Verdict::all(KINDS.iter().zip(&totals).map(
+        |(kind, total)| {
+            measuring::report_against_budget(
+                &kind.budget,
+                &format!("{:.1} ms", total.median()),
+                total.median(),
+            )
+        },
+    )))
 }
 
 fn read_launches(folder: &Path, kind: &LaunchKind) -> Result<Vec<Launch>, String> {

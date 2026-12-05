@@ -6,7 +6,7 @@ use super::Measurement;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
-use crate::speed_budgets::{self, ShareBudget, SpeedBudget};
+use crate::speed_budgets::{self, ShareWithin, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "note-list",
@@ -34,7 +34,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!(
         "The note list: the app's part of each frame as the wheel turns it a row at a time from its end to its \
@@ -45,17 +45,30 @@ fn report(folder: &Path) -> Result<bool, String> {
     let scrolling = report_one(&log, "note list frame", &speed_budgets::NOTE_LIST_SCROLLING)?;
     let going = report_one(&log, "go to note", &speed_budgets::GOING_TO_A_NOTE)?;
     println!();
-    let within_scrolling =
-        measuring::report_against_budget(&speed_budgets::NOTE_LIST_SCROLLING, &scrolling);
-    let within_going = measuring::report_against_budget(&speed_budgets::GOING_TO_A_NOTE, &going);
-    Ok(within_scrolling && within_going)
+    Ok(measuring::Verdict::all([
+        scrolling.report(&speed_budgets::NOTE_LIST_SCROLLING),
+        going.report(&speed_budgets::GOING_TO_A_NOTE),
+    ]))
+}
+
+/// The time at a budget's rank of one moment of a log, printed as a row of the table and not yet reported against the
+/// budget.
+pub struct RankedTimes {
+    words: String,
+    at_rank: Option<f64>,
+}
+
+impl RankedTimes {
+    pub fn report(&self, budget: &SpeedBudget<ShareWithin>) -> measuring::Verdict {
+        measuring::report_against_budget(budget, &self.words, self.at_rank)
+    }
 }
 
 pub fn report_one(
     log: &Log,
     moment: &str,
-    speed_budget: &SpeedBudget<ShareBudget>,
-) -> Result<measuring::Reported, String> {
+    speed_budget: &SpeedBudget<ShareWithin>,
+) -> Result<RankedTimes, String> {
     let times = Sorted::new(
         log.values_of_every(moment, &["ms"])?
             .into_iter()
@@ -70,15 +83,11 @@ pub fn report_one(
         times.median(),
         times.largest()
     );
-    Ok(measuring::Reported {
-        measured: format!(
+    Ok(RankedTimes {
+        words: format!(
             "{} in {} within {at_rank:.2} ms",
             budget.count, budget.out_of
         ),
-        within: times.count() > 0 && at_rank <= budget.milliseconds,
-        budget: format!(
-            "{} in {} within {} ms",
-            budget.count, budget.out_of, budget.milliseconds
-        ),
+        at_rank: (times.count() > 0).then_some(at_rank),
     })
 }

@@ -114,7 +114,7 @@ fn read_budgets(budgets: &[&str]) -> Result<MacScrollingBudgets, String> {
     }
     Ok(MacScrollingBudgets {
         late_frames_beyond_the_native_view: read_limit(&limits, LATE_FRAMES_BUDGET)?,
-        frames_drawing_no_blocks: read_limit(&limits, FRAMES_DRAWING_NO_BLOCKS_BUDGET)?,
+        frames_without_items: read_limit(&limits, FRAMES_DRAWING_NO_BLOCKS_BUDGET)?,
         bounce_drawn_within_points: read_limit(&limits, BOUNCE_DRAWN_WITHIN_BUDGET)?,
     })
 }

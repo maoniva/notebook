@@ -23,36 +23,124 @@ impl Machine {
     }
 }
 
-/// A budget of a share: at most `count` in `out_of` beyond `milliseconds`, or at least `count` in `out_of`
-/// within it.
+/// A limit a budget holds a measurement to, which decides whether the measurement is within it.
+pub trait BudgetLimit {
+    /// What a measurement gives the limit to decide on.
+    type Measured;
+    /// Whether the measurement is within the limit.
+    fn holds(&self, measured: Self::Measured) -> bool;
+    /// The limit, as a report writes it.
+    fn words(&self) -> String;
+}
+
+/// At most so many milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ShareBudget {
+pub struct Milliseconds(pub f64);
+
+impl BudgetLimit for Milliseconds {
+    type Measured = f64;
+    fn holds(&self, measured: f64) -> bool {
+        measured <= self.0
+    }
+    fn words(&self) -> String {
+        format!("{} ms", self.0)
+    }
+}
+
+/// At most so many pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pixels(pub u32);
+
+impl BudgetLimit for Pixels {
+    type Measured = f64;
+    fn holds(&self, measured: f64) -> bool {
+        measured <= f64::from(self.0)
+    }
+    fn words(&self) -> String {
+        format!("{} pixels", self.0)
+    }
+}
+
+/// At most so many frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Frames(pub usize);
+
+impl BudgetLimit for Frames {
+    type Measured = usize;
+    fn holds(&self, measured: usize) -> bool {
+        measured <= self.0
+    }
+    fn words(&self) -> String {
+        format!("{} frames", self.0)
+    }
+}
+
+/// At least `count` in `out_of` within `milliseconds`. It is given the time at that rank, or none when nothing was
+/// measured or a measurement does not count.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShareWithin {
     /// How many.
     pub count: f64,
     /// Out of how many.
     pub out_of: f64,
-    /// The time that splits the measurements.
+    /// The time they are within.
     pub milliseconds: f64,
 }
 
-impl ShareBudget {
+impl ShareWithin {
     /// The share as a fraction.
     pub fn fraction(&self) -> f64 {
         self.count / self.out_of
     }
 }
 
-/// A budget known not to hold, and the issue that holds it.
+impl BudgetLimit for ShareWithin {
+    type Measured = Option<f64>;
+    fn holds(&self, measured: Option<f64>) -> bool {
+        measured.is_some_and(|at_rank| at_rank <= self.milliseconds)
+    }
+    fn words(&self) -> String {
+        format!(
+            "{} in {} within {} ms",
+            self.count, self.out_of, self.milliseconds
+        )
+    }
+}
+
+/// At most `count` frames in `out_of` over `milliseconds`. It is given the share of frames over, as a fraction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SlowFrameShare {
+    /// How many.
+    pub count: f64,
+    /// Out of how many.
+    pub out_of: f64,
+    /// The time a slow frame is over.
+    pub milliseconds: f64,
+}
+
+impl BudgetLimit for SlowFrameShare {
+    type Measured = f64;
+    fn holds(&self, measured: f64) -> bool {
+        measured <= self.count / self.out_of
+    }
+    fn words(&self) -> String {
+        format!("{} in {}", self.count, self.out_of)
+    }
+}
+
+/// A budget known not to hold: the issue that holds it, and the row of `docs/not-yet.md` that says what is missing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotHeld {
     /// The issue that holds the budget.
     pub issue: u32,
+    /// How the row of `docs/not-yet.md` starts.
+    pub not_yet_row: &'static str,
 }
 
 /// One speed budget. A measurement of `cargo xtask speed` reports through its budget, so that it cannot report without
 /// one, and a budget nothing reads does not build. The Mac's budgets for a scroll are the exception: their
 /// measurement is outside `xtask`, which prints them by name for `tools/compare-scrolling-mac.sh`, and the script
-/// driver checks those names only when it runs. `docs/architecture.md`, "Speed budgets", says how a budget is set,
+/// driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how a budget is set,
 /// and `docs/speed-measurements.md` holds the runs each was set from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpeedBudget<Limit> {
@@ -72,8 +160,8 @@ const LINUX: &[Machine] = &[Machine::Linux];
 const LINUX_AND_MAC_APP: &[Machine] = &[Machine::Linux, Machine::MacApp];
 const MAC_APP: &[Machine] = &[Machine::MacApp];
 
-const fn within(count: f64, milliseconds: f64) -> ShareBudget {
-    ShareBudget {
+const fn within(count: f64, milliseconds: f64) -> ShareWithin {
+    ShareWithin {
         count,
         out_of: 100.0,
         milliseconds,
@@ -95,7 +183,7 @@ const fn on_linux<Limit>(
 }
 
 /// 95 in 100 within 3 ms.
-pub const TYPING_WORK: SpeedBudget<ShareBudget> = SpeedBudget {
+pub const TYPING_WORK: SpeedBudget<ShareWithin> = SpeedBudget {
     held_on: LINUX_AND_MAC_APP,
     ..on_linux(
         "The work for one keystroke",
@@ -105,7 +193,7 @@ pub const TYPING_WORK: SpeedBudget<ShareBudget> = SpeedBudget {
 };
 
 /// 99 in 100 within 36 ms, each key in one frame with its glyph and its caret.
-pub const KEY_TO_FRAME: SpeedBudget<ShareBudget> = SpeedBudget {
+pub const KEY_TO_FRAME: SpeedBudget<ShareWithin> = SpeedBudget {
     held_on: LINUX_AND_MAC_APP,
     ..on_linux(
         "A key press to its frame",
@@ -115,11 +203,11 @@ pub const KEY_TO_FRAME: SpeedBudget<ShareBudget> = SpeedBudget {
 };
 
 /// At most 12 frames in 100 over 16.7 ms.
-pub const SCROLLING_SLOW_FRAMES: SpeedBudget<ShareBudget> = on_linux(
+pub const SCROLLING_SLOW_FRAMES: SpeedBudget<SlowFrameShare> = on_linux(
     "Scrolling fast through 200 notes",
     "frames of a fast wheel from the end of the large generated library to its start whose app part, drawing and \
      presenting take over the time",
-    ShareBudget {
+    SlowFrameShare {
         count: 12.0,
         out_of: 100.0,
         milliseconds: 16.7,
@@ -127,57 +215,57 @@ pub const SCROLLING_SLOW_FRAMES: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 0 pixels: no block moves except by the scroll itself.
-pub const SCROLLING_DRIFT_PIXELS: SpeedBudget<u64> = on_linux(
+pub const SCROLLING_DRIFT_PIXELS: SpeedBudget<Pixels> = on_linux(
     "Drift while scrolling",
     "how far any block drawn in two frames one after the other moved other than by the scroll",
-    0,
+    Pixels(0),
 );
 
 /// 0 frames.
-pub const SCROLLING_PAPER_FRAMES: SpeedBudget<u64> = on_linux(
+pub const SCROLLING_PAPER_FRAMES: SpeedBudget<Frames> = on_linux(
     "Paper in place of blocks while scrolling fast",
     "frames of the scrolling run that drew paper where blocks belong",
-    0,
+    Frames(0),
 );
 
 /// 24 ms.
-pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<f64> = on_linux(
+pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "The app's part of a frame while scrolling fast",
     "the longest app part of a frame of the scrolling run",
-    24.0,
+    Milliseconds(24.0),
 );
 
 /// 350 ms.
-pub const COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<f64> = on_linux(
+pub const COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch after an install",
     "the median of 5, with the kept pipelines and the driver's shader cache emptied, from process start to the first \
      presented frame",
-    350.0,
+    Milliseconds(350.0),
 );
 
 /// 150 ms.
-pub const COLD_OPEN_FIRST_LAUNCH_MILLISECONDS: SpeedBudget<f64> = on_linux(
+pub const COLD_OPEN_FIRST_LAUNCH_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch on a library file",
     "the median of 10, from process start to the first presented frame",
-    150.0,
+    Milliseconds(150.0),
 );
 
 /// 150 ms.
-pub const COLD_OPEN_LATER_LAUNCH_MILLISECONDS: SpeedBudget<f64> = on_linux(
+pub const COLD_OPEN_LATER_LAUNCH_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, a later launch",
     "the median of 10, from process start to the first presented frame",
-    150.0,
+    Milliseconds(150.0),
 );
 
 /// 240 ms.
-pub const COLD_OPEN_AFTER_REBOOT_MILLISECONDS: SpeedBudget<f64> = on_linux(
+pub const COLD_OPEN_AFTER_REBOOT_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux after a reboot, with the page cache dropped",
     "the median of 5, from process start to the first presented frame",
-    240.0,
+    Milliseconds(240.0),
 );
 
 /// 95 in 100 within 4 ms.
-pub const READING: SpeedBudget<ShareBudget> = on_linux(
+pub const READING: SpeedBudget<ShareWithin> = on_linux(
     "Reading one screen of blocks from storage",
     "from sending the request to the storage thread to taking in its reply, over every screen of the large \
      generated library on a first and a later launch",
@@ -185,7 +273,7 @@ pub const READING: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 95 in 100 within 3 ms.
-pub const SAVING: SpeedBudget<ShareBudget> = SpeedBudget {
+pub const SAVING: SpeedBudget<ShareWithin> = SpeedBudget {
     held_on: LINUX_AND_MAC_APP,
     ..on_linux(
         "Saving 3 unsaved blocks",
@@ -196,7 +284,7 @@ pub const SAVING: SpeedBudget<ShareBudget> = SpeedBudget {
 };
 
 /// 95 in 100 within 8 ms.
-pub const SLICE_WRITING: SpeedBudget<ShareBudget> = on_linux(
+pub const SLICE_WRITING: SpeedBudget<ShareWithin> = on_linux(
     "Writing a remote change of one slice",
     "one ApplyRemoteChange of as many changed blocks as a slice holds, with the sync engine's receipt, from sending \
      the request to the storage thread to taking in its reply, 100 changes",
@@ -204,7 +292,7 @@ pub const SLICE_WRITING: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 95 in 100 within 3 ms.
-pub const TYPING_WHILE_PULLING: SpeedBudget<ShareBudget> = on_linux(
+pub const TYPING_WHILE_PULLING: SpeedBudget<ShareWithin> = on_linux(
     "The work for one keystroke while a pull is applied",
     "a letter typed every 50 ms with the frame after it, on the test host, while the sync engine pulls and applies \
      another device's library",
@@ -212,8 +300,11 @@ pub const TYPING_WHILE_PULLING: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 95 in 100 within 3 ms, not held.
-pub const SAVING_WHILE_PULLING: SpeedBudget<ShareBudget> = SpeedBudget {
-    not_held: Some(NotHeld { issue: 271 }),
+pub const SAVING_WHILE_PULLING: SpeedBudget<ShareWithin> = SpeedBudget {
+    not_held: Some(NotHeld {
+        issue: 271,
+        not_yet_row: "Part work within 64 rows in every case",
+    }),
     ..on_linux(
         "Saving while a pull is applied",
         "the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its \
@@ -223,14 +314,14 @@ pub const SAVING_WHILE_PULLING: SpeedBudget<ShareBudget> = SpeedBudget {
 };
 
 /// 95 in 100 within 10 ms.
-pub const TAKING_IN_WHILE_PULLING: SpeedBudget<ShareBudget> = on_linux(
+pub const TAKING_IN_WHILE_PULLING: SpeedBudget<ShareWithin> = on_linux(
     "Taking in the sync engine's messages while a pull is applied",
     "each wake of that run that finds messages from the engine, taking them in and the frame after it",
     within(95.0, 10.0),
 );
 
 /// 99 in 100 within 2 ms.
-pub const NOTE_LIST_SCROLLING: SpeedBudget<ShareBudget> = on_linux(
+pub const NOTE_LIST_SCROLLING: SpeedBudget<ShareWithin> = on_linux(
     "Scrolling the note list",
     "each turn of the wheel over the note list, one row at a time, and the frame after it, the app's part on the \
      test host",
@@ -238,7 +329,7 @@ pub const NOTE_LIST_SCROLLING: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 95 in 100 within 12 ms.
-pub const GOING_TO_A_NOTE: SpeedBudget<ShareBudget> = on_linux(
+pub const GOING_TO_A_NOTE: SpeedBudget<ShareWithin> = on_linux(
     "Going to a note from the note list",
     "a press and release on a row of the note list, with the read it waits for and the frame after it, the app's \
      part on the test host",
@@ -246,7 +337,7 @@ pub const GOING_TO_A_NOTE: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 95 in 100 within 50 ms.
-pub const SWITCHING_NOTEBOOKS: SpeedBudget<ShareBudget> = on_linux(
+pub const SWITCHING_NOTEBOOKS: SpeedBudget<ShareWithin> = on_linux(
     "Switching notebooks",
     "a press on the other notebook in the notebook switcher's menu, with the save and the read it waits for and the \
      frame after it, the app's part on the test host",
@@ -254,7 +345,7 @@ pub const SWITCHING_NOTEBOOKS: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 95 in 100 within 50 ms.
-pub const SEARCHING: SpeedBudget<ShareBudget> = on_linux(
+pub const SEARCHING: SpeedBudget<ShareWithin> = on_linux(
     "Searching",
     "each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, on \
      the test host",
@@ -262,7 +353,7 @@ pub const SEARCHING: SpeedBudget<ShareBudget> = on_linux(
 );
 
 /// 99 in 100 within 2 ms.
-pub const SIDEBARS: SpeedBudget<ShareBudget> = on_linux(
+pub const SIDEBARS: SpeedBudget<ShareWithin> = on_linux(
     "Opening and closing a sidebar",
     "each frame while a sidebar slides open or closed, the app's part on the test host",
     within(99.0, 2.0),

@@ -39,7 +39,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let mut screen_reads = Vec::new();
     println!("Reading: the large generated library on the storage thread, in milliseconds\n");
     println!(
@@ -75,13 +75,10 @@ fn report(folder: &Path) -> Result<bool, String> {
     println!();
     Ok(measuring::report_against_budget(
         &speed_budgets::READING,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {at_rank:.2} ms",
-                budget.count, budget.out_of
-            ),
-            within: at_rank <= budget.milliseconds,
-            budget: format!("{} ms", budget.milliseconds),
-        },
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
+        Some(at_rank),
     ))
 }

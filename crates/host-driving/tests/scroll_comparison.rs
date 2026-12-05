@@ -5,7 +5,7 @@ use host_driving::scroll_trace::{
 
 const MAC_BUDGETS: MacScrollingBudgets = MacScrollingBudgets {
     late_frames_beyond_the_native_view: 1,
-    frames_drawing_no_blocks: 0,
+    frames_without_items: 0,
     bounce_drawn_within_points: 1.0,
 };
 
@@ -229,7 +229,7 @@ committed 19.667 at 104.00 knob 1.0000 took 0.500
     );
     let looser = MacScrollingBudgets {
         late_frames_beyond_the_native_view: 1,
-        frames_drawing_no_blocks: 1,
+        frames_without_items: 1,
         bounce_drawn_within_points: 3.0,
     };
     assert_eq!(
