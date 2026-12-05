@@ -11,6 +11,7 @@ mod how_a_round_ended;
 mod joining;
 mod notes;
 mod opened_library;
+mod part_work_on_a_file;
 mod payloads;
 mod pushing_against_a_copy_that_cannot_be_read;
 mod pushing_records_past_the_size_limits;
