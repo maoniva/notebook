@@ -12,8 +12,6 @@ const SIGNED: SignedIn = SignedIn {
     token: SessionToken::new([9; 32]),
 };
 
-/// A server whose ping interval is `ping_interval`, reaching a WebSocket listener that upgrades one socket and
-/// passes on each text frame the device sends.
 fn server_with_a_listener(ping_interval: Duration) -> (NetworkServer, Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
     let port = listener.local_addr().expect("its address").port();

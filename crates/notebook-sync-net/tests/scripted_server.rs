@@ -271,7 +271,7 @@ fn serve_connection(shared: &Arc<Shared>, stream: TcpStream) {
             return;
         }
         let body = String::from_utf8(body).unwrap_or_default();
-        let Some((status, reply)) = answer(shared, (library, action), head.token, &body) else {
+        let Some((status, reply)) = answer(shared, library, action, head.token, &body) else {
             let _gone = writer.shutdown(Shutdown::Both);
             return;
         };
@@ -306,7 +306,8 @@ fn body_of<T: DeserializeOwned>(body: &str) -> Option<T> {
 
 fn answer(
     shared: &Shared,
-    (library, action): (LibraryId, LibraryAction),
+    library: LibraryId,
+    action: LibraryAction,
     token: Option<SessionToken>,
     body: &str,
 ) -> Option<(u16, String)> {
@@ -354,14 +355,13 @@ fn answer(
     }
 }
 
-/// A connection whose first bytes, already read, are read again before the rest.
-struct ReadAgain {
+struct ConnectionReadFromItsHeadAgain {
     head: io::Cursor<Vec<u8>>,
     rest: BufReader<TcpStream>,
     writer: TcpStream,
 }
 
-impl Read for ReadAgain {
+impl Read for ConnectionReadFromItsHeadAgain {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if (self.head.position() as usize) < self.head.get_ref().len() {
             return self.head.read(buf);
@@ -370,7 +370,7 @@ impl Read for ReadAgain {
     }
 }
 
-impl Write for ReadAgain {
+impl Write for ConnectionReadFromItsHeadAgain {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.writer.write(buf)
     }
@@ -390,7 +390,7 @@ fn serve_socket(
     let Ok(connection) = writer.try_clone() else {
         return;
     };
-    let stream = ReadAgain {
+    let stream = ConnectionReadFromItsHeadAgain {
         head: io::Cursor::new(head),
         rest,
         writer,
@@ -421,7 +421,7 @@ fn serve_socket(
         commands,
     });
     let _read_timeout_set = connection.set_read_timeout(Some(POLL));
-    keep_socket(shared, (&mut websocket, &connection), socket, &commanded);
+    keep_socket(shared, &mut websocket, &connection, socket, &commanded);
     let _gone = connection.shutdown(Shutdown::Both);
     lock(&shared.sockets).retain(|open| open.number != number);
     lock(&shared.log).sockets_ended += 1;
@@ -429,7 +429,8 @@ fn serve_socket(
 
 fn keep_socket(
     shared: &Shared,
-    (websocket, connection): (&mut WebSocket<ReadAgain>, &TcpStream),
+    websocket: &mut WebSocket<ConnectionReadFromItsHeadAgain>,
+    connection: &TcpStream,
     socket: sync_protocol::SocketId,
     commanded: &Receiver<SocketCommand>,
 ) {

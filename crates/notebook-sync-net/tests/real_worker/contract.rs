@@ -157,13 +157,12 @@ fn the_network_client_keeps_every_contract_scenario_with_the_worker() {
     }
 }
 
-/// No scenario uses this library, so the test of the ping meets none of theirs.
-const PING_LIBRARY: u8 = 200;
+const LIBRARY_NO_SCENARIO_USES: u8 = 200;
 
 #[test]
 fn a_socket_that_pings_every_200_ms_stays_open_across_several_pings() {
     let mut server = WorkerOverNetwork::with_ping_interval(Duration::from_millis(200));
-    let signed = founded_library(&mut server, PING_LIBRARY);
+    let signed = founded_library(&mut server, LIBRARY_NO_SCENARIO_USES);
     let socket = server.open_socket(signed).expect("the socket opens");
     let mut events = Vec::new();
     for _ in 0..10 {

@@ -9,8 +9,6 @@ use crate::test_clock::TestClock;
 
 const SECOND: Duration = Duration::from_secs(1);
 
-/// A device on `clock` that has started a library on `server`, opened its socket, and ended the round that the
-/// socket's `ready` asked for.
 fn device_up_to_date(server: &ScriptedServer, clock: &TestClock) -> TestDevice {
     let mut device = TestDevice::start_on_clock(
         &server.address(),
@@ -104,7 +102,6 @@ fn dropping_the_engine_shuts_the_socket() {
     server.wait_until("the socket shut", |server| server.open_sockets() == 0);
 }
 
-/// Takes in what the engine sends for a while, in which nothing the test waits for should come.
 fn let_a_moment_pass(device: &mut TestDevice) {
     for _ in 0..30 {
         device.take_in();

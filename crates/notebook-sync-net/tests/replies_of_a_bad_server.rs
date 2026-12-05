@@ -19,7 +19,6 @@ fn server_answering(reply: Vec<u8>) -> NetworkServer {
     server_keeping_the_request(reply).0
 }
 
-/// A server that answers one request with `reply`, and the request's lines up to its body.
 fn server_keeping_the_request(reply: Vec<u8>) -> (NetworkServer, Receiver<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
     let port = listener.local_addr().expect("its address").port();
