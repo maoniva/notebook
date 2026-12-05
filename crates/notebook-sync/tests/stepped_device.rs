@@ -7,7 +7,9 @@ use notebook_store::{PartWorkSender, RequestNumber, Storage, StorageAnswer, Stor
 use notebook_sync::{
     AccountRequest, EngineSources, RoundEnding, RoundStep, SyncPartWork, SyncRounds,
 };
-use notebook_sync_contract::{KeyStore, KeyStoreAnswer, KeyStoreRequest, SecretBytes, ToApp, ToEngine};
+use notebook_sync_contract::{
+    KeyStore, KeyStoreAnswer, KeyStoreRequest, SecretBytes, ToApp, ToEngine,
+};
 use notebook_test_support::sync_harness::{HARNESS_START, HarnessSources};
 use sync_protocol::{LibraryId, SyncServer, Timestamp};
 
@@ -32,7 +34,7 @@ impl FakeKeyStore {
         }
     }
 
-    fn items(&mut self, store: KeyStore) -> &mut BTreeMap<String, Vec<u8>> {
+    const fn items(&mut self, store: KeyStore) -> &mut BTreeMap<String, Vec<u8>> {
         match store {
             KeyStore::LibraryKeys => &mut self.library_keys,
             KeyStore::DeviceKey => &mut self.device_keys,
@@ -57,12 +59,11 @@ impl FakeKeyStore {
                 {
                     self.library_keys.insert(account.clone(), theirs);
                 }
-                match self.items(store).get(&account) {
-                    Some(held) => KeyStoreAnswer::AlreadyThere(SecretBytes(held.clone())),
-                    None => {
-                        self.items(store).insert(account, value.0);
-                        KeyStoreAnswer::Written
-                    }
+                if let Some(held) = self.items(store).get(&account) {
+                    KeyStoreAnswer::AlreadyThere(SecretBytes(held.clone()))
+                } else {
+                    self.items(store).insert(account, value.0);
+                    KeyStoreAnswer::Written
                 }
             }
             KeyStoreRequest::Delete { store, account } => {
@@ -234,18 +235,22 @@ impl SteppedDevice {
         self.rounds.signed_in().map(|signed| signed.library)
     }
 
-    pub const fn part_work(&self) -> &PartWorkSender {
-        &self.part_work
-    }
-
     /// The account requests the rounds asked, in order, since the asked requests were last cleared.
     pub fn account_requests(&self) -> Vec<Asked> {
-        self.asked.iter().filter(|asked| asked.is_account()).cloned().collect()
+        self.asked
+            .iter()
+            .filter(|asked| asked.is_account())
+            .cloned()
+            .collect()
     }
 
     /// The key store requests the rounds asked, in order.
     pub fn key_store_requests(&self) -> Vec<Asked> {
-        self.asked.iter().filter(|asked| asked.is_key_store()).cloned().collect()
+        self.asked
+            .iter()
+            .filter(|asked| asked.is_key_store())
+            .cloned()
+            .collect()
     }
 
     /// Runs a round against `server` until the rounds rest, and says how it ended.
@@ -258,7 +263,11 @@ impl SteppedDevice {
 
     /// Runs a round against `server` until the rounds rest, or until they want to ask what `stops` picks, which is
     /// not asked: the device stops there, as at a crash. Says whether it stopped.
-    pub fn round_until(&mut self, server: &mut dyn SyncServer, stops: impl Fn(&Asked) -> bool) -> bool {
+    pub fn round_until(
+        &mut self,
+        server: &mut dyn SyncServer,
+        stops: impl Fn(&Asked) -> bool,
+    ) -> bool {
         self.rounds.want_round();
         loop {
             let step = self.rounds.next_step();
@@ -302,8 +311,7 @@ impl SteppedDevice {
         match message {
             ToApp::AskKeyStore(request) => {
                 let answer = self.key_store.answer(request);
-                self.rounds
-                    .take_message(ToEngine::KeyStoreAnswered(answer));
+                self.rounds.take_message(ToEngine::KeyStoreAnswered(answer));
             }
             ToApp::RemoteChange {
                 change,
