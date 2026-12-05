@@ -1,6 +1,5 @@
 use std::cell::{Cell, RefCell};
 use std::fs::File;
-use std::io::Write as _;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
