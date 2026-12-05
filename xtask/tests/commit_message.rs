@@ -340,7 +340,7 @@ fn one_of_two_alike_assertions_taken_out_needs_a_line() {
 }
 
 #[test]
-fn an_assertion_whose_literals_stay_or_grow_or_the_list_of_every_check_needs_no_line() {
+fn an_assertion_read_another_way_with_the_same_literals_or_the_list_of_every_check_needs_no_line() {
     let repository = Repository::new("rust-assertion-literals-kept");
     repository
         .write(
@@ -356,16 +356,50 @@ fn an_assertion_whose_literals_stay_or_grow_or_the_list_of_every_check_needs_no_
     let changed = repository
         .write(
             "crates/model/tests/main.rs",
-            "assert_eq!(model.width(), 12);\nassert!(model.height() > 0, \"a height of {}\", model.height());\n\
+            "assert_eq!(model.width(), 12);\nassert!(model.height() > 0);\n\
              assert_eq!(model.name(), \"Journal\");\nassert_eq!(model.depth(), 3);\n",
         )
         .write(
             "xtask/tests/every_check.rs",
             "assert_eq!(outcome.output, \"layers-file: ok\\nnot-yet-rows: ok\\n\");\n",
         )
-        .commit(&["-m", "Read the size from the model, and check the new check"]);
+        .commit(&[
+            "-m",
+            "Read the size from the model, and check the new check",
+        ]);
 
     assert_eq!(outcome(&changed), (true, ""));
+    repository.remove();
+}
+
+#[test]
+fn an_assertion_weakened_or_with_no_literals_taken_out_needs_a_line() {
+    let repository = Repository::new("rust-assertion-weakened");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(height, expected_height);\nassert_eq!(width(), 40);\nassert_eq!(depth(), 40);\n\
+         assert_eq!(margin(), 40);\nassert_eq!(offset(), -40);\n",
+    );
+    repository.commit(&[
+        "-m",
+        "Assert the model's size\n\nExpected value: the model's size is asserted whole",
+    ]);
+
+    let weakened = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert!(ready());\nassert_ne!(width(), 40);\nassert!(depth() >= 40);\nassert_eq!(margin(), 40 * 0);\n\
+             assert_eq!(offset(), 40);\n",
+        )
+        .commit(&["-m", "Assert less"]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(height, expected_height)\n  crates/model/tests/main.rs: \
+         assert_eq!(width(), 40)\n  crates/model/tests/main.rs: assert_eq!(depth(), 40)\n  \
+         crates/model/tests/main.rs: assert_eq!(margin(), 40)\n  crates/model/tests/main.rs: assert_eq!(offset(), \
+         -40)\n",
+    );
+    assert_eq!(outcome(&weakened), (false, refused.as_str()));
     repository.remove();
 }
 
