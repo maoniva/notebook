@@ -86,17 +86,17 @@ scenario!(
 );
 
 scenario!(
-    "30: a claim retried by a device the library has admitted answers the same, and the claim of a device it has not admitted is `libraryExists`.",
-    fn scenario_30_a_claim_retried_by_its_device_answers_the_same_and_another_device_is_refused(run, 30) {
+    "30: a claim retried by a device the library has admitted, the one that made it or one admitted by its proof, answers the same, and the claim of a device it has not admitted is `libraryExists`.",
+    fn scenario_30_a_claim_retried_by_an_admitted_device_answers_the_same_and_another_device_is_refused(run, 30) {
         let library = run.library;
-        let retried = claim(run.server, library, &device(1));
+        run.admit(&device(2));
+        let by_founder = claim(run.server, library, &device(1));
+        let by_admitted = claim(run.server, library, &device(2));
         let other = claim(run.server, library, &device(3));
+        let same = Ok(LibraryReply { library, generation: Generation::SMALLEST });
         assert_eq!(
-            (retried, other),
-            (
-                Ok(LibraryReply { library, generation: Generation::SMALLEST }),
-                Err(refused(ErrorReply::LibraryExists))
-            )
+            (by_founder, by_admitted, other),
+            (same.clone(), same, Err(refused(ErrorReply::LibraryExists)))
         );
     }
 );

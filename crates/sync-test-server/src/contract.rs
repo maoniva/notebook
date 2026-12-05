@@ -92,7 +92,7 @@ macro_rules! for_every_scenario {
             records::scenario_26_a_pull_whose_reply_is_lost_gives_no_part_of_a_page,
             records::scenario_28_a_save_against_the_tombstones_version_brings_the_record_back,
             access::scenario_29_two_admissions_at_once_both_succeed_one_after_reading_the_counter_again,
-            access::scenario_30_a_claim_retried_by_its_device_answers_the_same_and_another_device_is_refused,
+            access::scenario_30_a_claim_retried_by_an_admitted_device_answers_the_same_and_another_device_is_refused,
             access::scenario_31_a_challenge_is_used_once_and_bound_to_its_device,
             access::scenario_32_a_signature_over_another_library_and_a_device_id_that_is_not_the_hash_are_refused,
             access::scenario_33_a_challenge_lives_60_seconds_and_a_session_7_days_to_the_millisecond,
