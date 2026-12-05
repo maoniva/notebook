@@ -26,6 +26,7 @@ host-ios = { path = "../host-ios" }
 
 [dev-dependencies]
 drawing = { path = "../drawing" }
+notebook-test-support = { path = "../notebook-test-support" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "=0.6.5"

@@ -3,7 +3,7 @@
 pub enum LinkRates {
     /// What a display link gets when it asks for nothing.
     Plain,
-    /// [`MOVING_REFRESH_RATES`](crate::MOVING_REFRESH_RATES): 80 to 120 refreshes a second.
+    /// `host_ios::MOVING_REFRESH_RATES`: 80 to 120 refreshes a second.
     Moving,
 }
 
