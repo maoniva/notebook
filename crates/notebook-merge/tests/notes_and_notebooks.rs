@@ -1,6 +1,6 @@
 use notebook_merge::{
     MovedBlock, NamedNotebook, NoteFields, NotebookFields, merge_note, merge_notebook,
-    order_key_clash, unique_notebook_names,
+    moved_to_recently_deleted, order_key_clash, unique_notebook_names,
 };
 use notebook_model::{NotebookId, Time};
 
@@ -275,4 +275,16 @@ fn a_notes_deleted_state_merges_as_the_table_of_the_design_note_says() {
             "base {base}, local {local}, remote {remote}"
         );
     }
+}
+
+#[test]
+fn a_note_was_moved_to_recently_deleted_when_its_deleted_time_is_new() {
+    let deleted_at = |seconds| NoteFields {
+        deleted: Some(at(seconds)),
+        ..note()
+    };
+    assert!(moved_to_recently_deleted(&note(), &deleted_at(1)));
+    assert!(moved_to_recently_deleted(&deleted_at(1), &deleted_at(2)));
+    assert!(!moved_to_recently_deleted(&deleted_at(1), &deleted_at(1)));
+    assert!(!moved_to_recently_deleted(&deleted_at(1), &note()));
 }
