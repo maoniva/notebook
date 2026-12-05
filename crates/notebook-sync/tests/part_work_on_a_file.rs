@@ -126,7 +126,7 @@ fn block_0_payload() -> Vec<u8> {
     payload(&Content::Block(note_block(0, 0, "Block 0 of note 0")))
 }
 
-fn saved(id: ContentId, change_number: i64, version: u64, base: Vec<u8>) -> PushedRecord {
+const fn saved(id: ContentId, change_number: i64, version: u64, base: Vec<u8>) -> PushedRecord {
     PushedRecord::Saved {
         id,
         change_number: ChangeNumber(change_number),
@@ -137,15 +137,13 @@ fn saved(id: ContentId, change_number: i64, version: u64, base: Vec<u8>) -> Push
     }
 }
 
-fn row(
-    id: ContentId,
-    kind: i64,
-    version: Option<i64>,
-    base: &[u8],
-    parent: Option<ContentId>,
-) -> RecordRow {
+fn row(id: ContentId, version: Option<i64>, base: &[u8], parent: Option<ContentId>) -> RecordRow {
     RecordRow {
-        kind,
+        kind: match id {
+            ContentId::Notebook(_) => 0,
+            ContentId::Note(_) => 1,
+            ContentId::Block(_) => 2,
+        },
         id: bytes_of_id(id),
         version,
         base: base.to_vec(),
@@ -154,18 +152,18 @@ fn row(
     }
 }
 
-fn library_7() -> LibraryId {
+const fn library_7() -> LibraryId {
     LibraryId::new([7; 16])
 }
 
-fn session_of(byte: u8, expires: u64) -> StoredSession {
+const fn session_of(byte: u8, expires: u64) -> StoredSession {
     StoredSession {
         token: SessionToken::new([byte; 32]),
         expires: Timestamp::new(expires).expect("a timestamp"),
     }
 }
 
-fn joined_by_device_9(left_library: Option<LibraryId>) -> JoinedLibrary {
+const fn joined_by_device_9(left_library: Option<LibraryId>) -> JoinedLibrary {
     JoinedLibrary {
         library: library_7(),
         device: DeviceId::new([9; 32]),
@@ -231,13 +229,7 @@ fn a_saved_push_stores_its_version_base_and_parent_over_what_was_there_and_settl
     );
     assert_eq!(
         record_rows(&asker),
-        [row(
-            block_0(),
-            2,
-            Some(5),
-            &block_0_payload(),
-            Some(note_0())
-        )]
+        [row(block_0(), Some(5), &block_0_payload(), Some(note_0()))]
     );
 }
 
@@ -277,7 +269,7 @@ fn a_settled_push_forgets_what_was_agreed_only_when_told_and_settles_its_queue_r
     );
     assert_eq!(
         record_rows(&asker),
-        [row(block_1(), 2, Some(6), b"block 1", None)]
+        [row(block_1(), Some(6), b"block 1", None)]
     );
 }
 
@@ -314,9 +306,9 @@ fn a_moved_version_keeps_the_base_and_a_tombstone_empties_it_and_neither_settles
     assert_eq!(
         record_rows(&asker),
         [
-            row(note_0(), 1, None, b"", None),
-            row(block_0(), 2, Some(8), b"block 0", None),
-            row(block_1(), 2, Some(9), b"", None),
+            row(note_0(), None, b"", None),
+            row(block_0(), Some(8), b"block 0", None),
+            row(block_1(), Some(9), b"", None),
         ]
     );
 }
@@ -324,14 +316,13 @@ fn a_moved_version_keeps_the_base_and_a_tombstone_empties_it_and_neither_settles
 #[test]
 fn a_blocks_deletion_is_held_back_while_its_notes_record_is_gone_here_and_still_agreed() {
     let (mut asker, _library) = opened_with_a_note_of_two_blocks();
-    let note_payload = match asker
-        .in_part_work(|transaction| transaction.read_content(ContentId::Note(note_id(0))))
-        .expect("the note is read")
-        .content
-    {
-        Some(content) => payload(&content),
-        None => panic!("the note is stored"),
-    };
+    let note_payload = payload(
+        &asker
+            .in_part_work(|transaction| transaction.read_content(ContentId::Note(note_id(0))))
+            .expect("the note is read")
+            .content
+            .expect("the note is stored"),
+    );
     run(
         &asker,
         SyncPartWork::RecordsPushed(vec![
@@ -416,10 +407,10 @@ fn joining_points_the_file_at_the_library_forgets_every_version_keeps_every_base
     assert_eq!(
         record_rows(&asker),
         [
-            row(the_notebook(), 0, None, b"notebook", None),
-            row(note_0(), 1, None, b"note", None),
-            row(block_0(), 2, None, b"block 0", None),
-            row(block_1(), 2, None, b"block 1", None),
+            row(the_notebook(), None, b"notebook", None),
+            row(note_0(), None, b"note", None),
+            row(block_0(), None, b"block 0", None),
+            row(block_1(), None, b"block 1", None),
         ]
     );
     assert_eq!(
@@ -469,7 +460,7 @@ fn an_untouched_starter_notebook_is_found_at_joining_and_dropped_blocks_first() 
     }];
     save.notes = vec![NoteToPut {
         notebook: starter,
-        ..save.notes[0].clone()
+        ..save.notes[0]
     }];
     let (asker, _library) = opened_holding(save);
 
@@ -518,17 +509,17 @@ fn a_pull_from_the_start_of_a_new_generation_marks_every_record_unconfirmed_and_
         },
     );
 
-    let unconfirmed = |id, kind, base: &[u8]| RecordRow {
+    let unconfirmed = |id, base: &[u8]| RecordRow {
         unconfirmed: 1,
-        ..row(id, kind, None, base, None)
+        ..row(id, None, base, None)
     };
     assert_eq!(
         record_rows(&asker),
         [
-            unconfirmed(the_notebook(), 0, b"notebook"),
-            unconfirmed(note_0(), 1, b"note"),
-            unconfirmed(block_0(), 2, b"block 0"),
-            unconfirmed(block_1(), 2, b"block 1"),
+            unconfirmed(the_notebook(), b"notebook"),
+            unconfirmed(note_0(), b"note"),
+            unconfirmed(block_0(), b"block 0"),
+            unconfirmed(block_1(), b"block 1"),
         ]
     );
     assert_eq!(
@@ -565,10 +556,10 @@ fn a_pull_from_the_start_after_an_expired_cursor_keeps_every_version_and_confirm
     assert_eq!(
         record_rows(&asker),
         [
-            unconfirmed(row(the_notebook(), 0, Some(4), b"notebook", None)),
-            row(note_0(), 1, Some(5), b"note", None),
-            unconfirmed(row(block_0(), 2, Some(6), b"block 0", None)),
-            row(block_1(), 2, Some(7), b"block 1", None),
+            unconfirmed(row(the_notebook(), Some(4), b"notebook", None)),
+            row(note_0(), Some(5), b"note", None),
+            unconfirmed(row(block_0(), Some(6), b"block 0", None)),
+            row(block_1(), Some(7), b"block 1", None),
         ]
     );
 }
@@ -636,10 +627,10 @@ fn a_block_answered_tombstone_queues_its_note_beside_it_and_stores_the_tombstone
     assert_eq!(
         record_rows(&asker),
         [
-            row(the_notebook(), 0, Some(4), b"notebook", None),
-            row(note_0(), 1, None, b"note", None),
-            row(block_0(), 2, Some(9), b"", None),
-            row(block_1(), 2, Some(7), b"block 1", None),
+            row(the_notebook(), Some(4), b"notebook", None),
+            row(note_0(), None, b"note", None),
+            row(block_0(), Some(9), b"", None),
+            row(block_1(), Some(7), b"block 1", None),
         ]
     );
 }

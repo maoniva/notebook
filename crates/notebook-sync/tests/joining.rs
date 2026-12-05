@@ -39,6 +39,7 @@ const DEVICE_ID_OF_DEVICE_2: &str =
 
 const SESSIONS_OF_THE_HARNESS_START_EXPIRE_AT: u64 = 1_800_604_800_000;
 const MORE_THAN_A_DAY_BEFORE_THEY_EXPIRE: u64 = 1_800_518_399_999;
+const _: () = assert!(SESSIONS_OF_THE_HARNESS_START_EXPIRE_AT > MORE_THAN_A_DAY_BEFORE_THEY_EXPIRE);
 const A_DAY_BEFORE_THEY_EXPIRE: u64 = 1_800_518_400_000;
 
 fn bytes_of(hex: &str) -> Vec<u8> {
@@ -48,7 +49,11 @@ fn bytes_of(hex: &str) -> Vec<u8> {
 }
 
 fn hex_of(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    bytes
+        .iter()
+        .flat_map(|byte| [byte >> 4, byte & 0x0f])
+        .map(|digit| char::from(b"0123456789abcdef"[usize::from(digit)]))
+        .collect()
 }
 
 fn library(hex: &str) -> LibraryId {
@@ -105,11 +110,11 @@ fn key_store_asked(done: &RoundDone) -> Vec<KeyStoreAsked> {
         .collect()
 }
 
-fn read_device_key() -> KeyStoreAsked {
+const fn read_device_key() -> KeyStoreAsked {
     KeyStoreAsked::ReadEvery(KeyStore::DeviceKey)
 }
 
-fn read_library_keys() -> KeyStoreAsked {
+const fn read_library_keys() -> KeyStoreAsked {
     KeyStoreAsked::ReadEvery(KeyStore::LibraryKeys)
 }
 
@@ -332,7 +337,6 @@ fn a_device_relaunched_more_than_a_day_before_its_session_expires_reads_its_devi
         key_store_asked(&done),
         [read_device_key(), read_library_keys()]
     );
-    assert!(SESSIONS_OF_THE_HARNESS_START_EXPIRE_AT > MORE_THAN_A_DAY_BEFORE_THEY_EXPIRE);
 }
 
 #[test]
@@ -570,15 +574,14 @@ fn a_claim_that_met_no_reply_is_made_again_at_the_next_round_for_the_same_librar
     assert_eq!(device.engine.library(), Some(started));
 }
 
-#[test]
-fn a_library_key_another_device_wrote_first_is_claimed_with_and_kept() {
-    let mut server = HarnessServer::default();
-    let folder = ScratchFolder::new("tests/joining-key-already-there").expect("a folder");
-    let mut a_keys = TestKeyStore::default();
-    let mut a = LaunchedDevice::on(&empty_library_file(&folder, "a.sqlite"), 1);
+fn round_with_a_key_written_first(
+    device: &mut LaunchedDevice,
+    server: &mut dyn ContractServer,
+    keys: &mut TestKeyStore,
+) -> RoundDone {
     let mut raced = false;
-    let app_end = &a.app_end;
-    let racing_keys = &mut a_keys;
+    let app_end = &device.app_end;
+    let racing_keys = keys;
     let mut answer_with_a_race = || {
         while let Some(message) = app_end.try_receive() {
             let ToApp::AskKeyStore(request) = message else {
@@ -605,14 +608,23 @@ fn a_library_key_another_device_wrote_first_is_claimed_with_and_kept() {
                 .expect("the engine takes messages");
         }
     };
-    let a_done = a
+    device
         .engine
         .run_round(
-            server.contract(),
+            server,
             &mut AppSide::Woken(&mut answer_with_a_race),
             RoundEnd::AtRest,
         )
-        .expect("A starts a library");
+        .expect("A starts a library")
+}
+
+#[test]
+fn a_library_key_another_device_wrote_first_is_claimed_with_and_kept() {
+    let mut server = HarnessServer::default();
+    let folder = ScratchFolder::new("tests/joining-key-already-there").expect("a folder");
+    let mut a_keys = TestKeyStore::default();
+    let mut a = LaunchedDevice::on(&empty_library_file(&folder, "a.sqlite"), 1);
+    let a_done = round_with_a_key_written_first(&mut a, server.contract(), &mut a_keys);
     let started = library(LIBRARY_STARTED_BY_DEVICE_1);
     let mut b_keys = a_keys.another_device();
     let mut b = LaunchedDevice::on(&empty_library_file(&folder, "b.sqlite"), 2);
@@ -647,21 +659,29 @@ fn a_library_key_another_device_wrote_first_is_claimed_with_and_kept() {
     );
 }
 
+fn started_apart_with_a_shared_key_store(
+    server: &mut HarnessServer,
+    folder: &ScratchFolder,
+) -> (PathBuf, TestKeyStore) {
+    let mut a_keys = TestKeyStore::default();
+    started_alone(
+        server,
+        &empty_library_file(folder, "a.sqlite"),
+        &mut a_keys,
+        1,
+    );
+    let b_library = empty_library_file(folder, "b.sqlite");
+    let mut b_keys = TestKeyStore::default();
+    started_alone(server, &b_library, &mut b_keys, 2);
+    b_keys.share_items_with(&a_keys);
+    (b_library, b_keys)
+}
+
 #[test]
 fn a_device_that_crashed_after_joining_leaves_its_younger_library_at_the_next_launch() {
     let mut server = HarnessServer::default();
     let folder = ScratchFolder::new("tests/joining-crash-before-leaving").expect("a folder");
-    let mut a_keys = TestKeyStore::default();
-    started_alone(
-        &mut server,
-        &empty_library_file(&folder, "a.sqlite"),
-        &mut a_keys,
-        1,
-    );
-    let b_library = empty_library_file(&folder, "b.sqlite");
-    let mut b_keys = TestKeyStore::default();
-    started_alone(&mut server, &b_library, &mut b_keys, 2);
-    b_keys.share_items_with(&a_keys);
+    let (b_library, mut b_keys) = started_apart_with_a_shared_key_store(&mut server, &folder);
     let mut b = LaunchedDevice::on(&b_library, 2);
     let crashed = b.round_until(
         server.contract(),
