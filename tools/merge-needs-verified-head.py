@@ -26,7 +26,6 @@ machine or clone, whose `notebook-verified-heads` this one does not read.
 
 import json
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -51,8 +50,8 @@ AUTO_MERGE_REFUSED = (
     "an auto-merge merges whatever is pushed later, which verify has not passed on; merge the verified head "
     "without auto"
 )
-COMMAND_SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", ";;", "\n"}
-REDIRECTION = re.compile(r"[&]?[<>]+[&]?")
+REDIRECTION_START = re.compile(r"&?[<>]+&?-?")
+REDIRECTION_MARK = "redirection "
 MERGE_ROUTE = re.compile(r"pulls/[^/\s]+/merge|mergePullRequest|enablePullRequestAutoMerge", re.IGNORECASE)
 
 
@@ -77,25 +76,86 @@ def verified_heads(folder: str) -> set[str]:
         return set()
 
 
-def simple_commands(command: str) -> list[list[str]]:
-    """The words of each simple command in the shell command, split at `&&`, `;`, `|`, backticks and the like."""
-    lexer = shlex.shlex(command.replace("`", " ; "), posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    commands: list[list[str]] = [[]]
-    words = list(lexer)
+def shell_tokens(command: str) -> list[tuple[str, bool]]:
+    """The command's words and operators, each with whether it is an operator, read as the shell reads them: quotes
+    and backslashes make a word of what they hold, and only an unquoted `;`, `&`, `|`, `(`, `)`, backtick, new line,
+    `<` or `>` is an operator. A run of digits written right before an unquoted `<` or `>` is the descriptor of that
+    redirection, part of the operator."""
+    tokens: list[tuple[str, bool]] = []
+    word: list[str] | None = None
+    word_quoted = False
     index = 0
-    while index < len(words):
-        word = words[index]
-        if REDIRECTION.fullmatch(word):
-            descriptor = commands[-1][-1] if commands[-1] else ""
-            if descriptor.isdigit() and re.search(rf"(?<![\w-]){descriptor}{re.escape(word)}", command):
-                commands[-1].pop()
+
+    def end_word() -> None:
+        nonlocal word, word_quoted
+        if word is not None:
+            tokens.append(("".join(word), False))
+        word = None
+        word_quoted = False
+
+    while index < len(command):
+        character = command[index]
+        if character in " \t":
+            end_word()
+            index += 1
+        elif character in "<>" or (character == "&" and command[index + 1 : index + 2] in ("<", ">")):
+            if word is not None and not word_quoted and "".join(word).isdigit():
+                word = None
+            end_word()
+            run = REDIRECTION_START.match(command, index)
+            tokens.append((REDIRECTION_MARK + run.group(0), True))
+            index = run.end()
+        elif character in ";&|()`\n":
+            end_word()
+            run = re.compile(re.escape(character) + "+").match(command, index)
+            tokens.append((run.group(0), True))
+            index = run.end()
+        elif character == "'":
+            closing = command.find("'", index + 1)
+            if closing < 0:
+                raise ValueError("a single quote is not closed")
+            word = (word or []) + [command[index + 1 : closing]]
+            word_quoted = True
+            index = closing + 1
+        elif character == '"':
+            cursor = index + 1
+            held = []
+            while cursor < len(command) and command[cursor] != '"':
+                if command[cursor] == "\\" and cursor + 1 < len(command):
+                    cursor += 1
+                held.append(command[cursor])
+                cursor += 1
+            if cursor >= len(command):
+                raise ValueError("a double quote is not closed")
+            word = (word or []) + held
+            word_quoted = True
+            index = cursor + 1
+        elif character == "\\":
+            word = (word or []) + [command[index + 1 : index + 2]]
+            word_quoted = True
+            index += 2
+        else:
+            word = (word or []) + [character]
+            index += 1
+    end_word()
+    return tokens
+
+
+def simple_commands(command: str) -> list[list[str]]:
+    """The words of each simple command in the shell command, split at `&&`, `;`, `|`, backticks and the like, with
+    each redirection and its target left out."""
+    commands: list[list[str]] = [[]]
+    tokens = shell_tokens(command)
+    index = 0
+    while index < len(tokens):
+        text, is_operator = tokens[index]
+        if is_operator and text.startswith(REDIRECTION_MARK):
             index += 2
             continue
-        if word in COMMAND_SEPARATORS:
+        if is_operator:
             commands.append([])
         else:
-            commands[-1].append(word)
+            commands[-1].append(text)
         index += 1
     return [words for words in commands if words]
 

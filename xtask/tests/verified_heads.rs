@@ -608,3 +608,33 @@ fn the_merge_tool_s_auto_counts_only_when_true() {
     assert_eq!(exit_codes, [2, 2, 0, 0, 0]);
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_redirection_is_read_at_its_own_word_and_never_inside_quotes() {
+    let (folder, refused) = unverified_pull_request("redirection-words");
+
+    let outcomes = [
+        outcome_of(&folder, "gh pr merge 512 >x"),
+        outcome_of(&folder, "gh pr merge >x 512"),
+        outcome_of(&folder, "gh pr merge 512 5>out"),
+        outcome_of(&folder, "gh pr merge --body '>' 512"),
+        outcome_of(&folder, "gh pr merge 512 >x; echo 512>y"),
+    ];
+    let pull_requests_read = fs::read_to_string(folder.join("gh-runs")).expect("gh's runs");
+
+    assert_eq!(
+        outcomes,
+        [
+            (2, refused.clone()),
+            (2, refused.clone()),
+            (2, refused.clone()),
+            (2, refused.clone()),
+            (2, refused)
+        ]
+    );
+    assert_eq!(
+        pull_requests_read,
+        "pr view 512 -R maoniva/notebook --json headRefOid\n".repeat(5)
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
