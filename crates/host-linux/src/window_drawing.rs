@@ -44,6 +44,7 @@ impl std::fmt::Debug for WindowDrawing {
 pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
     pipelines_cache_folder: Option<PathBuf>,
+    names_programs: bool,
 }
 
 impl WindowDrawingPreparation {
@@ -60,6 +61,18 @@ impl WindowDrawingPreparation {
                 pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
             ),
             pipelines_cache_folder,
+            names_programs: false,
+        }
+    }
+
+    /// The same preparation, whose renderer names in the frame log each program the graphics card compiles, for a
+    /// check of what a warm-up leaves to compile, on the software driver too.
+    #[must_use]
+    pub fn naming_compiled_programs(self) -> Self {
+        Self {
+            preparation: self.preparation.naming_compiled_programs(),
+            names_programs: true,
+            ..self
         }
     }
 }
@@ -96,15 +109,19 @@ impl WindowDrawing {
                 if let Some(frame_log) = frame_log {
                     frame_log.happening("drawing with the software driver", &unavailable.reason);
                 }
-                on_software_driver(
-                    window,
-                    size,
-                    frame_log,
+                let software_driver = RendererPreparation::start(
+                    CardChoice::SoftwareDriver,
                     pipeline_folder(
                         preparation.pipelines_cache_folder.as_deref(),
                         CardChoice::SoftwareDriver,
                     ),
-                )?
+                );
+                let software_driver = if preparation.names_programs {
+                    software_driver.naming_compiled_programs()
+                } else {
+                    software_driver
+                };
+                on_software_driver(window, size, frame_log, software_driver)?
             }
         };
         Ok(Self {
@@ -162,8 +179,11 @@ impl WindowDrawing {
     pub fn log_compiled_programs(&self, frame_log: Option<&FrameLog>) {
         let compiled = self.renderer.take_compiled_programs();
         if let Some(frame_log) = frame_log {
-            for name in compiled {
-                frame_log.happening("program compiled", &format!("name=\"{name}\""));
+            for program in compiled {
+                frame_log.happening(
+                    "program compiled",
+                    &format!("name=\"{}\" key={:016x}", program.name, program.key),
+                );
             }
         }
     }
@@ -234,7 +254,14 @@ impl WindowDrawing {
         }
         let size = self.surface.size();
         self.surface = self.renderer.off_screen_surface(size);
-        let (renderer, mut surface) = on_software_driver(&self.window, size, frame_log, None)?;
+        let software_driver = RendererPreparation::start(CardChoice::SoftwareDriver, None);
+        let software_driver = if self.renderer.names_compiled_programs() {
+            software_driver.naming_compiled_programs()
+        } else {
+            software_driver
+        };
+        let (renderer, mut surface) =
+            on_software_driver(&self.window, size, frame_log, software_driver)?;
         if self.frames_readable {
             surface.keep_frames_readable();
         }
@@ -282,11 +309,9 @@ fn on_software_driver(
     window: &Arc<dyn Window>,
     size: FrameSize,
     frame_log: Option<&FrameLog>,
-    pipeline_folder: Option<PathBuf>,
+    preparation: RendererPreparation,
 ) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
-    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, pipeline_folder)
-        .finish()
-        .map_err(RunError::from_platform)?;
+    let renderer = preparation.finish().map_err(RunError::from_platform)?;
     note_ready(frame_log, &renderer);
     let surface = renderer
         .surface_on_window(Arc::clone(window), size)
@@ -308,4 +333,7 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
         },
         &format!("card=\"{}\" driver=\"{}\"", card.name, card.driver),
     );
+    if renderer.names_compiled_programs() {
+        frame_log.happening("compiled programs named", "");
+    }
 }

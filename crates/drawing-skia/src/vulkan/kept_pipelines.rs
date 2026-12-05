@@ -1,4 +1,5 @@
 use std::ffi::c_void;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -37,13 +38,23 @@ static VIRTUAL_METHODS: VirtualMethods = VirtualMethods {
 /// class on x86-64: a pointer to a table of the class's virtual methods in the order the header declares them, the
 /// two destructors first, with `load`'s `sk_sp<SkData>` returned through a pointer passed before `this`. Other
 /// targets pass that pointer elsewhere, so pipelines are kept on x86-64 only (`docs/not-yet.md`).
+/// A program Ganesh compiled and stored: its description, and a hash of the key it is stored under, which Ganesh
+/// gives every program built from the same shaders, whatever the clip, batch or render pass it is built for.
+#[derive(Debug)]
+pub struct StoredProgram {
+    /// Ganesh's description of the program.
+    pub description: String,
+    /// A hash of the key it is stored under.
+    pub key: u64,
+}
+
 #[repr(C)]
 pub struct KeptPipelines {
     virtual_methods: *const VirtualMethods,
-    folder: PathBuf,
+    folder: Option<PathBuf>,
     read: AtomicUsize,
     written: AtomicUsize,
-    compiled: Mutex<Vec<String>>,
+    compiled: Mutex<Vec<StoredProgram>>,
     not_written: Mutex<Vec<String>>,
 }
 
@@ -61,6 +72,17 @@ impl KeptPipelines {
     /// as Ganesh reads it, and none elsewhere.
     #[must_use]
     pub fn in_folder(folder: PathBuf) -> Option<Box<Self>> {
+        Self::kept_in(Some(folder))
+    }
+
+    /// Pipelines kept nowhere, which only take the descriptions of the programs Ganesh compiles, on x86-64 alone as
+    /// [`Self::in_folder`].
+    #[must_use]
+    pub fn naming_only() -> Option<Box<Self>> {
+        Self::kept_in(None)
+    }
+
+    fn kept_in(folder: Option<PathBuf>) -> Option<Box<Self>> {
         cfg!(target_arch = "x86_64").then(|| {
             Box::new(Self {
                 virtual_methods: &raw const VIRTUAL_METHODS,
@@ -92,9 +114,8 @@ impl KeptPipelines {
         self.written.load(Ordering::Relaxed)
     }
 
-    /// The descriptions Ganesh gave of the programs it compiled and stored since this was last asked, oldest
-    /// first.
-    pub fn take_compiled(&self) -> Vec<String> {
+    /// The programs Ganesh compiled and stored since this was last asked, oldest first.
+    pub fn take_compiled(&self) -> Vec<StoredProgram> {
         self.compiled
             .lock()
             .map(|mut compiled| std::mem::take(&mut *compiled))
@@ -114,12 +135,12 @@ impl KeptPipelines {
         native.fPersistentCache = cache.cast::<GrContextOptions_PersistentCache>();
     }
 
-    fn file_of(&self, key: &[u8]) -> PathBuf {
-        self.folder.join(format!("{:016x}", fnv1a(key)))
+    fn file_of(folder: &std::path::Path, key: &[u8]) -> PathBuf {
+        folder.join(format!("{:016x}", fnv1a(key)))
     }
 
     fn pipeline_of(&self, key: &[u8]) -> Option<Vec<u8>> {
-        let file = std::fs::read(self.file_of(key)).ok()?;
+        let file = std::fs::read(Self::file_of(self.folder.as_deref()?, key)).ok()?;
         let key_length =
             usize::try_from(u64::from_le_bytes(file.get(..8)?.try_into().ok()?)).ok()?;
         let key_end = key_length.checked_add(8)?;
@@ -128,13 +149,16 @@ impl KeptPipelines {
     }
 
     fn keep(&self, key: &[u8], pipeline: &[u8]) {
+        let Some(folder) = self.folder.as_deref() else {
+            return;
+        };
         let mut file = Vec::with_capacity(8 + key.len() + pipeline.len());
         file.extend_from_slice(&(key.len() as u64).to_le_bytes());
         file.extend_from_slice(key);
         file.extend_from_slice(pipeline);
-        let path = self.file_of(key);
+        let path = Self::file_of(folder, key);
         let written = path.with_extension(format!("writing-{}", std::process::id()));
-        let kept = std::fs::create_dir_all(&self.folder)
+        let kept = std::fs::create_dir_all(folder)
             .and_then(|()| std::fs::write(&written, &file))
             .and_then(|()| std::fs::rename(&written, &path));
         match kept {
@@ -210,9 +234,15 @@ unsafe extern "C" fn store(
     description: *const SkString,
 ) {
     // SAFETY: as in `store_without_description`, and Ganesh lends a live description for the call.
-    let (cache, described) = unsafe { (&*cache, text_of(description)) };
+    let (cache, description) = unsafe { (&*cache, text_of(description)) };
     if let Ok(mut compiled) = cache.compiled.lock() {
-        compiled.push(described);
+        let mut key_hasher = DefaultHasher::new();
+        // SAFETY: as in `store_without_description`.
+        unsafe { bytes_of(key) }.hash(&mut key_hasher);
+        compiled.push(StoredProgram {
+            description,
+            key: key_hasher.finish(),
+        });
     }
     // SAFETY: as in `store_without_description`.
     unsafe { store_without_description(std::ptr::from_ref(cache).cast_mut(), key, pipeline) };

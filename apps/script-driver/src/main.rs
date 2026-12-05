@@ -7,7 +7,9 @@
 //! presents is saved as `frame-<n>.png` in the output folder (of a script that presents more than 100, only the
 //! first 100 and the last 10), beside the frame log `frame-log.txt` and the report `report.txt`. The frames of a
 //! script that passes are removed when it ends, and a script that fails says where its library is kept. Nothing is
-//! posted to the system and nothing is read back from the screen.
+//! posted to the system and nothing is read back from the screen. With `NOTEBOOK_WARM_UP_CHECK` set, the window on
+//! Linux warms up with the app's views once its first frame is presented and names in the frame log each program the
+//! graphics card compiles, for `livetree task warm-up-check`.
 //!
 //! `notebook-script-driver trace <scroll> app <library-file> <trace-file>` runs the program on the library file on
 //! macOS and records a scroll trace while it plays the scroll named, inside the program; `trace <scroll> native

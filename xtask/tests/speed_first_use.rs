@@ -192,30 +192,65 @@ fn a_later_launch_with_a_frame_over_two_refreshes_is_reported_over_its_budget() 
     assert!(!outcome.succeeded);
 }
 
-#[test]
-fn the_programs_compiled_after_the_warm_up_are_named() {
+fn warmed_up_log(named: bool, compiled_after: &[&str]) -> String {
     let compiled = |name: &str| {
         format!("program compiled: since_start_ms=1.000 unix_ms=1.000 name=\"{name}\"\n")
     };
-    let mut after_install = first_use_log(10_000.0, 200.0, 20.0, 4);
-    after_install = after_install.replacen(
+    let naming = if named {
+        "compiled programs named: since_start_ms=1.000 unix_ms=1.000 \n"
+    } else {
+        ""
+    };
+    let after: String = compiled_after.iter().map(|name| compiled(name)).collect();
+    first_use_log(10_000.0, 200.0, 20.0, 4).replacen(
         "first use step started",
         &format!(
-            "{}warm-up ended: since_start_ms=1.000 unix_ms=1.000 \n{}first use step started",
+            "{naming}{}warm-up ended: since_start_ms=1.000 unix_ms=1.000 \n{after}first use step started",
             compiled("BitmapText + Porter Duff"),
-            compiled("BitmapText + Blend + Rect + Porter Duff")
         ),
         1,
-    );
-    let fixture = Fixture::new("speed_first_use_compiled_after_the_warm_up")
-        .file("logs/first-use/kept-after-install-01.log", &after_install)
+    )
+}
+
+fn compiled_after_the_warm_up(name: &str, after_install: &str) -> String {
+    Fixture::new(name)
+        .file("logs/first-use/kept-after-install-01.log", after_install)
         .file(
             "logs/first-use/kept-later-launch-01.log",
             &first_use_log(15_000.0, 140.0, 9.0, 4),
-        );
-    let outcome = fixture.speed(&["first-use", "--logs", "logs"]);
+        )
+        .speed(&["first-use", "--logs", "logs"])
+        .output
+}
 
-    assert!(outcome.output.contains(
+#[test]
+fn the_programs_compiled_after_the_warm_up_are_named() {
+    let output = compiled_after_the_warm_up(
+        "speed_first_use_compiled_after_the_warm_up",
+        &warmed_up_log(true, &["BitmapText + Blend + Rect + Porter Duff"]),
+    );
+
+    assert!(output.contains(
         "\nkept: compiled after the warm-up, after an install: BitmapText + Blend + Rect + Porter Duff\n"
     ));
+}
+
+#[test]
+fn a_warm_up_that_compiled_nothing_after_it_says_none() {
+    let output = compiled_after_the_warm_up(
+        "speed_first_use_nothing_compiled_after_the_warm_up",
+        &warmed_up_log(true, &[]),
+    );
+
+    assert!(output.contains("\nkept: compiled after the warm-up, after an install: none\n"));
+}
+
+#[test]
+fn programs_the_program_does_not_name_are_not_seen() {
+    let output = compiled_after_the_warm_up(
+        "speed_first_use_programs_not_seen",
+        &warmed_up_log(false, &[]),
+    );
+
+    assert!(output.contains("\nkept: compiled after the warm-up, after an install: not seen\n"));
 }

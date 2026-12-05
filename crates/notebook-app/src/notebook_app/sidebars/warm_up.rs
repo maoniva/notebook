@@ -1,14 +1,18 @@
 use std::time::Duration;
 
 use drawing::DisplayList;
+use geometry::Point;
 use host_contract::{FrameRequest, HostTime};
 use notebook_editor::{OpenSidebars, Sidebar};
 use notebook_model::{Id, NoteId, Time};
-use notebook_notes_sidebar::{NoteListBands, NoteListPlace, NoteListRows};
+use notebook_notes_sidebar::{
+    NoteDialog, NoteDialogAsks, NoteListBands, NoteListPlace, NoteListRows,
+};
 use notebook_store::NoteSummary;
 
 use super::sides_of;
 use crate::notebook_app::NotebookApp;
+use crate::notebook_app::dialogs::OpenDialog;
 
 const WHOLE_SLIDE: Duration = Duration::from_secs(5);
 
@@ -21,6 +25,20 @@ enum Slide {
 const fn millis(milliseconds: u64) -> Duration {
     Duration::from_millis(milliseconds)
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shown {
+    NoteOrderMenu,
+    NoteDialog,
+    NewNoteControl,
+}
+
+const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 3] = [
+    Shown::NoteOrderMenu,
+    Shown::NoteDialog,
+    Shown::NewNoteControl,
+];
+const NEW_NOTE_CONTROL_FADING: u8 = 128;
 
 const VIEWS: [(Sidebar, Slide, Duration); 20] = [
     (Sidebar::Notes, Slide::Opening, millis(20)),
@@ -53,7 +71,13 @@ const SAMPLE_PREVIEWS: [&str; 4] = [
 
 impl NotebookApp {
     pub(in crate::notebook_app) fn warm_up_view(&mut self, number: usize) -> Option<DisplayList> {
-        let (sidebar, slide, into_the_slide) = *VIEWS.get(number)?;
+        let (sidebar, slide, into_the_slide, shown) =
+            if let Some(&(sidebar, slide, into_the_slide)) = VIEWS.get(number) {
+                (sidebar, slide, into_the_slide, None)
+            } else {
+                let shown = *SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR.get(number - VIEWS.len())?;
+                (Sidebar::Notes, Slide::Opening, WHOLE_SLIDE, Some(shown))
+            };
         let state = self.host_state?;
         let kept_sidebars = self.sidebars.clone();
         let kept_model = self.model.clone();
@@ -63,7 +87,17 @@ impl NotebookApp {
         self.keep_note_list_in_place(time);
         self.give_sample_notes_while_none_are_read(time);
         self.place_info_sidebar_for_frame(state, time);
-        let frame = self.draw(FrameRequest { time });
+        let time = shown.map_or(time, |shown| {
+            self.show_for_warm_up(shown, time);
+            HostTime(time.0 + WHOLE_SLIDE)
+        });
+        let mut frame = self.draw(FrameRequest { time });
+        if shown == Some(Shown::NewNoteControl) {
+            let mut row = Self::new_note_row(state);
+            row.place_at(Point::new(0.0, 0.0));
+            row.draw_faded(u8::MAX, &mut frame.display_list);
+            row.draw_faded(NEW_NOTE_CONTROL_FADING, &mut frame.display_list);
+        }
         self.sidebars = kept_sidebars;
         self.model = kept_model;
         self.wakes = kept_wakes;
@@ -103,6 +137,27 @@ impl NotebookApp {
             sidebars.advance(drawn_at);
         }
         drawn_at
+    }
+
+    fn show_for_warm_up(&mut self, shown: Shown, time: HostTime) {
+        match shown {
+            Shown::NoteOrderMenu => self.open_note_order_menu(false, time),
+            Shown::NewNoteControl => {}
+            Shown::NoteDialog => {
+                let Some(state) = self.host_state else {
+                    return;
+                };
+                let theme = crate::notebook_app::toolbar::theme_for(state)
+                    .for_pointer(state.abilities.primary_pointer);
+                let asks = NoteDialogAsks::Delete {
+                    note: sample_notes(self.wall_time(time))[0].id,
+                    preview: Some(SAMPLE_PREVIEWS[0].to_owned()),
+                };
+                self.sidebars.open_dialog =
+                    Some(OpenDialog::Note(NoteDialog::show(asks, theme, time)));
+                self.place_dialog();
+            }
+        }
     }
 
     fn give_sample_notes_while_none_are_read(&mut self, time: HostTime) {

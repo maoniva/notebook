@@ -57,3 +57,5 @@ pub use off_screen::{OffScreenDrawing, OffScreenFrameTimes};
 pub use processor::{ImageNotDrawable, ProcessorRenderer};
 #[cfg(feature = "graphite-vulkan")]
 pub use vulkan::CardChoice;
+#[cfg(feature = "vulkan")]
+pub use warm_up::CompiledProgram;

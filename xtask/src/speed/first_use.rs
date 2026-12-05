@@ -48,6 +48,7 @@ const WAIT_AFTER_A_STEP: Duration = Duration::from_millis(500);
 const STEP_STARTED: &str = "first use step started";
 const WARM_UP_ENDED: &str = "warm-up ended";
 const PROGRAM_COMPILED: &str = "program compiled";
+const PROGRAMS_NAMED: &str = "compiled programs named";
 const USE_ENDED: &str = "first use ended";
 const STEPS: [&str; 4] = [
     "turning the wheel",
@@ -148,7 +149,51 @@ fn start_step(program: &RunningProgram, step: &str) -> Result<(), String> {
 struct Launch {
     cold_open: f64,
     slowest_frame: f64,
-    compiled_after_the_warm_up: Vec<String>,
+    compiled_after_the_warm_up: CompiledAfterTheWarmUp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum CompiledAfterTheWarmUp {
+    NoWarmUp,
+    NotSeen,
+    Named(Vec<String>),
+}
+
+impl CompiledAfterTheWarmUp {
+    fn of(log: &Log) -> Self {
+        if !log.has(WARM_UP_ENDED) {
+            Self::NoWarmUp
+        } else if !log.has(PROGRAMS_NAMED) {
+            Self::NotSeen
+        } else {
+            Self::Named(log.quoted_after(WARM_UP_ENDED, PROGRAM_COMPILED, "name"))
+        }
+    }
+
+    fn joined(launches: impl Iterator<Item = Self>) -> Self {
+        launches.fold(Self::NoWarmUp, |joined, launch| match (joined, launch) {
+            (Self::NotSeen, _) | (_, Self::NotSeen) => Self::NotSeen,
+            (Self::Named(mut names), Self::Named(more)) => {
+                names.extend(more);
+                names.sort();
+                names.dedup();
+                Self::Named(names)
+            }
+            (Self::Named(names), Self::NoWarmUp) | (Self::NoWarmUp, Self::Named(names)) => {
+                Self::Named(names)
+            }
+            (Self::NoWarmUp, Self::NoWarmUp) => Self::NoWarmUp,
+        })
+    }
+
+    fn words(&self) -> Option<String> {
+        match self {
+            Self::NoWarmUp => None,
+            Self::NotSeen => Some("not seen".to_owned()),
+            Self::Named(names) if names.is_empty() => Some("none".to_owned()),
+            Self::Named(names) => Some(names.join("; ")),
+        }
+    }
 }
 
 fn read_launch(log: &Log) -> Result<Launch, String> {
@@ -187,14 +232,14 @@ fn read_launch(log: &Log) -> Result<Launch, String> {
     Ok(Launch {
         cold_open: first.presented_at - launch_started,
         slowest_frame,
-        compiled_after_the_warm_up: log.quoted_after(WARM_UP_ENDED, PROGRAM_COMPILED, "name"),
+        compiled_after_the_warm_up: CompiledAfterTheWarmUp::of(log),
     })
 }
 
 struct Cell {
     cold_open: Sorted,
     slowest_frame: Sorted,
-    compiled_after_the_warm_up: Vec<String>,
+    compiled_after_the_warm_up: CompiledAfterTheWarmUp,
 }
 
 fn read_cell(folder: &Path, arrangement: &str, kind: &str) -> Result<Cell, String> {
@@ -212,15 +257,11 @@ fn read_cell(folder: &Path, arrangement: &str, kind: &str) -> Result<Cell, Strin
     Ok(Cell {
         cold_open: Sorted::new(launches.iter().map(|launch| launch.cold_open).collect()),
         slowest_frame: Sorted::new(launches.iter().map(|launch| launch.slowest_frame).collect()),
-        compiled_after_the_warm_up: {
-            let mut names: Vec<String> = launches
+        compiled_after_the_warm_up: CompiledAfterTheWarmUp::joined(
+            launches
                 .iter()
-                .flat_map(|launch| launch.compiled_after_the_warm_up.iter().cloned())
-                .collect();
-            names.sort();
-            names.dedup();
-            names
-        },
+                .map(|launch| launch.compiled_after_the_warm_up.clone()),
+        ),
     })
 }
 
@@ -261,12 +302,10 @@ fn print_rows(rows: &[Row]) -> Vec<measuring::Verdict> {
     }
     println!();
     for row in rows {
-        let compiled = &row.after_an_install.compiled_after_the_warm_up;
-        if !compiled.is_empty() {
+        if let Some(compiled) = row.after_an_install.compiled_after_the_warm_up.words() {
             println!(
-                "{}: compiled after the warm-up, after an install: {}",
-                row.arrangement,
-                compiled.join("; ")
+                "{}: compiled after the warm-up, after an install: {compiled}",
+                row.arrangement
             );
         }
     }

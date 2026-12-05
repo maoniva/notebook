@@ -221,6 +221,13 @@ sidebar sliding shut every 2 ms from 200 to 258 ms: in each of its 5 launches af
 compiled the two programs the third run had compiled after the warm-up, and nothing compiled after the 18 views, nor
 after the warm-up ended. Its slowest frame after the first was 25.5 ms after an install and 22.4 ms later. `first-use` runs of the warm-up alone, as the program keeps it, held both budgets with 18 views, the slowest frame after the first 19.2 ms (18.8 to 24.6) after an install and 20.0 ms (18.6 to 22.5) later, and with the 20 views, 21.0 ms (19.4 to 22.9) after an install and 20.2 ms (19.5 to 21.1) later.
 
+`livetree task warm-up-check` on 5 December 2026 drove the 246 scripts that run on Linux, on the software driver,
+with the warm-up and the programs named. With the 20 views as they stood, 144 compiled a program after the warm-up,
+and 145 with no warm-up. Most were programs the warm-up had compiled, built again: Ganesh builds a program apart for
+each clip, batch and render pass it is drawn under, though it stores them under one key. Drawing each view again
+cut by a clip on whole pixels and one item of each kind alone left 116; the note order menu, a note dialog and the
+new note control as views left 79, the toolbar's and the selection's above all (`docs/not-yet.md`).
+
 ## On the Mac
 
 Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on

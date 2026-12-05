@@ -16,17 +16,21 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use host_linux::parts::{
-    WindowDrawing, WindowDrawingPreparation, change_window, cursor_icon, log_frame_sizes,
-    surface_size, tell_input_method, window_attributes,
+    WindowDrawing, change_window, cursor_icon, log_frame_sizes, surface_size, tell_input_method,
+    window_attributes,
 };
 use host_linux::{RunError, SurfaceSize, WheelDelta, WindowChange, WindowHost};
-use host_shared::{FirstUse, FrameLog};
+use host_shared::{FrameLog, WarmUp};
 
 mod growing;
+mod opening;
 mod placing;
 mod scroller;
 mod services;
 mod typing;
+mod warming_up;
+
+use opening::Opening;
 
 const PLATFORM_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const PLATFORM_TURN: Duration = Duration::from_millis(5);
@@ -46,6 +50,9 @@ pub struct DrivenWindowOptions {
     /// Where the frame log goes: a line when the window opens and for each frame presented, with the lines the
     /// caller writes with [`DrivenWindow::write_to_frame_log`] between them.
     pub frame_log: Box<dyn Write>,
+    /// Whether the window warms up with the app's views once its first frame is presented, and names each program
+    /// the graphics card compiles in the frame log, for the check that the warm-up leaves none to compile.
+    pub checks_the_warm_up: bool,
 }
 
 impl std::fmt::Debug for DrivenWindowOptions {
@@ -77,6 +84,7 @@ struct DrivenParts<A: App> {
     host: WindowHost<A>,
     time: HostTime,
     frame_log: FrameLog,
+    warm_up: WarmUp,
     last_image: Option<Image>,
     frames_drawn: u64,
     window_place_at_open: Option<WindowPlace>,
@@ -101,7 +109,7 @@ impl<A: App> DrivenWindow<A> {
     /// made.
     pub fn open(mut app: A, options: DrivenWindowOptions) -> Result<Self, RunError> {
         let program_started = Instant::now();
-        let preparation = WindowDrawingPreparation::start(FirstUse::default(), None);
+        let (preparation, warm_up) = warming_up::prepared(options.checks_the_warm_up);
         let mut event_loop = EventLoop::new().map_err(RunError::from_platform)?;
         let window_place_at_open = app.window_place_at_open();
         let attributes = window_attributes(
@@ -142,6 +150,7 @@ impl<A: App> DrivenWindow<A> {
                 host,
                 time,
                 frame_log,
+                warm_up,
                 last_image: None,
                 frames_drawn: 0,
                 window_place_at_open,
@@ -398,6 +407,7 @@ impl<A: App> DrivenParts<A> {
         log_frame_sizes(&self.frame_log, &frame, self.drawing.size(), &*self.window);
         self.last_image = self.drawing.last_frame();
         self.frames_drawn += 1;
+        self.warm_up_once_presented();
         Ok(())
     }
 }
@@ -409,26 +419,6 @@ fn pump(event_loop: &mut EventLoop, handler: &mut impl ApplicationHandler) -> Re
             "the event loop stopped with {code}"
         ))),
     }
-}
-
-struct Opening {
-    attributes: Option<WindowAttributes>,
-    opened: Option<Result<Arc<dyn Window>, RunError>>,
-}
-
-impl ApplicationHandler for Opening {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
-        let Some(attributes) = self.attributes.take() else {
-            return;
-        };
-        let opened = event_loop
-            .create_window(attributes)
-            .map(Arc::from)
-            .map_err(RunError::from_platform);
-        self.opened = Some(opened);
-    }
-
-    fn window_event(&mut self, _: &dyn ActiveEventLoop, _: WindowId, _: WindowEvent) {}
 }
 
 struct Turning<'a, A: App> {

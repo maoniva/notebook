@@ -1,3 +1,5 @@
+mod swapchain_failures;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -11,10 +13,12 @@ use skia_safe::{Color, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, GaneshContext, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings,
-    VulkanDevice, flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
+    AcquiredImage, GaneshContext, Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice,
+    flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
 };
+use crate::warm_up::CompiledProgram;
 use crate::{Image, ImageSize};
+use swapchain_failures::{make_again, not_presented_after};
 
 pub use crate::not_presented::{FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented};
 
@@ -55,6 +59,7 @@ pub struct PreparationTimes {
 pub struct RendererPreparation {
     thread: JoinHandle<Result<(VulkanDevice, Duration), String>>,
     pipeline_folder: Option<PathBuf>,
+    names_programs: bool,
 }
 
 impl RendererPreparation {
@@ -69,7 +74,17 @@ impl RendererPreparation {
                 VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
             }),
             pipeline_folder,
+            names_programs: false,
         }
+    }
+
+    /// The same preparation, whose renderer names each program Skia compiles
+    /// ([`GraphicsCardRenderer::take_compiled_programs`]) even where it keeps no pipelines, for a check of what a
+    /// warm-up leaves to compile. It costs a description of each program, so a program that ships does not ask it.
+    #[must_use]
+    pub const fn naming_compiled_programs(mut self) -> Self {
+        self.names_programs = true;
+        self
     }
 
     /// Waits for the device, and makes Skia's context on it.
@@ -84,7 +99,8 @@ impl RendererPreparation {
             .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
             .map_err(unavailable)?;
         let started = Instant::now();
-        let context = graphics_card_context(&device, self.pipeline_folder).map_err(unavailable)?;
+        let context = graphics_card_context(&device, self.pipeline_folder, self.names_programs)
+            .map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
             typefaces: Typefaces::default(),
@@ -143,12 +159,18 @@ impl GraphicsCardRenderer {
         self.context.kept_pipelines_read()
     }
 
-    /// The programs Ganesh compiled since this was last asked, each named by its parts, for a check that a warm-up
-    /// left none for a later frame to compile. Ganesh names them only to kept pipelines, so this gives none unless
-    /// pipelines are kept, on x86-64.
+    /// Whether [`Self::take_compiled_programs`] names the programs Ganesh compiles: when pipelines are kept or the
+    /// preparation asked it to name them ([`RendererPreparation::naming_compiled_programs`]), on x86-64.
     #[must_use]
-    pub fn take_compiled_programs(&self) -> Vec<String> {
-        crate::warm_up::program_names(self.context.take_compiled_programs())
+    pub const fn names_compiled_programs(&self) -> bool {
+        self.context.names_programs()
+    }
+
+    /// The programs Ganesh compiled since this was last asked, each named by its parts, for a check that a warm-up
+    /// left none for a later frame to compile, while [`Self::names_compiled_programs`], and none otherwise.
+    #[must_use]
+    pub fn take_compiled_programs(&self) -> Vec<CompiledProgram> {
+        crate::warm_up::compiled_programs(self.context.take_compiled_programs())
     }
 
     /// How long making the graphics card ready took.
@@ -318,38 +340,6 @@ impl GraphicsCardRenderer {
         )
         .map_err(NotPresented::Refused)?;
         Ok(frame)
-    }
-}
-
-fn make_again(
-    swapchain: &mut Swapchain,
-    failure: SwapchainFailure,
-    settings: SwapchainSettings,
-    to_make_again: &mut Option<SwapchainFailure>,
-) -> Result<(), NotPresented> {
-    swapchain
-        .make_again_after(failure, settings)
-        .map_err(|not_made| match not_made {
-            NotMadeAgain::WindowHasNoArea => {
-                *to_make_again = Some(SwapchainFailure::OutOfDate);
-                NotPresented::WindowHasNoArea
-            }
-            NotMadeAgain::Refused { failure, reason } => {
-                *to_make_again = Some(failure);
-                if failure == SwapchainFailure::DeviceLost {
-                    NotPresented::DeviceLost(reason)
-                } else {
-                    NotPresented::Refused(reason)
-                }
-            }
-        })
-}
-
-fn not_presented_after(failure: SwapchainFailure) -> NotPresented {
-    if failure == SwapchainFailure::DeviceLost {
-        NotPresented::DeviceLost(failure.name())
-    } else {
-        NotPresented::NoSwapchainImage(failure.name())
     }
 }
 

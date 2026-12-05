@@ -47,7 +47,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 20);
+    assert_eq!(views.len(), 23);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -83,6 +83,71 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
     );
     assert_eq!(info_open[..9], notebook_view);
     assert_eq!(info_open[9..], [266.5957, 320.5371, 266.8789, 320.5371]);
+}
+
+fn shadows(display_list: &DisplayList) -> Vec<DrawnShape> {
+    drawn_items(&frame_of(display_list))
+        .into_iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Shadow { .. }))
+        .map(|item| item.shape)
+        .collect()
+}
+
+#[test]
+fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar_last()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+
+    let views = host.warm_up();
+
+    let sidebar_shadow = DrawnShape::Shadow {
+        corner_radius: 14.0,
+        drop: 6.0,
+        blur_deviation: 16.0,
+    };
+    assert_eq!(views.len(), 23);
+    assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
+    assert_eq!(
+        [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
+        [
+            vec![DrawnShape::Shadow {
+                corner_radius: 10.0,
+                drop: 6.0,
+                blur_deviation: 16.0
+            }],
+            vec![DrawnShape::Shadow {
+                corner_radius: 14.0,
+                drop: 0.0,
+                blur_deviation: 10.0
+            }]
+        ]
+    );
+}
+
+#[test]
+fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_fading_last() {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+
+    let views = host.warm_up();
+
+    assert_eq!(views.len(), 23);
+    assert_eq!(
+        shadows(&views[22])[2..],
+        [
+            DrawnShape::Shadow {
+                corner_radius: 18.0,
+                drop: 6.0,
+                blur_deviation: 16.0
+            },
+            DrawnShape::Shadow {
+                corner_radius: 18.0,
+                drop: 6.0,
+                blur_deviation: 16.0
+            }
+        ]
+    );
 }
 
 #[test]

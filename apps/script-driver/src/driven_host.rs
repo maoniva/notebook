@@ -22,6 +22,8 @@ use notebook_test_support::{
 use crate::driven_report::DrivenReport;
 use crate::presented_frames::PresentedFrames;
 
+const WARM_UP_CHECK_VARIABLE: &str = "NOTEBOOK_WARM_UP_CHECK";
+
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
 
@@ -86,6 +88,7 @@ impl DrivenHost {
                 appearance: state.preferences.appearance,
                 scale: Some(state.area.scale),
                 frame_log: Box::new(frame_log),
+                checks_the_warm_up: std::env::var_os(WARM_UP_CHECK_VARIABLE).is_some(),
             },
         )
         .map_err(|error| format!("the window cannot be opened: {error}"))?;

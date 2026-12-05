@@ -69,6 +69,12 @@ impl Log {
             .collect()
     }
 
+    /// Whether a line is for `moment`.
+    pub fn has(&self, moment: &str) -> bool {
+        let prefix = format!("{moment}: ");
+        self.text.lines().any(|line| line.starts_with(&prefix))
+    }
+
     /// The quoted text named `name` on every line for `moment` that follows the first line for `after`, in order,
     /// or none when no line is for `after`.
     pub fn quoted_after(&self, after: &str, moment: &str, name: &str) -> Vec<String> {

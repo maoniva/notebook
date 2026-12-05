@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use drawing::{
     Colour, DisplayItem, DisplayList, FontData, FrameRenderer, FrameSize, Glyph, GlyphRun, PathStep,
 };
-use drawing_skia::{CardChoice, GraphicsCardRenderer, RendererPreparation};
+use drawing_skia::{CardChoice, CompiledProgram, GraphicsCardRenderer, RendererPreparation};
 use geometry::{Point, Rect, Scale, Scaling, Size};
 
 use crate::every_kind_of_item::{EVERY_KIND_OF_ITEM_SIZE, every_kind_of_item, fonts};
@@ -24,6 +24,13 @@ fn launch(choice: CardChoice, pipeline_folder: &Path) -> GraphicsCardRenderer {
         .draw_frame(&every_kind_of_item(&fonts()), Scale(1.0), &mut surface)
         .unwrap();
     renderer
+}
+
+fn names_of(programs: &[CompiledProgram]) -> Vec<&str> {
+    programs
+        .iter()
+        .map(|program| program.name.as_str())
+        .collect()
 }
 
 fn files_in(folder: &Path) -> usize {
@@ -192,13 +199,97 @@ fn a_frame_warmed_up_for_draws_with_no_pipeline_compiled_after_the_warm_up() {
     renderer.keep_pipelines();
 
     assert_eq!(files_in(&folder), after_the_warm_up);
-    assert_eq!(renderer.take_compiled_programs(), Vec::<String>::new());
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
     assert!(
-        compiled_by_the_warm_up.contains(&"BitmapText + Blend + Rect + Porter Duff".to_owned()),
+        names_of(&compiled_by_the_warm_up).contains(&"BitmapText + Blend + Rect + Porter Duff"),
         "{compiled_by_the_warm_up:#?}"
     );
     drop(renderer);
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_warm_up_with_draws_whole_also_readies_them_cut_by_a_clip_on_whole_pixels() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let rows = rows_crossing_the_edges(&fonts());
+    renderer.warm_up(&rows, Scale(2.0), &surface).unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let mut cut = DisplayList::new();
+    cut.push(DisplayItem::Clip {
+        rect: rect(40.0, 40.0, 100.0, 140.0),
+        corner_radius: 0.0,
+        items: rows.clone(),
+    });
+
+    renderer.draw_frame(&cut, Scale(2.0), &mut surface).unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+}
+
+fn rects_on_whole_pixels(count: u16) -> DisplayList {
+    let mut rects = DisplayList::new();
+    for row in 0..count {
+        rects.push(DisplayItem::FillRect {
+            rect: rect(4.0, 30.0f32.mul_add(f32::from(row), 4.0), 100.0, 20.0),
+            colour: INK,
+        });
+    }
+    rects
+}
+
+#[test]
+fn a_warm_up_with_draws_batched_also_readies_each_drawn_alone() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    renderer
+        .warm_up(&rects_on_whole_pixels(5), Scale(1.0), &surface)
+        .unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+
+    renderer
+        .draw_frame(&rects_on_whole_pixels(1), Scale(1.0), &mut surface)
+        .unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+}
+
+#[test]
+fn a_warm_up_readies_each_kind_of_draw_cut_by_a_clip_wherever_it_lies() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let mut corner_line = DisplayList::new();
+    corner_line.push(DisplayItem::StrokePath {
+        path: drawing::Path::new(vec![
+            PathStep::MoveTo(Point::new(4.0, 10.0)),
+            PathStep::LineTo(Point::new(40.0, 10.0)),
+        ]),
+        width: 1.0,
+        colour: INK,
+    });
+    renderer
+        .warm_up(&corner_line, Scale(1.0), &surface)
+        .unwrap();
+    let _compiled_by_the_warm_up = renderer.take_compiled_programs();
+    let mut cut = DisplayList::new();
+    cut.push(DisplayItem::Clip {
+        rect: rect(0.0, 0.0, 20.0, 40.0),
+        corner_radius: 0.0,
+        items: corner_line,
+    });
+
+    renderer.draw_frame(&cut, Scale(1.0), &mut surface).unwrap();
+
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
 }
 
 #[test]
@@ -219,4 +310,83 @@ fn a_pipeline_that_cannot_be_written_says_why() {
         "{not_kept:?}"
     );
     assert_eq!(launched.take_pipelines_not_kept(), Vec::<String>::new());
+}
+
+#[test]
+fn a_renderer_naming_its_programs_names_each_it_compiles_and_keeps_none() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+
+    renderer
+        .draw_frame(&clipped_frame(&fonts()), Scale(2.0), &mut surface)
+        .unwrap();
+    renderer.keep_pipelines();
+
+    let named = renderer.take_compiled_programs();
+    assert!(renderer.names_compiled_programs());
+    assert!(
+        names_of(&named).contains(&"BitmapText + Blend + Rect + Porter Duff"),
+        "{named:#?}"
+    );
+    assert_eq!(renderer.take_pipelines_not_kept(), Vec::<String>::new());
+}
+
+fn stroked_curve() -> DisplayList {
+    let mut curve = DisplayList::new();
+    curve.push(DisplayItem::StrokePath {
+        path: drawing::Path::new(vec![
+            PathStep::MoveTo(Point::new(4.0, 60.0)),
+            PathStep::CubicTo(
+                Point::new(160.0, 60.0),
+                Point::new(200.0, 80.0),
+                Point::new(250.0, 100.0),
+            ),
+        ]),
+        width: 2.0,
+        colour: INK,
+    });
+    curve
+}
+
+#[test]
+fn a_program_built_again_for_a_scissor_keeps_the_key_it_was_first_built_with() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let mut cut = DisplayList::new();
+    cut.push(DisplayItem::Clip {
+        rect: rect(40.0, 40.0, 100.0, 140.0),
+        corner_radius: 0.0,
+        items: stroked_curve(),
+    });
+
+    renderer
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
+        .unwrap();
+    let whole = renderer.take_compiled_programs();
+    renderer.draw_frame(&cut, Scale(1.0), &mut surface).unwrap();
+
+    let curves = |programs: Vec<CompiledProgram>| -> Vec<CompiledProgram> {
+        programs
+            .into_iter()
+            .filter(|program| program.name == "DrawAtlasPathShader + Porter Duff")
+            .collect()
+    };
+    let whole = curves(whole);
+    assert_eq!(whole.len(), 1);
+    assert_eq!(curves(renderer.take_compiled_programs()), whole);
+}
+
+#[test]
+fn a_renderer_neither_keeping_nor_naming_its_programs_names_none() {
+    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .finish()
+        .unwrap();
+
+    assert!(!renderer.names_compiled_programs());
 }

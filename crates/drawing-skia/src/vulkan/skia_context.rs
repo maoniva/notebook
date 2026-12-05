@@ -9,7 +9,7 @@ use skia_safe::{ColorType, Surface};
 
 use super::backend_context::with_backend_context;
 use super::device::VulkanDevice;
-use super::kept_pipelines::KeptPipelines;
+use super::kept_pipelines::{KeptPipelines, StoredProgram};
 use super::swapchain::AcquiredImage;
 
 /// Skia's Ganesh context, with the pipelines it keeps between launches when it keeps them, which it is dropped
@@ -55,9 +55,13 @@ impl GaneshContext {
         self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())
     }
 
-    /// The descriptions Ganesh gave of the programs it compiled since this was last asked, while pipelines are
-    /// kept, and none otherwise.
-    pub fn take_compiled_programs(&self) -> Vec<String> {
+    /// Whether Ganesh describes each program it compiles, which it does while pipelines are kept or named.
+    pub const fn names_programs(&self) -> bool {
+        self.kept_pipelines.is_some()
+    }
+
+    /// The programs Ganesh compiled since this was last asked, while pipelines are kept or named, and none otherwise.
+    pub fn take_compiled_programs(&self) -> Vec<StoredProgram> {
         self.kept_pipelines
             .as_ref()
             .map_or_else(Vec::new, |kept| kept.take_compiled())
@@ -65,7 +69,8 @@ impl GaneshContext {
 }
 
 /// Skia's Ganesh context on the device's instance, device and queue, which keeps its pipelines in `pipeline_folder`
-/// when it is given, on a target where they can be kept.
+/// when it is given, or else names the programs it compiles when `names_programs` asks, on a target where they can
+/// be kept.
 ///
 /// # Errors
 ///
@@ -73,9 +78,14 @@ impl GaneshContext {
 pub fn graphics_card_context(
     device: &VulkanDevice,
     pipeline_folder: Option<PathBuf>,
+    names_programs: bool,
 ) -> Result<GaneshContext, String> {
     let mut options = ContextOptions::new();
-    let mut kept_pipelines = pipeline_folder.and_then(KeptPipelines::in_folder);
+    let mut kept_pipelines = match pipeline_folder {
+        Some(folder) => KeptPipelines::in_folder(folder),
+        None if names_programs => KeptPipelines::naming_only(),
+        None => None,
+    };
     if let Some(kept_pipelines) = &mut kept_pipelines {
         // SAFETY: the context is made into a `GaneshContext` beside them, which drops it first.
         unsafe { kept_pipelines.hand_to(&mut options) };

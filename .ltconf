@@ -25,6 +25,7 @@ tasks:
     testThreads: share
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive.sh
+  warm-up-check: tools/warm-up-check-linux.sh
   input-method: tools/input-method-linux.sh
   window-place: tools/window-place-linux.sh
   clipboard: tools/clipboard-linux.sh
