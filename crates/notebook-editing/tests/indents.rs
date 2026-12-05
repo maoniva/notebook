@@ -125,3 +125,20 @@ fn a_list_item_whose_child_blocks_or_block_before_may_not_be_loaded_is_refused()
         ]
     );
 }
+
+#[test]
+fn a_body_block_stays_when_the_list_items_beside_it_cannot_go_deeper() {
+    let before = blocks(&[
+        written((1, 1, 0x40), BODY, "a"),
+        written((1, 2, 0x60), Kind::Bullet, "b").indented(1),
+        written((1, 3, 0x80), BODY, "c").indented(1),
+        written((2, 4, 0x40), BODY, "d"),
+    ]);
+
+    let planned =
+        plan_edit(&indent(2, 4), whole_run(&before), caret(2, "b", 0)).expect("an indent");
+    let mut edited = before;
+    applied(&mut edited, &planned);
+
+    assert_eq!(indents(&edited), [0, 1, 1, 1]);
+}
