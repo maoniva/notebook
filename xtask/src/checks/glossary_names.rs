@@ -86,9 +86,11 @@ fn functions_giving_a_text_offset<'a>(
                 impl_start = Some(at);
             }
             "{" => {
-                in_text_offset_impl.push(impl_start.take().map_or(self_is_text_offset, |start| {
-                    impl_type_is_text_offset(&text, start, at)
-                }))
+                let opens_text_offset_impl =
+                    impl_start.take().map_or(self_is_text_offset, |start| {
+                        impl_type_is_text_offset(&text, start, at)
+                    });
+                in_text_offset_impl.push(opens_text_offset_impl);
             }
             "}" => {
                 in_text_offset_impl.pop();
