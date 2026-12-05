@@ -106,7 +106,7 @@ fn drawn_by_skia_at_design_weight(glyph_run: &GlyphRun, weight: f32) -> Vec<u8> 
 
 #[test]
 fn a_variable_font_draws_as_skia_does_with_its_axes_set_to_the_weights_they_say() {
-    for weight in [550, 700] {
+    for (weight, design_weight) in [(550, 550.0), (700, 700.0)] {
         let display_list = hamburg_at(weight);
         let glyph_run = only_glyph_run(&display_list);
         let drawn_pixels = drawn(&display_list, WIDTH, HEIGHT)
@@ -114,9 +114,21 @@ fn a_variable_font_draws_as_skia_does_with_its_axes_set_to_the_weights_they_say(
             .to_vec();
         assert_eq!(
             drawn_pixels,
-            drawn_by_skia_at_design_weight(glyph_run, f32::from(weight))
+            drawn_by_skia_at_design_weight(glyph_run, design_weight)
         );
     }
+}
+
+#[test]
+fn a_variable_font_draws_weight_550_unlike_weight_700() {
+    let at_550 = drawn(&hamburg_at(550), WIDTH, HEIGHT)
+        .premultiplied_rgba()
+        .to_vec();
+    let at_700 = drawn(&hamburg_at(700), WIDTH, HEIGHT)
+        .premultiplied_rgba()
+        .to_vec();
+
+    assert_ne!(at_550, at_700);
 }
 
 #[test]
@@ -124,7 +136,7 @@ fn a_variable_font_draws_unlike_the_weight_its_coordinate_gives_without_its_avar
     let display_list = hamburg_at(550);
     let glyph_run = only_glyph_run(&display_list);
     assert_eq!(glyph_run.normalized_coords, [0, 4423]);
-    let weight_without_avar = 400.0 + 500.0 * 4423.0 / 16384.0;
+    let weight_without_avar = 534.979_25;
     let drawn_pixels = drawn(&display_list, WIDTH, HEIGHT)
         .premultiplied_rgba()
         .to_vec();
