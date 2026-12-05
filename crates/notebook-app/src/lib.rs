@@ -36,7 +36,7 @@ mod theme;
 mod wakes;
 
 pub use drawn_places::{DrawnPlaces, Drift};
-pub use drift_log::DriftLog;
+pub use drift_log::{DriftLog, sync_status_name};
 pub use key_store_services::{KeyStoreServices, key_store_answer};
 pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,

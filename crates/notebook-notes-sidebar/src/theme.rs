@@ -6,10 +6,6 @@ pub const NOTE_LIST_ROOM_ABOVE_ROWS: f32 = 4.0;
 
 pub const NOTE_LIST_ROOM_BELOW_ROWS: f32 = 8.0;
 
-pub const SYNC_STATUS_LEFT_ROOM: f32 = 18.0;
-
-pub const SYNC_STATUS_ROOM_BELOW: f32 = 8.0;
-
 pub const SWITCHER_HEIGHT: f32 = 28.0;
 
 pub const SWITCHER_SIDE_ROOM: f32 = 12.0;

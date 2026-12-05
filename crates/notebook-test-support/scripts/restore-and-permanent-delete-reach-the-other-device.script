@@ -76,8 +76,8 @@ on B: refresh
 on B: click menu item "Recently Deleted"
 on B: refresh
 on B: expect list "Note List" counts 0 rows
-on A: expect sync status "Up to date"
-on B: expect sync status "Up to date"
+on A: expect sync status up to date
+on B: expect sync status up to date
 
 # The chrome finishes fading, so that the script ends with both devices at rest.
 on A: wait 400 ms

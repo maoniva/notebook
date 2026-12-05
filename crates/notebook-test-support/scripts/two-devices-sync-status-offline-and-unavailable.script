@@ -15,10 +15,10 @@ on A: wait 800 ms
 on A: expect saves saved
 server loses the next reply
 sync A
-on A: expect sync status "Offline – changes will sync when you’re connected"
+on A: expect sync status offline
 
 sync A
-on A: expect sync status "Up to date"
+on A: expect sync status up to date
 sync B
 on B: expect note 1 blocks body "Milk and bread"
 
@@ -28,13 +28,13 @@ on A: wait 800 ms
 on A: expect saves saved
 server is full
 sync A
-on A: expect sync status "Sync unavailable"
+on A: expect sync status unavailable
 sync B
 on B: expect note 1 blocks body "Milk and bread"
 
 server has room
 sync A
-on A: expect sync status "Up to date"
+on A: expect sync status up to date
 sync B
 on B: expect note 1 blocks body "Milk and bread and jam"
 on A: refresh

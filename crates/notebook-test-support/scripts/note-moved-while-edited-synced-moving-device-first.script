@@ -52,8 +52,8 @@ on A: click menu item "Work"
 on A: refresh
 on A: expect note count 2
 on A: expect list "Note List" holds list row "Tuesday and Wednesday", list row "Plan the launch" marked
-on A: expect sync status "Up to date"
-on B: expect sync status "Up to date"
+on A: expect sync status up to date
+on B: expect sync status up to date
 
 # The chrome finishes fading, so that the script ends with both devices at rest.
 on A: wait 400 ms

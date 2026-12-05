@@ -1,0 +1,11 @@
+# An app that syncs nothing, as a program built with no server address makes it, holds no sync engine and no sync
+# status, and the notebook switcher keeps the foot of the notes sidebar.
+library notebooks
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+expect sync status none
+expect menu button "Journal" at 12 762, 226 by 28
