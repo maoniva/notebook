@@ -169,7 +169,19 @@ fn a_notebook_named_as_another_in_another_case_is_refused() {
         notebooks: vec![clashing],
         ..Save::default()
     })));
-    assert!(answer.is_err(), "the save is refused, not {answer:?}");
+    let Err(StoreError::Database(error)) = answer else {
+        panic!("a notebook named as another is refused by the database: {answer:?}");
+    };
+    assert_eq!(
+        error.to_string(),
+        "UNIQUE constraint failed: notebooks.name"
+    );
+    let names: Vec<String> = launch(&mut asker, None)
+        .notebooks
+        .into_iter()
+        .map(|notebook| notebook.name)
+        .collect();
+    assert_eq!(names, ["archive", "Journal", "Work"]);
 }
 
 #[test]
