@@ -1,4 +1,6 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use std::sync::Arc;
+
+use drawing::{Colour, DisplayItem, DisplayList, FontData, Glyph, GlyphRun};
 use geometry::{Point, Rect, Size};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
@@ -76,4 +78,56 @@ fn a_variable_font_draws_heavier_as_its_weight_axis_rises() {
         })
         .collect();
     assert_eq!(inks, [60_915, 78_055, 96_404]);
+}
+
+fn glyph_run_of(font: FontData, ids: impl IntoIterator<Item = u32>) -> DisplayList {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::GlyphRun(GlyphRun {
+        font,
+        font_size: 17.0,
+        normalized_coords: Vec::new(),
+        colour: INK,
+        origin: Point::new(4.0, 30.0),
+        glyphs: ids
+            .into_iter()
+            .zip([0.0, 10.0, 20.0])
+            .map(|(id, x)| Glyph {
+                id,
+                place: Point::new(x, 0.0),
+            })
+            .collect(),
+        label: None,
+    }));
+    display_list
+}
+
+const BODY_FONT: &[u8] = include_bytes!("../../../assets/fonts/Inter-Latin.ttf");
+
+#[test]
+fn glyphs_drawn_from_a_font_leave_none_blank() {
+    let image = drawn(
+        &glyph_run_of(FontData::new(Arc::new(BODY_FONT), 0), [36, 37, 38]),
+        60,
+        40,
+    );
+    assert_eq!(image.skipped_glyph_count(), 0);
+}
+
+#[test]
+fn a_glyph_run_whose_font_skia_cannot_read_leaves_its_glyphs_blank_and_counts_them() {
+    let not_a_font = FontData::new(Arc::new(b"not a font".as_slice()), 0);
+    let image = drawn(&glyph_run_of(not_a_font, [1, 2, 3]), 60, 40);
+    assert_eq!(image.skipped_glyph_count(), 3);
+    assert!(
+        image
+            .premultiplied_rgba()
+            .iter()
+            .all(|&channel| channel == 0)
+    );
+}
+
+#[test]
+fn a_glyph_whose_id_is_beyond_skias_glyph_ids_is_left_blank_and_counted() {
+    let display_list = glyph_run_of(FontData::new(Arc::new(BODY_FONT), 0), [36, 70_000, 38]);
+    assert_eq!(drawn(&display_list, 60, 40).skipped_glyph_count(), 1);
 }

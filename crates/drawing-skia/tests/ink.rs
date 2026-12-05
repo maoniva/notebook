@@ -5,15 +5,18 @@ use text_layout::{Paragraph, TextColours};
 use crate::drawn::{drawn, pixel};
 use crate::emoji::{BODY, fonts_with_emoji};
 
-const WIDTH: u16 = 400;
-const HEIGHT: u16 = 26;
+const LINE_WIDTH: u16 = 400;
+const MARGIN: u16 = 20;
+const WIDTH: u16 = LINE_WIDTH + 2 * MARGIN;
+const HEIGHT: u16 = 26 + 2 * MARGIN;
 
 fn character_rects(text: &str) -> (DisplayList, Vec<Rect>) {
-    let paragraph = fonts_with_emoji().lay_out_paragraph(Paragraph::plain(text, BODY), WIDTH);
+    let paragraph = fonts_with_emoji().lay_out_paragraph(Paragraph::plain(text, BODY), LINE_WIDTH);
+    let margin = f32::from(MARGIN);
     assert_eq!(paragraph.lines().len(), 1);
     let mut display_list = DisplayList::new();
     paragraph.draw(
-        Point::default(),
+        Point::new(margin, margin),
         TextColours {
             ink: Colour::BLACK,
             highlight: Colour::WHITE,
@@ -23,7 +26,17 @@ fn character_rects(text: &str) -> (DisplayList, Vec<Rect>) {
     let rects = text
         .char_indices()
         .flat_map(|(start, character)| {
-            paragraph.selection_rects(start..start + character.len_utf8(), None, f32::from(WIDTH))
+            paragraph.selection_rects(
+                start..start + character.len_utf8(),
+                None,
+                f32::from(LINE_WIDTH),
+            )
+        })
+        .map(|rect| {
+            Rect::new(
+                Point::new(rect.origin.x + margin, rect.origin.y + margin),
+                rect.size,
+            )
         })
         .collect();
     (display_list, rects)

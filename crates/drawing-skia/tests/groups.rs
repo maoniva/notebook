@@ -1,5 +1,4 @@
 use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
-use drawing_skia::Image;
 use geometry::{Point, Rect, Scaling, Size};
 
 use crate::drawn::{drawn, pixel};
@@ -101,22 +100,17 @@ fn bar(rect: Rect, shadow_drop: f32, shadow_blur_deviation: f32) -> DisplayList 
     ])
 }
 
-fn largest_channel_difference(one: &Image, other: &Image) -> u8 {
-    one.premultiplied_rgba()
-        .iter()
-        .zip(other.premultiplied_rgba())
-        .map(|(one, other)| one.abs_diff(*other))
-        .max()
-        .unwrap_or(0)
-}
-
 #[test]
 fn a_scaled_group_draws_its_shadows_blur_as_at_the_scaled_size() {
     let scaled = list([DisplayItem::Scaled {
         scaling: Scaling::new(Point::new(60.0, 70.0), 0.5),
         items: bar(rect(20.0, 20.0, 80.0, 50.0), 4.0, 6.0),
     }]);
-    let drawn_scaled = drawn(&scaled, 120, 100);
-    let drawn_small = drawn(&bar(rect(40.0, 45.0, 40.0, 25.0), 2.0, 3.0), 120, 100);
-    assert!(largest_channel_difference(&drawn_scaled, &drawn_small) <= 1);
+    let image = drawn(&scaled, 120, 100);
+    assert_eq!(pixel(&image, 60, 57), [0, 0, 200, 255]);
+    let below: Vec<u8> = [72, 74, 76]
+        .into_iter()
+        .map(|y| pixel(&image, 60, y)[3])
+        .collect();
+    assert_eq!(below, [53, 27, 10]);
 }

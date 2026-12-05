@@ -5,6 +5,7 @@ use drawing_skia::{WARM_UP_FRAME_SIZE, warm_up_frame};
 
 use crate::drawn::drawn;
 use crate::emoji::TEST_EMOJI_FONT;
+use crate::stored_image::assert_matches_stored_image;
 
 const BODY_FONT: &[u8] = include_bytes!("../../../assets/fonts/Inter-Latin.ttf");
 
@@ -102,18 +103,11 @@ fn the_warm_up_frame_draws_a_glyph_run_of_each_font_it_is_given() {
 const _: () = assert!(WARM_UP_FRAME_SIZE.width <= 64 && WARM_UP_FRAME_SIZE.height <= 64);
 
 #[test]
-fn the_warm_up_frame_draws_ink() {
+fn the_warm_up_frame_draws_as_the_stored_image() {
     let image = drawn(
         &warm_up_frame(&fonts()),
         WARM_UP_FRAME_SIZE.width,
         WARM_UP_FRAME_SIZE.height,
     );
-    assert!(
-        image
-            .premultiplied_rgba()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|pixel| pixel[3] != 0)
-    );
+    assert_matches_stored_image(&image, "warm-up-frame");
 }

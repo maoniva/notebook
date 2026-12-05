@@ -23,6 +23,7 @@ impl From<FrameSize> for ImageSize {
 pub struct Image {
     size: ImageSize,
     premultiplied_rgba: Vec<u8>,
+    skipped_glyph_count: usize,
 }
 
 impl Image {
@@ -32,6 +33,7 @@ impl Image {
         Self {
             size,
             premultiplied_rgba: vec![0; usize::from(size.width) * usize::from(size.height) * 4],
+            skipped_glyph_count: 0,
         }
     }
 
@@ -52,6 +54,17 @@ impl Image {
     #[must_use]
     pub fn premultiplied_rgba(&self) -> &[u8] {
         &self.premultiplied_rgba
+    }
+
+    /// How many glyphs of the last frame were left blank: those of a font Skia cannot read, and those whose id is
+    /// beyond the 65,536 Skia takes.
+    #[must_use]
+    pub const fn skipped_glyph_count(&self) -> usize {
+        self.skipped_glyph_count
+    }
+
+    pub(crate) const fn set_skipped_glyph_count(&mut self, skipped_glyph_count: usize) {
+        self.skipped_glyph_count = skipped_glyph_count;
     }
 
     pub(crate) const fn size(&self) -> ImageSize {

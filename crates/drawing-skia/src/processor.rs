@@ -54,7 +54,10 @@ impl FrameRenderer for ProcessorRenderer {
         let canvas = Canvas::from_raster_direct(&info, target.premultiplied_rgba_mut(), None, None)
             .ok_or(ImageNotDrawable)?;
         canvas.clear(Color::TRANSPARENT);
-        draw_display_list(&canvas, &mut self.typefaces, display_list, scale);
+        let skipped_glyph_count =
+            draw_display_list(&canvas, &mut self.typefaces, display_list, scale);
+        drop(canvas);
+        target.set_skipped_glyph_count(skipped_glyph_count);
         Ok(())
     }
 }

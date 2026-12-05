@@ -104,23 +104,31 @@ fn is_colour(pixel: [u8; 4]) -> bool {
 fn a_noto_color_emoji_glyph_draws_colour_pixels_inside_the_rectangle_layout_gives_it() {
     let text = "a 😀 b";
     let emoji = 2..6;
-    let paragraph = fonts_with_emoji().lay_out_paragraph(Paragraph::plain(text, BODY), 200);
+    let margin = 20.0;
+    let paragraph = fonts_with_emoji().lay_out_paragraph(Paragraph::plain(text, BODY), 100);
     let mut display_list = DisplayList::new();
     paragraph.draw(
-        Point::default(),
+        Point::new(margin, margin),
         TextColours {
             ink: Colour::BLACK,
             highlight: Colour::WHITE,
         },
         &mut display_list,
     );
-    let image = drawn(&display_list, 100, 26);
-    let [emoji_rect] = paragraph.selection_rects(emoji, None, 200.0)[..] else {
+    let image = drawn(&display_list, 140, 66);
+    let [laid_out_rect] = paragraph.selection_rects(emoji, None, 100.0)[..] else {
         panic!("the emoji lies on one line");
     };
+    let emoji_rect = Rect::new(
+        Point::new(
+            laid_out_rect.origin.x + margin,
+            laid_out_rect.origin.y + margin,
+        ),
+        laid_out_rect.size,
+    );
     let mut colour_inside = 0;
-    for y in 0..26_u16 {
-        for x in 0..100_u16 {
+    for y in 0..image.height() {
+        for x in 0..image.width() {
             if !is_colour(pixel(&image, usize::from(x), usize::from(y))) {
                 continue;
             }

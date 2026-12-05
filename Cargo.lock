@@ -720,6 +720,7 @@ dependencies = [
  "geometry",
  "png",
  "skia-safe",
+ "stored-images",
  "text-layout",
 ]
 

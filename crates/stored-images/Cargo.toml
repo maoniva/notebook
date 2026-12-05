@@ -1,6 +1,6 @@
 [package]
 name = "stored-images"
-description = "Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, and which scripts' stored images UPDATE_STORED_IMAGES writes."
+description = "Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, and which scripts' stored images, or a renderer's own test images, UPDATE_STORED_IMAGES writes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
