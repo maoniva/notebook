@@ -166,7 +166,7 @@ The warm-up frame took 45 to 47 ms after an install and 23 to 26 ms later; on a 
 kept pipelines of the first. The first frame took 105 to 127 ms after an install with nothing, 79 to 81 ms after the
 warm-up frame, and 33 to 53 ms on a later launch.
 
-**Kept: nothing.** Every arrangement holds the cold open after an install, within 350 ms, and none keeps every frame
+**Kept: nothing.** Every arrangement holds the cold open after an install, its median within 240 ms, and none keeps every frame
 after the first within two refreshes (33.3 ms) after an install: in each, the notes sidebar's first opening draws one
 frame of 34 to 47 ms, its app part under 1 ms, which the warm-up frame does not prevent (#497). No more complex
 arrangement beats nothing by more than the spread between runs: after an install the warm-up frame's median slowest
