@@ -61,6 +61,19 @@ pub enum ScrollTraceEntry {
         /// How long the app, the drawing and the presenting took.
         took_ms: f64,
     },
+    /// The graphics card finished the commands of a frame the app drew.
+    FrameFinished {
+        /// When the graphics card finished them.
+        at_ms: f64,
+        /// How long the frame's drawing took, the main thread and the graphics card together: from the start of
+        /// drawing it on the main thread to the graphics card finishing it.
+        drawing_ms: f64,
+    },
+    /// A key that types was given to the window.
+    KeyTyped {
+        /// When the key was given.
+        at_ms: f64,
+    },
     /// What a frame the app drew showed, as the app reports it just before the frame is drawn and presented.
     FrameContents {
         /// When the app gave the frame.
@@ -100,18 +113,20 @@ impl ScrollTraceEntry {
             | Self::ScrollerMoved { at_ms, .. }
             | Self::ScrollerExtent { at_ms, .. }
             | Self::FrameDrawn { at_ms, .. }
+            | Self::FrameFinished { at_ms, .. }
+            | Self::KeyTyped { at_ms }
             | Self::FrameContents { at_ms, .. }
             | Self::Committed { at_ms, .. } => at_ms,
         }
     }
 
-    /// Whether the entry is input that should move the scroll view: a scroll event that scrolls, or a drag of the
-    /// knob.
+    /// Whether the entry is input that should change what the window shows: a scroll event that scrolls, a drag of
+    /// the knob, or a key that types.
     #[must_use]
     pub fn is_input(&self) -> bool {
         match *self {
             Self::ScrollEvent { delta_y, .. } => delta_y != 0.0,
-            Self::KnobDragged { .. } => true,
+            Self::KnobDragged { .. } | Self::KeyTyped { .. } => true,
             _ => false,
         }
     }
@@ -236,6 +251,10 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
         ScrollTraceEntry::FrameDrawn { at_ms, took_ms } => {
             format!("frame-drawn {at_ms:.3} took {took_ms:.3}")
         }
+        ScrollTraceEntry::FrameFinished { at_ms, drawing_ms } => {
+            format!("frame-finished {at_ms:.3} drawing {drawing_ms:.3}")
+        }
+        ScrollTraceEntry::KeyTyped { at_ms } => format!("key-typed {at_ms:.3}"),
         ScrollTraceEntry::FrameContents {
             at_ms,
             drawn_items,
@@ -271,6 +290,8 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
         "knob-dragged" | "scroller-moved" => &["to"],
         "scroller-extent" => &["extent", "visible"],
         "frame-drawn" => &["took"],
+        "frame-finished" => &["drawing"],
+        "key-typed" => &[],
         "committed" => &["at", "knob", "took"],
         _ => return None,
     };
@@ -296,6 +317,8 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
             visible_height,
         },
         ("frame-drawn", &[_, took_ms]) => ScrollTraceEntry::FrameDrawn { at_ms, took_ms },
+        ("frame-finished", &[_, drawing_ms]) => ScrollTraceEntry::FrameFinished { at_ms, drawing_ms },
+        ("key-typed", &[_]) => ScrollTraceEntry::KeyTyped { at_ms },
         ("committed", &[_, scroller_offset, knob_fraction, took_ms]) => {
             ScrollTraceEntry::Committed {
                 at_ms,

@@ -100,6 +100,21 @@ fn a_budget_the_mac_s_scroll_comparison_reads_is_printed_alone() {
 }
 
 #[test]
+fn the_mac_s_frame_budgets_are_printed_as_a_share_out_of_a_count_and_a_time() {
+    let drawing = Fixture::new("speed_budget_frame_drawing").speed_budget(&["mac-frame-drawing"]);
+    let refreshes = Fixture::new("speed_budget_refreshes_without_a_frame")
+        .speed_budget(&["mac-refreshes-without-a-frame"]);
+
+    assert_eq!(
+        (drawing.output.as_str(), refreshes.output.as_str()),
+        (
+            "mac-frame-drawing=95/100/8.3\n",
+            "mac-refreshes-without-a-frame=1/100\n"
+        )
+    );
+}
+
+#[test]
 fn a_budget_that_cannot_be_printed_lists_those_that_can() {
     let outcome = Fixture::new("speed_budget_unknown").speed_budget(&["scrolling"]);
 
@@ -115,7 +130,12 @@ fn a_budget_that_cannot_be_printed_lists_those_that_can() {
          mac-scrolling-frames-drawing-no-blocks: 0, held on the Mac app; frames that drew no blocks, in any scroll \
          of the large generated library\n  \
          mac-scrolling-bounce-drawn-within: 1, held on the Mac app; how far in points a frame drew the notes from \
-         where the scroll view's place past an end put them\n"
+         where the scroll view's place past an end put them\n  \
+         mac-frame-drawing: 95/100/8.3, held on the Mac app; each frame's drawing, the main thread and the graphics \
+         card together, from the start of drawing it to the graphics card finishing it, in a scroll of the notebook \
+         view, a scroll of the note list and typing, each the app driving itself\n  \
+         mac-refreshes-without-a-frame: 1/100, held on the Mac app; refreshes that wanted a frame and got none, of \
+         those that wanted one, in the same three\n"
     );
     assert!(!outcome.succeeded);
 }

@@ -16,6 +16,8 @@
 //! a trace of the app also writes the desktop program's frame log to standard error.
 //! `notebook-script-driver compare <app-trace> <native-trace> <budget>=<limit>...` prints where two traces of one
 //! scroll differ, against the Mac's budgets for a scroll, each named as `cargo xtask speed-budget` prints it.
+//! `notebook-script-driver frames <trace-file> <budget>=<limit>...` prints how a trace's frames stand against the
+//! Mac's two budgets for a frame, named the same way, and fails when it is over either.
 //! `notebook-script-driver type <library-file> <log-file>` types 200 keys and then Select All into the program on the
 //! library file through the host's driven window, on the wall clock, and writes the frame log that
 //! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
@@ -28,6 +30,7 @@
 
 mod driven_host;
 mod driven_report;
+mod frame_budgets;
 mod presented_frames;
 mod scroll_traces;
 mod timed_typing;
@@ -43,12 +46,14 @@ use notebook_app::{NotebookApp, program_words_or_usage};
 use notebook_test_support::{PassedOver, run_script_file_on, why_a_driven_window_does_not_run};
 
 use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
+use crate::frame_budgets::print_frame_budgets;
 use crate::scroll_traces::{Traced, print_comparison, trace};
 use crate::timed_typing::type_into;
 
 const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
-                     <native-trace> <budget>=<limit>..., or type <library-file> <log-file>";
+                     <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type <library-file> \
+                     <log-file>";
 const NOT_RUN: u8 = 3;
 const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
 
@@ -73,10 +78,11 @@ fn main() -> ExitCode {
         ["compare", app_trace, native_trace, budgets @ ..] => {
             print_comparison(Path::new(app_trace), Path::new(native_trace), budgets)
         }
+        ["frames", trace_file, budgets @ ..] => print_frame_budgets(Path::new(trace_file), budgets),
         ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
         _ => match arguments.as_slice() {
             [script, output_folder]
-                if !matches!(words.first(), Some(&"trace" | &"compare" | &"type")) =>
+                if !matches!(words.first(), Some(&"trace" | &"compare" | &"frames" | &"type")) =>
             {
                 drive(Path::new(script), &PathBuf::from(output_folder))
             }
