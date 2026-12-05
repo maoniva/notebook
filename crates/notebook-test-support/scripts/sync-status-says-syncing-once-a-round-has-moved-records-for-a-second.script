@@ -1,7 +1,7 @@
 # Over a slow connection, where each request takes 600 ms, a round that pushes a save has moved records for a second
-# by the time its push is answered, so the engine tells "Syncing…" and then "Up to date". A round with nothing to
-# send or receive tells nothing, however long its requests take, and a pull that brings records tells "Syncing…"
-# only once it has taken a second.
+# by the time its push is answered, so the engine tells syncing and then up to date. A round with nothing to send or
+# receive tells nothing, however long its requests take, and a pull that brings records tells syncing only once it
+# has taken a second.
 
 devices A B
 note

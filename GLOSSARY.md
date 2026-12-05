@@ -440,7 +440,7 @@ _Not in code_: remote patch, incoming patch, server update
 
 **Sync status**:
 How sync stands, as the engine tells the app: up to date, syncing, offline, sync unavailable, or some changes not
-read. Nothing shows it for now (`docs/not-yet.md`).
+read.
 _Avoid_: Sync state, connection
 _Not in code_: sync state
 

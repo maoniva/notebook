@@ -1,3 +1,4 @@
+use notebook_app::sync_status_name;
 use notebook_sync_contract::SyncStatus;
 
 use crate::script::recorded_storage::LibraryWrite;
@@ -67,13 +68,17 @@ pub enum ServerStep {
 }
 
 const SYNC_STATUSES: &[(&str, SyncStatus)] = &[
-    ("up to date", SyncStatus::UpToDate),
-    ("syncing", SyncStatus::Syncing),
-    ("offline", SyncStatus::Offline),
-    ("unavailable", SyncStatus::Unavailable),
-    ("some unreadable", SyncStatus::SomeUnreadable),
-    ("newer format", SyncStatus::NewerFormat),
+    named(SyncStatus::UpToDate),
+    named(SyncStatus::Syncing),
+    named(SyncStatus::Offline),
+    named(SyncStatus::Unavailable),
+    named(SyncStatus::SomeUnreadable),
+    named(SyncStatus::NewerFormat),
 ];
+
+const fn named(status: SyncStatus) -> (&'static str, SyncStatus) {
+    (sync_status_name(status), status)
+}
 
 pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
     ("sync all", |_| {

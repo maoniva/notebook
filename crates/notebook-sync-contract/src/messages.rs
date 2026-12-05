@@ -6,7 +6,7 @@ use crate::key_store::{KeyStoreAnswer, KeyStoreRequest};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RemoteChangeNumber(pub u64);
 
-/// What the sync status says, as the foot of the notes sidebar shows it.
+/// How sync stands, as the engine tells the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SyncStatus {
     /// Every change on this device is sent, and every change on the server is here.
@@ -48,7 +48,7 @@ pub enum ToEngine {
 /// A message from the engine to the app.
 #[derive(Debug)]
 pub enum ToApp {
-    /// The sync status to show; the newest is the one shown.
+    /// How sync stands now; the app keeps the newest.
     Status(SyncStatus),
     /// Content from another device, to take in.
     RemoteChange {

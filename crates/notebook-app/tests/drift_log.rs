@@ -128,7 +128,7 @@ fn the_drift_log_writes_the_sync_status_each_time_it_changes() {
         .lines()
         .filter(|line| line.starts_with("sync status"))
         .collect();
-    assert_eq!(statuses, ["sync status: Syncing", "sync status: Offline"]);
+    assert_eq!(statuses, ["sync status: syncing", "sync status: offline"]);
 }
 
 #[test]

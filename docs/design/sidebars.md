@@ -363,13 +363,6 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   revealed at once. The undo steps of the notebook left are let go of. The current notebook is a field of the
   interface model, `Option<NotebookId>` until the read at launch names it, and is kept in `saved_choices`.
 
-### No sync status line
-
-The notes sidebar shows no sync status, on the desktop or on the phone's strip, and leaves no room for it (#511,
-`docs/not-yet.md`): the notebook switcher keeps the foot. The app still keeps the newest `SyncStatus` the engine
-sends, which scripts read with `expect sync status` and the frame log writes. #160 had built a line at the very foot,
-below the switcher, in the list's second line type and the secondary ink; on the strip it sat above the foot.
-
 ## The motion
 
 - **The spring.** A change of what is open moves progress on a spring of mass 1 with a response of 320 ms, damped
