@@ -24,7 +24,10 @@ fn drawn(renderer: &mut GraphicsCardRenderer, display_list: &DisplayList, scale:
     renderer
         .draw_frame(display_list, Scale(scale), &mut texture)
         .expect("the frame is drawn");
-    texture.drawn_image().cloned().expect("the frame is read back")
+    texture
+        .drawn_image()
+        .cloned()
+        .expect("the frame is read back")
 }
 
 fn pixel(image: &Image, x: usize, y: usize) -> [u8; 4] {

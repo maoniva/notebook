@@ -8,6 +8,8 @@ use objc2_core_foundation::CGSize;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDrawable, MTLPixelFormat};
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer, CATransaction, kCAGravityTopLeft};
 
+type Drawable = Retained<ProtocolObject<dyn CAMetalDrawable>>;
+
 /// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
 /// transaction.
 ///
@@ -82,11 +84,13 @@ impl LayerDrawing {
     }
 
     /// The layer frames are drawn onto, for a view to hold.
+    #[must_use]
     pub fn layer(&self) -> &CAMetalLayer {
         &self.layer
     }
 
     /// The layer what goes over the selection is drawn onto, once [`Self::add_layer_over_selection`] has added it.
+    #[must_use]
     pub fn layer_over_selection(&self) -> Option<&CAMetalLayer> {
         self.over_selection.as_deref()
     }
@@ -108,23 +112,21 @@ impl LayerDrawing {
 
     fn draw_and_present(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
         let mut drawables = Vec::with_capacity(2);
-        let readable = self.frames_readable;
-        let (drawable, image) = self.draw_onto(
-            &self.layer.clone(),
-            &frame.display_list,
-            (frame.scale, size),
-            readable,
-        )?;
+        fit_layer(&self.layer, frame.scale, size);
+        let (drawable, mut texture) = next_texture(&self.layer)?;
+        texture.keep_readable(self.frames_readable);
+        self.draw_onto(&frame.display_list, frame.scale, &mut texture)?;
         drawables.push(drawable);
-        if readable {
-            self.last_frame = image;
+        if self.frames_readable {
+            self.last_frame = texture.drawn_image().cloned();
         }
         if let Some(over) = self.over_selection.clone() {
             let nothing_over = frame.over_selection.items().is_empty();
             over.setHidden(nothing_over);
             if !nothing_over {
-                let (drawable, _) =
-                    self.draw_onto(&over, &frame.over_selection, (frame.scale, size), false)?;
+                fit_layer(&over, frame.scale, size);
+                let (drawable, mut texture) = next_texture(&over)?;
+                self.draw_onto(&frame.over_selection, frame.scale, &mut texture)?;
                 drawables.push(drawable);
             }
         }
@@ -133,29 +135,16 @@ impl LayerDrawing {
 
     fn draw_onto(
         &mut self,
-        layer: &CAMetalLayer,
         display_list: &DisplayList,
-        (scale, size): (Scale, FrameSize),
-        readable: bool,
-    ) -> Result<(Retained<ProtocolObject<dyn CAMetalDrawable>>, Option<Image>), NotPresented> {
-        layer.setContentsScale(f64::from(scale.0));
-        layer.setDrawableSize(CGSize::new(
-            f64::from(size.width.max(1)),
-            f64::from(size.height.max(1)),
-        ));
-        let drawable = layer.nextDrawable().ok_or(NotPresented::NoDrawable)?;
-        let mut texture = MetalTexture::new(drawable.texture());
-        texture.keep_readable(readable);
+        scale: Scale,
+        texture: &mut MetalTexture,
+    ) -> Result<(), NotPresented> {
         self.renderer
-            .draw_frame(display_list, scale, &mut texture)
-            .map_err(NotPresented::NotDrawn)?;
-        Ok((drawable, texture.drawn_image().cloned()))
+            .draw_frame(display_list, scale, texture)
+            .map_err(NotPresented::NotDrawn)
     }
 
-    fn present(
-        &self,
-        drawables: &[Retained<ProtocolObject<dyn CAMetalDrawable>>],
-    ) -> Result<(), NotPresented> {
+    fn present(&self, drawables: &[Drawable]) -> Result<(), NotPresented> {
         let command_buffer = self
             .renderer
             .command_queue()
@@ -175,9 +164,24 @@ impl LayerDrawing {
     }
 
     /// The pixels of the last frame presented, read back from the graphics card, once frames are kept readable.
+    #[must_use]
     pub fn last_frame(&self) -> Option<Image> {
         self.last_frame.clone()
     }
+}
+
+fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {
+    let drawable = layer.nextDrawable().ok_or(NotPresented::NoDrawable)?;
+    let texture = MetalTexture::new(drawable.texture());
+    Ok((drawable, texture))
+}
+
+fn fit_layer(layer: &CAMetalLayer, scale: Scale, size: FrameSize) {
+    layer.setContentsScale(f64::from(scale.0));
+    layer.setDrawableSize(CGSize::new(
+        f64::from(size.width.max(1)),
+        f64::from(size.height.max(1)),
+    ));
 }
 
 fn presenting_layer(renderer: &GraphicsCardRenderer) -> Retained<CAMetalLayer> {

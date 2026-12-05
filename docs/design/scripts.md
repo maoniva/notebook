@@ -565,6 +565,11 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   windows draw it, may differ by `stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, 4, in any channel of any pixel.
   The sizes and colour types are the same in both. A script host says which renderer drew its frames
   (`ScriptHost::frames_drawn_on`), not how far they may differ.
+- **Skipped on the Mac.** A stored image holds FreeType's glyphs, and on the Mac Core Text draws them, so no frame of
+  the macOS host's driven window can match one. There `drive` skips every `expect frame like` and `expect over the
+  selection like` and passes the step (`ScriptHost::skip_stored_image`), keeps every other expectation, writes each
+  skip in the script's report, and counts the skips in its last line: `stored images skipped, since Core Text draws
+  the glyphs: <n>`.
 - **The number outside Rust.** `cargo run -p stored-images --bin graphics-card-channel-difference` prints it, for a
   tool in another language that compares a screen with a stored image: `tools/end-to-end-linux.py` reads it at
   start, so its frames are held to the same 4 and not to the 2 it once kept of its own.

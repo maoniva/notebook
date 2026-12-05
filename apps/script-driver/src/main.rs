@@ -27,6 +27,7 @@
 //! platform other than macOS; and 4 when it does not run because it is a script of several devices.
 
 mod driven_host;
+mod driven_report;
 mod presented_frames;
 mod scroll_traces;
 mod timed_typing;
@@ -132,24 +133,25 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         return ExitCode::from(NOT_RUN);
     }
     let (said, code) = match result {
-        Ok(_) => {
-            remove_frames(output_folder);
-            (
-                format!(
-                    "{}: passed, {} stored images skipped; its frames are removed, and its frame log and report \
-                     are in {}",
-                    script.display(),
-                    driven.stored_images_skipped.get(),
-                    output_folder.display()
-                ),
-                ExitCode::SUCCESS,
-            )
-        }
+        Ok(_) => (
+            passed(script, output_folder, driven.stored_images_skipped.get()),
+            ExitCode::SUCCESS,
+        ),
         Err(failure) => (failure.report(), ExitCode::FAILURE),
     };
     append_to_report(output_folder, &said);
     println!("{said}");
     code
+}
+
+fn passed(script: &Path, output_folder: &Path, stored_images_skipped: usize) -> String {
+    remove_frames(output_folder);
+    format!(
+        "{}: passed, {stored_images_skipped} stored images skipped; its frames are removed, and its frame log and \
+         report are in {}",
+        script.display(),
+        output_folder.display()
+    )
 }
 
 fn remove_frames(output_folder: &Path) {

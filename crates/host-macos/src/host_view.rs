@@ -247,6 +247,7 @@ impl HostContentView {
     /// The window's content view, `frame` large, holding the layer the app's frames are drawn into and, over it, a
     /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass, and
     /// its frames are drawn with the renderer it starts with.
+    #[must_use]
     pub fn new(mtm: MainThreadMarker, frame: NSRect, starting: Starting) -> Retained<Self> {
         let Starting {
             app,

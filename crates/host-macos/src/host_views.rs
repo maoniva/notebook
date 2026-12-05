@@ -50,6 +50,7 @@ impl std::fmt::Debug for HostViews {
 impl HostViews {
     /// Makes the views, `bounds` large and filling whatever holds them, drawing with `renderer`, and gives the view
     /// that holds the drawing layer, which goes below the scroll view.
+    #[must_use]
     pub fn new(
         mtm: MainThreadMarker,
         bounds: NSRect,
@@ -117,6 +118,7 @@ impl HostViews {
     }
 
     /// How many frames were drawn and presented so far, leaving out those equal to the frame already on screen.
+    #[must_use]
     pub const fn frames_drawn(&self) -> u64 {
         self.frames_drawn
     }

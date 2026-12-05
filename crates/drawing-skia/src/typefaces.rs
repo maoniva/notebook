@@ -35,7 +35,7 @@ impl std::fmt::Debug for Typefaces {
 
 impl Typefaces {
     /// Typefaces made by the platform's own font machinery, such as Core Text on Apple's platforms, in place of
-    /// FreeType's.
+    /// `FreeType`'s.
     #[cfg(feature = "metal")]
     pub fn of_the_platform() -> Self {
         Self {

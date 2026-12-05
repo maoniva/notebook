@@ -161,9 +161,13 @@ impl FrameRenderer for GraphicsCardRenderer {
             .then(|| read_back(&mut surface, size))
             .flatten();
         target.set_drawn_image(drawn_image);
-        self.context
+        if self
+            .context
             .flush_and_submit_surface(&mut surface, None)
-            .map_err(|_| NotDrawn::NotSubmitted)?;
+            .is_err()
+        {
+            return Err(NotDrawn::NotSubmitted);
+        }
         Ok(())
     }
 }
@@ -171,7 +175,7 @@ impl FrameRenderer for GraphicsCardRenderer {
 impl GraphicsCardRenderer {
     fn wrapped(&mut self, target: &MetalTexture) -> Result<Surface, NotDrawn> {
         let size = target.size();
-        let texture: *const ProtocolObject<dyn objc2_metal::MTLTexture> = target.texture();
+        let texture = std::ptr::from_ref(target.texture());
         // SAFETY: the pointer is to a live Metal texture, which `target` keeps for the whole frame; Skia retains it
         // for as long as the texture information and the surface made from it live, both dropped within the frame.
         let texture_info = unsafe { mtl::TextureInfo::new(texture.cast()) };
@@ -208,8 +212,10 @@ fn read_back(surface: &mut Surface, size: FrameSize) -> Option<Image> {
         .then_some(image)
 }
 
-/// The graphics card being made ready: the Metal device and its command queue on a thread of their own, while the
-/// program does what it must before its first frame, and then Skia's context on the thread that draws.
+/// The graphics card being made ready.
+///
+/// The Metal device and its command queue are made on a thread of their own, while the program does what it must
+/// before its first frame, and then Skia's context on the thread that draws, since a context stays on one thread.
 #[derive(Debug)]
 pub struct RendererPreparation {
     thread: JoinHandle<Result<MetalDevice, GraphicsCardUnavailable>>,
@@ -241,8 +247,8 @@ impl RendererPreparation {
             .join()
             .unwrap_or_else(|_| Err(unavailable("making the Metal device panicked")))?;
         let started = Instant::now();
-        let device: *const ProtocolObject<dyn MTLDevice> = &*metal.device;
-        let command_queue: *const ProtocolObject<dyn MTLCommandQueue> = &*metal.command_queue;
+        let device = Retained::as_ptr(&metal.device);
+        let command_queue = Retained::as_ptr(&metal.command_queue);
         // SAFETY: both pointers are to live Metal objects, which Skia's backend context retains while it lives.
         let backend = unsafe { mtl::BackendContext::new(device.cast(), command_queue.cast()) };
         let context = direct_contexts::make_metal(&backend, None)
@@ -263,8 +269,8 @@ impl RendererPreparation {
 impl MetalDevice {
     fn make() -> Result<Self, GraphicsCardUnavailable> {
         let started = Instant::now();
-        let device = MTLCreateSystemDefaultDevice()
-            .ok_or_else(|| unavailable("Metal has no device"))?;
+        let device =
+            MTLCreateSystemDefaultDevice().ok_or_else(|| unavailable("Metal has no device"))?;
         let command_queue = device
             .newCommandQueue()
             .ok_or_else(|| unavailable("the Metal device made no command queue"))?;

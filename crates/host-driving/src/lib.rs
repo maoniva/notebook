@@ -36,7 +36,7 @@ pub mod driven {
     pub use host_linux::RunError as DrivenWindowError;
     pub use host_shared::{InputMethodEvent, WheelDelta};
 
-    /// Whether the driven window's frames are compared with stored images, which hold FreeType's glyphs: not on
+    /// Whether the driven window's frames are compared with stored images, which hold `FreeType`'s glyphs: not on
     /// macOS, where Core Text draws the glyphs (`docs/design/scripts.md`, "Stored images").
     pub const STORED_IMAGES_COMPARED: bool = cfg!(not(target_os = "macos"));
 }
