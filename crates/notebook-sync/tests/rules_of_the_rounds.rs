@@ -1,117 +1,57 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
 use host_test::TestKeyStore;
-use notebook_model::{
-    Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
-};
-use notebook_store::{NoteToPut, NotebookToPut, PartWorkSender, Save};
-use notebook_sync::{
-    PartWorkAnswer, RoundEnding, RoundStep, SyncPartWork, SyncPartWorkJob, SyncRounds,
-};
+use notebook_store::{ContentId, RequestNumber, Save, Storage, StorageAnswer, StorageRequest};
+use notebook_sync::{RoundEnding, RoundStep, SyncRounds};
 use notebook_sync_contract::{SyncEngine, SyncStatus, ToApp, ToEngine};
-use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, HarnessSources, RoundEnd, sync_library_file,
-};
+use notebook_test_support::sync_harness::{AppSide, HarnessServer, HarnessSources, RoundEnd};
 use notebook_test_support::{ScratchFolder, make_library_file};
-use sync_protocol::{Cursor, ErrorReply, ServerFailure, SyncServer};
+use sync_protocol::{Cursor, ErrorReply, Generation, Sequence, ServerFailure, SyncServer};
 
 use crate::answered_by::AnsweredBy;
-use crate::opened_library::{opened, save};
+use crate::notes::{block_id, library_of_notes, note_block};
+use crate::opened_library::{opened, stored_cursor};
+use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
 
-const CREATED: i64 = 1_763_500_000_000;
-
-fn id(bytes: [u8; 10]) -> Id {
-    Id::new(Time::from_unix_millis(CREATED), bytes)
-}
-
-fn notebook_id() -> NotebookId {
-    NotebookId::new(id([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn note_block(note: u8, number: u8, order_key: OrderKey, text: String) -> NoteBlock {
-    NoteBlock {
-        note: NoteId::new(id([2, note, 0, 0, 0, 0, 0, 0, 0, 0])),
-        block: Block::new(BlockParts {
-            id: BlockId::new(id([3, note, 0, number, 0, 0, 0, 0, 0, 0])),
-            order_key,
-            kind: Kind::Body,
-            indent: Indent::new(0).expect("an indent"),
-            text,
-            spans: Vec::new(),
-        })
-        .expect("a block"),
-    }
-}
-
-fn library_of_notes(blocks_of_notes: &[u8]) -> Save {
-    let mut save = Save {
-        notebooks: vec![NotebookToPut {
-            id: notebook_id(),
-            name: "Notes".to_owned(),
-            created: Time::from_unix_millis(CREATED),
-        }],
-        ..Save::default()
-    };
-    for (note, blocks) in (0..).zip(blocks_of_notes) {
-        save.notes.push(NoteToPut {
-            id: NoteId::new(id([2, note, 0, 0, 0, 0, 0, 0, 0, 0])),
-            notebook: notebook_id(),
-            created: Time::from_unix_millis(CREATED),
-            modified: Time::from_unix_millis(CREATED),
-            written: None,
-            deleted: None,
-        });
-        let mut order_key: Option<OrderKey> = None;
-        for number in 0..*blocks {
-            let key = OrderKey::between(order_key.as_ref(), None);
-            order_key = Some(key.clone());
-            save.blocks.push(note_block(
-                note,
-                number,
-                key,
-                format!("Block {number} of note {note}"),
-            ));
-        }
-    }
-    save
-}
-
-fn stored_cursor(part_work: &PartWorkSender) -> Option<Cursor> {
-    let (answer, answered) = mpsc::channel();
-    part_work
-        .send(Box::new(SyncPartWorkJob::new(
-            SyncPartWork::ReadCursor,
-            move |result| {
-                let _taken = answer.send(result);
-            },
-        )))
-        .expect("the storage thread runs");
-    match answered.recv().expect("the part work is answered") {
-        Ok(PartWorkAnswer::Cursor(cursor)) => cursor,
-        other => panic!("the cursor is not read: {other:?}"),
-    }
-}
-
-fn app_refusing_every_item(app_end: SyncEngine, stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
+fn app_refusing_a_block(
+    app_end: SyncEngine,
+    storage: Storage,
+    refused_block: ContentId,
+    stop: Arc<AtomicBool>,
+) -> thread::JoinHandle<()> {
     thread::spawn(move || {
+        let mut request = 100;
         while !stop.load(Ordering::Relaxed) {
-            match app_end.try_receive() {
-                Some(ToApp::RemoteChange {
-                    change,
-                    remote_change,
-                }) => {
-                    let refused = remote_change.items.iter().map(|item| item.id).collect();
-                    app_end
-                        .send(ToEngine::ChangeApplied { change, refused })
-                        .expect("the engine takes messages");
+            let Some(ToApp::RemoteChange {
+                change,
+                remote_change,
+            }) = app_end.try_receive()
+            else {
+                thread::sleep(Duration::from_micros(100));
+                continue;
+            };
+            let ids: Vec<_> = remote_change.items.iter().map(|item| item.id).collect();
+            let refused = if ids.contains(&refused_block) {
+                ids
+            } else {
+                request += 1;
+                storage
+                    .send(
+                        RequestNumber(request),
+                        StorageRequest::ApplyRemoteChange(Box::new(remote_change)),
+                    )
+                    .expect("the storage thread runs");
+                match storage.wait_for_reply().map(|reply| reply.answer) {
+                    Some(Ok(StorageAnswer::RemoteChangeWritten(written))) => written.refused,
+                    other => panic!("the remote change is not written: {other:?}"),
                 }
-                Some(_) => {}
-                None => thread::sleep(Duration::from_micros(100)),
-            }
+            };
+            app_end
+                .send(ToEngine::ChangeApplied { change, refused })
+                .expect("the engine takes messages");
         }
     })
 }
@@ -133,10 +73,7 @@ fn a_round_refused_again_after_pulling_from_0_ends_unavailable() {
     make_library_file(library_of_notes(&[1]), &library_file).expect("A's library");
     let mut keys = TestKeyStore::default();
     let (storage, part_work) = opened(&library_file);
-    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
     engine
         .run_round(
             server.contract(),
@@ -170,47 +107,36 @@ fn a_round_refused_again_after_pulling_from_0_ends_unavailable() {
 }
 
 #[test]
-fn a_slice_refused_three_times_waits_for_the_next_round_and_stores_no_cursor() {
+fn a_slice_refused_three_times_leaves_the_rest_of_its_page_to_store_no_cursor() {
     let mut server = HarnessServer::default();
-    let folder = ScratchFolder::new("tests/a-slice-refused-three-times").expect("a folder");
-    let a_library = folder.path().join("a.sqlite");
-    let b_library = folder.path().join("b.sqlite");
-    make_library_file(library_of_notes(&[1]), &a_library).expect("A's library");
-    make_library_file(Save::default(), &b_library).expect("B's library");
-    let mut a_keys = TestKeyStore::default();
-    let mut b_keys = a_keys.another_device();
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A starts a library");
-    let (b_storage, b_part_work) = opened(&b_library);
-    let (mut engine, app_end) = DeviceEngine::new(b_part_work.clone(), 2);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let mut devices = TwoDevices::synced(
+        &mut server,
+        "tests/a-slice-refused-three-times",
+        library_of_notes(&[20]),
+    );
+    let (b_storage, b_part_work) = opened(&devices.b_library);
+    let (mut engine, app_end) = engine_in_foreground(b_part_work.clone(), 2);
     engine
         .run_round(
             server.contract(),
-            &mut AppSide::Storage(&b_storage, &mut b_keys),
+            &mut AppSide::Storage(&b_storage, &mut devices.b_keys),
             RoundEnd::AtRest,
         )
-        .expect("B joins A's library");
-    let (a_storage, _a_part_work) = opened(&a_library);
-    save(
-        &a_storage,
+        .expect("B's engine signs in");
+    save_to(
+        &devices.a_library,
         Save {
-            blocks: vec![note_block(
-                0,
-                0,
-                OrderKey::between(None, None),
-                "Edited on A".to_owned(),
-            )],
+            blocks: (0..20)
+                .map(|number| note_block(0, number, &format!("Block {number}, edited on A")))
+                .collect(),
             ..Save::default()
         },
     );
-    drop(a_storage);
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A pushes its edit");
-    let cursor_before = stored_cursor(&b_part_work);
+    devices.a_syncs(&mut server);
     let part_work_times = engine.time_part_work();
     let stop = Arc::new(AtomicBool::new(false));
-    let app = app_refusing_every_item(app_end, Arc::clone(&stop));
+    let refused_block = ContentId::Block(block_id(0, 0));
+    let app = app_refusing_a_block(app_end, b_storage, refused_block, Arc::clone(&stop));
 
     let done = engine
         .run_round(
@@ -218,12 +144,19 @@ fn a_slice_refused_three_times_waits_for_the_next_round_and_stores_no_cursor() {
             &mut AppSide::OnAnotherThread,
             RoundEnd::AtRest,
         )
-        .expect("B pulls A's edit and its app refuses it");
+        .expect("B pulls A's edits and its app refuses the first slice");
     stop.store(true, Ordering::Relaxed);
     app.join().expect("the app's thread ends");
 
-    assert_eq!(done.remote_changes, [1, 1, 1]);
-    assert_eq!(stored_cursor(&b_part_work), cursor_before);
+    assert_eq!(done.remote_changes, [16, 16, 16, 4]);
+    assert_eq!(
+        stored_cursor(&b_part_work),
+        Some(Cursor {
+            generation: Generation::SMALLEST,
+            seq: Sequence::new(22).expect("a sequence"),
+            floor: Sequence::SMALLEST,
+        })
+    );
     assert!(
         !part_work_times
             .taken()
@@ -242,10 +175,7 @@ fn a_device_with_20_152_records_queued_pushes_them_in_seven_rounds() {
     make_library_file(library_of_notes(&blocks_of_notes), &library_file).expect("A's library");
     let mut keys = TestKeyStore::default();
     let (storage, part_work) = opened(&library_file);
-    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
 
     let done = engine
         .run_round(

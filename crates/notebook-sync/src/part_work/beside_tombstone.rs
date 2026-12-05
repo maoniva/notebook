@@ -1,48 +1,43 @@
 use notebook_store::{Content, ContentId, PartTransaction, StoreError};
+use sync_protocol::Version;
 
 use super::{BESIDE_TOMBSTONE_RECORDS, PartWorkAnswer};
-use crate::sync_tables::{empty_agreed_base, note_of, read_agreed_children};
+use crate::sync_tables::{read_agreed_children, write_tombstone_version, write_version};
 
 pub fn queue_beside_tombstone(
     transaction: &mut PartTransaction<'_>,
     record: ContentId,
+    version: Version,
     after: Option<ContentId>,
 ) -> Result<PartWorkAnswer, StoreError> {
-    let note = transaction
-        .read_content(record)?
-        .content
-        .as_ref()
-        .and_then(note_of);
-    let mut queued = Vec::new();
-    let Some(note) = note else {
-        return Ok(PartWorkAnswer::QueuedBeside { queued, last: None });
-    };
     let mut beside = Vec::new();
-    if after.is_none() {
-        if let Some(Content::Note(stored)) =
-            transaction.read_content(ContentId::Note(note))?.content
-        {
-            beside.push(ContentId::Notebook(stored.notebook));
+    let mut last = None;
+    match transaction.read_content(record)?.content {
+        Some(Content::Block(note_block)) => beside.push(ContentId::Note(note_block.note)),
+        Some(Content::Note(note)) => {
+            if after.is_none() {
+                beside.push(ContentId::Notebook(note.notebook));
+            }
+            let room = BESIDE_TOMBSTONE_RECORDS - u32::try_from(beside.len()).unwrap_or(0);
+            let blocks = read_agreed_children(transaction, record, after, room)?;
+            last = blocks
+                .last()
+                .map(|(block, _)| *block)
+                .filter(|_| blocks.len() == room as usize);
+            beside.extend(blocks.into_iter().map(|(block, _)| block));
         }
-        beside.push(ContentId::Note(note));
+        Some(Content::Notebook(_)) | None => {}
     }
-    let blocks = read_agreed_children(
-        transaction,
-        ContentId::Note(note),
-        after,
-        BESIDE_TOMBSTONE_RECORDS,
-    )?;
-    let last = blocks
-        .last()
-        .map(|(block, _)| *block)
-        .filter(|_| blocks.len() == BESIDE_TOMBSTONE_RECORDS as usize);
-    beside.extend(blocks.into_iter().map(|(block, _)| block));
+    let mut queued = Vec::new();
     for id in beside {
-        if id != record && transaction.read_content(id)?.content.is_some() {
+        if transaction.read_content(id)?.content.is_some() {
             transaction.queue_change(id)?;
-            empty_agreed_base(transaction, id)?;
+            write_version(transaction, id, None)?;
             queued.push(id);
         }
+    }
+    if last.is_none() {
+        write_tombstone_version(transaction, record, version)?;
     }
     Ok(PartWorkAnswer::QueuedBeside { queued, last })
 }

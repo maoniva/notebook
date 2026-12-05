@@ -2,13 +2,11 @@ use host_test::TestKeyStore;
 use notebook_store::Save;
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync::{RoundEnding, SYNC_FILE_PART};
-use notebook_sync_contract::ToEngine;
-use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, RoundEnd, sync_library_file,
-};
+use notebook_test_support::sync_harness::{AppSide, HarnessServer, RoundEnd, sync_library_file};
 use notebook_test_support::{ScratchFolder, make_library_file};
 
 use crate::opened_library::opened;
+use crate::two_devices::engine_in_foreground;
 
 #[test]
 fn a_round_whose_storage_fails_ends_in_a_failure_on_the_device() {
@@ -16,10 +14,7 @@ fn a_round_whose_storage_fails_ends_in_a_failure_on_the_device() {
     let (storage, part_work) =
         start_storage_thread_with_file_parts(vec![SYNC_FILE_PART]).expect("a storage thread");
     let mut keys = TestKeyStore::default();
-    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
 
     let done = engine
         .run_round(
@@ -46,10 +41,7 @@ fn a_round_that_leaves_a_library_the_server_no_longer_has_ends_without_a_failure
     make_library_file(Save::default(), &younger_library).expect("the younger device's library");
     let mut keys = TestKeyStore::default();
     let (storage, part_work) = opened(&younger_library);
-    let (mut engine, app_end) = DeviceEngine::new(part_work, 2);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let (mut engine, _app_end) = engine_in_foreground(part_work, 2);
     engine
         .run_round(
             server.contract(),

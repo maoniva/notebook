@@ -8,10 +8,13 @@ use notebook_store::{
 use sync_protocol::{Cursor, Generation, Version};
 
 mod beside_tombstone;
+mod losing_blocks;
 mod queue_reading;
 mod reading_beside;
 
 use beside_tombstone::queue_beside_tombstone;
+pub use losing_blocks::NoteLosingBlocks;
+use losing_blocks::read_notes_losing_blocks;
 use queue_reading::read_queued_records;
 use reading_beside::read_beside;
 
@@ -20,7 +23,7 @@ use crate::sync_tables::{
     Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, forget_agreed,
     forget_left_library, point_at_library, read_agreed, read_cursor, read_sync_library,
     read_unconfirmed, start_pull_from_start, write_agreed, write_cursor, write_session,
-    write_version,
+    write_tombstone_version, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -66,13 +69,16 @@ pub enum SyncPartWork {
     },
     /// Mark the records of a page pulled from the start as held by the server.
     ConfirmRecords(Vec<ContentId>),
-    /// Read which of these notes the file holds with no block.
-    ReadNotesWithoutBlocks(Vec<NoteId>),
-    /// Queue what `record`, answered `tombstone`, needs that the file holds: its note and the note's notebook, when
-    /// `after` is `None`, and up to [`BESIDE_TOMBSTONE_RECORDS`] of the note's other agreed blocks after `after`.
+    /// Queue what `record`, answered `tombstone` at `version`, needs that the file holds, each with its version
+    /// forgotten and its base kept so that it is sent and merges as before: a block's note; a note's notebook, when
+    /// `after` is `None`, and its agreed blocks after `after`; at most [`BESIDE_TOMBSTONE_RECORDS`] records a piece.
+    /// The last piece stores the tombstone's version for `record`, so that a round ending before it sends `record`
+    /// against its old version again, and is answered `tombstone` again.
     QueueBesideTombstone {
         /// The record answered `tombstone`.
         record: ContentId,
+        /// The tombstone's version.
+        version: Version,
         /// The block to queue after, or `None` for the first piece.
         after: Option<ContentId>,
     },
@@ -114,6 +120,14 @@ pub enum PushedRecord {
         /// The version to send against next.
         version: Option<Version>,
     },
+    /// Answered `tombstone`: the record is sent again against the tombstone's version, with an empty base, as the
+    /// server holds no copy of it to merge against.
+    Tombstoned {
+        /// The record.
+        id: ContentId,
+        /// The tombstone's version.
+        version: Version,
+    },
 }
 
 /// A record a merge reads, with its place in the server's copy when it is a block.
@@ -144,6 +158,9 @@ pub struct MergeReading {
     pub related: Vec<ReadRecord>,
     /// The notebooks the server deleted that hold a note on this device.
     pub notebooks_holding_notes: Vec<NotebookId>,
+    /// Each note not in Recently Deleted that a block read leaves: a block of it here whose server's copy is gone or
+    /// is in another note.
+    pub notes_losing_blocks: Vec<NoteLosingBlocks>,
 }
 
 /// A place in a note as stored: the block that holds it and the order key after it.
@@ -204,8 +221,6 @@ pub enum PartWorkAnswer {
     StarterToDrop(Vec<(ContentId, Option<ChangeNumber>)>),
     /// The records still unconfirmed, in order.
     Unconfirmed(Vec<ContentId>),
-    /// The notes the file holds with no block.
-    NotesWithoutBlocks(Vec<NoteId>),
     /// The records queued beside a record answered `tombstone`, and the last block read when more may follow.
     QueuedBeside {
         /// The records queued.
@@ -275,31 +290,16 @@ impl SyncPartWork {
                 confirm_records(transaction, records)?;
                 Ok(PartWorkAnswer::Done)
             }
-            Self::QueueBesideTombstone { record, after } => {
-                queue_beside_tombstone(transaction, *record, *after)
-            }
-            Self::ReadNotesWithoutBlocks(notes) => Ok(PartWorkAnswer::NotesWithoutBlocks(
-                read_notes_without_blocks(transaction, notes)?,
-            )),
+            Self::QueueBesideTombstone {
+                record,
+                version,
+                after,
+            } => queue_beside_tombstone(transaction, *record, *version, *after),
             Self::ReadUnconfirmed { after, count } => Ok(PartWorkAnswer::Unconfirmed(
                 read_unconfirmed(transaction, *after, *count)?,
             )),
         }
     }
-}
-
-fn read_notes_without_blocks(
-    transaction: &mut PartTransaction<'_>,
-    notes: &[NoteId],
-) -> Result<Vec<NoteId>, StoreError> {
-    let mut without_blocks = Vec::new();
-    for note in notes {
-        let stored = transaction.read_content(ContentId::Note(*note))?;
-        if stored.content.is_some() && !transaction.read_note_holds_a_block(*note)? {
-            without_blocks.push(*note);
-        }
-    }
-    Ok(without_blocks)
 }
 
 fn read_for_merge(
@@ -344,6 +344,7 @@ fn read_for_merge(
             reading.notebooks.push((notebook, change_number));
         }
     }
+    reading.notes_losing_blocks = read_notes_losing_blocks(transaction, to_read, &reading.records)?;
     Ok(reading)
 }
 
@@ -393,6 +394,9 @@ fn store_pushed(
             transaction.settle_change(*id, *change_number)?;
         }
         PushedRecord::VersionMoved { id, version } => write_version(transaction, *id, *version)?,
+        PushedRecord::Tombstoned { id, version } => {
+            write_tombstone_version(transaction, *id, *version)?;
+        }
     }
     Ok(())
 }

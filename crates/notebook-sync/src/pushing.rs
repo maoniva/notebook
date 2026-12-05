@@ -173,13 +173,7 @@ impl PushBatch {
                     id: record.id,
                     version: None,
                 }),
-                PushResult::Tombstone { version, .. } => {
-                    tombstoned.push(record.id);
-                    pushed.push(PushedRecord::VersionMoved {
-                        id: record.id,
-                        version: Some(version),
-                    });
-                }
+                PushResult::Tombstone { version, .. } => tombstoned.push((record.id, version)),
             }
         }
         PushResults {
@@ -197,8 +191,8 @@ pub struct PushResults {
     pub pushed: Vec<PushedRecord>,
     /// The server's copies of the records that conflicted.
     pub conflicts: Vec<ServerRecord>,
-    /// The records answered `tombstone`.
-    pub tombstoned: Vec<ContentId>,
+    /// The records answered `tombstone`, each with the tombstone's version, whose storing is left to the caller.
+    pub tombstoned: Vec<(ContentId, Version)>,
 }
 
 const fn kind_rank(id: ContentId) -> u8 {

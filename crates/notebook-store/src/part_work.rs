@@ -1,7 +1,7 @@
 use std::fmt;
 use std::sync::mpsc::Sender;
 
-use notebook_model::{Block, NoteId, NotebookId, OrderKey};
+use notebook_model::{Block, BlockId, NoteId, NotebookId, OrderKey};
 
 use crate::change_queue::{
     self, ChangeNumber, ContentId, QueuedChange, StoredContent, read_content,
@@ -109,13 +109,17 @@ impl<'a> PartTransaction<'a> {
         change_queue::notebook_holds_notes(&mut self.database, notebook)
     }
 
-    /// Whether `note` holds any block.
+    /// Up to `count` of the blocks of `note`, by id.
     ///
     /// # Errors
     ///
-    /// Returns the database's failure.
-    pub fn read_note_holds_a_block(&mut self, note: NoteId) -> Result<bool, StoreError> {
-        change_queue::note_holds_a_block(&mut self.database, note)
+    /// Returns the database's failure, or a row that cannot be read.
+    pub fn read_block_ids_of_note(
+        &mut self,
+        note: NoteId,
+        count: u32,
+    ) -> Result<Vec<BlockId>, StoreError> {
+        change_queue::block_ids_of_note(&mut self.database, note, count)
     }
 
     /// Every notebook, by id.

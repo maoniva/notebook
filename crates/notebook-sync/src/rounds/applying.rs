@@ -1,16 +1,11 @@
-use notebook_model::{Block, BlockId, BlockParts, Indent, Kind, NoteBlock, NoteId, OrderKey};
-use notebook_store::{Content, ContentId, RemoteChange, RemoteItem};
+use notebook_store::{ContentId, RemoteChange};
 use notebook_sync_contract::{RemoteChangeNumber, ToApp};
 use sync_protocol::Cursor;
 
-use super::{
-    AfterApplying, Applying, Awaited, NOTES_READ_FOR_BLOCKS, RoundState, RoundStep, SLICE_ATTEMPTS,
-    SyncRounds,
-};
+use super::{AfterApplying, Applying, Awaited, RoundState, RoundStep, SLICE_ATTEMPTS, SyncRounds};
 use crate::merging::{merged_slice, record_to_read};
-use crate::part_work::{MergeReading, PartWorkAnswer, ReceiptRecord, SyncPartWork, SyncReceipt};
+use crate::part_work::{MergeReading, PartWorkAnswer, SyncPartWork, SyncReceipt};
 use crate::pulling::{PulledRecord, slice_length};
-use crate::sync_tables::note_of;
 use notebook_sync_contract::SyncStatus;
 
 impl SyncRounds {
@@ -26,7 +21,6 @@ impl SyncRounds {
                 .filter(|pulled| pulled.copy.is_none())
                 .map(|pulled| pulled.id)
                 .collect(),
-            notes_losing_blocks: Vec::new(),
             waiting: records,
             slice: Vec::new(),
             attempts: 0,
@@ -62,9 +56,6 @@ impl SyncRounds {
             (Awaited::ReadForMerge, PartWorkAnswer::ForMerge(reading)) => {
                 self.send_remote_change(applying, &reading);
             }
-            (Awaited::NotesWithoutBlocks, PartWorkAnswer::NotesWithoutBlocks(notes)) => {
-                self.give_empty_blocks(applying, &notes);
-            }
             (Awaited::CursorWritten, PartWorkAnswer::Done) => {
                 applying.cursor_stored = true;
                 self.after_page(applying.then);
@@ -74,11 +65,6 @@ impl SyncRounds {
     }
 
     pub(super) fn send_remote_change(&mut self, mut applying: Applying, reading: &MergeReading) {
-        for note in notes_losing_blocks(&applying.slice, reading) {
-            if !applying.notes_losing_blocks.contains(&note) {
-                applying.notes_losing_blocks.push(note);
-            }
-        }
         let mut items = Vec::new();
         let mut records = Vec::new();
         let sources = &mut self.sources;
@@ -101,9 +87,9 @@ impl SyncRounds {
             return;
         }
         let ends_page = applying.waiting.is_empty();
-        let cursor = applying.cursor.filter(|_| {
-            ends_page && !self.cursor_waits() && applying.notes_losing_blocks.is_empty()
-        });
+        let cursor = applying
+            .cursor
+            .filter(|_| ends_page && !self.cursor_waits());
         let change = RemoteChangeNumber(self.next_change);
         self.next_change += 1;
         applying.awaited = Awaited::ChangeApplied(change);
@@ -134,13 +120,6 @@ impl SyncRounds {
             return;
         };
         let awaited = applying.awaited;
-        if awaited == Awaited::BlocksGiven(change)
-            && let RoundState::Applying(applying) =
-                std::mem::replace(&mut self.state, RoundState::Resting)
-        {
-            self.finish_page(applying);
-            return;
-        }
         if awaited != Awaited::ChangeApplied(change) {
             return;
         }
@@ -165,17 +144,6 @@ impl SyncRounds {
     }
 
     pub(super) fn finish_page(&mut self, mut applying: Applying) {
-        if !applying.notes_losing_blocks.is_empty() {
-            let losing = &mut applying.notes_losing_blocks;
-            let rest = losing.split_off(losing.len().min(NOTES_READ_FOR_BLOCKS));
-            let notes = std::mem::replace(losing, rest);
-            applying.awaited = Awaited::NotesWithoutBlocks;
-            self.state = RoundState::Applying(applying);
-            self.steps.push_back(RoundStep::RunPartWork(
-                SyncPartWork::ReadNotesWithoutBlocks(notes),
-            ));
-            return;
-        }
         match applying.cursor {
             Some(cursor) if !applying.cursor_stored && !self.cursor_waits() => {
                 applying.awaited = Awaited::CursorWritten;
@@ -187,43 +155,6 @@ impl SyncRounds {
         }
     }
 
-    fn give_empty_blocks(&mut self, mut applying: Applying, notes: &[NoteId]) {
-        if notes.is_empty() {
-            self.finish_page(applying);
-            return;
-        }
-        let items: Vec<RemoteItem> = notes
-            .iter()
-            .map(|note| {
-                let block = empty_body_block(*note);
-                RemoteItem::alone(
-                    ContentId::Block(block.block.id()),
-                    Some(Content::Block(block)),
-                    None,
-                    true,
-                )
-            })
-            .collect();
-        let records = items
-            .iter()
-            .map(|item| (item.id, ReceiptRecord::Unchanged))
-            .collect();
-        let change = RemoteChangeNumber(self.next_change);
-        self.next_change += 1;
-        applying.awaited = Awaited::BlocksGiven(change);
-        self.state = RoundState::Applying(applying);
-        self.steps.push_back(RoundStep::Tell(ToApp::RemoteChange {
-            change,
-            remote_change: RemoteChange {
-                items,
-                receipt: Box::new(SyncReceipt {
-                    records,
-                    cursor: None,
-                }),
-            },
-        }));
-    }
-
     pub(super) fn after_page(&mut self, then: AfterApplying) {
         match then {
             AfterApplying::PullNext(cursor) => self.pull(cursor),
@@ -232,35 +163,5 @@ impl SyncRounds {
                 self.read_unconfirmed(after, cursor);
             }
         }
-    }
-}
-
-fn notes_losing_blocks(slice: &[PulledRecord], reading: &MergeReading) -> Vec<NoteId> {
-    slice
-        .iter()
-        .filter_map(|pulled| {
-            let stored = reading
-                .records
-                .iter()
-                .find(|record| record.id == pulled.id)?;
-            let stored_note = note_of(stored.stored.content.as_ref()?)?;
-            let server_note = pulled.copy.as_ref().and_then(|copy| note_of(&copy.content));
-            (server_note != Some(stored_note)).then_some(stored_note)
-        })
-        .collect()
-}
-
-fn empty_body_block(note: NoteId) -> NoteBlock {
-    NoteBlock {
-        note,
-        block: Block::new(BlockParts {
-            id: BlockId::new(note.id()),
-            order_key: OrderKey::between(None, None),
-            kind: Kind::Body,
-            indent: Indent::new(0).expect("0 is an indent"),
-            text: String::new(),
-            spans: Vec::new(),
-        })
-        .expect("an empty body block is a block"),
     }
 }

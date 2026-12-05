@@ -22,11 +22,20 @@ impl SyncRounds {
         match answer {
             Ok(reply) => {
                 let PushResults {
-                    pushed,
+                    mut pushed,
                     conflicts,
-                    mut tombstoned,
+                    tombstoned,
                 } = batch.results(reply);
-                tombstoned.retain(|id| !self.progress.queued_beside.contains(id));
+                let (queued_beside, tombstoned): (Vec<_>, Vec<_>) =
+                    tombstoned.into_iter().partition(|(id, _)| {
+                        !matches!(id, ContentId::Note(_))
+                            && self.progress.queued_beside.contains(id)
+                    });
+                pushed.extend(
+                    queued_beside
+                        .into_iter()
+                        .map(|(id, version)| PushedRecord::Tombstoned { id, version }),
+                );
                 let pass_answered = PassAnswered {
                     pass,
                     conflicts,
@@ -136,8 +145,8 @@ impl SyncRounds {
             sent,
             ref tombstoned,
         } = pass_answered;
-        if let Some(record) = tombstoned.first().copied() {
-            self.queue_beside(pass_answered, record, None);
+        if !tombstoned.is_empty() {
+            self.queue_beside(pass_answered, None);
         } else if !conflicts.is_empty() {
             let records = opened_records(self.syncing_access(), conflicts, &[]);
             self.leave_out_conflicts_not_opened(conflicts, &records);
@@ -150,16 +159,16 @@ impl SyncRounds {
         }
     }
 
-    fn queue_beside(
-        &mut self,
-        pass_answered: PassAnswered,
-        record: ContentId,
-        after: Option<ContentId>,
-    ) {
+    fn queue_beside(&mut self, pass_answered: PassAnswered, after: Option<ContentId>) {
+        let Some((record, version)) = pass_answered.tombstoned.first().copied() else {
+            self.records_pushed_stored(pass_answered);
+            return;
+        };
         self.state = RoundState::QueueingBeside(pass_answered);
         self.steps
             .push_back(RoundStep::RunPartWork(SyncPartWork::QueueBesideTombstone {
                 record,
+                version,
                 after,
             }));
     }
@@ -171,8 +180,8 @@ impl SyncRounds {
         last: Option<ContentId>,
     ) {
         self.progress.queued_beside.extend(queued);
-        if let (Some(record), Some(last)) = (pass_answered.tombstoned.first().copied(), last) {
-            self.queue_beside(pass_answered, record, Some(last));
+        if last.is_some() {
+            self.queue_beside(pass_answered, last);
             return;
         }
         if !pass_answered.tombstoned.is_empty() {

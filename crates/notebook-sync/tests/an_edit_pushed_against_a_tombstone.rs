@@ -1,226 +1,245 @@
-use std::cell::Cell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use host_test::TestKeyStore;
-use notebook_model::{
-    Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
-};
-use notebook_store::{NoteToPut, NotebookToPut, Save};
-use notebook_sync_contract::{SyncStatus, ToEngine};
+use notebook_store::Save;
+use notebook_sync_contract::SyncStatus;
 use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, sync_library_file,
+    AppSide, HarnessServer, RoundDone, RoundEnd, sync_library_file,
 };
-use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
-
 use sync_protocol::{ServerFailure, SyncServer};
 
 use crate::answered_by::AnsweredBy;
-use crate::opened_library::{opened, save};
+use crate::notes::{block_id, library_of_a_note, note_block, note_id};
+use crate::opened_library::{opened, rows_of};
+use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
 
-const CREATED: i64 = 1_763_500_000_000;
-
-fn id(bytes: [u8; 10]) -> Id {
-    Id::new(Time::from_unix_millis(CREATED), bytes)
-}
-
-fn notebook_id() -> NotebookId {
-    NotebookId::new(id([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn note_id() -> NoteId {
-    NoteId::new(id([2, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn block_id(number: u8) -> BlockId {
-    BlockId::new(id([3, number, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn order_key(number: u8) -> OrderKey {
-    let first = OrderKey::between(None, None);
-    if number == 1 {
-        first
-    } else {
-        OrderKey::between(Some(&first), None)
-    }
-}
-
-fn note_block(number: u8, text: &str) -> NoteBlock {
-    NoteBlock {
-        note: note_id(),
-        block: Block::new(BlockParts {
-            id: block_id(number),
-            order_key: order_key(number),
-            kind: Kind::Body,
-            indent: Indent::new(0).expect("an indent"),
-            text: text.to_owned(),
-            spans: Vec::new(),
-        })
-        .expect("a block"),
-    }
-}
-
-fn library_of_a_note_of_two_blocks() -> Save {
-    Save {
-        notebooks: vec![NotebookToPut {
-            id: notebook_id(),
-            name: "Journal".to_owned(),
-            created: Time::from_unix_millis(CREATED),
-        }],
-        notes: vec![NoteToPut {
-            id: note_id(),
-            notebook: notebook_id(),
-            created: Time::from_unix_millis(CREATED),
-            modified: Time::from_unix_millis(CREATED),
-            written: None,
-            deleted: None,
-        }],
-        blocks: vec![
-            note_block(1, "Plan the launch"),
-            note_block(2, "Book the hall"),
-        ],
-        ..Save::default()
-    }
-}
+const WHOLE_NOTE: [&str; 2] = ["Plan the launch", "Book the hall in May"];
 
 fn texts_of_the_note(library_file: &Path) -> Vec<String> {
-    let (_storage, part_work) = opened(library_file);
-    let rows = LibraryRows::read(&part_work).expect("the rows");
-    rows.notes
+    rows_of(library_file)
+        .notes
         .iter()
-        .filter(|(note, _)| note.id == note_id() && note.deleted.is_none())
+        .filter(|(note, _)| note.id == note_id(0) && note.deleted.is_none())
         .flat_map(|(_, blocks)| blocks.iter().map(|block| block.text().to_owned()))
         .collect()
 }
 
-struct NoteDeletedOnB {
-    a_library: PathBuf,
-    b_library: PathBuf,
-    a_keys: TestKeyStore,
-    b_keys: TestKeyStore,
+fn devices_where_b_deleted_the_note(server: &mut HarnessServer, folder: &str) -> TwoDevices {
+    devices_where_b_deleted_a_note_of(server, folder, &["Plan the launch", "Book the hall"])
 }
 
-fn note_deleted_on_b(server: &mut HarnessServer, folder: &ScratchFolder) -> NoteDeletedOnB {
-    let a_library = folder.path().join("a.sqlite");
-    let b_library = folder.path().join("b.sqlite");
-    make_library_file(library_of_a_note_of_two_blocks(), &a_library).expect("A's library");
-    make_library_file(Save::default(), &b_library).expect("B's library");
-    let mut a_keys = TestKeyStore::default();
-    let mut b_keys = a_keys.another_device();
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A starts a library");
-    sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B joins it");
-    let (b_storage, _b_part_work) = opened(&b_library);
-    save(
-        &b_storage,
+fn devices_where_b_deleted_a_note_of(
+    server: &mut HarnessServer,
+    folder: &str,
+    texts: &[&str],
+) -> TwoDevices {
+    let library = library_of_a_note(texts);
+    let blocks_to_remove = library
+        .blocks
+        .iter()
+        .map(|block| block.block.id())
+        .collect();
+    let devices = TwoDevices::synced(server, folder, library);
+    save_to(
+        &devices.b_library,
         Save {
-            notes_to_remove: vec![note_id()],
-            blocks_to_remove: vec![block_id(1), block_id(2)],
+            notes_to_remove: vec![note_id(0)],
+            blocks_to_remove,
             ..Save::default()
         },
     );
-    drop(b_storage);
-    NoteDeletedOnB {
+    devices
+}
+
+fn edit(library_file: &Path, number: u8, text: &str) {
+    save_to(
+        library_file,
+        Save {
+            blocks: vec![note_block(0, number, text)],
+            ..Save::default()
+        },
+    );
+}
+
+#[derive(Default)]
+struct ARound {
+    end: Option<RoundEnd>,
+    unanswered_push: Option<u32>,
+    b_edit_before_the_second_push: Option<Save>,
+}
+
+fn a_round_after_b_syncs(
+    server: &mut HarnessServer,
+    devices: &mut TwoDevices,
+    round: ARound,
+) -> RoundDone {
+    let TwoDevices {
         a_library,
         b_library,
         a_keys,
         b_keys,
-    }
+        ..
+    } = devices;
+    let (storage, part_work) = opened(a_library);
+    let (mut engine, _app_end) = engine_in_foreground(part_work, 1);
+    let mut b_edit = round.b_edit_before_the_second_push;
+    let mut a_pushes = 0;
+    let mut answering = AnsweredBy::new(server.memory().expect("the in-memory server")).pushes(
+        |server, signed, request| {
+            a_pushes += 1;
+            if a_pushes == 2
+                && let Some(edit) = b_edit.take()
+            {
+                save_to(b_library, edit);
+            }
+            if a_pushes <= 2 {
+                sync_library_file(b_library, b_keys, server, 2).expect("B syncs");
+            }
+            if Some(a_pushes) == round.unanswered_push {
+                return Err(ServerFailure::NoReply);
+            }
+            server.push(signed, request)
+        },
+    );
+    engine
+        .run_round(
+            &mut answering,
+            &mut AppSide::Storage(&storage, a_keys),
+            round.end.unwrap_or(RoundEnd::AtRest),
+        )
+        .expect("A's round runs")
 }
 
 #[test]
 fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note() {
     let mut server = HarnessServer::default();
-    let folder = ScratchFolder::new("tests/an-edit-pushed-against-a-tombstone").expect("a folder");
-    let NoteDeletedOnB {
-        a_library,
-        b_library,
-        mut a_keys,
-        mut b_keys,
-    } = note_deleted_on_b(&mut server, &folder);
-    let (storage, part_work) = opened(&a_library);
-    save(
-        &storage,
-        Save {
-            blocks: vec![note_block(2, "Book the hall in May")],
-            ..Save::default()
-        },
-    );
+    let mut devices =
+        devices_where_b_deleted_the_note(&mut server, "tests/an-edit-pushed-against-a-tombstone");
+    edit(&devices.a_library, 1, "Book the hall in May");
 
-    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
-    engine
-        .run_round_holding_the_first_push(
-            server.contract(),
-            &mut AppSide::Storage(&storage, &mut a_keys),
-            &mut |server| sync_library_file(&b_library, &mut b_keys, server, 2),
-        )
-        .expect("A pulls, B deletes the note for good, and A pushes its edit");
-    drop(engine);
-    drop(storage);
-    sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B syncs");
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs");
+    a_round_after_b_syncs(&mut server, &mut devices, ARound::default());
+    devices.b_syncs(&mut server);
+    devices.a_syncs(&mut server);
 
-    let whole_note = ["Plan the launch", "Book the hall in May"];
-    assert_eq!(texts_of_the_note(&a_library), whole_note);
-    assert_eq!(texts_of_the_note(&b_library), whole_note);
+    assert_eq!(texts_of_the_note(&devices.a_library), WHOLE_NOTE);
+    assert_eq!(texts_of_the_note(&devices.b_library), WHOLE_NOTE);
 }
 
 #[test]
 fn a_note_brought_back_is_sent_whole_though_the_round_ends_before_its_push() {
     let mut server = HarnessServer::default();
-    let folder =
-        ScratchFolder::new("tests/a-note-brought-back-past-a-failed-push").expect("a folder");
-    let NoteDeletedOnB {
-        a_library,
-        b_library,
-        mut a_keys,
-        mut b_keys,
-    } = note_deleted_on_b(&mut server, &folder);
-    let (storage, part_work) = opened(&a_library);
-    save(
-        &storage,
+    let mut devices = devices_where_b_deleted_the_note(
+        &mut server,
+        "tests/a-note-brought-back-past-a-failed-push",
+    );
+    edit(&devices.a_library, 1, "Book the hall in May");
+
+    let done = a_round_after_b_syncs(
+        &mut server,
+        &mut devices,
+        ARound {
+            unanswered_push: Some(2),
+            ..ARound::default()
+        },
+    );
+    devices.a_syncs(&mut server);
+    devices.b_syncs(&mut server);
+    devices.a_syncs(&mut server);
+
+    assert_eq!(done.statuses, [SyncStatus::Offline]);
+    assert_eq!(texts_of_the_note(&devices.a_library), WHOLE_NOTE);
+    assert_eq!(texts_of_the_note(&devices.b_library), WHOLE_NOTE);
+}
+
+#[test]
+fn a_note_brought_back_is_sent_whole_though_the_device_crashes_before_queueing_it() {
+    let mut server = HarnessServer::default();
+    let mut devices =
+        devices_where_b_deleted_the_note(&mut server, "tests/a-note-brought-back-past-a-crash");
+    edit(&devices.a_library, 1, "Book the hall in May");
+
+    let done = a_round_after_b_syncs(
+        &mut server,
+        &mut devices,
+        ARound {
+            end: Some(RoundEnd::CrashBeforePartWork("QueueBesideTombstone")),
+            ..ARound::default()
+        },
+    );
+    devices.a_syncs(&mut server);
+    devices.b_syncs(&mut server);
+    devices.a_syncs(&mut server);
+
+    assert!(done.crashed);
+    assert_eq!(texts_of_the_note(&devices.a_library), WHOLE_NOTE);
+    assert_eq!(texts_of_the_note(&devices.b_library), WHOLE_NOTE);
+}
+
+#[test]
+fn an_edit_whose_note_was_deleted_for_good_before_it_was_pulled_brings_back_the_whole_note() {
+    let mut server = HarnessServer::default();
+    let mut devices =
+        devices_where_b_deleted_the_note(&mut server, "tests/an-edit-pulling-its-notes-deletion");
+    devices.b_syncs(&mut server);
+    edit(&devices.a_library, 1, "Book the hall in May");
+
+    devices.a_syncs(&mut server);
+    devices.b_syncs(&mut server);
+
+    assert_eq!(texts_of_the_note(&devices.a_library), WHOLE_NOTE);
+    assert_eq!(texts_of_the_note(&devices.b_library), WHOLE_NOTE);
+}
+
+#[test]
+fn a_block_brought_back_alone_leaves_the_rest_of_its_note_to_merge_as_before() {
+    let mut server = HarnessServer::default();
+    let mut devices = TwoDevices::synced(
+        &mut server,
+        "tests/a-block-brought-back-alone",
+        library_of_a_note(&["Plan the launch", "Book the hall"]),
+    );
+    save_to(
+        &devices.b_library,
         Save {
-            blocks: vec![note_block(2, "Book the hall in May")],
+            blocks_to_remove: vec![block_id(0, 0)],
             ..Save::default()
         },
     );
-    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
-    let a_pushes = Cell::new(None::<u32>);
-    let mut second_push_unanswered = AnsweredBy::new(
-        server.memory().expect("the in-memory server"),
-    )
-    .pushes(|server, signed, request| {
-        a_pushes.set(a_pushes.get().map(|pushes| pushes + 1));
-        if a_pushes.get() == Some(2) {
-            return Err(ServerFailure::NoReply);
-        }
-        server.push(signed, request)
-    });
+    edit(&devices.a_library, 0, "Plan the launch in May");
 
-    let done = engine
-        .run_round_holding_the_first_push(
-            &mut second_push_unanswered,
-            &mut AppSide::Storage(&storage, &mut a_keys),
-            &mut |server| {
-                sync_library_file(&b_library, &mut b_keys, server, 2)?;
-                a_pushes.set(Some(0));
-                Ok(())
-            },
-        )
-        .expect("A pushes its edit against the tombstone, and its next push is unanswered");
-    drop(second_push_unanswered);
-    drop(engine);
-    drop(storage);
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs again");
-    sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B syncs");
-    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs");
+    a_round_after_b_syncs(
+        &mut server,
+        &mut devices,
+        ARound {
+            b_edit_before_the_second_push: Some(Save {
+                blocks: vec![note_block(0, 1, "Book the hall for 80")],
+                ..Save::default()
+            }),
+            ..ARound::default()
+        },
+    );
+    devices.b_syncs(&mut server);
+    devices.a_syncs(&mut server);
 
-    assert_eq!(done.statuses, [SyncStatus::Offline], "{:?}", done.endings);
-    let whole_note = ["Plan the launch", "Book the hall in May"];
-    assert_eq!(texts_of_the_note(&a_library), whole_note);
-    assert_eq!(texts_of_the_note(&b_library), whole_note);
+    let merged = ["Plan the launch in May", "Book the hall for 80"];
+    assert_eq!(texts_of_the_note(&devices.a_library), merged);
+    assert_eq!(texts_of_the_note(&devices.b_library), merged);
+}
+
+#[test]
+fn a_note_of_100_blocks_is_brought_back_at_most_64_records_to_a_piece_of_part_work() {
+    let mut server = HarnessServer::default();
+    let texts: Vec<String> = (0..100).map(|number| format!("Line {number}")).collect();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let mut devices = devices_where_b_deleted_a_note_of(
+        &mut server,
+        "tests/a-note-of-100-blocks-brought-back",
+        &texts,
+    );
+    edit(&devices.a_library, 1, "Line 1, edited on A");
+
+    let done = a_round_after_b_syncs(&mut server, &mut devices, ARound::default());
+    devices.b_syncs(&mut server);
+
+    assert_eq!(done.queued_beside_tombstones, [1, 64, 37]);
+    assert_eq!(texts_of_the_note(&devices.b_library).len(), 100);
 }

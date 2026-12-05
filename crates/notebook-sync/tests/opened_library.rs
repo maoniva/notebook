@@ -5,25 +5,18 @@ use notebook_store::{
     ChangeNumber, ContentId, PartWorkSender, RequestNumber, Save, Storage, StorageAnswer,
     StorageRequest,
 };
-use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync::{PartWorkAnswer, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob};
+use notebook_sync::{PartWorkAnswer, SyncPartWork, SyncPartWorkJob};
+use notebook_test_support::LibraryRows;
+use notebook_test_support::sync_harness::open_library_file;
+use sync_protocol::Cursor;
 
-/// The storage thread of the library file at `library_file`, opened, with the sync engine's file part.
 pub fn opened(library_file: &Path) -> (Storage, PartWorkSender) {
-    let (storage, part_work) =
-        start_storage_thread_with_file_parts(vec![SYNC_FILE_PART]).expect("a storage thread");
-    storage
-        .send(
-            RequestNumber(1),
-            StorageRequest::Open(library_file.to_path_buf()),
-        )
-        .expect("the storage thread runs");
-    let opened = storage.wait_for_reply().map(|reply| reply.answer);
-    assert!(
-        matches!(opened, Some(Ok(StorageAnswer::Opened))),
-        "{opened:?}"
-    );
-    (storage, part_work)
+    open_library_file(library_file).expect("the library file opens")
+}
+
+pub fn rows_of(library_file: &Path) -> LibraryRows {
+    let (_storage, part_work) = opened(library_file);
+    LibraryRows::read(&part_work).expect("the rows")
 }
 
 /// Saves `save` through `storage`, as the app does after an edit.
@@ -37,22 +30,35 @@ pub fn save(storage: &Storage, save: Save) {
 
 /// The records the change queue holds, oldest change first, of its first 64 rows.
 pub fn queued_records(part_work: &PartWorkSender) -> Vec<ContentId> {
-    let (answer, answered) = mpsc::channel();
-    part_work
-        .send(Box::new(SyncPartWorkJob::new(
-            SyncPartWork::ReadChangeQueue {
-                after: ChangeNumber(0),
-                count: 64,
-            },
-            move |result| {
-                let _taken = answer.send(result);
-            },
-        )))
-        .expect("the storage thread runs");
-    match answered.recv().expect("the part work is answered") {
+    let read = SyncPartWork::ReadChangeQueue {
+        after: ChangeNumber(0),
+        count: 64,
+    };
+    match run(part_work, read) {
         Ok(PartWorkAnswer::ChangeQueue(rows)) => {
             rows.into_iter().map(|row| row.change.id).collect()
         }
         other => panic!("the change queue is not read: {other:?}"),
     }
+}
+
+/// The cursor the library file holds.
+pub fn stored_cursor(part_work: &PartWorkSender) -> Option<Cursor> {
+    match run(part_work, SyncPartWork::ReadCursor) {
+        Ok(PartWorkAnswer::Cursor(cursor)) => cursor,
+        other => panic!("the cursor is not read: {other:?}"),
+    }
+}
+
+fn run(
+    part_work: &PartWorkSender,
+    work: SyncPartWork,
+) -> Result<PartWorkAnswer, notebook_store::StoreError> {
+    let (answer, answered) = mpsc::channel();
+    part_work
+        .send(Box::new(SyncPartWorkJob::new(work, move |result| {
+            let _taken = answer.send(result);
+        })))
+        .expect("the storage thread runs");
+    answered.recv().expect("the part work is answered")
 }

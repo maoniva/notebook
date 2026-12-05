@@ -1,18 +1,15 @@
 use std::sync::atomic::Ordering;
 
-use notebook_sync::{PushedRecord, RoundStep, SyncPartWork};
+use notebook_sync::{PartWorkAnswer, PushedRecord, RoundStep, SyncPartWork};
 use notebook_sync_contract::{ToApp, ToEngine};
 use sync_protocol::{PushRequest, SignedIn};
 use sync_test_server::contract::ContractServer;
 
-use super::{AppSide, DeviceEngine, RoundDone, RoundEnd, lock};
+use super::{AppSide, DeviceEngine, RoundDone, RoundEnd, TimedPartWork, lock};
 
-type BeforeFirstPush<'a> = &'a mut dyn FnMut(&mut dyn ContractServer) -> Result<(), String>;
-
-struct RoundRun<'s, 'a> {
+struct RoundRun<'s> {
     server: &'s mut dyn ContractServer,
     end: RoundEnd,
-    before_first_push: BeforeFirstPush<'a>,
     done: RoundDone,
 }
 
@@ -32,28 +29,6 @@ impl DeviceEngine {
         let run = RoundRun {
             server,
             end,
-            before_first_push: &mut |_server| Ok(()),
-            done: RoundDone::default(),
-        };
-        self.run_steps(run, app)
-    }
-
-    /// Runs a round until the engine rests, as [`Self::run_round`] does, but holds its first push until
-    /// `before_push` has done its work on the server, as another device syncing between this one's pull and its push.
-    ///
-    /// # Errors
-    ///
-    /// Says why when the engine waits for an app that sends nothing, storage fails, or `before_push` fails.
-    pub fn run_round_holding_the_first_push(
-        &mut self,
-        server: &mut dyn ContractServer,
-        app: &mut AppSide<'_>,
-        before_push: BeforeFirstPush<'_>,
-    ) -> Result<RoundDone, String> {
-        let run = RoundRun {
-            server,
-            end: RoundEnd::AtRest,
-            before_first_push: before_push,
             done: RoundDone::default(),
         };
         self.run_steps(run, app)
@@ -61,7 +36,7 @@ impl DeviceEngine {
 
     fn run_steps(
         &mut self,
-        mut run: RoundRun<'_, '_>,
+        mut run: RoundRun<'_>,
         app: &mut AppSide<'_>,
     ) -> Result<RoundDone, String> {
         self.rounds.want_round();
@@ -79,23 +54,30 @@ impl DeviceEngine {
                     let answer = run.server.pull(signed, &request);
                     self.rounds.take_pull_answer(answer);
                 }
-                RoundStep::Push(signed, request) => self.push(&mut run, signed, &request)?,
+                RoundStep::Push(signed, request) => self.push(&mut run, signed, &request),
                 RoundStep::Account(request) => {
                     let answer = request.ask(&mut *run.server);
                     self.rounds.take_account_answer(answer);
                 }
                 RoundStep::RunPartWork(work) => {
-                    if run.end == RoundEnd::CrashBeforeBasesAreStored && stores_bases(&work) {
+                    if crashes_before(run.end, &work) {
                         run.done.crashed = true;
                         return Ok(run.done);
                     }
                     run.done.records_pushed += records_pushed(&work);
                     let answer = self.run_part_work(work)?;
+                    if let Ok(PartWorkAnswer::QueuedBeside { queued, .. }) = &answer {
+                        run.done.queued_beside_tombstones.push(queued.len());
+                    }
                     self.rounds.take_part_work_answer(answer);
                 }
                 RoundStep::Tell(message) => {
                     note_told(&mut run.done, &message);
                     self.tell_app(message, app)?;
+                    if run.end == RoundEnd::CrashAfterRemoteChanges(run.done.remote_changes.len()) {
+                        run.done.crashed = true;
+                        return Ok(run.done);
+                    }
                 }
                 RoundStep::Wait => self.wait_for_the_app(app)?,
                 RoundStep::Rest => {
@@ -106,15 +88,7 @@ impl DeviceEngine {
         }
     }
 
-    fn push(
-        &mut self,
-        run: &mut RoundRun<'_, '_>,
-        signed: SignedIn,
-        request: &PushRequest,
-    ) -> Result<(), String> {
-        if run.done.pushes == 0 {
-            (run.before_first_push)(&mut *run.server)?;
-        }
+    fn push(&mut self, run: &mut RoundRun<'_>, signed: SignedIn, request: &PushRequest) {
         run.done.pushes += 1;
         if run.end == RoundEnd::AtRestLosingThePushReply && !run.done.push_reply_lost {
             run.done.push_reply_lost = true;
@@ -122,7 +96,6 @@ impl DeviceEngine {
         }
         let answer = run.server.push(signed, request);
         self.rounds.take_push_answer(answer);
-        Ok(())
     }
 
     fn let_requests_take_time(&self, end: RoundEnd, step: &RoundStep) {
@@ -159,6 +132,14 @@ fn records_pushed(work: &SyncPartWork) -> usize {
             )
         })
         .count()
+}
+
+fn crashes_before(end: RoundEnd, work: &SyncPartWork) -> bool {
+    match end {
+        RoundEnd::CrashBeforeBasesAreStored => stores_bases(work),
+        RoundEnd::CrashBeforePartWork(kind) => TimedPartWork::of(work).kind == kind,
+        _ => false,
+    }
 }
 
 fn stores_bases(work: &SyncPartWork) -> bool {

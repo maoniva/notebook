@@ -12,6 +12,12 @@ pub enum RoundEnd {
     AtRestLosingThePushReply,
     /// When the engine rests, each request it sent taking this many milliseconds of the device's clock.
     AtRestWithRequestsTaking(u64),
+    /// When the engine would run the first piece of part work of this kind, as [`super::TimedPartWork`] names it:
+    /// the device crashes there.
+    CrashBeforePartWork(&'static str),
+    /// Once storage has written this many remote changes: the device crashes there, before the engine hears of the
+    /// last.
+    CrashAfterRemoteChanges(usize),
 }
 
 /// What a round the harness stepped did.
@@ -33,6 +39,8 @@ pub struct RoundDone {
     pub statuses: Vec<SyncStatus>,
     /// How each round the engine ran ended, in order.
     pub endings: Vec<RoundEnding>,
+    /// How many records each piece of part work queued beside a record answered `tombstone`, in order.
+    pub queued_beside_tombstones: Vec<usize>,
 }
 
 impl RoundDone {

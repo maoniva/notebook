@@ -1,78 +1,22 @@
 use host_test::TestKeyStore;
-use notebook_model::{
-    Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
-};
-use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, Save};
+use notebook_store::{Content, ContentId, Save};
 use notebook_sync::{SyncAccess, payload, record_kind, record_name};
-use notebook_sync_contract::{SyncStatus, ToEngine};
-use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, RoundEnd, library_key,
-};
+use notebook_sync_contract::SyncStatus;
+use notebook_test_support::sync_harness::{AppSide, HarnessServer, RoundEnd, library_key};
 use notebook_test_support::{ScratchFolder, make_library_file};
 use sync_protocol::{
     Cursor, Generation, LibraryKey, PullRequest, PushRequest, PushResult, RecordKind, RecordName,
     RecordPayload, RecordSave, Sequence, SignedIn, SyncServer, Writer,
 };
 
+use crate::notes::{block_id, library_of_a_note, note_block};
 use crate::opened_library::{opened, queued_records, save};
-
-const CREATED: i64 = 1_763_500_000_000;
-
-fn id(bytes: [u8; 10]) -> Id {
-    Id::new(Time::from_unix_millis(CREATED), bytes)
-}
-
-fn notebook_id() -> NotebookId {
-    NotebookId::new(id([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn note_id() -> NoteId {
-    NoteId::new(id([2, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn block_id() -> BlockId {
-    BlockId::new(id([3, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn note_block(text: &str) -> NoteBlock {
-    NoteBlock {
-        note: note_id(),
-        block: Block::new(BlockParts {
-            id: block_id(),
-            order_key: OrderKey::between(None, None),
-            kind: Kind::Body,
-            indent: Indent::new(0).expect("an indent"),
-            text: text.to_owned(),
-            spans: Vec::new(),
-        })
-        .expect("a block"),
-    }
-}
-
-fn library_of_one_block() -> Save {
-    Save {
-        notebooks: vec![NotebookToPut {
-            id: notebook_id(),
-            name: "Journal".to_owned(),
-            created: Time::from_unix_millis(CREATED),
-        }],
-        notes: vec![NoteToPut {
-            id: note_id(),
-            notebook: notebook_id(),
-            created: Time::from_unix_millis(CREATED),
-            modified: Time::from_unix_millis(CREATED),
-            written: None,
-            deleted: None,
-        }],
-        blocks: vec![note_block("As first written")],
-        ..Save::default()
-    }
-}
+use crate::two_devices::engine_in_foreground;
 
 fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, key: &LibraryKey) {
     let writer = Writer::parse("a-newer-device").expect("a writer");
     let access = SyncAccess::new(signed, key, writer.clone());
-    let name = RecordName::parse(&record_name(ContentId::Block(block_id()))).expect("a name");
+    let name = RecordName::parse(&record_name(ContentId::Block(block_id(0, 0)))).expect("a name");
     let start = Cursor {
         generation: Generation::SMALLEST,
         seq: Sequence::SMALLEST,
@@ -87,14 +31,14 @@ fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, 
         .find(|record| record.name == name)
         .map(|record| record.version)
         .expect("the server holds the block");
-    let mut newer = payload(&Content::Block(note_block("Written by a newer app")));
+    let mut newer = payload(&Content::Block(note_block(0, 0, "Written by a newer app")));
     newer[0] = 2;
     let sealed = access
         .payload_key
         .seal([7; 12], &newer, name.as_str().as_bytes());
     let save = RecordSave {
         name,
-        kind: RecordKind::parse(record_kind(ContentId::Block(block_id()))).expect("a kind"),
+        kind: RecordKind::parse(record_kind(ContentId::Block(block_id(0, 0)))).expect("a kind"),
         parent: None,
         writer,
         expected_version: Some(version),
@@ -114,13 +58,11 @@ fn an_edit_whose_conflict_cannot_be_read_is_pushed_once_in_a_round_and_stays_que
     let mut server = HarnessServer::default();
     let folder = ScratchFolder::new("tests/pushing-against-a-newer-format").expect("a folder");
     let library_file = folder.path().join("a.sqlite");
-    make_library_file(library_of_one_block(), &library_file).expect("A's library");
+    make_library_file(library_of_a_note(&["As first written"]), &library_file)
+        .expect("A's library");
     let mut keys = TestKeyStore::default();
     let (storage, part_work) = opened(&library_file);
-    let (mut engine, app_end) = DeviceEngine::new(part_work.clone(), 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let (mut engine, _app_end) = engine_in_foreground(part_work.clone(), 1);
     engine
         .run_round(
             server.contract(),
@@ -135,7 +77,7 @@ fn an_edit_whose_conflict_cannot_be_read_is_pushed_once_in_a_round_and_stays_que
     save(
         &storage,
         Save {
-            blocks: vec![note_block("Edited on A")],
+            blocks: vec![note_block(0, 0, "Edited on A")],
             ..Save::default()
         },
     );
@@ -149,6 +91,9 @@ fn an_edit_whose_conflict_cannot_be_read_is_pushed_once_in_a_round_and_stays_que
         .expect("A syncs its edit");
 
     assert_eq!(done.pushes, 1);
-    assert_eq!(queued_records(&part_work), [ContentId::Block(block_id())]);
+    assert_eq!(
+        queued_records(&part_work),
+        [ContentId::Block(block_id(0, 0))]
+    );
     assert_eq!(done.statuses, [SyncStatus::Syncing, SyncStatus::UpToDate]);
 }

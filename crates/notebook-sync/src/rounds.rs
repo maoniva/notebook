@@ -1,12 +1,12 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-use notebook_model::{NoteId, NotebookId};
+use notebook_model::NotebookId;
 use notebook_store::{ContentId, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
     Cursor, Generation, LibraryId, PullReply, PullRequest, PushRequest, Sequence, ServerAnswer,
-    ServerFailure, ServerRecord, SignedIn, Timestamp,
+    ServerFailure, ServerRecord, SignedIn, Timestamp, Version,
 };
 
 use crate::access::SyncAccess;
@@ -35,9 +35,6 @@ pub const QUEUE_ROWS_READ: u32 = 64;
 
 /// The most results of a push one piece of part work stores.
 pub const PUSHED_RECORDS_WRITTEN: usize = 64;
-
-/// The most notes one piece of part work reads to learn whether each holds a block.
-pub const NOTES_READ_FOR_BLOCKS: usize = 64;
 
 /// The most pushes a round makes before it yields to another (`docs/design/sync.md`, "Pushing").
 pub const PUSH_PASSES: u32 = 8;
@@ -178,13 +175,12 @@ struct PassAnswered {
     pass: u32,
     conflicts: Vec<ServerRecord>,
     sent: bool,
-    tombstoned: Vec<ContentId>,
+    tombstoned: Vec<(ContentId, Version)>,
 }
 
 #[derive(Debug)]
 struct Applying {
     deleted_in_page: Vec<ContentId>,
-    notes_losing_blocks: Vec<NoteId>,
     waiting: Vec<PulledRecord>,
     slice: Vec<PulledRecord>,
     attempts: u32,
@@ -208,8 +204,6 @@ enum AfterApplying {
 enum Awaited {
     ReadForMerge,
     ChangeApplied(RemoteChangeNumber),
-    NotesWithoutBlocks,
-    BlocksGiven(RemoteChangeNumber),
     CursorWritten,
 }
 

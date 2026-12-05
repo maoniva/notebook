@@ -24,8 +24,9 @@ pub use account::{AccountReply, AccountRequest};
 pub use joining::{DEVICE_KEY_ACCOUNT, SESSION_RENEWED_BEFORE_MILLISECONDS};
 pub use key_items::{KEY_ITEM_FORM, library_key_of};
 pub use part_work::{
-    BESIDE_TOMBSTONE_RECORDS, MergeReading, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord,
-    ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork, SyncPartWorkJob, SyncReceipt,
+    BESIDE_TOMBSTONE_RECORDS, MergeReading, NoteLosingBlocks, PartWorkAnswer, PlaceRead,
+    PushedRecord, QueuedRecord, ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork,
+    SyncPartWorkJob, SyncReceipt,
 };
 pub use payloads::{PAYLOAD_FORMAT, PayloadProblem, content_from_payload, payload};
 pub use record_names::{content_of_record_name, record_kind, record_name};

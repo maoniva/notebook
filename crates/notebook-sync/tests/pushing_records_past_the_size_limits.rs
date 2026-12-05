@@ -1,88 +1,26 @@
 use std::path::Path;
 
 use host_test::TestKeyStore;
-use notebook_model::{
-    Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
-};
-use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, Save};
+use notebook_store::{Content, ContentId, Save};
 use notebook_sync::payload;
-use notebook_sync_contract::{SyncStatus, ToEngine};
+use notebook_sync_contract::SyncStatus;
 use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, RoundDone, RoundEnd, sync_library_file,
+    AppSide, HarnessServer, RoundDone, RoundEnd, sync_library_file,
 };
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 
+use crate::notes::{block_id, library_of, note_block, note_of_blocks};
 use crate::opened_library::{opened, queued_records};
+use crate::two_devices::engine_in_foreground;
 
-const CREATED: i64 = 1_763_500_000_000;
-
-fn id(bytes: [u8; 10]) -> Id {
-    Id::new(Time::from_unix_millis(CREATED), bytes)
-}
-
-fn note_id() -> NoteId {
-    NoteId::new(id([2, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn block_id(number: u8) -> BlockId {
-    BlockId::new(id([3, number, 0, 0, 0, 0, 0, 0, 0, 0]))
-}
-
-fn note_block(number: u8, order_key: OrderKey, text: String) -> NoteBlock {
-    NoteBlock {
-        note: note_id(),
-        block: Block::new(BlockParts {
-            id: block_id(number),
-            order_key,
-            kind: Kind::Body,
-            indent: Indent::new(0).expect("an indent"),
-            text,
-            spans: Vec::new(),
-        })
-        .expect("a block"),
-    }
-}
-
-fn library_of_one_note(texts: Vec<String>) -> Save {
-    let notebook = NotebookId::new(id([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
-    let mut save = Save {
-        notebooks: vec![NotebookToPut {
-            id: notebook,
-            name: "Large blocks".to_owned(),
-            created: Time::from_unix_millis(CREATED),
-        }],
-        notes: vec![NoteToPut {
-            id: note_id(),
-            notebook,
-            created: Time::from_unix_millis(CREATED),
-            modified: Time::from_unix_millis(CREATED),
-            written: None,
-            deleted: None,
-        }],
-        ..Save::default()
-    };
-    let mut order_key: Option<OrderKey> = None;
-    for (number, text) in (0..).zip(texts) {
-        let key = OrderKey::between(order_key.as_ref(), None);
-        order_key = Some(key.clone());
-        save.blocks.push(note_block(number, key, text));
-    }
-    save
+fn library_of_one_note_of(texts: Vec<String>) -> Save {
+    library_of(note_of_blocks(0, texts))
 }
 
 fn text_of_payload_length(payload_bytes: usize) -> String {
-    let empty = payload(&Content::Block(note_block(
-        0,
-        OrderKey::between(None, None),
-        String::new(),
-    )))
-    .len();
+    let empty = payload(&Content::Block(note_block(0, 0, ""))).len();
     let text = "x".repeat(payload_bytes - empty);
-    let full = payload(&Content::Block(note_block(
-        0,
-        OrderKey::between(None, None),
-        text.clone(),
-    )));
+    let full = payload(&Content::Block(note_block(0, 0, &text)));
     assert_eq!(full.len(), payload_bytes);
     text
 }
@@ -93,10 +31,7 @@ fn first_device_syncs(
     keys: &mut TestKeyStore,
 ) -> (RoundDone, Vec<ContentId>) {
     let (storage, part_work) = opened(library_file);
-    let (mut engine, app_end) = DeviceEngine::new(part_work.clone(), 1);
-    app_end
-        .send(ToEngine::Foreground)
-        .expect("the engine takes messages");
+    let (mut engine, _app_end) = engine_in_foreground(part_work.clone(), 1);
     let done = engine
         .run_round(
             server.contract(),
@@ -127,7 +62,7 @@ fn a_block_too_large_to_seal_stays_queued_and_the_rest_reach_another_device() {
     let folder = ScratchFolder::new("tests/pushing-a-block-too-large").expect("a folder");
     let pushed_library = folder.path().join("a.sqlite");
     make_library_file(
-        library_of_one_note(vec![
+        library_of_one_note_of(vec![
             text_of_payload_length(1_048_548),
             "A small block".to_owned(),
         ]),
@@ -139,7 +74,7 @@ fn a_block_too_large_to_seal_stays_queued_and_the_rest_reach_another_device() {
     let (done, queued) = first_device_syncs(&mut server, &pushed_library, &mut a_keys);
 
     assert_eq!(done.statuses.last(), Some(&SyncStatus::UpToDate));
-    assert_eq!(queued, [ContentId::Block(block_id(0))]);
+    assert_eq!(queued, [ContentId::Block(block_id(0, 0))]);
     let rows = rows_of_a_second_device(&mut server, &folder, &a_keys);
     assert!(rows.live_note_holds("A small block"));
     let blocks: Vec<usize> = rows.notes.iter().map(|(_, blocks)| blocks.len()).collect();
@@ -154,7 +89,7 @@ fn blocks_past_one_push_of_sealed_bytes_go_in_two_pushes() {
     let texts = (0..5)
         .map(|number| format!("{number}{}", "x".repeat(449_999)))
         .collect();
-    make_library_file(library_of_one_note(texts), &pushed_library).expect("A's library");
+    make_library_file(library_of_one_note_of(texts), &pushed_library).expect("A's library");
     let mut a_keys = TestKeyStore::default();
 
     let (done, queued) = first_device_syncs(&mut server, &pushed_library, &mut a_keys);

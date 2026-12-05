@@ -1,4 +1,3 @@
-use notebook_model::NoteId;
 use notebook_store::{Content, ContentId, FilePart, PartTransaction, StoreError, Value};
 use sync_protocol::{
     Cursor, DeviceId, Generation, LibraryId, Sequence, SessionToken, Timestamp, Version,
@@ -359,15 +358,6 @@ pub fn write_agreed(
     Ok(())
 }
 
-/// The note a block belongs to, or a note itself; `None` for a notebook.
-pub const fn note_of(content: &Content) -> Option<NoteId> {
-    match content {
-        Content::Notebook(_) => None,
-        Content::Note(note) => Some(note.id),
-        Content::Block(note_block) => Some(note_block.note),
-    }
-}
-
 /// The note a block belongs to, or the notebook a note does.
 pub const fn parent_of(content: &Content) -> Option<ContentId> {
     match content {
@@ -442,16 +432,22 @@ pub fn write_version(
     Ok(())
 }
 
-/// Empties the base agreed for `content` while keeping its version, so that no payload equals it and the record is
-/// sent against its version, however many rounds later.
-pub fn empty_agreed_base(
+/// Sets the version of a tombstone the server answered for `content`, with an empty base, which no payload equals,
+/// so that the record is sent against the tombstone's version and brought back under its name.
+pub fn write_tombstone_version(
     transaction: &mut PartTransaction<'_>,
     content: ContentId,
+    version: Version,
 ) -> Result<(), StoreError> {
     let (kind, id) = kind_and_id(content);
     transaction.database().run(
-        "UPDATE sync_records SET base = x'' WHERE record_kind = :kind AND id = :id",
-        &[(":kind", Value::Integer(kind)), (":id", id)],
+        "INSERT INTO sync_records (record_kind, id, version, base) VALUES (:kind, :id, :version, x'') \
+         ON CONFLICT (record_kind, id) DO UPDATE SET version = excluded.version, base = x''",
+        &[
+            (":kind", Value::Integer(kind)),
+            (":id", id),
+            (":version", stored_number(version.get())),
+        ],
     )?;
     Ok(())
 }

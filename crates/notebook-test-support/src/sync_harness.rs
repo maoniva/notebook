@@ -370,6 +370,26 @@ pub fn library_key(key_store: &mut TestKeyStore, library: LibraryId) -> Option<L
     library_key_of(&notebook_sync_contract::SecretBytes(secret.bytes.0))
 }
 
+/// A storage thread with the library file at `library_file` open and the sync engine's file part, and its part work.
+///
+/// # Errors
+///
+/// Says why when the storage thread cannot start or the file does not open.
+pub fn open_library_file(library_file: &Path) -> Result<(Storage, PartWorkSender), String> {
+    let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
+        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
+    storage
+        .send(
+            RequestNumber(0),
+            StorageRequest::Open(library_file.to_path_buf()),
+        )
+        .map_err(|ended| ended.to_string())?;
+    match storage.wait_for_reply().map(|reply| reply.answer) {
+        Some(Ok(StorageAnswer::Opened)) => Ok((storage, part_work)),
+        other => Err(format!("the library file does not open: {other:?}")),
+    }
+}
+
 /// Brings the library file at `library_file` in step with the server before any app opens it, with the key store
 /// `key_store`.
 ///
@@ -385,18 +405,7 @@ pub fn sync_library_file(
     server: &mut dyn ContractServer,
     seed: u8,
 ) -> Result<(), String> {
-    let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
-        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-    storage
-        .send(
-            RequestNumber(0),
-            StorageRequest::Open(library_file.to_path_buf()),
-        )
-        .map_err(|ended| ended.to_string())?;
-    match storage.wait_for_reply().map(|reply| reply.answer) {
-        Some(Ok(StorageAnswer::Opened)) => {}
-        other => return Err(format!("the library file does not open: {other:?}")),
-    }
+    let (storage, part_work) = open_library_file(library_file)?;
     let (mut engine, _end) = DeviceEngine::new(part_work, seed);
     engine.rounds.take_message(ToEngine::Foreground);
     let mut settled = false;
