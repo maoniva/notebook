@@ -718,7 +718,10 @@ version = "0.0.0"
 dependencies = [
  "drawing",
  "geometry",
+ "png",
  "skia-safe",
+ "stored-images",
+ "text-layout",
 ]
 
 [[package]]

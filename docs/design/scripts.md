@@ -572,6 +572,11 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   names nothing, or anything that is not a script in the scripts folder, such as `UPDATE_STORED_IMAGES=1`, is
   refused: every image expectation fails saying so, so a variable left set cannot pass every script. A frame the
   graphics card drew is never written, so a named script fails under `drive`.
+- **A renderer's own stored images.** A renderer's tests, such as `drawing-skia`'s, keep stored images of their own
+  in `tests/stored-images/` and compare them by the same rule (`StoredImages::of_renderer_tests`). For those,
+  `UPDATE_STORED_IMAGES` names the images themselves, not a script: `UPDATE_STORED_IMAGES=paragraph,emoji livetree
+  task test -- -p drawing-skia`. Run it on that crate's tests alone: a name that is not a script makes every script's
+  image expectation fail as naming no script, as above.
 - A frame unlike its stored image is written to `/var/tmp/notebook-rust/worktrees/<worktree>/drawn-images/<name>.png`,
   or to the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as the run's own `drawn-images/` under `drive`, and the
   failure names both and the variable's value that would store it.

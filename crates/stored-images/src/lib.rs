@@ -3,7 +3,8 @@
 //!
 //! A stored image is drawn by the processor renderer. A frame drawn on the processor matches it exactly, and one
 //! drawn on the graphics card may differ by [`GRAPHICS_CARD_CHANNEL_DIFFERENCE`] in any channel of any pixel.
-//! `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of compared.
+//! `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of compared, or among a
+//! renderer's own tests the stored images themselves.
 
 mod update;
 
@@ -56,11 +57,17 @@ pub struct DrawnImage<'a> {
     pub drawn_on: DrawnOn,
 }
 
-/// The stored images of one script: those in the folder `stored-images` beside its file.
+#[derive(Clone, Debug)]
+enum UpdateNames {
+    Script(String),
+    Image,
+}
+
+/// The stored images of one script, or of a renderer's own tests: those in a folder `stored-images`.
 #[derive(Clone, Debug)]
 pub struct StoredImages {
     scripts_folder: PathBuf,
-    script: String,
+    named_by: UpdateNames,
     update: StoredImageUpdate,
     drawn_images_folder: PathBuf,
 }
@@ -75,10 +82,24 @@ impl StoredImages {
                 .parent()
                 .unwrap_or_else(|| Path::new("."))
                 .to_path_buf(),
-            script: script_file
-                .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+            named_by: UpdateNames::Script(
+                script_file
+                    .file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            ),
+            update,
+            drawn_images_folder: PathBuf::from(DRAWN_IMAGES_FOLDER),
+        }
+    }
+
+    /// The stored images of a renderer's own tests, in the folder `stored-images` of `tests_folder`, each written in
+    /// place of compared when `update` names it, such as `UPDATE_STORED_IMAGES=paragraph`.
+    #[must_use]
+    pub fn of_renderer_tests(tests_folder: &Path, update: StoredImageUpdate) -> Self {
+        Self {
+            scripts_folder: tests_folder.to_path_buf(),
+            named_by: UpdateNames::Image,
             update,
             drawn_images_folder: PathBuf::from(DRAWN_IMAGES_FOLDER),
         }
@@ -95,7 +116,7 @@ impl StoredImages {
     }
 
     /// Compares `drawn` with its stored image, or writes it as the stored image when `UPDATE_STORED_IMAGES` names
-    /// this script, writing a line to `lines` that names the image written. A frame unlike its stored image is
+    /// this script, or the image itself among a renderer's own tests, writing a line to `lines` that names the image written. A frame unlike its stored image is
     /// written to the drawn images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
     /// a run's own, or else the one [`StoredImages::drawing_unlike_frames_in`] names, or else the one every run
     /// shares.
@@ -110,7 +131,11 @@ impl StoredImages {
             .scripts_folder
             .join("stored-images")
             .join(format!("{}.png", drawn.name));
-        if self.update.names(&self.scripts_folder, &self.script)? {
+        let named = match &self.named_by {
+            UpdateNames::Script(script) => self.update.names(&self.scripts_folder, script)?,
+            UpdateNames::Image => self.update.names_image(drawn.name)?,
+        };
+        if named {
             return write_stored_image(&stored_path, drawn, lines);
         }
         let stored_png = std::fs::read(&stored_path).ok();
@@ -131,7 +156,10 @@ impl StoredImages {
             stored_path.display(),
             drawn_path.display(),
             update::UPDATE_VARIABLE,
-            self.script
+            match &self.named_by {
+                UpdateNames::Script(script) => script,
+                UpdateNames::Image => drawn.name,
+            }
         ))
     }
 }

@@ -26,3 +26,9 @@ vulkan = ["skia-safe/ganesh", "skia-safe/vulkan"]
 drawing = { path = "../drawing" }
 geometry = { path = "../geometry" }
 skia-safe = "=0.157.0"
+
+[dev-dependencies]
+png = "=0.18.1"
+skia-safe = "=0.157.0"
+stored-images = { path = "../stored-images" }
+text-layout = { path = "../text-layout" }

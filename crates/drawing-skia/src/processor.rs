@@ -1,14 +1,18 @@
-use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer};
-use geometry::{Rect, Scale};
-use skia_safe::{AlphaType, Canvas, Color, ColorType, ImageInfo, Paint};
+use drawing::{DisplayList, FrameRenderer};
+use geometry::Scale;
+use skia_safe::{AlphaType, Canvas, Color, ColorType, ImageInfo};
 
 use crate::Image;
+use crate::display_list_drawing::draw_display_list;
+use crate::typefaces::Typefaces;
 
 /// Draws display lists onto images on the processor, on the calling thread, with Skia's processor target.
 ///
 /// Behind [`FrameRenderer`], it draws onto the image's own pixels, at the image's size.
 #[derive(Debug, Default)]
-pub struct ProcessorRenderer;
+pub struct ProcessorRenderer {
+    typefaces: Typefaces,
+}
 
 /// Why Skia's processor target could not draw onto an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,10 +27,10 @@ impl std::fmt::Display for ImageNotDrawable {
 impl std::error::Error for ImageNotDrawable {}
 
 impl ProcessorRenderer {
-    /// A renderer on the processor.
+    /// A renderer on the processor, which has made no typeface yet.
     #[must_use]
-    pub const fn new() -> Self {
-        Self
+    pub fn new() -> Self {
+        Self::default()
     }
 }
 
@@ -50,37 +54,7 @@ impl FrameRenderer for ProcessorRenderer {
         let canvas = Canvas::from_raster_direct(&info, target.premultiplied_rgba_mut(), None, None)
             .ok_or(ImageNotDrawable)?;
         canvas.clear(Color::TRANSPARENT);
-        canvas.scale((scale.0, scale.0));
-        draw_items(&canvas, display_list);
+        draw_display_list(&canvas, &mut self.typefaces, display_list, scale);
         Ok(())
     }
-}
-
-fn draw_items(canvas: &Canvas, display_list: &DisplayList) {
-    for item in display_list.items() {
-        if let DisplayItem::FillRect { rect, colour } = item {
-            canvas.draw_rect(skia_rect(*rect), &fill_paint(*colour));
-        }
-    }
-}
-
-fn skia_rect(rect: Rect) -> skia_safe::Rect {
-    skia_safe::Rect::from_xywh(
-        rect.origin.x,
-        rect.origin.y,
-        rect.size.width,
-        rect.size.height,
-    )
-}
-
-fn fill_paint(colour: Colour) -> Paint {
-    let mut paint = Paint::default();
-    paint.set_color(Color::from_argb(
-        colour.alpha,
-        colour.red,
-        colour.green,
-        colour.blue,
-    ));
-    paint.set_anti_alias(true);
-    paint
 }
