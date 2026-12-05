@@ -7,6 +7,7 @@ use drawing_skia::{
 };
 use geometry::Scale;
 use host_contract::Frame;
+use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_core_foundation::CGSize;
@@ -307,4 +308,17 @@ fn presenting_layer(renderer: &GraphicsCardRenderer) -> Retained<CAMetalLayer> {
     );
     layer.setPresentsWithTransaction(true);
     layer
+}
+
+/// Writes to `frame_log` that `renderer` is ready, with the time it took and whether it draws on the software driver.
+pub fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRenderer) {
+    let times = renderer.preparation_times();
+    frame_log.graphics_card_ready(
+        GraphicsCardPreparation {
+            drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
+            device: times.device,
+            renderer: times.context,
+        },
+        "",
+    );
 }

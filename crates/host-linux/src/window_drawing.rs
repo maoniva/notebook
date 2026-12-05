@@ -129,15 +129,12 @@ impl WindowDrawing {
             .renderer
             .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut surface);
         if let Some(frame_log) = frame_log {
-            let details = match drawn {
-                Ok(()) => format!(
-                    "ms={:.3} kept_pipelines_read={}",
-                    started.elapsed().as_secs_f64() * 1000.0,
-                    self.renderer.kept_pipelines_read()
-                ),
-                Err(not_drawn) => not_drawn.reason(),
-            };
-            frame_log.happening("warm-up frame drawn", &details);
+            frame_log.warm_up_frame_drawn(
+                drawn
+                    .map(|()| started.elapsed())
+                    .map_err(|not_drawn| not_drawn.reason()),
+                Some(self.renderer.kept_pipelines_read()),
+            );
             for why in self.renderer.take_pipelines_not_kept() {
                 frame_log.happening("pipeline not kept", &why);
             }
