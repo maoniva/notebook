@@ -1,11 +1,13 @@
-//! Tests of `notebook-sync-contract`: the app's end passes messages through its link, in order.
+//! Tests of `notebook-sync-contract`: the app's end passes messages through its link, in order, and a secret's bytes
+//! print as their count alone.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use notebook_sync_contract::{
-    EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, SyncStatus, ToApp, ToEngine,
+    EngineWake, KeyStore, KeyStoreAnswer, KeyStoreRequest, SecretBytes, SyncEngine,
+    SyncEngineEnded, SyncEngineLink, SyncStatus, ToApp, ToEngine,
 };
 
 #[derive(Debug, Default)]
@@ -63,4 +65,33 @@ fn the_apps_end_sends_through_its_link_and_takes_what_is_ready_in_order() {
     ));
     assert!(engine.try_receive().is_none());
     assert_eq!(wakes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn secret_bytes_print_as_their_count_alone() {
+    assert_eq!(
+        [
+            format!(
+                "{:?}",
+                KeyStoreRequest::Write {
+                    store: KeyStore::LibraryKeys,
+                    account: "a".into(),
+                    value: SecretBytes(vec![1, 2, 3]),
+                }
+            ),
+            format!(
+                "{:?}",
+                KeyStoreAnswer::Read(vec![("a".into(), SecretBytes(vec![1, 2, 3]))])
+            ),
+            format!(
+                "{:?}",
+                KeyStoreAnswer::AlreadyThere(SecretBytes(vec![1, 2, 3]))
+            ),
+        ],
+        [
+            r#"Write { store: LibraryKeys, account: "a", value: SecretBytes(3 bytes) }"#,
+            r#"Read([("a", SecretBytes(3 bytes))])"#,
+            "AlreadyThere(SecretBytes(3 bytes))",
+        ]
+    );
 }
