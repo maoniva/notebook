@@ -3,7 +3,9 @@ use notebook_store::{
     BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
 };
 
-use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
+use crate::open_library::{
+    AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, StoredPast, count_as_usize,
+};
 
 impl OpenLibrary {
     pub(crate) fn take_in_reply(&mut self, reply: StorageReply) -> bool {
@@ -117,23 +119,38 @@ impl OpenLibrary {
             list_numbering,
         } = read;
         let reaches = blocks.len() < count_as_usize(request.count);
+        let stored_last = match request.direction {
+            Direction::Forward => blocks.last(),
+            Direction::Backward => blocks.first(),
+        }
+        .map(|note_block| note_block.block.id());
         self.saving.put_over_stored(&mut blocks);
         blocks.retain(|note_block| self.place_of(note_block.block.id()).is_none());
-        let from = Some(request.from);
+        let past = |edge: Option<&NoteBlock>| {
+            edge.zip(stored_last).map(|(edge, stored)| StoredPast {
+                edge: edge.block.id(),
+                stored,
+            })
+        };
         match request.direction {
             Direction::Forward => {
-                if self.loaded_blocks.last().map(|edge| edge.block.id()) == from {
+                let edge = self.loaded_blocks.last().map(|edge| edge.block.id());
+                if edge.map(|edge| self.read_from(Direction::Forward, edge)) == Some(request.from) {
                     self.loaded_blocks.extend(blocks);
                     self.reaches_end = reaches;
+                    self.stored_past_end = past(self.loaded_blocks.last());
                 }
             }
             Direction::Backward => {
-                if self.loaded_blocks.first().map(|edge| edge.block.id()) == from {
+                let edge = self.loaded_blocks.first().map(|edge| edge.block.id());
+                if edge.map(|edge| self.read_from(Direction::Backward, edge)) == Some(request.from)
+                {
                     self.loaded_blocks.splice(..0, blocks);
                     if let Some(list_numbering) = list_numbering {
                         self.list_numbering_before_loaded = list_numbering;
                     }
                     self.reaches_start = reaches;
+                    self.stored_past_start = past(self.loaded_blocks.first());
                 }
             }
         }

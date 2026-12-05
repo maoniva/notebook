@@ -103,6 +103,14 @@ impl AwaitedAnswer {
     }
 }
 
+/// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
+/// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredPast {
+    pub edge: BlockId,
+    pub stored: BlockId,
+}
+
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
 #[derive(Debug)]
 pub struct OpenLibrary {
@@ -115,6 +123,8 @@ pub struct OpenLibrary {
     pub(crate) list_numbering_before_loaded: ListNumbering,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
+    pub(crate) stored_past_start: Option<StoredPast>,
+    pub(crate) stored_past_end: Option<StoredPast>,
     pub(crate) removed_notes: Vec<NoteSummary>,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
     pub(crate) whole_note: Option<Vec<NoteBlock>>,
@@ -144,6 +154,8 @@ impl OpenLibrary {
             list_numbering_before_loaded: ListNumbering::default(),
             reaches_start: false,
             reaches_end: false,
+            stored_past_start: None,
+            stored_past_end: None,
             removed_notes: Vec::new(),
             deleted_notes: None,
             whole_note: None,
@@ -184,7 +196,8 @@ impl OpenLibrary {
             Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
             Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
         };
-        let Some(from) = edge.map(|note_block| note_block.block.id()) else {
+        let Some(from) = edge.map(|note_block| self.read_from(direction, note_block.block.id()))
+        else {
             return;
         };
         if reading_there || count == 0 {
@@ -203,6 +216,15 @@ impl OpenLibrary {
             StorageRequest::ReadBlocks(request),
             AwaitedAnswer::Blocks(request),
         );
+    }
+
+    pub(crate) fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
+        let past = match direction {
+            Direction::Forward => self.stored_past_end,
+            Direction::Backward => self.stored_past_start,
+        };
+        past.filter(|past| past.edge == edge)
+            .map_or(edge, |past| past.stored)
     }
 
     /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
