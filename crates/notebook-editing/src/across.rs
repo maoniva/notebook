@@ -46,7 +46,7 @@ pub fn plan_replace_across(
     if start_place > end_place || !on_text(start, start_place) || !on_text(end, end_place) {
         return Err(Refusal::OffTheText);
     }
-    if inserted.contains(['\n', '\r', '\0']) {
+    if Block::text_problem(inserted).is_some() {
         return Err(Refusal::TextNotAllowed);
     }
     let notes: Vec<NoteBlocks<'_>> = run.blocks[start_place..=end_place]

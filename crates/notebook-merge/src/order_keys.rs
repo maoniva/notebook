@@ -1,7 +1,5 @@
 use notebook_model::{Block, BlockId, OrderKey};
 
-use crate::blocks::with_order_key;
-
 /// The block that leaves an order key two blocks of one note hold, and the key it takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovedBlock {
@@ -32,6 +30,6 @@ impl MovedBlock {
     /// `block`, the block that moves, at its new order key.
     #[must_use]
     pub fn applied_to(&self, block: &Block) -> Block {
-        with_order_key(block, self.order_key.clone())
+        block.clone().with_order_key(self.order_key.clone())
     }
 }

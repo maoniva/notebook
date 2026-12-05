@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::mpsc;
 
-use notebook_model::{Block, NoteId};
+use notebook_model::{Block, NoteId, notebook_name_key};
 use notebook_store::{
     Content, ContentId, NoteToPut, NotebookToPut, PartTransaction, PartWork, PartWorkSender,
     StoreError,
@@ -49,7 +49,7 @@ impl LibraryRows {
     pub fn repeated_order_key_or_name(&self) -> Option<String> {
         let mut names = HashSet::new();
         for notebook in &self.notebooks {
-            if !names.insert(notebook.name.to_lowercase()) {
+            if !names.insert(notebook_name_key(&notebook.name)) {
                 return Some(format!("two notebooks are named \"{}\"", notebook.name));
             }
         }

@@ -123,6 +123,16 @@ fn a_deleted_note_without_a_written_day_carries_only_its_deleted_time() {
     assert_eq!(content_from_payload(id, &bytes), Ok(Content::Note(note)));
 }
 
+#[test]
+fn a_line_break_an_older_build_kept_in_a_block_payload_reads_as_a_space() {
+    let (id, block) = hello_block();
+    let older = hex(
+        "01 0190a4b26c0070008000000000000002 00 00 00 0100 80 0d000000 \
+         48656c6c6f e280a8 776f726c64 09000000 000000000500000001",
+    );
+    assert_eq!(content_from_payload(id, &older), Ok(block));
+}
+
 fn unreadable(id: ContentId, bytes: &[u8]) -> bool {
     matches!(
         content_from_payload(id, bytes),
@@ -326,6 +336,27 @@ const fn id_of(content: &Content) -> ContentId {
     }
 }
 
+fn holds_a_line_break_an_older_build_kept(text: &[u8]) -> bool {
+    text.iter().any(|byte| matches!(byte, 0x0b | 0x0c))
+        || text.windows(2).any(|pair| pair == [0xc2, 0x85])
+        || text
+            .windows(3)
+            .any(|three| three == [0xe2, 0x80, 0xa8] || three == [0xe2, 0x80, 0xa9])
+}
+
+fn block_text_bytes(payload: &[u8]) -> Option<&[u8]> {
+    let key_length = usize::from(u16::from_le_bytes(payload.get(20..22)?.try_into().ok()?));
+    let text_length_at = 22 + key_length;
+    let text_length = u32::from_le_bytes(
+        payload
+            .get(text_length_at..text_length_at + 4)?
+            .try_into()
+            .ok()?,
+    );
+    let text_at = text_length_at + 4;
+    payload.get(text_at..text_at + usize::try_from(text_length).ok()?)
+}
+
 proptest! {
     #[test]
     fn generated_content_comes_back_from_its_payload_and_gives_the_same_bytes_again(content in some_content()) {
@@ -345,7 +376,18 @@ proptest! {
         let place = at.index(bytes.len());
         bytes[place] = byte;
         if let Ok(read) = content_from_payload(id_of(&content), &bytes) {
-            prop_assert_eq!(payload(&read), bytes);
+            let text_bytes = block_text_bytes(&bytes);
+            let text_changed = match &read {
+                Content::Block(note_block) => {
+                    text_bytes != Some(note_block.block.text().as_bytes())
+                }
+                _ => false,
+            };
+            if text_changed {
+                prop_assert!(text_bytes.is_some_and(holds_a_line_break_an_older_build_kept));
+            } else {
+                prop_assert_eq!(payload(&read), bytes);
+            }
         }
     }
 }
