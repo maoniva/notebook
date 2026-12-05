@@ -180,7 +180,7 @@ def heads_to_merge(call: dict, folder: str) -> list[str]:
     """The heads the tool call would merge."""
     tool_input = call.get("tool_input") or {}
     if call.get("tool_name") == MERGE_TOOL:
-        if tool_input.get("auto"):
+        if tool_input.get("auto") in (True, "true"):
             raise Refusal(AUTO_MERGE_REFUSED)
         if tool_input.get("stack"):
             raise Refusal("a merge of a stack merges heads this check cannot see; merge each pull request on its own")

@@ -576,3 +576,35 @@ fn a_merge_in_any_simple_command_is_checked_and_other_merges_of_git_go_through()
     assert_eq!(allowed, [(0, String::new()), (0, String::new())]);
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn the_merge_tool_s_auto_counts_only_when_true() {
+    let folder = scratch("tool-auto-values");
+    let verified = head(&folder);
+    fs::write(
+        folder.join("work/.git/notebook-verified-heads"),
+        format!("{verified}\n"),
+    )
+    .expect("the verified heads");
+    let call = |auto: &str| {
+        let checked = hook(
+            &folder,
+            &format!(
+                "{{\"tool_name\": \"mcp__t3-code__pull_request_merge\", \"tool_input\": {{\"number\": 512, \
+                 \"expectedHeadSha\": \"{verified}\", \"auto\": {auto}}}}}"
+            ),
+        );
+        checked.exit_code
+    };
+
+    let exit_codes = [
+        call("true"),
+        call("\"true\""),
+        call("false"),
+        call("\"false\""),
+        call("null"),
+    ];
+
+    assert_eq!(exit_codes, [2, 2, 0, 0, 0]);
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
