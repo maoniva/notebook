@@ -304,9 +304,10 @@ agents' builds. The budgets are today's, set on Linux; the Mac's own with Skia, 
 | Cold open, a later launch, the median of 10 | none | 195.8 ms, from 192.6 to 205.2; the Metal device 23 to 25 ms on its own thread and Skia's context 27 to 29 ms on the main thread |
 | Select All in the 8,200-block note | none | 542.5 ms from the key to its frame, 534.6 ms of it handling the key and 5.8 ms drawing and presenting |
 
-- The driven window reads every frame back, and Skia's `read_pixels` waits there for the graphics card to finish the
+- The driven window reads every frame back, and Skia's `read_pixels` waited there for the graphics card to finish the
   frame, where the old renderer's copy was read only when asked for. That wait is in the drawing time above and is not in the
-  app, which reads nothing back; it was not measured apart.
+  app, which reads nothing back. Since #501 the copy is read only when asked for again, after the frame is presented
+  ("A key press to its frame without the read-back", below).
 
 ### The Mac's frame budgets and cold opens with Skia
 
@@ -327,12 +328,85 @@ wanted a frame is one after input that drew a frame, or one the trace's frame ti
 
 - The notebook view's refreshes without a frame are not the drawing's, which held 95 in 100 within 7.10 ms there. At
   each one looked at, the trace's wheel click reached the app 12 to 13 ms after its refresh, against about 3 ms for
-  the rest, so its frame came a refresh later (`docs/not-yet.md`). A trial run earlier in the ticket lost 2 of 301.
+  the rest, so its frame came a refresh later; #501 found why ("A key press to its frame without the read-back, and
+  the trace's wheel clicks", below). A trial run earlier in the ticket lost 2 of 301.
 - A key press to its frame through the driven window was 99 in 100 within 50.23 ms at the first sitting and within
-  22.06 ms at the second, both over `KEY_TO_FRAME`'s 20 ms, which #301 tightened from 36 ms from Linux runs; #501
-  holds getting the Mac within it (`docs/not-yet.md`); the work for one keystroke 2.41 and 2.37 ms, within its 3 ms.
+  22.06 ms at the second, both over `KEY_TO_FRAME`'s 20 ms, which #301 tightened from 36 ms from Linux runs; the
+  work for one keystroke 2.41 and 2.37 ms, within its 3 ms. Without the read-back's wait it is within 20 ms (#501,
+  below).
 - The after-install cold opens' slowest, 1072.4 and 1195.8 ms, was each run's first launch; the rest took 639 to
   659 ms. Why the first is slower is not measured.
+
+### A key press to its frame without the read-back, and the trace's wheel clicks
+
+Measured on 5 December 2026 by `tools/speed-mac.sh` (#501), three runs at one sitting, on the same M1 Mac, display and
+library, at load averages of 4.2 to 8.4 (1, 5 and 15 minutes) over the sitting. The driven window now has the
+graphics card copy each frame as it is drawn and reads the copy back only when it asks for the image, after the frame
+log has noted the frame presented, so the time to the frame no longer holds Skia's wait for the graphics card. The
+driven window still asks for the image after every frame it presents, so it waits for the graphics card to finish
+each frame before the next key: `KEY_TO_FRAME` there leaves out a frame queueing behind an earlier one the graphics
+card has not finished, which the app, reading nothing back, could meet. The driven window cannot yet skip the read:
+the script driver's host saves every frame presented, and reads the image through a shared borrow of the window.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 1.34, 1.35 and 1.17 ms, the median 1.02 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 5.79, 8.51 and 8.31 ms, the median 2.72 to 2.78 ms, every key in one frame; drawing and presenting a median of 1.64 to 1.65 ms, against 10.56 ms with the read-back | 99 in 100 within 20 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 5.94 to 6.97 ms scrolling the notebook view, 6.39 to 6.45 ms scrolling the note list, 2.19 to 2.70 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 1, 11, 18, 6, 22, 25, 5, 6 and 7 of 300 to 324 scrolling the notebook view, at most 7.7 in 100; 1 to 4 of 240 to 243 scrolling the note list; 1 to 3 of 201 to 203 typing, and 13 of 213 in one run whose slowest frame took 163 ms | At most 19 in 100, unchanged |
+| Cold open, the first launch after an install, the median of 5 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 748.9, 766.7 and 746.4 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 212.9, 219.8 and 215.8 ms | 300 ms |
+
+- A trial run at the same sitting, at a load average of 6.4 to 17, gave a key press to its frame 99 in 100 within
+  6.28 ms, the median 2.75 ms.
+- Each run ends with "cannot measure: Select All has no key pressed", as the runs of #303 did: the line that starts
+  Select All is stamped by the system's clock and the key's by the frame log's, which runs about 0.5 ms behind it, so
+  the key appears to come before Select All started. #502 puts both on the wall clock ("Select All timed", below).
+- **Why some wheel clicks reach the app 12 to 13 ms after their refresh.** The owner's main display runs at 75 Hz
+  and the display marked for agents at 60 Hz. The trace's display link reports the 60 Hz display's refreshes, 16.67
+  ms apart, but its callbacks come on the 75 Hz display's beat, 13.33 ms apart: in the traces of 5 December the
+  click came 2.0, 12.0, 8.6 and 5.3 ms after its refresh, over and over, drifting slowly. A click at the late
+  beat is drawn and committed about 4 ms later, after the next refresh, and that refresh counts as one without a
+  frame. How many clicks fall on the late beat changes from trace to trace, so a run of three traces counted 1 to 25.
+- **Input from a timer standing in for a person's input waits for the same beat.** Played from a timer 1 ms after
+  each refresh, outside the display cycle as a person's input would arrive, a key's frame was drawn 3 to 16 ms after
+  the key and a wheel click's scroll was applied as late: AppKit's display cycle, in which the macOS host draws and
+  `NSScrollView` applies a wheel's scroll, runs on the 75 Hz beat too. 109 to 124 of 334 to 348 refreshes that wanted
+  a frame got none scrolling the notebook view, 134 to 194 of 309 to 389 scrolling the note list and 51 to 55 of
+  about 253 typing. No person's wheel, trackpad or keyboard was measured: whether they show the same is for the owner
+  to check by hand (#501). The trace therefore plays its input at the display link's callback, inside the cycle, as
+  before. Neither the app's code nor the trace's makes the beat; laying out before the cycle is open question 0014.
+- `MAC_REFRESHES_WITHOUT_A_FRAME` stays at 19 in 100, departing from the rule in `docs/architecture.md` ("Speed
+  budgets"): "A budget is set from three runs, a fifth to a half above the slowest". These runs' slowest, 7.7 in
+  100, would give 10. The count follows where the 75 Hz beat falls in each trace, not the app, and the three runs of
+  one sitting miss how far it varies, so the budget is set from the slowest of five runs over two sittings: #303's two
+  runs, with the same trace and the same drawing, reached 15.5 in 100, and 19 is a fifth above that. On a Mac whose window is on
+  the main display the beat is the refresh and the budget could go back towards 1 in 100.
+
+### Select All timed
+
+Measured on 5 December 2026 by `tools/speed-mac.sh` (#502), three runs at one sitting, on the same M1 Mac, display and
+library, at a load average of about 3 to 4.5 (1, 5 and 15 minutes) at its start. The frame log now times each moment
+on the wall clock read as its line is written, less how long ago the moment was, where it counted on from the
+program's start with the monotonic clock, which fell behind the wall clock. The line that starts Select All and the
+key's are on one clock, so Select All finds its key, and each run exits 0 with every budget holding.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 1.62, 1.59 and 1.58 ms, the median 1.37 to 1.44 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 12.43, 8.41 and 6.79 ms, the median 3.58 to 3.85 ms, every key in one frame; drawing and presenting a median of 2.13 to 2.34 ms | 99 in 100 within 20 ms |
+| Select All in the 8,200-block note, from the key to its frame | none | 538.0, 541.0 and 543.8 ms, of which handling the key 534.5, 537.4 and 539.7 ms, and its frame's app part and drawing 2.2 and 0.9, 2.5 and 1.0, and 2.1 and 1.6 ms | none |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.84, 1.80 and 1.74 ms | 3 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 6.63 to 7.08 ms scrolling the notebook view, 6.88 to 7.08 ms scrolling the note list, 3.03 to 3.20 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 45, 48, 24, 28, 48, 39, 25, 47 and 40 of 323 to 347 scrolling the notebook view, at most 13.8 in 100; 1 or 2 of 240 or 241 scrolling the note list; 1 to 3 of 201 to 203 typing | At most 19 in 100 |
+| Cold open, the first launch after an install, the median of 5 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 636.3, 650.1 and 631.2 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 194.2, 195.7 and 196.4 ms | 300 ms |
+
+- More refreshes went without a frame scrolling the notebook view than at #501's sitting, 24 to 48 of 323 to 347
+  against at most 25: the wheel clicks that fall on the 75 Hz display's late beat change from trace to trace (#501,
+  above).
+- The second run's after-install cold open counted 5 launches, not 6: its fourth launch's window opened off the
+  leased display and was not counted.
 
 ### A first use with Skia on Metal
 

@@ -12,4 +12,4 @@ pub use renderer::{
     PreparationTimes, RendererPreparation,
 };
 #[cfg(feature = "metal")]
-pub use texture::{MetalTexture, TextureLike};
+pub use texture::{DrawnFrame, MetalTexture, TextureLike};

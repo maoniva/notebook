@@ -3,8 +3,6 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLPixelFormat, MTLTexture};
 
-use crate::Image;
-
 /// What a texture is made as, for drawing off the screen as a frame onto it would be drawn: its size in device pixels
 /// and its pixel format, with one sample to a pixel, as every layer's drawable has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,12 +15,28 @@ pub struct TextureLike {
 
 /// A Metal texture a frame is drawn onto, such as the texture of a layer's next drawable.
 ///
-/// When it is kept readable, the frame drawn onto it is read back to memory, for a driven window that saves the
-/// frames it presents.
+/// When it is kept readable, the graphics card copies the frame drawn onto it, to be read back to memory later with
+/// [`crate::GraphicsCardRenderer::read_back`], for a driven window that saves the frames it presents. Nothing waits
+/// for the graphics card while the frame is drawn and presented.
 pub struct MetalTexture {
     texture: Retained<ProtocolObject<dyn MTLTexture>>,
     readable: bool,
-    drawn_image: Option<Image>,
+    drawn_frame: Option<DrawnFrame>,
+}
+
+/// A copy the graphics card keeps of a frame drawn onto a readable [`MetalTexture`], not yet read back to memory.
+#[derive(Clone)]
+pub struct DrawnFrame {
+    pub(super) copy: skia_safe::Image,
+    pub(super) size: FrameSize,
+}
+
+impl std::fmt::Debug for DrawnFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DrawnFrame")
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Debug for MetalTexture {
@@ -43,7 +57,7 @@ impl MetalTexture {
         Self {
             texture,
             readable: false,
-            drawn_image: None,
+            drawn_frame: None,
         }
     }
 
@@ -56,7 +70,7 @@ impl MetalTexture {
         }
     }
 
-    /// Reads each frame drawn from now on back to memory, for [`Self::drawn_image`], or stops.
+    /// Keeps a copy of each frame drawn from now on, for [`Self::take_drawn_frame`], or stops.
     pub const fn keep_readable(&mut self, readable: bool) {
         self.readable = readable;
     }
@@ -69,14 +83,14 @@ impl MetalTexture {
         &self.texture
     }
 
-    pub(super) fn set_drawn_image(&mut self, image: Option<Image>) {
-        self.drawn_image = image;
+    pub(super) fn set_drawn_frame(&mut self, drawn_frame: Option<DrawnFrame>) {
+        self.drawn_frame = drawn_frame;
     }
 
-    /// The frame last drawn onto the texture, read back, while it is kept readable.
+    /// The copy of the frame last drawn onto the texture, while it is kept readable.
     #[must_use]
-    pub const fn drawn_image(&self) -> Option<&Image> {
-        self.drawn_image.as_ref()
+    pub const fn take_drawn_frame(&mut self) -> Option<DrawnFrame> {
+        self.drawn_frame.take()
     }
 
     /// The texture's size, in device pixels.

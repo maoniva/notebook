@@ -9,10 +9,11 @@ use objc2_metal::{
     MTLTextureUsage,
 };
 use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
+use skia_safe::image::CachingHint;
 use skia_safe::{Color, ColorType, Surface};
 
 use super::device::MetalDevice;
-use super::texture::{MetalTexture, TextureLike};
+use super::texture::{DrawnFrame, MetalTexture, TextureLike};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::{Image, ImageSize};
@@ -202,11 +203,11 @@ impl FrameRenderer for GraphicsCardRenderer {
         let canvas = surface.canvas();
         canvas.clear(Color::TRANSPARENT);
         draw_display_list(canvas, &mut self.typefaces, display_list, scale);
-        let drawn_image = target
-            .readable()
-            .then(|| read_back(&mut surface, size))
-            .flatten();
-        target.set_drawn_image(drawn_image);
+        let drawn_frame = target.readable().then(|| DrawnFrame {
+            copy: surface.image_snapshot(),
+            size,
+        });
+        target.set_drawn_frame(drawn_frame);
         if self
             .context
             .flush_and_submit_surface(&mut surface, None)
@@ -228,6 +229,24 @@ impl FrameRenderer for GraphicsCardRenderer {
 }
 
 impl GraphicsCardRenderer {
+    /// Reads `drawn_frame` back to memory, waiting for the graphics card to finish drawing it, or gives `None` when
+    /// Skia cannot read it.
+    pub fn read_back(&mut self, drawn_frame: &DrawnFrame) -> Option<Image> {
+        Image::read_back_through_engine(
+            ImageSize::from(drawn_frame.size),
+            |info, pixels, row_bytes| {
+                drawn_frame.copy.read_pixels_with_context(
+                    &mut self.context,
+                    info,
+                    pixels,
+                    row_bytes,
+                    (0, 0),
+                    CachingHint::Disallow,
+                )
+            },
+        )
+    }
+
     fn wrapped(&mut self, target: &MetalTexture) -> Result<Surface, NotDrawn> {
         let size = target.size();
         let texture = std::ptr::from_ref(target.texture());
@@ -248,12 +267,6 @@ impl GraphicsCardRenderer {
         )
         .ok_or(NotDrawn::TextureNotDrawable)
     }
-}
-
-fn read_back(surface: &mut Surface, size: FrameSize) -> Option<Image> {
-    Image::read_back_through_engine(ImageSize::from(size), |info, pixels, row_bytes| {
-        surface.read_pixels(info, pixels, row_bytes, (0, 0))
-    })
 }
 
 /// The graphics card being made ready.
