@@ -157,12 +157,10 @@ fn a_key_is_timed_on_the_wall_clock_even_when_the_monotonic_clock_has_fallen_beh
         Box::new(clocks.clone()),
     );
     clocks.move_on(Duration::from_secs(10), Duration::from_micros(10_000_500));
-    let note_started_unix_ms = clocks.since_unix_epoch.borrow().as_secs_f64() * 1000.0;
     let arrived = clocks.now();
     clocks.move_on(Duration::from_micros(200), Duration::from_micros(200));
     frame_log.key_pressed(arrived, clocks.now());
     let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
-    assert_eq!(note_started_unix_ms, 1_010_000.5);
     assert_eq!(
         text,
         "key pressed: since_start_ms=10000.000 unix_ms=1010000.500 handled_ms=0.200\n"
