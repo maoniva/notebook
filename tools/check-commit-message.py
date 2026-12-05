@@ -19,9 +19,10 @@ chained on it. An assertion that holds a literal value (a string, a character, a
 an assertion the commit adds is of the same kind (the same macro, or the same calls chained on `expect`), has the
 same operators, and either holds the same literal values and reads every name it read, method names among them, or
 holds more literal values and reads exactly its names, so one that reads its value through another value or whose
-list grew does not count, while `x` turned into `x.min(3)` does; one that changes or
-drops a value, a sign, an operator, a name or its kind, or that holds no literal value, does. Nor does one in a
-string or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each
+list grew does not count, while `x` turned into `x.min(3)` does; one that changes or drops a value, a sign, an
+operator, a name or its kind, or that holds no literal value, does. So does one made stricter by an added operator,
+such as `n > 2` turned into `n > 2 && n < 5`, which needs the line though it asserts more. Nor does one in a string
+or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each
 new check. A renamed file counts as the one it was. A new file and a deleted file do not count. A merge is not
 checked for this: its changes are those of the commits it brings, each checked as it was made. An amend is checked
 for what it stages on top of the commit it replaces.

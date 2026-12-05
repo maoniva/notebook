@@ -675,6 +675,19 @@ fn a_merge_spelled_with_quotes_or_a_backslash_is_checked() {
 }
 
 #[test]
+fn a_comment_is_not_read_and_a_hash_inside_a_word_is() {
+    let (folder, refused) = unverified_pull_request("comment");
+
+    let outcomes = [
+        outcome_of(&folder, "git status # then gh pr merge 512"),
+        outcome_of(&folder, "echo a#b; gh pr merge 512 # it's verified"),
+    ];
+
+    assert_eq!(outcomes, [(0, String::new()), (2, refused)]);
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
 fn a_command_the_check_cannot_read_is_blocked_only_when_it_holds_merge() {
     let (folder, _) = unverified_pull_request("unreadable-command");
 

@@ -18,10 +18,13 @@ out. A `gh api` call that names a pull request's merge route or the GraphQL merg
 tool other than T3 Code's whose name holds "merge", in any case, such as `mcp__linear__merge_diff`, which merges
 no pull request but cannot be told apart.
 
-Not seen: a `gh pr merge` inside a quoted string, such as one given to `sh -c` or `ssh`, or run by a script; `gh`
-under another name, such as an alias or a link; a `gh api` call whose merge route or mutation is in a file, such
-as `gh api graphql -F query=@merge.graphql`; a merge through `curl` or the website; and a head verified on another
-machine or clone, whose `notebook-verified-heads` this one does not read.
+Not seen: a `gh pr merge` inside a quoted string, such as one given to `sh -c` or `ssh`, or run by a script; one
+inside `$(...)` or backticks within double quotes, which the shell runs but this check reads as part of a word; a
+command written with `$'...'` quoting, which the shell runs with its escapes turned into characters but this check
+reads as a `$` and a plain quoted word, so `gh pr $'\\x6derge' 5` merges unseen; `gh` under another name, such as an
+alias or a link; a `gh api` call whose merge route or mutation is in a file, such as `gh api graphql -F
+query=@merge.graphql`; a merge through `curl` or the website; and a head verified on another machine or clone, whose
+`notebook-verified-heads` this one does not read.
 """
 
 import json
@@ -81,7 +84,8 @@ def shell_tokens(command: str) -> list[tuple[str, bool]]:
     """The command's words and operators, each with whether it is an operator, read as the shell reads them: quotes
     and backslashes make a word of what they hold, and only an unquoted `;`, `&`, `|`, `(`, `)`, backtick, new line,
     `<` or `>` is an operator. A run of digits written right before an unquoted `<` or `>` is the descriptor of that
-    redirection, part of the operator."""
+    redirection, part of the operator. An unquoted `#` that starts a word starts a comment, which runs to the end of
+    its line."""
     tokens: list[tuple[str, bool]] = []
     word: list[str] | None = None
     word_quoted = False
@@ -134,6 +138,9 @@ def shell_tokens(command: str) -> list[tuple[str, bool]]:
             word = (word or []) + held
             word_quoted = True
             index = cursor + 1
+        elif character == "#" and word is None:
+            new_line = command.find("\n", index)
+            index = len(command) if new_line < 0 else new_line
         elif command.startswith(LINE_CONTINUATION, index):
             index += len(LINE_CONTINUATION)
         elif character == "\\":
