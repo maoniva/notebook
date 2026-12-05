@@ -282,7 +282,7 @@ the sync engine.
 26. An exception that puts something off names its row of `docs/not-yet.md`, so that what is put off is listed
     where the next change looks for it. A reason in `exceptions.txt` that says `until`, `for now`, `later`, `yet`,
     `waits on` or `put off`, outside the words `docs/not-yet.md`, holds `(docs/not-yet.md, "<words>")`, and
-    the words, in any case and spacing, are in a row of that file's tables; a reason that names words no row holds
+    the words, at least 3 of them, in any case and spacing, are inside one cell of a row of that file's tables; a reason that names words no row holds
     fails too. Other words for putting something off are left to review (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is

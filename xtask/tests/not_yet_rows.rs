@@ -68,3 +68,30 @@ fn a_reason_that_puts_something_off_with_no_row_or_a_row_not_there_fails() {
     );
     assert!(!outcome.succeeded);
 }
+
+#[test]
+fn a_row_named_by_too_few_words_or_across_two_cells_fails() {
+    let outcome = workspace_with_rows(
+        "not_yet_rows_loose",
+        "# check | place | reason\n\
+         tuple-parameters | crates/notebook-view/src/lib.rs draw | waits on its row (docs/not-yet.md, \"tuple check\")\n\
+         tuple-parameters | crates/notebook-view/src/lib.rs scroll | waits on its row (docs/not-yet.md, \"is next \
+         changed. | the functions\")\n",
+    )
+    .check(&["not-yet-rows"]);
+
+    assert_eq!(
+        outcome.output,
+        "not-yet-rows | tuple-parameters crates/notebook-view/src/lib.rs draw | rule 26: exceptions.txt:2 the reason \
+         names (docs/not-yet.md, \"tuple check\"), fewer than 3 words, which may not pick out one row; quote more of \
+         it\n\
+         not-yet-rows | tuple-parameters crates/notebook-view/src/lib.rs scroll | rule 26: exceptions.txt:3 the \
+         reason names (docs/not-yet.md, \"is next changed. | the functions\"), words no row of docs/not-yet.md \
+         holds\n\
+         not-yet-rows: 2 failures\n"
+            .to_owned()
+            + NOT_CHECKED
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}

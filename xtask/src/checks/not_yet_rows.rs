@@ -16,6 +16,7 @@ pub const CHECK: Check = Check {
 
 const NOT_YET_FILE: &str = "docs/not-yet.md";
 const ROW_REFERENCE_START: &str = "docs/not-yet.md, \"";
+const FEWEST_WORDS_NAMING_A_ROW: usize = 3;
 const PUTTING_OFF_WORDS: &[&[&str]] = &[
     &["until"],
     &["for", "now"],
@@ -27,7 +28,7 @@ const PUTTING_OFF_WORDS: &[&[&str]] = &[
 ];
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
-    let rows = not_yet_rows(&read_if_present(workspace, NOT_YET_FILE)?);
+    let cells = not_yet_cells(&read_if_present(workspace, NOT_YET_FILE)?);
     let exceptions = read_if_present(workspace, EXCEPTIONS_FILE)?;
     let mut violations = Vec::new();
     for (index, line) in exceptions.lines().enumerate() {
@@ -39,7 +40,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
         let [check, place, reason] = fields[..] else {
             continue;
         };
-        if let Some(problem) = reason_problem(reason, &rows) {
+        if let Some(problem) = reason_problem(reason, &cells) {
             violations.push(Violation {
                 place: format!("{check} {place}"),
                 message: format!("rule 26: {EXCEPTIONS_FILE}:{} {problem}", index + 1),
@@ -57,10 +58,12 @@ fn read_if_present(workspace: &Workspace, path: &str) -> Result<String, String> 
     }
 }
 
-fn not_yet_rows(text: &str) -> Vec<String> {
+fn not_yet_cells(text: &str) -> Vec<String> {
     text.lines()
         .filter(|line| line.starts_with("| ") && !line.starts_with("| Missing |"))
+        .flat_map(|line| line.split('|'))
         .map(comparable)
+        .filter(|cell| !cell.is_empty())
         .collect()
 }
 
@@ -71,11 +74,20 @@ fn comparable(text: &str) -> String {
         .to_lowercase()
 }
 
-fn reason_problem(reason: &str, rows: &[String]) -> Option<String> {
+fn reason_problem(reason: &str, cells: &[String]) -> Option<String> {
     let named_rows = named_rows(reason);
+    if let Some(few) = named_rows
+        .iter()
+        .find(|words| words.split_whitespace().count() < FEWEST_WORDS_NAMING_A_ROW)
+    {
+        return Some(format!(
+            "the reason names ({ROW_REFERENCE_START}{few}\"), fewer than {FEWEST_WORDS_NAMING_A_ROW} words, which \
+             may not pick out one row; quote more of it"
+        ));
+    }
     if let Some(missing) = named_rows
         .iter()
-        .find(|words| !rows.iter().any(|row| row.contains(&comparable(words))))
+        .find(|words| !cells.iter().any(|cell| cell.contains(&comparable(words))))
     {
         return Some(format!(
             "the reason names ({ROW_REFERENCE_START}{missing}\"), words no row of {NOT_YET_FILE} holds"
