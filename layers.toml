@@ -57,13 +57,14 @@ kit = [
     "host-test",
     "host-test-apps",
     "interface-kit",
+    "reactive-values",
     "stored-images",
     "sync-protocol",
     "sync-test-server",
 ]
 
 [layers]
-0 = ["notebook-model", "geometry", "sync-protocol"]
+0 = ["notebook-model", "geometry", "sync-protocol", "reactive-values"]
 1 = ["notebook-editing", "notebook-store", "notebook-merge", "drawing"]
 2 = ["notebook-library", "notebook-view", "text-layout", "host-contract", "notebook-sync-contract"]
 3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
