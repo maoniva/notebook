@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,6 +29,8 @@ pub struct WindowDrawing {
     window: Arc<dyn Window>,
     processor_frames: Option<ProcessorFrames>,
     frames_readable: bool,
+    programs_kept_in_memory: bool,
+    programs_read_from_memory_when_last_logged: Cell<usize>,
 }
 
 impl std::fmt::Debug for WindowDrawing {
@@ -45,23 +48,27 @@ pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
     pipelines_cache_folder: Option<PathBuf>,
     names_programs: bool,
+    programs_kept_in_memory: bool,
 }
 
 impl WindowDrawingPreparation {
     /// Starts making the graphics card ready, on a thread of its own, keeping its pipelines in `cache_folder` when
-    /// `first_use` says to.
+    /// `first_use` says to, and the programs it compiles in memory for the session when it warms up, which leaves
+    /// each program's builds for other clips, batches and render passes to later frames.
     #[must_use]
     pub fn start(first_use: FirstUse, cache_folder: Option<&Path>) -> Self {
         let pipelines_cache_folder = cache_folder
             .filter(|_| first_use.keep_pipelines)
             .map(Path::to_owned);
+        let preparation = RendererPreparation::start(
+            CardChoice::GraphicsCard,
+            pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
+        );
         Self {
-            preparation: RendererPreparation::start(
-                CardChoice::GraphicsCard,
-                pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
-            ),
+            preparation: prepared_as(preparation, false, first_use.warm_up),
             pipelines_cache_folder,
             names_programs: false,
+            programs_kept_in_memory: first_use.warm_up,
         }
     }
 
@@ -74,6 +81,23 @@ impl WindowDrawingPreparation {
             names_programs: true,
             ..self
         }
+    }
+}
+
+const fn prepared_as(
+    preparation: RendererPreparation,
+    names_programs: bool,
+    programs_kept_in_memory: bool,
+) -> RendererPreparation {
+    let preparation = if names_programs {
+        preparation.naming_compiled_programs()
+    } else {
+        preparation
+    };
+    if programs_kept_in_memory {
+        preparation.keeping_programs_in_memory()
+    } else {
+        preparation
     }
 }
 
@@ -116,11 +140,11 @@ impl WindowDrawing {
                         CardChoice::SoftwareDriver,
                     ),
                 );
-                let software_driver = if preparation.names_programs {
-                    software_driver.naming_compiled_programs()
-                } else {
-                    software_driver
-                };
+                let software_driver = prepared_as(
+                    software_driver,
+                    preparation.names_programs,
+                    preparation.programs_kept_in_memory,
+                );
                 on_software_driver(window, size, frame_log, software_driver)?
             }
         };
@@ -130,6 +154,8 @@ impl WindowDrawing {
             window: Arc::clone(window),
             processor_frames: None,
             frames_readable: false,
+            programs_kept_in_memory: preparation.programs_kept_in_memory,
+            programs_read_from_memory_when_last_logged: Cell::new(0),
         })
     }
 
@@ -175,16 +201,33 @@ impl WindowDrawing {
     }
 
     /// Writes to the frame log each program the graphics card compiled since this was last called, which it can tell
-    /// only while pipelines are kept, and forgets them otherwise.
+    /// only while pipelines are kept or named, and forgets them otherwise; and how many programs it built again from
+    /// the ones kept in memory since, with how many are kept and their bytes, whenever either changed.
     pub fn log_compiled_programs(&self, frame_log: Option<&FrameLog>) {
         let compiled = self.renderer.take_compiled_programs();
-        if let Some(frame_log) = frame_log {
-            for program in compiled {
-                frame_log.happening(
-                    "program compiled",
-                    &format!("name=\"{}\" key={:016x}", program.name, program.key),
-                );
-            }
+        let in_memory = self.renderer.programs_in_memory();
+        let read_from_memory = in_memory.read.saturating_sub(
+            self.programs_read_from_memory_when_last_logged
+                .replace(in_memory.read),
+        );
+        let Some(frame_log) = frame_log else {
+            return;
+        };
+        let any_compiled = !compiled.is_empty();
+        for program in compiled {
+            frame_log.happening(
+                "program compiled",
+                &format!("name=\"{}\" key={:016x}", program.name, program.key),
+            );
+        }
+        if self.programs_kept_in_memory && (any_compiled || read_from_memory > 0) {
+            frame_log.happening(
+                "programs built from memory",
+                &format!(
+                    "count={read_from_memory} kept={} bytes={}",
+                    in_memory.kept, in_memory.bytes
+                ),
+            );
         }
     }
 
@@ -254,12 +297,11 @@ impl WindowDrawing {
         }
         let size = self.surface.size();
         self.surface = self.renderer.off_screen_surface(size);
-        let software_driver = RendererPreparation::start(CardChoice::SoftwareDriver, None);
-        let software_driver = if self.renderer.names_compiled_programs() {
-            software_driver.naming_compiled_programs()
-        } else {
-            software_driver
-        };
+        let software_driver = prepared_as(
+            RendererPreparation::start(CardChoice::SoftwareDriver, None),
+            self.renderer.names_compiled_programs(),
+            self.programs_kept_in_memory,
+        );
         let (renderer, mut surface) =
             on_software_driver(&self.window, size, frame_log, software_driver)?;
         if self.frames_readable {
@@ -267,6 +309,7 @@ impl WindowDrawing {
         }
         self.renderer = renderer;
         self.surface = surface;
+        self.programs_read_from_memory_when_last_logged.set(0);
         Ok(())
     }
 

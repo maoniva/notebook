@@ -8,7 +8,9 @@
 # presents first. The check fails naming each script and program compiled after the warm-up ended, when no frame log
 # names its programs, or when the drive fails. Run it through `livetree task warm-up-check`, with script names after
 # `--` for some of the scripts. Each program is named as new, when the warm-up compiled no program of its key, or as
-# built again, when Ganesh built one of its key before for another clip, batch or render pass.
+# built again, when Ganesh built one of its key before for another clip, batch or render pass. The renderer keeps each
+# program it compiles in memory, so a build again of one usually reads it there instead of compiling: the check counts
+# those, which only make a pipeline, and reports the most programs and bytes kept in memory over the scripts.
 #
 # Usage: tools/warm-up-check-linux.sh [script-name ...]
 set -eu
@@ -29,6 +31,9 @@ fi
 
 named_logs=0
 compiled_after=0
+built_from_memory_after=0
+most_kept=0
+most_bytes=0
 for frame_log in "$run_folder"/*/frame-log.txt; do
     [ -f "$frame_log" ] || continue
     grep -q 'compiled programs named' "$frame_log" || continue
@@ -48,6 +53,19 @@ for frame_log in "$run_folder"/*/frame-log.txt; do
             if (key in readied) { print script ": built again for another clip, batch or render pass: " name }
             else { print script ": compiled after the warm-up, which never readied it: " name }
         }' "$frame_log" | sort -u)
+    in_memory=$(awk '
+        /^warm-up ended/ { ended = 1 }
+        /^programs built from memory/ {
+            match($0, /count=[0-9]+/); count = substr($0, RSTART + 6, RLENGTH - 6)
+            match($0, /kept=[0-9]+/); kept = substr($0, RSTART + 5, RLENGTH - 5)
+            match($0, /bytes=[0-9]+/); bytes = substr($0, RSTART + 6, RLENGTH - 6)
+            if (ended) { after += count }
+        }
+        END { print after + 0, kept + 0, bytes + 0 }' "$frame_log")
+    set -- $in_memory
+    built_from_memory_after=$((built_from_memory_after + $1))
+    [ "$2" -gt "$most_kept" ] && most_kept=$2
+    [ "$3" -gt "$most_bytes" ] && most_bytes=$3
     if [ -n "$programs" ]; then
         echo "$programs" | sed 's/^/warm-up check: /' >&2
         compiled_after=$((compiled_after + 1))
@@ -55,6 +73,7 @@ for frame_log in "$run_folder"/*/frame-log.txt; do
 done
 
 echo "Frame logs naming their programs: $named_logs; scripts that compiled a program after the warm-up: $compiled_after"
+echo "Programs built again from memory after the warm-up: $built_from_memory_after; most kept in memory in one script: $most_kept programs, $most_bytes bytes"
 if [ "$named_logs" -eq 0 ]; then
     echo "warm-up check: no frame log names the programs it compiled" >&2
     exit 1
