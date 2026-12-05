@@ -18,7 +18,7 @@ app, not about a small service the app talks to over HTTP.
 ## Consequences
 
 - The repository holds a second toolchain: pnpm, wrangler and the Worker's own tests, outside `cargo xtask check`
-  and `verify`. A push to `main` or a phase branch whose commits change the server or the sync code runs one step
+  and `verify`. A push of any branch whose commits change the server or the sync code runs one step
   of it all the same (below, "A push that changes sync code").
 - The Rust client must match the Worker's requests and its encryption byte for byte. The scenarios the old client
   passed against the Worker are ported and run against it locally.

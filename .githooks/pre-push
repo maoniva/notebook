@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+unset $(git rev-parse --local-env-vars)
+
 zero_commit=0000000000000000000000000000000000000000
 push_location=$2
 
@@ -13,14 +15,15 @@ changed_paths_of_push() {
 }
 
 only_markdown_changed() {
-    changed_paths=$(changed_paths_of_push "$1" "$2") || return 1
+    [ -n "$1" ] || return 1
+    changed_paths=$(git diff --no-renames --name-only "$1" "$2" -- 2>/dev/null) || return 1
     [ -n "$changed_paths" ] || return 1
     ! printf '%s\n' "$changed_paths" | grep -qv '\.md$'
 }
 
 is_checked_branch() {
     case "$1" in
-        refs/heads/main | refs/heads/phase-*) return 0 ;;
+        refs/heads/*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -69,6 +72,26 @@ refuse_unchecked_commit_messages() {
     done
 }
 
+verified_heads_file="$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
+
+push_base() {
+    if [ "$1" != "$zero_commit" ]; then
+        printf '%s\n' "$1"
+    elif main_tip=$(remote_tip_here refs/heads/main) && [ -n "$main_tip" ]; then
+        git merge-base "$2" "$main_tip" 2>/dev/null || true
+    fi
+}
+
+record_markdown_push_as_verified() {
+    if grep -qxF "$1" "$verified_heads_file" 2>/dev/null; then
+        echo "$2" >>"$verified_heads_file"
+        echo "pre-push: recorded $2 as verified, since only Markdown changed on a verified commit"
+    else
+        echo "pre-push: recorded nothing as verified, since the commit the Markdown changes build on was never"
+        echo "verified; run livetree task verify before merging"
+    fi
+}
+
 push_lines=$(cat)
 
 while read -r local_ref local_commit remote_ref remote_commit; do
@@ -97,10 +120,12 @@ while read -r local_ref local_commit remote_ref remote_commit; do
         echo "what is pushed" >&2
         exit 1
     fi
-    if only_markdown_changed "$remote_commit" "$local_commit"; then
+    markdown_base=$(push_base "$remote_commit" "$local_commit")
+    if only_markdown_changed "$markdown_base" "$local_commit"; then
         echo "pre-push: ${remote_ref#refs/heads/} changes only Markdown files, so running cargo xtask check --docs"
         echo "instead of livetree task verify"
         livetree task check -- --docs </dev/null
+        record_markdown_push_as_verified "$markdown_base" "$local_commit"
     else
         echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
         livetree task verify </dev/null

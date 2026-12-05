@@ -1,5 +1,6 @@
 [profile.default]
 fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }
 # The tests need no graphics card and no driver: the check of the graphics card's pixels runs only in its own
 # profile, through `livetree task graphics-card-pixels` (docs/design/drawing-on-linux.md). The contract scenarios
 # against the real Worker need it running, and run only in their own profile, through `livetree task sync-worker`.
@@ -7,10 +8,19 @@ default-filter = "not test(/graphics_card_pixels::/) and not test(/real_worker::
 
 [profile.graphics-card-pixels]
 fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }
 default-filter = "test(/graphics_card_pixels::/)"
 
 [profile.sync-worker]
 fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }
 # One at a time: the Worker's test build has one clock, which each scenario sets.
 test-threads = 1
 default-filter = "test(/real_worker::/)"
+
+# A test that runs past 2 minutes is stopped, so that one that hangs fails instead of stalling the run. The one
+# exception scrolls the generated large library from its end to its start, which took 115 s under a load average of
+# 17 on 5 December 2026, so it has 6 minutes. Each profile takes these overrides.
+[[profile.default.overrides]]
+filter = "test(=scripts::scroll_large_library_to_start)"
+slow-timeout = { period = "60s", terminate-after = 6 }
