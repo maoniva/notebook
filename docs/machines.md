@@ -102,7 +102,10 @@ when written; check it still holds before relying on it, and fix this file when 
 - Measured on 21 November 2026 in new worktrees at load averages of 8 to 12 on 12 cores: `livetree task verify`
   took 343 s with only `target/debug` copied, 232 s of it the architecture's checks compiling for iOS, macOS, the
   web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
-  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy.
+  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy. On 5 December 2026, after
+  the Linux host moved to Skia and vello, wgpu and naga were removed (#306), the same build from cold, into an empty
+  `CARGO_TARGET_DIR` under `/var/tmp` through `livetree task --heavy`, compiled 249 crates in 148 s and 141 s at load
+  averages of 7 to 12.
 - `.ltconf` runs it as `livetree init`'s script, which T3 Code runs for each new worktree of this project.
 - `livetree init` reads the `init` section from the primary checkout's `.ltconf`, `/home/avinoam/code/notebook-rust`,
   not the worktree's own, while `livetree task` reads the worktree's. Keep the primary checkout on `main`, fast-forwarded
