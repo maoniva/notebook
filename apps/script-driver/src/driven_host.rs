@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::File;
 use std::io::Write as _;
 use std::path::Path;
@@ -12,7 +12,9 @@ use host_contract::{
     Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
     ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
-use host_driving::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
+use host_driving::driven::{
+    DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
+};
 use notebook_app::NotebookApp;
 use notebook_test_support::{
     DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp, WatchedNotebook,
@@ -29,6 +31,7 @@ pub struct DrivenScript<'a> {
     pub script: &'a Path,
     pub output_folder: &'a Path,
     pub step_not_taken: Rc<RefCell<Option<String>>>,
+    pub stored_images_skipped: Rc<Cell<usize>>,
 }
 
 /// Opens the platform's host's driven window for the scene's `state` as a script host, for `driven`.
@@ -39,6 +42,7 @@ pub fn open_driven_host(
 ) -> Result<Box<dyn ScriptHost>, String> {
     let mut host = DrivenHost::open(app, state, driven.script, driven.output_folder)?;
     host.step_not_taken = Rc::clone(&driven.step_not_taken);
+    host.stored_images_skipped = Rc::clone(&driven.stored_images_skipped);
     Ok(Box::new(host))
 }
 
@@ -53,6 +57,7 @@ pub struct DrivenHost {
     report: File,
     frames: PresentedFrames,
     step_not_taken: Rc<RefCell<Option<String>>>,
+    stored_images_skipped: Rc<Cell<usize>>,
 }
 
 impl DrivenHost {
@@ -86,6 +91,7 @@ impl DrivenHost {
             frames: PresentedFrames::new(output_folder),
             report,
             step_not_taken: Rc::default(),
+            stored_images_skipped: Rc::default(),
         };
         host.write_report_header(script);
         let opened = host.window.state();
@@ -453,6 +459,19 @@ impl ScriptHost for DrivenHost {
 
     fn frames_drawn_on(&self) -> DrawnOn {
         DrawnOn::GraphicsCard
+    }
+
+    fn skip_stored_image(&mut self, name: &str) -> bool {
+        if STORED_IMAGES_COMPARED {
+            return false;
+        }
+        self.stored_images_skipped
+            .set(self.stored_images_skipped.get() + 1);
+        self.write_report(&format!(
+            "  the stored image {name} is skipped: the platform draws the glyphs, and a stored image holds \
+             FreeType's"
+        ));
+        true
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {

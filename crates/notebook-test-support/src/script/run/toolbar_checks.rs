@@ -158,7 +158,10 @@ impl ScriptRun {
         }
     }
 
-    pub(super) fn check_over_selection_like(&self, name: &str) -> Result<(), String> {
+    pub(super) fn check_over_selection_like(&mut self, name: &str) -> Result<(), String> {
+        if self.host.skip_stored_image(name) {
+            return Ok(());
+        }
         let image = self
             .host
             .last_over_selection_image()

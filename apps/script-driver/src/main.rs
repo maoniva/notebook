@@ -94,6 +94,7 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
         script,
         output_folder,
         step_not_taken: Rc::new(RefCell::new(None)),
+        stored_images_skipped: Rc::default(),
     };
     let mut open_host =
         |app: NotebookApp, state: HostState, host_words: &str, test_host_step: Option<&str>| {
@@ -135,8 +136,10 @@ fn drive(script: &Path, output_folder: &Path) -> ExitCode {
             remove_frames(output_folder);
             (
                 format!(
-                    "{}: passed; its frames are removed, and its frame log and report are in {}",
+                    "{}: passed, {} stored images skipped; its frames are removed, and its frame log and report \
+                     are in {}",
                     script.display(),
+                    driven.stored_images_skipped.get(),
                     output_folder.display()
                 ),
                 ExitCode::SUCCESS,

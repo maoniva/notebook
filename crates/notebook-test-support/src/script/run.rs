@@ -410,7 +410,10 @@ impl ScriptRun {
         }
     }
 
-    fn check_frame_like(&self, name: &str) -> Result<(), String> {
+    fn check_frame_like(&mut self, name: &str) -> Result<(), String> {
+        if self.host.skip_stored_image(name) {
+            return Ok(());
+        }
         let image = self
             .host
             .last_frame_image()
