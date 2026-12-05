@@ -1,7 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::RendererPreparation;
+use drawing_skia::RendererPreparation;
 use host_contract::{App, Lifecycle};
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::AnyObject;

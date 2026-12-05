@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
+use drawing_skia::GraphicsCardRenderer;
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName, WindowGrowth};
 use objc2::rc::Retained;
@@ -50,18 +50,14 @@ impl std::fmt::Debug for HostViews {
 impl HostViews {
     /// Makes the views, `bounds` large and filling whatever holds them, drawing with `renderer`, and gives the view
     /// that holds the drawing layer, which goes below the scroll view.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
     pub fn new(
         mtm: MainThreadMarker,
         bounds: NSRect,
         renderer: GraphicsCardRenderer,
-    ) -> Result<(Retained<NSView>, Self), GraphicsCardUnavailable> {
+    ) -> (Retained<NSView>, Self) {
         let filling = NSAutoresizingMaskOptions::ViewWidthSizable
             | NSAutoresizingMaskOptions::ViewHeightSizable;
-        let drawing = LayerDrawing::new(renderer)?;
+        let drawing = LayerDrawing::new(renderer);
         let drawing_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
         drawing_view.setLayer(Some(drawing.layer()));
         drawing_view.setWantsLayer(true);
@@ -70,7 +66,7 @@ impl HostViews {
         scroll_view.setAutoresizingMask(filling);
         let document_view = HostDocumentView::new(mtm, bounds.size.width);
         scroll_view.setDocumentView(Some(&document_view));
-        Ok((
+        (
             drawing_view,
             Self {
                 drawing,
@@ -82,7 +78,7 @@ impl HostViews {
                 scroll_view_scroller: None,
                 children: ChildScrollViews::default(),
             },
-        ))
+        )
     }
 
     /// Applies a change of a scroller the app asked for. The window's scroll view holds the first scroller the app

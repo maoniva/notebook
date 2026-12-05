@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
+use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
@@ -247,22 +247,14 @@ impl HostContentView {
     /// The window's content view, `frame` large, holding the layer the app's frames are drawn into and, over it, a
     /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass, and
     /// its frames are drawn with the renderer it starts with.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the drawing layer.
-    pub fn new(
-        mtm: MainThreadMarker,
-        frame: NSRect,
-        starting: Starting,
-    ) -> Result<Retained<Self>, GraphicsCardUnavailable> {
+    pub fn new(mtm: MainThreadMarker, frame: NSRect, starting: Starting) -> Retained<Self> {
         let Starting {
             app,
             timing,
             renderer,
         } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer)?;
+        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer);
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),
@@ -295,7 +287,7 @@ impl HostContentView {
                     content_view.setNeedsLayout(true);
                 }
             })));
-        Ok(content_view)
+        content_view
     }
 
     /// Writes the moment the window is made to the frame log, if there is one.

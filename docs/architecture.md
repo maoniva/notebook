@@ -59,7 +59,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
 | `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for its own tests and `graphics-card-pixels`, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the hosts turn on for Apple targets and for Linux. | Anything else |
-| `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread. Ganesh, Skia's engine for the graphics card, is built only with its feature `metal` or `vulkan`. The only crate that sees Skia. | Anything else |
+| `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread, and, with its feature `metal`, onto Metal textures with Ganesh, Skia's engine for the graphics card, from one Skia context made from a Metal device and a command queue, with glyphs by Core Text. Ganesh is built only with its feature `metal` or `vulkan`. The only crate that sees Skia. | Presenting |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system: the bundled ones, and the platform's emoji font that the host names, sized as the platform sizes it. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
@@ -148,8 +148,8 @@ the sync engine.
 3. Heavy libraries appear only in the crates that wrap them: windowing libraries in `host-linux` and
    `host-driving`, graphics libraries in `drawing-vello`, the vello renderer in `drawing-vello` alone, and Skia in
    `drawing-skia` alone; Apple bindings
-   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
-   the graphics card and windowing libraries reach them; the SQLite driver in
+   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, Metal's in `drawing-skia` too,
+   and in `drawing-vello` and `host-linux` only as the graphics card and windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
    `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
    them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
@@ -411,6 +411,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
 | Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
+| Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device, the command queue and textures off the screen in `drawing-skia`, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
 | Sync's JSON | serde_json, on serde | `sync-protocol` |

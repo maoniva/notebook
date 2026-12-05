@@ -95,8 +95,10 @@ crates = ["text-layout"]
 kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
 # drawing-vello reaches them only through wgpu's Metal backend, and calls none itself. host-linux reaches them only
-# through winit's and clipboard-rs's code for Apple targets, which it never builds.
+# through winit's and clipboard-rs's code for Apple targets, which it never builds. drawing-skia calls Metal through
+# objc2-metal to make its device, its command queue and textures off the screen.
 crates = [
+    "drawing-skia",
     "host-apple",
     "host-driving",
     "host-ios",

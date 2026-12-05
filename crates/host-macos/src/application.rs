@@ -1,7 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::{GraphicsCardRenderer, RendererPreparation};
+use drawing_skia::{GraphicsCardRenderer, RendererPreparation};
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -255,7 +255,7 @@ impl AppDelegate {
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
             note_graphics_card_ready(frame_log, renderer);
         }
-        let content_view = match prepared.and_then(|renderer| {
+        let content_view = match prepared.map(|renderer| {
             let starting = Starting {
                 app,
                 timing: launch.timing,
@@ -365,7 +365,7 @@ fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRendere
         GraphicsCardPreparation {
             drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
             device: times.device,
-            shaders: times.shaders,
+            shaders: times.context,
         },
         "",
     );
