@@ -38,8 +38,8 @@ These are words for how the code is built. They are defined here and kept out of
 - **Display list**: plain data that lists what to draw: runs of glyphs, fills, lines and clips. Shared code produces
   display lists and a renderer turns them into pixels.
 - **Frame**: one drawn result, presented to the screen once.
-- **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout
-  and interface kit crates are kit crates.
+- **Kit crate**: a crate that holds no Notebook types, so another app could use it. The host, drawing, text layout,
+  reactive values and interface kit crates are kit crates.
 - **Generated library**: a library made by a tool from a fixed recipe, for tests, demos and speed checks.
 - **Sync contract**: the one interface between the app and whatever syncs its library: the messages that pass between
   them, in `notebook-sync-contract` (ADR 0019, `docs/design/sync.md`, "The sync contract").
@@ -47,6 +47,30 @@ These are words for how the code is built. They are defined here and kept out of
   the library file. Its crates are listed under `sync-engine` in `layers.toml`, and nothing of the app depends on one.
 - **Script**: a text file of input and actions that is run against the app through the test host, or against the
   real program through the script driver. `docs/design/scripts.md` gives its format.
+- **View**: one part of the interface as a set-up returns it and the kit keeps it between frames: its style, its
+  children, its drawing in its own coordinates, and what it does with input.
+- **View tree**: the views of the app, which the kit owns, lays out, routes input through and draws in order.
+- **Component**: a plain function given props that the kit sets up once, in a scope of its own, and that returns a
+  view. A screen and a row are components.
+- **Leaf**: a view with logic of its own behind the kit's one trait, which measures itself and places any children
+  itself, such as a text, a list of rows or the notebook view.
+- **Set-up**: the one run of a component's function, when its view is mounted; the only time values are made.
+- **Props**: the one `Copy` value a component's set-up is given, its only way to reach outside itself.
+- **Scope**: the owner of the values made while it is current. Each component has one, and dropping it drops them.
+- **Handle**: a copyable name for a value in the arena of the interface thread, which fails loudly when read after
+  its scope is gone.
+- **Reactive value**: a value written by its one writer, whose readers are tracked.
+- **Derived value**: a value worked out from others and kept until a source changes.
+- **Worker value**: a value worked out off the interface thread, ready or pending with its last value.
+- **Layer group**: a group of display items with a key, which a renderer may keep as one image.
+- **Content number**: what a layer group carries to say its content is unchanged since the frame that had the same
+  number.
+- **Platform view slot**: a display item that says where a platform view, the system's own view, goes among our
+  drawing.
+- **Style**: how a view asks to be laid out, in the kit's own type.
+
+The glossary's **notebook view** is a view of the tree: a leaf, in `notebook-app`. A **note view** is not a view of the
+tree: it is drawn inside the notebook view's leaf.
 
 ## Crates
 
@@ -74,6 +98,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-graphite-comparison` | The Graphite comparison off the screen: the app's real frame of a library on the test host, in a desktop window and on an iPhone's screen, drawn into a texture with the engine its feature names, Ganesh or Graphite, and timed; a program of its own, `graphite-comparison`, and a section of the measuring build. Empty without one of its features, so no build of the workspace builds it | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
+| `reactive-values` | The pull-only graph of the interface thread: the arena of values with its scopes and `Copy` handles, reactive values stamped by the graph's revision, derived values, the dead read, the set-up rule, the bound that a value holds data, and the check switch (`docs/design/components.md`, "Reactive values") | Dependencies, threads, drawing |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
@@ -125,7 +150,7 @@ A crate depends only on crates in a lower layer.
 3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
 2  notebook-library    notebook-view        text-layout     host-contract    notebook-sync-contract
 1  notebook-editing    notebook-store       notebook-merge    drawing
-0  notebook-model      geometry         sync-protocol
+0  notebook-model      geometry         sync-protocol    reactive-values
 
 adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-skia    notebook-store-sqlite    notebook-sync-net
@@ -352,11 +377,24 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-- **Small and retained.** A tree of controls with layout, hit testing, focus and animation. It is not a general
-  framework (ADR 0009).
-- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A control
+- **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is
+  a plain function that runs once, its set-up, and returns a view built from the kit's builders. The kit keeps the
+  views in a tree between frames, lays it out by Taffy through a style type of its own, routes pointers, scrolls,
+  keys, the focus, text input, hit kinds and descriptions through it, and draws it in order. Leaves with logic of
+  their own sit behind one trait, which no screen implements. It is a small framework of our own, built for this app
+  and generalised no further until a second app exists.
+- **What a view shows comes from reactive values** in `reactive-values`: an arena on the interface thread, whose
+  values belong to scopes and are named by `Copy` handles. A view's measuring and drawing are derived values, run
+  again only when something they read changed, so nothing tells a view to draw again. A read of a value whose scope
+  was dropped panics, naming the value, where it was made, where it was read and the scope.
+- **Handles stay in their scope.** A value holds only `Send` data, and the app's action type is `Send`, so no handle
+  is kept in a value or an action. A component is set up by a plain `fn` given `Copy` props, values are made only
+  during a set-up, and a view mounted away from its opener belongs to the opener's scope.
+- **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
+  a content number.
+- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view
   reads the theme and never a literal value.
-- **One place per control.** A part of the app never draws its own button.
+- **One place per view.** A part of the app never draws its own button.
 
 ## Threads and launch
 

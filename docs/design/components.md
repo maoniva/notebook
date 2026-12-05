@@ -1,0 +1,222 @@
+# The kit's views and components
+
+How the interface kit is built from Phase 3.2 on (spec #308, ADR 0021): a tree of views kept between frames, set up by
+plain functions on an arena of reactive values. It is written before the code, in the phase's first ticket (#324), and
+replaces `docs/design/controls.md`, which describes today's controls until they are deleted (#342). The parts of
+`controls.md` that stay true, such as roles and labels, the focus's keys, the list, the menu, the text field, the
+dialog, the calendar, the animation and the theme, move here, rewritten for views, in the ticket that builds each view.
+
+The words are those of `docs/architecture.md`, "Words this document uses": view, view tree, component, leaf, set-up,
+props, scope, handle, reactive value, derived value, worker value, layer group, content number, platform view slot and
+style.
+
+## Reactive values
+
+The crate `reactive-values`, a kit crate at layer 0 that depends on nothing. It holds one graph and one arena for each
+thread, reached without a handle; the interface thread is the one that uses it. Several apps on one thread, as the
+scripts of several devices run, share its graph and its arena, each root in a scope of its own.
+
+### The arena and handles
+
+Every value lives in the thread's arena. A **handle** names one: an index, a generation and where it was made
+(`Location`), 16 bytes, `Copy` and not `Send`. `Reactive<T>` and `Derived<T>` are handles. A handle keeps nothing
+alive; the value lives until its scope is dropped. A place freed by a dropped value is used again for a new value with
+its generation raised, so a handle from before still finds the value gone.
+
+### Scopes
+
+A **scope** owns the values made while it is current. It has a name, such as `note list row 240`, and is made inside
+the scope that is current then. `scope(name, set_up)` makes one and runs the set-up in it, giving back what the set-up
+returned and the scope's owner. Dropping the owner drops the scope's values and every scope made inside it, at any
+depth. The kit holds each owner, in the node of the view the scope belongs to, so a screen never drops one.
+
+A scope of the thread is always there below every other, and is never dropped.
+
+### Reactive values
+
+A **reactive value** has one writer. A write that changes it takes a new **stamp**: the thread's graph has a
+revision, a number that only grows, and the write raises it and stamps the value with it. A write of an equal value
+changes nothing and takes no stamp. A read inside a derived value's run is recorded as one of its sources; a read
+outside is not.
+
+### Derived values
+
+A **derived value** is made from a function. It is pull only, with no effects: nothing runs until something reads
+it. When read, it runs again only if it never ran or a source it read last time has a newer stamp than the revision
+it was last brought up to date at; it takes a new stamp only when its result differs from the kept one, so its
+readers run again only then. Its sources are what its last run read, so a branch it did not take is not a source.
+
+A handle with a plain function, `value.map(f)`, is a `Mapped` handle: it is not kept, and works `f` out again at each
+read, reading its source. A view's property can take one where it shows a part of a value.
+
+### The dead read
+
+When a scope is dropped, each of its values is marked dropped, which a reader sees as a change: a derived value that
+read one runs again at once, the next time it is read. A read of a dropped value panics with a message naming the
+value, where it was made, where it was read and the dropped scope:
+
+> the value `row data`, made at crates/interface-kit/src/list.rs:120, was read at
+> crates/notebook-notes-sidebar/src/note_row.rs:31 after its scope `note list row 240` was dropped
+
+Where its place has been taken by another value since, the message names where it was made and where it was read, and
+says the place was used again (`docs/not-yet.md`).
+
+A derived value read while it runs, through derived values that read each other, panics naming it. A write to a value
+inside a read of the same value panics naming the value and the line.
+
+### The set-up rule
+
+Values are made only during a set-up: the run of a scope's set-up function. A value made anywhere else, such as in
+an event handler or while a derived value runs, panics in every build:
+
+> the value `row marked` was made at crates/notebook-notes-sidebar/src/note_row.rs:12 outside a set-up, such as in
+> an event handler or while a derived value runs
+
+### What a value holds
+
+A value made by screen code holds only data: its type is `Send` and `PartialEq`. A handle is not `Send`, so no handle
+can be kept inside a value, where it could outlive its scope. The bound's error says "a value holds data, not a
+handle", through `#[diagnostic::on_unimplemented]`, since the compiler's own names a raw pointer. An `Rc` in a value
+becomes an `Arc`.
+
+The kit makes its own values, which hold drawings and layouts that are not `Send`, through constructors named for the
+kit: `Reactive::new_for_kit` and `derived_for_kit`. They are public, since Rust cannot keep a function to one other
+crate; `cargo xtask check handle-escapes` is to fail screen code that calls them (#330, `docs/not-yet.md`). The kit's
+untracked read, `Reactive::get_untracked_for_kit`, is named for the kit the same way: inside a derived value it is a
+missed read.
+
+### The checks
+
+- **The check switch.** While it is on, every live derived value that is up to date is worked out again at the end of
+  each frame, and the frame fails naming the first whose result differs from the kept one: a read that went untracked.
+  Every script runs with it on. A derived value not read since the last write or drop is skipped: it has no kept
+  result for this revision to compare. The next read brings it up to date, and the check covers it from then. Working a
+  value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
+- **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
+  that ran. A derived value has no effects.
+- **The time limit** (#325): a derived value that runs longer than a set time panics in debug builds and fails on the
+  test host, with its name. It starts at 4 ms and is set by measurement.
+
+### Worker values
+
+A **worker value** is made from a function of tracked inputs and a piece of work (#325). Its states are **ready**
+with a value and **pending** with the last ready value, if any; a failure is in the work's own result. The work runs
+on the kit's worker thread, or on the app's storage thread for work that reads the library, and answers with its
+request's number; the host's wake brings the interface thread round, where the kit writes the answer. An answer to a
+request that is no longer the latest is dropped, and the work can check a flag to stop early. An answer already there
+when the work starts is taken in within the same frame. A worker value holds exactly what its view shows.
+
+## Views and components
+
+- **A view** is what a set-up returns, built by the kit's builders (`column`, `row`, `text`, `button`, `list`,
+  `component` and the rest) and their properties: its name (`.named(...)`), style, drawing and fill, hit kind,
+  description (`.describe(role, label)`), press, and whether it declares a layer and of which kind, through one
+  function. A view with no name is named by the kit after its builder, and a row's view after its list and its key.
+- **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the
+  action as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as
+  `Action::SearchEdited`. A capturing closure is written only for a derived value or a worker value.
+- **The tree is generic over the app's action type, which must be `Send`**, so no handle can travel in an action.
+  The kit knows no Notebook action, and the model changes only in `apply` (ADR 0014).
+- **A component** is set up by `component(name, props, set_up)`: a plain `fn` given `Copy` props, run once in a scope
+  of its own that is dropped with its view. It captures nothing and returns only a view, so it reaches outside only
+  through its props. A service it needs, such as a worker value that reads the library, comes in its props as a
+  handle. A helper that makes values in its caller's scope and returns their handles is allowed, since it runs in
+  that scope.
+- **A list's rows** are components: each row is set up by a plain `fn` given its key, a reactive value of its data
+  that the list writes, and the list's props, in a scope named after the list and the row's key.
+- **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
+  opener's, though the kit lays it out on top of everything, so it closes when its opener goes.
+
+**The handle rule**, which #330 adds to the rules of `docs/architecture.md`: screen code keeps a handle only in its own
+scope's closures, its props and its children, and screen code is functions. `cargo xtask check handle-escapes` is to read
+the written types of the screen crates and fail on a handle inside `RefCell`, `Cell`, `OnceCell`, `Rc`, `Arc`, `Mutex`, a collection or another handle; in a
+field of a type whose name ends in `Model` or starts with `Action`; in a `static` or a `thread_local!`; and on a type
+that implements the leaf trait (#330).
+
+## Leaves
+
+A **leaf** implements the kit's leaf trait, generic over the action type: how it measures, its drawing in its own
+coordinates, the children it places (for a list), what it does with a pointer, a scroll and a key, whether it takes
+the focus, its text input document and its description. Its trait is given a way to send an action and a way to ask
+the host for something, such as a haptic, the clipboard or a scroller; the kit drains every request and gives a reply
+back to the leaf that asked. The kit's text, text field, list and the rest are leaves, and so is the notebook view, in
+`notebook-app`. No screen implements the trait.
+
+## The node
+
+The kit keeps a node for each mounted view: its laid-out rectangle; whether it is hovered and focused, as reactive
+values; its measuring, its drawing and its group numbers (offset, scaling, turn, opacity) as derived values; its key;
+and its scope, if it has one. Measuring a leaf is a tracked read, like drawing, so the kit lays a leaf out again when a
+value it read changes. Nothing tells a view to draw again.
+
+## The style
+
+A small type of the kit's own: a direction, sizes, gaps, padding, alignment, growing and shrinking, and a fixed or
+absolute place. It maps onto Taffy's style, Taffy is pinned to one version and seen by `interface-kit` alone, and the
+style grows only when a screen needs more.
+
+## Events and the focus
+
+- A pointer is routed by hit testing down the tree, the topmost view that takes it first; a scroll likewise. A key
+  goes to the focused view, then up through its parents, then to the app's actions that apply wherever the focus is.
+  An open menu or dialog is offered everything first.
+- The focus follows today's rules (`docs/design/controls.md`, "The keyboard's focus"), with the focus order read
+  from the tree. The kit draws the focus ring.
+- `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
+  default.
+
+## Text input
+
+Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
+from it (ADR 0007). A dialog's field gets the platform's text input as the notebook view does.
+
+## Describing
+
+Each view adds its own `ControlDescription`s, and the kit gathers them in tree order for `DescribesControls`. Roles,
+labels and `ControlId` stay as `docs/design/controls.md` gives them, so no script changes.
+
+## The frame
+
+- Every view draws into a group with its offset, in its own coordinates. A view's drawing reads its size, the frame's
+  time as a reactive value that only a moving view reads, whether it is hovered or focused, and the theme.
+- **Layers.** Only a view that declares a layer, through one function of the kit that names its kind, gives its group
+  a key and a content number, which makes it a layer group. The key is a hash of the view's path in the tree, each step
+  a child's place or a row's key. The content number is the newest stamp among the values the drawings inside the
+  layer read. In Phase 3.2 the layers are the root, the content of a scrolled list and of a scroll view, the notebook
+  view's content, each of the panes, and whatever is inside a running animation; every group is drawn straight through.
+- **Slots.** A platform view slot names a view the host owns, where it goes and what clips it. A view whose subtree
+  holds a slot gets no layer group; the root is the one layer group that may hold slots.
+- An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
+  frame again (ADR 0013).
+
+## The kit's views
+
+A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a
+dialog, a calendar, panes panned between, side panels, an animation, a platform view slot, and while the interface
+moves, the wrapped control: a leaf that holds one of today's controls, drawn again every frame. Each is described here
+by the ticket that builds it.
+
+## The checks on the test host
+
+- Every script runs under the check for missed reads: every derived value worked out again, every leaf measured
+  again, and for each layer group whose content number did not change, each view inside it compared with the last
+  frame's. A frame with two layer groups of one key fails.
+- Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
+  `expect nothing drawn again`.
+
+## How a screen is written
+
+```rust
+pub fn note_row(note: NoteKey, data: Reactive<RowData>, marked_note: Reactive<Option<NoteKey>>) -> View<Action> {
+    let marked = derived("row marked", move || marked_note.get() == Some(note));
+    column((
+        text(TITLE, data.map(|row| row.title.clone())),
+        text(BODY, data.map(|row| row.second_line.clone())),
+    ))
+    .named("note row")
+    .fill_from(marked, row_fill)
+    .on_press(Action::Mark(note))
+}
+```
+
+A screen reads values and returns views. It clones no handle, and nothing in it tells a view to draw again.
