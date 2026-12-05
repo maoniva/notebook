@@ -638,3 +638,25 @@ fn a_redirection_is_read_at_its_own_word_and_never_inside_quotes() {
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_backslash_before_a_new_line_joins_the_lines() {
+    let (folder, refused) = unverified_pull_request("line-continuations");
+
+    let outcomes = [
+        outcome_of(&folder, "gh pr \\\nmerge 512"),
+        outcome_of(&folder, "gh \\\npr merge 512"),
+        outcome_of(&folder, "gh pr merge \\\n 512"),
+    ];
+    let pull_requests_read = fs::read_to_string(folder.join("gh-runs")).expect("gh's runs");
+
+    assert_eq!(
+        outcomes,
+        [(2, refused.clone()), (2, refused.clone()), (2, refused)]
+    );
+    assert_eq!(
+        pull_requests_read,
+        "pr view 512 -R maoniva/notebook --json headRefOid\n".repeat(3)
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

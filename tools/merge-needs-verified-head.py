@@ -52,6 +52,7 @@ AUTO_MERGE_REFUSED = (
 )
 REDIRECTION_START = re.compile(r"&?[<>]+&?-?")
 REDIRECTION_MARK = "redirection "
+LINE_CONTINUATION = "\\\n"
 MERGE_ROUTE = re.compile(r"pulls/[^/\s]+/merge|mergePullRequest|enablePullRequestAutoMerge", re.IGNORECASE)
 
 
@@ -121,6 +122,9 @@ def shell_tokens(command: str) -> list[tuple[str, bool]]:
             cursor = index + 1
             held = []
             while cursor < len(command) and command[cursor] != '"':
+                if command.startswith(LINE_CONTINUATION, cursor):
+                    cursor += len(LINE_CONTINUATION)
+                    continue
                 if command[cursor] == "\\" and cursor + 1 < len(command):
                     cursor += 1
                 held.append(command[cursor])
@@ -130,6 +134,8 @@ def shell_tokens(command: str) -> list[tuple[str, bool]]:
             word = (word or []) + held
             word_quoted = True
             index = cursor + 1
+        elif command.startswith(LINE_CONTINUATION, index):
+            index += len(LINE_CONTINUATION)
         elif character == "\\":
             word = (word or []) + [command[index + 1 : index + 2]]
             word_quoted = True
