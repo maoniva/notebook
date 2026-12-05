@@ -269,9 +269,8 @@ graphics card copy each frame as it is drawn and reads the copy back only when i
 log has noted the frame presented, so the time to the frame no longer holds Skia's wait for the graphics card. The
 driven window still asks for the image after every frame it presents, so it waits for the graphics card to finish
 each frame before the next key: `KEY_TO_FRAME` there leaves out a frame queueing behind an earlier one the graphics
-card has not finished, which the app, reading nothing back, could meet. Reading the copy only when a caller asks for
-the image would need the script driver's host, which saves every frame presented and reads the image without
-changing the window, to read it otherwise.
+card has not finished, which the app, reading nothing back, could meet. The driven window cannot yet skip the read:
+the script driver's host saves every frame presented, and reads the image through a shared borrow of the window.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
 |---|---|---|---|
@@ -302,10 +301,10 @@ changing the window, to read it otherwise.
   to check by hand (#501). The trace therefore plays its input at the display link's callback, inside the cycle, as
   before. Neither the app's code nor the trace's makes the beat; laying out before the cycle is open question 0014.
 - `MAC_REFRESHES_WITHOUT_A_FRAME` stays at 19 in 100, departing from the rule in `docs/architecture.md` ("Speed
-  budgets") that a budget is set from three runs at one sitting, a fifth to a half above the slowest: these runs'
-  slowest, 7.7 in 100, would give 10. The count follows where the 75 Hz beat falls in each trace, not the app, so one
-  sitting cannot set this budget, and it is set from the slowest run over both sittings: the runs of 5 December, with
-  the same trace and the same drawing, reached 15.5 in 100, and 19 is a fifth above that. On a Mac whose window is on
+  budgets"): "A budget is set from three runs, a fifth to a half above the slowest". These runs' slowest, 7.7 in
+  100, would give 10. The count follows where the 75 Hz beat falls in each trace, not the app, and the three runs of
+  one sitting miss how far it varies, so the budget is set from the slowest of five runs over two sittings: #303's two
+  runs, with the same trace and the same drawing, reached 15.5 in 100, and 19 is a fifth above that. On a Mac whose window is on
   the main display the beat is the refresh and the budget could go back towards 1 in 100.
 
 ### Select All timed
