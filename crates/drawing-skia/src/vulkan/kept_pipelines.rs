@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
@@ -48,6 +49,18 @@ pub struct StoredProgram {
     pub key: u64,
 }
 
+/// The programs kept in memory for the session ([`KeptPipelines::keeping_in_memory`]): how many, how many bytes
+/// they take, and how many times Ganesh built a program again from one in place of compiling it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ProgramsInMemory {
+    /// How many programs are kept.
+    pub kept: usize,
+    /// The bytes of their keys and compiled shaders.
+    pub bytes: usize,
+    /// How many times Ganesh read one in place of compiling it.
+    pub read: usize,
+}
+
 #[repr(C)]
 pub struct KeptPipelines {
     virtual_methods: *const VirtualMethods,
@@ -56,6 +69,8 @@ pub struct KeptPipelines {
     written: AtomicUsize,
     compiled: Mutex<Vec<StoredProgram>>,
     not_written: Mutex<Vec<String>>,
+    in_memory: Option<Mutex<HashMap<Vec<u8>, Vec<u8>>>>,
+    read_from_memory: AtomicUsize,
 }
 
 impl std::fmt::Debug for KeptPipelines {
@@ -91,8 +106,58 @@ impl KeptPipelines {
                 written: AtomicUsize::new(0),
                 compiled: Mutex::new(Vec::new()),
                 not_written: Mutex::new(Vec::new()),
+                in_memory: None,
+                read_from_memory: AtomicUsize::new(0),
             })
         })
+    }
+
+    /// The same pipelines, which also keep each program Ganesh compiles in memory for the session, so that a
+    /// program Ganesh builds again for another clip, batch or render pass is built from its compiled shaders in
+    /// place of compiling them again. Ganesh still makes the pipeline.
+    #[must_use]
+    pub fn keeping_in_memory(mut self: Box<Self>) -> Box<Self> {
+        self.in_memory = Some(Mutex::new(HashMap::new()));
+        self
+    }
+
+    /// The programs kept in memory, none when they are not kept there.
+    pub fn programs_in_memory(&self) -> ProgramsInMemory {
+        let read = self.read_from_memory.load(Ordering::Relaxed);
+        let Some(in_memory) = self
+            .in_memory
+            .as_ref()
+            .and_then(|in_memory| in_memory.lock().ok())
+        else {
+            return ProgramsInMemory {
+                read,
+                ..ProgramsInMemory::default()
+            };
+        };
+        ProgramsInMemory {
+            kept: in_memory.len(),
+            bytes: in_memory
+                .iter()
+                .map(|(key, program)| key.len() + program.len())
+                .sum(),
+            read,
+        }
+    }
+
+    fn program_in_memory(&self, key: &[u8]) -> Option<Vec<u8>> {
+        let program = self.in_memory.as_ref()?.lock().ok()?.get(key).cloned()?;
+        self.read_from_memory.fetch_add(1, Ordering::Relaxed);
+        Some(program)
+    }
+
+    fn keep_in_memory(&self, key: &[u8], pipeline: &[u8]) {
+        if let Some(mut in_memory) = self
+            .in_memory
+            .as_ref()
+            .and_then(|in_memory| in_memory.lock().ok())
+        {
+            in_memory.insert(key.to_vec(), pipeline.to_vec());
+        }
     }
 
     /// How many kept pipelines Ganesh has read from the folder.
@@ -149,6 +214,7 @@ impl KeptPipelines {
     }
 
     fn keep(&self, key: &[u8], pipeline: &[u8]) {
+        self.keep_in_memory(key, pipeline);
         let Some(folder) = self.folder.as_deref() else {
             return;
         };
@@ -202,9 +268,13 @@ unsafe extern "C" fn load(
     // SAFETY: Ganesh calls with the cache handed to it, which outlives its context, and a live key.
     let (cache, key) = unsafe { (&*cache, bytes_of(key)) };
     let data = cache
-        .pipeline_of(key)
-        .map_or(std::ptr::null_mut(), |pipeline| {
+        .program_in_memory(key)
+        .or_else(|| {
+            let pipeline = cache.pipeline_of(key)?;
             cache.read.fetch_add(1, Ordering::Relaxed);
+            Some(pipeline)
+        })
+        .map_or(std::ptr::null_mut(), |pipeline| {
             // SAFETY: Skia copies the bytes into data it owns, with one reference, which the returned `sk_sp` takes.
             unsafe {
                 skia_bindings::C_SkData_MakeWithCopy(

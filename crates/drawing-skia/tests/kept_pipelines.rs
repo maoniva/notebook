@@ -383,6 +383,42 @@ fn a_program_built_again_for_a_scissor_keeps_the_key_it_was_first_built_with() {
 }
 
 #[test]
+fn a_program_kept_in_memory_is_built_again_for_a_scissor_without_compiling() {
+    let mut renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+        .naming_compiled_programs()
+        .keeping_programs_in_memory()
+        .finish()
+        .unwrap();
+    let mut surface = renderer.off_screen_surface(CLIPPED_FRAME_SIZE);
+    let mut cut = DisplayList::new();
+    cut.push(DisplayItem::Clip {
+        rect: rect(40.0, 40.0, 100.0, 140.0),
+        corner_radius: 0.0,
+        items: stroked_curve(),
+    });
+    renderer
+        .draw_frame(&stroked_curve(), Scale(1.0), &mut surface)
+        .unwrap();
+    let whole = renderer.take_compiled_programs();
+    let kept_after_the_whole_curve = renderer.programs_in_memory();
+
+    renderer.draw_frame(&cut, Scale(1.0), &mut surface).unwrap();
+
+    assert!(names_of(&whole).contains(&"DrawAtlasPathShader + Porter Duff"));
+    assert_eq!(renderer.take_compiled_programs(), Vec::new());
+    let kept = renderer.programs_in_memory();
+    assert_eq!(
+        (kept.read, kept.kept, kept.bytes),
+        (
+            kept_after_the_whole_curve.read + 1,
+            kept_after_the_whole_curve.kept,
+            kept_after_the_whole_curve.bytes
+        )
+    );
+    assert!(kept.kept > 0 && kept.bytes > 0, "{kept:?}");
+}
+
+#[test]
 fn a_renderer_neither_keeping_nor_naming_its_programs_names_none() {
     let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
         .finish()

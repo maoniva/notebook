@@ -1,9 +1,7 @@
+mod preparation;
 mod swapchain_failures;
 
-use std::path::PathBuf;
 use std::sync::Arc;
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use geometry::{Scale, whole_pixels_u16};
@@ -13,12 +11,14 @@ use skia_safe::{Color, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, GaneshContext, Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice,
-    flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
+    AcquiredImage, GaneshContext, ProgramsInMemory, Swapchain, SwapchainFailure, SwapchainSettings,
+    VulkanDevice, flush_for_presenting, surface_of_swapchain_image,
 };
 use crate::warm_up::CompiledProgram;
 use crate::{Image, ImageSize};
 use swapchain_failures::{make_again, not_presented_after};
+
+pub use preparation::{PreparationTimes, RendererPreparation};
 
 pub use crate::not_presented::{
     FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented,
@@ -45,75 +45,6 @@ impl std::error::Error for GraphicsCardUnavailable {}
 
 const fn unavailable(reason: String) -> GraphicsCardUnavailable {
     GraphicsCardUnavailable { reason }
-}
-
-/// How long making the graphics card ready took.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PreparationTimes {
-    /// Loading Vulkan and making the instance and the device, on a thread of their own.
-    pub device: Duration,
-    /// Making Skia's context on the device, which compiles no pipeline yet.
-    pub context: Duration,
-}
-
-/// The graphics card being made ready on a thread of its own: Vulkan's instance and device, which Skia's context is
-/// made on once [`RendererPreparation::finish`] is called.
-#[derive(Debug)]
-pub struct RendererPreparation {
-    thread: JoinHandle<Result<(VulkanDevice, Duration), String>>,
-    pipeline_folder: Option<PathBuf>,
-    names_programs: bool,
-}
-
-impl RendererPreparation {
-    /// Starts making the device that `choice` picks ready. Pipelines are kept between launches in `pipeline_folder`
-    /// when it is given: read from it when Skia would compile them, and written to it as Skia compiles them and
-    /// with [`GraphicsCardRenderer::keep_pipelines`].
-    #[must_use]
-    pub fn start(choice: CardChoice, pipeline_folder: Option<PathBuf>) -> Self {
-        Self {
-            thread: std::thread::spawn(move || {
-                let started = Instant::now();
-                VulkanDevice::new(choice).map(|device| (device, started.elapsed()))
-            }),
-            pipeline_folder,
-            names_programs: false,
-        }
-    }
-
-    /// The same preparation, whose renderer names each program Skia compiles
-    /// ([`GraphicsCardRenderer::take_compiled_programs`]) even where it keeps no pipelines, for a check of what a
-    /// warm-up leaves to compile. It costs a description of each program, so a program that ships does not ask it.
-    #[must_use]
-    pub const fn naming_compiled_programs(mut self) -> Self {
-        self.names_programs = true;
-        self
-    }
-
-    /// Waits for the device, and makes Skia's context on it.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when Vulkan offers no device of the choice, or Vulkan or Skia refused it.
-    pub fn finish(self) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
-        let (device, device_time) = self
-            .thread
-            .join()
-            .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
-            .map_err(unavailable)?;
-        let started = Instant::now();
-        let context = graphics_card_context(&device, self.pipeline_folder, self.names_programs)
-            .map_err(unavailable)?;
-        Ok(GraphicsCardRenderer {
-            context,
-            typefaces: Typefaces::default(),
-            preparation_times: PreparationTimes {
-                device: device_time,
-                context: started.elapsed(),
-            },
-            device: Arc::new(device),
-        })
-    }
 }
 
 /// Draws display lists with Skia's Ganesh engine on Vulkan, onto a swapchain of our own on a window or onto a surface
@@ -174,6 +105,13 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub fn take_compiled_programs(&self) -> Vec<CompiledProgram> {
         crate::warm_up::compiled_programs(self.context.take_compiled_programs())
+    }
+
+    /// The programs kept in memory for the session, while the preparation asked to keep them
+    /// ([`RendererPreparation::keeping_programs_in_memory`]), and none otherwise.
+    #[must_use]
+    pub fn programs_in_memory(&self) -> ProgramsInMemory {
+        self.context.programs_in_memory()
     }
 
     /// How long making the graphics card ready took.
