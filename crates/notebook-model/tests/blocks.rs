@@ -215,3 +215,110 @@ fn a_body_block_whose_whole_text_is_one_of_the_four_marks_is_a_section_break() {
         [Kind::LargeHeading, Kind::Bullet, Kind::Numbered].map(|kind| section_break(kind, "***"));
     assert_eq!(other_kinds, [false; 3]);
 }
+
+#[test]
+fn a_kind_has_one_pair_of_stored_numbers_and_refuses_any_other() {
+    let pairs = [
+        ((0, 0), Kind::Body),
+        ((1, 0), Kind::LargeHeading),
+        ((2, 0), Kind::SmallHeading),
+        ((3, 0), Kind::Bullet),
+        ((4, 0), Kind::Numbered),
+        ((5, 0), Kind::Checkbox { checked: false }),
+        ((5, 1), Kind::Checkbox { checked: true }),
+    ];
+    for ((kind, checked), expected) in pairs {
+        assert_eq!(Kind::from_stored_numbers(kind, checked), Some(expected));
+        assert_eq!(expected.stored_numbers(), (kind, checked));
+    }
+    for (kind, checked) in [(6, 0), (0, 1), (5, 2)] {
+        assert_eq!(Kind::from_stored_numbers(kind, checked), None);
+    }
+}
+
+#[test]
+fn a_text_problem_names_what_a_block_text_cannot_hold() {
+    assert_eq!(Block::text_problem("one two"), None);
+    assert_eq!(Block::text_problem(""), None);
+    assert_eq!(Block::text_problem("one\ttwo"), None);
+    assert_eq!(Block::text_problem("a\0b"), Some(BlockError::TextHoldsNul));
+    assert_eq!(
+        Block::text_problem("one\ntwo"),
+        Some(BlockError::TextHoldsLineBreak)
+    );
+    assert_eq!(
+        Block::text_problem("one\rtwo"),
+        Some(BlockError::TextHoldsLineBreak)
+    );
+}
+
+#[test]
+fn a_block_text_cannot_hold_any_character_at_which_a_line_must_break() {
+    for text in [
+        "one\u{b}two",
+        "one\u{c}two",
+        "one\u{85}two",
+        "one\u{2028}two",
+        "one\u{2029}two",
+    ] {
+        assert_eq!(
+            Block::new(parts(text, vec![])),
+            Err(BlockError::TextHoldsLineBreak),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn a_block_under_a_new_order_key_keeps_everything_else() {
+    let text = "Hello world";
+    let mut first = parts(text, vec![span(text, 0, 5, Formats::BOLD)]);
+    first.kind = Kind::Checkbox { checked: true };
+    first.indent = Indent::new(3).expect("3 is an indent");
+    let block = Block::new(first).expect("a valid block");
+    let new_key = OrderKey::from_bytes(vec![0x42]).expect("an order key");
+
+    let moved = block.clone().with_order_key(new_key);
+
+    assert_eq!(moved.order_key().as_bytes(), [0x42]);
+    assert_eq!(moved.id(), block.id());
+    assert_eq!(moved.kind(), Kind::Checkbox { checked: true });
+    assert_eq!(moved.indent().get(), 3);
+    assert_eq!(moved.text(), "Hello world");
+    assert_eq!(moved.spans(), [span(text, 0, 5, Formats::BOLD)]);
+}
+
+#[test]
+fn a_line_break_an_older_build_kept_in_a_block_text_reads_as_a_space_and_the_spans_move_with_it() {
+    let text = "one\u{2028}two";
+    let kept = parts(
+        text,
+        vec![
+            span(text, 0, 6, Formats::ITALIC),
+            span(text, 6, 9, Formats::BOLD),
+        ],
+    );
+    let read = Block::new(kept.with_older_line_breaks_as_spaces()).expect("a valid block");
+    assert_eq!(read.text(), "one two");
+    let spaced = "one two";
+    assert_eq!(
+        read.spans(),
+        [
+            span(spaced, 0, 4, Formats::ITALIC),
+            span(spaced, 4, 7, Formats::BOLD),
+        ]
+    );
+    for text in ["a\u{b}b", "a\u{c}b", "a\u{85}b", "a\u{2028}b", "a\u{2029}b"] {
+        assert_eq!(
+            parts(text, vec![]).with_older_line_breaks_as_spaces().text,
+            "a b",
+            "{text:?}"
+        );
+    }
+    assert_eq!(
+        parts("a\nb\rc", vec![])
+            .with_older_line_breaks_as_spaces()
+            .text,
+        "a\nb\rc"
+    );
+}

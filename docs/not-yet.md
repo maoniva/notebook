@@ -13,6 +13,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Splitting text an older build stored or synced with a vertical tab, a form feed, U+0085, U+2028 or U+2029 into blocks. Reading it puts a space in each place, which is written back when the block is next saved, and a note preview made from it keeps the character until then. | `notebook-model` (`BlockParts::with_older_line_breaks_as_spaces`), `notebook-store`, `notebook-sync` |
 | Composing text that holds a line break. Applying `Compose` leaves line breaks out. | `notebook-editor` (`interface_model/composing.rs`) |
 | Keeping a composition while an input method replaces text in another block. The composition ends first. | `notebook-app` |
 | Hiding the caret while composing, which winit's `Preedit` with no selection asks for. The Linux host puts the caret at the end of the composing text. | `host-linux`, `notebook-app` |
@@ -141,6 +142,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Notebook names compared without regard to case beyond A to Z. `Élan` and `élan` are two notebooks. | `notebook-model`, `notebook-store` |
 | The written order's day in the person's own time zone. A note with no written day is placed by its created day in UTC (`docs/design/storage.md`, "The note order"). | `notebook-store`, with sync |
 | A note preview cut between whole letters. The cut at 60 characters can fall inside a flag or an accented letter. | `notebook-store` |
+| Telling apart why a `ROLLBACK` after a failed transaction failed. Its failure is dropped and the transaction's own answered, so were the connection left inside the transaction, the next request would fail at `BEGIN` (`docs/design/storage.md`, "Writing"). | `notebook-store` (`library_file.rs`, `in_transaction`), with a `Database` call that says whether a transaction is open |
 | Removing the copies of a library file kept before an upgrade, and keeping a copy before a file part's step (`docs/design/storage.md`, "Upgrading a file"). | `notebook-store` |
 
 ## Content and editing

@@ -37,10 +37,22 @@ fn a_fragment_block_holds_no_line_break_and_its_spans_are_canonical() {
         |text: &str, spans| FragmentBlock::new(Kind::Body, indent(0), text.to_owned(), spans);
     let text = "ab";
 
-    assert_eq!(
-        built("a\nb", Vec::new()),
-        Err(BlockError::TextHoldsLineBreak)
-    );
+    for text in [
+        "a\nb",
+        "a\rb",
+        "a\r\nb",
+        "a\u{b}b",
+        "a\u{c}b",
+        "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{2029}b",
+    ] {
+        assert_eq!(
+            built(text, Vec::new()),
+            Err(BlockError::TextHoldsLineBreak),
+            "{text:?}"
+        );
+    }
     assert_eq!(built("a\0b", Vec::new()), Err(BlockError::TextHoldsNul));
     assert_eq!(
         built(

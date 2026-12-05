@@ -479,3 +479,40 @@ fn the_order_key_after_a_key_and_every_notebook_are_read_in_part_work() {
 fn every_notebook(transaction: &mut PartTransaction<'_>) -> Result<Vec<NotebookToPut>, StoreError> {
     transaction.read_notebooks()
 }
+
+#[test]
+fn a_notebook_holds_notes_while_it_has_a_note_in_it_or_in_recently_deleted() {
+    let mut asker = Asker::open_new();
+    let mut written = notebook_save(2, 1);
+    for number in [1, 2] {
+        written.notebooks.push(NotebookToPut {
+            id: NotebookId::new(fixed_id(1, number)),
+            name: format!("Notebook {number}"),
+            created: Time::from_unix_millis(CREATED),
+        });
+    }
+    written.notes[1].notebook = NotebookId::new(fixed_id(1, 1));
+    written.notes[1].deleted = Some(Time::from_unix_millis(CREATED + 5000));
+    saved(&mut asker, written);
+    let holds_notes = |number: u32| {
+        let notebook = if number == 0 {
+            notebook_id()
+        } else {
+            NotebookId::new(fixed_id(1, number))
+        };
+        asker
+            .in_part_work(move |transaction| transaction.read_notebook_holds_notes(notebook))
+            .expect("read")
+    };
+    let with_a_note_in_it = holds_notes(0);
+    let with_its_only_note_in_recently_deleted = holds_notes(1);
+    let with_no_note = holds_notes(2);
+    assert_eq!(
+        [
+            with_a_note_in_it,
+            with_its_only_note_in_recently_deleted,
+            with_no_note
+        ],
+        [true, true, false]
+    );
+}

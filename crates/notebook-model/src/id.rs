@@ -1,4 +1,6 @@
+use std::error::Error;
 use std::fmt;
+use std::str::FromStr;
 
 /// A moment, as whole milliseconds since the Unix epoch in UTC.
 ///
@@ -33,11 +35,15 @@ impl Time {
 /// value. The other bits are the version and variant and 74 random bits, which keep two devices from making the
 /// same id.
 ///
-/// It is written as a UUID: 32 hexadecimal digits in groups of 8, 4, 4, 4 and 12.
+/// It is written as a UUID: 32 lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12, joined by hyphens, and
+/// read back from that text form alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Id([u8; 16]);
 
 const TIME_BITS_MASK: u64 = (1 << 48) - 1;
+
+const HYPHENS_BEFORE_BYTES: [usize; 4] = [4, 6, 8, 10];
+const TEXT_LENGTH: usize = 36;
 
 impl Id {
     /// Makes an id from the time it is made and 10 random bytes, of which 74 bits are used.
@@ -79,12 +85,53 @@ impl Id {
 impl fmt::Display for Id {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (place, byte) in self.0.iter().enumerate() {
-            if matches!(place, 4 | 6 | 8 | 10) {
+            if HYPHENS_BEFORE_BYTES.contains(&place) {
                 f.write_str("-")?;
             }
             write!(f, "{byte:02x}")?;
         }
         Ok(())
+    }
+}
+
+/// Why text is not an id's text form.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IdTextError;
+
+impl fmt::Display for IdTextError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("an id is written as a UUID: 32 lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12")
+    }
+}
+
+impl Error for IdTextError {}
+
+impl FromStr for Id {
+    type Err = IdTextError;
+
+    fn from_str(text: &str) -> Result<Self, IdTextError> {
+        if text.len() != TEXT_LENGTH {
+            return Err(IdTextError);
+        }
+        let mut rest = text.as_bytes();
+        let mut bytes = [0; 16];
+        for (place, byte) in bytes.iter_mut().enumerate() {
+            if HYPHENS_BEFORE_BYTES.contains(&place) {
+                rest = rest.strip_prefix(b"-").ok_or(IdTextError)?;
+            }
+            let (&[high, low], after) = rest.split_first_chunk::<2>().ok_or(IdTextError)?;
+            *byte = (digit_value(high)? << 4) | digit_value(low)?;
+            rest = after;
+        }
+        Ok(Self(bytes))
+    }
+}
+
+const fn digit_value(character: u8) -> Result<u8, IdTextError> {
+    match character {
+        b'0'..=b'9' => Ok(character - b'0'),
+        b'a'..=b'f' => Ok(character - b'a' + 10),
+        _ => Err(IdTextError),
     }
 }
 

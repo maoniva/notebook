@@ -117,7 +117,11 @@ pub fn plan_replace_text(
         formats,
     )?;
     let caret = caret_in(block, changed.text(), replacing.start + inserted.len());
-    Ok(note.finish(&replaced(&note, changed), selection, caret))
+    let planned = note.finish(&replaced(&note, changed), selection, caret);
+    if planned.patch.put.is_empty() && caret == selection {
+        return Err(Refusal::ChangesNothing);
+    }
+    Ok(planned)
 }
 
 /// `block` with `replaced` of its text replaced by `inserted` in `formats`, as [`Edit::ReplaceText`] leaves it.
@@ -136,7 +140,7 @@ pub fn block_with_text_replaced(
     if replaced.start > replaced.end || !on_text(replaced.start) || !on_text(replaced.end) {
         return Err(Refusal::OffTheText);
     }
-    if inserted.contains(['\n', '\r', '\0']) {
+    if Block::text_problem(inserted).is_some() {
         return Err(Refusal::TextNotAllowed);
     }
     let new_text = [&text[..replaced.start], inserted, &text[replaced.end..]].concat();

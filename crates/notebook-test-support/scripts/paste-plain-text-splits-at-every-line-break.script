@@ -1,0 +1,18 @@
+# Plain text from another app splits into blocks at every character at which a line must break, as it does at
+# "\n": a line separator, a paragraph separator, a next line, a vertical tab and a form feed. A block's text holds
+# none of them. The line separator, between "Line" and "separator", is written into the quotes as itself.
+
+note
+  body ""
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-12-04 09:00:00
+
+refresh
+clipboard holds plain text "Line separator"
+press keys for paste
+clipboard answers
+expect note 1 blocks body "Line", body "separator"
+expect caret at note 1 block 2 offset 9
+refresh
+expect frame

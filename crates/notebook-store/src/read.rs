@@ -128,7 +128,8 @@ pub fn read_blocks(
         let rows = database.run(
             &format!(
                 "SELECT {WALK_START_COLUMNS} \
-                 FROM blocks AS b JOIN notes AS n ON n.note_row = b.note_row WHERE b.id = :block_id"
+                 FROM blocks AS b JOIN notes AS n ON n.note_row = b.note_row \
+                 WHERE b.id = :block_id AND n.deleted IS NULL"
             ),
             &[(":block_id", id_value(request.from.id()))],
         )?;
