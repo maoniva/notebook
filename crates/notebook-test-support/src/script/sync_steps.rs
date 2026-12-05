@@ -68,15 +68,20 @@ pub enum ServerStep {
 }
 
 const SYNC_STATUSES: &[(&str, SyncStatus)] = &[
-    named(SyncStatus::UpToDate),
-    named(SyncStatus::Syncing),
-    named(SyncStatus::Offline),
-    named(SyncStatus::Unavailable),
-    named(SyncStatus::SomeUnreadable),
-    named(SyncStatus::NewerFormat),
+    sync_status_named(SyncStatus::UpToDate),
+    sync_status_named(SyncStatus::Syncing),
+    sync_status_named(SyncStatus::Offline),
+    sync_status_named(SyncStatus::Unavailable),
+    sync_status_named(SyncStatus::SomeUnreadable),
+    sync_status_named(SyncStatus::NewerFormat),
 ];
 
-const fn named(status: SyncStatus) -> (&'static str, SyncStatus) {
+fn sync_status_choices(and: &str) -> String {
+    let names: Vec<&str> = SYNC_STATUSES.iter().map(|(name, _)| *name).collect();
+    format!("a sync status: {}{and}", names.join(", "))
+}
+
+const fn sync_status_named(status: SyncStatus) -> (&'static str, SyncStatus) {
     (sync_status_name(status), status)
 }
 
@@ -95,10 +100,9 @@ pub const SYNC_STEPS: &[(&str, ReadStep)] = &[
         read_expect_round_statuses,
     ),
     ("sync engine sends status", |values| {
-        Ok(Step::Sync(SyncStep::EngineSendsStatus(values.one_of(
-            "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
-            SYNC_STATUSES,
-        )?)))
+        Ok(Step::Sync(SyncStep::EngineSendsStatus(
+            values.one_of(&sync_status_choices(""), SYNC_STATUSES)?,
+        )))
     }),
     ("server loses the next reply", |_| {
         Ok(Step::Sync(SyncStep::Server(ServerStep::LosesTheNextReply)))
@@ -177,10 +181,9 @@ fn read_expect_sync_status(values: &mut Values) -> Result<Step, String> {
         values.exactly("none")?;
         return Ok(Step::Sync(SyncStep::ExpectSyncStatus(None)));
     }
-    Ok(Step::Sync(SyncStep::ExpectSyncStatus(Some(values.one_of(
-        "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format, or none",
-        SYNC_STATUSES,
-    )?))))
+    Ok(Step::Sync(SyncStep::ExpectSyncStatus(Some(
+        values.one_of(&sync_status_choices(", or none"), SYNC_STATUSES)?,
+    ))))
 }
 
 fn read_expect_round_statuses(values: &mut Values) -> Result<Step, String> {
@@ -190,10 +193,7 @@ fn read_expect_round_statuses(values: &mut Values) -> Result<Step, String> {
         return Ok(Step::Sync(SyncStep::ExpectRoundStatuses(statuses)));
     }
     loop {
-        statuses.push(values.one_of(
-            "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format",
-            SYNC_STATUSES,
-        )?);
+        statuses.push(values.one_of(&sync_status_choices(""), SYNC_STATUSES)?);
         if values.rest_is_empty() {
             return Ok(Step::Sync(SyncStep::ExpectRoundStatuses(statuses)));
         }

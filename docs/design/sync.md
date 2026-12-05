@@ -1224,14 +1224,14 @@ and a check keeps every crate but them, the programs and the test-only crates fr
   never waits, messages are taken when the interface thread is woken, and the app hands the link a function that
   wakes it, which calls the host's `ThreadWaker` (`docs/design/host-contract.md`, "Wakes from another thread").
 - **The program makes the engine and hands the app its end**, as it starts the storage thread and hands the app
-  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status. The app sends `Close` in place of the first
-  `Foreground` when the host's `secrets` ability is `Unavailable`.
+  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status.
+  The app sends `Close` in place of the first `Foreground` when the host's `secrets` ability is `Unavailable`.
 - **The rules of the contract**, which every engine keeps:
   - it starts nothing before the first `Foreground`, and sends nothing after `Close`;
   - it never writes a notebook, note or block. Content from another device enters only as a remote change;
   - it sends one remote change at a time, the next after `ChangeApplied` for the one before;
   - the app answers each `AskKeyStore` once, in the order asked;
-  - the newest `Status` is the one shown.
+  - the newest `Status` is the one the app keeps.
 - **It depends on `notebook-model` and `notebook-store`** and nothing else: a remote change is storage's type, and
   its items are model values. The key store requests are the contract's own three, read every key of a store,
   write one and delete one, for the library keys or the device key, with bytes that print as their count alone.
@@ -1505,7 +1505,7 @@ did, never a dialog. When more than one state holds, the first in this table is 
   passed on the engine's clock since it started; at once when it points the file at a library it joins or starts
   (`JoinLibrary`); and the state it ends in when it ends. So "Offline" and "Sync unavailable" stay until a round has
   had a request answered and either ended or synced for a second. The step comes after a request is answered, so a
-  single request that takes longer shows "Syncing…" only once it is answered (`docs/not-yet.md`).
+  single request that takes longer tells `Syncing` only once it is answered (`docs/not-yet.md`).
 - **The punctuation is typographic**: the dash is U+2013 with a space each side, the ellipsis U+2026, the
   apostrophe U+2019.
 - The status is part of what a script reads: `expect sync status up to date`.
