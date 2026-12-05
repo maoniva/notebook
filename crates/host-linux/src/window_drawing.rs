@@ -14,7 +14,8 @@ use winit::window::Window;
 use super::RunError;
 use host_shared::{FirstUse, FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
-/// The folder in the app's cache folder that the graphics card's pipelines are kept in between launches.
+/// The folder in the app's cache folder that pipelines are kept in between launches, with a folder in it for the
+/// graphics card and one for the software driver, whose pipelines are its own.
 const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 
 /// The app's frames drawn with Skia on the graphics card onto a swapchain of the window's, each presented when it is
@@ -43,6 +44,7 @@ impl std::fmt::Debug for WindowDrawing {
 pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
     warm_up_fonts: Option<Vec<FontData>>,
+    pipelines_cache_folder: Option<PathBuf>,
 }
 
 impl WindowDrawingPreparation {
@@ -50,14 +52,26 @@ impl WindowDrawingPreparation {
     /// `first_use` says to.
     #[must_use]
     pub fn start(first_use: FirstUse, cache_folder: Option<&Path>) -> Self {
-        let pipeline_folder = cache_folder
+        let pipelines_cache_folder = cache_folder
             .filter(|_| first_use.keep_pipelines)
-            .map(|folder| folder.join(KEPT_PIPELINES_FOLDER));
+            .map(Path::to_owned);
         Self {
-            preparation: RendererPreparation::start(CardChoice::GraphicsCard, pipeline_folder),
+            preparation: RendererPreparation::start(
+                CardChoice::GraphicsCard,
+                pipeline_folder(pipelines_cache_folder.as_deref(), CardChoice::GraphicsCard),
+            ),
             warm_up_fonts: first_use.warm_up_fonts,
+            pipelines_cache_folder,
         }
     }
+}
+
+fn pipeline_folder(cache_folder: Option<&Path>, choice: CardChoice) -> Option<PathBuf> {
+    let card_folder = match choice {
+        CardChoice::GraphicsCard => "graphics-card",
+        CardChoice::SoftwareDriver => "software-driver",
+    };
+    cache_folder.map(|folder| folder.join(KEPT_PIPELINES_FOLDER).join(card_folder))
 }
 
 impl WindowDrawing {
@@ -84,7 +98,15 @@ impl WindowDrawing {
                 if let Some(frame_log) = frame_log {
                     frame_log.happening("drawing with the software driver", &unavailable.reason);
                 }
-                on_software_driver(window, size, frame_log)?
+                on_software_driver(
+                    window,
+                    size,
+                    frame_log,
+                    pipeline_folder(
+                        preparation.pipelines_cache_folder.as_deref(),
+                        CardChoice::SoftwareDriver,
+                    ),
+                )?
             }
         };
         let mut drawing = Self {
@@ -201,8 +223,9 @@ fn on_software_driver(
     window: &Arc<dyn Window>,
     size: FrameSize,
     frame_log: Option<&FrameLog>,
+    pipeline_folder: Option<PathBuf>,
 ) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
-    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
+    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, pipeline_folder)
         .finish()
         .map_err(RunError::from_platform)?;
     note_ready(frame_log, &renderer);

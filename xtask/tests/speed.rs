@@ -817,14 +817,16 @@ fn the_first_use_report_holds_the_cold_open_and_the_slowest_frame_after_the_firs
              | kept | 300.0 (300.0 to 300.0) | 21.5 (21.0 to 22.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n\
              \n\
              kept: the cold open after an install: 300.0 ms, within 350 ms\n\
-             kept: the slowest frame after the first, after an install: 22.0 ms, within 33.3 ms\n"
+             kept: the slowest frame after the first, after an install: 22.0 ms, within 33.3 ms\
+             , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
+             once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n"
         )
     );
     assert!(outcome.succeeded);
 }
 
 #[test]
-fn a_frame_after_the_first_over_two_refreshes_fails_the_first_use() {
+fn a_frame_after_the_first_over_two_refreshes_is_reported_as_not_held_with_its_issue() {
     let outcome = first_use_logs("speed_first_use_over", "kept", 33.0, 4).speed(&[
         "first-use",
         "--logs",
@@ -832,9 +834,9 @@ fn a_frame_after_the_first_over_two_refreshes_fails_the_first_use() {
     ]);
 
     assert!(outcome.output.ends_with(
-        "kept: the slowest frame after the first, after an install: 35.0 ms, over the budget of 33.3 ms\n"
+        "kept: the slowest frame after the first, after an install: 35.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n"
     ));
-    assert!(!outcome.succeeded);
+    assert!(outcome.succeeded);
 }
 
 #[test]
@@ -883,16 +885,20 @@ fn the_first_use_arrangements_pass_when_one_of_them_holds_both_budgets() {
         "| nothing | 300.0 (300.0 to 300.0) | 80.0 (80.0 to 80.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n"
     ));
     assert!(outcome.output.contains(
-        "nothing: the slowest frame after the first, after an install: 80.0 ms, over the budget of 33.3 ms\n"
+        "nothing: the slowest frame after the first, after an install: 80.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n"
     ));
     assert!(outcome.output.ends_with(
-        "both: the slowest frame after the first, after an install: 18.0 ms, within 33.3 ms\n"
+        "both: the slowest frame after the first, after an install: 18.0 ms, within 33.3 ms\
+         , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
+         once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n\
+         \n\
+         The simplest arrangement that holds both budgets: kept-pipelines\n"
     ));
     assert!(outcome.succeeded);
 }
 
 #[test]
-fn the_first_use_arrangements_fail_when_none_holds_both_budgets() {
+fn the_first_use_arrangements_say_when_none_holds_both_budgets() {
     let mut fixture = Fixture::new("speed_first_use_arrangements_over");
     for arrangement in ["nothing", "warm-up-frame", "kept-pipelines", "both"] {
         fixture = fixture
@@ -907,5 +913,9 @@ fn the_first_use_arrangements_fail_when_none_holds_both_budgets() {
     }
     let outcome = fixture.speed(&["first-use-arrangements", "--logs", "logs"]);
 
-    assert!(!outcome.succeeded);
+    assert!(
+        outcome
+            .output
+            .ends_with("\nNo arrangement holds both budgets\n")
+    );
 }

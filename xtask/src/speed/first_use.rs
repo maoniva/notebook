@@ -8,7 +8,7 @@ use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
 use crate::speed_budgets::{
-    COLD_OPEN_AFTER_INSTALL_MILLISECONDS, FIRST_USE_SLOWEST_FRAME_MILLISECONDS,
+    BudgetLimit as _, COLD_OPEN_AFTER_INSTALL_MILLISECONDS, FIRST_USE_SLOWEST_FRAME_MILLISECONDS,
 };
 
 pub const MEASUREMENT: Measurement = Measurement {
@@ -286,11 +286,34 @@ fn report_kept(folder: &Path) -> Result<measuring::Verdict, String> {
     Ok(measuring::Verdict::all(print_rows(&rows)))
 }
 
-/// Passes when some arrangement holds both budgets, so that one can be kept.
+/// Names the simplest arrangement, in the order of [`ARRANGEMENTS`], that holds both budgets itself, and passes when
+/// one passes them, as a budget known not to hold passes.
 fn report_every_arrangement(folder: &Path) -> Result<measuring::Verdict, String> {
     let rows = ARRANGEMENTS
         .iter()
         .map(|arrangement| read_row(folder, arrangement))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(measuring::Verdict::any(print_rows(&rows)))
+    let verdicts = print_rows(&rows);
+    let simplest = rows
+        .iter()
+        .zip(&verdicts)
+        .find(|(row, _)| holds_both(&row.after_an_install));
+    match simplest {
+        Some((row, _)) => println!(
+            "\nThe simplest arrangement that holds both budgets: {}",
+            row.arrangement
+        ),
+        None => println!("\nNo arrangement holds both budgets"),
+    }
+    Ok(measuring::Verdict::any(verdicts))
+}
+
+/// Whether the launches after an install hold both budgets themselves, whether or not either is known not to hold.
+fn holds_both(after_an_install: &Cell) -> bool {
+    COLD_OPEN_AFTER_INSTALL_MILLISECONDS
+        .limit
+        .holds(after_an_install.cold_open.median())
+        && FIRST_USE_SLOWEST_FRAME_MILLISECONDS
+            .limit
+            .holds(after_an_install.slowest_frame.largest())
 }

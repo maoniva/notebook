@@ -1,8 +1,3 @@
-//! A folder of kept pipelines handed to Ganesh as its `GrContextOptions::PersistentCache`, a C++ class with virtual
-//! methods that skia-safe 0.157 leaves unwrapped. The object is laid out as the Itanium C++ ABI lays out such a class
-//! on x86-64: a pointer to a table of the class's virtual methods in the order the header declares them, the two
-//! destructors first.
-
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -35,6 +30,12 @@ static VIRTUAL_METHODS: VirtualMethods = VirtualMethods {
 /// The pipelines Ganesh compiles, kept in a folder between launches: each in a file named after its key, which holds
 /// the key and then the pipeline. Ganesh reads one when it would otherwise compile it, and writes each it compiles,
 /// and Vulkan's own pipeline cache when asked to.
+///
+/// It is handed to Ganesh as its `GrContextOptions::PersistentCache`, a C++ class with virtual methods that skia-safe
+/// 0.157 leaves unwrapped (rust-skia/rust-skia#1400). The object is laid out as the Itanium C++ ABI lays out such a
+/// class on x86-64: a pointer to a table of the class's virtual methods in the order the header declares them, the
+/// two destructors first, with `load`'s `sk_sp<SkData>` returned through a pointer passed before `this`. Other
+/// targets pass that pointer elsewhere, so pipelines are kept on x86-64 only (`docs/not-yet.md`).
 #[repr(C)]
 pub struct KeptPipelines {
     virtual_methods: *const VirtualMethods,
@@ -53,15 +54,18 @@ impl std::fmt::Debug for KeptPipelines {
 }
 
 impl KeptPipelines {
-    /// Pipelines kept in `folder`, which is made when the first is written.
+    /// Pipelines kept in `folder`, which is made when the first is written, on x86-64, where the object is laid out
+    /// as Ganesh reads it, and none elsewhere.
     #[must_use]
-    pub const fn in_folder(folder: PathBuf) -> Self {
-        Self {
-            virtual_methods: &raw const VIRTUAL_METHODS,
-            folder,
-            read: AtomicUsize::new(0),
-            written: AtomicUsize::new(0),
-        }
+    pub fn in_folder(folder: PathBuf) -> Option<Box<Self>> {
+        cfg!(target_arch = "x86_64").then(|| {
+            Box::new(Self {
+                virtual_methods: &raw const VIRTUAL_METHODS,
+                folder,
+                read: AtomicUsize::new(0),
+                written: AtomicUsize::new(0),
+            })
+        })
     }
 
     /// How many kept pipelines Ganesh has read from the folder.
@@ -74,8 +78,12 @@ impl KeptPipelines {
         self.written.load(Ordering::Relaxed)
     }
 
-    /// Hands these kept pipelines to the context made with `options`, which must be dropped before they are.
-    pub fn hand_to(self: &mut Box<Self>, options: &mut ContextOptions) {
+    /// Hands these kept pipelines to the context made with `options`.
+    ///
+    /// # Safety
+    ///
+    /// Ganesh calls them for as long as the context lives, so they must outlive it.
+    pub unsafe fn hand_to(self: &mut Box<Self>, options: &mut ContextOptions) {
         let cache: *mut Self = &raw mut **self;
         // SAFETY: skia-safe declares `ContextOptions` as `GrContextOptions` itself, of the same layout, checked by
         // its own assertions; only the field skia-safe keeps private is written.

@@ -67,10 +67,24 @@ stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", 
 
 ## Where compiled pipelines are kept
 
-- **Not yet.** Skia compiles its pipelines at their first use, and keeps none between launches; Mesa keeps the
-  machine code it compiled in its own cache, `~/.cache/mesa_shader_cache` (or `MESA_SHADER_CACHE_DIR`). Keeping
-  Skia's pipelines in the app's cache folder, and a warm-up frame, are #301's, measured first (`docs/not-yet.md`).
-  The program still passes its cache folder in `WindowOptions`, and the Linux host keeps nothing there.
+- **In the app's cache folder, when asked.** `drawing-skia` hands Ganesh a persistent cache of our own, a folder:
+  each pipeline Skia compiles is a file named after its key, holding the key's length, the key and the pipeline, and
+  `GraphicsCardRenderer::keep_pipelines` writes Vulkan's own pipeline cache there too when Skia compiled something
+  since it last did, which the host calls inside each frame's drawing. A file whose key does not match, or that is
+  damaged, is not read, and the pipeline is compiled again. The Linux host keeps them in
+  `<cache folder>/pipelines/graphics-card/` and, on the software driver, `<cache folder>/pipelines/software-driver/`.
+  skia-safe leaves the cache unwrapped, so the object is laid out by hand as the C++ ABI of x86-64 lays it out, and
+  pipelines are kept on x86-64 only (rust-skia/rust-skia#1400, `docs/not-yet.md`).
+- **A warm-up frame, when asked.** Before its first frame the host draws `drawing_skia::warm_up_frame` off the screen,
+  with a glyph run of each of the app's fonts (`NotebookApp::font_data`), and writes how long it took and how many
+  kept pipelines were read to the frame log.
+- **Which the program does** is `host_shared::FirstUse`, which `notebook-desktop` takes from `NOTEBOOK_FIRST_USE`
+  (`nothing`, `warm-up-frame`, `kept-pipelines` or `both`) and otherwise sets to `nothing`. Measured by
+  `livetree task speed -- first-use-arrangements`, neither the kept pipelines nor the warm-up frame beat doing
+  nothing by more than the spread between runs (`docs/speed-measurements.md`, "A first use on Linux"): Mesa keeps
+  the machine code it compiled in its own cache, `~/.cache/mesa_shader_cache` (or `MESA_SHADER_CACHE_DIR`), so a
+  later launch is already quick, and after an install the kept pipelines are gone too. No arrangement keeps the notes
+  sidebar's first opening after an install within two refreshes (#497).
 
 ## How each task runs
 

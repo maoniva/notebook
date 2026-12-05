@@ -5,13 +5,13 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use geometry::{Scale, whole_pixels_u16};
-use skia_safe::gpu::{self, Budgeted, DirectContext, SurfaceOrigin};
+use skia_safe::gpu::{self, Budgeted, SurfaceOrigin};
 use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
 
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, KeptPipelines, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings,
+    AcquiredImage, GaneshContext, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings,
     VulkanDevice, flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
 };
 use crate::{Image, ImageSize};
@@ -115,15 +115,9 @@ impl RendererPreparation {
             .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
             .map_err(unavailable)?;
         let started = Instant::now();
-        let mut kept_pipelines = self
-            .pipeline_folder
-            .map(|folder| Box::new(KeptPipelines::in_folder(folder)));
-        let context =
-            graphics_card_context(&device, kept_pipelines.as_mut()).map_err(unavailable)?;
+        let context = graphics_card_context(&device, self.pipeline_folder).map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
-            kept_pipelines,
-            pipelines_written_when_last_kept: 0,
             typefaces: Typefaces::default(),
             preparation_times: PreparationTimes {
                 device: device_time,
@@ -139,9 +133,7 @@ impl RendererPreparation {
 ///
 /// Each frame is drawn at the surface's size, and on a window presented when drawn.
 pub struct GraphicsCardRenderer {
-    context: DirectContext,
-    kept_pipelines: Option<Box<KeptPipelines>>,
-    pipelines_written_when_last_kept: usize,
+    context: GaneshContext,
     typefaces: Typefaces,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
@@ -166,22 +158,13 @@ impl GraphicsCardRenderer {
     /// a pipeline since it was last written, which costs nothing otherwise. Skia writes the shaders it compiles as it
     /// compiles them.
     pub fn keep_pipelines(&mut self) {
-        let Some(kept_pipelines) = &self.kept_pipelines else {
-            return;
-        };
-        let compiled_since = kept_pipelines.written() != self.pipelines_written_when_last_kept;
-        let vulkan_has_new = self.context.can_detect_new_vk_pipeline_cache_data()
-            && self.context.has_new_vk_pipeline_cache_data();
-        if compiled_since || vulkan_has_new {
-            self.context.store_vk_pipeline_cache_data();
-            self.pipelines_written_when_last_kept = kept_pipelines.written();
-        }
+        self.context.keep_pipelines();
     }
 
     /// How many kept pipelines were read from the folder they are kept in, in place of compiling them.
     #[must_use]
     pub fn kept_pipelines_read(&self) -> usize {
-        self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())
+        self.context.kept_pipelines_read()
     }
 
     /// How long making the graphics card ready took.
@@ -246,7 +229,7 @@ impl GraphicsCardRenderer {
         size: FrameSize,
     ) -> Result<Image, NotPresented> {
         let mut skia_surface = gpu::surfaces::render_target(
-            &mut self.context,
+            self.context.context(),
             Budgeted::Yes,
             &rgba_info(size),
             None,
@@ -292,7 +275,7 @@ impl GraphicsCardRenderer {
                 })?
             }
         };
-        let drawn = surface_of_swapchain_image(&mut self.context, &acquired)
+        let drawn = surface_of_swapchain_image(self.context.context(), &acquired)
             .ok_or_else(|| {
                 NotPresented::Refused("Skia cannot draw into the swapchain's images".to_owned())
             })
@@ -335,8 +318,12 @@ impl GraphicsCardRenderer {
         } else {
             None
         };
-        flush_for_presenting(&mut self.context, skia_surface, self.device.queue_family())
-            .map_err(NotPresented::Refused)?;
+        flush_for_presenting(
+            self.context.context(),
+            skia_surface,
+            self.device.queue_family(),
+        )
+        .map_err(NotPresented::Refused)?;
         Ok(frame)
     }
 }

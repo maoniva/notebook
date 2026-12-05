@@ -1,4 +1,5 @@
 use std::ffi::c_void;
+use std::path::PathBuf;
 
 use ash::vk::Handle;
 use skia_safe::gpu::vk::{self as skia_vk, GetProcOf};
@@ -11,16 +12,53 @@ use super::device::VulkanDevice;
 use super::kept_pipelines::KeptPipelines;
 use super::swapchain::AcquiredImage;
 
-/// Skia's Ganesh context on the device's instance, device and queue, which reads and writes `kept_pipelines` when
-/// given. They must outlive the context.
+/// Skia's Ganesh context, with the pipelines it keeps between launches when it keeps them, which it is dropped
+/// before. Every Skia object made on it here is a surface that lives for one frame and is dropped inside this crate,
+/// so nothing holds the context once this is dropped.
+pub struct GaneshContext {
+    context: DirectContext,
+    kept_pipelines: Option<Box<KeptPipelines>>,
+    pipelines_written_when_last_kept: usize,
+}
+
+impl GaneshContext {
+    /// The context, to draw with.
+    pub const fn context(&mut self) -> &mut DirectContext {
+        &mut self.context
+    }
+
+    /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Skia has compiled
+    /// a pipeline since it was last written, which costs nothing otherwise. Skia writes the shaders it compiles as it
+    /// compiles them.
+    pub fn keep_pipelines(&mut self) {
+        let Some(kept_pipelines) = &self.kept_pipelines else {
+            return;
+        };
+        let compiled_since = kept_pipelines.written() != self.pipelines_written_when_last_kept;
+        let vulkan_has_new = self.context.can_detect_new_vk_pipeline_cache_data()
+            && self.context.has_new_vk_pipeline_cache_data();
+        if compiled_since || vulkan_has_new {
+            self.context.store_vk_pipeline_cache_data();
+            self.pipelines_written_when_last_kept = kept_pipelines.written();
+        }
+    }
+
+    /// How many kept pipelines were read from the folder they are kept in, in place of compiling them.
+    pub fn kept_pipelines_read(&self) -> usize {
+        self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())
+    }
+}
+
+/// Skia's Ganesh context on the device's instance, device and queue, which keeps its pipelines in `pipeline_folder`
+/// when it is given, on a target where they can be kept.
 ///
 /// # Errors
 ///
 /// Returns what failed when Skia refuses the device.
 pub fn graphics_card_context(
     device: &VulkanDevice,
-    kept_pipelines: Option<&mut Box<KeptPipelines>>,
-) -> Result<DirectContext, String> {
+    pipeline_folder: Option<PathBuf>,
+) -> Result<GaneshContext, String> {
     let entry = device.entry();
     let instance = device.instance();
     let get_proc = |of: GetProcOf| {
@@ -60,11 +98,18 @@ pub fn graphics_card_context(
     // holder of the context also holds the device behind an `Arc`, dropped after it. No device features are given.
     let backend = unsafe { builder.build() };
     let mut options = ContextOptions::new();
-    if let Some(kept_pipelines) = kept_pipelines {
-        kept_pipelines.hand_to(&mut options);
+    let mut kept_pipelines = pipeline_folder.and_then(KeptPipelines::in_folder);
+    if let Some(kept_pipelines) = &mut kept_pipelines {
+        // SAFETY: the context is made into a `GaneshContext` beside them, which drops it first.
+        unsafe { kept_pipelines.hand_to(&mut options) };
     }
-    direct_contexts::make_vulkan(&backend, &options)
-        .ok_or_else(|| "Skia made no context on the device".to_owned())
+    let context = direct_contexts::make_vulkan(&backend, &options)
+        .ok_or_else(|| "Skia made no context on the device".to_owned())?;
+    Ok(GaneshContext {
+        context,
+        kept_pipelines,
+        pipelines_written_when_last_kept: 0,
+    })
 }
 
 /// A Skia surface whose pixels are the swapchain's image `acquired`, which the caller presents once Skia has drawn
