@@ -130,8 +130,8 @@ const SIDEBAR_REFRESHES: usize = 30;
 ///
 /// - `notebook-view-scroll`: the scroll view put at the end, then 300 clicks of a wheel towards the start, one at
 ///   each refresh.
-/// - `note-list-scroll`: the notes sidebar opened with ⌘1, then 120 clicks of a wheel over the note list towards its
-///   end and 120 back, one at each refresh.
+/// - `note-list-scroll`: 120 clicks of a wheel over the note list towards its end and 120 back, one at each refresh,
+///   with the notes sidebar open as the library opened it, as the large generated library does.
 /// - `typing`: 200 keys typed where the library opened, one every third refresh.
 ///
 /// And `first-use`, from where the library opened as a person's first use would be: 120 clicks of a wheel towards
@@ -204,9 +204,7 @@ fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
             .chain(rest(SETTLING_REFRESHES))
             .chain(wheel(1, NOTEBOOK_VIEW_CLICKS))
             .collect(),
-        "note-list-scroll" => [shortcut("1")]
-            .into_iter()
-            .chain(rest(RESTING_REFRESHES))
+        "note-list-scroll" => rest(RESTING_REFRESHES)
             .chain(list_wheel(-1, NOTE_LIST_CLICKS_EACH_WAY))
             .chain(list_wheel(1, NOTE_LIST_CLICKS_EACH_WAY))
             .collect(),

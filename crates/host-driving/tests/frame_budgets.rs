@@ -23,10 +23,11 @@ fn trace(text: &str) -> ScrollTrace {
 }
 
 #[test]
-fn a_trace_reads_back_a_key_typed_and_a_frame_finished_on_the_graphics_card() {
+fn a_trace_reads_back_a_key_typed_a_frame_finished_on_the_graphics_card_and_frames_lost() {
     let text = "\
 key-typed 1.000
 frame-finished 9.500 drawing 6.250
+frames-lost 20.000 count 2
 ";
 
     let read = trace(text);
@@ -38,6 +39,10 @@ frame-finished 9.500 drawing 6.250
             ScrollTraceEntry::FrameFinished {
                 at_ms: 9.5,
                 drawing_ms: 6.25
+            },
+            ScrollTraceEntry::FramesLost {
+                at_ms: 20.0,
+                count: 2
             },
         ]
     );
@@ -71,6 +76,7 @@ frame-finished 47.000 drawing 12.000
         report,
         FrameBudgetReport {
             frames_finished: 3,
+            frames_lost: 0,
             drawing_ms_at_share: 12.0,
             slowest_drawing_ms: 12.0,
             refreshes_wanting_a_frame: 4,
@@ -138,14 +144,14 @@ fn the_typing_run_types_two_hundred_keys_one_every_third_refresh() {
 }
 
 #[test]
-fn the_note_list_run_opens_the_notes_sidebar_and_turns_the_wheel_over_its_list_down_and_back() {
+fn the_note_list_run_turns_the_wheel_over_the_list_the_library_opened_with_down_and_back() {
     let note_list = named_scroll("note-list-scroll").expect("the note list's scroll is a named run");
 
-    let opening = ScrollInputStep::Key {
-        text: "1",
-        command: true,
-    };
-    assert_eq!(note_list.iter().position(|step| *step == opening), Some(0));
+    assert!(
+        !note_list
+            .iter()
+            .any(|step| matches!(step, ScrollInputStep::Key { .. }))
+    );
     assert_eq!(
         count(&note_list, ScrollInputStep::NoteListWheelClick { lines: -1 }),
         120
@@ -198,5 +204,34 @@ fn the_first_use_run_scrolls_types_and_opens_and_closes_each_sidebar_from_where_
             .filter(|step| matches!(step, ScrollInputStep::Key { command: false, .. }))
             .count(),
         19
+    );
+}
+
+#[test]
+fn a_frame_the_graphics_card_never_reported_counts_as_slower_than_any_drawn() {
+    let typed = trace(&[
+        REFRESHES,
+        "\
+key-typed 1.000
+frame-drawn 2.500 took 1.500
+committed 3.000 at 0.00 knob 0.0000 took 2.000
+frame-finished 4.000 drawing 2.000
+key-typed 17.667
+frame-drawn 19.500 took 1.800
+committed 20.000 at 0.00 knob 0.0000 took 2.300
+frames-lost 25.000 count 1
+",
+    ]
+    .concat());
+
+    let report = hold_to_frame_budgets(&typed, BUDGETS);
+
+    assert_eq!(
+        (
+            report.frames_finished,
+            report.frames_lost,
+            report.drawing_within_budget,
+        ),
+        (1, 1, false)
     );
 }

@@ -206,6 +206,17 @@ pub fn note_frame_finished(finished: FinishedFrame) {
     });
 }
 
+/// Notes frames whose finishing the graphics card will never report, if a trace is being recorded.
+pub fn note_frames_lost(count: u32) {
+    with_tracing(|tracing| {
+        let at_ms = tracing.ms_now();
+        tracing
+            .trace
+            .entries
+            .push(ScrollTraceEntry::FramesLost { at_ms, count });
+    });
+}
+
 /// Notes what the frame the app just drew showed, if a trace is being recorded.
 pub fn note_frame_contents(contents: FrameContents) {
     with_tracing(|tracing| {

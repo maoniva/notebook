@@ -20,6 +20,8 @@ pub trait WindowWatcher {
     fn frame_drawn(&self, took: Duration);
     /// The graphics card finished a frame the host presented, as `finished` says.
     fn frame_finished(&self, finished: FinishedFrame);
+    /// The host gave up `count` frames it presented whose finishing the graphics card will never report.
+    fn frames_lost(&self, count: u32);
 }
 
 thread_local! {

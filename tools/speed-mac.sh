@@ -65,21 +65,28 @@ for run in $frame_runs; do
         target/release/save-viewport-anchor large "$library" 121 4100
         sleep 1.5
         NOTEBOOK_FRAME_LOG=1 run_on_agent_display target/release/notebook-script-driver trace "$run" app "$library" \
-            "$logs_folder/frames/$run-$number-trace.txt" >/dev/null 2>"$logs_folder/frames/$run-$number-frame-log.txt"
+            "$logs_folder/frames/$run-$number-trace.txt" >/dev/null 2>"$logs_folder/frames/$run-$number-frame-log.txt" ||
+            { echo "$run, run $number: the trace was not recorded"; over=1; }
         target/release/notebook-script-driver frames "$logs_folder/frames/$run-$number-trace.txt" "$drawing_budget" \
             "$refreshes_budget" || over=1
         number=$((number + 1))
     done
 done
 
-# Holds the median of a run of cold-open.py to the budget `cargo xtask speed-budget` prints for it.
+# Holds the median of a run of cold-open.py to the budget `cargo xtask speed-budget` prints for it. A run that fails,
+# or ends with no median, is over its budget.
 hold_cold_open() {
     budget=$(target/release/xtask speed-budget "$1")
     shift
-    python3 docs/research/macos-scrolling/cold-open.py target/release/notebook-desktop "$large_library" "$@" |
-        tee "$logs_folder/cold-open.txt"
-    median=$(tail -n 1 "$logs_folder/cold-open.txt" | cut -d ' ' -f 2)
-    if awk -v median="$median" -v budget="${budget#*=}" 'BEGIN { exit !(median <= budget) }'; then
+    measured=0
+    python3 docs/research/macos-scrolling/cold-open.py target/release/notebook-desktop "$large_library" "$@" \
+        >"$logs_folder/cold-open.txt" || measured=$?
+    cat "$logs_folder/cold-open.txt"
+    median=$(tail -n 1 "$logs_folder/cold-open.txt" | sed -n 's/^median \([0-9.]*\)$/\1/p')
+    if [ "$measured" -ne 0 ] || [ -z "$median" ]; then
+        echo "${budget%%=*}: no median was measured"
+        over=1
+    elif awk -v median="$median" -v budget="${budget#*=}" 'BEGIN { exit !(median + 0 <= budget + 0) }'; then
         echo "${budget%%=*}: the median $median ms is within ${budget#*=} ms"
     else
         echo "${budget%%=*}: the median $median ms is over ${budget#*=} ms"

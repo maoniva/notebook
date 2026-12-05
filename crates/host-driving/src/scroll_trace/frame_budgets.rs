@@ -17,6 +17,8 @@ pub struct MacFrameBudgets {
 pub struct FrameBudgetReport {
     /// The frames the graphics card finished.
     pub frames_finished: usize,
+    /// The frames presented whose finishing was never reported, each counted as slower than any frame finished.
+    pub frames_lost: usize,
     /// The drawing time the budget's share of the frames is within, by the nearest rank, or 0 with no frame.
     pub drawing_ms_at_share: f64,
     /// The slowest frame's drawing, or 0 with no frame.
@@ -44,14 +46,28 @@ pub fn hold_to_frame_budgets(trace: &ScrollTrace, budgets: MacFrameBudgets) -> F
             _ => None,
         })
         .collect();
+    let frames_finished = drawing.len();
+    let frames_lost: usize = entries
+        .iter()
+        .filter_map(|entry| match *entry {
+            ScrollTraceEntry::FramesLost { count, .. } => usize::try_from(count).ok(),
+            _ => None,
+        })
+        .sum();
+    drawing.extend(std::iter::repeat_n(f64::INFINITY, frames_lost));
     drawing.sort_by(f64::total_cmp);
     let drawing_ms_at_share = at_rank(&drawing, budgets.drawing_share);
     let refreshes_wanting_a_frame = timing.frames_after_input + timing.refreshes_missed;
     let refreshes_without_a_frame = timing.refreshes_missed;
     FrameBudgetReport {
-        frames_finished: drawing.len(),
+        frames_finished,
+        frames_lost,
         drawing_ms_at_share,
-        slowest_drawing_ms: drawing.last().copied().unwrap_or(0.0),
+        slowest_drawing_ms: drawing[..frames_finished]
+            .iter()
+            .copied()
+            .filter(|drawn| drawn.is_finite())
+            .fold(0.0, f64::max),
         refreshes_wanting_a_frame,
         refreshes_without_a_frame,
         drawing_within_budget: !drawing.is_empty()

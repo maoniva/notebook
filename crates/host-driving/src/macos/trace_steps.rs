@@ -51,7 +51,17 @@ pub(super) fn play(played: &Played) {
             if let Some(note_list) = note_list_scroll_view(&window, &scroll_view) {
                 let unit = CGScrollEventUnit::Line;
                 let phase = ScrollEventPhase::Absent;
-                send_scroll_event(&note_list, unit, (0.0, f64::from(lines)), phase);
+                let delta_y = f64::from(lines);
+                with_tracing(|tracing| {
+                    let at_ms = tracing.ms_now();
+                    tracing.trace.entries.push(ScrollTraceEntry::ScrollEvent {
+                        at_ms,
+                        gesture: phase,
+                        momentum: phase,
+                        delta_y,
+                    });
+                });
+                send_scroll_event(&note_list, unit, (0.0, delta_y), phase);
             }
         }
         ScrollInputStep::Key { text, command } => {

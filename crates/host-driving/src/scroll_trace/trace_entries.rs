@@ -69,6 +69,14 @@ pub enum ScrollTraceEntry {
         /// drawing it on the main thread to the graphics card finishing it.
         drawing_ms: f64,
     },
+    /// Frames presented whose finishing the graphics card never reported: more were waiting than the host keeps, or
+    /// the graphics card failed them.
+    FramesLost {
+        /// When the host gave them up.
+        at_ms: f64,
+        /// How many.
+        count: u32,
+    },
     /// A key that types was given to the window.
     KeyTyped {
         /// When the key was given.
@@ -114,6 +122,7 @@ impl ScrollTraceEntry {
             | Self::ScrollerExtent { at_ms, .. }
             | Self::FrameDrawn { at_ms, .. }
             | Self::FrameFinished { at_ms, .. }
+            | Self::FramesLost { at_ms, .. }
             | Self::KeyTyped { at_ms }
             | Self::FrameContents { at_ms, .. }
             | Self::Committed { at_ms, .. } => at_ms,
@@ -254,6 +263,9 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
         ScrollTraceEntry::FrameFinished { at_ms, drawing_ms } => {
             format!("frame-finished {at_ms:.3} drawing {drawing_ms:.3}")
         }
+        ScrollTraceEntry::FramesLost { at_ms, count } => {
+            format!("frames-lost {at_ms:.3} count {count}")
+        }
         ScrollTraceEntry::KeyTyped { at_ms } => format!("key-typed {at_ms:.3}"),
         ScrollTraceEntry::FrameContents {
             at_ms,
@@ -283,6 +295,14 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     }
     if kind == "frame-contents" {
         return frame_contents_of_words(&words);
+    }
+    if let [_, at_ms, "count", count] = *words.as_slice()
+        && kind == "frames-lost"
+    {
+        return Some(ScrollTraceEntry::FramesLost {
+            at_ms: at_ms.parse().ok()?,
+            count: count.parse().ok()?,
+        });
     }
     let labels: &[&str] = match kind {
         "refresh" => &["every"],

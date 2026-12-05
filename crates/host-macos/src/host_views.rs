@@ -271,7 +271,14 @@ pub fn draw_frame<A: App>(
             }
         }
     }
-    for finished in views.drawing.finished_frames() {
+    let frames = views.drawing.finished_frames();
+    if frames.lost > 0 {
+        if let Some(frame_log) = frame_log.as_deref() {
+            frame_log.happening("frames lost", &format!("count={}", frames.lost));
+        }
+        tell_watcher(|watcher| watcher.frames_lost(frames.lost));
+    }
+    for finished in frames.finished {
         if let Some(frame_log) = frame_log.as_deref() {
             frame_log.happening(
                 "frame finished",
