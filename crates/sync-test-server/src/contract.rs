@@ -110,6 +110,8 @@ macro_rules! for_every_scenario {
             records::scenario_35_records_by_name_answer_current_deleted_and_not_found,
             records::scenario_36_a_request_of_another_generation_is_refused_with_the_generation,
             access::scenario_37_a_device_keeps_its_eight_newest_challenges,
+            library::scenario_38_a_socket_with_a_token_that_is_no_session_is_refused,
+            library::scenario_39_a_ready_socket_whose_session_expired_is_refused_at_the_next_push,
         }
     };
 }
