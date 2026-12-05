@@ -7,6 +7,7 @@ mod derived;
 mod scopes;
 mod set_up;
 mod stamps;
+mod unwinding;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

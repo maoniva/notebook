@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use reactive_values::{Derived, Reactive, Readable, derived, derived_for_kit, live_values, scope};
 
 #[test]
@@ -44,21 +46,37 @@ fn dropping_an_inner_scope_leaves_the_outer_scope_s_values() {
     assert_eq!(count.get(), 3);
 }
 
+thread_local! {
+    static FREED_MARKS: Cell<u32> = const { Cell::new(0) };
+}
+
+#[derive(PartialEq)]
+struct CountedMark;
+
+impl Drop for CountedMark {
+    fn drop(&mut self) {
+        FREED_MARKS.set(FREED_MARKS.get() + 1);
+    }
+}
+
 #[test]
-fn a_cycle_of_values_leaves_no_live_value_once_its_scope_is_dropped() {
-    let ((), owner) = scope("cycle", || {
-        let holder = Reactive::new_for_kit("holder", None::<Derived<u64>>);
+fn a_cycle_of_values_read_before_its_scope_is_dropped_leaves_no_live_value_and_frees_its_data() {
+    let (reads_the_cycle, owner) = scope("cycle", || {
+        let holder = Reactive::new_for_kit("holder", (CountedMark, None::<Derived<u64>>));
         let reader = derived_for_kit("reader", move || {
-            holder.get().map_or(0, |reader: Derived<u64>| reader.runs())
+            holder.with(|(_, reader)| reader.map_or(0, |reader| reader.runs()))
         });
-        holder.set(Some(reader));
-        let _ = derived("reads the cycle", move || reader.get());
+        holder.set((CountedMark, Some(reader)));
+        derived("reads the cycle", move || reader.get())
     });
+    assert_eq!(reads_the_cycle.get(), 0);
     assert_eq!(live_values(), 3);
+    let freed_while_setting_up = FREED_MARKS.get();
 
     drop(owner);
 
     assert_eq!(live_values(), 0);
+    assert_eq!(FREED_MARKS.get() - freed_while_setting_up, 1);
 }
 
 #[test]

@@ -18,6 +18,17 @@ struct DerivedNode<T> {
     up_to_date_at: Cell<u64>,
     runs: Cell<u64>,
     dropped: Cell<bool>,
+    running: Cell<bool>,
+}
+
+struct RunningEnded<'node> {
+    running: &'node Cell<bool>,
+}
+
+impl Drop for RunningEnded<'_> {
+    fn drop(&mut self) {
+        self.running.set(false);
+    }
 }
 
 impl<T: PartialEq + 'static> DerivedNode<T> {
@@ -30,7 +41,16 @@ impl<T: PartialEq + 'static> DerivedNode<T> {
         let stale =
             self.value.borrow().is_none() || self.sources.borrow().changed_since(up_to_date_at);
         if stale {
+            assert!(
+                !self.running.replace(true),
+                "the derived value `{}` was read while it ran: derived values that read each other make a cycle",
+                self.name
+            );
+            let ended = RunningEnded {
+                running: &self.running,
+            };
             let (value, sources) = run_recording(self.name, &self.compute);
+            drop(ended);
             self.runs.set(self.runs.get() + 1);
             *self.sources.borrow_mut() = sources;
             if self.value.borrow().as_ref() != Some(&value) {
@@ -72,7 +92,7 @@ impl<T: PartialEq + 'static> Node for DerivedNode<T> {
 /// A handle to a derived value: worked out from others when read, and kept until a source it read changes.
 pub struct Derived<T> {
     id: ValueId,
-    kind: PhantomData<*const T>,
+    value_type: PhantomData<*const T>,
 }
 
 impl<T> Clone for Derived<T> {
@@ -123,10 +143,11 @@ pub fn derived_for_kit<T: PartialEq + 'static>(
         up_to_date_at: Cell::new(0),
         runs: Cell::new(0),
         dropped: Cell::new(false),
+        running: Cell::new(false),
     });
     Derived {
         id: arena::insert(name, Location::caller(), node),
-        kind: PhantomData,
+        value_type: PhantomData,
     }
 }
 
@@ -148,7 +169,7 @@ impl<T: PartialEq + 'static> Derived<T> {
     #[track_caller]
     #[must_use]
     pub fn runs(self) -> u64 {
-        derived_node::<T>(&*arena::node(self.id, Location::caller()))
+        arena::node_as::<DerivedNode<T>>(&*arena::node(self.id, Location::caller()))
             .runs
             .get()
     }
@@ -158,7 +179,7 @@ impl<T: PartialEq + 'static> Readable<T> for Derived<T> {
     #[track_caller]
     fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
         let node = arena::node(self.id, Location::caller());
-        let derived = derived_node::<T>(&*node);
+        let derived = arena::node_as::<DerivedNode<T>>(&*node);
         derived.bring_up_to_date();
         record_read(&node);
         read(
@@ -169,10 +190,4 @@ impl<T: PartialEq + 'static> Readable<T> for Derived<T> {
                 .expect("a derived value brought up to date holds its result"),
         )
     }
-}
-
-fn derived_node<T: 'static>(node: &dyn Node) -> &DerivedNode<T> {
-    node.as_any()
-        .downcast_ref()
-        .expect("a handle names a value of its own type")
 }

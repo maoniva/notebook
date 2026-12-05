@@ -14,14 +14,15 @@ struct DerivedRun {
 
 struct Graph {
     revision: Cell<u64>,
-    runs: RefCell<Vec<DerivedRun>>,
+    running: RefCell<Vec<DerivedRun>>,
 }
 
 thread_local! {
-    static GRAPH: Graph = const { Graph { revision: Cell::new(FIRST_REVISION), runs: RefCell::new(Vec::new()) } };
+    static GRAPH: Graph = const { Graph { revision: Cell::new(FIRST_REVISION), running: RefCell::new(Vec::new()) } };
 }
 
-/// The thread's revision: it starts at 1 and each write that changes a value raises it by one.
+/// The thread's revision: it starts at 1, and each write that changes a value and each drop of a scope that held values
+/// raises it by one.
 #[must_use]
 pub fn revision() -> u64 {
     GRAPH.with(|graph| graph.revision.get())
@@ -43,7 +44,7 @@ pub fn stamp_dropped_values() {
 
 pub fn record_read(source: &Rc<dyn Node>) {
     GRAPH.with(|graph| {
-        if let Some(run) = graph.runs.borrow_mut().last_mut()
+        if let Some(run) = graph.running.borrow_mut().last_mut()
             && !run.reads.iter().any(|read| Rc::ptr_eq(read, source))
         {
             run.reads.push(Rc::clone(source));
@@ -61,17 +62,39 @@ impl Sources {
     }
 }
 
-/// Runs `compute` as the derived value `name`, recording what it reads. Values cannot be made while it runs.
+struct RunEnded;
+
+impl Drop for RunEnded {
+    fn drop(&mut self) {
+        let _thread_ending = GRAPH.try_with(|graph| graph.running.borrow_mut().pop());
+    }
+}
+
+/// Runs `compute` as the derived value `name`, recording what it reads. Values cannot be made while it runs. A panic
+/// out of it ends the run.
 pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, Sources) {
     GRAPH.with(|graph| {
-        graph.runs.borrow_mut().push(DerivedRun {
+        graph.running.borrow_mut().push(DerivedRun {
             name,
             reads: Vec::new(),
         });
     });
+    let ended = RunEnded;
     let value = set_up::outside_set_up(compute);
-    let run = GRAPH.with(|graph| graph.runs.borrow_mut().pop());
-    (value, Sources(run.map(|run| run.reads).unwrap_or_default()))
+    let reads = GRAPH.with(|graph| {
+        graph
+            .running
+            .borrow_mut()
+            .last_mut()
+            .map(|run| std::mem::take(&mut run.reads))
+    });
+    drop(ended);
+    (value, Sources(reads.unwrap_or_default()))
+}
+
+/// The name of the derived value running now, if any.
+pub fn running_derived_value() -> Option<&'static str> {
+    GRAPH.with(|graph| graph.running.borrow().last().map(|run| run.name))
 }
 
 /// Panics in a debug build when a derived value is running: a derived value has no effects.
@@ -79,8 +102,7 @@ pub fn refuse_write_while_running(value_name: &str, written_at: &Location<'stati
     if !cfg!(debug_assertions) {
         return;
     }
-    let running = GRAPH.with(|graph| graph.runs.borrow().last().map(|run| run.name));
-    if let Some(running) = running {
+    if let Some(running) = running_derived_value() {
         panic!(
             "the value `{value_name}` was written at {} while the derived value `{running}` ran: a derived value has no effects",
             set_up::file_and_line(written_at)

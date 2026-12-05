@@ -392,7 +392,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
   during a set-up, and a view mounted away from its opener belongs to the opener's scope.
 - **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
   a content number.
-- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A control
+- **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view
   reads the theme and never a literal value.
 - **One place per view.** A part of the app never draws its own button.
 

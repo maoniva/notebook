@@ -7,6 +7,7 @@ use std::rc::Rc;
 use crate::arena::{self, DROPPED, Node, ValueId};
 use crate::graph::{self, next_stamp, record_read, refuse_write_while_running};
 use crate::read::{Mapped, Readable};
+use crate::set_up::file_and_line;
 
 /// What a value made by screen code may hold: data that can cross threads. A handle is not `Send`, so no handle can be
 /// kept inside a value and outlive its scope that way.
@@ -47,7 +48,7 @@ impl<T: 'static> Node for ReactiveNode<T> {
 /// A handle to a reactive value: a value written by its one writer, whose readers are tracked.
 pub struct Reactive<T> {
     id: ValueId,
-    kind: PhantomData<*const T>,
+    value_type: PhantomData<*const T>,
 }
 
 impl<T> Clone for Reactive<T> {
@@ -92,22 +93,34 @@ impl<T: PartialEq + 'static> Reactive<T> {
         });
         Self {
             id: arena::insert(name, Location::caller(), node),
-            kind: PhantomData,
+            value_type: PhantomData,
         }
     }
 
-    /// Writes the value. A value equal to the one held changes nothing; any other takes a new stamp. Panics in a debug
-    /// build while a derived value runs.
+    /// Writes the value. A value equal to the one held changes nothing; any other takes a new stamp.
+    ///
+    /// # Panics
+    ///
+    /// When the value's scope was dropped; inside a read of the same value; and in a debug build while a derived value
+    /// runs. Each names the value and the line.
     #[track_caller]
     pub fn set(self, value: T) {
         let written_at = Location::caller();
         let node = arena::node(self.id, written_at);
-        let reactive = reactive_node::<T>(&*node);
+        let reactive = arena::node_as::<ReactiveNode<T>>(&*node);
         refuse_write_while_running(reactive.name, written_at);
-        if *reactive.value.borrow() == value {
+        let Ok(mut held) = reactive.value.try_borrow_mut() else {
+            panic!(
+                "the value `{}` was written at {} while it was being read",
+                reactive.name,
+                file_and_line(written_at)
+            );
+        };
+        if *held == value {
             return;
         }
-        *reactive.value.borrow_mut() = value;
+        *held = value;
+        drop(held);
         reactive.changed_at.set(next_stamp());
     }
 
@@ -124,15 +137,20 @@ impl<T: PartialEq + 'static> Reactive<T> {
         Mapped::new(self, map)
     }
 
-    /// A copy of the value that no derived value records as read.
+    /// A copy of the value that no derived value records as read, for the interface kit, such as for a value it writes
+    /// from what it held. Inside a derived value it is a missed read, which the check switch finds; screen code reads
+    /// through [`Readable`].
     #[track_caller]
     #[must_use]
-    pub fn get_untracked(self) -> T
+    pub fn get_untracked_for_kit(self) -> T
     where
         T: Clone,
     {
         let node = arena::node(self.id, Location::caller());
-        reactive_node::<T>(&*node).value.borrow().clone()
+        arena::node_as::<ReactiveNode<T>>(&*node)
+            .value
+            .borrow()
+            .clone()
     }
 }
 
@@ -141,12 +159,6 @@ impl<T: PartialEq + 'static> Readable<T> for Reactive<T> {
     fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
         let node = arena::node(self.id, Location::caller());
         record_read(&node);
-        read(&reactive_node::<T>(&*node).value.borrow())
+        read(&arena::node_as::<ReactiveNode<T>>(&*node).value.borrow())
     }
-}
-
-fn reactive_node<T: 'static>(node: &dyn Node) -> &ReactiveNode<T> {
-    node.as_any()
-        .downcast_ref()
-        .expect("a handle names a value of its own type")
 }

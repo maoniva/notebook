@@ -10,7 +10,7 @@ fn the_check_switch_fails_on_a_derived_value_that_missed_a_read() {
     let ((count, doubled), _owner) = scope("counter", || {
         let count = Reactive::new("count", 1_u32);
         let doubled = derived("doubled without tracking", move || {
-            count.get_untracked() * 2
+            count.get_untracked_for_kit() * 2
         });
         (count, doubled)
     });
@@ -56,7 +56,7 @@ fn with_the_check_switch_off_nothing_is_worked_out_again() {
     let ((count, doubled), _owner) = scope("counter", || {
         let count = Reactive::new("count", 1_u32);
         let doubled = derived("doubled without tracking", move || {
-            count.get_untracked() * 2
+            count.get_untracked_for_kit() * 2
         });
         (count, doubled)
     });
@@ -86,5 +86,26 @@ fn a_write_made_while_a_derived_value_runs_panics_in_a_debug_build() {
         "the value `count` was written at crates/reactive-values/tests/checks.rs:78 while the derived value `writing` \
          ran: a derived value has no effects"
     );
-    assert_eq!(count.get_untracked(), 1);
+    assert_eq!(count.get_untracked_for_kit(), 1);
+}
+
+#[test]
+fn the_check_switch_skips_a_derived_value_not_read_since_the_last_write() {
+    set_check_switch(CheckSwitch::On);
+    let ((count, doubled), _owner) = scope("counter", || {
+        let count = Reactive::new("count", 1_u32);
+        let doubled = derived("doubled without tracking", move || {
+            count.get_untracked_for_kit() * 2
+        });
+        (count, doubled)
+    });
+    assert_eq!(doubled.get(), 2);
+
+    count.set(4);
+
+    assert_eq!(
+        check_derived_values().map_err(|missed| missed.to_string()),
+        Ok(())
+    );
+    assert_eq!(doubled.runs(), 1);
 }

@@ -59,7 +59,10 @@ value, where it was made, where it was read and the dropped scope:
 > crates/notebook-notes-sidebar/src/note_row.rs:31 after its scope `note list row 240` was dropped
 
 Where its place has been taken by another value since, the message names where it was made and where it was read, and
-says the place was used again.
+says the place was used again (`docs/not-yet.md`).
+
+A derived value read while it runs, through derived values that read each other, panics naming it. A write to a value
+inside a read of the same value panics naming the value and the line.
 
 ### The set-up rule
 
@@ -78,13 +81,17 @@ becomes an `Arc`.
 
 The kit makes its own values, which hold drawings and layouts that are not `Send`, through constructors named for the
 kit: `Reactive::new_for_kit` and `derived_for_kit`. They are public, since Rust cannot keep a function to one other
-crate; `cargo xtask check handle-escapes` fails screen code that calls them (#330).
+crate; `cargo xtask check handle-escapes` is to fail screen code that calls them (#330, `docs/not-yet.md`). The kit's
+untracked read, `Reactive::get_untracked_for_kit`, is named for the kit the same way: inside a derived value it is a
+missed read.
 
 ### The checks
 
 - **The check switch.** While it is on, every live derived value that is up to date is worked out again at the end of
   each frame, and the frame fails naming the first whose result differs from the kept one: a read that went untracked.
-  Every script runs with it on.
+  Every script runs with it on. A derived value not read since the last write or drop is skipped: it has no kept
+  result for this revision to compare, and it runs again with its reads tracked the next time it is read. Working a
+  value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
 - **The time limit** (#325): a derived value that runs longer than a set time panics in debug builds and fails on the

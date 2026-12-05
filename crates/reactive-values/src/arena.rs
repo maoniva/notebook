@@ -145,6 +145,13 @@ pub fn node(id: ValueId, read_at: &'static Location<'static>) -> Rc<dyn Node> {
     })
 }
 
+/// The value behind a handle, as the type of value the handle names.
+pub fn node_as<N: 'static>(node: &dyn Node) -> &N {
+    node.as_any()
+        .downcast_ref()
+        .expect("a handle names a value of its own type")
+}
+
 /// Every value the arena holds now.
 pub fn live_nodes() -> Vec<Rc<dyn Node>> {
     ARENA.with(|arena| {
@@ -191,13 +198,39 @@ impl Drop for ScopeOwner {
     }
 }
 
-/// Makes a scope named `name` inside the current one and runs `set_up` in it as a set-up. The values `set_up` makes
-/// belong to the scope, and live until its owner is dropped.
+struct CurrentScopeRestored {
+    outer: u32,
+}
+
+impl Drop for CurrentScopeRestored {
+    fn drop(&mut self) {
+        let _thread_ending = ARENA.try_with(|arena| arena.current_scope.set(self.outer));
+    }
+}
+
+/// Makes a scope named `name` inside the current one and runs `set_up` in it as a set-up.
+///
+/// The values `set_up` makes belong to the scope, and live until its owner is dropped.
+///
+/// # Panics
+///
+/// While a derived value runs, naming the scope, the line and the derived value: values are made only during a set-up.
+#[track_caller]
 pub fn scope<R>(name: impl Into<String>, set_up: impl FnOnce() -> R) -> (R, ScopeOwner) {
-    let owner = new_scope(Rc::from(name.into()));
-    let outer = ARENA.with(|arena| arena.current_scope.replace(owner.index));
+    let name = name.into();
+    if let Some(running) = graph::running_derived_value() {
+        panic!(
+            "the scope `{name}` was made at {} while the derived value `{running}` ran: values are made only during a \
+             set-up",
+            file_and_line(Location::caller())
+        );
+    }
+    let owner = new_scope(Rc::from(name));
+    let current = CurrentScopeRestored {
+        outer: ARENA.with(|arena| arena.current_scope.replace(owner.index)),
+    };
     let made = set_up::as_set_up(set_up);
-    ARENA.with(|arena| arena.current_scope.set(outer));
+    drop(current);
     (made, owner)
 }
 

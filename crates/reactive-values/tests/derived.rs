@@ -104,3 +104,23 @@ fn a_mapped_handle_is_worked_out_again_at_each_read() {
 
     assert_eq!(letters.get(), 5);
 }
+
+#[test]
+fn derived_values_that_read_each_other_panic_naming_the_one_read_while_it_ran() {
+    let message = crate::panic_message(|| {
+        let ((), _owner) = scope("cycle", || {
+            let holder = Reactive::new_for_kit("holder", None::<Derived<u32>>);
+            let first = reactive_values::derived_for_kit("first", move || {
+                holder.get().map_or(0, |second| second.get())
+            });
+            let second = derived("second", move || first.get() + 1);
+            holder.set(Some(second));
+            let _ = first.get();
+        });
+    });
+
+    assert_eq!(
+        message,
+        "the derived value `first` was read while it ran: derived values that read each other make a cycle"
+    );
+}

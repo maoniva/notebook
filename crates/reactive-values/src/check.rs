@@ -8,8 +8,7 @@ pub enum CheckSwitch {
     /// Kept results are trusted, as in the apps.
     #[default]
     Off,
-    /// Every derived value that is up to date is worked out again and compared with its kept result, as every script
-    /// runs.
+    /// Every derived value that is up to date is worked out again and compared with its kept result.
     On,
 }
 
