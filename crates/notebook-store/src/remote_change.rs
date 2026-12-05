@@ -13,7 +13,7 @@ use crate::part_work::PartTransaction;
 use crate::read::{NOTE_SUMMARY_COLUMNS, note_summary_from_row, notebooks_by_name};
 use crate::requests::{NoteSummary, NotebookSummary};
 use crate::rows::{block_values, id, id_value, optional_integer};
-use crate::save::{PUT_BLOCK, put_note, put_notebook};
+use crate::save::{PUT_BLOCK, PUT_NOTEBOOK_WITH_CREATED, put_note, put_notebook_by};
 
 /// One notebook, note or block that another device changed, as a remote change brings it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -297,7 +297,9 @@ fn write_item(
     }
     database.run_batch("SAVEPOINT remote_item")?;
     let outcome = match &item.value {
-        Some(Content::Notebook(notebook)) => put_notebook(database, notebook),
+        Some(Content::Notebook(notebook)) => {
+            put_notebook_by(database, PUT_NOTEBOOK_WITH_CREATED, notebook)
+        }
         Some(Content::Note(note)) => put_note(database, note),
         Some(Content::Block(note_block)) => database
             .run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))

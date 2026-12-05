@@ -1753,8 +1753,9 @@ nothing of the engine's:
 | `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
 
 In one write transaction storage takes the items in order. Each whose change number is still the one read is
-written inside a savepoint: a notebook and a note by the save's own puts, a block by the save's upsert without freeing
-its place, a removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
+written inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes
+the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, a
+removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
 block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
 the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
 removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.

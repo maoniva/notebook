@@ -1,7 +1,7 @@
 use notebook_model::{NotebookId, Time};
 use notebook_store::{
-    LaunchRequest, LaunchedNotebook, NotebookSummary, NotebookToPut, Save, SavedChoices,
-    StorageAnswer, StorageRequest, StoreError,
+    Content, ContentId, LaunchRequest, LaunchedNotebook, NotebookSummary, NotebookToPut, Save,
+    SavedChoices, StorageAnswer, StorageRequest, StoreError,
 };
 
 use crate::support::{
@@ -243,4 +243,35 @@ fn a_save_that_removes_the_notebook_it_carries_the_viewport_anchor_of_removes_it
         .map(|notebook| notebook.name)
         .collect();
     assert_eq!(names, ["Journal", "Work"]);
+}
+
+#[test]
+fn renaming_a_notebook_keeps_the_time_it_was_made() {
+    let mut asker = Asker::open_new();
+    three_notebooks(&mut asker);
+    let renamed = NotebookToPut {
+        id: other_notebook(2),
+        name: "Accounts".to_owned(),
+        created: Time::from_unix_millis(CREATED + 90_000),
+    };
+    save(
+        &mut asker,
+        Save {
+            notebooks: vec![renamed],
+            ..Save::default()
+        },
+    );
+    let stored = asker
+        .in_part_work(|transaction| {
+            transaction.read_content(ContentId::Notebook(other_notebook(2)))
+        })
+        .expect("read");
+    assert_eq!(
+        stored.content,
+        Some(Content::Notebook(NotebookToPut {
+            id: other_notebook(2),
+            name: "Accounts".to_owned(),
+            created: Time::from_unix_millis(CREATED),
+        }))
+    );
 }
