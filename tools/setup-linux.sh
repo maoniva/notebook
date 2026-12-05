@@ -29,6 +29,8 @@ curl
 
 nextest_version=0.9.152
 nextest_sha256=d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+mutants_version=27.1.0
+mutants_sha256=dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e
 rcodesign_version=0.29.0
 rcodesign_sha256=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
 
@@ -68,6 +70,21 @@ else
     install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
 fi
 
+installed_mutants=$(cargo mutants --version 2>/dev/null | sed -n "s/^cargo-mutants //p" || true)
+if [ "$installed_mutants" = "$mutants_version" ]; then
+    echo "cargo-mutants $mutants_version: present"
+else
+    echo "Installing cargo-mutants $mutants_version, which livetree task mutants runs"
+    mutants_archive=cargo-mutants-x86_64-unknown-linux-gnu.tar.gz
+    mutants_download_folder=$(mktemp -d)
+    trap 'rm -rf "${download_folder:-}" "$mutants_download_folder"' EXIT
+    curl -sSfL -o "$mutants_download_folder/$mutants_archive" \
+        "https://github.com/sourcefrog/cargo-mutants/releases/download/v$mutants_version/$mutants_archive"
+    echo "$mutants_sha256  $mutants_download_folder/$mutants_archive" | sha256sum --check --quiet
+    tar -xzf "$mutants_download_folder/$mutants_archive" -C "$mutants_download_folder"
+    install -m 0755 "$mutants_download_folder/cargo-mutants" "$cargo_bin/cargo-mutants"
+fi
+
 installed_rcodesign=$(rcodesign --version 2>/dev/null | sed -n "s/^apple-codesign //p" || true)
 if [ "$installed_rcodesign" = "$rcodesign_version" ]; then
     echo "rcodesign $rcodesign_version: present"
@@ -76,7 +93,7 @@ else
     archive_folder="apple-codesign-$rcodesign_version-x86_64-unknown-linux-musl"
     releases=https://github.com/indygreg/apple-platform-rs/releases/download
     rcodesign_download_folder=$(mktemp -d)
-    trap 'rm -rf "${download_folder:-}" "$rcodesign_download_folder"' EXIT
+    trap 'rm -rf "${download_folder:-}" "${mutants_download_folder:-}" "$rcodesign_download_folder"' EXIT
     curl -sSfL -o "$rcodesign_download_folder/$archive_folder.tar.gz" \
         "$releases/apple-codesign%2F$rcodesign_version/$archive_folder.tar.gz"
     echo "$rcodesign_sha256  $rcodesign_download_folder/$archive_folder.tar.gz" | sha256sum --check --quiet
