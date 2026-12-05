@@ -1,0 +1,30 @@
+# Composing text leaves out every character at which a line must break, a line separator among them, as it leaves
+# out "\n": the composition stays in its block. Committing the same text types it, so the line separator splits the
+# block. Text put beside the composition that holds a line separator ends the composition first and then splits the
+# block, as text holding "\n" does. Each line separator, between "a" and "b", is written into the quotes as itself.
+
+note
+  body "Milk"
+host macos desktop
+app area 800 by 600
+launched at 2026-12-04 09:00:00
+
+window gains focus
+refresh
+expect caret at note 1 block 1 offset 4
+input method composes "a b"
+expect input text "Milkab"
+expect composing range 4 to 6
+input method commits "a b"
+expect no composing range
+expect note 1 blocks body "Milka", body "b"
+expect caret at note 1 block 2 offset 1
+
+input method composes "x"
+expect input text "Milka\nbx"
+expect composing range 7 to 8
+input method replaces 6 to 6 with "c d"
+expect no composing range
+expect note 1 blocks body "Milka", body "c", body "dbx"
+refresh
+expect frame

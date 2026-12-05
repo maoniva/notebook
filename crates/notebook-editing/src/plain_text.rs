@@ -1,4 +1,4 @@
-use notebook_model::{Fragment, FragmentBlock, Indent, Kind};
+use notebook_model::{Block, Fragment, FragmentBlock, Indent, Kind};
 
 const TAB: char = '\t';
 
@@ -46,8 +46,8 @@ fn plain_text_line(block: &FragmentBlock) -> String {
 
 /// The fragment that plain text from another app pastes as, or `None` for empty text.
 ///
-/// Text of one line is one body block holding the line as it is. Text of more lines, split at `\n`, `\r\n` or
-/// `\r`, is one block for each line, a line break at the end making an empty block after the last line. Each tab at
+/// Text of one line is one body block holding the line as it is. Text of more lines, split at `\r\n` and at each
+/// of [`Block::LINE_BREAKS`], is one block for each line, a line break at the end making an empty block after the last line. Each tab at
 /// a line's start is a step of the block's indent, up to the deepest, and a head after the tabs makes the block a
 /// list item and is not kept in its text: `- ` or `* ` a bullet, a number and `. ` a numbered item, and `[ ] ` or
 /// `[x] ` a checkbox list item, unchecked or checked. A line with no head is body text. NUL characters are dropped,
@@ -58,8 +58,8 @@ pub fn fragment_from_plain_text(text: &str) -> Option<Fragment> {
     if text.is_empty() {
         return None;
     }
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let lines: Vec<&str> = text.split('\n').collect();
+    let text = text.replace("\r\n", "\n");
+    let lines: Vec<&str> = text.split(Block::LINE_BREAKS).collect();
     let blocks = if let [line] = lines.as_slice() {
         vec![block_of(Kind::Body, 0, line)]
     } else {

@@ -1,4 +1,4 @@
-use notebook_model::{NotebookId, Time};
+use notebook_model::{NotebookId, Time, notebook_name_key};
 use notebook_store::{NotebookSummary, NotebookToPut};
 
 use crate::OpenLibrary;
@@ -56,10 +56,8 @@ impl OpenLibrary {
 
     fn list_notebooks_by_name(&mut self) {
         self.notebooks.sort_by(|first, second| {
-            first
-                .name
-                .to_ascii_lowercase()
-                .cmp(&second.name.to_ascii_lowercase())
+            notebook_name_key(&first.name)
+                .cmp(&notebook_name_key(&second.name))
                 .then_with(|| first.id.cmp(&second.id))
         });
     }

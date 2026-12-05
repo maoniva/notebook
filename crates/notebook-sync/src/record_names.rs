@@ -1,9 +1,6 @@
 use notebook_model::{BlockId, Id, NoteId, NotebookId};
 use notebook_store::ContentId;
 
-const UUID_LENGTH: usize = 36;
-const HYPHEN_PLACES: [usize; 4] = [8, 13, 18, 23];
-
 /// The kind the server is told for the record of `content`: `notebook`, `note` or `block`.
 #[must_use]
 pub const fn record_kind(content: ContentId) -> &'static str {
@@ -30,32 +27,11 @@ pub fn record_name(content: ContentId) -> String {
 #[must_use]
 pub fn content_of_record_name(name: &str) -> Option<ContentId> {
     let (kind, uuid) = name.split_once('.')?;
-    let id = id_of_uuid(uuid)?;
+    let id: Id = uuid.parse().ok()?;
     match kind {
         "notebook" => Some(ContentId::Notebook(NotebookId::new(id))),
         "note" => Some(ContentId::Note(NoteId::new(id))),
         "block" => Some(ContentId::Block(BlockId::new(id))),
         _ => None,
     }
-}
-
-fn id_of_uuid(uuid: &str) -> Option<Id> {
-    let characters = uuid.as_bytes();
-    if characters.len() != UUID_LENGTH {
-        return None;
-    }
-    let mut digits = Vec::with_capacity(32);
-    for (place, &character) in characters.iter().enumerate() {
-        match (HYPHEN_PLACES.contains(&place), character) {
-            (true, b'-') => {}
-            (false, b'0'..=b'9') => digits.push(character - b'0'),
-            (false, b'a'..=b'f') => digits.push(character - b'a' + 10),
-            _ => return None,
-        }
-    }
-    let mut bytes = [0; 16];
-    for (byte, [high, low]) in bytes.iter_mut().zip(digits.as_chunks::<2>().0) {
-        *byte = (high << 4) | low;
-    }
-    Some(Id::from_bytes(bytes))
 }

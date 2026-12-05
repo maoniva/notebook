@@ -140,7 +140,7 @@ pub fn block_with_text_replaced(
     if replaced.start > replaced.end || !on_text(replaced.start) || !on_text(replaced.end) {
         return Err(Refusal::OffTheText);
     }
-    if inserted.contains(['\n', '\r', '\0']) {
+    if Block::text_problem(inserted).is_some() {
         return Err(Refusal::TextNotAllowed);
     }
     let new_text = [&text[..replaced.start], inserted, &text[replaced.end..]].concat();
