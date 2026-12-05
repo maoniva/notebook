@@ -306,7 +306,7 @@ fn screen_views(mtm: MainThreadMarker, bounds: CGRect) -> (Views, f64) {
     (views, 60.0 + words_height + 8.0)
 }
 
-fn add_buttons(mtm: MainThreadMarker, controller: &MeasuringController, buttons_top: f64) {
+fn place_controls(mtm: MainThreadMarker, controller: &MeasuringController, buttons_top: f64) {
     let views = &controller.ivars().views;
     let width = views.screen.bounds().size.width;
     let next = ButtonLook {
@@ -357,7 +357,7 @@ pub fn show_screen(mtm: MainThreadMarker, root: &UIView, scroll_view: &HostScrol
     });
     // SAFETY: `init` is NSObject's initialiser, which takes no arguments.
     let controller: Retained<MeasuringController> = unsafe { msg_send![super(controller), init] };
-    add_buttons(mtm, &controller, buttons_top);
+    place_controls(mtm, &controller, buttons_top);
     controller.say(&controller.words());
     let target: &AnyObject = controller.as_ref();
     // SAFETY: the controller defines `poll:` taking the timer as its one argument; the timer holds it until the

@@ -6,8 +6,10 @@
 //! With the feature `vulkan`, [`GraphicsCardRenderer`] draws with Skia's Ganesh engine on Vulkan, through `ash`, onto
 //! a swapchain of our own on a window or onto a surface off the screen, on a graphics card or on the software driver
 //! with the same code. With the feature `metal`, [`GraphicsCardRenderer`] draws with Ganesh on Metal onto Metal
-//! textures, with glyphs by Core Text, and the crate links Foundation, which Skia's Metal code calls and
-//! skia-bindings names only for macOS. The two features name the same types, and a build turns on one of them.
+//! textures, with glyphs by Core Text, and can keep a frame as an image on the graphics card (`KeptImage`) and
+//! compose kept images into a texture, for the measuring build's test draws. The crate then links Foundation, which
+//! Skia's Metal code calls and skia-bindings names only for macOS. The two features name the same types, and a build
+//! turns on one of them.
 
 mod display_list_drawing;
 #[cfg(feature = "vulkan")]

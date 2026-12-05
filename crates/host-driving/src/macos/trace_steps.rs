@@ -68,7 +68,10 @@ pub(super) fn play(played: &Played) {
             if !command {
                 with_tracing(|tracing| {
                     let at_ms = tracing.ms_now();
-                    tracing.trace.entries.push(ScrollTraceEntry::KeyTyped { at_ms });
+                    tracing
+                        .trace
+                        .entries
+                        .push(ScrollTraceEntry::KeyTyped { at_ms });
                 });
             }
             press_and_release_key(&window, text, command);

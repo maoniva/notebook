@@ -46,7 +46,7 @@ if [ "${1:-}" != --in-simulator ]; then
     target/release/xtask speed-budget simulator-frame-drawing >"$results_folder/drawing-budget.txt"
     target/release/xtask speed-budget simulator-refreshes-without-a-frame >"$results_folder/refreshes-budget.txt"
     status=0
-    livetree simulator run --platform ios --wait -- "$0" --in-simulator "$runs" || status=$?
+    livetree simulator run --platform ios --wait --light -- "$0" --in-simulator "$runs" || status=$?
     rm -rf "$results_folder/Measuring.app"
     exit "$status"
 fi

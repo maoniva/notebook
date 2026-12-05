@@ -136,7 +136,7 @@ impl State {
                 }
                 None
             }
-            Step::ScrollNotebook(points_per_second) => {
+            Step::ScrollMainView(points_per_second) => {
                 self.rest_until_fed_by(LinkRates::Moving, step).or_else(|| {
                     let view: &UIScrollView = scroll_view;
                     Some(self.start_scroll(view.retain(), "the notebook view", points_per_second))

@@ -276,7 +276,7 @@ fn the_pass_that_drives_itself_measures_the_app_then_skia_s_test_draws() {
             ..
         }
     )));
-    assert!(has(|step| matches!(step, Step::ScrollNotebook(_))));
+    assert!(has(|step| matches!(step, Step::ScrollMainView(_))));
     assert!(has(|step| matches!(step, Step::ScrollNoteList(_))));
     assert!(has(|step| matches!(step, Step::Type(_))));
     for mode in [TestMode::Redraw, TestMode::Compose] {

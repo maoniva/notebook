@@ -25,6 +25,7 @@ mod keyboard_following;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
+/// The measuring build's records, built on every platform so that they are tested on Linux.
 pub mod measuring;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]

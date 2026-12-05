@@ -1,5 +1,3 @@
-//! The measuring build's records, built on every platform so that they are tested on Linux.
-
 #[cfg(all(feature = "measuring", target_os = "ios"))]
 mod controller;
 #[cfg(all(feature = "measuring", target_os = "ios"))]

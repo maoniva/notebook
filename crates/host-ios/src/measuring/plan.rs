@@ -24,7 +24,7 @@ pub enum Part {
     /// The notes sidebar, left of the notebook view.
     NotesSidebar,
     /// The notebook view.
-    NotebookView,
+    MainView,
     /// The info sidebar, right of the notebook view.
     InfoSidebar,
 }
@@ -35,7 +35,7 @@ impl Part {
     pub const fn words(self) -> &'static str {
         match self {
             Self::NotesSidebar => "the notes sidebar",
-            Self::NotebookView => "the notebook view",
+            Self::MainView => "the notebook view",
             Self::InfoSidebar => "the info sidebar",
         }
     }
@@ -137,7 +137,7 @@ pub enum HandStep {
     /// Swiping the info sidebar open and closed.
     InfoSidebarPans,
     /// Scrolling the notebook view.
-    NotebookScroll,
+    MainViewScroll,
     /// Scrolling the note list, with the notes sidebar open.
     NoteListScroll,
     /// Typing in a note.
@@ -149,7 +149,7 @@ impl HandStep {
     pub const ALL: [Self; 5] = [
         Self::NotesSidebarPans,
         Self::InfoSidebarPans,
-        Self::NotebookScroll,
+        Self::MainViewScroll,
         Self::NoteListScroll,
         Self::Typing,
     ];
@@ -160,7 +160,7 @@ impl HandStep {
         match self {
             Self::NotesSidebarPans => "by hand: the strip's pans to the notes sidebar and back",
             Self::InfoSidebarPans => "by hand: the strip's pans to the info sidebar and back",
-            Self::NotebookScroll => "by hand: scrolling the notebook view",
+            Self::MainViewScroll => "by hand: scrolling the notebook view",
             Self::NoteListScroll => "by hand: scrolling the note list",
             Self::Typing => "by hand: typing",
         }
@@ -172,7 +172,7 @@ impl HandStep {
         match self {
             Self::NotesSidebarPans => "Swipe the notes sidebar open and closed ten times.",
             Self::InfoSidebarPans => "Swipe the info sidebar open and closed ten times.",
-            Self::NotebookScroll => "Scroll the notebook up and down for ten seconds.",
+            Self::MainViewScroll => "Scroll the notebook up and down for ten seconds.",
             Self::NoteListScroll => {
                 "Open the notes sidebar and scroll the note list for ten seconds."
             }
@@ -203,7 +203,7 @@ pub enum Step {
     /// Keeps the frame on screen as `Part`'s, for the test draws.
     KeepFrame(Part),
     /// Scrolls the notebook view down and back at this many points a second for 300 refreshes.
-    ScrollNotebook(f64),
+    ScrollMainView(f64),
     /// Scrolls the note list down and back at this many points a second for 300 refreshes.
     ScrollNoteList(f64),
     /// Places the caret in the middle of the notebook view and types this line, a key every 4 refreshes, then
@@ -245,9 +245,9 @@ fn pans(rates: LinkRates) -> [Step; 4] {
     };
     [
         pan(Part::NotesSidebar, 0.15, 0.85),
-        pan(Part::NotebookView, 0.85, 0.15),
+        pan(Part::MainView, 0.85, 0.15),
         pan(Part::InfoSidebar, 0.85, 0.15),
-        pan(Part::NotebookView, 0.15, 0.85),
+        pan(Part::MainView, 0.15, 0.85),
     ]
 }
 
@@ -270,7 +270,7 @@ pub fn self_driving_steps() -> Vec<Step> {
             }
             steps.push(back_from_notes);
             if first {
-                steps.push(Step::KeepFrame(Part::NotebookView));
+                steps.push(Step::KeepFrame(Part::MainView));
             }
             steps.push(to_info);
             if first {
@@ -282,8 +282,8 @@ pub fn self_driving_steps() -> Vec<Step> {
     }
     let [to_notes, back_from_notes, _, _] = pans(LinkRates::Moving);
     steps.extend([
-        Step::ScrollNotebook(1500.0),
-        Step::ScrollNotebook(300.0),
+        Step::ScrollMainView(1500.0),
+        Step::ScrollMainView(300.0),
         Step::PostSoFar,
         to_notes,
         Step::ScrollNoteList(1500.0),
