@@ -199,6 +199,10 @@ impl WindowDrawing {
     ///
     /// Returns an error when the frames were already drawn with the software driver, or it cannot draw onto the
     /// window.
+    ///
+    /// The window's swapchain and surface are let go before the software driver's are made, since a window takes one
+    /// at a time: on Wayland a second would attach objects of its own to the same surface, which the compositor
+    /// takes for a fault of the protocol, and elsewhere Vulkan may refuse it as a window in use.
     pub fn draw_with_software_driver(
         &mut self,
         not_presented: &NotPresented,
@@ -213,8 +217,9 @@ impl WindowDrawing {
         if let Some(frame_log) = frame_log {
             frame_log.happening("drawing with the software driver", &not_presented.reason());
         }
-        let (renderer, mut surface) =
-            on_software_driver(&self.window, self.surface.size(), frame_log, None)?;
+        let size = self.surface.size();
+        self.surface = self.renderer.off_screen_surface(size);
+        let (renderer, mut surface) = on_software_driver(&self.window, size, frame_log, None)?;
         if self.frames_readable {
             surface.keep_frames_readable();
         }
