@@ -1781,8 +1781,9 @@ is gone, so the open library follows the change without another read.
 Storage's tests, on real files, show an item not queued written and left unqueued, one that stays queued keeping its
 row, one whose number moved refused while the rest are written, a held place and a missing note refused, a receipt
 that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`). They
-count the statements that write `blocks`: one for a slice of four block puts, one for the same slice with one block
-whose number moved, and five for one with a block at a held place (the one statement, then each item).
+count the statements sent to write `blocks`, whether or not they write a row: one for a slice of four block puts, one
+for the same slice with one block whose number moved, and five for one with a block at a held place, first or later in
+the run (the one statement, then each item).
 `notebook-sync`'s `applying_a_slice.rs` shows the engine's receipt landing in the same transaction.
 
 ## Rebuilding

@@ -411,12 +411,12 @@ fn a_slice_with_one_block_whose_change_number_moved_writes_the_rest_by_one_state
     );
 }
 
-#[test]
-fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_time() {
+fn the_block_at_block_0s_place() -> NoteBlock {
+    note_blocks(0, &["new block at block 0's key"], 40).remove(0)
+}
+
+fn slice_with_one_block_that_breaks_a_rule(blocks: &[NoteBlock], written_numbers: [u32; 3]) {
     let (mut asker, block_writes, _library) = library_counting_block_writes();
-    let mut blocks = four_changed_blocks();
-    let at_block_0s_place = note_blocks(0, &["new block at block 0's key"], 40).remove(0);
-    blocks[1] = at_block_0s_place;
     let before = block_writes.count();
     let items: Vec<RemoteItem> = blocks
         .iter()
@@ -424,10 +424,10 @@ fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_tim
         .map(|note_block| block_item(note_block, None))
         .collect();
     let (answer, _) = apply(&mut asker, items, false);
-    let the_run_then_each_block_but_the_refused_one = 4;
+    let the_run_then_each_of_its_four_blocks = 5;
     assert_eq!(
         block_writes.count() - before,
-        the_run_then_each_block_but_the_refused_one
+        the_run_then_each_of_its_four_blocks
     );
     let written = written(answer);
     assert_eq!(written.refused, [ContentId::Block(block_id(40))]);
@@ -437,14 +437,30 @@ fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_tim
             .iter()
             .map(|item| item.id)
             .collect::<Vec<_>>(),
-        [0, 2, 3].map(|number| ContentId::Block(block_id(number)))
+        written_numbers.map(|number| ContentId::Block(block_id(number)))
     );
-    for number in [0, 2, 3] {
-        assert_eq!(
-            stored(&asker, ContentId::Block(block_id(number))).content,
-            Some(Content::Block(blocks[number as usize].clone()))
-        );
+    for note_block in blocks {
+        if note_block.block.id() != block_id(40) {
+            assert_eq!(
+                stored(&asker, ContentId::Block(note_block.block.id())).content,
+                Some(Content::Block(note_block.clone()))
+            );
+        }
     }
+}
+
+#[test]
+fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_time() {
+    let mut blocks = four_changed_blocks();
+    blocks[1] = the_block_at_block_0s_place();
+    slice_with_one_block_that_breaks_a_rule(&blocks, [0, 2, 3]);
+}
+
+#[test]
+fn a_slice_whose_first_block_breaks_a_rule_is_written_again_one_block_at_a_time() {
+    let mut blocks = four_changed_blocks();
+    blocks[0] = the_block_at_block_0s_place();
+    slice_with_one_block_that_breaks_a_rule(&blocks, [1, 2, 3]);
 }
 
 fn kept_beside(note_block: NoteBlock) -> RemoteItem {
