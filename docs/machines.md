@@ -197,9 +197,21 @@ none of which is on an `ssh` command's `PATH`.
 
 - `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
   (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
-  the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
-  `expect frame like` compares there, allowing 4 in a channel for the graphics card (`docs/design/scripts.md`). A
-  script whose app area is taller than the display's 900 points fails there.
+  the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance,
+  with Skia on Metal and glyphs by Core Text, so every comparison with a stored image, which holds FreeType's glyphs,
+  is skipped there and counted in the last line (`docs/design/scripts.md`, "Stored images"). A script whose app area
+  is taller than the display's 900 points fails there: `storage-reply-wakes-the-app` asks for 480 by 1600, its frame
+  comes out 480 by 870, and line 20 finds the viewport offset 5339 where 5505 is expected (`docs/not-yet.md`).
+- 8 of `drawing-skia`'s processor tests fail on the Mac, on the commit before #302 and after it alike: the stored
+  image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
+  hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are
+  `host-apple`'s, in `tests/layer_drawing.rs`.
+- `notebook-script-driver`'s test `a_script_asking_for_reduced_motion_is_not_run_and_says_so` fails on the Mac: its
+  script is for `linux desktop` alone, so the driver there turns it away for its host abilities before it reaches
+  reduced motion.
+- `tools/sync-mac.sh` copies the vendored crates with `rsync --checksum`: compared by size and time alone, as plain
+  `rsync -a` does, a vendored file differed on the Mac on 4 December 2026 although the copy on Linux was right, and
+  every build there failed with "the listed checksum ... has changed".
 - From a batch started with `nohup`, `livetree task drive` fails before running any script: it refuses to nest the
   display lease `tools/drive-mac.sh` takes inside its own task. Run `tools/drive-mac.sh [script-name ...]` directly
   there, which leases the display itself.
@@ -235,5 +247,7 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
+- `idb ui tap` starts a process for each tap, so two taps come too far apart for a double tap, and no word can be
+  selected that way.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

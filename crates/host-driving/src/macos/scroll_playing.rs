@@ -6,10 +6,12 @@ use objc2_app_kit::{
     NSScrollerPart, NSTextView, NSView, NSWindow,
 };
 use objc2_core_graphics::{CGEvent, CGEventField, CGScrollEventUnit};
-use objc2_foundation::{NSObjectProtocol, NSPoint};
+use objc2_foundation::{NSObjectProtocol, NSPoint, NSString};
 use objc2_quartz_core::CACurrentMediaTime;
 
 use host_macos::ScrollEventPhase;
+
+const NOTE_LIST_MIDDLE_FROM_THE_LEFT: f64 = 120.0;
 
 pub fn knob_middle(scroller: &NSScroller) -> f64 {
     let proportion = scroller.knobProportion();
@@ -157,4 +159,58 @@ pub fn give_pressed_view(
         }
         _ => post_mouse(window, kind, pointer),
     }
+}
+
+/// Gives the window's first responder a key pressed and let go: one that types `text`, or with ⌘ held, a shortcut.
+pub fn press_and_release_key(window: &NSWindow, text: &str, command: bool) {
+    let Some(responder) = window.firstResponder() else {
+        return;
+    };
+    let flags = if command {
+        NSEventModifierFlags::Command
+    } else {
+        NSEventModifierFlags::empty()
+    };
+    let characters = NSString::from_str(text);
+    for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
+        let Some(event) = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+            kind,
+            NSPoint::ZERO,
+            flags,
+            CACurrentMediaTime(),
+            window.windowNumber(),
+            None,
+            &characters,
+            &characters,
+            false,
+            0,
+        ) else {
+            return;
+        };
+        if kind == NSEventType::KeyDown {
+            responder.keyDown(&event);
+        } else {
+            responder.keyUp(&event);
+        }
+    }
+}
+
+/// The scroll view under the middle of the note list, where the notes sidebar shows it, other than `scroll_view`.
+pub fn note_list_scroll_view(
+    window: &NSWindow,
+    scroll_view: &NSScrollView,
+) -> Option<Retained<NSScrollView>> {
+    let content_view = window.contentView()?;
+    let frame = content_view.convertRect_toView(content_view.bounds(), None);
+    let pointer = NSPoint::new(
+        frame.origin.x + NOTE_LIST_MIDDLE_FROM_THE_LEFT,
+        frame.origin.y + frame.size.height / 2.0,
+    );
+    let under = content_view.hitTest(pointer)?;
+    let list = if under.isKindOfClass(NSScrollView::class()) {
+        Retained::downcast::<NSScrollView>(under).ok()?
+    } else {
+        under.enclosingScrollView()?
+    };
+    (!std::ptr::eq(&*list, scroll_view)).then_some(list)
 }

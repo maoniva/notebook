@@ -20,14 +20,14 @@ workspace = true
 
 [dependencies]
 drawing = { path = "../drawing" }
-drawing-vello = { path = "../drawing-vello" }
+drawing-skia = { path = "../drawing-skia" }
 geometry = { path = "../geometry" }
 host-apple = { path = "../host-apple" }
 host-contract = { path = "../host-contract" }
 host-shared = { path = "../host-shared" }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-drawing-vello = { path = "../drawing-vello", features = ["metal"] }
+drawing-skia = { path = "../drawing-skia", features = ["metal"] }
 objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
@@ -132,5 +132,4 @@ objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-drawing-skia = { path = "../drawing-skia" }
 host-test-apps = { path = "../host-test-apps" }

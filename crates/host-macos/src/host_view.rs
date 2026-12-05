@@ -1,7 +1,8 @@
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
+use drawing::FontData;
+use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
@@ -37,6 +38,8 @@ pub struct Starting {
     pub app: Box<dyn App>,
     pub timing: Timing,
     pub renderer: GraphicsCardRenderer,
+    /// When given, the fonts of a warm-up frame drawn off the screen before the first frame.
+    pub warm_up_fonts: Option<Vec<FontData>>,
 }
 
 /// When the program started, and the frame log, if there is one.
@@ -247,22 +250,26 @@ impl HostContentView {
     /// The window's content view, `frame` large, holding the layer the app's frames are drawn into and, over it, a
     /// transparent scroll view that takes the person's scrolling. The app is started at its first layout pass, and
     /// its frames are drawn with the renderer it starts with.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the drawing layer.
-    pub fn new(
-        mtm: MainThreadMarker,
-        frame: NSRect,
-        starting: Starting,
-    ) -> Result<Retained<Self>, GraphicsCardUnavailable> {
+    #[must_use]
+    pub fn new(mtm: MainThreadMarker, frame: NSRect, starting: Starting) -> Retained<Self> {
         let Starting {
             app,
             timing,
             renderer,
+            warm_up_fonts,
         } = starting;
         let bounds = NSRect::new(NSPoint::ZERO, frame.size);
-        let (drawing_view, views) = HostViews::new(mtm, bounds, renderer)?;
+        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer);
+        if let Some(fonts) = warm_up_fonts {
+            let drawn = views.drawing.draw_warm_up_frame(&fonts);
+            if let Some(frame_log) = &timing.frame_log {
+                let details = drawn.map_or_else(
+                    |not_presented| not_presented.reason(),
+                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
+                );
+                frame_log.happening("warm-up frame drawn", &details);
+            }
+        }
         let scroll_view = views.scroll_view.clone();
         let running = Running {
             waiting_app: Some(app),
@@ -295,7 +302,7 @@ impl HostContentView {
                     content_view.setNeedsLayout(true);
                 }
             })));
-        Ok(content_view)
+        content_view
     }
 
     /// Writes the moment the window is made to the frame log, if there is one.

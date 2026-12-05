@@ -211,6 +211,14 @@ pub trait ScriptHost {
         DrawnOn::Processor
     }
 
+    /// Whether the host skips comparing its last frame with the stored image `name`, as a host whose platform draws
+    /// glyphs with its own font machinery does, since a stored image holds `FreeType`'s glyphs
+    /// (`docs/design/scripts.md`, "Stored images"). A host that skips one counts it in its report.
+    fn skip_stored_image(&mut self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
     /// Gives the app area new covered parts and a new on-screen keyboard, as a phone's host reports them.
     ///
     /// # Errors

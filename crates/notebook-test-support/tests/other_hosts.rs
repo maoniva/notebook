@@ -57,6 +57,9 @@ pub struct ChangedFrames {
 pub struct DrawnImage {
     pub nudge: u8,
     pub drawn_on: DrawnOn,
+    /// Whether the host skips comparing its frames with stored images, as one whose platform draws its own glyphs
+    /// does.
+    pub skips_stored_images: bool,
 }
 
 impl WatchedHost {
@@ -228,6 +231,18 @@ impl ScriptHost for WatchedHost {
             .map_or(DrawnOn::Processor, |drawn| drawn.drawn_on)
     }
 
+    fn skip_stored_image(&mut self, name: &str) -> bool {
+        let skips = self
+            .drawn_image
+            .is_some_and(|drawn| drawn.skips_stored_images);
+        if skips {
+            self.steps
+                .borrow_mut()
+                .push(format!("skipped the stored image {name}"));
+        }
+        skips
+    }
+
     fn step_starting(&mut self, line: usize, text: &str) {
         self.steps.borrow_mut().push(format!("{line}: {text}"));
     }
@@ -239,8 +254,10 @@ impl ScriptHost for WatchedHost {
 
 fn nudged(image: &Image, nudge: u8) -> Image {
     let mut pixels = image.premultiplied_rgba().to_vec();
-    for channel in &mut pixels[..3] {
-        *channel = channel.saturating_sub(nudge);
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        for channel in &mut pixel[..3] {
+            *channel = channel.saturating_sub(nudge);
+        }
     }
     let size = ImageSize {
         width: image.width(),
@@ -363,9 +380,15 @@ expect frame like small-library-first-frame
 ";
 
 #[test]
-fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_one_from_the_processor_not_at_all()
+fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_in_every_pixel_and_one_from_the_processor_not_at_all()
  {
-    let drawn = |nudge, drawn_on| Some(DrawnImage { nudge, drawn_on });
+    let drawn = |nudge, drawn_on| {
+        Some(DrawnImage {
+            nudge,
+            drawn_on,
+            skips_stored_images: false,
+        })
+    };
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
     let result =
         |drawn_image| run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, drawn_image).0;
@@ -378,6 +401,50 @@ fn a_frame_from_the_graphics_card_may_differ_from_its_stored_image_by_four_and_o
     for beyond in [graphics_card_beyond, processor_beyond] {
         assert!(beyond.is_err_and(|failure| failure.contains("differs from the stored image")));
     }
+}
+
+#[test]
+fn a_host_that_skips_stored_images_passes_a_frame_unlike_its_stored_image_and_is_told_which() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
+    let drawn = DrawnImage {
+        nudge: 200,
+        drawn_on: DrawnOn::GraphicsCard,
+        skips_stored_images: true,
+    };
+
+    let (result, _, steps) =
+        run_on_watched_host_drawing(&script, FIRST_FRAME_SCRIPT, None, Some(drawn));
+
+    assert_eq!(result, Ok(None));
+    assert_eq!(
+        steps,
+        [
+            "6: refresh",
+            "7: expect frame like small-library-first-frame",
+            "skipped the stored image small-library-first-frame",
+        ]
+    );
+}
+
+#[test]
+fn a_host_that_skips_stored_images_still_fails_a_frame_like_one_before_any_frame_is_drawn() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
+    let drawn = DrawnImage {
+        nudge: 0,
+        drawn_on: DrawnOn::GraphicsCard,
+        skips_stored_images: true,
+    };
+    let text = FIRST_FRAME_SCRIPT.replace("refresh\n", "");
+
+    let (result, _, _) = run_on_watched_host_drawing(&script, &text, None, Some(drawn));
+
+    assert_eq!(
+        result,
+        Err(format!(
+            "{}:6: expected a frame like small-library-first-frame, but no frame has been drawn",
+            script.display()
+        ))
+    );
 }
 
 #[test]

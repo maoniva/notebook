@@ -121,11 +121,12 @@ pub struct WindowOptions {
     /// presented, with the time since the program started, the wall clock and how long each frame took, and for
     /// each move of the scroll view, for measuring.
     pub frame_log: Option<Instant>,
-    /// The app's own cache folder. The macOS host keeps nothing there: wgpu keeps no compiled pipelines on Metal,
-    /// and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
+    /// The app's own cache folder. The macOS host keeps nothing there: Skia is given no cache of its compiled
+    /// pipelines, and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
     pub cache_folder: Option<PathBuf>,
-    /// What the host does so that the frames of a first use draw without a stutter. The macOS host does nothing for
-    /// it yet: it draws no warm-up frame and keeps no pipelines (`docs/not-yet.md`, #303).
+    /// What the host does so that the frames of a first use draw without a stutter. The macOS host draws the warm-up
+    /// frame off the screen before its first frame when asked, and keeps no pipelines, since Skia keeps none on the
+    /// Mac (`docs/not-yet.md`).
     pub first_use: FirstUse,
     /// The app's own data folder. The macOS host keeps no secrets there: it keeps them in the keychain when the app
     /// is signed with a profile that lets it reach iCloud Keychain, and has no key store otherwise

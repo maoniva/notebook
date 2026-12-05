@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use drawing_vello::GraphicsCardRenderer;
+use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
 use objc2_core_foundation::CGRect;
@@ -48,9 +48,8 @@ impl FrameDrawing {
         }
     }
 
-    /// Draws with `renderer` from now on, onto a layer added over the drawing view, and writes why not to the frame
-    /// log, or to standard error without one, when the graphics card cannot draw onto it. The drawing view then
-    /// shows its background, the paper's colour, and nothing else.
+    /// Draws with `renderer` from now on, onto a layer added over the drawing view, and what goes over the selection
+    /// onto a second layer added over the view above the platform's selection views.
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
             let times = renderer.preparation_times();
@@ -58,24 +57,17 @@ impl FrameDrawing {
                 GraphicsCardPreparation {
                     drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
                     device: times.device,
-                    renderer: times.shaders,
+                    renderer: times.context,
                 },
                 "",
             );
         }
-        let layer_drawing = LayerDrawing::new(renderer).and_then(|mut layer_drawing| {
-            let over_selection = layer_drawing.add_layer_over_selection()?;
-            self.over_selection_view.layer().addSublayer(over_selection);
-            Ok(layer_drawing)
-        });
-        match layer_drawing {
-            Ok(layer_drawing) => {
-                self.drawing_view.layer().addSublayer(layer_drawing.layer());
-                self.layer_drawing = Some(layer_drawing);
-                self.frame_owed = true;
-            }
-            Err(unavailable) => note_unavailable(&unavailable.to_string(), frame_log),
-        }
+        let mut layer_drawing = LayerDrawing::new(renderer);
+        let over_selection = layer_drawing.add_layer_over_selection();
+        self.over_selection_view.layer().addSublayer(over_selection);
+        self.drawing_view.layer().addSublayer(layer_drawing.layer());
+        self.layer_drawing = Some(layer_drawing);
+        self.frame_owed = true;
     }
 
     /// Sets whether the scene can be seen. A frame is owed from the moment it can again, since what the layer

@@ -1,7 +1,8 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::{GraphicsCardRenderer, RendererPreparation};
+use drawing::FontData;
+use drawing_skia::{GraphicsCardRenderer, RendererPreparation};
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -28,6 +29,7 @@ struct Launch {
     title: String,
     size: NSSize,
     renderer_preparation: RendererPreparation,
+    warm_up_fonts: Option<Vec<FontData>>,
 }
 
 pub struct AppDelegateIvars {
@@ -116,6 +118,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
             f64::from(options.surface_size.height),
         ),
         renderer_preparation,
+        warm_up_fonts: options.first_use.warm_up_fonts,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -255,11 +258,12 @@ impl AppDelegate {
         if let (Some(frame_log), Ok(renderer)) = (&launch.timing.frame_log, &prepared) {
             note_graphics_card_ready(frame_log, renderer);
         }
-        let content_view = match prepared.and_then(|renderer| {
+        let content_view = match prepared.map(|renderer| {
             let starting = Starting {
                 app,
                 timing: launch.timing,
                 renderer,
+                warm_up_fonts: launch.warm_up_fonts,
             };
             HostContentView::new(mtm, frame, starting)
         }) {
@@ -365,7 +369,7 @@ fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRendere
         GraphicsCardPreparation {
             drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
             device: times.device,
-            renderer: times.shaders,
+            renderer: times.context,
         },
         "",
     );

@@ -30,7 +30,7 @@ if [ "$(ssh "$mac_host" "cat $mac_vendor_folder/.cargo-lock-sha256 2>/dev/null" 
     livetree task --light -- cargo vendor --locked --quiet "$linux_vendor_folder" >/dev/null
     printf '%s\n' "$lock_hash" >"$linux_vendor_folder/.cargo-lock-sha256"
     ssh "$mac_host" "mkdir -p $mac_vendor_folder $shared_folder/.cargo"
-    rsync -a --delete "$linux_vendor_folder/" "$mac_host:$mac_vendor_folder/"
+    rsync -a --checksum --delete "$linux_vendor_folder/" "$mac_host:$mac_vendor_folder/"
 fi
 
 fetch_skia_binaries

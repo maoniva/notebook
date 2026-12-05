@@ -1,7 +1,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::GraphicsCardRenderer;
+use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};

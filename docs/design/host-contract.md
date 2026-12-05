@@ -360,9 +360,16 @@ target:
   host made from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn; where
   the graphics card cannot present to the window it draws with the software driver through the same Vulkan code
   (`docs/design/drawing-on-linux.md`).
-- `drawing-vello`'s graphics card target (vello_gpu) still draws on the Mac and the iPhone, onto a surface of the
-  graphics card that the host made from a `CAMetalLayer`, in the scroll view's layout pass, so the frame reaches the
-  screen in the same commit as the scroll view's move, until they draw with Skia through Metal (#302).
+- `drawing-skia`'s Metal target, Skia's Ganesh engine, draws on the Mac and the iPhone onto a Metal texture: the
+  texture of the next drawable of a `CAMetalLayer` that `host-apple` holds, with `framebufferOnly` off, which Skia's
+  blend modes need. The adapter holds a Metal device, a command queue and one Skia context made from them; for each
+  frame it wraps the texture as a Skia surface, draws, and hands Skia's commands to the queue. Glyphs are drawn by
+  Core Text, and a font mapped from a file, such as Apple Color Emoji, is opened from its file. Skia never sees the
+  drawable's presenting: the macOS and iOS hosts draw in their scroll view's layout pass, inside a Core Animation
+  transaction, and `host-apple` then commits a command buffer after Skia's, waits until it is scheduled and
+  presents the drawable, whose layer presents with the transaction, so the frame reaches the screen in the same
+  commit as the scroll view's move (ADR 0010, ADR 0015). The iPhone draws what goes over the selection onto a
+  second, see-through layer above the platform's selection views, presented with the same commit.
 - `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
   with it: the test host draws this way only when a test asks for an image, and the Linux host only when
   `livetree task end-to-end` asks for each frame drawn again for its stored images.
@@ -1097,8 +1104,8 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 - **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose `CAMetalLayer` is
   a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit,
   as the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while
-  UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs vello_gpu as it
-  is, with no patch. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
+  UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs Skia's Ganesh as
+  it does the Mac's. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
   `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the
   first layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with

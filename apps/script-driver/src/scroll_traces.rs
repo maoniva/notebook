@@ -23,6 +23,7 @@ const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const BODY_TEXT_SIZE: f64 = 13.0;
 const BY_HAND: &str = "by-hand";
 const FRAME_LOG_VARIABLE: &str = "NOTEBOOK_FRAME_LOG";
+const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
 /// What a trace is of: the app on a library file, or the native view on a generated library's text.
 pub enum Traced<'a> {
@@ -173,6 +174,14 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
     let mut window = window_options("Notebook, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
+    if let Ok(arrangement) = std::env::var(FIRST_USE_VARIABLE) {
+        window.first_use =
+            FirstUse::arrangement_named(&arrangement, app.font_data()).ok_or_else(|| {
+                Untraced::Setup(format!(
+                    "{FIRST_USE_VARIABLE} names no arrangement for a first use"
+                ))
+            })?;
+    }
     let traced = if window.frame_log.is_some() {
         WatchedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))
     } else {

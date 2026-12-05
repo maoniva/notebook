@@ -37,7 +37,7 @@ winit = { version = "=0.31.0-beta.4", default-features = false, features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-drawing-vello = { path = "../drawing-vello" }
+drawing-skia = { path = "../drawing-skia", features = ["metal"] }
 objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",

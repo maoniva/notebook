@@ -535,7 +535,8 @@ Every step means what it means on the test host, with these differences:
   1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
   (`docs/not-yet.md`).
 - Which renderer drew a frame: on Linux, `drawing-skia`'s graphics card target, Skia's Ganesh on Vulkan, under Xvfb
-  on the software driver; on the Mac still vello_gpu, on the Mac's graphics card, until it draws with Skia (#302).
+  on the software driver; on the Mac, Skia's Ganesh on Metal, on its graphics card,
+  with glyphs by Core Text, so its frames are compared with no stored image ("Skipped on the Mac", below).
   The driven window reads each frame back after presenting it. The stored images and the test host are drawn by
   Skia's processor target (`drawing-skia`), with no graphics card and no driver. A frame from the graphics card is
   compared with its stored image by the counted pixel rule, under "Stored images", and one drawn on the processor
@@ -562,6 +563,12 @@ runner, the script driver, `graphics-card-pixels` and the end-to-end check all t
   replaced vello's rule of at most 4 in any channel of any pixel, which Skia cannot meet: its processor and graphics
   card targets draw the edges of shapes and glyphs a little differently, by up to tens in a channel at a few hundred
   edge pixels.
+- **Skipped on the Mac.** A stored image holds FreeType's glyphs, and on the Mac Core Text draws them, so no frame of
+  the macOS host's driven window can match one. There `drive` skips the comparison of every `expect frame like` and
+  `expect over the selection like` (`ScriptHost::skip_stored_image`), which still fails when no frame has been drawn,
+  keeps every other expectation, writes each
+  skip in the script's report, and counts the skips in its last line: `stored images skipped, since Core Text draws
+  the glyphs: <n>`.
 - **How the number was set.** It is the largest count measured over every frame compared, on the Intel card and on
   the software driver, with half again added, the top of the margin the speed budgets use, since the software
   driver's counts run higher than the card's. One number serves every frame size: the pixels that differ sit on

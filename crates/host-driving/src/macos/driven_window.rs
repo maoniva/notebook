@@ -1,7 +1,7 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use drawing_vello::{Image, RendererPreparation};
+use drawing_skia::{Image, RendererPreparation};
 use geometry::{Point, Scale, Size};
 use host_contract::{
     App, Appearance, EventOutcome, HostRequest, HostState, HostTime, Lifecycle, Modifiers,
@@ -144,8 +144,7 @@ impl<A: App> DrivenWindow<A> {
         let renderer = RendererPreparation::start()
             .finish()
             .map_err(|unavailable| failure(&unavailable.to_string()))?;
-        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer)
-            .map_err(|unavailable| failure(&unavailable.to_string()))?;
+        let (drawing_view, mut views) = HostViews::new(mtm, bounds, renderer);
         views.drawing.keep_frames_readable();
         content_view.addSubview(&drawing_view);
         content_view.addSubview(&views.scroll_view);
@@ -224,9 +223,7 @@ impl<A: App> DrivenWindow<A> {
             return Ok(None);
         }
         let image = self
-            .views
-            .drawing
-            .last_frame()
+            .presented_image()
             .ok_or_else(|| failure("the frame presented could not be read back"))?;
         Ok(Some(&*self.last_image.insert(image)))
     }
@@ -248,11 +245,15 @@ impl<A: App> DrivenWindow<A> {
                 return Err(failure("the frame could not be presented"));
             }
             CATransaction::flush();
-            self.last_image = self.views.drawing.last_frame();
+            self.last_image = self.presented_image();
         }
         self.last_image
             .as_ref()
             .ok_or_else(|| failure("no image was presented"))
+    }
+
+    fn presented_image(&self) -> Option<Image> {
+        self.views.drawing.last_frame()
     }
 
     fn lay_out(&mut self) -> bool {

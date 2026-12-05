@@ -6,6 +6,13 @@ use notebook_view::ViewportAnchor;
 use super::NotebookApp;
 
 impl NotebookApp {
+    /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
+    /// first, so that the graphics card's pipelines for text are ready by then.
+    #[must_use]
+    pub fn font_data(&self) -> Vec<::drawing::FontData> {
+        self.fonts.font_data()
+    }
+
     /// The same app, drawing emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
     /// emoji font, which a program finds through its host, sized as the platform's text system sizes it. The bundled
     /// fonts alone draw a box for each code point of an emoji.
@@ -20,13 +27,6 @@ impl NotebookApp {
         self.fonts.add_emoji_font(&emoji_font.file, sizing);
         self.layout_fingerprint = self.fonts.layout_fingerprint();
         self
-    }
-
-    /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
-    /// first, so that the graphics card's pipelines for text are ready by then.
-    #[must_use]
-    pub fn font_data(&self) -> Vec<drawing::FontData> {
-        self.fonts.font_data()
     }
 
     /// The text size blocks are laid out in, in whole pixels.
