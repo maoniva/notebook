@@ -741,11 +741,14 @@ another, the merge gives it one empty body block, as an item of the slice's own 
 is pushed like an edit. Only a block that leaves a note can leave it empty: a record of the slice whose copy on this
 device is a block while the server's copy is gone or is in another note. The merge reading reads, for each note not in
 Recently Deleted that such blocks leave, one more of its blocks than leave it, and the merge gives the block when every
-one it read leaves and none comes. The given block is written together with a block that leaves, both or neither, so
-storage never holds the note empty, whatever stops the round, and a refusal of either sends the slice again. Its id is
+one it read leaves and none comes. The given block is written together with a block that leaves, all or none of
+their run (`RemoteItem::written_with_next`, which chains when that block is already written with another), so
+storage never holds the note empty, whatever stops the round, and a refusal of any sends the slice again. Its id is
 the note's, so two devices that each give the same note one give it the same block; when this device holds a change to
 that id, such as its deletion, the item carries that change number, and when the slice removes that very block, the
-removal becomes the empty block instead.
+removal becomes the empty block instead. When a block of that id is in another note, on this device or in the slice,
+as when one device moved the note's given block away, the given block takes a new id from the rounds' random source
+instead, so the moved block keeps its text; two devices that both give it then give the note two empty blocks.
 
 ### Pushing
 
@@ -973,7 +976,7 @@ slice holds a notebook, every notebook with its change number.
 - **The block that keeps this device's version** beside an overlapping edit is a new item, staying queued, before
   the block. Its id takes the time of the block whose version it keeps and random bytes from the rounds' source.
   Its key comes after the block's, and before a block this device moved away from that key. The two are written
-  together or not at all (`RemoteItem::written_with_next`): storage refuses both when it refuses either, as when a
+  together or not at all (`RemoteItem::written_with_next`): storage refuses all of a run when it refuses one, as when a
   save just before the change put a new block at the kept block's key, so the server's text never replaces this
   device's while this device's is refused. Both are then read and merged again, and the kept block takes a place
   that is free (#267; the script `overlapping-edit-kept-when-an-unsaved-block-takes-its-place`).

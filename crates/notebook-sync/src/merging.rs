@@ -44,7 +44,8 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// shows the edit.
 ///
 /// A note not in Recently Deleted that the slice leaves with no block is given one empty body block, whose id is the
-/// note's, written together with a block that leaves it, so that the note is never stored without a block.
+/// note's, written together with a block that leaves it, so that the note is never stored without a block. When the
+/// slice moves the block of the note's id into another note, the given block takes a new id instead.
 /// `deleted_in_page` names what the server deleted in the page the slice is of.
 pub fn merged_slice(
     slice: &[PulledRecord],
@@ -90,7 +91,7 @@ pub fn merged_slice(
         }
     }
     let mut items = merging.items;
-    give_empty_blocks(&mut items, reading);
+    give_empty_blocks(&mut items, reading, merging.random);
     items
 }
 

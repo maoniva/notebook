@@ -7,7 +7,8 @@ use sync_protocol::{ServerFailure, SyncServer};
 
 use crate::answered_by::AnsweredBy;
 use crate::notes::{
-    CREATED, block_id, library_of_a_note, note_id, note_of_blocks, notebook_id, order_key,
+    CREATED, block_id, library_of_a_note, library_of_notes, note_id, note_of_blocks, notebook_id,
+    order_key,
 };
 use crate::opened_library::{opened, rows_of};
 use crate::two_devices::{TwoDevices, engine_in_foreground, save_to};
@@ -211,4 +212,101 @@ fn a_note_in_recently_deleted_left_with_no_block_is_given_none() {
     devices.b_syncs(&mut server);
 
     assert_eq!(blocks_of_note_0(&rows_of(&devices.b_library)), []);
+}
+
+fn given_block_in(note: u8, text: &str) -> NoteBlock {
+    NoteBlock {
+        note: note_id(note),
+        block: Block::new(BlockParts {
+            id: given_block_id(),
+            order_key: order_key(1),
+            kind: Kind::Body,
+            indent: Indent::new(0).expect("an indent"),
+            text: text.to_owned(),
+            spans: Vec::new(),
+        })
+        .expect("a block"),
+    }
+}
+
+fn moved_given_block_and_removed_block_0(folder: &str, mover_is_a: bool) -> TwoDevices {
+    let mut server = HarnessServer::default();
+    let mut library = library_of_notes(&[1, 1]);
+    library
+        .blocks
+        .push(given_block_in(0, "Typed into a given block"));
+    let mut devices = TwoDevices::synced(&mut server, folder, library);
+    let (mover, remover) = if mover_is_a {
+        (&devices.a_library, &devices.b_library)
+    } else {
+        (&devices.b_library, &devices.a_library)
+    };
+    save_to(
+        mover,
+        Save {
+            blocks: vec![given_block_in(1, "Typed into a given block")],
+            ..Save::default()
+        },
+    );
+    remove_block(remover, 0);
+    for _ in 0..2 {
+        devices.a_syncs(&mut server);
+        devices.b_syncs(&mut server);
+    }
+    devices
+}
+
+fn kinds_and_texts_of_note_0(rows: &LibraryRows) -> Vec<(Kind, String)> {
+    blocks_of_note_0(rows)
+        .into_iter()
+        .map(|(_, kind, text)| (kind, text))
+        .collect()
+}
+
+fn blocks_of_note_1(rows: &LibraryRows) -> Vec<(BlockId, String)> {
+    rows.notes
+        .iter()
+        .filter(|(note, _)| note.id == note_id(1))
+        .flat_map(|(_, blocks)| {
+            blocks
+                .iter()
+                .map(|block| (block.id(), block.text().to_owned()))
+        })
+        .collect()
+}
+
+fn assert_moved_and_given_a_new_block(devices: &TwoDevices) {
+    for library_file in [&devices.a_library, &devices.b_library] {
+        let rows = rows_of(library_file);
+        assert_eq!(
+            blocks_of_note_1(&rows),
+            [
+                (block_id(1, 0), "Block 0 of note 1".to_owned()),
+                (given_block_id(), "Typed into a given block".to_owned()),
+            ]
+        );
+        assert_eq!(
+            kinds_and_texts_of_note_0(&rows),
+            [(Kind::Body, String::new())]
+        );
+        assert_ne!(blocks_of_note_0(&rows)[0].0, given_block_id());
+    }
+}
+
+#[test]
+fn a_note_whose_given_block_another_device_moved_away_is_given_a_new_block_and_the_move_kept() {
+    let devices = moved_given_block_and_removed_block_0(
+        "tests/a-given-block-moved-by-another-device",
+        true,
+    );
+
+    assert_moved_and_given_a_new_block(&devices);
+}
+
+#[test]
+fn a_note_whose_given_block_this_device_moved_away_is_given_a_new_block_and_the_move_kept() {
+    let devices =
+        moved_given_block_and_removed_block_0("tests/a-given-block-moved-on-this-device", false);
+
+    assert_moved_and_given_a_new_block(&devices);
 }

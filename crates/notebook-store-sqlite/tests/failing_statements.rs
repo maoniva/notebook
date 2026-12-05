@@ -242,7 +242,7 @@ fn a_run_of_block_puts_that_breaks_a_rule_is_answered_with_that_rule_when_the_sa
 #[test]
 fn a_pair_whose_block_breaks_a_rule_is_answered_with_that_rule_when_the_pairs_rollback_fails() {
     let (mut asker, _library) = library_of_two_settled_notes_then_failing(
-        block_writes_breaking_a_rule_and_failing_rollback_to("ROLLBACK TO remote_pair"),
+        block_writes_breaking_a_rule_and_failing_rollback_to("ROLLBACK TO remote_together"),
     );
     let mut items = two_block_puts_of_note_0();
     items[0].written_with_next = true;

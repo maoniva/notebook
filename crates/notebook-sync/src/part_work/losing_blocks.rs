@@ -12,6 +12,9 @@ pub struct NoteLosingBlocks {
     pub blocks: Vec<BlockId>,
     /// The change number of the block the note is given when none is left, whose id is the note's.
     pub given_block_change_number: Option<ChangeNumber>,
+    /// Whether a block of the note's id is stored in another note, so that the block the note is given takes a new
+    /// id.
+    pub given_block_id_in_another_note: bool,
 }
 
 pub fn read_notes_losing_blocks(
@@ -46,11 +49,15 @@ pub fn read_notes_losing_blocks(
         if stored.deleted.is_some() {
             continue;
         }
-        let given_block = ContentId::Block(BlockId::new(note.id()));
+        let given_block = transaction.read_content(ContentId::Block(BlockId::new(note.id())))?;
         notes.push(NoteLosingBlocks {
             note,
             blocks: transaction.read_block_ids_of_note(note, count + 1)?,
-            given_block_change_number: transaction.read_content(given_block)?.change_number,
+            given_block_change_number: given_block.change_number,
+            given_block_id_in_another_note: matches!(
+                given_block.content,
+                Some(Content::Block(stored)) if stored.note != note
+            ),
         });
     }
     Ok(notes)

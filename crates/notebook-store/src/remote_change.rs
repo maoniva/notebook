@@ -29,9 +29,10 @@ pub struct RemoteItem {
     /// other device has, or when the other device no longer has it at all. Storage queues it even when writing it
     /// changed nothing.
     pub stays_queued: bool,
-    /// Whether it is written only together with the item after it, both or neither: a block kept beside an
-    /// overlapping edit, before the server's text of that block, so that the server's text never replaces this
-    /// device's while this device's is refused.
+    /// Whether it is written only together with the item after it, all or none of a run of items each written with
+    /// the next: a block kept beside an overlapping edit, before the server's text of that block, so that the
+    /// server's text never replaces this device's while this device's is refused; and a block that leaves a note,
+    /// before the empty block the note is given, so that the note is never stored without a block.
     pub written_with_next: bool,
 }
 
@@ -127,11 +128,15 @@ pub fn write_remote_change(
         while let Some(item) = items.next() {
             notes.extend(notes_of(database, &item)?);
             if item.written_with_next {
-                let next = items
-                    .next()
-                    .ok_or(StoreError::UnpairedRemoteItem(item.id))?;
-                notes.extend(notes_of(database, &next)?);
-                write_pair(database, [item, next], &mut written, &mut refused)?;
+                let mut together = vec![item];
+                while let Some(last) = together.last().filter(|last| last.written_with_next) {
+                    let next = items
+                        .next()
+                        .ok_or(StoreError::UnpairedRemoteItem(last.id))?;
+                    notes.extend(notes_of(database, &next)?);
+                    together.push(next);
+                }
+                write_together(database, together, &mut written, &mut refused)?;
                 continue;
             }
             if !is_block_put(&item) {
@@ -262,27 +267,28 @@ fn write_block_run(
     Ok(())
 }
 
-fn write_pair(
+fn write_together(
     database: &mut impl Database,
-    pair: [RemoteItem; 2],
+    together: Vec<RemoteItem>,
     written: &mut Vec<RemoteItem>,
     refused: &mut Vec<ContentId>,
 ) -> Result<(), StoreError> {
-    let ids = pair.each_ref().map(|item| item.id);
-    let mut pair_written = Vec::new();
-    let mut pair_refused = Vec::new();
+    let ids: Vec<ContentId> = together.iter().map(|item| item.id).collect();
+    let mut together_written = Vec::new();
+    let mut together_refused = Vec::new();
     let mut broken_rule = None;
-    database.run_batch("SAVEPOINT remote_pair")?;
-    for item in pair {
-        let item_broken_rule = write_item(database, item, &mut pair_written, &mut pair_refused)?;
+    database.run_batch("SAVEPOINT remote_together")?;
+    for item in together {
+        let item_broken_rule =
+            write_item(database, item, &mut together_written, &mut together_refused)?;
         broken_rule = broken_rule.or(item_broken_rule);
     }
-    if pair_refused.is_empty() {
-        database.run_batch("RELEASE remote_pair")?;
-        written.extend(pair_written);
+    if together_refused.is_empty() {
+        database.run_batch("RELEASE remote_together")?;
+        written.extend(together_written);
         return Ok(());
     }
-    let rolled_back = database.run_batch("ROLLBACK TO remote_pair; RELEASE remote_pair");
+    let rolled_back = database.run_batch("ROLLBACK TO remote_together; RELEASE remote_together");
     if let Err(rollback_failure) = rolled_back {
         return Err(StoreError::Database(
             broken_rule.unwrap_or(rollback_failure),
