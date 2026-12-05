@@ -21,7 +21,8 @@ impl Subkey {
         Self(bytes)
     }
 
-    /// The bytes.
+    /// The bytes, public only so that the tests can hold them to the derived-key vectors of
+    /// `docs/design/sync.md`, which nothing else the key does shows.
     #[must_use]
     pub const fn bytes(&self) -> &[u8; 32] {
         &self.0

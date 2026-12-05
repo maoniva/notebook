@@ -106,7 +106,7 @@ fn library_of_two_settled_notes_then_failing(
     let (storage, server) = storage_link();
     let part_work = server.part_work_sender();
     std::thread::spawn(move || {
-        server.serve(move |path| {
+        server.serve(move |path, _file_access| {
             Ok(FailingStatements {
                 connection: BlockWritingStatements::open(path, BlockWrites::default())?,
                 failures: failures.clone(),

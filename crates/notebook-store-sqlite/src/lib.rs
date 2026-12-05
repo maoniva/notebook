@@ -8,11 +8,11 @@ use std::path::Path;
 use std::thread;
 
 use notebook_store::{
-    Database, DatabaseError, FilePart, PartWorkSender, Row, Storage, Value,
+    Database, DatabaseError, FileAccess, FilePart, PartWorkSender, Row, Storage, Value,
     storage_link_with_file_parts,
 };
 use rusqlite::types::Value as SqliteValue;
-use rusqlite::{Connection, ToSql};
+use rusqlite::{Connection, OpenFlags, ToSql};
 
 /// Starts the storage thread and returns the caller's end of its link.
 ///
@@ -49,8 +49,16 @@ pub fn start_storage_thread_with_file_parts(
 struct SqliteDatabase(Connection);
 
 impl SqliteDatabase {
-    fn open(path: &Path) -> Result<Self, DatabaseError> {
-        Connection::open(path).map(Self).map_err(database_error)
+    fn open(path: &Path, file_access: FileAccess) -> Result<Self, DatabaseError> {
+        match file_access {
+            FileAccess::ReadAndWrite => Connection::open(path),
+            FileAccess::ReadOnly => Connection::open_with_flags(
+                path,
+                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            ),
+        }
+        .map(Self)
+        .map_err(database_error)
     }
 }
 

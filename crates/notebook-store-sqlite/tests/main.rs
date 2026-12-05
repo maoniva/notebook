@@ -14,6 +14,7 @@ mod messages;
 mod note_order;
 mod note_preview;
 mod notebooks;
+mod opening_to_read;
 mod reading_a_note;
 mod reading_and_writing;
 mod reading_around_a_place;

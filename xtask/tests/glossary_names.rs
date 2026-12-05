@@ -1,7 +1,6 @@
 use crate::fixture::{ALLOW_HINT, small_workspace};
 
-const NOT_CHECKED: &str = "  not checked: names a macro puts together from pieces, and words in comments, string \
-                           literals and Markdown\n";
+const NOT_CHECKED: &str = "  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n";
 const GLOSSARY: &str = "# Notebook\n\n## Language\n\n\
                         **Search hit**:\n\
                         A note that holds the search text.\n\
@@ -163,6 +162,41 @@ fn a_field_that_wraps_onto_the_next_lines_is_read_whole() {
         format!(
             "{place} {}\nglossary-names: 1 failure\n{NOT_CHECKED}{ALLOW_HINT}",
             problem("SearchResult", "search result", "Search hit")
+        )
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_function_named_offset_that_gives_a_text_offset_fails_and_one_that_gives_a_number_passes() {
+    let outcome = small_workspace("glossary_names_bare_offset")
+        .file(
+            "crates/notebook-model/tests/main.rs",
+            "fn offset(text: &str, byte: usize) -> TextOffset {\n    TextOffset::new(text, byte)\n}\n\
+             fn offsets(text: &str) -> Vec<TextOffset> {\n    Vec::new()\n}\n\
+             fn text_offset(byte: usize) -> TextOffset {\n    TextOffset::new(\"\", byte)\n}\n",
+        )
+        .file(
+            "crates/notebook-view/src/lib.rs",
+            "pub struct ScrollView;\n\
+             impl ScrollView {\n    pub const fn offset(&self) -> f64 {\n        0.0\n    }\n}\n\
+             pub fn offset(at: TextOffset) -> usize {\n    0\n}\n",
+        )
+        .check(&["glossary-names"]);
+
+    let place = "glossary-names | crates/notebook-model/tests/main.rs | rule 22: crates/notebook-model/tests/main.rs";
+    let problem = |name: &str| {
+        format!(
+            "names the function {name}, which gives a TextOffset; \"offset\" on its own is a word GLOSSARY.md \
+             avoids for a text offset, so the name is text_{name}"
+        )
+    };
+    assert_eq!(
+        outcome.output,
+        format!(
+            "{place}:1 {}\n{place}:4 {}\nglossary-names: 2 failures\n{NOT_CHECKED}{ALLOW_HINT}",
+            problem("offset"),
+            problem("offsets"),
         )
     );
     assert!(!outcome.succeeded);

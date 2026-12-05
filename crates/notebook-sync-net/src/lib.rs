@@ -19,18 +19,12 @@ mod tls;
 
 use std::fmt;
 
-pub use backoff::{
-    Backoff, FIRST_FAILING_WAIT, FIRST_UNREACHED_WAIT, LONGEST_FAILING_WAIT, LONGEST_UNREACHED_WAIT,
-};
-pub use engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
-pub use network_server::{CONNECT_TIMEOUT, NetworkServer, REQUEST_TIMEOUT, USER_AGENT};
+pub use backoff::Backoff;
+pub use engine_link::{AppOutbox, Arrival, ThreadLink};
+pub use network_server::NetworkServer;
 pub use notebook_sync::SYNC_FILE_PART;
-pub use server_address::{
-    AddressSource, BUILT_IN_ADDRESS_VARIABLE, NotAnAddress, SERVER_ADDRESS_VARIABLE,
-    SyncServerAddress,
-};
-pub use server_socket::{PING_INTERVAL, SocketStopper};
-pub use sync_thread::{KEY_STORE_READ_INTERVAL, start_sync_thread};
+pub use server_address::{AddressSource, NotAnAddress, SERVER_ADDRESS_VARIABLE, SyncServerAddress};
+pub use sync_thread::start_sync_thread;
 pub use sync_thread_clock::{SyncThreadClock, SystemClock};
 pub use system_sources::SystemSources;
 

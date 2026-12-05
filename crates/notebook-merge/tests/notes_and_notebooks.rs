@@ -1,5 +1,5 @@
 use notebook_merge::{
-    MovedBlock, NamedNotebook, NoteFields, NotebookFields, merge_note, merge_notebook,
+    NamedNotebook, NoteFields, NotebookFields, merge_note, merge_notebook,
     moved_to_recently_deleted, order_key_clash, unique_notebook_names,
 };
 use notebook_model::{NotebookId, Time};
@@ -152,20 +152,10 @@ fn a_numbered_name_skips_the_numbers_other_notebooks_hold() {
 
 #[test]
 fn of_two_blocks_at_one_order_key_the_smaller_id_keeps_it() {
-    assert_eq!(
-        order_key_clash(block_id(2), block_id(7), &key(&[0x80]), Some(&key(&[0x90]))),
-        MovedBlock {
-            id: block_id(7),
-            order_key: key(&[0x88]),
-        }
-    );
-    assert_eq!(
-        order_key_clash(block_id(7), block_id(2), &key(&[0x80]), None),
-        MovedBlock {
-            id: block_id(7),
-            order_key: key(&[0x81]),
-        }
-    );
+    let between = order_key_clash(block_id(2), block_id(7), &key(&[0x80]), Some(&key(&[0x90])));
+    assert_eq!((between.id, between.order_key), (block_id(7), key(&[0x88])));
+    let after = order_key_clash(block_id(7), block_id(2), &key(&[0x80]), None);
+    assert_eq!((after.id, after.order_key), (block_id(7), key(&[0x81])));
     let moved = order_key_clash(block_id(2), block_id(7), &key(&[0x80]), None);
     assert_eq!(
         moved.applied_to(&sketch("seven").at(&[0x80]).block_with_id(block_id(7)).block),

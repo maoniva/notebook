@@ -15,6 +15,15 @@ pub enum Value {
     Bytes(Vec<u8>),
 }
 
+/// How the storage thread opens a library file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileAccess {
+    /// To read and write it, making it when it does not exist.
+    ReadAndWrite,
+    /// Only to read it: the database refuses every write, and a file that does not exist is not made.
+    ReadOnly,
+}
+
 /// One row a statement returned, its values in the order of the statement's columns.
 pub type Row = Vec<Value>;
 

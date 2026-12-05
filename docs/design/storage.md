@@ -1697,6 +1697,11 @@ CREATE TABLE file_parts (
   missing steps run in the order the parts were named, each step in one write transaction with its new version
   written to `file_parts`, so a step that fails leaves the part at the version before it and refuses the file.
 - **A part the program does not name is left alone**, its tables and its row kept.
+- **At `OpenToRead`**, which opens the file through a read-only connection for a tool that reports on it, such as
+  `read-sync-library`, nothing runs: a file that is not a library of `LIBRARY_FILE_VERSION` is refused
+  (`StoreError::NotALibrary`, `NewerVersion` or `OlderVersionToRead`), as is one whose named part is not at the
+  program's version (`NewerFilePart` or `OlderFilePartToRead`). Part work on it runs in a read transaction, and a
+  request or part work that writes fails, so the file is left as it was, even while a program holds it.
 - **No copy is kept for a part's step.** A file whose own version is raised is copied first ("Upgrading a file"); a
   part's tables hold nothing that is not rebuildable from its server, as the sync engine's do.
 - **A part's crate has the test storage has** for its own tables: a list of each version's hash of its tables'

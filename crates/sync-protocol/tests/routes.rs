@@ -6,24 +6,21 @@ fn library() -> LibraryId {
 
 fn routes() -> Vec<Route> {
     let library = library();
-    let mut routes = vec![Route::Health];
-    routes.extend(
-        [
-            LibraryAction::Claim,
-            LibraryAction::Delete,
-            LibraryAction::Prepare,
-            LibraryAction::Challenge,
-            LibraryAction::Session,
-            LibraryAction::Pull,
-            LibraryAction::FetchRecords,
-            LibraryAction::Push,
-            LibraryAction::RecoveryCounter,
-            LibraryAction::Recover,
-            LibraryAction::Socket,
-        ]
-        .map(|action| Route::Library { library, action }),
-    );
-    routes
+    [
+        LibraryAction::Claim,
+        LibraryAction::Delete,
+        LibraryAction::Prepare,
+        LibraryAction::Challenge,
+        LibraryAction::Session,
+        LibraryAction::Pull,
+        LibraryAction::FetchRecords,
+        LibraryAction::Push,
+        LibraryAction::RecoveryCounter,
+        LibraryAction::Recover,
+        LibraryAction::Socket,
+    ]
+    .map(|action| Route::Library { library, action })
+    .to_vec()
 }
 
 #[test]
@@ -39,7 +36,6 @@ fn every_route_has_one_endpoint() {
     assert_eq!(
         endpoints,
         [
-            "GET /health",
             "POST /lib/AAECAwQFBgcICQoLDA0ODw/claim",
             "DELETE /lib/AAECAwQFBgcICQoLDA0ODw",
             "GET /lib/AAECAwQFBgcICQoLDA0ODw/prepare",
@@ -90,4 +86,9 @@ fn unknown_paths_wrong_methods_malformed_ids_and_cut_routes_do_not_route() {
         requests.map(|(method, path)| Route::parse(method, path)),
         [None; 10]
     );
+}
+
+#[test]
+fn the_workers_health_check_is_no_route_of_the_client() {
+    assert_eq!(Route::parse("GET", "/health"), None);
 }

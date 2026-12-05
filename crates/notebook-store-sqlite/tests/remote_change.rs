@@ -317,7 +317,7 @@ fn library_counting_block_writes() -> (Asker, BlockWrites, ScratchLibrary) {
     let part_work = server.part_work_sender();
     let counted = block_writes.clone();
     std::thread::spawn(move || {
-        server.serve(move |path| BlockWritingStatements::open(path, counted.clone()));
+        server.serve(move |path, _file_access| BlockWritingStatements::open(path, counted.clone()));
     });
     let mut asker = Asker::over(storage, part_work);
     assert_eq!(

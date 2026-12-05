@@ -84,11 +84,10 @@ impl LibraryAction {
     }
 }
 
-/// A request the server answers.
+/// A request a client sends that the server answers. The Worker also answers `GET /health`, which only checks of a
+/// deploy send, so no route stands for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
-    /// Whether the server is up.
-    Health,
     /// A request to one library.
     Library {
         /// The library.
@@ -112,10 +111,6 @@ impl Route {
     #[must_use]
     pub fn endpoint(&self) -> Endpoint {
         match self {
-            Self::Health => Endpoint {
-                method: Method::Get,
-                path: "/health".to_owned(),
-            },
             Self::Library { library, action } => {
                 let (method, rest) = action.method_and_path();
                 let library = library.to_text();
@@ -129,12 +124,10 @@ impl Route {
         }
     }
 
-    /// The route a request with `method` to `path` asks for, or `None` when the server answers none.
+    /// The route a request with `method` to `path` asks for, or `None` when it asks for no route a client sends,
+    /// such as `GET /health`.
     #[must_use]
     pub fn parse(method: &str, path: &str) -> Option<Self> {
-        if method == "GET" && path == "/health" {
-            return Some(Self::Health);
-        }
         let after_lib = path.strip_prefix("/lib/")?;
         let (library, rest) = match after_lib.split_once('/') {
             Some((_, "")) => return None,

@@ -6,12 +6,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::choices::read_choices;
-use crate::database::{Database, DatabaseError};
+use crate::database::{Database, DatabaseError, FileAccess};
 use crate::deleted_notes::read_deleted_notes;
 use crate::error::StoreError;
-use crate::file_parts::{FilePart, open_file_parts};
+use crate::file_parts::{FilePart, check_file_parts_to_read, open_file_parts};
 use crate::library_file::{
-    BUSY_WRITE_AHEAD_LOG_LIMIT, IDLE_WRITE_AHEAD_LOG_LIMIT, checkpoint_past, open_library_file,
+    BUSY_WRITE_AHEAD_LOG_LIMIT, IDLE_WRITE_AHEAD_LOG_LIMIT, check_library_file_to_read,
+    checkpoint_past, open_library_file,
 };
 use crate::part_work::{Arrival, PartWorkSender, run_part_work};
 use crate::read::{read_at_launch, read_blocks, read_note};
@@ -226,10 +227,11 @@ impl StorageServer {
 
     /// Answers requests and runs part work until [`StorageRequest::Close`] comes or every sending end is dropped.
     ///
-    /// `open_database` opens the database file at a path, making it when it does not exist.
+    /// `open_database` opens the database file at a path with the access given: to read and write it, making it when
+    /// it does not exist, or only to read it.
     pub fn serve<D: Database>(
         self,
-        mut open_database: impl FnMut(&Path) -> Result<D, DatabaseError>,
+        mut open_database: impl FnMut(&Path, FileAccess) -> Result<D, DatabaseError>,
     ) {
         let Self {
             arrivals,
@@ -240,17 +242,19 @@ impl StorageServer {
         } = self;
         drop(part_work);
         let mut library: Option<D> = None;
+        let mut file_access = FileAccess::ReadAndWrite;
         let mut next_arrival = arrivals.recv().ok();
         while let Some(arrival) = next_arrival.take() {
             let request = match arrival {
                 Arrival::Request(request_number, request) => Some((request_number, request)),
                 Arrival::PartWork(work) => {
-                    run_part_work(library.as_mut(), work);
+                    run_part_work(library.as_mut(), file_access, work);
                     None
                 }
             };
             if let Some((request_number, request)) = request {
                 let closing = matches!(request, StorageRequest::Close);
+                file_access = access_of(&request).unwrap_or(file_access);
                 let reply = StorageReply {
                     request_number,
                     answer: answer(&mut library, &mut open_database, &file_parts, request),
@@ -269,17 +273,37 @@ impl StorageServer {
             }
             next_arrival = match arrivals.recv_timeout(IDLE_AFTER) {
                 Ok(arrived) => {
-                    checkpoint_between(library.as_mut(), BUSY_WRITE_AHEAD_LOG_LIMIT);
+                    checkpoint_between(
+                        writable(&mut library, file_access),
+                        BUSY_WRITE_AHEAD_LOG_LIMIT,
+                    );
                     Some(arrived)
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    checkpoint_between(library.as_mut(), IDLE_WRITE_AHEAD_LOG_LIMIT);
+                    checkpoint_between(
+                        writable(&mut library, file_access),
+                        IDLE_WRITE_AHEAD_LOG_LIMIT,
+                    );
                     arrivals.recv().ok()
                 }
                 Err(RecvTimeoutError::Disconnected) => None,
             };
         }
     }
+}
+
+const fn access_of(request: &StorageRequest) -> Option<FileAccess> {
+    match request {
+        StorageRequest::Open(_) => Some(FileAccess::ReadAndWrite),
+        StorageRequest::OpenToRead(_) => Some(FileAccess::ReadOnly),
+        _ => None,
+    }
+}
+
+fn writable<D>(library: &mut Option<D>, file_access: FileAccess) -> Option<&mut D> {
+    library
+        .as_mut()
+        .filter(|_| file_access == FileAccess::ReadAndWrite)
 }
 
 fn checkpoint_between<D: Database>(library: Option<&mut D>, limit: u64) {
@@ -290,17 +314,25 @@ fn checkpoint_between<D: Database>(library: Option<&mut D>, limit: u64) {
 
 fn answer<D: Database>(
     library: &mut Option<D>,
-    open_database: &mut impl FnMut(&Path) -> Result<D, DatabaseError>,
+    open_database: &mut impl FnMut(&Path, FileAccess) -> Result<D, DatabaseError>,
     file_parts: &[FilePart],
     request: StorageRequest,
 ) -> Result<StorageAnswer, StoreError> {
     match request {
         StorageRequest::Open(path) => {
             *library = None;
-            let mut database = open_database(&path)?;
+            let mut database = open_database(&path, FileAccess::ReadAndWrite)?;
             open_library_file(&mut database, &path)?;
             open_file_parts(&mut database, file_parts)?;
             make_remote_blocks_table(&mut database)?;
+            *library = Some(database);
+            Ok(StorageAnswer::Opened)
+        }
+        StorageRequest::OpenToRead(path) => {
+            *library = None;
+            let mut database = open_database(&path, FileAccess::ReadOnly)?;
+            check_library_file_to_read(&mut database)?;
+            check_file_parts_to_read(&mut database, file_parts)?;
             *library = Some(database);
             Ok(StorageAnswer::Opened)
         }
