@@ -98,9 +98,7 @@ impl<I, T> WorkRequest<I, T> {
     }
 }
 
-/// The part of a worker value that knows the type of its inputs: it works them out and sends requests.
 trait AskForWork<T> {
-    /// Works out the inputs again, keeping them when they differ from the last requested; whether they did.
     fn inputs_changed(&self, name: &'static str) -> (bool, Sources);
     fn send_request(&self, number: u64, stop_flag: StopFlag, answers: Sender<(u64, T)>);
     fn inputs_differ_when_worked_out_again(&self, name: &'static str) -> bool;
@@ -180,9 +178,12 @@ impl<T: PartialEq + 'static> WorkerNode<T> {
         let number = self.latest_number.get() + 1;
         self.latest_number.set(number);
         let stop_flag = StopFlag::default();
-        self.latest_stop_flag.replace(stop_flag.clone()).ask_to_stop();
+        self.latest_stop_flag
+            .replace(stop_flag.clone())
+            .ask_to_stop();
         self.mark_pending();
-        self.asking.send_request(number, stop_flag, self.answer_sender.clone());
+        self.asking
+            .send_request(number, stop_flag, self.answer_sender.clone());
     }
 
     fn mark_pending(&self) {
@@ -208,7 +209,9 @@ impl<T: PartialEq + 'static> WorkerNode<T> {
 
     fn held_state(&self, name: &str) -> std::cell::RefMut<'_, WorkerState<T>> {
         let Ok(held) = self.state.try_borrow_mut() else {
-            panic!("the worker value `{name}` took in new work or an answer while it was being read");
+            panic!(
+                "the worker value `{name}` took in new work or an answer while it was being read"
+            );
         };
         held
     }
@@ -258,6 +261,7 @@ impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
 
 /// Takes in every answer that reached this thread's worker values, as the kit does when the wake brings the thread
 /// round. Whether any worker value took in an answer.
+#[must_use]
 pub fn take_in_answers() -> bool {
     live_arena_values()
         .iter()
@@ -309,8 +313,9 @@ fn worker_thread() -> &'static Sender<WorkerJob> {
     })
 }
 
-/// Makes a worker value named `name` in the current scope, whose `work` runs on the kit's one worker thread, started
-/// with the first worker value. `inputs` is tracked as a derived value's function is; each time its result changes,
+/// Makes a worker value named `name` in the current scope, whose `work` runs on the kit's one worker thread.
+///
+/// The first worker value starts the thread. `inputs` is tracked as a derived value's function is; each time its result changes,
 /// a new request goes to `work`, which can check the stop flag to give up early.
 #[track_caller]
 #[must_use]
@@ -334,8 +339,9 @@ where
     })
 }
 
-/// Makes a worker value named `name` in the current scope, whose requests `send_request` sends to the thread that
-/// does the work, such as the app's storage thread. That thread answers through [`WorkRequest::answer`].
+/// Makes a worker value named `name` in the current scope, whose requests `send_request` sends where the work runs.
+///
+/// That may be the app's storage thread, for work that reads the library. The thread answers through [`WorkRequest::answer`].
 #[track_caller]
 #[must_use]
 pub fn worker_on<I, T>(

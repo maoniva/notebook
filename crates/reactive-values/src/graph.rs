@@ -8,7 +8,6 @@ use crate::set_up;
 
 const FIRST_REVISION: u64 = 1;
 
-/// How long a derived value may run in a debug build. It is to be set from a measurement of the debug build (#334).
 const TIME_LIMIT: Duration = Duration::from_millis(4);
 
 struct DerivedRun {

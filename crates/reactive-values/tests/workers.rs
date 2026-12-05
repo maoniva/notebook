@@ -5,8 +5,8 @@ use std::thread;
 use std::time::Duration;
 
 use reactive_values::{
-    Reactive, Readable, WorkRequest, Worker, WorkerState, derived, scope, set_wake, take_in_answers, worker,
-    worker_on,
+    Reactive, Readable, WorkRequest, Worker, WorkerState, derived, scope, set_wake,
+    take_in_answers, worker, worker_on,
 };
 
 type Requests = Rc<RefCell<Vec<WorkRequest<String, usize>>>>;
@@ -21,8 +21,16 @@ fn search_answered_by_hand() -> Search {
     let requests: Requests = Rc::default();
     let sent = Rc::clone(&requests);
     let query = Reactive::new("query", String::from("milk"));
-    let letters = worker_on("query letters", move || query.get(), move |request| sent.borrow_mut().push(request));
-    Search { query, letters, requests }
+    let letters = worker_on(
+        "query letters",
+        move || query.get(),
+        move |request| sent.borrow_mut().push(request),
+    );
+    Search {
+        query,
+        letters,
+        requests,
+    }
 }
 
 fn answer_on_another_thread(request: WorkRequest<String, usize>) {
@@ -133,7 +141,11 @@ fn a_worker_value_asks_again_only_when_its_inputs_change() {
 fn an_answer_already_there_when_the_work_starts_is_taken_in_by_the_same_read() {
     let ((query, letters), _owner) = scope("search", || {
         let query = Reactive::new("query", String::from("milk"));
-        let letters = worker_on("query letters", move || query.get(), answer_on_another_thread);
+        let letters = worker_on(
+            "query letters",
+            move || query.get(),
+            answer_on_another_thread,
+        );
         (query, letters)
     });
 
@@ -178,14 +190,23 @@ fn work_on_the_worker_thread_answers_and_wakes_the_interface_thread() {
     let wakes = wake_by_message();
     let ((_, letters), _owner) = scope("search", || {
         let query = Reactive::new("query", String::from("butter"));
-        let letters = worker("query letters", move || query.get(), |query: &String, _stop| query.len());
+        let letters = worker(
+            "query letters",
+            move || query.get(),
+            |query: &String, _stop| query.len(),
+        );
         (query, letters)
     });
 
     let first = letters.get();
-    wakes.recv_timeout(PATIENCE).expect("the answer wakes the interface thread");
+    wakes
+        .recv_timeout(PATIENCE)
+        .expect("the answer wakes the interface thread");
 
-    assert!(matches!(first, WorkerState::Pending(None) | WorkerState::Ready(6)));
+    assert!(matches!(
+        first,
+        WorkerState::Pending(None) | WorkerState::Ready(6)
+    ));
     assert_eq!(letters.get(), WorkerState::Ready(6));
 }
 
@@ -195,16 +216,20 @@ fn work_on_the_worker_thread_sees_its_stop_flag_once_a_newer_request_is_made() {
     let (stopped, stops) = mpsc::channel();
     let ((query, letters), _owner) = scope("search", || {
         let query = Reactive::new("query", String::from("slow"));
-        let letters = worker("query letters", move || query.get(), move |query: &String, stop| {
-            if query == "slow" {
-                let _ = started.send(());
-                while !stop.stop_asked() {
-                    thread::yield_now();
+        let letters = worker(
+            "query letters",
+            move || query.get(),
+            move |query: &String, stop| {
+                if query == "slow" {
+                    let _ = started.send(());
+                    while !stop.stop_asked() {
+                        thread::yield_now();
+                    }
+                    let _ = stopped.send(());
                 }
-                let _ = stopped.send(());
-            }
-            query.len()
-        });
+                query.len()
+            },
+        );
         (query, letters)
     });
     let _ = letters.get();
@@ -213,5 +238,7 @@ fn work_on_the_worker_thread_sees_its_stop_flag_once_a_newer_request_is_made() {
     query.set(String::from("quick"));
     let _ = letters.get();
 
-    stops.recv_timeout(PATIENCE).expect("the slow work sees its stop flag");
+    stops
+        .recv_timeout(PATIENCE)
+        .expect("the slow work sees its stop flag");
 }
