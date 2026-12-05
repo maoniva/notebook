@@ -6,6 +6,7 @@ mod change_queue;
 mod checkpoints;
 mod choices;
 mod deleted_notes;
+mod failing_statements;
 mod file_parts;
 mod library_file;
 mod list_numbering_above;

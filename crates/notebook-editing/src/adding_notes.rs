@@ -3,6 +3,7 @@ use notebook_model::{
 };
 
 use crate::edit::{Edit, LoadedRun, NotePlace, Patch, PlannedEdit, PutNote, Refusal};
+use crate::note_blocks::NoteBlocks;
 use crate::plan::caret_in;
 
 pub fn plan_note_edit(
@@ -66,7 +67,11 @@ fn plan_remove_note(
         .iter()
         .position(|note_block| note_block.note == note)
         .ok_or(Refusal::BlockNotLoaded)?;
-    let blocks: Vec<NoteBlock> = run.blocks_of(note).cloned().collect();
+    let note_blocks = NoteBlocks::around(run, run.blocks[first].block.id())?;
+    if !(note_blocks.starts_note() && note_blocks.ends_note()) {
+        return Err(Refusal::NeighbourNotLoaded);
+    }
+    let blocks = note_blocks.blocks.to_vec();
     let after_last = first + blocks.len();
     let note_before = first
         .checked_sub(1)
@@ -76,8 +81,7 @@ fn plan_remove_note(
     let place = match (note_before, note_after) {
         (Some(before), _) => NotePlace::After(before),
         (None, Some(after)) => NotePlace::Before(after),
-        (None, None) if run.reaches_end => NotePlace::AtEnd,
-        (None, None) => return Err(Refusal::NeighbourNotLoaded),
+        (None, None) => NotePlace::AtEnd,
     };
     Ok(PlannedEdit {
         patch: Patch {

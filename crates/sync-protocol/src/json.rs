@@ -56,3 +56,28 @@ where
     }
     Ok(list)
 }
+
+/// The fields of a tagged body that has none of its own, which refuses a field beside its tag.
+pub struct NoFields;
+
+impl<'de> Deserialize<'de> for NoFields {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(NoFieldsVisitor)
+    }
+}
+
+struct NoFieldsVisitor;
+
+impl<'de> serde::de::Visitor<'de> for NoFieldsVisitor {
+    type Value = NoFields;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("no fields beside the tag")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<NoFields, A::Error> {
+        map.next_key::<String>()?.map_or(Ok(NoFields), |field| {
+            Err(serde::de::Error::unknown_field(&field, &[]))
+        })
+    }
+}

@@ -1,16 +1,16 @@
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use notebook_store::{Database, DatabaseError, Row, Value};
+use rusqlite::Connection;
 use rusqlite::types::{ToSql, Value as SqliteValue};
-use rusqlite::{Connection, hooks::Action};
 
-/// How many statements have written a row of the blocks table, shared with the connection that counts them.
+/// How many statements storage has sent to write the blocks table, whether or not they wrote a row, shared with the
+/// connection that counts them.
 #[derive(Clone, Default)]
 pub struct BlockWrites {
     statements: Arc<AtomicUsize>,
-    wrote_blocks: Arc<AtomicBool>,
 }
 
 impl BlockWrites {
@@ -26,21 +26,28 @@ pub struct BlockWritingStatements {
 
 impl BlockWritingStatements {
     pub fn open(path: &Path, writes: BlockWrites) -> Result<Self, DatabaseError> {
-        let mut connection = Connection::open(path).map_err(|error| database_error(&error))?;
-        let wrote_blocks = Arc::clone(&writes.wrote_blocks);
-        connection
-            .update_hook(Some(move |_: Action, _: &str, table: &str, _: i64| {
-                if table == "blocks" {
-                    wrote_blocks.store(true, Ordering::SeqCst);
-                }
-            }))
-            .map_err(|error| database_error(&error))?;
+        let connection = Connection::open(path).map_err(|error| database_error(&error))?;
         Ok(Self { connection, writes })
     }
 }
 
+fn writes_blocks(sql: &str) -> bool {
+    [
+        "INSERT INTO blocks ",
+        "UPDATE blocks ",
+        "DELETE FROM blocks ",
+    ]
+    .iter()
+    .any(|start| sql.starts_with(start))
+}
+
 fn database_error(error: &rusqlite::Error) -> DatabaseError {
-    DatabaseError::new(error.to_string())
+    match error.sqlite_error_code() {
+        Some(rusqlite::ErrorCode::ConstraintViolation) => {
+            DatabaseError::table_rule_broken(error.to_string())
+        }
+        _ => DatabaseError::new(error.to_string()),
+    }
 }
 
 fn to_sqlite(value: &Value) -> SqliteValue {
@@ -102,12 +109,10 @@ impl Database for BlockWritingStatements {
     }
 
     fn run(&mut self, sql: &str, values: &[(&str, Value)]) -> Result<Vec<Row>, DatabaseError> {
-        self.writes.wrote_blocks.store(false, Ordering::SeqCst);
-        let rows = self.query(sql, values);
-        if self.writes.wrote_blocks.swap(false, Ordering::SeqCst) {
+        if writes_blocks(sql) {
             self.writes.statements.fetch_add(1, Ordering::SeqCst);
         }
-        rows
+        self.query(sql, values)
     }
 
     fn read_pragma(&mut self, name: &str) -> Result<Value, DatabaseError> {
