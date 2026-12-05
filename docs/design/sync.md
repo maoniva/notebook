@@ -1469,7 +1469,7 @@ real library key.
 **A developer's address syncs through the test key stores (#164).** A program syncs through the app's own key
 stores only with the address built in. With an address from `NOTEBOOK_SYNC_SERVER`, which only a developer build
 reads, `notebook-desktop` and `notebook-ios` pass the test key stores' names, and `notebook-ios-scenarios`, which
-reads the variable in any build in its own `start_sync_with_the_environment_s_address`, always passes them:
+reads the variable in any build in its own `start_sync_with_the_address_in_the_environment`, always passes them:
 `start_program_sync` says where its address came from (`AddressSource`), and the program chooses the names by it.
 So a developer's run against a local or deployed Worker never reads or writes the person's real library key, on any host; on Linux its keys are in `test-library-keys` in
 the data folder. The test programs on the Mac and the iPhone, bundled as `com.maoniva.notebook.scenarios` beside the

@@ -57,7 +57,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let emoji_font = emoji_font();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
-    let sync_engine = start_sync_with_the_environment_s_address(part_work)?;
+    let sync_engine = start_sync_with_the_address_in_the_environment(part_work)?;
     let (opened, sync_refused) = ProgramApp::open(
         storage,
         std::env::args_os(),
@@ -79,7 +79,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     Ok(run(opened.app, options))
 }
 
-fn start_sync_with_the_environment_s_address(
+fn start_sync_with_the_address_in_the_environment(
     part_work: PartWorkSender,
 ) -> Result<Option<SyncEngine>, ProgramSyncRefused> {
     let Ok(address) = std::env::var(SERVER_ADDRESS_VARIABLE) else {
