@@ -1,11 +1,17 @@
-use notebook_model::NoteBlock;
+use notebook_model::{BlockId, NoteBlock};
 use notebook_store::{
     BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
 };
 
-use crate::open_library::{
-    AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, StoredPast, count_as_usize,
-};
+use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
+
+/// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
+/// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredPast {
+    pub edge: BlockId,
+    pub stored: BlockId,
+}
 
 impl OpenLibrary {
     pub(crate) fn take_in_reply(&mut self, reply: StorageReply) -> bool {
@@ -111,6 +117,15 @@ impl OpenLibrary {
             notes: launched.notes,
             viewport_anchor: launched.viewport_anchor,
         });
+    }
+
+    pub(crate) fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
+        let past = match direction {
+            Direction::Forward => self.stored_past_end,
+            Direction::Backward => self.stored_past_start,
+        };
+        past.filter(|past| past.edge == edge)
+            .map_or(edge, |past| past.stored)
     }
 
     fn take_in_blocks(&mut self, request: BlocksRequest, read: BlocksRead) {

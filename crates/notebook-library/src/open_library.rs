@@ -14,6 +14,7 @@ use notebook_store::{
 use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
+use crate::taking_in::StoredPast;
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,14 +102,6 @@ impl AwaitedAnswer {
             Self::Launch { .. } | Self::Blocks(_) | Self::LoadedNote(_) | Self::Around(..) => true,
         }
     }
-}
-
-/// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
-/// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StoredPast {
-    pub edge: BlockId,
-    pub stored: BlockId,
 }
 
 /// A library file, opened on the storage thread, and the blocks of its notebook that are loaded.
@@ -216,15 +209,6 @@ impl OpenLibrary {
             StorageRequest::ReadBlocks(request),
             AwaitedAnswer::Blocks(request),
         );
-    }
-
-    pub(crate) fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
-        let past = match direction {
-            Direction::Forward => self.stored_past_end,
-            Direction::Backward => self.stored_past_start,
-        };
-        past.filter(|past| past.edge == edge)
-            .map_or(edge, |past| past.stored)
     }
 
     /// Drops up to `count` loaded blocks from one end of the loaded blocks, and says how many it dropped.
