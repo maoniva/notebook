@@ -1,7 +1,7 @@
 import { claimLibraryRequest, pushRequest, type RecordDeletion, type RecordSave, stringifyJson } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { Client, claimedLibrary, newLibraryID, type Reply } from "./Support/Client.ts";
+import { Client, claimedLibrary, newLibraryID, refusalOf, type Reply } from "./Support/Client.ts";
 import { Device } from "./Support/Device.ts";
 import { recordAt, save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
@@ -116,4 +116,12 @@ test("a device with an unknown field is refused", async () => {
   };
 
   expect(await claimed(withColour)).toEqual(badRequest("$.device.colour is not allowed"));
+});
+
+test("a push whose body has an unknown key of 600 characters is refused with a message cut to 500 UTF-16 units", async () => {
+  const { client } = await claimedLibrary(server.base);
+  const body = `{"generation":1,"saves":[],"deletions":[],"${"k".repeat(600)}":1}`;
+  const refused = refusalOf(await client.send(client.route("push"), body));
+
+  expect([refused.status, refused.body.error, refused.body.error === "badRequest" ? refused.body.message.length : null]).toEqual([400, "badRequest", 500]);
 });
