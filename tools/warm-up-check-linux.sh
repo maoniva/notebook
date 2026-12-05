@@ -5,8 +5,9 @@
 # does, and names in its frame log each program the graphics card compiles. The renderer then reads no kept pipelines
 # from any folder, as after an install with the cache folder emptied, so every program it needs it compiles. Each
 # script waits for the warm-up to end before its first step, since the driven window warms up within the frame it
-# presents first. The check fails naming each script and program compiled after the warm-up ended, when no frame log
-# names its programs, or when the drive fails. Run it through `livetree task warm-up-check`, with script names after
+# presents first. The check fails naming each script and program compiled after the warm-up ended, naming each
+# script whose frame log does not name its programs, when no frame log names its programs, or when the drive fails.
+# Run it through `livetree task warm-up-check`, with script names after
 # `--` for some of the scripts. Each program is named as new, when the warm-up compiled no program of its key, or as
 # built again, when Ganesh built one of its key before for another clip, batch or render pass. The renderer keeps each
 # program it compiles in memory, so a build again of one usually reads it there instead of compiling: the check counts
@@ -30,15 +31,20 @@ if [ -z "$run_folder" ] || [ ! -d "$run_folder" ]; then
 fi
 
 named_logs=0
+unnamed_logs=0
 compiled_after=0
 built_from_memory_after=0
 most_kept=0
 most_bytes=0
 for frame_log in "$run_folder"/*/frame-log.txt; do
     [ -f "$frame_log" ] || continue
-    grep -q 'compiled programs named' "$frame_log" || continue
-    named_logs=$((named_logs + 1))
     script=$(basename "$(dirname "$frame_log")")
+    if ! grep -q 'compiled programs named' "$frame_log"; then
+        echo "warm-up check: $script: its frame log does not name the programs it compiled" >&2
+        unnamed_logs=$((unnamed_logs + 1))
+        continue
+    fi
+    named_logs=$((named_logs + 1))
     if ! grep -q 'warm-up ended' "$frame_log"; then
         echo "warm-up check: $script: the warm-up never ended" >&2
         compiled_after=$((compiled_after + 1))
@@ -72,10 +78,10 @@ for frame_log in "$run_folder"/*/frame-log.txt; do
     fi
 done
 
-echo "Frame logs naming their programs: $named_logs; scripts that compiled a program after the warm-up: $compiled_after"
+echo "Frame logs naming their programs: $named_logs; not naming them: $unnamed_logs; scripts that compiled a program after the warm-up: $compiled_after"
 echo "Programs built again from memory after the warm-up: $built_from_memory_after; most kept in memory in one script: $most_kept programs, $most_bytes bytes"
 if [ "$named_logs" -eq 0 ]; then
     echo "warm-up check: no frame log names the programs it compiled" >&2
     exit 1
 fi
-[ "$compiled_after" -eq 0 ] && [ "$drive_status" -eq 0 ]
+[ "$compiled_after" -eq 0 ] && [ "$unnamed_logs" -eq 0 ] && [ "$drive_status" -eq 0 ]
