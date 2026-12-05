@@ -1,7 +1,11 @@
 use std::cell::Cell;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use reactive_values::{Readable, WorkerState, derived, scope, set_time_limit_clock, worker_on};
+use reactive_values::{
+    CheckSwitch, Reactive, Readable, WorkerState, check_derived_values, derived, scope,
+    set_check_switch, set_time_limit_clock, worker_on,
+};
 
 thread_local! {
     static FIXED_CLOCK: Cell<Duration> = const { Cell::new(Duration::ZERO) };
@@ -11,18 +15,18 @@ fn read_fixed_clock() -> Duration {
     FIXED_CLOCK.get()
 }
 
-fn take_millis(millis: u64) -> bool {
+fn advance_fixed_clock_by_millis(millis: u64) -> bool {
     FIXED_CLOCK.set(FIXED_CLOCK.get() + Duration::from_millis(millis));
     true
 }
 
-fn with_fixed_clock() {
+fn time_limit_reads_a_fixed_clock_to_compare_literal_millis() {
     set_time_limit_clock(read_fixed_clock);
 }
 
 #[cfg(debug_assertions)]
 #[test]
-fn a_derived_value_made_slow_on_purpose_panics_naming_it_in_a_debug_build() {
+fn a_derived_value_made_slow_on_purpose_on_the_wall_clock_panics_naming_it_in_a_debug_build() {
     let (slow, _owner) = scope("slow", || {
         derived("slow on purpose", || {
             let started = Instant::now();
@@ -47,9 +51,13 @@ fn a_derived_value_made_slow_on_purpose_panics_naming_it_in_a_debug_build() {
 #[cfg(debug_assertions)]
 #[test]
 fn a_worker_value_s_inputs_that_run_past_the_time_limit_panic_naming_it_in_a_debug_build() {
-    with_fixed_clock();
+    time_limit_reads_a_fixed_clock_to_compare_literal_millis();
     let (slow, _owner) = scope("slow", || {
-        worker_on("slow inputs", || take_millis(5), |_request| {})
+        worker_on(
+            "slow inputs",
+            || advance_fixed_clock_by_millis(5),
+            |_request| {},
+        )
     });
 
     let message = crate::panic_message(|| {
@@ -65,11 +73,12 @@ fn a_worker_value_s_inputs_that_run_past_the_time_limit_panic_naming_it_in_a_deb
 
 #[test]
 fn the_time_limit_leaves_out_the_runs_of_the_values_a_derived_value_brings_up_to_date() {
-    with_fixed_clock();
+    time_limit_reads_a_fixed_clock_to_compare_literal_millis();
     let (all_ran, _owner) = scope("all ran", || {
-        let parts = ["first", "second", "third"].map(|name| derived(name, || take_millis(3)));
+        let parts = ["first", "second", "third"]
+            .map(|name| derived(name, || advance_fixed_clock_by_millis(3)));
         derived("all ran", move || {
-            parts.iter().all(Readable::get) && take_millis(4)
+            parts.iter().all(Readable::get) && advance_fixed_clock_by_millis(4)
         })
     });
 
@@ -79,10 +88,12 @@ fn the_time_limit_leaves_out_the_runs_of_the_values_a_derived_value_brings_up_to
 #[cfg(debug_assertions)]
 #[test]
 fn a_derived_value_whose_own_run_passes_the_limit_is_named_and_not_the_values_it_read() {
-    with_fixed_clock();
+    time_limit_reads_a_fixed_clock_to_compare_literal_millis();
     let (all_ran, _owner) = scope("all ran", || {
-        let part = derived("part", || take_millis(3));
-        derived("all ran", move || part.get() && take_millis(5))
+        let part = derived("part", || advance_fixed_clock_by_millis(3));
+        derived("all ran", move || {
+            part.get() && advance_fixed_clock_by_millis(5)
+        })
     });
 
     let message = crate::panic_message(|| {
@@ -93,4 +104,52 @@ fn a_derived_value_whose_own_run_passes_the_limit_is_named_and_not_the_values_it
         message,
         "the value `all ran` was worked out for longer than the time limit of 4 ms: move the work into a worker value"
     );
+}
+
+#[test]
+fn the_check_switch_s_second_run_is_not_held_to_the_time_limit() {
+    time_limit_reads_a_fixed_clock_to_compare_literal_millis();
+    set_check_switch(CheckSwitch::On);
+    let millis_per_run = Rc::new(Cell::new(3));
+    let read_millis = Rc::clone(&millis_per_run);
+    let (counted, _owner) = scope("counted", || {
+        derived("counted", move || {
+            advance_fixed_clock_by_millis(read_millis.get())
+        })
+    });
+    assert!(counted.get());
+
+    millis_per_run.set(5);
+
+    assert_eq!(
+        check_derived_values().map_err(|missed| missed.to_string()),
+        Ok(())
+    );
+}
+
+#[test]
+fn sending_a_request_counts_toward_no_derived_value_s_own_time_and_its_reads_are_no_sources() {
+    time_limit_reads_a_fixed_clock_to_compare_literal_millis();
+    let ((destination, shown), _owner) = scope("search", || {
+        let query = Reactive::new("query", String::from("milk"));
+        let destination = Reactive::new("destination", String::from("worker"));
+        let letters = worker_on(
+            "query letters",
+            move || query.get(),
+            move |_request: reactive_values::WorkRequest<String, usize>| {
+                let _ = destination.get();
+                advance_fixed_clock_by_millis(5);
+            },
+        );
+        let shown = derived("letters shown", move || {
+            letters.get() == WorkerState::Pending(None)
+        });
+        (destination, shown)
+    });
+    assert!(shown.get());
+
+    destination.set(String::from("storage"));
+
+    assert!(shown.get());
+    assert_eq!(shown.runs(), 1);
 }

@@ -94,6 +94,19 @@ impl Drop for RunningStackPopped {
 /// out of it ends the run. In a debug build, a run whose own time, without the runs inside it, is longer than the
 /// time limit panics naming the value.
 pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, Sources) {
+    run_recording_held_to_time_limit(name, compute, cfg!(debug_assertions))
+}
+
+/// Runs `compute` again as [`run_recording`] does, for the check switch, which no time limit holds.
+pub fn run_again_for_check<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, Sources) {
+    run_recording_held_to_time_limit(name, compute, false)
+}
+
+fn run_recording_held_to_time_limit<T>(
+    name: &'static str,
+    compute: impl FnOnce() -> T,
+    held_to_time_limit: bool,
+) -> (T, Sources) {
     GRAPH.with(|graph| {
         graph.running.borrow_mut().push(DerivedRun {
             name,
@@ -102,7 +115,7 @@ pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, 
         });
     });
     let ended = RunningStackPopped;
-    let started = cfg!(debug_assertions).then(|| TIME_LIMIT_CLOCK.get()());
+    let started = held_to_time_limit.then(|| TIME_LIMIT_CLOCK.get()());
     let value = set_up::outside_set_up(compute);
     let (reads, time_in_inner_runs) = GRAPH.with(|graph| {
         graph
@@ -114,15 +127,46 @@ pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, 
     });
     drop(ended);
     if let Some(started) = started {
-        let ran_for = TIME_LIMIT_CLOCK.get()().saturating_sub(started);
-        GRAPH.with(|graph| {
-            if let Some(outer) = graph.running.borrow_mut().last_mut() {
-                outer.time_in_inner_runs += ran_for;
-            }
-        });
+        let ran_for = count_as_inner_run_of_the_running_value(started);
         refuse_run_past_time_limit(name, ran_for.saturating_sub(time_in_inner_runs));
     }
     (value, Sources(reads))
+}
+
+fn count_as_inner_run_of_the_running_value(started: Duration) -> Duration {
+    let ran_for = TIME_LIMIT_CLOCK.get()().saturating_sub(started);
+    GRAPH.with(|graph| {
+        if let Some(outer) = graph.running.borrow_mut().last_mut() {
+            outer.time_in_inner_runs += ran_for;
+        }
+    });
+    ran_for
+}
+
+struct RunningStackPutBack {
+    outer: Vec<DerivedRun>,
+}
+
+impl Drop for RunningStackPutBack {
+    fn drop(&mut self) {
+        let outer = std::mem::take(&mut self.outer);
+        let _thread_ending = GRAPH.try_with(|graph| *graph.running.borrow_mut() = outer);
+    }
+}
+
+/// Runs `run` as though no derived value ran: what it reads is no source of one, and its time is no part of one's
+/// own time.
+pub fn run_outside_derived_values<R>(run: impl FnOnce() -> R) -> R {
+    let started = cfg!(debug_assertions).then(|| TIME_LIMIT_CLOCK.get()());
+    let put_back = RunningStackPutBack {
+        outer: GRAPH.with(|graph| graph.running.take()),
+    };
+    let value = run();
+    drop(put_back);
+    if let Some(started) = started {
+        count_as_inner_run_of_the_running_value(started);
+    }
+    value
 }
 
 /// The name of the derived value running now, if any.

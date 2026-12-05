@@ -1,13 +1,13 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
 use reactive_values::{
-    CheckSwitch, Reactive, Readable, WorkRequest, Worker, WorkerState, check_derived_values,
-    derived, scope, set_check_switch, set_interface_thread_wake, take_in_answers, worker,
-    worker_on,
+    CheckSwitch, Derived, Reactive, Readable, WorkRequest, Worker, WorkerState,
+    check_derived_values, derived, scope, set_check_switch, set_interface_thread_wake,
+    take_in_answers, worker, worker_on,
 };
 
 type Requests = Rc<RefCell<Vec<WorkRequest<String, usize>>>>;
@@ -32,6 +32,19 @@ fn search_answered_by_hand() -> Search {
         letters,
         requests,
     }
+}
+
+fn letters_shown(letters: Worker<usize>) -> Derived<String> {
+    derived("letters shown", move || match letters.get() {
+        WorkerState::Ready(count) => format!("{count} letters"),
+        WorkerState::Pending(_) => String::from("counting"),
+    })
+}
+
+fn search_with_letters_shown() -> (Search, Derived<String>) {
+    let search = search_answered_by_hand();
+    let shown = letters_shown(search.letters);
+    (search, shown)
 }
 
 fn answer_on_another_thread(request: WorkRequest<String, usize>) {
@@ -160,15 +173,7 @@ fn a_read_takes_in_no_answer_that_arrived_after_its_request_was_sent() {
 #[test]
 fn the_check_switch_finds_no_missed_read_when_an_answer_arrives_before_the_check() {
     set_check_switch(CheckSwitch::On);
-    let ((search, shown), _owner) = scope("search", || {
-        let search = search_answered_by_hand();
-        let letters = search.letters;
-        let shown = derived("letters shown", move || match letters.get() {
-            WorkerState::Ready(count) => format!("{count} letters"),
-            WorkerState::Pending(_) => String::from("counting"),
-        });
-        (search, shown)
-    });
+    let ((search, shown), _owner) = scope("search", search_with_letters_shown);
     assert_eq!(shown.get(), "counting");
 
     answer_on_another_thread(oldest_request(&search.requests));
@@ -179,6 +184,67 @@ fn the_check_switch_finds_no_missed_read_when_an_answer_arrives_before_the_check
     );
     assert!(take_in_answers());
     assert_eq!(shown.get(), "4 letters");
+}
+
+#[test]
+fn an_answer_sent_before_a_newer_request_and_still_waiting_is_dropped() {
+    let (search, _owner) = scope("search", search_answered_by_hand);
+    let _ = search.letters.get();
+    answer_on_another_thread(oldest_request(&search.requests));
+
+    search.query.set(String::from("eggs"));
+
+    assert_eq!(search.letters.get(), WorkerState::Pending(None));
+    assert!(!take_in_answers());
+    assert_eq!(search.letters.get(), WorkerState::Pending(None));
+}
+
+#[test]
+fn a_derived_value_reading_a_worker_value_runs_once_for_each_change_of_its_inputs() {
+    let ((search, shown), _owner) = scope("search", search_with_letters_shown);
+    assert_eq!(shown.get(), "counting");
+    answer_on_another_thread(oldest_request(&search.requests));
+    assert!(take_in_answers());
+    assert_eq!(shown.get(), "4 letters");
+    assert_eq!(shown.runs(), 2);
+
+    search.query.set(String::from("oats"));
+
+    assert_eq!(shown.get(), "counting");
+    assert_eq!(shown.get(), "counting");
+    assert_eq!(shown.get(), "counting");
+    assert_eq!(shown.runs(), 3);
+}
+
+#[test]
+fn the_check_switch_finds_a_missed_read_in_the_frame_a_worker_value_sends_a_request() {
+    set_check_switch(CheckSwitch::On);
+    let untracked = Rc::new(Cell::new(1_u32));
+    let seen = Rc::clone(&untracked);
+    let ((search, shown), _owner) = scope("search", || {
+        let search = search_answered_by_hand();
+        let letters = search.letters;
+        let shown = derived("letters and an untracked count", move || {
+            (letters.get(), seen.get())
+        });
+        (search, shown)
+    });
+    let _ = shown.get();
+    answer_on_another_thread(oldest_request(&search.requests));
+    assert!(take_in_answers());
+    assert_eq!(shown.get(), (WorkerState::Ready(4), 1));
+    search.query.set(String::from("oats"));
+    let _ = shown.get();
+
+    untracked.set(2);
+
+    assert_eq!(
+        check_derived_values().map_err(|missed| missed.to_string()),
+        Err(String::from(
+            "the derived value `letters and an untracked count` kept a result that differs from working it out \
+             again: a read went untracked"
+        ))
+    );
 }
 
 #[test]
@@ -202,15 +268,7 @@ fn an_answer_already_there_when_the_work_starts_is_taken_in_by_the_same_read() {
 
 #[test]
 fn a_derived_value_that_reads_a_worker_value_runs_again_once_its_answer_is_taken_in() {
-    let ((search, shown), _owner) = scope("search", || {
-        let search = search_answered_by_hand();
-        let letters = search.letters;
-        let shown = derived("letters shown", move || match letters.get() {
-            WorkerState::Ready(count) => format!("{count} letters"),
-            WorkerState::Pending(_) => String::from("counting"),
-        });
-        (search, shown)
-    });
+    let ((search, shown), _owner) = scope("search", search_with_letters_shown);
     assert_eq!(shown.get(), "counting");
 
     answer_on_another_thread(oldest_request(&search.requests));
@@ -353,15 +411,64 @@ fn a_request_no_longer_the_latest_before_its_work_starts_is_not_worked_on() {
 #[test]
 fn work_that_panics_panics_on_the_interface_thread_naming_the_worker_value() {
     let wakes = wake_by_message();
-    let ((), _owner) = scope("search", || {
+    let (open, gate) = mpsc::channel();
+    let gate: Gate = Mutex::new(gate);
+    let (letters, _owner) = scope("search", || {
+        let query = Reactive::new("query", String::from("milk"));
+        worker(
+            "query letters",
+            move || query.get(),
+            move |query: &String, _stop| -> usize {
+                wait_at(&gate);
+                panic!("no letters in {query}")
+            },
+        )
+    });
+    assert_eq!(letters.get(), WorkerState::Pending(None));
+    let _ = open.send(());
+    wakes
+        .recv_timeout(PATIENCE)
+        .expect("the panic wakes the interface thread");
+
+    let message = crate::panic_message(|| {
+        let _ = take_in_answers();
+    });
+
+    assert_eq!(
+        message,
+        "the work of the worker value `query letters` panicked: no letters in milk"
+    );
+}
+
+#[test]
+fn a_panic_in_work_no_longer_the_latest_still_panics_on_the_interface_thread() {
+    let wakes = wake_by_message();
+    let (open, gate) = mpsc::channel();
+    let gate: Gate = Mutex::new(gate);
+    let (started, starts) = mpsc::channel();
+    let ((query, letters), _owner) = scope("search", || {
         let query = Reactive::new("query", String::from("milk"));
         let letters = worker(
             "query letters",
             move || query.get(),
-            |query: &String, _stop| -> usize { panic!("no letters in {query}") },
+            move |query: &String, _stop| -> usize {
+                if query == "milk" {
+                    let _ = started.send(());
+                    wait_at(&gate);
+                    panic!("no letters in {query}")
+                }
+                query.len()
+            },
         );
-        let _ = letters.get();
+        (query, letters)
     });
+    let _ = letters.get();
+    starts
+        .recv_timeout(PATIENCE)
+        .expect("the first work starts");
+    query.set(String::from("oats"));
+    let _ = letters.get();
+    let _ = open.send(());
     wakes
         .recv_timeout(PATIENCE)
         .expect("the panic wakes the interface thread");

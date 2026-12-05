@@ -15,7 +15,7 @@ This is hard to undo for the same reason it is worth avoiding: once functions ar
 
 - Nothing on the interface thread waits for storage, except once at launch while the window opens.
 - Work that answers later, such as a save or a file dialog, is a message out and an event back.
-- The interface kit's worker values add a third plain thread, started by the first worker value, which runs pure
+- The interface kit's worker values add a third plain thread, started by the first worker value that runs on it, which runs pure
   computation and answers by message and the host's wake (#325, `docs/architecture.md`, "Threads and launch"). It
   keeps to this record: messages, no runtime.
 - When sync arrives, its networking runs on its own thread. If it needs a runtime, that runtime stays inside that

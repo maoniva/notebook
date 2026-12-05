@@ -2,14 +2,17 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
 use std::panic::Location;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
-use crate::arena::{self, ArenaValue, DROPPED, ValueId, live_arena_values};
-use crate::graph::{self, Sources, next_stamp, record_read, run_recording};
+use crate::arena::{self, ArenaValue, DROPPED, ValueId};
+use crate::graph::{
+    self, Sources, next_stamp, record_read, run_again_for_check, run_outside_derived_values,
+    run_recording,
+};
 use crate::reactive::ValueData;
 use crate::read::Readable;
 
@@ -121,19 +124,19 @@ impl<I, T> WorkRequest<I, T> {
 }
 
 trait AskForWork<T> {
-    fn keep_inputs_if_changed(&self, name: &'static str) -> (bool, Sources);
+    fn work_out_inputs_and_keep_if_changed(&self, name: &'static str) -> (bool, Sources);
     fn send_request(&self, number: u64, stop_flag: StopFlag, answers: Sender<NumberedAnswer<T>>);
     fn inputs_differ_when_worked_out_again(&self, name: &'static str) -> bool;
 }
 
-struct Asking<I, T> {
+struct InputsAndSender<I, T> {
     inputs: Box<dyn Fn() -> I>,
     send_request: Box<dyn Fn(WorkRequest<I, T>)>,
     requested: RefCell<Option<I>>,
 }
 
-impl<I: Clone + PartialEq, T> AskForWork<T> for Asking<I, T> {
-    fn keep_inputs_if_changed(&self, name: &'static str) -> (bool, Sources) {
+impl<I: Clone + PartialEq, T> AskForWork<T> for InputsAndSender<I, T> {
+    fn work_out_inputs_and_keep_if_changed(&self, name: &'static str) -> (bool, Sources) {
         let (inputs, sources) = run_recording(name, &self.inputs);
         let mut requested = self.requested.borrow_mut();
         let changed = requested.as_ref() != Some(&inputs);
@@ -159,7 +162,7 @@ impl<I: Clone + PartialEq, T> AskForWork<T> for Asking<I, T> {
     }
 
     fn inputs_differ_when_worked_out_again(&self, name: &'static str) -> bool {
-        let (again, _sources) = run_recording(name, &self.inputs);
+        let (again, _sources) = run_again_for_check(name, &self.inputs);
         self.requested.borrow().as_ref() != Some(&again)
     }
 }
@@ -183,7 +186,7 @@ impl<T: PartialEq + 'static> WorkerNode<T> {
         let up_to_date_at = self.up_to_date_at.get();
         if up_to_date_at != graph::revision() {
             if up_to_date_at == 0 || self.sources.borrow().changed_since(up_to_date_at) {
-                let (changed, sources) = self.asking.keep_inputs_if_changed(self.name);
+                let (changed, sources) = self.asking.work_out_inputs_and_keep_if_changed(self.name);
                 *self.sources.borrow_mut() = sources;
                 if changed {
                     self.request();
@@ -203,8 +206,8 @@ impl<T: PartialEq + 'static> WorkerNode<T> {
             .replace(stop_flag.clone())
             .ask_to_stop();
         self.mark_pending();
-        self.asking
-            .send_request(number, stop_flag, self.answer_sender.clone());
+        let answers = self.answer_sender.clone();
+        run_outside_derived_values(|| self.asking.send_request(number, stop_flag, answers));
     }
 
     fn mark_pending(&self) {
@@ -256,6 +259,20 @@ impl<T: PartialEq + 'static> WorkerNode<T> {
     }
 }
 
+trait TakesInAnswers {
+    fn take_in_answers(&self) -> bool;
+}
+
+impl<T: PartialEq + 'static> TakesInAnswers for WorkerNode<T> {
+    fn take_in_answers(&self) -> bool {
+        !self.dropped.get() && self.take_in_waiting_answers()
+    }
+}
+
+thread_local! {
+    static LIVE_WORKERS: RefCell<Vec<Weak<dyn TakesInAnswers>>> = const { RefCell::new(Vec::new()) };
+}
+
 impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
     fn changed_at(&self) -> u64 {
         if self.dropped.get() {
@@ -274,10 +291,6 @@ impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
             .then_some(self.name)
     }
 
-    fn take_in_answers(&self) -> bool {
-        !self.dropped.get() && self.take_in_waiting_answers()
-    }
-
     fn mark_dropped(&self) {
         self.dropped.set(true);
         self.latest_stop_flag.borrow().ask_to_stop();
@@ -290,20 +303,31 @@ impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
 
 /// Takes in every answer that reached this thread's worker values, as the kit does before a frame.
 ///
-/// The kit calls it when the wake brings the thread round. A read takes in an answer only right after it sent a request, so a frame sees one state of
-/// each worker value. Whether any worker value took in an answer.
+/// The kit calls it when the wake brings the thread round. A read takes in an answer only right after it sent a
+/// request, so a frame sees one state of each worker value. Returns whether any worker value took in an answer.
 ///
 /// # Panics
 ///
-/// When the work of a worker value panicked, naming the worker value and the work's message.
+/// When the work of any request of a worker value panicked, the latest or not, naming the worker value and the work's
+/// message.
 #[must_use]
 pub fn take_in_answers() -> bool {
-    live_arena_values()
+    let workers = LIVE_WORKERS.with_borrow_mut(|workers| {
+        workers.retain(|worker| worker.strong_count() > 0);
+        workers.clone()
+    });
+    workers
         .iter()
-        .fold(false, |taken_in, node| node.take_in_answers() | taken_in)
+        .filter_map(Weak::upgrade)
+        .fold(false, |taken_in, worker| {
+            worker.take_in_answers() | taken_in
+        })
 }
 
 /// A handle to a worker value: worked out off the interface thread, ready or pending with its last value.
+///
+/// A read of a worker value inside [`Readable::with`]'s function of the same worker value, after a write to its
+/// inputs, panics naming it, as it would have to send a request while its state is being read.
 pub struct Worker<T> {
     id: ValueId,
     value_type: PhantomData<*const T>,
@@ -337,7 +361,12 @@ fn worker_thread() -> &'static Sender<WorkerJob> {
         let (jobs, waiting_jobs) = mpsc::channel::<WorkerJob>();
         thread::Builder::new()
             .name(String::from("reactive-values worker"))
-            .spawn(move || waiting_jobs.into_iter().for_each(|job| job()))
+            .spawn(move || {
+                for job in waiting_jobs {
+                    let _caught_outside_the_work =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                }
+            })
             .expect("the worker thread starts");
         jobs
     })
@@ -370,10 +399,16 @@ fn work_on<I, T>(request: WorkRequest<I, T>, work: &(impl Fn(&I, &StopFlag) -> T
 
 /// Makes a worker value named `name` in the current scope, whose `work` runs on the kit's one worker thread.
 ///
-/// The first worker value starts the thread. `inputs` is tracked as a derived value's function is; each time its
+/// The first such worker value starts the thread. `inputs` is tracked as a derived value's function is; each time its
 /// result changes, a new request goes to `work`, which can check the stop flag to give up early. A request no longer
-/// the latest when the thread comes to it is not worked on. A panic in `work` panics on the interface thread when its
-/// answer is taken in, naming the worker value.
+/// the latest when the thread comes to it is not worked on. A panic in `work`, for any request, panics on the
+/// interface thread at the next take-in of answers, by [`take_in_answers`] or a read right after a request, naming
+/// the worker value.
+///
+/// # Panics
+///
+/// Outside a set-up, naming the value and the line; and when a request is sent if the worker thread could not be
+/// started or has ended, which it does not, as it catches every panic.
 #[track_caller]
 #[must_use]
 pub fn worker<I, T>(
@@ -389,7 +424,8 @@ where
     let work = Arc::new(work);
     worker_on(name, inputs, move |request: WorkRequest<I, T>| {
         let work = Arc::clone(&work);
-        let _worker_thread_ended = jobs.send(Box::new(move || work_on(request, &*work)));
+        jobs.send(Box::new(move || work_on(request, &*work)))
+            .expect("the worker thread runs as long as the program, catching every panic");
     })
 }
 
@@ -409,9 +445,9 @@ where
     T: PartialEq + ValueData + 'static,
 {
     let (answer_sender, answers) = mpsc::channel();
-    let node: Rc<dyn ArenaValue> = Rc::new(WorkerNode {
+    let node = Rc::new(WorkerNode {
         name,
-        asking: Box::new(Asking {
+        asking: Box::new(InputsAndSender {
             inputs: Box::new(inputs),
             send_request: Box::new(send_request),
             requested: RefCell::new(None),
@@ -426,6 +462,9 @@ where
         changed_at: Cell::new(graph::revision()),
         dropped: Cell::new(false),
     });
+    let taking_in: Weak<dyn TakesInAnswers> = Rc::downgrade(&node) as Weak<WorkerNode<T>>;
+    LIVE_WORKERS.with_borrow_mut(|workers| workers.push(taking_in));
+    let node: Rc<dyn ArenaValue> = node;
     Worker {
         id: arena::insert(name, Location::caller(), node),
         value_type: PhantomData,

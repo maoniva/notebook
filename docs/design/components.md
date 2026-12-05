@@ -96,7 +96,8 @@ missed read.
   that ran. A derived value has no effects.
 - **The time limit** (#325): a derived value, or a worker value's inputs, whose own run takes longer than the limit
   panics in debug builds, which fails a script on the test host, naming the value. Its own run leaves out the time
-  of the values it brings up to date inside it, so the panic names the value to fix. The limit is 4 ms of the clock
+  of the values it brings up to date inside it and of sending a worker value's request, so the panic names the
+  value to fix; the check switch's second run is not timed. The limit is 4 ms of the clock
   on the wall, in one place in `graph.rs`, until #334 sets it from a measurement of the debug build; a test sets a
   fixed clock with `set_time_limit_clock`. Release builds time nothing.
 
@@ -110,14 +111,16 @@ own result. It holds exactly what its view shows.
   changed. Each time its result differs from the last request's inputs, the worker value sends a new request with the
   next number and becomes pending. Equal inputs send nothing.
 - **Where the work runs.** `worker(name, inputs, work)` runs `work` on the kit's one worker thread, which the first
-  worker value starts, for pure computation. `worker_on(name, inputs, send_request)` hands each request to the
+  worker value that runs on it starts, for pure computation. `worker_on(name, inputs, send_request)` hands each request to the
   caller, which sends it where the work runs, such as the app's storage thread for work that reads the library
-  (ADR 0008, ADR 0012); the graph never learns what storage is. There is no async runtime.
-- **The answering path.** The work answers on its own thread through the request, with the request's number. The
-  answer waits in the worker value's channel, and the wake the kit gives with `set_interface_thread_wake`, the
+  (ADR 0008, ADR 0012); the graph never learns what storage is. The sending runs as though no derived value ran, so
+  what it reads is no source of the derived value that read the worker value. There is no async runtime.
+- **The answering path.** The work answers on its own thread through the request. The answer waits in the worker value's channel, and the wake the kit gives with `set_interface_thread_wake`, the
   host's, brings the interface thread round. The wake is read when the answer is sent, so a request sent before the
   wake was set still calls it. There the kit calls `take_in_answers` before the frame, which writes each answer and
-  stamps its value.
+  stamps its value; an answer whose number is not the latest request's is dropped there. A derived value that read a
+  worker value counts as brought up to date at the revision after its run, so the stamp of a request sent by its own
+  read does not run it again.
 - **Within a frame.** A read takes in an answer only right after it sent a request, so an answer already there when
   the work starts is taken in within the same frame. Any other answer waits for `take_in_answers`, so one frame sees
   one state of each worker value, and the check switch's second run of a derived value sees the state its first run
@@ -125,8 +128,9 @@ own result. It holds exactly what its view shows.
 - **A stale answer.** A newer request or the drop of the worker value's scope sets the old request's stop flag, which
   the work can check to stop early. An answer to a request whose flag is set is dropped with no wake, and the worker
   thread does not start a request whose flag was set while it waited.
-- **A panic in the work.** The worker thread catches it and sends its message back with the request's number;
-  `take_in_answers` then panics on the interface thread, naming the worker value: "the work of the worker value
+- **A panic in the work.** The worker thread catches it and sends its message back, for any request, the latest or
+  not, since a panic is a bug whatever its request. The next take-in of answers, by `take_in_answers` or by a read
+  right after a request, panics on the interface thread, naming the worker value: "the work of the worker value
   `note search` panicked: ...". A failure the work expects belongs in its own result.
 - **The check switch** works out a worker value's inputs again and fails when they differ from the latest request's.
 

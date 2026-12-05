@@ -404,7 +404,7 @@ Two threads, a third once a worker value is made, two more when the program sync
 - **Interface thread:** the host's main thread. The open library, the editor, layout and display lists live here.
 - **Storage thread:** owns the one database connection. Requests go in and replies come back as messages. A file
   part's crate sends it part work on the same channel, which answers by itself (`docs/design/storage.md`).
-- **Worker thread:** the interface kit's, in `reactive-values`, started by the first worker value, not at launch. It
+- **Worker thread:** the interface kit's, in `reactive-values`, started by the first worker value that runs on it, not at launch. It
   runs pure computation for worker values one piece at a time and answers through the host's wake
   (`docs/design/components.md`, "Worker values").
 - **Sync thread** and **socket thread**, in `notebook-sync-net`, only when the program has a sync server's address:
