@@ -107,7 +107,10 @@ when written; check it still holds before relying on it, and fix this file when 
 - Measured on 21 November 2026 in new worktrees at load averages of 8 to 12 on 12 cores: `livetree task verify`
   took 343 s with only `target/debug` copied, 232 s of it the architecture's checks compiling for iOS, macOS, the
   web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
-  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy.
+  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy. On 5 December 2026, after
+  the Linux host moved to Skia and vello, wgpu and naga were removed (#306), the same build from cold, into an empty
+  `CARGO_TARGET_DIR` under `/var/tmp` through `livetree task --heavy`, compiled 249 crates in 148 s and 141 s at load
+  averages of 7 to 12.
 - `.ltconf` runs it as `livetree init`'s script, which T3 Code runs for each new worktree of this project.
 - `livetree init` reads the `init` section from the primary checkout's `.ltconf`, `/home/avinoam/code/notebook-rust`,
   not the worktree's own, while `livetree task` reads the worktree's. Keep the primary checkout on `main`, fast-forwarded
@@ -164,7 +167,9 @@ committed, into a checkout made the first way, for a quick try.
 
 The Mac cannot resolve `index.crates.io`, so builds there are offline, from crates vendored in
 `/var/tmp/notebook-rust/vendor` and named by `/var/tmp/notebook-rust/.cargo/config.toml`, which every checkout under
-`/var/tmp/notebook-rust/` picks up. The script vendors again whenever `Cargo.lock` has changed. A checkout synced
+`/var/tmp/notebook-rust/` picks up. The script vendors again whenever `Cargo.lock` has changed. It copies Skia's prebuilt files
+for the Mac, the iPhone and the simulator to `/var/tmp/notebook-rust/skia-binaries` too, and the same file points
+`SKIA_BINARIES_URL` there (`tools/skia-binaries.sh`). A checkout synced
 from an older `Cargo.lock` may then miss a crate: sync it again.
 
 ### Shell and toolchain
@@ -200,9 +205,21 @@ none of which is on an `ssh` command's `PATH`.
 
 - `livetree task drive [-- <script-name> ...]` on the Mac runs the scripts through the macOS host's driven window
   (`tools/drive-mac.sh`): one window per script on the leased agent display, which ignores the mouse, never takes
-  the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance, so
-  `expect frame like` compares there, allowing 4 in a channel for the graphics card (`docs/design/scripts.md`). A
-  script whose app area is taller than the display's 900 points fails there.
+  the keyboard and closes when its script ends. It draws at the scale the script names, 1, and in its appearance,
+  with Skia on Metal and glyphs by Core Text, so every comparison with a stored image, which holds FreeType's glyphs,
+  is skipped there and counted in the last line (`docs/design/scripts.md`, "Stored images"). A script whose app area
+  is taller than the display's 900 points fails there: `storage-reply-wakes-the-app` asks for 480 by 1600, its frame
+  comes out 480 by 870, and line 20 finds the viewport offset 5339 where 5505 is expected (`docs/not-yet.md`).
+- 8 of `drawing-skia`'s processor tests fail on the Mac, on the commit before #302 and after it alike: the stored
+  image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
+  hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are
+  `host-apple`'s, in `tests/layer_drawing.rs`.
+- `notebook-script-driver`'s test `a_script_asking_for_reduced_motion_is_not_run_and_says_so` fails on the Mac: its
+  script is for `linux desktop` alone, so the driver there turns it away for its host abilities before it reaches
+  reduced motion.
+- `tools/sync-mac.sh` copies the vendored crates with `rsync --checksum`: compared by size and time alone, as plain
+  `rsync -a` does, a vendored file differed on the Mac on 4 December 2026 although the copy on Linux was right, and
+  every build there failed with "the listed checksum ... has changed".
 - From a batch started with `nohup`, `livetree task drive` fails before running any script: it refuses to nest the
   display lease `tools/drive-mac.sh` takes inside its own task. Run `tools/drive-mac.sh [script-name ...]` directly
   there, which leases the display itself.
@@ -216,6 +233,17 @@ none of which is on an `ssh` command's `PATH`.
   scrolls each of the two windows with the trackpad and closes it with its red button.
 - Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
   Never stop it.
+- A first launch after an install is measured by emptying `com.apple.metal` and `com.apple.metalfe` in
+  `$(getconf DARWIN_USER_CACHE_DIR)`, the Metal shader caches every unbundled program shares, as
+  `tools/speed-mac.sh` and `tools/first-use-mac.sh` do; any other unbundled program's next launch compiles its
+  shaders again too. Never empty the app's own folders in `tools/protected-data-folders.txt` for it.
+- On 5 December 2026, partway through a run of `tools/first-use-mac.sh`, the windows of several launches in a row
+  opened on the owner's display although `HOST_WINDOW_REGION` named the agent display, and the next run, on the
+  same code, kept every window on the agent display; the cause is not known. The tool now stops the whole run at
+  the first window `livetree display check` finds elsewhere: watch a measurement's first launches all the same.
+- A file copied to a checkout on the Mac with `rsync -a` keeps its time on Linux. Copied after the Mac built, it
+  can be older than that build, and cargo then builds without it: `touch` what was copied, or copy everything at
+  once with `tools/sync-mac.sh --work-tree`.
 - The macOS host draws on the graphics card, which gives no drawable to a window that cannot be seen. A window
   opened over `ssh` belongs to an app that is not active, so other windows can cover it. A covered window presents
   only its first frames, and its frame log says `frame not presented: ... status=Occluded`; it draws its frame
@@ -238,5 +266,7 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
+- `idb ui tap` starts a process for each tap, so two taps come too far apart for a double tap, and no word can be
+  selected that way.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

@@ -52,12 +52,12 @@ Read from the source on 21 November 2026 (head `9b75b13`):
 | Crate | Purpose | Source lines | Depends on | In `layers.toml` |
 |---|---|---|---|---|
 | `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard and haptics traits, input method events and wheel deltas, and the wakes from another thread | about 420 | `host-contract` | adapter, kit |
-| `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`metal`), objc2 | adapter, kit |
-| `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello` (`vulkan`), winit, clipboard-rs | adapter, kit |
-| `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello`, objc2 with AppKit | adapter, kit |
-| `host-ios` | The host for iOS, on UIKit, without the scenario hooks | about 4,560 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-vello`, objc2 with UIKit | adapter, kit |
+| `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the UTF-16 document, the key rule, child scroll views, drawing onto a Metal layer, the main thread's wake, the wake timer and the pasteboard's types | about 1,660 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`metal`), objc2 with Metal | adapter, kit |
+| `host-linux` | The host for Linux, on winit: today's `desktop/` without its driven window | about 1,750 | `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia` (`vulkan`), winit, clipboard-rs | adapter, kit |
+| `host-macos` | The host for macOS, on AppKit, without driving or tracing | about 3,050 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with AppKit | adapter, kit |
+| `host-ios` | The host for iOS, on UIKit, without the scenario hooks | about 4,560 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with UIKit | adapter, kit |
 | `host` | The one window of a desktop program on its platform's host: `host::window` names `host-linux` on Linux and `host-macos` on macOS | about 40 | `host-linux` on Linux, `host-macos` on macOS | adapter, kit |
-| `host-driving` | Driving a real host's window from a program: the driven windows of Linux and macOS, and on macOS recording, playing and comparing scroll traces, with the native reference | about 3,500 | `host-linux` on Linux, `host-macos` and `host-apple` on macOS, `host-shared`, `host-contract`, `drawing-vello`, winit, objc2 with AppKit | test-only, kit |
+| `host-driving` | Driving a real host's window from a program: the driven windows of Linux and macOS, and on macOS recording, playing and comparing scroll traces, with the native reference | about 3,500 | `host-linux` on Linux, `host-macos` and `host-apple` on macOS, `host-shared`, `host-contract`, `drawing-skia`, winit, objc2 with AppKit | test-only, kit |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives, the recording of scrolling and the platform's own `UITextView` to compare with | about 600 | `host-ios`, `host-apple`, `host-contract`, objc2 with UIKit | test-only, kit |
 | `host-test-apps` | The small apps that hosts' tests run: an app that records what its host sends it, and an app with a text document | about 300 | `host-contract`, `drawing`, `geometry` | test-only, kit |
 
@@ -145,7 +145,7 @@ on macOS. `KeyTaker` is no longer re-exported; callers take it from `host-apple`
 Moved to `host-driving`: `DrivenWindow`, `DrivenWindowOptions`, `DrivenWindowError`, `trace_scrolling`,
 `trace_native_scrolling`, `ScrollTraceError`, `FrameContents`, `note_frame_contents`, `ScrollTrace`,
 `ScrollTraceEntry`, `UnreadableTraceLine`, `ScrollComparison`, `ScrollTraceSummary`, `compare`, `summarize`,
-`LATE_FRAMES_BEYOND_THE_NATIVE_VIEW`, `ScrollInputStep`, `ScrollTraceOptions`, `SCROLL_NAMES`, `named_scroll`,
+`MacScrollingBudgets`, `ScrollInputStep`, `ScrollTraceOptions`, `SCROLL_NAMES`, `named_scroll`,
 `SelectionDragHold`, `SAME_SELECTION_DRAG_WITHIN`, and the private `keep_in_sight`, whose only callers are the
 driven window and the tracing.
 
@@ -245,7 +245,7 @@ scenario program turns on.
 ### What stays and is not a hook
 
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
-  `docs/architecture.md` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
+  `xtask/src/speed_budgets.rs` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
   real program checks against literal values: the caret and selection told to the input method, each frame's drift,
   the sync status line, and where a list drag's lifted item is drawn (`DriftLog`).
 - **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and
@@ -338,8 +338,8 @@ dependency on a crate above it: they test the rules as that host runs them, thro
   `tools/ios-scenarios/run-all.sh` and `env.sh` say the scenarios' bundle is made from `notebook-ios-scenarios`.
   `drive-mac.sh`, `compare-scrolling-mac.sh` and `speed-mac.sh` already build `-p notebook-script-driver` and do
   not change.
-- **`.ltconf`**: `graphics-card-pixels` runs `-p drawing-vello -p host`; no test of `host` is in that profile, so
-  `-p host` goes.
+- **`.ltconf`**: `graphics-card-pixels` runs the renderer's crate with `-p host`; no test of `host` is in that
+  profile, so `-p host` goes. Since ticket #300 it runs `-p drawing-skia`.
 
 ## The order of the moves
 
@@ -398,8 +398,8 @@ from the note:
   lines, and an exception that matches nothing fails. Its row in `docs/not-yet.md` went in step 6, once the crate was
   split.
 - **`platform-crates` came in step 3**, with `host-apple`, the first crate besides `host` with a platform check.
-- **`host-shared` depends on `host-contract` alone.** The frame log took `drawing-vello`'s `PreparationTimes`,
-  which exists only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
+- **`host-shared` depends on `host-contract` alone.** The frame log took the renderer crate's `PreparationTimes`,
+  which existed only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
   takes the two durations instead.
 - **`host-shared` has no platform check.** The two methods of the frame log that were built for Linux or macOS
   alone are built everywhere, so the crate is plain Rust on every platform.
@@ -465,14 +465,14 @@ split, at the same sitting.
   | A drag of the scroll bar | 30 against 25 | 35 against 24 (an earlier run) |
 
   The trackpad drag's 14 to 17 late frames are over the budget on both sides of the split, where
-  `docs/architecture.md` recorded 1 on 19 November. The commit of 19 November measured as badly at a later sitting
-  (15 to 20 against 2), so the Mac changed, not the code (`docs/architecture.md`, "Scrolling on the Mac").
+  `docs/speed-measurements.md` records 1 on 19 November. The commit of 19 November measured as badly at a later sitting
+  (15 to 20 against 2), so the Mac changed, not the code (`docs/speed-measurements.md`, "Scrolling on the Mac").
 - **`tools/speed-mac.sh`:** within every budget, and the same as before the split. The work for one keystroke 95
   in 100 within 1.49 ms (1.48 before), a key press to its frame 99 in 100 within 18.48 ms (18.85), every key in one
   frame, saving 95 in 100 within 0.97 ms (1.40), and a later launch's cold open a median of 176.4 ms (171.4). The
-  keystroke and key-to-frame numbers are higher than `docs/architecture.md`'s of 19 November (0.45 and 5.99 ms) on
+  keystroke and key-to-frame numbers are higher than `docs/speed-measurements.md`'s of 19 November (0.45 and 5.99 ms) on
   both sides of the split, because the driven window's read-back of each frame became fast enough for the Mac to
-  idle between keys (`docs/architecture.md`, "On the Mac").
+  idle between keys (`docs/speed-measurements.md`, "On the Mac").
 - **`tools/first-frame-mac.sh`:** not run. It refuses while a `notebook-desktop` runs, so that it never stops one
   of the owner's, and the owner's `Notebook Rust.app` was open throughout.
 - **The shipped apps installed and opened** are for the owner to try by hand.

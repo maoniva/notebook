@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use drawing_vello::{GraphicsCardRenderer, GraphicsCardUnavailable};
+use drawing_skia::GraphicsCardRenderer;
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{App, Appearance, Frame, HostTime, Preferences, ScrollerName, WindowGrowth};
 use objc2::rc::Retained;
@@ -16,7 +16,9 @@ use super::child_scroll_views::{ChildScrollViews, set_child};
 use super::covered_by_title_bar;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
 use super::window_watcher::tell_watcher;
-use host_apple::{LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize};
+use host_apple::{
+    FinishedFrames, LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize,
+};
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
 
@@ -48,20 +50,23 @@ impl std::fmt::Debug for HostViews {
 }
 
 impl HostViews {
+    /// Waits for the graphics card to finish every frame presented and reports them, and those lost, as a frame
+    /// does, so that a trace's last frames are counted before the program ends.
+    pub fn report_frames_left(&mut self, frame_log: Option<&FrameLog>) {
+        report_finished_frames(self.drawing.wait_for_the_graphics_card(), frame_log);
+    }
+
     /// Makes the views, `bounds` large and filling whatever holds them, drawing with `renderer`, and gives the view
     /// that holds the drawing layer, which goes below the scroll view.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
+    #[must_use]
     pub fn new(
         mtm: MainThreadMarker,
         bounds: NSRect,
         renderer: GraphicsCardRenderer,
-    ) -> Result<(Retained<NSView>, Self), GraphicsCardUnavailable> {
+    ) -> (Retained<NSView>, Self) {
         let filling = NSAutoresizingMaskOptions::ViewWidthSizable
             | NSAutoresizingMaskOptions::ViewHeightSizable;
-        let drawing = LayerDrawing::new(renderer)?;
+        let drawing = LayerDrawing::new(renderer);
         let drawing_view = NSView::initWithFrame(NSView::alloc(mtm), bounds);
         drawing_view.setLayer(Some(drawing.layer()));
         drawing_view.setWantsLayer(true);
@@ -70,7 +75,7 @@ impl HostViews {
         scroll_view.setAutoresizingMask(filling);
         let document_view = HostDocumentView::new(mtm, bounds.size.width);
         scroll_view.setDocumentView(Some(&document_view));
-        Ok((
+        (
             drawing_view,
             Self {
                 drawing,
@@ -82,7 +87,7 @@ impl HostViews {
                 scroll_view_scroller: None,
                 children: ChildScrollViews::default(),
             },
-        ))
+        )
     }
 
     /// Applies a change of a scroller the app asked for. The window's scroll view holds the first scroller the app
@@ -121,6 +126,7 @@ impl HostViews {
     }
 
     /// How many frames were drawn and presented so far, leaving out those equal to the frame already on screen.
+    #[must_use]
     pub const fn frames_drawn(&self) -> u64 {
         self.frames_drawn
     }
@@ -252,7 +258,7 @@ pub fn draw_frame<A: App>(
     host: &mut ScrollerHost<A>,
     views: &mut HostViews,
     now: HostTime,
-    frame_log: Option<&mut FrameLog>,
+    mut frame_log: Option<&mut FrameLog>,
 ) -> bool {
     let frame_started = Instant::now();
     let frame = host.frame(now);
@@ -265,7 +271,7 @@ pub fn draw_frame<A: App>(
     let frame_drawn = Instant::now();
     let presented = views.drawing.draw(&frame, host.frame_size());
     tell_watcher(|watcher| watcher.frame_drawn(frame_started.elapsed()));
-    if let Some(frame_log) = frame_log {
+    if let Some(frame_log) = frame_log.as_deref_mut() {
         match &presented {
             Ok(()) => frame_log.frame_presented(frame_started, frame_drawn),
             Err(not_presented) => {
@@ -273,10 +279,29 @@ pub fn draw_frame<A: App>(
             }
         }
     }
+    report_finished_frames(views.drawing.finished_frames(), frame_log.as_deref());
     let was_presented = presented.is_ok();
     views.frames_drawn += u64::from(was_presented);
     views.last_presented = was_presented.then_some(frame);
     was_presented
+}
+
+fn report_finished_frames(frames: FinishedFrames, frame_log: Option<&FrameLog>) {
+    if frames.lost > 0 {
+        if let Some(frame_log) = frame_log {
+            frame_log.happening("frames lost", &format!("count={}", frames.lost));
+        }
+        tell_watcher(|watcher| watcher.frames_lost(frames.lost));
+    }
+    for finished in frames.finished {
+        if let Some(frame_log) = frame_log {
+            frame_log.happening(
+                "frame finished",
+                &format!("drawing_ms={:.3}", finished.drawing.as_secs_f64() * 1000.0),
+            );
+        }
+        tell_watcher(|watcher| watcher.frame_finished(finished));
+    }
 }
 
 fn appearance_of(appearance: &NSAppearance) -> Appearance {

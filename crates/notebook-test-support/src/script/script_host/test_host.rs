@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,

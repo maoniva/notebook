@@ -13,6 +13,7 @@ use objc2_ui_kit::{
 
 use super::TextInputView;
 use crate::caret_tap::CaretPlace;
+use crate::frame_watcher::{FrameCause, tell_frame_watcher};
 use crate::key_presses::key_event;
 use host_apple::KeyTaker;
 
@@ -90,6 +91,7 @@ impl TextInputView {
     /// the text or the paper, or on a control that did not take it, goes to the platform and is watched by the app as
     /// well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+        tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
         for touch in touches {
             let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));
@@ -130,6 +132,7 @@ impl TextInputView {
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
     /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+        tell_watcher_of_touch(event);
         let rest = self.send_app_touches(touches, PointerPhase::Move, false);
         let rest = self.take_watched_touches_the_app_wants(rest, event);
         if !rest.is_empty() {
@@ -147,6 +150,7 @@ impl TextInputView {
         } else {
             PointerPhase::Up
         };
+        tell_watcher_of_touch(event);
         self.send_watched_touch_ends(touches, phase);
         let rest = self.send_app_touches(touches, phase, true);
         if rest.is_empty() {
@@ -378,6 +382,15 @@ fn where_gesture_started(recognizer: &UIGestureRecognizer, view: &UIView) -> CGP
             let moved_by = pan.translationInView(Some(view));
             CGPoint::new(place_now.x - moved_by.x, place_now.y - moved_by.y)
         })
+}
+
+fn tell_watcher_of_touch(event: Option<&UIEvent>) {
+    tell_frame_watcher(|watcher| {
+        watcher.frame_asked(FrameCause::Touch);
+        if let Some(event) = event {
+            watcher.touch_arrived(event.timestamp());
+        }
+    });
 }
 
 fn touch_id(touch: &UITouch) -> usize {

@@ -222,6 +222,35 @@ version table). The four cases, as the code behaves on every host and as tried w
 The install page says this, with the library file version the build reads. Telling the person why a library was
 refused is not built (`docs/not-yet.md`).
 
+## The measuring build
+
+The measuring build is a tool that is kept: the program `notebook-ios-measuring`, the app with the measuring screen
+of the test-only crate `notebook-measuring-build` over it, which measures its own frames on the phone or in the simulator,
+through the iOS host's frame watcher, and posts the numbers to a listener. The app that ships holds none of it
+(ADR 0016). It installs as
+`com.maoniva.notebook.measuring`, beside the app and never over it, named "Measuring" on the Home Screen, and it
+carries the large generated library as its starter library. Its data folder is in its own container, and it takes no library file named, so
+it opens only that library and never the app's. It syncs nothing.
+
+It opens on a screen with two buttons. **Run by itself** pans the strip of sidebars each way with two display links,
+scrolls the notebook view and the note list, types a line in the middle of the notebook view and deletes it, and then
+shows Skia's test draw: a full redraw of three kept frames, drawn by the host in place of the app's frames. **Run by hand** asks for five steps, each named at the top of the
+screen. Each part is posted as it ends and the whole pass at the end, with the phone, its system version, low power
+mode and thermal state, the arrangement for a first use and the time from the program starting to its first frame.
+When the post fails, the screen says so and offers Send again and Copy the numbers.
+
+On the iPhone, on Linux:
+
+```sh
+tools/iphone-measuring.sh listen   # the listener, on this machine's tailnet address, port 47490
+tools/iphone-measuring.sh share    # the link to install the measuring build from
+tools/iphone-measuring.sh status   # what it has stored, in /var/tmp/notebook-rust/iphone-measuring/
+```
+
+The phone asks once for access to the local network, which the post needs. In the simulator, on the Mac,
+`tools/measuring-simulator.sh` runs it three times by itself and holds each run to the simulator's frame budgets
+(`docs/tasks.md`).
+
 ## By hand
 
 - The iPhone must be paired with the Mac, with Developer Mode on, and unlocked for `devicectl` to launch the app.

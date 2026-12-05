@@ -3,10 +3,10 @@ use std::path::Path;
 use std::process::Command;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
+use crate::speed_budgets::{self, ShareWithin, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "note-list",
@@ -17,8 +17,6 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "note-list.log";
-const SCROLLING_BUDGET_ROW: &str = "Scrolling the note list";
-const GOING_BUDGET_ROW: &str = "Going to a note from the note list";
 
 fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
@@ -36,7 +34,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!(
         "The note list: the app's part of each frame as the wheel turns it a row at a time from its end to its \
@@ -44,28 +42,40 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     );
     println!("| What | Times | Median | Budget's share within | Slowest |");
     println!("|---|---|---|---|---|");
-    let scrolling = report_one(root, &log, "note list frame", SCROLLING_BUDGET_ROW)?;
-    let going = report_one(root, &log, "go to note", GOING_BUDGET_ROW)?;
+    let scrolling = report_one(&log, "note list frame", &speed_budgets::NOTE_LIST_SCROLLING)?;
+    let going = report_one(&log, "go to note", &speed_budgets::GOING_TO_A_NOTE)?;
     println!();
-    let within_scrolling =
-        measuring::report_against_budget(root, SCROLLING_BUDGET_ROW, &scrolling)?;
-    let within_going = measuring::report_against_budget(root, GOING_BUDGET_ROW, &going)?;
-    Ok(within_scrolling && within_going)
+    Ok(measuring::Verdict::all([
+        scrolling.report(&speed_budgets::NOTE_LIST_SCROLLING),
+        going.report(&speed_budgets::GOING_TO_A_NOTE),
+    ]))
+}
+
+/// The time at a budget's rank of one moment of a log, printed as a row of the table and not yet reported against the
+/// budget.
+pub struct RankedTimes {
+    words: String,
+    at_rank: Option<f64>,
+}
+
+impl RankedTimes {
+    pub fn report(&self, budget: &SpeedBudget<ShareWithin>) -> measuring::Verdict {
+        measuring::report_against_budget(budget, &self.words, self.at_rank)
+    }
 }
 
 pub fn report_one(
-    root: &Path,
     log: &Log,
     moment: &str,
-    row: &str,
-) -> Result<measuring::Reported, String> {
+    speed_budget: &SpeedBudget<ShareWithin>,
+) -> Result<RankedTimes, String> {
     let times = Sorted::new(
         log.values_of_every(moment, &["ms"])?
             .into_iter()
             .flatten()
             .collect(),
     );
-    let budget = budgets::share_within(root, row)?;
+    let budget = speed_budget.limit;
     let at_rank = times.at_rank(budget.fraction());
     println!(
         "| {moment} | {} | {:.2} | {at_rank:.2} | {:.2} |",
@@ -73,15 +83,11 @@ pub fn report_one(
         times.median(),
         times.largest()
     );
-    Ok(measuring::Reported {
-        measured: format!(
+    Ok(RankedTimes {
+        words: format!(
             "{} in {} within {at_rank:.2} ms",
             budget.count, budget.out_of
         ),
-        within: times.count() > 0 && at_rank <= budget.milliseconds,
-        budget: format!(
-            "{} in {} within {} ms",
-            budget.count, budget.out_of, budget.milliseconds
-        ),
+        at_rank: (times.count() > 0).then_some(at_rank),
     })
 }

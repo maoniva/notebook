@@ -3,10 +3,10 @@ use std::path::Path;
 use std::process::Command;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
+use crate::speed_budgets;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "sidebars",
@@ -17,7 +17,6 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "sidebars.log";
-const BUDGET_ROW: &str = "Opening and closing a sidebar";
 
 fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
     let library = folder.join("library.sqlite");
@@ -35,7 +34,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     println!(
         "Opening and closing a sidebar: the app's part of each frame while a sidebar slides, in milliseconds\n"
@@ -46,7 +45,7 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
             .flatten()
             .collect(),
     );
-    let budget = budgets::share_within(root, BUDGET_ROW)?;
+    let budget = speed_budgets::SIDEBARS.limit;
     let at_rank = times.at_rank(budget.fraction());
     println!("| What | Times | Median | Budget's share within | Slowest |");
     println!("|---|---|---|---|---|");
@@ -56,19 +55,12 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         times.median(),
         times.largest()
     );
-    measuring::report_against_budget(
-        root,
-        BUDGET_ROW,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {at_rank:.2} ms",
-                budget.count, budget.out_of
-            ),
-            within: times.count() > 0 && at_rank <= budget.milliseconds,
-            budget: format!(
-                "{} in {} within {} ms",
-                budget.count, budget.out_of, budget.milliseconds
-            ),
-        },
-    )
+    Ok(measuring::report_against_budget(
+        &speed_budgets::SIDEBARS,
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
+        (times.count() > 0).then_some(at_rank),
+    ))
 }

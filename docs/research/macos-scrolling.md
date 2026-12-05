@@ -225,7 +225,7 @@ far from the loaded blocks.
 ### The Mac budget
 
 The budget is the reference's own number: no scroll may have more than one frame late after input beyond
-`NSTextView`'s in the same run (`docs/architecture.md`). Measured once at the end:
+`NSTextView`'s in the same run (`MAC_SCROLLING_LATE_FRAMES` in `xtask/src/speed_budgets.rs`). Measured once at the end:
 
 | Scroll | App | `NSTextView` | Within |
 |---|---|---|---|

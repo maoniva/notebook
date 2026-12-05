@@ -1,5 +1,9 @@
 # Draw on the graphics card in the apps, and on the processor in tests
 
+**Partly replaced by ADR 0020, "Draw with Skia".** Its renderer, vello_gpu in the apps and vello_cpu in the tests,
+with "Which vello renderer" below, gives way to Skia. How a host presents, inside its scroll view's layout pass and
+at most once in a commit, stands.
+
 The apps turn display lists into frames on the graphics card with vello_gpu, on every platform. The tests and the test
 host turn them into pixels on the processor with vello_cpu, because a test must run with no graphics card and no
 driver. Both are targets of one adapter, `drawing-vello`, which turns a display list into vello's drawing calls once:
@@ -112,7 +116,8 @@ that, and the budgets in `docs/architecture.md` were set again from these runs.
 ## Consequences
 
 - `drawing-vello`'s graphics card libraries (wgpu, naga, vello_gpu) are built for the hosts that ask for them: Apple
-  targets after ticket #78, and Linux after ticket #79, so a build of the workspace on Linux compiles them. No test
+  targets after ticket #78, until ticket #302 moved them to Skia (ADR 0020), and Linux after ticket #79, so a build
+  of the workspace on Linux compiles them. No test
   makes a device; the one check of the graphics card's pixels is its own task, `graphics-card-pixels`.
 - Tests no longer see the apps' own pixels. A script's frame on the test host comes from the processor target; a driven
   window's frame is read back from the graphics card, on Linux under Xvfb from the software driver, and the two

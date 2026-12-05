@@ -15,12 +15,13 @@
 #   crates, in tests too (rule 12). Every other crate sees sync through the sync contract (ADR 0019).
 
 unsafe-folders = [
-    "crates/drawing-vello/src/graphics_card/driver",
-    "crates/drawing-vello/src/graphics_card/platform_surface",
+    "crates/drawing-skia/src/metal",
+    "crates/drawing-skia/src/vulkan",
     "crates/host-apple/src",
     "crates/host-driving/src/macos",
     "crates/host-ios-scenarios/src",
     "crates/host-ios/src",
+    "crates/notebook-measuring-build/src",
     "crates/host-macos/src",
 ]
 
@@ -32,16 +33,17 @@ platform-crates = [
     "host-ios-scenarios",
     "host-linux",
     "host-macos",
+    "notebook-measuring-build",
 ]
 # `notebook-sync-contract`, which the app depends on, never joins the list.
 sync-engine = ["sync-protocol", "notebook-merge", "notebook-sync", "notebook-sync-net", "sync-test-server"]
-adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-vello", "notebook-store-sqlite", "notebook-sync-net"]
-test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "host-test-apps", "stored-images", "sync-test-server"]
-tools = ["notebook-script-driver", "notebook-ios-scenarios", "xtask"]
+adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-skia", "notebook-store-sqlite", "notebook-sync-net"]
+test-only = ["notebook-test-support", "notebook-graphite-comparison", "host-driving", "host-ios-scenarios", "notebook-measuring-build", "host-test-apps", "stored-images", "sync-test-server"]
+tools = ["notebook-script-driver", "notebook-ios-scenarios", "notebook-ios-measuring", "xtask"]
 kit = [
     "geometry",
     "drawing",
-    "drawing-vello",
+    "drawing-skia",
     "text-layout",
     "host-contract",
     "host",
@@ -67,17 +69,24 @@ kit = [
 3 = ["notebook-editor", "notebook-drawing", "interface-kit", "notebook-sync"]
 4 = ["notebook-toolbar", "notebook-notes-sidebar", "notebook-info-sidebar"]
 5 = ["notebook-app"]
-6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-script-driver", "xtask"]
+6 = ["notebook-desktop", "notebook-ios", "notebook-ios-scenarios", "notebook-ios-measuring", "notebook-script-driver", "xtask"]
 
 [[heavy]]
-kind = "graphics and windowing"
-libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
-crates = ["host-driving", "host-linux", "drawing-vello"]
+kind = "windowing"
+libraries = ["winit", "tiny-skia"]
+crates = ["host-driving", "host-linux"]
 
 [[heavy]]
-kind = "renderer"
-libraries = ["vello", "vello_*", "glifo"]
-crates = ["drawing-vello"]
+kind = "Vulkan binding"
+libraries = ["ash"]
+# drawing-skia calls ash itself, for the Linux host's swapchain of our own; the Linux hosts reach it through
+# drawing-skia.
+crates = ["host-driving", "host-linux", "drawing-skia"]
+
+[[heavy]]
+kind = "Skia"
+libraries = ["skia-safe", "skia-bindings"]
+crates = ["drawing-skia"]
 
 [[heavy]]
 kind = "text layout"
@@ -87,16 +96,18 @@ crates = ["text-layout"]
 [[heavy]]
 kind = "Apple binding"
 libraries = ["objc2", "objc2-*", "block2", "dispatch2"]
-# drawing-vello reaches them only through wgpu's Metal backend, and calls none itself. host-linux reaches them only
-# through winit's and clipboard-rs's code for Apple targets, which it never builds.
+# host-linux reaches them only through winit's and clipboard-rs's code for Apple targets, which it never builds.
+# drawing-skia calls Metal through objc2-metal to make its device and its command queue, and draws onto a texture its
+# caller gives it.
 crates = [
+    "drawing-skia",
     "host-apple",
     "host-driving",
     "host-ios",
     "host-ios-scenarios",
     "host-linux",
     "host-macos",
-    "drawing-vello",
+    "notebook-measuring-build",
 ]
 
 [[heavy]]

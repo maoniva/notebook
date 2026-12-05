@@ -96,7 +96,7 @@ path = "tests/main.rs"
 
 [dependencies]
 drawing = { path = "../drawing" }
-drawing-vello = { path = "../drawing-vello" }
+drawing-skia = { path = "../drawing-skia" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-test = { path = "../host-test" }

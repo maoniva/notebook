@@ -158,7 +158,15 @@ impl ScriptRun {
         }
     }
 
-    pub(super) fn check_over_selection_like(&self, name: &str) -> Result<(), String> {
+    pub(super) fn check_over_selection_like(&mut self, name: &str) -> Result<(), String> {
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected what goes over the selection like {name}, but no frame has been drawn"
+            ));
+        }
+        if self.host.skip_stored_image(name) {
+            return Ok(());
+        }
         let image = self
             .host
             .last_over_selection_image()

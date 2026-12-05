@@ -4,7 +4,7 @@ use std::cell::RefCell;
 #[cfg(target_os = "ios")]
 use host_apple::{Utf16Document, Utf16Range};
 #[cfg(target_os = "ios")]
-use host_contract::{HitKind, ScrollerName};
+use host_contract::{EventOutcome, Frame, HitKind, PointerEvent, ScrollerName};
 #[cfg(target_os = "ios")]
 use objc2::MainThreadMarker;
 #[cfg(target_os = "ios")]
@@ -12,7 +12,9 @@ use objc2::rc::{Retained, Weak};
 #[cfg(target_os = "ios")]
 use objc2_core_foundation::{CGPoint, CGRect};
 #[cfg(target_os = "ios")]
-use objc2_ui_kit::{UIResponder, UIScrollView, UIView};
+use objc2_foundation::NSString;
+#[cfg(target_os = "ios")]
+use objc2_ui_kit::{UIKeyInput, UIResponder, UIScrollView, UIView};
 
 #[cfg(target_os = "ios")]
 use super::scroll_view::HostScrollView;
@@ -30,7 +32,7 @@ pub trait SceneWatcher {
         mtm: MainThreadMarker,
         frame: CGRect,
     ) -> Option<Retained<UIView>>;
-    /// The scene shows the app in `scene`.
+    /// The scene shows the app in `scene`, in its window, which is the key window and visible.
     #[cfg(target_os = "ios")]
     fn app_shown(&mut self, scene: AppScene);
 }
@@ -119,6 +121,79 @@ impl AppScene {
             .load()
             .map(|scroll_view| scroll_view.child_offsets())
             .unwrap_or_default()
+    }
+
+    /// Asks for the host's layout pass, as a change the app shows does.
+    pub fn ask_for_layout_pass(&self) {
+        if let Some(scroll_view) = self.scroll_view.load() {
+            scroll_view.need_layout();
+        }
+    }
+
+    /// The frame on screen, as the app last drew it.
+    #[must_use]
+    pub fn frame_on_screen(&self) -> Option<Frame> {
+        self.scroll_view.load()?.frame_on_screen()
+    }
+
+    /// The scroll view of each child scroller that scrolls up and down, with its height in points.
+    #[must_use]
+    pub fn vertical_child_scroll_views(&self) -> Vec<(Retained<UIScrollView>, f64)> {
+        self.scroll_view
+            .load()
+            .map(|scroll_view| scroll_view.vertical_child_scroll_views())
+            .unwrap_or_default()
+    }
+
+    /// Passes the app `pointer`, as a touch the host took would be, and gives what the app did with it.
+    #[must_use]
+    pub fn send_pointer(&self, pointer: PointerEvent) -> Option<EventOutcome> {
+        self.scroll_view
+            .load()?
+            .with_host(|host, now| host.send_pointer(pointer, now))
+    }
+
+    /// Types `text`, as the platform's keyboard inserts it, and says whether the text input view took it.
+    #[must_use]
+    pub fn insert_text(&self, text: &str) -> bool {
+        let Some(scroll_view) = self.scroll_view.load() else {
+            return false;
+        };
+        let Some(view) = scroll_view.text_input_view() else {
+            return false;
+        };
+        view.insertText(&NSString::from_str(text));
+        true
+    }
+
+    /// Presses the key that deletes the character before the caret, and says whether the text input view took it.
+    #[must_use]
+    pub fn delete_backward(&self) -> bool {
+        let Some(scroll_view) = self.scroll_view.load() else {
+            return false;
+        };
+        let Some(view) = scroll_view.text_input_view() else {
+            return false;
+        };
+        view.deleteBackward();
+        true
+    }
+
+    /// Makes the text input view give up being the first responder, as the keyboard's dismissal does.
+    pub fn unfocus(&self) {
+        if let Some(scroll_view) = self.scroll_view.load()
+            && let Some(view) = scroll_view.text_input_view()
+        {
+            let responder: &UIResponder = view.as_ref();
+            responder.resignFirstResponder();
+        }
+    }
+
+    /// Tells the frame watcher, if there is one, what the graphics card reported of the frames presented.
+    pub fn tell_watcher_of_finished_frames(&self) {
+        if let Some(scroll_view) = self.scroll_view.load() {
+            scroll_view.tell_watcher_of_finished_frames();
+        }
     }
 
     /// The bounds of the window the app is shown in.

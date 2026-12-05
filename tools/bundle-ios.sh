@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes the iOS app bundle "Notebook" (com.maoniva.notebook) from a notebook-ios binary, with the icon
-# from assets/icon. Without --device the bundle is for the simulator and signed ad hoc. With --device it is for an
+# from assets/icon and the licences from assets/licences in Licences. Without --device the bundle is for the simulator and signed ad hoc. With --device it is for an
 # iPhone and signed for development with an Xcode-managed provisioning profile whose application identifier covers
 # com.maoniva.notebook, and the certificate in the keychain that the profile names. The build number,
 # CFBundleVersion, is 0 unless --build-number gives another whole number; iOS takes a bundle with a higher one as an
@@ -71,6 +71,8 @@ fi
 rm -rf "$bundle"
 mkdir -p "$bundle"
 cp "$binary" "$bundle/notebook-ios"
+mkdir -p "$bundle/Licences"
+cp "$repository_root"/assets/licences/*.txt "$bundle/Licences/"
 [ -z "$starter_library" ] || cp "$starter_library" "$bundle/starter-library.sqlite"
 xcrun actool "$repository_root/assets/icon/AppIcon.icon" --compile "$bundle" --platform "$actool_platform" \
     --minimum-deployment-target 17.0 --target-device iphone --target-device ipad --app-icon AppIcon \

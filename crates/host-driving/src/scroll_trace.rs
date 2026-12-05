@@ -1,4 +1,5 @@
 mod comparison;
+mod frame_budgets;
 mod frame_timing;
 mod scroll_input;
 mod selection_drag_holds;
@@ -7,9 +8,10 @@ mod trace_entries;
 use host_contract::App;
 
 pub use comparison::{
-    LATE_FRAMES_BEYOND_THE_NATIVE_VIEW, ScrollComparison, ScrollTraceSummary, compare, summarize,
+    MacScrollingBudgets, ScrollComparison, ScrollTraceSummary, compare, summarize,
 };
-pub use host_macos::{RunError, ScrollEventPhase, WindowOptions};
+pub use frame_budgets::{FrameBudgetReport, MacFrameBudgets, hold_to_frame_budgets};
+pub use host_macos::{FirstUse, FirstUseArrangement, RunError, ScrollEventPhase, WindowOptions};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};
 pub use selection_drag_holds::{SAME_SELECTION_DRAG_WITHIN, SelectionDragHold};
 pub use trace_entries::{ScrollTrace, ScrollTraceEntry, UnreadableTraceLine};

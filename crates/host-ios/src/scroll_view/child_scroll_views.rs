@@ -111,6 +111,8 @@ pub trait UiKitChildScrollViews {
     fn place(&self, parent_offset: CGPoint);
     /// Whether a finger is on one of them, or one of them moves.
     fn any_held_or_moving(&self) -> bool;
+    /// The scroll view of each that scrolls up and down, with its height in points.
+    fn vertical_scroll_views(&self) -> Vec<(Retained<UIScrollView>, f64)>;
 }
 
 impl UiKitChildScrollViews for ChildScrollViews {
@@ -155,6 +157,18 @@ impl UiKitChildScrollViews for ChildScrollViews {
         self.with_regions().any(|(child, _)| {
             child.view.isTracking() || child.view.isDragging() || child.view.isDecelerating()
         })
+    }
+
+    fn vertical_scroll_views(&self) -> Vec<(Retained<UIScrollView>, f64)> {
+        self.with_regions()
+            .filter(|(child, _)| child.axis == ScrollAxis::Vertical)
+            .map(|(child, region)| {
+                (
+                    Retained::into_super(child.view.clone()),
+                    f64::from(region.size.height),
+                )
+            })
+            .collect()
     }
 }
 

@@ -2,8 +2,10 @@
 //! run the real program share (`docs/design/scripts.md`, "Stored images").
 //!
 //! A stored image is drawn by the processor renderer. A frame drawn on the processor matches it exactly, and one
-//! drawn on the graphics card may differ by [`GRAPHICS_CARD_CHANNEL_DIFFERENCE`] in any channel of any pixel.
-//! `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of compared.
+//! drawn on the graphics card matches it by the counted pixel rule: at most [`GRAPHICS_CARD_PIXELS_DIFFERING`] of its
+//! pixels may differ by more than [`COUNTED_CHANNEL_DIFFERENCE`] in a channel.
+//! `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of compared, or among a
+//! renderer's own tests the stored images themselves.
 
 mod update;
 
@@ -12,15 +14,22 @@ use std::path::{Path, PathBuf};
 
 pub use update::StoredImageUpdate;
 
-/// The most a channel of a pixel of a frame drawn on the graphics card, or on its software driver, may differ from
-/// the stored image the processor renderer drew.
+/// How much a channel may differ before the counted pixel rule counts the pixel.
 ///
-/// The check `graphics-card-pixels` finds at most 1 on its page, the real program's frames under
-/// `livetree task end-to-end` reach 2 at a few pixels on glyph edges, and a colour emoji's picture, sampled from a
-/// texture on the graphics card and from memory on the processor, reaches 3 at two pixels of its edge in the script
-/// `emoji-are-whole-characters` and 4 at two pixels of a picture drawn smaller than its size in the check's page,
-/// both on the software driver.
-pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 4;
+/// It applies to a frame drawn on the graphics card, or on its software driver, against the stored image the
+/// processor renderer drew.
+pub const COUNTED_CHANNEL_DIFFERENCE: u8 = 4;
+
+/// The counted pixel rule: the most pixels that may differ by more than [`COUNTED_CHANNEL_DIFFERENCE`] in a channel.
+///
+/// It applies to a frame drawn on the graphics card, or on its software driver, against the stored image the
+/// processor renderer drew.
+///
+/// Skia draws the edges of shapes and glyphs a little differently on the graphics card than on the processor, so the
+/// pixels that differ sit on edges, and their count follows what is drawn, not the frame's size. The number is the
+/// largest count measured over every frame compared, with half again added (`docs/design/scripts.md`, "Stored
+/// images").
+pub const GRAPHICS_CARD_PIXELS_DIFFERING: usize = 995;
 
 const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
 const DRAWN_IMAGES_FOLDER_VARIABLE: &str = "NOTEBOOK_DRAWN_IMAGES_FOLDER";
@@ -35,12 +44,22 @@ pub enum DrawnOn {
 }
 
 impl DrawnOn {
-    /// The most a channel of a pixel of a frame drawn here may differ from its stored image.
+    /// How much a channel of a pixel of a frame drawn here may differ from its stored image before the pixel counts.
     #[must_use]
     pub const fn channel_difference(self) -> u8 {
         match self {
             Self::Processor => 0,
-            Self::GraphicsCard => GRAPHICS_CARD_CHANNEL_DIFFERENCE,
+            Self::GraphicsCard => COUNTED_CHANNEL_DIFFERENCE,
+        }
+    }
+
+    /// The most pixels of a frame drawn here that may differ from its stored image by more than
+    /// [`Self::channel_difference`] in a channel.
+    #[must_use]
+    pub const fn pixels_differing(self) -> usize {
+        match self {
+            Self::Processor => 0,
+            Self::GraphicsCard => GRAPHICS_CARD_PIXELS_DIFFERING,
         }
     }
 }
@@ -56,11 +75,17 @@ pub struct DrawnImage<'a> {
     pub drawn_on: DrawnOn,
 }
 
-/// The stored images of one script: those in the folder `stored-images` beside its file.
+#[derive(Clone, Debug)]
+enum UpdateNames {
+    Script(String),
+    Image,
+}
+
+/// The stored images of one script, or of a renderer's own tests: those in a folder `stored-images`.
 #[derive(Clone, Debug)]
 pub struct StoredImages {
     scripts_folder: PathBuf,
-    script: String,
+    named_by: UpdateNames,
     update: StoredImageUpdate,
     drawn_images_folder: PathBuf,
 }
@@ -75,10 +100,24 @@ impl StoredImages {
                 .parent()
                 .unwrap_or_else(|| Path::new("."))
                 .to_path_buf(),
-            script: script_file
-                .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+            named_by: UpdateNames::Script(
+                script_file
+                    .file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            ),
+            update,
+            drawn_images_folder: PathBuf::from(DRAWN_IMAGES_FOLDER),
+        }
+    }
+
+    /// The stored images of a renderer's own tests, in the folder `stored-images` of `tests_folder`, each written in
+    /// place of compared when `update` names it, such as `UPDATE_STORED_IMAGES=paragraph`.
+    #[must_use]
+    pub fn of_renderer_tests(tests_folder: &Path, update: StoredImageUpdate) -> Self {
+        Self {
+            scripts_folder: tests_folder.to_path_buf(),
+            named_by: UpdateNames::Image,
             update,
             drawn_images_folder: PathBuf::from(DRAWN_IMAGES_FOLDER),
         }
@@ -95,8 +134,10 @@ impl StoredImages {
     }
 
     /// Compares `drawn` with its stored image, or writes it as the stored image when `UPDATE_STORED_IMAGES` names
-    /// this script, writing a line to `lines` that names the image written. A frame unlike its stored image is
-    /// written to the drawn images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
+    /// this script, or the image itself among a renderer's own tests, writing a line to `lines` that names the image
+    /// written. A frame of the graphics card's that matches writes a line to `lines` with how many of its pixels
+    /// differ, which sets the counted pixel rule's number. A frame unlike its stored image is written to the drawn
+    /// images folder, to be looked at: the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as
     /// a run's own, or else the one [`StoredImages::drawing_unlike_frames_in`] names, or else the one every run
     /// shares.
     ///
@@ -110,14 +151,29 @@ impl StoredImages {
             .scripts_folder
             .join("stored-images")
             .join(format!("{}.png", drawn.name));
-        if self.update.names(&self.scripts_folder, &self.script)? {
+        let named = match &self.named_by {
+            UpdateNames::Script(script) => self.update.names(&self.scripts_folder, script)?,
+            UpdateNames::Image => self.update.names_image(drawn.name)?,
+        };
+        if named {
             return write_stored_image(&stored_path, drawn, lines);
         }
         let stored_png = std::fs::read(&stored_path).ok();
-        if stored_png
+        let differing = stored_png
             .as_deref()
-            .is_some_and(|stored| alike(stored, drawn.png, drawn.drawn_on))
+            .and_then(|stored| pngs_differing(stored, drawn.png, drawn.drawn_on));
+        if let Some(differing) =
+            differing.filter(|differing| *differing <= drawn.drawn_on.pixels_differing())
         {
+            if drawn.drawn_on == DrawnOn::GraphicsCard {
+                writeln!(
+                    lines,
+                    "frame like {}: {differing} of the {GRAPHICS_CARD_PIXELS_DIFFERING} pixels allowed differ by more \
+                     than {COUNTED_CHANNEL_DIFFERENCE} in a channel",
+                    drawn.name
+                )
+                .map_err(|error| format!("the count of pixels differing is not written: {error}"))?;
+            }
             return Ok(());
         }
         let drawn_path = write_drawn_image(&self.drawn_images_folder, drawn)?;
@@ -131,7 +187,10 @@ impl StoredImages {
             stored_path.display(),
             drawn_path.display(),
             update::UPDATE_VARIABLE,
-            self.script
+            match &self.named_by {
+                UpdateNames::Script(script) => script,
+                UpdateNames::Image => drawn.name,
+            }
         ))
     }
 }
@@ -182,27 +241,65 @@ struct PngPixels {
 
 /// Whether the frame `drawn_png` matches the stored image `stored_png`, by the rule for the renderer that drew it.
 ///
-/// They match when they have the same size and colour type, and every channel of every pixel is within
-/// [`DrawnOn::channel_difference`].
+/// They match when they have the same size and colour type, and no more than [`DrawnOn::pixels_differing`] pixels
+/// differ by more than [`DrawnOn::channel_difference`] in a channel.
 #[must_use]
 pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
-    let (Some(stored), Some(drawn)) = (pixels_of_png(stored_png), pixels_of_png(drawn_png)) else {
-        return false;
-    };
-    (stored.width, stored.height, stored.colour_type)
-        == (drawn.width, drawn.height, drawn.colour_type)
-        && channels_alike(&stored.channels, &drawn.channels, drawn_on)
+    pngs_differing(stored_png, drawn_png, drawn_on)
+        .is_some_and(|differing| differing <= drawn_on.pixels_differing())
 }
 
-/// Whether the channels `drawn` match the channels `stored`, of two images of the same size and layout, by the rule
-/// for the renderer that drew them: as many channels, each within [`DrawnOn::channel_difference`].
+fn pngs_differing(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> Option<usize> {
+    let (stored, drawn) = (pixels_of_png(stored_png)?, pixels_of_png(drawn_png)?);
+    let same_shape = (stored.width, stored.height, stored.colour_type)
+        == (drawn.width, drawn.height, drawn.colour_type)
+        && stored.channels.len() == drawn.channels.len();
+    same_shape.then(|| {
+        count_pixels_differing(
+            &stored.channels,
+            &drawn.channels,
+            stored.colour_type.samples(),
+            drawn_on.channel_difference(),
+        )
+    })
+}
+
+/// How the pixels `drawn` compare with the pixels `stored` under the rule for the renderer that drew them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PixelsCompared {
+    /// How many pixels differ by more than [`DrawnOn::channel_difference`] in a channel.
+    pub differing: usize,
+    /// Whether they match: they hold as many pixels, of which no more than [`DrawnOn::pixels_differing`] differ.
+    pub alike: bool,
+}
+
+/// Compares the pixels `drawn` with the pixels `stored`, by the rule for the renderer that drew them. Both hold four
+/// bytes a pixel, such as premultiplied red, green, blue and alpha.
 #[must_use]
-pub fn channels_alike(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> bool {
-    stored.len() == drawn.len()
-        && stored
-            .iter()
-            .zip(drawn)
-            .all(|(stored, drawn)| stored.abs_diff(*drawn) <= drawn_on.channel_difference())
+pub fn compare_pixels(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> PixelsCompared {
+    let differing = count_pixels_differing(stored, drawn, 4, drawn_on.channel_difference());
+    PixelsCompared {
+        differing,
+        alike: stored.len() == drawn.len() && differing <= drawn_on.pixels_differing(),
+    }
+}
+
+fn count_pixels_differing(
+    stored: &[u8],
+    drawn: &[u8],
+    channels_per_pixel: usize,
+    channel_difference: u8,
+) -> usize {
+    stored
+        .chunks(channels_per_pixel)
+        .zip(drawn.chunks(channels_per_pixel))
+        .filter(|(stored, drawn)| {
+            stored
+                .iter()
+                .zip(*drawn)
+                .any(|(stored, drawn)| stored.abs_diff(*drawn) > channel_difference)
+        })
+        .count()
 }
 
 fn pixels_of_png(bytes: &[u8]) -> Option<PngPixels> {

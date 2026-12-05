@@ -2,7 +2,7 @@ use std::path::Path;
 
 pub const UPDATE_VARIABLE: &str = "UPDATE_STORED_IMAGES";
 
-/// Which scripts' stored images are written in place of compared.
+/// Which scripts' stored images, or which of a renderer's own test images, are written in place of compared.
 ///
 /// They are those `UPDATE_STORED_IMAGES` names, separated by commas, such as
 /// `UPDATE_STORED_IMAGES=toolbar-shadow,toolbar-bold`, and none when it is not set.
@@ -33,32 +33,60 @@ impl StoredImageUpdate {
     /// When the variable names nothing, or something that is not a script in the folder, such as
     /// `UPDATE_STORED_IMAGES=1`.
     pub fn names(&self, scripts_folder: &Path, script: &str) -> Result<bool, String> {
-        let Some(variable) = &self.variable else {
+        let Some((variable, names)) = self.named(
+            "the scripts whose stored images to write",
+            "toolbar-shadow,toolbar-bold",
+        )?
+        else {
             return Ok(false);
+        };
+        if let Some(stranger) = names
+            .iter()
+            .find(|name| !scripts_folder.join(format!("{name}.script")).is_file())
+        {
+            return Err(refusal(
+                variable,
+                "the scripts whose stored images to write",
+                "toolbar-shadow,toolbar-bold",
+                &format!(
+                    "and {stranger} is no script in {}",
+                    scripts_folder.display()
+                ),
+            ));
+        }
+        Ok(names.contains(&script))
+    }
+
+    /// Whether the stored image `image` of a renderer's own tests is named.
+    ///
+    /// # Errors
+    ///
+    /// When the variable names nothing.
+    pub fn names_image(&self, image: &str) -> Result<bool, String> {
+        Ok(self
+            .named("the stored images to write", "paragraph,emoji")?
+            .is_some_and(|(_, names)| names.contains(&image)))
+    }
+
+    fn named(&self, what: &str, example: &str) -> Result<Option<(&str, Vec<&str>)>, String> {
+        let Some(variable) = &self.variable else {
+            return Ok(None);
         };
         let names: Vec<&str> = variable
             .split(',')
             .map(str::trim)
             .filter(|name| !name.is_empty())
             .collect();
-        let refused = |why: String| {
-            format!(
-                "{UPDATE_VARIABLE}={variable} is refused: it names the scripts whose stored images to write, such as \
-                 {UPDATE_VARIABLE}=toolbar-shadow,toolbar-bold, {why}"
-            )
-        };
         if names.is_empty() {
-            return Err(refused("and it names none".to_owned()));
+            return Err(refusal(variable, what, example, "and it names none"));
         }
-        if let Some(stranger) = names
-            .iter()
-            .find(|name| !scripts_folder.join(format!("{name}.script")).is_file())
-        {
-            return Err(refused(format!(
-                "and {stranger} is no script in {}",
-                scripts_folder.display()
-            )));
-        }
-        Ok(names.contains(&script))
+        Ok(Some((variable, names)))
     }
+}
+
+fn refusal(variable: &str, what: &str, example: &str, why: &str) -> String {
+    format!(
+        "{UPDATE_VARIABLE}={variable} is refused: it names {what}, such as \
+         {UPDATE_VARIABLE}={example}, {why}"
+    )
 }

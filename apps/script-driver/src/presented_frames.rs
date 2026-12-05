@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-use drawing_vello::Image;
+use host_driving::driven::PresentedImage as Image;
 
 /// How many frames of a script are saved as they are presented. A script that presents more, such as a scroll from
 /// one end of the large library to the other, keeps only its last frames.

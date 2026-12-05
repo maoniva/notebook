@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing::{FrameRenderer, FrameSize};
-use drawing_vello::{Image, ProcessorRenderer};
+use drawing_skia::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_apple::{ScrollViewPlace, ScrollerChange, ScrollerHost, StartingState, ViewSize};
 use host_contract::{
@@ -159,7 +159,9 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
 
     let frame = host.frame(LATER);
     let mut image = Image::blank(host.frame_size().into());
-    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, frame.scale, &mut image);
+    ProcessorRenderer::new()
+        .draw_frame(&frame.display_list, frame.scale, &mut image)
+        .unwrap();
 
     assert!(!host.wants_frame());
     assert_eq!(

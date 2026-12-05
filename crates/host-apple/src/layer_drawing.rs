@@ -1,40 +1,93 @@
-use std::ffi::c_void;
-use std::ptr::NonNull;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
-use drawing::{FrameRenderer, FrameSize};
-use drawing_vello::{
-    GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, Image, NotPresented,
+use drawing::{DisplayList, FontData, FrameRenderer, FrameSize};
+use drawing_skia::{
+    GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE, warm_up_frame,
 };
+use geometry::Scale;
 use host_contract::Frame;
+use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 use objc2::rc::Retained;
-use objc2_quartz_core::{CAMetalLayer, CATransaction, kCAGravityTopLeft};
-
-const FIRST_SURFACE_SIZE: FrameSize = FrameSize {
-    width: 1,
-    height: 1,
+use objc2::runtime::ProtocolObject;
+use objc2_core_foundation::CGSize;
+use objc2_metal::{
+    MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable, MTLPixelFormat,
+};
+use objc2_quartz_core::{
+    CACurrentMediaTime, CAMetalDrawable, CAMetalLayer, CATransaction, kCAGravityTopLeft,
 };
 
-/// The app's frames drawn on the graphics card onto a `CAMetalLayer` that presents with Core Animation's transaction.
-///
-/// A frame drawn in a scroll view's layout pass reaches the screen with the same commit as the scroll view's move,
-/// as the iOS prototype drew (ADR 0010).
-pub struct LayerDrawing {
-    renderer: GraphicsCardRenderer,
-    surface: GraphicsCardSurface,
-    layer: Retained<CAMetalLayer>,
-    over_selection: Option<LayerOverSelection>,
+type Drawable = Retained<ProtocolObject<dyn CAMetalDrawable>>;
+type CommandBuffer = Retained<ProtocolObject<dyn MTLCommandBuffer>>;
+
+const FRAMES_AWAITING_THE_GRAPHICS_CARD: usize = 8;
+
+/// The frames presented whose commands the graphics card finished since last asked, and how many it will never
+/// report: more were waiting than are kept, or the graphics card failed them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FinishedFrames {
+    /// The frames finished, in the order they were presented.
+    pub finished: Vec<FinishedFrame>,
+    /// How many frames were given up, each presented before every frame of `finished`.
+    pub lost: u32,
 }
 
-struct LayerOverSelection {
-    surface: GraphicsCardSurface,
+/// A frame presented whose commands the graphics card has finished.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FinishedFrame {
+    /// How long its drawing took, the main thread and the graphics card together: from the start of drawing it on
+    /// the main thread to the graphics card finishing its commands.
+    pub drawing: Duration,
+    /// When the graphics card finished, in seconds of the host's clock, as `CACurrentMediaTime` gives it.
+    pub finished_at_s: f64,
+}
+
+/// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
+/// transaction.
+///
+/// A frame drawn in a scroll view's layout pass reaches the screen with the same commit as the scroll view's move,
+/// as the iOS prototype drew (ADR 0010). Skia draws onto the texture of the layer's next drawable and hands its
+/// commands to the command queue; Skia never sees the drawable's presenting, so this commits a command buffer after
+/// them, waits until it is scheduled and presents the drawable inside the transaction.
+pub struct LayerDrawing {
+    renderer: GraphicsCardRenderer,
     layer: Retained<CAMetalLayer>,
+    over_selection: Option<Retained<CAMetalLayer>>,
+    frames_readable: bool,
+    last_frame: Option<Image>,
+    awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
+    frames_lost: u32,
+}
+
+/// Why a frame did not reach a layer, which keeps the last frame presented there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotPresented {
+    /// The layer gave no drawable, as when its size is zero or none came within its timeout.
+    NoDrawable,
+    /// Skia did not draw the frame.
+    NotDrawn(NotDrawn),
+    /// The command queue gave no command buffer to present after.
+    NoCommandBuffer,
+}
+
+impl NotPresented {
+    /// The reason, as the frame log writes it.
+    #[must_use]
+    pub fn reason(&self) -> String {
+        match self {
+            Self::NoDrawable => "reason=no_drawable".to_owned(),
+            Self::NotDrawn(not_drawn) => not_drawn.reason().to_owned(),
+            Self::NoCommandBuffer => "reason=no_command_buffer".to_owned(),
+        }
+    }
 }
 
 impl std::fmt::Debug for LayerDrawing {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LayerDrawing")
             .field("renderer", &self.renderer)
-            .field("surface", &self.surface)
+            .field("frames_readable", &self.frames_readable)
             .finish_non_exhaustive()
     }
 }
@@ -42,52 +95,41 @@ impl std::fmt::Debug for LayerDrawing {
 impl LayerDrawing {
     /// Draws with `renderer` onto a new layer, opaque, presenting with the transaction, and keeping its frames at
     /// its top left while its size changes.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
-    pub fn new(renderer: GraphicsCardRenderer) -> Result<Self, GraphicsCardUnavailable> {
-        let layer = presenting_layer();
+    #[must_use]
+    pub fn new(renderer: GraphicsCardRenderer) -> Self {
+        let layer = presenting_layer(&renderer);
         layer.setOpaque(true);
-        // SAFETY: the layer is kept alive in the field `layer`, declared after `surface` and so dropped after it; the
-        // surface is used only through this value, which holds a Core Animation layer and so stays on the main thread.
-        let surface = unsafe { surface_on(&renderer, &layer) }?;
-        Ok(Self {
+        Self {
             renderer,
-            surface,
             layer,
             over_selection: None,
-        })
+            frames_readable: false,
+            last_frame: None,
+            awaiting_the_graphics_card: VecDeque::new(),
+            frames_lost: 0,
+        }
     }
 
     /// Adds a second layer, see-through, onto which each frame's [`Frame::over_selection`] is drawn from now on, for
     /// a host that lays views of its own over the first layer and the second over them. It shows only while a frame
     /// gives something to go over the selection, and is presented with the same commit as the first.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the graphics card cannot draw onto the layer.
-    pub fn add_layer_over_selection(&mut self) -> Result<&CAMetalLayer, GraphicsCardUnavailable> {
-        let layer = presenting_layer();
+    pub fn add_layer_over_selection(&mut self) -> &CAMetalLayer {
+        let layer = presenting_layer(&self.renderer);
         layer.setOpaque(false);
         layer.setHidden(true);
-        // SAFETY: the layer is kept alive beside the surface in `LayerOverSelection`, declared after it and so
-        // dropped after it; the surface is used only through this value, on the main thread.
-        let surface = unsafe { surface_on(&self.renderer, &layer) }?.see_through();
-        let added = self
-            .over_selection
-            .insert(LayerOverSelection { surface, layer });
-        Ok(&added.layer)
+        self.over_selection.insert(layer)
     }
 
     /// The layer frames are drawn onto, for a view to hold.
+    #[must_use]
     pub fn layer(&self) -> &CAMetalLayer {
         &self.layer
     }
 
     /// The layer what goes over the selection is drawn onto, once [`Self::add_layer_over_selection`] has added it.
+    #[must_use]
     pub fn layer_over_selection(&self) -> Option<&CAMetalLayer> {
-        self.over_selection.as_ref().map(|over| &*over.layer)
+        self.over_selection.as_deref()
     }
 
     /// Draws `frame` onto the layer at `size` device pixels, and what it gives to go over the selection onto the
@@ -98,46 +140,168 @@ impl LayerDrawing {
     ///
     /// Returns [`NotPresented`] when the frame did not reach a layer, which keeps the last frame.
     pub fn draw(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
-        self.surface.set_size(size);
+        let started_s = CACurrentMediaTime();
         CATransaction::begin();
         CATransaction::setDisableActions(true);
-        self.layer.setContentsScale(f64::from(frame.scale.0));
-        let drawn = self
-            .renderer
-            .draw_frame(&frame.display_list, frame.scale, &mut self.surface)
-            .and_then(|()| self.draw_over_selection(frame, size));
+        let presented = self.draw_and_present(frame, size);
         CATransaction::commit();
-        drawn
+        let command_buffer = presented?;
+        if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
+            self.awaiting_the_graphics_card.pop_front();
+            self.frames_lost += 1;
+        }
+        self.awaiting_the_graphics_card
+            .push_back((started_s, command_buffer));
+        Ok(())
     }
 
-    fn draw_over_selection(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
-        let Some(over) = self.over_selection.as_mut() else {
-            return Ok(());
-        };
-        let nothing_over = frame.over_selection.items().is_empty();
-        over.layer.setHidden(nothing_over);
-        if nothing_over {
-            return Ok(());
+    /// The frames presented whose commands the graphics card has finished since this was last asked, in the order
+    /// they were presented, and how many were lost meanwhile. Of frames the graphics card has not finished, the last
+    /// 8 are kept to be reported later, and an older one is lost, as is one the graphics card failed.
+    ///
+    /// Every frame lost was presented before every frame finished: a frame the graphics card failed after one it
+    /// finished waits for the next report, so that each drawing time can be matched to its frame by order alone.
+    pub fn finished_frames(&mut self) -> FinishedFrames {
+        let mut finished = Vec::new();
+        while let Some((started_s, command_buffer)) = self.awaiting_the_graphics_card.front() {
+            let status = command_buffer.status();
+            if status == MTLCommandBufferStatus::Error && !finished.is_empty() {
+                break;
+            }
+            if status == MTLCommandBufferStatus::Completed {
+                let finished_at_s = command_buffer.GPUEndTime();
+                finished.push(FinishedFrame {
+                    drawing: Duration::try_from_secs_f64(finished_at_s - started_s)
+                        .unwrap_or_default(),
+                    finished_at_s,
+                });
+            } else if status == MTLCommandBufferStatus::Error {
+                self.frames_lost += 1;
+            } else {
+                break;
+            }
+            self.awaiting_the_graphics_card.pop_front();
         }
-        over.surface.set_size(size);
-        over.layer.setContentsScale(f64::from(frame.scale.0));
+        FinishedFrames {
+            finished,
+            lost: std::mem::take(&mut self.frames_lost),
+        }
+    }
+
+    /// Waits until the graphics card has finished every frame presented, and gives them, as
+    /// [`Self::finished_frames`] does, so that a program that ends reports its last frames too.
+    pub fn wait_for_the_graphics_card(&mut self) -> FinishedFrames {
+        for (_, command_buffer) in &self.awaiting_the_graphics_card {
+            command_buffer.waitUntilCompleted();
+        }
+        self.finished_frames()
+    }
+
+    /// Draws the warm-up frame of `fonts` onto a texture off the screen, so that the graphics card's pipelines for
+    /// every kind of display item are compiled before the first frame, and gives how long it took on the main
+    /// thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotPresented::NotDrawn`] when the device made no texture or Skia did not draw the frame.
+    pub fn draw_warm_up_frame(&mut self, fonts: &[FontData]) -> Result<Duration, NotPresented> {
+        let started = Instant::now();
+        let mut texture = self
+            .renderer
+            .off_screen_texture(WARM_UP_FRAME_SIZE)
+            .ok_or(NotPresented::NotDrawn(NotDrawn::TextureNotDrawable))?;
         self.renderer
-            .draw_frame(&frame.over_selection, frame.scale, &mut over.surface)
+            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut texture)
+            .map_err(NotPresented::NotDrawn)?;
+        Ok(started.elapsed())
+    }
+
+    fn draw_and_present(
+        &mut self,
+        frame: &Frame,
+        size: FrameSize,
+    ) -> Result<CommandBuffer, NotPresented> {
+        let mut drawables = Vec::with_capacity(2);
+        fit_layer(&self.layer, frame.scale, size);
+        let (drawable, mut texture) = next_texture(&self.layer)?;
+        texture.keep_readable(self.frames_readable);
+        self.draw_onto(&frame.display_list, frame.scale, &mut texture)?;
+        drawables.push(drawable);
+        let nothing_over = frame.over_selection.items().is_empty();
+        if let Some(over) = self.over_selection.clone()
+            && !nothing_over
+        {
+            fit_layer(&over, frame.scale, size);
+            let (drawable, mut texture) = next_texture(&over)?;
+            self.draw_onto(&frame.over_selection, frame.scale, &mut texture)?;
+            drawables.push(drawable);
+        }
+        let command_buffer = self.present(&drawables)?;
+        if let Some(over) = &self.over_selection {
+            over.setHidden(nothing_over);
+        }
+        if self.frames_readable {
+            self.last_frame = texture.drawn_image().cloned();
+        }
+        Ok(command_buffer)
+    }
+
+    fn draw_onto(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+        texture: &mut MetalTexture,
+    ) -> Result<(), NotPresented> {
+        self.renderer
+            .draw_frame(display_list, scale, texture)
+            .map_err(NotPresented::NotDrawn)
+    }
+
+    fn present(&self, drawables: &[Drawable]) -> Result<CommandBuffer, NotPresented> {
+        let command_buffer = self
+            .renderer
+            .command_queue()
+            .commandBuffer()
+            .ok_or(NotPresented::NoCommandBuffer)?;
+        command_buffer.commit();
+        command_buffer.waitUntilScheduled();
+        for drawable in drawables {
+            drawable.present();
+        }
+        Ok(command_buffer)
     }
 
     /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.
-    pub fn keep_frames_readable(&mut self) {
-        self.surface.keep_frames_readable();
+    pub const fn keep_frames_readable(&mut self) {
+        self.frames_readable = true;
     }
 
     /// The pixels of the last frame presented, read back from the graphics card, once frames are kept readable.
+    #[must_use]
     pub fn last_frame(&self) -> Option<Image> {
-        self.surface.read_last_frame()
+        self.last_frame.clone()
     }
 }
 
-fn presenting_layer() -> Retained<CAMetalLayer> {
+fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {
+    let drawable = layer.nextDrawable().ok_or(NotPresented::NoDrawable)?;
+    let texture = MetalTexture::new(drawable.texture());
+    Ok((drawable, texture))
+}
+
+fn fit_layer(layer: &CAMetalLayer, scale: Scale, size: FrameSize) {
+    layer.setContentsScale(f64::from(scale.0));
+    layer.setDrawableSize(CGSize::new(
+        f64::from(size.width.max(1)),
+        f64::from(size.height.max(1)),
+    ));
+}
+
+fn presenting_layer(renderer: &GraphicsCardRenderer) -> Retained<CAMetalLayer> {
     let layer = CAMetalLayer::new();
+    layer.setDevice(Some(renderer.device()));
+    layer.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
+    layer.setFramebufferOnly(false);
     layer.setContentsGravity(
         // SAFETY: `kCAGravityTopLeft` is a constant string that Core Animation defines and never frees.
         unsafe { kCAGravityTopLeft },
@@ -146,12 +310,15 @@ fn presenting_layer() -> Retained<CAMetalLayer> {
     layer
 }
 
-unsafe fn surface_on(
-    renderer: &GraphicsCardRenderer,
-    layer: &CAMetalLayer,
-) -> Result<GraphicsCardSurface, GraphicsCardUnavailable> {
-    let layer_pointer: NonNull<c_void> = NonNull::from(layer).cast();
-    // SAFETY: the pointer is to a CAMetalLayer, which the caller keeps alive as long as the surface, on the main
-    // thread.
-    unsafe { renderer.surface_on_core_animation_layer(layer_pointer, FIRST_SURFACE_SIZE) }
+/// Writes to `frame_log` that `renderer` is ready, with the time it took and whether it draws on the software driver.
+pub fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRenderer) {
+    let times = renderer.preparation_times();
+    frame_log.graphics_card_ready(
+        GraphicsCardPreparation {
+            drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
+            device: times.device,
+            renderer: times.context,
+        },
+        "",
+    );
 }

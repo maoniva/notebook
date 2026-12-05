@@ -1,7 +1,8 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
 
-use drawing_vello::GraphicsCardRenderer;
+use drawing::FontData;
+use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, HostTime, Lifecycle, ScrollerMotion, ScrollerName};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -27,6 +28,7 @@ mod scroller_applying;
 use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
+use super::frame_watcher::{FrameCause, tell_frame_watcher};
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
@@ -114,6 +116,7 @@ define_class!(
         #[unsafe(method(presentHeldFrame:))]
         fn present_held_frame(&self, _display_link: &CADisplayLink) {
             self.ivars().held_frame_refresh.stop();
+            tell_frame_watcher(|watcher| watcher.frame_asked(FrameCause::HeldFrame));
             self.need_layout();
         }
     }
@@ -123,6 +126,7 @@ define_class!(
     unsafe impl UIScrollViewDelegate for HostScrollView {
         #[unsafe(method(scrollViewDidScroll:))]
         fn did_scroll(&self, _scroll_view: &UIScrollView) {
+            tell_frame_watcher(|watcher| watcher.frame_asked(FrameCause::Scroll));
             self.need_layout();
         }
 
@@ -235,13 +239,14 @@ impl HostScrollView {
         }
     }
 
-    /// Draws the app's frames with `renderer` from now on, on the graphics card.
-    pub fn use_renderer(&self, renderer: GraphicsCardRenderer) {
+    /// Draws the app's frames with `renderer` from now on, on the graphics card, first drawing the warm-up frame of
+    /// `warm_up_fonts` off the screen when they are given.
+    pub fn use_renderer(&self, renderer: GraphicsCardRenderer, warm_up_fonts: Option<&[FontData]>) {
         let mut running = self.ivars().running.borrow_mut();
         let running = &mut *running;
         running
             .drawing
-            .use_renderer(renderer, running.timing.frame_log.as_ref());
+            .use_renderer(renderer, running.timing.frame_log.as_ref(), warm_up_fonts);
         self.need_layout();
     }
 
@@ -299,6 +304,7 @@ impl HostScrollView {
             frame_log.happening("woken by a thread", "");
         }
         if let Some(host) = running.host.as_mut() {
+            tell_frame_watcher(|watcher| watcher.frame_asked(FrameCause::ThreadWake));
             host.pass_thread_wakes(now);
             if host.wants_layout() {
                 self.need_layout();
@@ -326,7 +332,9 @@ impl HostScrollView {
         let mut running = self.ivars().running.try_borrow_mut().ok()?;
         let now = HostTime(running.timing.started.elapsed());
         let host = running.host.as_mut()?;
+        let call_started = Instant::now();
         let answer = call(host, now);
+        tell_frame_watcher(|watcher| watcher.events_passed(call_started.elapsed()));
         if host.wants_layout() {
             self.need_layout();
         }

@@ -6,6 +6,7 @@ mod generate_library;
 mod generated_runs;
 mod generated_undo_runs;
 mod measuring_refusals;
+mod notebook_switching;
 mod other_hosts;
 mod pushing_more_than_one_push_holds;
 mod reading_the_sync_library;

@@ -24,7 +24,7 @@ tasks:
     cmd: cargo fmt --all
     class: light
   graphics-card-pixels:
-    cmd: cargo nextest run --locked --profile graphics-card-pixels -p drawing-vello --features vulkan --no-tests=fail
+    cmd: cargo nextest run --locked --profile graphics-card-pixels -p drawing-skia --features vulkan --no-tests=fail --no-capture
     testThreads: share
   screenshot: tools/screenshot-linux.sh
   drive: tools/drive.sh
@@ -52,3 +52,4 @@ tasks:
   speed-notebooks: cargo xtask speed notebooks
   speed-search: cargo xtask speed search
   speed-sidebars: cargo xtask speed sidebars
+  speed-first-use: cargo xtask speed first-use

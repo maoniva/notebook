@@ -20,7 +20,7 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-drawing-vello = { path = "../../crates/drawing-vello" }
+drawing-skia = { path = "../../crates/drawing-skia" }
 geometry = { path = "../../crates/geometry" }
 host-driving = { path = "../../crates/host-driving" }
 host-contract = { path = "../../crates/host-contract" }

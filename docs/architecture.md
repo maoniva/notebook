@@ -58,20 +58,22 @@ the `notebook-` prefix. Crates without it are kit crates.
 |---|---|---|
 | `geometry` | Points, sizes and rectangles, in pixels that do not depend on the screen's density | Anything else |
 | `drawing` | The display list, as plain data, and `FrameRenderer`, the seam every renderer stands behind: draw this display list onto this target, where the target is pixels in memory for one renderer and a surface of the graphics card for another. A host draws every frame through it and names its renderer in one place. | A renderer |
-| `drawing-vello` | Turning a display list into vello's drawing calls, once, and drawing them onto one of two targets behind `FrameRenderer`: pixels in memory on the processor (vello_cpu), on the calling thread, for tests, and a surface of the graphics card (vello_gpu through wgpu), for the apps, on a graphics card or on the software driver (ADR 0010). Only where it makes a surface does it hold what one platform's graphics library alone allows. Its graphics card libraries are built only with its feature `metal` or `vulkan`, which the hosts turn on for Apple targets and for Linux. | Anything else |
+| `drawing-skia` | Turning a display list into Skia's drawing calls and drawing them behind `FrameRenderer` (ADR 0020): onto pixels in memory with Skia's processor target, on the calling thread; with its feature `vulkan`, with Ganesh, Skia's engine for the graphics card, onto a Vulkan swapchain of our own on a window or a surface off the screen, on a graphics card or on the software driver, its Vulkan code, through `ash`, making the instance, the window's surface, the device and the swapchain; and with its feature `metal`, with Ganesh onto Metal textures, from one Skia context made from a Metal device and a command queue, with glyphs by Core Text. Ganesh is built only with its feature `metal` or `vulkan`. With `graphite-vulkan` or `graphite-metal` in their place, which only the Graphite comparison turns on, it draws with Graphite, Skia's newer engine, into a texture off the screen, and with either engine it times the main thread and the graphics card apart (`docs/tasks.md`, "The Graphite comparison"). The only crate that sees Skia. | Anything else |
 | `text-layout` | A styled paragraph in, lines out. Where the caret sits, which text offset a point hits, where a line starts and ends, and where characters and words begin and end. Fonts, loaded without scanning the system: the bundled ones, and the platform's emoji font that the host names, sized as the platform sizes it. The only crate that sees the layout library. | Notebook types |
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer, and onto a second over the platform's selection views on iOS; the main thread's wake and the wake timer | Notebook types |
-| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, and the scene watcher a scenario tool is told of the scene by | Notebook types |
-| `host-linux` | The host for Linux, on winit: its window, drawn on the graphics card through Vulkan, the window's input and input methods, and the X11 clipboard | Notebook types |
+| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, the scene watcher a scenario tool is told of the scene by, and the frame watcher the measuring build is told of each frame by | Notebook types |
+| `host-linux` | The host for Linux, on winit: its window, drawn with Skia on the graphics card through `drawing-skia`'s Vulkan swapchain, the window's input and input methods, and the X11 clipboard | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
-| `host-shared` | What every host shares: the frame log, the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
+| `host-shared` | What every host shares: the frame log, what a host does for a first use (`FirstUse`: a warm-up frame of the app's fonts, and pipelines kept in the app's cache folder), the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
+| `notebook-measuring-build` | The measuring build of the iPhone app: a pass that drives the app itself and one by hand, the records of each frame the host draws, told by the host's frame watcher, the frame a test draw gives the host in place of the app's, and the posts to a listener | Shipped code |
+| `notebook-graphite-comparison` | The Graphite comparison off the screen: the app's real frame of a library on the test host, in a desktop window and on an iPhone's screen, drawn into a texture with the engine its feature names, Ganesh or Graphite, and timed; a program of its own, `graphite-comparison`, and a section of the measuring build. Empty without one of its features, so no build of the workspace builds it | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
-| `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images `UPDATE_STORED_IMAGES` writes | A renderer |
+| `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
@@ -117,7 +119,7 @@ crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/hos
 A crate depends only on crates in a lower layer.
 
 ```
-6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
+6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-ios-measuring    notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
 3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
@@ -126,16 +128,17 @@ A crate depends only on crates in a lower layer.
 0  notebook-model      geometry         sync-protocol
 
 adapters, used only by layer 6 and by tests:
-   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-vello    notebook-store-sqlite    notebook-sync-net
+   host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-skia    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    stored-images    sync-test-server
+   notebook-test-support    notebook-graphite-comparison    host-driving    host-ios-scenarios    notebook-measuring-build    host-test-apps    stored-images    sync-test-server
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
 and `notebook-ios` are the programs in `apps/` that ship, `notebook-script-driver` is the developer program that runs
 a script against the real program (`docs/design/driving-a-host.md`), `notebook-ios-scenarios` is the iPhone program
-the text input scenarios install (`tools/ios-scenarios/`), and `xtask` holds the checks. Those three are tools, the
+the text input scenarios install (`tools/ios-scenarios/`), `notebook-ios-measuring` is the measuring build
+(`docs/installing.md`, "The measuring build"), and `xtask` holds the checks. Those four are tools, the
 only programs that may use the test-only crates. The file also lists the
 kit crates and which crates may see each heavy library, the folders where `unsafe` may appear, and the crates of
 the sync engine.
@@ -145,21 +148,27 @@ the sync engine.
 1. A crate depends only on crates in a lower layer.
 2. A kit crate never depends on a `notebook-` crate.
 3. Heavy libraries appear only in the crates that wrap them: windowing libraries in `host-linux` and
-   `host-driving`, graphics libraries in `drawing-vello`, and the renderer in `drawing-vello` alone; Apple bindings
-   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, and in `drawing-vello` and `host-linux` only as
-   the graphics card and windowing libraries reach them; the SQLite driver in
+   `host-driving`; `ash`, the Vulkan binding, in `drawing-skia` alone, reaching the Linux hosts only through it;
+   Skia in `drawing-skia` alone; Apple bindings in `host-apple`, `host-macos`, `host-ios`, `host-driving`,
+   `host-ios-scenarios` and `notebook-measuring-build`, Metal's in `drawing-skia` too, and in `host-linux` only as
+   the windowing libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
    `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
    them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
    `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
    two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
    are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
+   Skia's Graphite engine is built only behind the Graphite comparison's build switch, the features
+   `graphite-vulkan` and `graphite-metal`: with no build switch on, nothing in the workspace's build turns on
+   Graphite in skia-safe or skia-bindings, so no crate of the app or the hosts carries it
+   (`docs/open-questions/0013-graphite.md`).
 4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
    tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
    (`docs/not-yet.md`). No file under `tools/` names the engine's tables, `sync_library`, `sync_records` or
    `sync_held`: a tool reads them through the `read-sync-library` program of `notebook-test-support`.
-5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
-   `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
+5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates and the test-only
+   crates that drive one host on its platform (`host-driving`, `host-ios-scenarios` and `notebook-measuring-build`),
+   which `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
    The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for
@@ -422,12 +431,14 @@ before the change, and the app treats it as another app's: any folder whose name
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
-| Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
-| Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
-| Decompressing the pictures of Apple Color Emoji on iOS, which keeps them in Apple's `emjc` format compressed with LZFSE | lzfse_rust | `drawing-vello` |
+| Renderer | Skia through skia-safe, pinned to one version with Ganesh: its processor target for tests, and Ganesh on Metal and Vulkan for the apps. skia-bindings, pinned to the same version, is named beside it only to give Ganesh a persistent cache, which skia-safe leaves unwrapped (rust-skia/rust-skia#1400), so that compiled pipelines can be kept between launches when a host is asked to (`docs/design/drawing-on-linux.md`). Its prebuilt files are fetched once by the setup scripts and read from a folder outside the checkout (ADR 0020, `tools/skia-binaries.sh`). | `drawing-skia` |
+| Renderer in the apps | On Linux, Skia's Ganesh on Vulkan, onto a swapchain of our own on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0020, `docs/design/drawing-on-linux.md`). On macOS and iOS, Skia's Ganesh on Metal, with glyphs by Core Text, presented inside the scroll view's commit by `host-apple` (ADR 0010, ADR 0020, `docs/design/host-contract.md`). | `drawing-skia` |
+| Vulkan on Linux, for Skia's swapchain of our own | ash, the plain Vulkan binding, with the window's handles read through raw-window-handle | `drawing-skia` |
+| Renderer in tests | Skia's processor target, from the same drawing calls as its graphics card target, with glyphs by FreeType (ADR 0020) | `drawing-skia` |
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
-| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
+| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios`, `notebook-measuring-build` |
+| Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device and the command queue in `drawing-skia`, which draws onto a texture its caller gives it, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
 | Sync's JSON | serde_json, on serde | `sync-protocol` |
@@ -448,7 +459,7 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Unit tests and tests with generated input | Edits, undo, order keys and row conversion. For any generated edit, applying the inverse patch restores the blocks exactly. | Linux |
 | Storage tests | Every query, on real SQLite | Linux |
 | Layout tests | Line breaks, caret places and hit tests as literal values, on the bundled fonts | Linux |
-| Display list tests | What a view draws, as data. Pixels through `drawing-vello`'s processor target for the few cases where pixels matter. | Linux |
+| Display list tests | What a view draws, as data. Pixels through `drawing-skia`'s processor target, Skia's, for the few cases where pixels matter. | Linux |
 | Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
 | The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
@@ -461,224 +472,27 @@ run only when a change could affect them.
 
 ## Speed budgets
 
-The measured budgets were set on 19 November 2026 from the walking skeleton on the Linux machine (Intel Core
-i5-10400T, 6 cores), with the program in a 1200 × 900 window on Xvfb and the large generated library, at the text size
-of 17 px the app then opened at. Since the same day the app opens at 13 px (spec question 11) on Linux and
-the Mac, which fits more text on a screen, and since 20 November 2026 at 17 on the iPhone, the size the platform
-reports in `Preferences::body_text_size` (`docs/design/host-contract.md`), and the column "At 13 px" holds one run of every measurement at it. Each budget
-leaves room above what was measured, so that a change that slows the program down fails and the noise between runs
-does not. `livetree task speed` measures them all and fails when one is over its budget; `livetree task
-speed-cold-open`, `speed-scrolling`, `speed-reading`, `speed-typing`, `speed-toolbar`, `speed-saving`, `speed-slice-writing`, `speed-saving-while-pulling`,
-`speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` measure one each, `speed-toolbar` holding a key's frame with the toolbar shown to the budget of a key
-press to its frame, and `speed-note-list`, `speed-notebooks`, `speed-search` and `speed-sidebars` timing the app's part on the test host, as `speed-saving` does. They run
-only when asked, when a change could affect speed, because they take about four minutes and hold a quiet lease that
-stops every other job on the machine. The command reads its budgets from this table, by the start of the first cell. A budget known not to hold
-ends with `(not held, #<issue>)`, naming the issue that holds it: the command reports a miss of it with the issue and
-passes, fails only on a miss of a budget without the mark, and says, without failing, when a marked budget holds.
-
-Every budget was set again on 19 November 2026 by ticket #79, when the app moved onto the graphics card (ADR 0010),
-from three runs on the Intel UHD 630 with Mesa 26.0.8's `anv` Vulkan driver, in a headless GNOME Shell 50.1 on Wayland
-with a 1920 × 1080 virtual monitor at 60 Hz, at a scale of 1 and 13 px, with nothing else building. Keys and the wheel
-go through Mutter's RemoteDesktop interface. The column "On the graphics card" holds those runs; the two before it are
-the processor's, under Xvfb, kept for comparison. Each budget leaves about a fifth to a half above the slowest run.
-
-The budgets for typing, drift and saving were set on 19 November 2026 from Phase 1's editor, on the same machine and
-library, and the budgets set from the skeleton were measured again then, with every kind and format drawn. Typing is
-measured in the real program: 200 keys typed 50 ms apart, into block 4,100 of the 8,200-block note,
-where a saved viewport anchor opens the notebook with the caret. The host's frame log writes when each key arrived and
-how long handling it took, and the program writes, for every frame, how far the block that drifted most moved by
-other than the scroll.
-
-| What | Budget | Measured on the processor, under Xvfb | At 13 px, on the processor | On the graphics card, at 13 px (ticket #79) | With the glyph atlas, at 13 px (ticket #120) |
-|---|---|---|---|---|---|
-| The work for one keystroke: edit, layout and display list, from the key arriving to the end of the app's part of its frame | 95 in 100 within 3 ms | 95 in 100 within 1.57 to 1.67 ms over five runs of 200 keys; the slowest 2.4 ms | 95 in 100 within 1.72 ms; the slowest 2.11 ms | 95 in 100 within 2.14 to 2.35 ms over three runs | 95 in 100 within 2.52 to 2.74 ms over three runs |
-| A key press to its frame: from the key arriving to its frame presented, and how many frames it took | 99 in 100 within 36 ms, each in one frame with its glyph and its caret | 99 in 100 within 12.1 to 14.3 ms over five runs, every key in one frame; the slowest 15.0 ms | 99 in 100 within 14.51 ms, every key in one frame | 99 in 100 within 25.5 to 29.6 ms over three runs, every key in one frame; the median 21.3 to 22.5 ms, of which drawing on the graphics card and presenting 19.3 to 20.4 ms | 99 in 100 within 8.97 to 12.04 ms over three runs, every key in one frame; the median 7.78 to 8.18 ms, of which drawing on the graphics card and presenting 5.48 to 5.78 ms |
-| Scrolling fast through 200 notes: the wheel turned about 240 clicks a second, three body lines each, 78 px at 17 px and 60 px at 13 px, from the end of the large generated library to its start, through all 240 of its notes, counting frames whose app part, drawing and presenting take over 16.7 ms | at most 12 frames in 100 over 16.7 ms | 0.28 to 0.43 in 100 over five runs of about 22,500 frames each, with kinds and formats drawn; 0.04 to 0.23 in 100 from the skeleton | 0.00 in 100, in 15,691 frames, reading ahead without waiting (ticket #77); 1.37 in 100 in 15,126 frames before it | 3.94 to 7.96 in 100 over three runs of 5,360 to 5,536 frames, which the compositor paces at 60 Hz; the median frame 8.0 to 8.3 ms | 1.05 to 1.22 in 100 over three runs of 6,292 to 6,463 frames; the median frame 4.6 to 5.6 ms |
-| Drift while scrolling: every block drawn in two frames one after the other, while scrolling fast through 200 notes | 0 pixels: no block moves except by the scroll itself | 0 pixels in every one of 112,271 frames over five runs | 0 pixels in every one of 15,691 frames | 0 pixels in every frame of three runs | 0 pixels in every frame of three runs |
-| Paper in place of blocks while scrolling fast: frames of the scrolling run that drew paper where blocks belong that storage had not sent yet or that were not laid out yet | 0 frames | not measured at 17 px | 0 frames in each of three runs of about 15,700 | 0 frames in each of three runs | 0 frames in each of three runs |
-| The app's part of a frame while scrolling fast: the longest of the scrolling run, taking in replies, laying out at most a frame's amount of blocks and drawing the display list | 24 ms | not measured at 17 px | 7.2 to 7.4 ms over three runs | 14.0 to 17.7 ms over three runs | 18.1 to 21.4 ms over three runs |
-| Cold open on Linux, the first launch after an install: the median of 5, with the program's kept pipelines and the driver's shader cache emptied, from process start to the first presented frame | 350 ms | not measured on the processor, which compiles nothing | not measured | 282.3 to 291.6 ms over three runs; compiling the shaders 156 ms of it | 300.8 to 309.5 ms over three runs; compiling the shaders 178 to 180 ms of it |
-| Cold open on Linux, the first launch on a library file: the median of 10, from process start to the first presented frame | 150 ms | 53.8 ms with kinds and formats drawn; 49.2 to 50.0 ms over four runs from the skeleton | 57.2 to 57.6 ms over three runs; one earlier run measured 74.5 ms, its launches from 53.4 to 117.3 ms | 115.5 to 118.6 ms over three runs | 119.0 to 120.4 ms over three runs |
-| Cold open on Linux, a later launch: the median of 10, from process start to the first presented frame | 150 ms | 41.4 ms with kinds and formats drawn; 35.8 to 37.6 ms over four runs from the skeleton | 46.8 ms | 116.7 to 118.9 ms over three runs; the shaders 10 ms from the kept pipelines | 118.0 to 122.9 ms over three runs |
-| Cold open on Linux after a reboot, with the page cache dropped: the median of 5 | 240 ms | 65.0 ms with kinds and formats drawn; 56.1 to 56.5 ms over four runs from the skeleton | 68.8 ms | 192.3 to 194.7 ms over three runs | 192.5 to 197.8 ms over three runs |
-| Reading one screen of blocks from storage: 36 blocks at 17 px and 46 at 13 px on the storage thread, from sending the request to taking in its reply, over every screen of the large generated library on a first and a later launch | 95 in 100 within 4 ms | 95 in 100 within 1.33 ms with kinds and formats drawn; 1.0 to 2.8 ms over eight runs from the skeleton, the slowest read 4.9 ms | 95 in 100 within 1.44 ms, reading 46 blocks a screen; the slowest read 4.85 ms; 2.32 ms in an earlier run | 95 in 100 within 1.65 to 3.33 ms over three runs; it draws nothing | 95 in 100 within 1.57 to 3.74 ms over three runs; it draws nothing |
-| Saving 3 unsaved blocks: the anchor's block of the 8,200-block note and the two after it, with the viewport anchor, from asking `notebook-library` for the save to taking in its answer, as the app waits for it on the interface thread, 100 saves | 95 in 100 within 3 ms | 95 in 100 within 1.25 to 1.36 ms over five runs; the slowest 4.8 ms, the first save of a run | 95 in 100 within 1.32 ms; the slowest 4.54 ms, the first save | 95 in 100 within 1.27 to 1.31 ms over three runs; it draws nothing | 95 in 100 within 1.26 to 1.42 ms over three runs; it draws nothing |
-| Writing a remote change of one slice: one `ApplyRemoteChange` of as many changed blocks of the 8,200-block note as a slice holds, with the sync engine's receipt and every trigger of the library file, from sending the request to the storage thread to taking in its reply, 100 changes (`measure-slice-writing`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 8 ms | At the slice size of 16, with the storage changes of #215: 95 in 100 within 2.07 to 4.75 ms over six runs under the quiet lease, and 2.65 to 3.97 ms in four of six runs on a loaded machine; the other two missed it, at 21.95 ms (before the storage thread waited 50 ms to count itself idle) and 98.72 ms (with a load average of 20 on 12 threads) (`docs/design/storage.md`, "What sync will need"; `docs/not-yet.md`); it draws nothing | not measured | not measured | not measured |
-| The work for one keystroke while a pull is applied: a letter typed every 50 ms into block 4,100 of the 8,200-block note, with the frame after it, the app's part on the test host, while its sync engine, on a thread of its own, joins another device's library of 20,152 records and pulls and applies it, until the engine's round ends (`measure-saving-while-pulling`; `docs/design/sync.md`, "Applying a slice") | 95 in 100 within 3 ms | 95 in 100 within 2.02, 2.28 and 2.53 ms over three runs of 153 to 158 letters under the quiet lease, the median 1.26 to 1.58 ms; it presents nothing | not measured | not measured | not measured |
-| Saving while a pull is applied: the save that comes due after every 4 letters of that typing, from the host's tick that makes it to its answer, while the engine's part work and the remote changes share the storage thread with it | 95 in 100 within 3 ms (not held, #271) | **Not held**: 95 in 100 within 42.75, 8.27 and 36.36 ms over three runs of 38 or 39 saves, the median 3.55 to 3.77 ms. A save waits for the piece of the engine's part work under way, about 2 ms at the median for a read for a merge or of the change queue, and the slowest pieces take 40 to 53 ms (`docs/not-yet.md`); it presents nothing | not measured | not measured | not measured |
-| Taking in the sync engine's messages while a pull is applied: each wake of that run that finds messages from the engine, taking them in, which writes each remote change on the storage thread and waits for it, lays it out, and the frame after it: one slice's write, 8 ms, and 2 ms for the interface thread | 95 in 100 within 10 ms | 95 in 100 within 1.90, 2.07 and 2.28 ms over three runs of about 1,175 wakes, the slowest 22.4 to 24.1 ms; it presents nothing | not measured | not measured | not measured |
-| Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 99 in 100 within 2 ms | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured |
-| Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | 95 in 100 within 12 ms | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured |
-| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | 95 in 100 within 50 ms | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured |
-| Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | 95 in 100 within 50 ms | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured |
-| Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | 99 in 100 within 2 ms | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured |
-
-- The provisional budget for a cold open was 150 ms for every launch. A first launch is slower than a later one
-  because its launch read adds the library file's text layout environment, which writes to the file and waits for
-  the disk.
-- The provisional budget for scrolling was at most 1 frame in 100 over 16.7 ms. The runs vary about fivefold, from
-  0.04 to 0.23 in 100, because each slow frame was then a frame that waited for storage, so the
-  measured budget was 0.5 in 100, about twice the slowest run, until ticket #79 set it to 12 in 100 for the graphics
-  card (the last bullet).
-- The provisional budget for reading one screen was 3 ms for every read. The measured budget lets 5 reads in 100
-  go over it: a read is a fraction of a millisecond of work, but on a first launch, after the launch read has written to the
-  file, the slowest of the 1,106 reads in a run reaches 4.9 ms, and one slow read in a thousand would otherwise fail the check
-  on noise.
-- The provisional budget for one keystroke was 95 in 100 within 4 ms. The measured 3 ms leaves almost twice the
-  slowest run. Nearly all of it is handling the key, which edits the block and lays it out again; the frame's app
-  part only places and draws, about 0.1 ms.
-- The provisional budget for a key press to its frame was the next screen refresh. Xvfb has no refresh to wait for,
-  so the budget stood for one at 60 Hz with 16.7 ms until ticket #79 set it to 36 ms for the graphics card (the
-  last bullet), and it asks that each key is presented in one frame: the frame drawn after a key holds the edit and
-  the caret together, so a key in one frame never shows its glyph without its caret. A key's own frame is the first
-  presented after it whose work started after the key arrived, since the app handles a key and draws on one thread;
-  the key is in one frame when no frame drawn before it was presented first. The time to its frame is to its own
-  frame, and frames after it belong to other animations, such as the chrome fading as typing hides it (#138), so
-  they are not counted against the key. It lets 1 key in 100 over the
-  budget, because drawing and presenting are most of the time and a frame the platform is slow to take would
-  otherwise fail the check on noise; on the processor the slowest of 1,000 keys took 15.0 ms.
-- The provisional budget for saving was 5 ms. The measured budget is tighter for 95 saves in 100 and lets 5 in 100
-  go over it, as reading does: a save is about a millisecond, but the first of a run, which finds the library file
-  cold, reached 4.8 ms, and one slow save would otherwise fail the check on noise. It is measured by
-  `measure-saving` through `notebook-library`, on the code the app runs when a save is due, and not in the real
-  program, whose save shows only as part of a wake.
-- Scrolling is slower with kinds and formats drawn, 0.28 to 0.43 frames in 100 against 0.04 to 0.23 from the
-  skeleton, and still within its budget, though with less room than the budget was set to leave. Every slow frame was still one that read and laid out blocks while waiting
-  for storage.
-- Select All in the 8,200-block note has no budget. It takes 1.02 to 1.08 s from the key to its frame over five
-  runs, nearly all of it in handling the key, which reads the whole note and lays out every block of it; a profile
-  puts about three quarters of that in shaping and breaking the text into lines, and under 1 in 100 in SQLite
-  (`docs/not-yet.md`).
-- Two budgets failed at 13 px in one run, and neither was raised. Scrolling fast: every one of the 207 frames over
-  16.7 ms was one of the 635 in which the app read and laid out a screen of blocks while waiting for storage, whose
-  app part had a median of 7.3 ms. Since the app reads ahead of the scroll without waiting and lays out at most 16
-  blocks in a frame (`docs/design/storage.md`, "Reading ahead of a scroll"), no frame of three runs went over
-  16.7 ms, none drew paper in place of blocks, and the app's part of a frame took 7.4 ms at the longest. The budget
-  for paper is 0 frames, since none of about 47,000 frames drew any; the budget for the app's part was 10 ms, a third
-  above the slowest, until ticket #79 set it to 24 ms for the graphics card (the last bullet). Handing the input method its surrounding text and caret, which happens in about 9 frames in 10
-  while scrolling, takes 0.02 ms a frame on average and 0.1 ms at most, so it costs nothing worth cutting. The cold
-  open on a first launch: three runs measured 57.2 to 57.6 ms, so the one run at 74.5 ms carried a few slow launches
-  and the budget holds.
-- On the graphics card (ticket #79), what grew and why. A cold open waits for the graphics card: its device takes
-  about 45 to 50 ms, the shaders 156 ms on a first launch after an install and 10 ms once the kept pipelines are
-  found, and the first frame's drawing about 43 ms, most of it the kernel making the graphics memory ready, which
-  every launch pays (`docs/research/renderer-cold-open.md`). A frame's drawing is mostly the processor's: building
-  vello_gpu's scene and preparing every glyph again, about 20 ms for a key's frame of a full screen of the large
-  library, against about 6 ms for the processor renderer with its four worker threads, until ticket #120 kept
-  drawn glyphs in the glyph atlas (the next bullet). Scrolling presents about 5,400 frames where Xvfb took about 15,700, since the
-  compositor paces them at 60 Hz; fewer frames each take in more, so the app's part of the longest grew from 7.4 to
-  14 to 18 ms. The owner accepted slower numbers on this machine (ADR 0010), and the budgets record them.
-- With the glyph atlas (ticket #120), what changed and why. Both targets keep each drawn glyph in vello's glyph atlas
-  and draw it from there in later frames, instead of turning its outline into strips for every frame. A key's frame
-  draws in about 6 ms where it took 20, and a frame of fast scrolling in about 4 where it took 7. The cold open is
-  unchanged: the first frame's glyphs are all new to the atlas, and the shaders' feature it needs was already on for
-  emoji. The budgets stay as ticket #79 set them, because the Mac and the iPhone, which share them, have not been
-  measured with the atlas. The app's own part grew in every run with the atlas, though it does not touch it: the
-  edit by about 0.4 ms for 95 keys in 100, and the longest app part while scrolling to 18 to 21 ms
-  (`docs/research/key-to-glass.md`, "Linux, with the glyph atlas").
-- With the info sidebar open (ticket #128). Since then the scrolling measurement opens the info sidebar with
-  Ctrl+2 before the wheel turns, so every frame also places and draws a header of dates beside each note in view.
-  On 22 November 2026, with other work on the machine, one run of 6,144 frames had 1.97 in 100 over 16.7 ms, the
-  median frame 5.8 ms and the app's part 18.7 ms at the longest; a run the same hour with the key arriving after the
-  wheel had started had 1.04 in 100. Every budget holds.
-- What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
-  reading, a real reboot and screens beyond 1200 × 900.
-- The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22
-  November 2026): nothing waits between handling the key and drawing, the present takes 0.17 ms, and building
-  vello_gpu's scene from the display list on the processor takes 18.5 ms of the 20; the graphics card then needs 2.7
-  ms. A key's frame could not reach the refresh after the key until building the scene was several times faster.
-  Since ticket #120 it draws in about 6 ms, so it can; which refresh it reaches is not measured.
-
-### On the Mac
-
-Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on
-the built-in Retina display marked for agents (60 Hz, a scale of 2, leased alone), with the same large generated
-library, the program built in release and drawing on the graphics card. No key can be posted to the program from an
-agent's session, so typing goes through the host's driven window: each key enters where `keyDown:` hands it on and
-is followed at once by a layout pass that draws and presents its frame, and the time to the frame is to the end of
-presenting into the `CAMetalLayer`, not to the glass. The same budgets apply, the ones set on Linux's graphics card since ticket #79; the cold open has none on the Mac.
-
-| What | Budget | On the Mac |
-|---|---|---|
-| The work for one keystroke | 95 in 100 within 3 ms | 95 in 100 within 0.45 ms; the slowest 2.48 ms |
-| A key press to its frame | 99 in 100 within 36 ms, each in one frame (16.7 ms when measured) | 99 in 100 within 5.99 ms, every key in one frame; the slowest 27.06 ms, of which drawing on the graphics card 24.4 ms |
-| Saving 3 unsaved blocks | 95 in 100 within 3 ms | 95 in 100 within 1.09 ms; the slowest 2.62 ms, the first save |
-| Cold open, a later launch: from spawning the process to its first frame presented, the median of 10 | none | 170.2 ms, from 149.9 to 176.8; about 85 ms of it is `AppKit` launching before the window exists. A first launch, which compiles the graphics card's shaders, took 1.27 s (ADR 0010) |
-| Select All in the 8,200-block note | none | 569.5 ms from the key to its frame, 559.2 ms of it handling the key |
-
-- The driven window reads each frame it presents back from the graphics card. Until 20 November 2026 turning those
-  rows from BGRA into RGBA took about 44 ms a frame in release on the M1, so between keys 50 ms apart the processor
-  never went idle and kept its clocks up. Merge `0eb4981` (#111) made it take about 1 ms, and the Mac now idles
-  between keys, as it does while a person types into the app, which reads nothing back. Measured on 21 and 22
-  November 2026 at one sitting: the work for one keystroke 95 in 100 within 1.43 to 1.50 ms and a key press to its
-  frame 99 in 100 within 17.88 to 20.90 ms (median 13.7 to 14.8 ms) on `phase-1-fixes`, every key in one frame;
-  0.43 to 0.47 ms and 6.20 to 7.58 ms (median 5.3 to 5.5 ms) on the commit the table was measured at and on
-  `phase-1-fixes` with the old conversion; 0.45 ms and 11.30 ms (median 5.35 ms) with the new conversion followed
-  by a 44 ms busy wait. The app's own code did not slow down: the table's figures are those of a Mac kept busy.
-- The time to the frame presented is not the time to the glass (`docs/research/key-to-glass.md`, 22 November 2026,
-  from the drawable's presented time through a patched wgpu-hal, with keys sent through `keyDown:` inside the real
-  program). AppKit lays a key's frame out in the turn that handled it, 0.35 ms later, and building vello_gpu's scene
-  takes 12 to 14.5 ms of the drawing. The window server then takes at least 16 to 17.5 ms from the present to the
-  glass, and 29 to 33 typically, so a key reaches the glass a median of 47 to 50 ms after it, at the third refresh
-  after the key for about half the keys and the fourth for most of the rest; an empty frame reaches it at the second
-  at the soonest. Laying out at once and presenting without the transaction changed nothing.
-
-### In the iOS simulator
-
-Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
-(402 × 874 points, a scale of 3), with the large generated library, at the text size of 17 the app opens at on iOS,
-the program built in release and drawing on the graphics card, from the frame log (`NOTEBOOK_FRAME_LOG`). The keys
-were typed through the simulator's hardware keyboard (idb), so each reached the app through UIKit's `insertText:`,
-and the time to its frame is from that call to the end of presenting into the `CAMetalLayer` in the next layout
-pass, which UIKit runs at its next screen refresh, not to the glass. A simulator is not a phone, so these are not
-budgets; the same budgets as on the Mac are set beside them.
-
-| What | Budget | In the simulator |
-|---|---|---|
-| A key press to its frame | 99 in 100 within 36 ms, each in one frame | 99 in 100 within 21.0 ms over 175 keys, the median 16.3 ms and 95 in 100 within 18.7 ms, each in one frame; the slowest 40.6 ms. The frame itself takes a median of 0.06 ms of the app's and 3.4 ms of drawing on the graphics card (95 in 100 within 4.0 ms): the rest is waiting for UIKit's next layout pass |
-| Cold open, a later launch: from the process starting to its first frame presented | none | 506.1 to 526.1 ms over nine launches, about 410 ms of it UIKit launching the app before the scene exists, 15 to 20 ms from the scene's window to the first frame |
-| Cold open, a first launch after installing: the same, while the graphics card compiles its shaders | none | 1.75, 1.98 and 1.75 s over three installs, of which the shaders 1.66 to 1.87 s (ADR 0010); the simulator's Metal device runs vello_gpu with no patch |
-
-- Since 22 November 2026 a turn in which the person typed runs the layout pass before Core Animation commits
-  (`host_ios::TypingTurn`), rather than at UIKit's next update, which came a median of 16.2 ms after the key. The key
-  to its frame presented went from a median of 19.2 to 19.5 ms to 11.8 to 11.9 ms over three runs of 200 keys
-  typed 40 to 70 ms apart, 99 in 100 within 30.9 to 35.5 ms. The commit that carries the frame targets the refresh
-  after the key for 95 keys in 100, against 1 to 2 before (`docs/research/key-to-glass.md`). The table's figures are
-  from before the change.
-
-### Scrolling on the Mac
-
-The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
-reference a person compares the app with. `tools/compare-scrolling-mac.sh` plays each scroll on the app and on
-`NSTextView` showing the same library's text, on the large generated library at the default text size, in a 1200 × 900
-point window on the display marked for agents (the M1's built-in display, 60 Hz, a scale of 2), and prints whether the
-app is within it. It is not part of `livetree task speed`, which runs on Linux.
-
-| What | Budget | Measured, the app and `NSTextView` |
-|---|---|---|
-| Frames late after input: frames that reached the screen at a later refresh than the first one after the earliest input they showed, a kept frame (ADR 0013) showing none | at most 1 more than `NSTextView`'s in the same run, for every scroll | a trackpad drag 1 and 1 of 60; a wheel 1 and 1 of 20; past the start 10 of 15 and 11 of 16; past the end 11 of 15 and 11 of 16; a drag of the scroll bar 36 of 42 and 21 of 44, over the budget |
-| Frames that drew no blocks, in any scroll of the large library | 0 | 0 in every scroll; 0 of 145 in a drag of the scroll bar |
-| The notes drawn with the bounce: how far a frame drew them from where the scroll view's place past an end put them | within 1 point | within 0.5 points |
-
-- The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
-  scrolls play one input a refresh. One more frame leaves room for one frame the trace counts at the edge of a refresh.
-- The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and issue #474 holds it.
-- On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
-  this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
-  both, so what changed is the Mac or how it was loaded, not the app.
-- The bounce is compared with `NSScrollView` over a plain document view, which it equals after every input;
-  `NSTextView` goes 6 to 11 points further (`docs/research/macos-scrolling.md`, "The bounce").
+Speed is a requirement: each measured part of the program is held to a budget, and a change that goes over one fails
+`livetree task speed`. A budget is set from three runs, a fifth to a half above the slowest, so that a change that
+slows the program down fails and the noise between runs does not, and a budget only tightens; raising one is asked of
+the owner. The budgets are code, in `xtask/src/speed_budgets.rs`. Each budget that
+`livetree task speed` holds is tied by the compiler to the measurement that reads it. The Mac's budgets for a scroll,
+for a frame and for a cold open are not: `tools/compare-scrolling-mac.sh` and `tools/speed-mac.sh` read them by name
+through `cargo xtask speed-budget`, and the script driver and the script refuse a run that lacks one only when they
+run (`docs/not-yet.md`). The simulator's budgets for a frame are read the same way, by `tools/measuring-simulator.sh`,
+and held to the measuring build's own sections: its pans, scrolls and typing, not its test draws. The runs every
+budget was set from, with their dates, machines and tickets, are in `docs/speed-measurements.md`.
 
 ## Build speed
 
 - **Heavy and stable below, edited and light above.** The graphics and windowing libraries compile once and are not
   rebuilt for a change to Notebook code (rule 3).
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
-- **The daily loop needs no graphics card.** Tests of shared code run on the test host and `drawing-vello`'s
+- **The daily loop needs no graphics card.** Tests of shared code run on the test host and `drawing-skia`'s
   processor target, and no test makes a device; the one check that does is its own task, `graphics-card-pixels`.
   The graphics card target is built with the feature `vulkan` on Linux, which `host-linux` turns on, so a build of the
-  workspace on Linux compiles wgpu, naga and vello_gpu once, in an adapter below every Notebook crate (rule 3), and
-  links them into every test program that uses `drawing-vello`, without calling them.
+  workspace on Linux links Skia's Ganesh and Vulkan files once, in an adapter below every Notebook crate (rule 3),
+  into every test program that uses `drawing-skia`, without calling them.
 - **One test program per crate,** because each test file is otherwise a separate link.
 - **Libraries are optimised in the dev profile** (`opt-level = 2` for every package outside the workspace). Text
   shaping and SQLite built without optimisation made a script that scrolls the large generated library take over a

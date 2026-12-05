@@ -5,10 +5,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 pub const SMALL_LAYERS: &str = r#"
-adapters = ["drawing-vello"]
+adapters = ["drawing-skia"]
 test-only = ["notebook-test-support"]
 tools = ["xtask"]
-kit = ["geometry", "drawing", "drawing-vello"]
+kit = ["geometry", "drawing", "drawing-skia"]
 
 [layers]
 0 = ["geometry", "notebook-model"]
@@ -18,8 +18,8 @@ kit = ["geometry", "drawing", "drawing-vello"]
 
 [[heavy]]
 kind = "graphics"
-libraries = ["wgpu", "vello_*"]
-crates = ["drawing-vello"]
+libraries = ["winit", "skia-*"]
+crates = ["drawing-skia"]
 "#;
 
 pub const SMALL_PICTURE: &str = "# Architecture
@@ -33,7 +33,7 @@ pub const SMALL_PICTURE: &str = "# Architecture
 0  geometry          notebook-model
 
 adapters, used only by layer 3 and by tests:
-   drawing-vello
+   drawing-skia
 
 used only by tests and tools:
    notebook-test-support
@@ -58,10 +58,10 @@ pub fn small_workspace(name: &str) -> Fixture {
         .member("drawing", &["geometry"])
         .member("notebook-view", &["notebook-model", "geometry"])
         .member("notebook-app", &["notebook-view", "drawing"])
-        .member("drawing-vello", &["drawing", "wgpu"])
-        .library("wgpu", &[])
+        .member("drawing-skia", &["drawing", "winit"])
+        .library("winit", &[])
         .member("notebook-test-support", &["notebook-app"])
-        .member("notebook-desktop", &["notebook-app", "drawing-vello"])
+        .member("notebook-desktop", &["notebook-app", "drawing-skia"])
         .member("xtask", &["notebook-test-support"])
 }
 
@@ -76,6 +76,7 @@ struct Package {
     location: PackageLocation,
     dependencies: Vec<String>,
     dev_dependencies: Vec<String>,
+    features: Vec<String>,
 }
 
 pub struct Fixture {
@@ -194,6 +195,12 @@ impl Fixture {
         self
     }
 
+    /// Gives a package a feature that turns on nothing else, for a dependency named `package/feature` to turn on.
+    pub fn feature(mut self, package: &str, feature: &str) -> Self {
+        self.package_mut(package).features.push(feature.to_owned());
+        self
+    }
+
     pub fn dependency(mut self, from: &str, to: &str) -> Self {
         self.package_mut(from).dependencies.push(to.to_owned());
         self
@@ -214,6 +221,7 @@ impl Fixture {
             location,
             dependencies: dependencies.iter().map(|&d| d.to_owned()).collect(),
             dev_dependencies: Vec::new(),
+            features: Vec::new(),
         });
         self
     }
@@ -235,9 +243,17 @@ impl Fixture {
     }
 
     pub fn speed(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("speed", arguments)
+    }
+
+    pub fn speed_budget(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("speed-budget", arguments)
+    }
+
+    fn run_xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {
         self.write();
         let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
-            .arg("speed")
+            .arg(command)
             .args(arguments)
             .current_dir(&self.root)
             .output()
@@ -407,15 +423,27 @@ impl Fixture {
         self.write_dependencies(&mut manifest, &package.dependencies);
         manifest.push_str("\n[dev-dependencies]\n");
         self.write_dependencies(&mut manifest, &package.dev_dependencies);
+        manifest.push_str("\n[features]\n");
+        for feature in &package.features {
+            writeln!(manifest, "{feature} = []").unwrap();
+        }
         fs::write(directory.join("Cargo.toml"), manifest).unwrap();
     }
 
     fn write_dependencies(&self, manifest: &mut String, dependencies: &[String]) {
         for dependency in dependencies {
-            let path = self.package_directory(dependency);
+            let (name, features) = dependency
+                .split_once('/')
+                .map_or((dependency.as_str(), ""), |(name, feature)| (name, feature));
+            let path = self.package_directory(name);
+            let features = if features.is_empty() {
+                String::new()
+            } else {
+                format!(", features = [\"{features}\"]")
+            };
             writeln!(
                 manifest,
-                "{dependency} = {{ path = \"{}\" }}",
+                "{name} = {{ path = \"{}\"{features} }}",
                 path.display()
             )
             .unwrap();

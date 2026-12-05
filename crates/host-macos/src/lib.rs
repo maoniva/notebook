@@ -57,6 +57,7 @@ use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling,
 };
 
+pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
@@ -120,13 +121,20 @@ pub struct WindowOptions {
     /// presented, with the time since the program started, the wall clock and how long each frame took, and for
     /// each move of the scroll view, for measuring.
     pub frame_log: Option<Instant>,
-    /// The app's own cache folder. The macOS host keeps nothing there: wgpu keeps no compiled pipelines on Metal,
-    /// and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
+    /// The app's own cache folder. The macOS host keeps nothing there: Skia is given no cache of its compiled
+    /// pipelines, and Metal keeps the shaders it compiled in a cache of its own for each app (`docs/not-yet.md`).
     pub cache_folder: Option<PathBuf>,
+    /// What the host does so that the frames of a first use draw without a stutter. The macOS host draws the warm-up
+    /// frame off the screen before its first frame when asked, and keeps no pipelines, since Skia keeps none on the
+    /// Mac (`docs/not-yet.md`).
+    pub first_use: FirstUse,
     /// The app's own data folder. The macOS host keeps no secrets there: it keeps them in the keychain when the app
     /// is signed with a profile that lets it reach iCloud Keychain, and has no key store otherwise
     /// ([`macos_abilities`]).
     pub data_folder: Option<PathBuf>,
+    /// A file for each frame presented drawn on the processor too, which the Linux host writes for a check of the
+    /// real program. The macOS host writes none (`docs/not-yet.md`).
+    pub processor_frame_file: Option<PathBuf>,
 }
 
 /// Why [`run`] returned at once: the program does not run on macOS.

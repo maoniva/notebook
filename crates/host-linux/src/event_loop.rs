@@ -28,8 +28,6 @@ use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
 use host_shared::FrameLog;
 
-const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
-
 /// Opens one window and runs `app` in it until the app closes it.
 ///
 /// The graphics card is made ready on a thread of its own while the window opens, and the app is started once the
@@ -44,12 +42,8 @@ const PIPELINES_FOLDER: &str = "graphics-card-pipelines";
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     let app_made = Instant::now();
-    let preparation = WindowDrawingPreparation::start(
-        options
-            .cache_folder
-            .as_ref()
-            .map(|folder| folder.join(PIPELINES_FOLDER)),
-    );
+    let preparation =
+        WindowDrawingPreparation::start(options.first_use.clone(), options.cache_folder.as_deref());
     let event_loop = EventLoop::new().map_err(RunError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
@@ -115,12 +109,15 @@ impl<A: App> DesktopLoop<A> {
             frame_log.window_opened();
         }
         let mut host = WindowHost::new(app, surface_size(&*window), self.now());
-        let drawing = WindowDrawing::new(
+        let mut drawing = WindowDrawing::new(
             preparation,
             &window,
             host.frame_size(),
             self.frame_log.as_ref(),
         )?;
+        if let Some(file) = &self.options.processor_frame_file {
+            drawing.write_processor_frames_to(file.clone());
+        }
         let proxy = event_loop.create_proxy();
         host.signal_thread_wakes_with(move || proxy.wake_up());
         if let Some(clipboard) = X11Clipboard::connect() {
@@ -192,7 +189,11 @@ impl<A: App> DesktopLoop<A> {
                 }
             }
             WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime), now),
-            WindowEvent::RedrawRequested => present_frame(open, self.frame_log.as_mut(), now),
+            WindowEvent::RedrawRequested => {
+                if let Err(error) = present_frame(open, self.frame_log.as_mut(), now) {
+                    self.error.replace(Some(error));
+                }
+            }
             _ => {}
         }
     }
@@ -263,6 +264,10 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
     ) {
         let arrived = Instant::now();
         self.pass_window_event(&event);
+        if self.error.borrow().is_some() {
+            event_loop.exit();
+            return;
+        }
         self.after_events(event_loop);
         if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
             frame_log.key_pressed(arrived, Instant::now());
@@ -336,18 +341,27 @@ fn modifiers_of(state: ModifiersState) -> Modifiers {
 
 fn present_frame<A: App>(
     open: &mut OpenWindow<A>,
-    frame_log: Option<&mut FrameLog>,
+    mut frame_log: Option<&mut FrameLog>,
     now: HostTime,
-) {
+) -> Result<(), RunError> {
     let frame_started = Instant::now();
     let frame = open.host.frame(now);
     let frame_drawn = Instant::now();
     let presented = open.drawing.draw(&frame, open.host.frame_size());
-    if presented.is_err() {
-        open.window.request_redraw();
+    let processor_frame = if presented.is_ok() {
+        open.drawing.write_processor_frame(&frame)
+    } else {
+        Ok(())
+    };
+    if let Err(not_written) = &processor_frame {
+        eprintln!("notebook: the processor frame: {not_written}");
     }
-    if let Some(frame_log) = frame_log {
-        match presented {
+    let pipelines_not_kept = open.drawing.take_pipelines_not_kept();
+    if let Some(frame_log) = frame_log.as_deref_mut() {
+        for why in pipelines_not_kept {
+            frame_log.happening("pipeline not kept", &why);
+        }
+        match &presented {
             Ok(()) => {
                 frame_log.frame_presented(frame_started, frame_drawn);
                 log_frame_sizes(frame_log, &frame, open.drawing.size(), &*open.window);
@@ -357,6 +371,17 @@ fn present_frame<A: App>(
             }
         }
     }
+    let Err(not_presented) = presented else {
+        return Ok(());
+    };
+    if not_presented.needs_another_renderer() {
+        open.drawing
+            .draw_with_software_driver(&not_presented, frame_log.as_deref())?;
+        open.window.request_redraw();
+    } else if not_presented.is_worth_drawing_again_at_once() {
+        open.window.request_redraw();
+    }
+    Ok(())
 }
 
 const fn is_key_press(event: &WindowEvent) -> bool {

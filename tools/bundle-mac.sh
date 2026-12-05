@@ -1,6 +1,7 @@
 #!/bin/sh
 # Makes the macOS app bundle "Notebook" (com.maoniva.notebook) from a notebook-desktop binary built for
-# macOS, with the icon from assets/icon, marked as able to draw at the screen's full resolution, and signed ad hoc.
+# macOS, with the icon from assets/icon and the licences from assets/licences in Contents/Resources/Licences, marked
+# as able to draw at the screen's full resolution, and signed ad hoc.
 # tools/bundle-mac-linux.sh makes the same bundle on Linux.
 #
 # Usage: tools/bundle-mac.sh <notebook-desktop binary> <app bundle to make, ending in .app>
@@ -29,6 +30,8 @@ trap 'rm -rf "$scratch"' EXIT
 rm -rf "$bundle"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 cp "$binary" "$bundle/Contents/MacOS/notebook-desktop"
+mkdir -p "$bundle/Contents/Resources/Licences"
+cp "$repository_root"/assets/licences/*.txt "$bundle/Contents/Resources/Licences/"
 xcrun actool "$repository_root/assets/icon/AppIcon.icon" --compile "$bundle/Contents/Resources" \
     --platform macosx --minimum-deployment-target 13.0 --target-device mac --app-icon AppIcon \
     --output-partial-info-plist "$scratch/icon.plist" >/dev/null

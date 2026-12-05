@@ -1,4 +1,4 @@
-//! What every host shares: the frame log, the rules for where an app's data folder and the platform's emoji font are, the preferences a host
+//! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data folder and the platform's emoji font are, the preferences a host
 //! reports while it reads none from its platform, the traits a host's clipboard, haptics and key store stand behind, the input
 //! method's events and the wheel's deltas, and the rules for wakes from another thread.
 //!
@@ -14,6 +14,7 @@ pub mod data_folder;
 /// A file named here is opened, never searched for: the system's fonts are not scanned.
 pub mod emoji_font;
 mod fallback_preferences;
+mod first_use;
 mod frame_log;
 mod key_store_check;
 mod platform_clipboard;
@@ -22,6 +23,7 @@ mod platform_key_store;
 mod thread_wakes;
 
 pub use fallback_preferences::fallback_preferences;
+pub use first_use::{FirstUse, FirstUseArrangement};
 pub use frame_log::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 pub use key_store_check::{
     KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, UnavailableKeyStore, check_key_store,

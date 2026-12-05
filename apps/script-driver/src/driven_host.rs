@@ -1,23 +1,25 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::File;
-use std::io::Write as _;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::{Point, Scale, Size};
 use host_contract::{
     EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
     Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
     ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
-use host_driving::driven::{DrivenWindow, DrivenWindowOptions, InputMethodEvent, WheelDelta};
+use host_driving::driven::{
+    DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
+};
 use notebook_app::NotebookApp;
 use notebook_test_support::{
     DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp, WatchedNotebook,
 };
 
+use crate::driven_report::DrivenReport;
 use crate::presented_frames::PresentedFrames;
 
 /// The host abilities of the host this driver drives.
@@ -29,6 +31,7 @@ pub struct DrivenScript<'a> {
     pub script: &'a Path,
     pub output_folder: &'a Path,
     pub step_not_taken: Rc<RefCell<Option<String>>>,
+    pub stored_images_skipped: Rc<Cell<usize>>,
 }
 
 /// Opens the platform's host's driven window for the scene's `state` as a script host, for `driven`.
@@ -39,6 +42,7 @@ pub fn open_driven_host(
 ) -> Result<Box<dyn ScriptHost>, String> {
     let mut host = DrivenHost::open(app, state, driven.script, driven.output_folder)?;
     host.step_not_taken = Rc::clone(&driven.step_not_taken);
+    host.stored_images_skipped = Rc::clone(&driven.stored_images_skipped);
     Ok(Box::new(host))
 }
 
@@ -50,9 +54,10 @@ const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 /// events arrive, and every frame it presents is saved.
 pub struct DrivenHost {
     window: DrivenWindow<WatchedApp<LastFrameKept>>,
-    report: File,
+    report: DrivenReport,
     frames: PresentedFrames,
     step_not_taken: Rc<RefCell<Option<String>>>,
+    stored_images_skipped: Rc<Cell<usize>>,
 }
 
 impl DrivenHost {
@@ -69,7 +74,10 @@ impl DrivenHost {
         };
         std::fs::create_dir_all(output_folder).map_err(unwritable)?;
         let frame_log = File::create(output_folder.join("frame-log.txt")).map_err(unwritable)?;
-        let report = File::create(output_folder.join("report.txt")).map_err(unwritable)?;
+        let report = DrivenReport::starting(
+            File::create(output_folder.join("report.txt")).map_err(unwritable)?,
+            script,
+        );
         let window = DrivenWindow::open(
             WatchedApp::new(WatchedNotebook::Plain(app), LastFrameKept::default()),
             DrivenWindowOptions {
@@ -86,8 +94,8 @@ impl DrivenHost {
             frames: PresentedFrames::new(output_folder),
             report,
             step_not_taken: Rc::default(),
+            stored_images_skipped: Rc::default(),
         };
-        host.write_report_header(script);
         let opened = host.window.state();
         if (opened.abilities, opened.preferences) != (state.abilities, state.preferences) {
             return Err(format!(
@@ -106,27 +114,7 @@ impl DrivenHost {
 
     /// Writes `line` to the report.
     pub fn write_report(&mut self, line: &str) {
-        if let Err(error) = writeln!(self.report, "{line}") {
-            eprintln!("notebook-script-driver: the report cannot be written: {error}");
-        }
-    }
-
-    fn write_report_header(&mut self, script: &Path) {
-        for line in [
-            format!("Script: {}", script.display()),
-            "Window: a real one, opened by the host's DrivenWindow through the platform's window system, with the \
-             program's storage thread; the host's clock moves only with the script"
-                .to_owned(),
-            "Input: each step's input is given to the host's DrivenWindow, where the platform's events arrive; \
-             nothing is posted to the system"
-                .to_owned(),
-            "Frames: each is the image the host drew and presented to the window, saved as the host presented it; \
-             nothing is read back from the screen"
-                .to_owned(),
-            String::new(),
-        ] {
-            self.write_report(&line);
-        }
+        self.report.write(line);
     }
 
     fn save_presented_frame(&mut self) -> Result<(), String> {
@@ -447,6 +435,19 @@ impl ScriptHost for DrivenHost {
 
     fn frames_drawn_on(&self) -> DrawnOn {
         DrawnOn::GraphicsCard
+    }
+
+    fn skip_stored_image(&mut self, name: &str) -> bool {
+        if STORED_IMAGES_COMPARED {
+            return false;
+        }
+        self.stored_images_skipped
+            .set(self.stored_images_skipped.get() + 1);
+        self.write_report(&format!(
+            "  the stored image {name} is skipped: the platform draws the glyphs, and a stored image holds \
+             FreeType's"
+        ));
+        true
     }
 
     fn step_starting(&mut self, line: usize, text: &str) {

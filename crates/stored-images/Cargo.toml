@@ -1,6 +1,6 @@
 [package]
 name = "stored-images"
-description = "Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, and which scripts' stored images UPDATE_STORED_IMAGES writes."
+description = "Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, and which scripts' stored images, or a renderer's own test images, UPDATE_STORED_IMAGES writes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ test = false
 doctest = false
 
 [[bin]]
-name = "graphics-card-channel-difference"
-path = "src/bin/graphics_card_channel_difference.rs"
+name = "graphics-card-pixel-rule"
+path = "src/bin/graphics_card_pixel_rule.rs"
 test = false
 doctest = false
 

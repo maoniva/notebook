@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -23,16 +23,17 @@ impl FramesDrawnBy {
     }
 }
 
-/// What preparing the graphics card gave: what draws the frames, and how long making its `device` and compiling its
-/// `shaders` took.
+/// What preparing the graphics card gave: what draws the frames, and how long making its `device` and then the
+/// `renderer` on it took.
 #[derive(Clone, Copy, Debug)]
 pub struct GraphicsCardPreparation {
     /// What draws the frames.
     pub drawn_by: FramesDrawnBy,
     /// How long making the device took.
     pub device: Duration,
-    /// How long compiling the shaders took.
-    pub shaders: Duration,
+    /// How long making the renderer ready on the device took: making Skia's context, which compiles no pipeline until
+    /// its first use.
+    pub renderer: Duration,
 }
 
 /// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
@@ -41,6 +42,7 @@ pub struct FrameLog {
     program_started: Instant,
     program_started_unix: Option<Duration>,
     presented_frames: u64,
+    frames_drawn_by: Cell<Option<FramesDrawnBy>>,
     destination: RefCell<Box<dyn Write>>,
 }
 
@@ -71,6 +73,7 @@ impl FrameLog {
             program_started,
             program_started_unix,
             presented_frames: 0,
+            frames_drawn_by: Cell::new(None),
             destination: RefCell::new(destination),
         }
     }
@@ -103,12 +106,22 @@ impl FrameLog {
         self.write_moment("window opened", Instant::now());
     }
 
-    /// Counts a frame presented now, and writes how long the app's part and the drawing took.
+    /// Counts a frame presented now, and writes how long the app's part and the drawing took, and, once a graphics
+    /// card was made ready, whether the software driver drew it.
     pub fn frame_presented(&mut self, frame_started: Instant, frame_drawn: Instant) {
         self.presented_frames += 1;
         let presented = Instant::now();
+        let drawn_by = self
+            .frames_drawn_by
+            .get()
+            .map_or(String::new(), |drawn_by| {
+                format!(
+                    " software_driver={}",
+                    drawn_by == FramesDrawnBy::SoftwareDriver
+                )
+            });
         self.write_line(&format!(
-            "frame {} presented: {} app_ms={:.3} draw_ms={:.3}",
+            "frame {} presented: {} app_ms={:.3} draw_ms={:.3}{drawn_by}",
             self.presented_frames,
             self.times_of(presented),
             milliseconds_between(frame_started, frame_drawn),
@@ -137,6 +150,26 @@ impl FrameLog {
         ));
     }
 
+    /// Writes that the warm-up frame was drawn, in the time it took, with how many kept pipelines were read for it
+    /// where the host keeps them, or why it was not drawn.
+    pub fn warm_up_frame_drawn(
+        &self,
+        drawn: Result<Duration, String>,
+        kept_pipelines_read: Option<usize>,
+    ) {
+        let details = match drawn {
+            Ok(took) => {
+                let milliseconds = format!("ms={:.3}", took.as_secs_f64() * 1000.0);
+                match kept_pipelines_read {
+                    Some(read) => format!("{milliseconds} kept_pipelines_read={read}"),
+                    None => milliseconds,
+                }
+            }
+            Err(why) => why,
+        };
+        self.happening("warm-up frame drawn", &details);
+    }
+
     /// Writes that the graphics card is ready, with what its `preparation` says, and the renderer's `details`.
     ///
     /// The field `software_driver=true|false` comes right after the times, written here whatever renderer the host
@@ -146,16 +179,17 @@ impl FrameLog {
         let GraphicsCardPreparation {
             drawn_by,
             device,
-            shaders,
+            renderer,
         } = preparation;
         let separator = if details.is_empty() { "" } else { " " };
+        self.frames_drawn_by.set(Some(drawn_by));
         let software_driver = drawn_by == FramesDrawnBy::SoftwareDriver;
         self.happening(
             "graphics card ready",
             &format!(
-                "software_driver={software_driver} {details}{separator}device_ms={:.3} shaders_ms={:.3}",
+                "software_driver={software_driver} {details}{separator}device_ms={:.3} renderer_ms={:.3}",
                 milliseconds(device),
-                milliseconds(shaders)
+                milliseconds(renderer)
             ),
         );
     }

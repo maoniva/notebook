@@ -14,10 +14,12 @@
 pub mod window {
     #[cfg(target_os = "linux")]
     pub use host_linux::{
-        WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run,
+        FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
+        emoji_font, run,
     };
     #[cfg(target_os = "macos")]
     pub use host_macos::{
-        WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run,
+        FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
+        emoji_font, run,
     };
 }

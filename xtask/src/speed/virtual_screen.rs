@@ -34,6 +34,7 @@ pub struct VirtualScreen {
     runtime_folder: PathBuf,
     cache_folder: PathBuf,
     data_home: PathBuf,
+    program_environment: Vec<(String, String)>,
 }
 
 impl VirtualScreen {
@@ -93,6 +94,7 @@ impl VirtualScreen {
             bus_address,
             cache_folder: folder.join("program-cache"),
             data_home: folder.join("program-data"),
+            program_environment: Vec::new(),
             runtime_folder,
         })
     }
@@ -128,9 +130,21 @@ fn wait_until_settled(runtime_folder: &Path) -> Result<(), String> {
 }
 
 impl VirtualScreen {
-    /// Empties the program's caches, its kept pipelines and the driver's shaders, as an install leaves them.
+    /// Empties the program's cache folder and the driver's shader cache, as an install leaves them.
     pub fn empty_caches(&self) -> Result<(), String> {
         empty_folder(&self.cache_folder)
+    }
+
+    /// Adds `environment` to the environment of each program launched from now on, in place of what was added
+    /// before.
+    pub fn set_program_environment(&mut self, environment: Vec<(String, String)>) {
+        self.program_environment = environment;
+    }
+
+    /// Ends the input's session, so that the next command starts one on the window open then: for a program
+    /// launched again.
+    pub fn end_input(&mut self) {
+        self.input = None;
     }
 
     /// Sends the session one command of input, as `tools/remote-desktop-input.py` reads them, and waits until it
@@ -180,6 +194,7 @@ impl VirtualScreen {
                 self.cache_folder.join("mesa_shader_cache"),
             )
             .env("NOTEBOOK_FRAME_LOG", "1")
+            .envs(self.program_environment.iter().cloned())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
         let launch_started = unix_milliseconds();

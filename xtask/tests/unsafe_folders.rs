@@ -8,14 +8,14 @@ fn layers_with_unsafe_folders(folders: &str) -> String {
 fn unsafe_outside_the_listed_folders_fails_naming_the_file_and_line() {
     let outcome = small_workspace("unsafe_outside")
         .layers(&layers_with_unsafe_folders(
-            "\"crates/drawing-vello/src/surface\"",
+            "\"crates/drawing-skia/src/surface\"",
         ))
         .file(
             "crates/notebook-view/src/lib.rs",
             "pub fn word() -> &'static str {\n    \"unsafe\"\n}\n\npub unsafe fn raw() {}\n",
         )
         .file(
-            "crates/drawing-vello/src/surface/mod.rs",
+            "crates/drawing-skia/src/surface/mod.rs",
             "pub unsafe fn present() {}\n",
         )
         .check(&["unsafe"]);
@@ -34,10 +34,10 @@ fn unsafe_outside_the_listed_folders_fails_naming_the_file_and_line() {
 fn unsafe_in_a_listed_folder_passes() {
     let outcome = small_workspace("unsafe_inside")
         .layers(&layers_with_unsafe_folders(
-            "\"crates/drawing-vello/src/surface\"",
+            "\"crates/drawing-skia/src/surface\"",
         ))
         .file(
-            "crates/drawing-vello/src/surface/mod.rs",
+            "crates/drawing-skia/src/surface/mod.rs",
             "pub fn present() {\n    unsafe { std::hint::unreachable_unchecked() }\n}\n",
         )
         .check(&["unsafe"]);

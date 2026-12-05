@@ -710,7 +710,7 @@ checkpoint off the wait, a run of block puts in one statement). The Mac's and th
 checks the size and the budget there (`docs/not-yet.md`). The
 sync thread's own part work reads at most 64 rows for the same reason; its rows are the change queue's and the
 engine's own tables', which no trigger follows. Budgets to add to
-`docs/architecture.md`, measured by `livetree task speed` while 20,000 records of the large generated library are
+`xtask/src/speed_budgets.rs`, measured by `livetree task speed` while 20,000 records of the large generated library are
 pulled and applied:
 
 | What | Budget |

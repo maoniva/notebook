@@ -13,7 +13,10 @@
 # moved by the scroll in what the host told the input method; the surrounding text the input method was told, the
 # text of the blocks around the caret, holds 你好; and Alt+Shift+Up, the key for moving blocks up that GNOME leaves
 # to the window, moves the empty block that Return made after the block ending in 你好 to before that block, so the
-# text the input method is told ends in 你好 and no longer in the empty block after it.
+# text the input method is told ends in 你好 and no longer in the empty block after it. Then the script
+# emoji-are-whole-characters runs in the driven window on the same window system, through the script driver, and
+# passes when its frame is like its stored image, drawn on the processor, under the counted pixel rule, and its frame
+# log says the graphics card drew it: colour emoji from Noto Color Emoji, drawn by FreeType on the graphics card.
 # Run it through `livetree task input-method`, with `x11` or `wayland` after `--` to run one.
 #
 # Usage: tools/input-method-linux.sh [x11|wayland ...]
@@ -24,6 +27,9 @@ tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 runtime_folders=/var/tmp/notebook-rust/runtime
 committed_text="你好"
+emoji_scripts=emoji-are-whole-characters
+script_driver=$repository_root/target/debug/notebook-script-driver
+scripts_folder=$repository_root/crates/notebook-test-support/scripts
 
 if [ "${1:-}" = "--inside" ]; then
     session=$2
@@ -87,12 +93,20 @@ if [ "${1:-}" = "--inside" ]; then
     wc -l <"$output_folder/frames.log" >"$output_folder/lines-before-move"
     send "keys alt+shift+Up"
     sleep 1
+    for script in $emoji_scripts; do
+        script_status=0
+        NOTEBOOK_DRAWN_IMAGES_FOLDER="$output_folder/drawn-images" \
+            "$script_driver" "$scripts_folder/$script.script" "$output_folder/$script" \
+            2>"$output_folder/$script-output.txt" || script_status=$?
+        echo "$script_status" >"$output_folder/$script-status"
+    done
     exit 0
 fi
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
     --bin generate-library
+cargo build --locked -p notebook-script-driver --bin notebook-script-driver
 
 if [ "$#" -eq 0 ]; then
     set -- x11 wayland
@@ -153,6 +167,20 @@ for session in "$@"; do
         echo "On $session: Alt+Shift+Up moved no block. Told before: $told_before_move; after: $told_after_move" >&2
         failed=1
     fi
+    for script in $emoji_scripts; do
+        script_status=$(cat "$output_folder/$script-status" 2>/dev/null || echo "none")
+        script_log=$output_folder/$script/frame-log.txt
+        script_drawn_on=$(grep "^graphics card ready: " "$script_log" 2>/dev/null | tail -n 1 || true)
+        if [ "$script_status" = 0 ] && printf "%s" "$script_drawn_on" | grep -q " software_driver=false " &&
+            ! grep -q "^drawing with the software driver: " "$script_log"; then
+            echo "On $session: $script passed on the graphics card: $script_drawn_on"
+            grep "^frame like " "$output_folder/$script-output.txt" | sed "s/^/On $session: /" || true
+        else
+            echo "On $session: $script did not pass on the graphics card (status $script_status):" \
+                "${script_drawn_on:-no graphics card was made ready}; report: $output_folder/$script/report.txt, output: $output_folder/$script-output.txt" >&2
+            failed=1
+        fi
+    done
     echo "Logs: $output_folder"
 done
 exit "$failed"

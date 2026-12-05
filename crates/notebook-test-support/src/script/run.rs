@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
@@ -411,7 +411,15 @@ impl ScriptRun {
         }
     }
 
-    fn check_frame_like(&self, name: &str) -> Result<(), String> {
+    fn check_frame_like(&mut self, name: &str) -> Result<(), String> {
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected a frame like {name}, but no frame has been drawn"
+            ));
+        }
+        if self.host.skip_stored_image(name) {
+            return Ok(());
+        }
         let image = self
             .host
             .last_frame_image()

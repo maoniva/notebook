@@ -90,7 +90,8 @@ fn the_driver_takes_one_script_and_an_output_folder() {
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
+         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
+         <library-file> <log-file>\n"
     );
 }
 
@@ -105,7 +106,8 @@ fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
         String::from_utf8_lossy(&output.stderr),
         "unknown option --help; usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
+         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
+         <library-file> <log-file>\n"
     );
     assert!(!output_folder.exists());
 }
@@ -120,6 +122,9 @@ fn comparing_two_traces_of_a_drag_names_where_they_differ() {
         Path::new("compare"),
         &folder.join("app-drag-towards-the-end.txt"),
         &folder.join("native-drag-towards-the-end.txt"),
+        Path::new("mac-scrolling-bounce-drawn-within=1"),
+        Path::new("mac-scrolling-late-frames-beyond-the-native-view=1"),
+        Path::new("mac-scrolling-frames-drawing-no-blocks=0"),
     ]);
 
     assert_eq!(output.status.code(), Some(0));
@@ -140,6 +145,25 @@ fn comparing_two_traces_of_a_drag_names_where_they_differ() {
 }
 
 #[test]
+fn a_comparison_missing_one_of_the_mac_s_budgets_is_refused_naming_it() {
+    let folder = Path::new(SCROLL_TRACES_FOLDER);
+
+    let output = run_driver(&[
+        Path::new("compare"),
+        &folder.join("app-drag-towards-the-end.txt"),
+        &folder.join("native-drag-towards-the-end.txt"),
+        Path::new("mac-scrolling-late-frames-beyond-the-native-view=1"),
+        Path::new("mac-scrolling-frames-drawing-no-blocks=0"),
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: no limit was given for the budget mac-scrolling-bounce-drawn-within\n"
+    );
+}
+
+#[test]
 fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() {
     let output = run_driver(&[
         Path::new("trace"),
@@ -154,8 +178,8 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
-         past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end \
-         and by-hand\n"
+         past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end, \
+         notebook-view-scroll, note-list-scroll, typing, first-use and by-hand\n"
     );
 }
 

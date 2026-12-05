@@ -3,6 +3,7 @@ mod native_reference;
 mod scroll_playing;
 mod scroll_tracer;
 mod scroll_tracing;
+mod trace_steps;
 
 use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
 

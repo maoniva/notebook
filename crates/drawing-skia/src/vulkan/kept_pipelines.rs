@@ -1,0 +1,203 @@
+use std::ffi::c_void;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use skia_bindings::{GrContextOptions, GrContextOptions_PersistentCache, SkData, SkString};
+use skia_safe::gpu::ContextOptions;
+
+#[repr(C)]
+struct VirtualMethods {
+    complete_destructor: unsafe extern "C" fn(*mut KeptPipelines),
+    deleting_destructor: unsafe extern "C" fn(*mut KeptPipelines),
+    load: unsafe extern "C" fn(
+        *mut *mut SkData,
+        *mut KeptPipelines,
+        *const SkData,
+    ) -> *mut *mut SkData,
+    store_without_description:
+        unsafe extern "C" fn(*mut KeptPipelines, *const SkData, *const SkData),
+    store: unsafe extern "C" fn(*mut KeptPipelines, *const SkData, *const SkData, *const SkString),
+}
+
+static VIRTUAL_METHODS: VirtualMethods = VirtualMethods {
+    complete_destructor: destroyed,
+    deleting_destructor: destroyed,
+    load,
+    store_without_description,
+    store,
+};
+
+/// The pipelines Ganesh compiles, kept in a folder between launches: each in a file named after its key, which holds
+/// the key and then the pipeline. Ganesh reads one when it would otherwise compile it, and writes each it compiles,
+/// and Vulkan's own pipeline cache when asked to.
+///
+/// It is handed to Ganesh as its `GrContextOptions::PersistentCache`, a C++ class with virtual methods that skia-safe
+/// 0.157 leaves unwrapped (rust-skia/rust-skia#1400). The object is laid out as the Itanium C++ ABI lays out such a
+/// class on x86-64: a pointer to a table of the class's virtual methods in the order the header declares them, the
+/// two destructors first, with `load`'s `sk_sp<SkData>` returned through a pointer passed before `this`. Other
+/// targets pass that pointer elsewhere, so pipelines are kept on x86-64 only (`docs/not-yet.md`).
+#[repr(C)]
+pub struct KeptPipelines {
+    virtual_methods: *const VirtualMethods,
+    folder: PathBuf,
+    read: AtomicUsize,
+    written: AtomicUsize,
+    not_written: Mutex<Vec<String>>,
+}
+
+impl std::fmt::Debug for KeptPipelines {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeptPipelines")
+            .field("folder", &self.folder)
+            .field("read", &self.read)
+            .finish_non_exhaustive()
+    }
+}
+
+impl KeptPipelines {
+    /// Pipelines kept in `folder`, which is made when the first is written, on x86-64, where the object is laid out
+    /// as Ganesh reads it, and none elsewhere.
+    #[must_use]
+    pub fn in_folder(folder: PathBuf) -> Option<Box<Self>> {
+        cfg!(target_arch = "x86_64").then(|| {
+            Box::new(Self {
+                virtual_methods: &raw const VIRTUAL_METHODS,
+                folder,
+                read: AtomicUsize::new(0),
+                written: AtomicUsize::new(0),
+                not_written: Mutex::new(Vec::new()),
+            })
+        })
+    }
+
+    /// How many kept pipelines Ganesh has read from the folder.
+    pub fn read(&self) -> usize {
+        self.read.load(Ordering::Relaxed)
+    }
+
+    /// Why each pipeline Ganesh compiled since the last call could not be written to the folder, whose half-written
+    /// file was removed.
+    pub fn take_not_written(&self) -> Vec<String> {
+        self.not_written
+            .lock()
+            .map(|mut not_written| std::mem::take(&mut *not_written))
+            .unwrap_or_default()
+    }
+
+    /// How many pipelines Ganesh has written to the folder.
+    pub fn written(&self) -> usize {
+        self.written.load(Ordering::Relaxed)
+    }
+
+    /// Hands these kept pipelines to the context made with `options`.
+    ///
+    /// # Safety
+    ///
+    /// Ganesh calls them for as long as the context lives, so they must outlive it.
+    pub unsafe fn hand_to(self: &mut Box<Self>, options: &mut ContextOptions) {
+        let cache: *mut Self = &raw mut **self;
+        // SAFETY: skia-safe declares `ContextOptions` as `GrContextOptions` itself, of the same layout, checked by
+        // its own assertions; only the field skia-safe keeps private is written.
+        let native = unsafe { &mut *std::ptr::from_mut(options).cast::<GrContextOptions>() };
+        native.fPersistentCache = cache.cast::<GrContextOptions_PersistentCache>();
+    }
+
+    fn file_of(&self, key: &[u8]) -> PathBuf {
+        self.folder.join(format!("{:016x}", fnv1a(key)))
+    }
+
+    fn pipeline_of(&self, key: &[u8]) -> Option<Vec<u8>> {
+        let file = std::fs::read(self.file_of(key)).ok()?;
+        let key_length =
+            usize::try_from(u64::from_le_bytes(file.get(..8)?.try_into().ok()?)).ok()?;
+        let key_end = key_length.checked_add(8)?;
+        let kept_key = file.get(8..key_end)?;
+        (kept_key == key).then(|| file[key_end..].to_vec())
+    }
+
+    fn keep(&self, key: &[u8], pipeline: &[u8]) {
+        let mut file = Vec::with_capacity(8 + key.len() + pipeline.len());
+        file.extend_from_slice(&(key.len() as u64).to_le_bytes());
+        file.extend_from_slice(key);
+        file.extend_from_slice(pipeline);
+        let path = self.file_of(key);
+        let written = path.with_extension(format!("writing-{}", std::process::id()));
+        let kept = std::fs::create_dir_all(&self.folder)
+            .and_then(|()| std::fs::write(&written, &file))
+            .and_then(|()| std::fs::rename(&written, &path));
+        match kept {
+            Ok(()) => {
+                self.written.fetch_add(1, Ordering::Relaxed);
+            }
+            Err(error) => {
+                let _ = std::fs::remove_file(&written);
+                if let Ok(mut not_written) = self.not_written.lock() {
+                    not_written.push(format!("{} is not written: {error}", path.display()));
+                }
+            }
+        }
+    }
+}
+
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+const unsafe fn bytes_of<'a>(data: *const SkData) -> &'a [u8] {
+    // SAFETY: every caller passes a live `SkData` that Ganesh lends for the call; an empty one may hold a null
+    // pointer, checked before its bytes are read.
+    let span = unsafe { &(*data).fSpan };
+    if span.fPtr.is_null() {
+        return &[];
+    }
+    // SAFETY: an `SkData` holds `fSize` bytes at `fPtr` while it lives.
+    unsafe { std::slice::from_raw_parts(span.fPtr.cast::<u8>(), span.fSize) }
+}
+
+const unsafe extern "C" fn destroyed(_cache: *mut KeptPipelines) {}
+
+unsafe extern "C" fn load(
+    loaded: *mut *mut SkData,
+    cache: *mut KeptPipelines,
+    key: *const SkData,
+) -> *mut *mut SkData {
+    // SAFETY: Ganesh calls with the cache handed to it, which outlives its context, and a live key.
+    let (cache, key) = unsafe { (&*cache, bytes_of(key)) };
+    let data = cache
+        .pipeline_of(key)
+        .map_or(std::ptr::null_mut(), |pipeline| {
+            cache.read.fetch_add(1, Ordering::Relaxed);
+            // SAFETY: Skia copies the bytes into data it owns, with one reference, which the returned `sk_sp` takes.
+            unsafe {
+                skia_bindings::C_SkData_MakeWithCopy(
+                    pipeline.as_ptr().cast::<c_void>(),
+                    pipeline.len(),
+                )
+            }
+        });
+    // SAFETY: `loaded` is the caller's room for the returned `sk_sp<SkData>`, one pointer wide.
+    unsafe { loaded.write(data) };
+    loaded
+}
+
+unsafe extern "C" fn store_without_description(
+    cache: *mut KeptPipelines,
+    key: *const SkData,
+    pipeline: *const SkData,
+) {
+    // SAFETY: Ganesh calls with the cache handed to it and a live key and pipeline.
+    unsafe { (*cache).keep(bytes_of(key), bytes_of(pipeline)) };
+}
+
+unsafe extern "C" fn store(
+    cache: *mut KeptPipelines,
+    key: *const SkData,
+    pipeline: *const SkData,
+    _description: *const SkString,
+) {
+    // SAFETY: as in `store_without_description`.
+    unsafe { store_without_description(cache, key, pipeline) };
+}

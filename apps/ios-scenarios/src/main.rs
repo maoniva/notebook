@@ -17,7 +17,7 @@ use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use host_ios::{IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
+use host_ios::{FirstUse, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
 use host_ios_scenarios::{Scenario, scene_watcher};
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
@@ -75,6 +75,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: scenario()?.map(scene_watcher),
+        first_use: FirstUse::default(),
     };
     Ok(run(opened.app, options))
 }

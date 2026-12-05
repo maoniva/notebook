@@ -1,5 +1,5 @@
-mod budgets;
 mod cold_open;
+mod first_use;
 mod logs;
 mod measuring;
 mod note_list;
@@ -29,9 +29,9 @@ pub struct Measurement {
     /// Takes the measurement, writing its logs into the folder, on a copy of the large generated library with the
     /// note order named, or none.
     pub take: fn(&Path, &Path, Option<&str>) -> Result<(), String>,
-    /// Reads the logs in the folder and reports them against the budgets in the workspace's architecture document.
-    /// Returns whether every measurement is within its budget.
-    pub report: fn(&Path, &Path) -> Result<bool, String>,
+    /// Reads the logs in the folder and reports them against their budgets in `xtask/src/speed_budgets.rs`.
+    /// Returns the verdict of its budgets.
+    pub report: fn(&Path) -> Result<measuring::Verdict, String>,
     /// Whether it holds its budgets in each note order, so that a run with no note order named takes it once in
     /// each, into a folder of its own named after the order.
     pub in_each_note_order: bool,
@@ -51,7 +51,11 @@ pub const ALL: &[Measurement] = &[
     notebook_switching::MEASUREMENT,
     search::MEASUREMENT,
     sidebars::MEASUREMENT,
+    first_use::MEASUREMENT,
 ];
+
+/// The measurements taken only when named, after those of [`ALL`].
+pub const ONLY_WHEN_NAMED: &[Measurement] = &[first_use::ARRANGEMENTS_MEASUREMENT];
 
 /// The usage of `cargo xtask speed`, with the list of measurements.
 pub fn usage() -> String {
@@ -61,7 +65,7 @@ pub fn usage() -> String {
                      With --logs, it reports the logs already in <folder>/<measurement>, or in a folder of each note \
                      order in it.\n\nmeasurements:\n"
         .to_owned();
-    for measurement in ALL {
+    for measurement in ALL.iter().chain(ONLY_WHEN_NAMED) {
         writeln!(usage, "  {:<10} {}", measurement.name, measurement.summary).unwrap_or_default();
     }
     usage
@@ -75,7 +79,11 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
     };
     let mut selected = Vec::new();
     for name in &names {
-        let Some(measurement) = ALL.iter().find(|measurement| measurement.name == name) else {
+        let Some(measurement) = ALL
+            .iter()
+            .chain(ONLY_WHEN_NAMED)
+            .find(|measurement| measurement.name == name)
+        else {
             eprint!("there is no measurement named {name}\n\n{}", usage());
             return ExitCode::FAILURE;
         };
@@ -157,7 +165,7 @@ fn measure_and_report(
                 }
                 println!("In the {order} note order:\n");
             }
-            within_budgets &= (measurement.report)(root, &folder)?;
+            within_budgets &= (measurement.report)(&folder)?.passes();
         }
     }
     if measuring {

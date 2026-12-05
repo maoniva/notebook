@@ -20,7 +20,9 @@ case "$mac_checkout" in
 esac
 
 cd "$(dirname "$0")/.."
+repository_root=$PWD
 branch=$(git symbolic-ref --quiet --short HEAD) || { echo "Check out a branch first; HEAD is detached" >&2; exit 1; }
+. tools/skia-binaries.sh
 
 lock_hash=$(sha256sum Cargo.lock | cut -d ' ' -f 1)
 if [ "$(ssh "$mac_host" "cat $mac_vendor_folder/.cargo-lock-sha256 2>/dev/null" || true)" != "$lock_hash" ]; then
@@ -28,8 +30,15 @@ if [ "$(ssh "$mac_host" "cat $mac_vendor_folder/.cargo-lock-sha256 2>/dev/null" 
     livetree task --light -- cargo vendor --locked --quiet "$linux_vendor_folder" >/dev/null
     printf '%s\n' "$lock_hash" >"$linux_vendor_folder/.cargo-lock-sha256"
     ssh "$mac_host" "mkdir -p $mac_vendor_folder $shared_folder/.cargo"
-    rsync -a --delete "$linux_vendor_folder/" "$mac_host:$mac_vendor_folder/"
-    ssh "$mac_host" "cat >$shared_folder/.cargo/config.toml" <<CONFIG
+    rsync -a --checksum --delete "$linux_vendor_folder/" "$mac_host:$mac_vendor_folder/"
+fi
+
+fetch_skia_binaries
+mac_skia_folder=$shared_folder/skia-binaries
+ssh "$mac_host" "mkdir -p $mac_skia_folder/$skia_release $shared_folder/.cargo"
+awk '/-aarch64-apple-(darwin|ios|ios-sim)-/ { print $2 }' "$skia_binaries_list" |
+    rsync -a --files-from=- "$skia_release_folder/" "$mac_host:$mac_skia_folder/$skia_release/"
+ssh "$mac_host" "cat >$shared_folder/.cargo/config.toml" <<CONFIG
 [source.crates-io]
 replace-with = "vendored-sources"
 
@@ -38,8 +47,10 @@ directory = "$mac_vendor_folder"
 
 [net]
 offline = true
+
+[env]
+SKIA_BINARIES_URL = "file://$mac_skia_folder/{tag}/skia-binaries-{key}.tar.gz"
 CONFIG
-fi
 
 if [ "$copy_work_tree" = yes ]; then
     ssh "$mac_host" "test -d '$mac_checkout/.git'" || {

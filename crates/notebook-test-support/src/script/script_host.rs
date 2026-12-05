@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
     Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
@@ -209,6 +209,14 @@ pub trait ScriptHost {
     /// (`docs/design/scripts.md`, "Stored images").
     fn frames_drawn_on(&self) -> DrawnOn {
         DrawnOn::Processor
+    }
+
+    /// Whether the host skips comparing its last frame with the stored image `name`, as a host whose platform draws
+    /// glyphs with its own font machinery does, since a stored image holds `FreeType`'s glyphs
+    /// (`docs/design/scripts.md`, "Stored images"). A host that skips one counts it in its report.
+    fn skip_stored_image(&mut self, name: &str) -> bool {
+        let _ = name;
+        false
     }
 
     /// Gives the app area new covered parts and a new on-screen keyboard, as a phone's host reports them.

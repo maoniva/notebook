@@ -665,7 +665,7 @@ END;
 
 What they cost a save, measured as in "The note order": saving 3 blocks with changed text in the 8,200-block note,
 300 saves, took 0.12 ms at the median and 0.13 ms for 95 in 100 before, and 0.34 ms and 0.61 ms with the six
-triggers; the budget is 95 in 100 within 3 ms (`docs/architecture.md`). Nearly all of it is the search index, and
+triggers; the budget is 95 in 100 within 3 ms (`SAVING` in `xtask/src/speed_budgets.rs`). Nearly all of it is the search index, and
 it is a cost for each statement more than for each block: a block added by a statement of its own cost about
 0.07 ms more with the search trigger than without, and about 0.02 ms more with the preview trigger, where the
 8,200 blocks of a note added by one statement cost about 0.01 ms each for both. A save writes each block with a
@@ -1071,8 +1071,8 @@ its note, tried for that gathering, saved a quarter at most and was left out.
 
 The storage thread answers one request at a time, so a save or a read sent during a search waits for it. A search
 is sent when the person types in the search field, when no key is being typed into the notebook view, and the one
-save that can meet it is the one 800 ms after the last edit. Ticket #136 set the budget in `docs/architecture.md`,
-"Searching": 95 in 100 letters typed reach the frame that shows their answer within 50 ms, measured at 25 to 35 ms
+save that can meet it is the one 800 ms after the last edit. Ticket #136 set the budget `SEARCHING` in
+`xtask/src/speed_budgets.rs`: 95 in 100 letters typed reach the frame that shows their answer within 50 ms, measured at 25 to 35 ms
 on the large generated library (`docs/not-yet.md` has the row on a long search holding the storage thread).
 
 ## Reading a note
@@ -1159,7 +1159,7 @@ Measured on 20 November 2026 on the Linux machine, in the middle of the 8,200-bl
 library (block 4,100, whose walk back reads 33 rows to a body block at indent 0), 200 reads of 46 blocks each, with
 other builds running: a read around the place took 0.65 ms at the median with the count and 0.47 ms without it; a
 read backward 0.37 ms with it and 0.30 ms without. At blocks 2,000 and 6,000 the count added 0.06 to 0.08 ms. The
-budget for reading one screen of blocks, 95 in 100 within 4 ms (`docs/architecture.md`), holds.
+budget for reading one screen of blocks, 95 in 100 within 4 ms (`READING` in `xtask/src/speed_budgets.rs`), holds.
 
 The app keeps the numbering in force before its first loaded block. A read that takes the place of the loaded
 blocks, or a read backward, brings a new one. When blocks are let go of at the start, the app runs the numbering on
@@ -1433,7 +1433,7 @@ What is on screen stays where it is as blocks come in, by the rule of `docs/arch
 come in at the edges of those laid out, and the viewport anchor keeps its block still while it is on screen; while
 the viewport shows only paper there is nothing on screen to move, and the blocks that come in are put where the note
 heights placed that paper. The speed run counts the pixels of each frame where paper was drawn in place of blocks
-not in yet (`docs/architecture.md`, the budgets table).
+not in yet (`SCROLLING_PAPER_FRAMES` in `xtask/src/speed_budgets.rs`).
 
 A `WokenByThread` takes in the replies that have come, without laying anything out, and asks for a frame when it took
 one in. A scroll or a new size of the app area moves the viewport without waiting, except before the launch read is
