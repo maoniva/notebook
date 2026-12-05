@@ -16,6 +16,7 @@
 
 unsafe-folders = [
     "crates/drawing-skia/src/metal",
+    "crates/drawing-skia/src/vulkan",
     "crates/drawing-vello/src/graphics_card/driver",
     "crates/drawing-vello/src/graphics_card/platform_surface",
     "crates/host-apple/src",
@@ -74,7 +75,8 @@ kit = [
 [[heavy]]
 kind = "graphics and windowing"
 libraries = ["wgpu", "wgpu-*", "naga", "winit", "tiny-skia", "ash", "metal"]
-crates = ["host-driving", "host-linux", "drawing-vello"]
+# drawing-skia calls ash itself, for the Linux host's swapchain of our own.
+crates = ["host-driving", "host-linux", "drawing-skia", "drawing-vello"]
 
 [[heavy]]
 kind = "renderer"

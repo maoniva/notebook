@@ -716,9 +716,11 @@ dependencies = [
 name = "drawing-skia"
 version = "0.0.0"
 dependencies = [
+ "ash",
  "drawing",
  "geometry",
  "png",
+ "raw-window-handle",
  "skia-safe",
  "stored-images",
  "text-layout",
@@ -1192,6 +1194,7 @@ name = "host-driving"
 version = "0.0.0"
 dependencies = [
  "drawing",
+ "drawing-skia",
  "drawing-vello",
  "geometry",
  "host-apple",
@@ -1248,7 +1251,6 @@ dependencies = [
  "clipboard-rs",
  "drawing",
  "drawing-skia",
- "drawing-vello",
  "geometry",
  "host-contract",
  "host-shared",
@@ -2103,7 +2105,6 @@ name = "notebook-script-driver"
 version = "0.0.0"
 dependencies = [
  "drawing-skia",
- "drawing-vello",
  "geometry",
  "host-contract",
  "host-driving",

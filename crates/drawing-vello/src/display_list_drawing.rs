@@ -69,6 +69,8 @@ pub struct PreparedFont {
     pub vello_font: peniko::FontData,
     /// Its glyphs are pictures in a `CBDT` table, as Noto Color Emoji's are, which glifo draws and the graphics card
     /// target can draw only from its glyph atlas, and both targets draw from their atlases so as to draw them alike.
+    /// Only the graphics card target reads it.
+    #[cfg(feature = "graphics-card")]
     pub has_picture_glyphs: bool,
 }
 
@@ -107,6 +109,7 @@ impl PreparedFonts {
                 Blob::new(std::sync::Arc::clone(font.shared_bytes())),
                 font.index(),
             ),
+            #[cfg(feature = "graphics-card")]
             has_picture_glyphs: font.table(*b"CBDT").is_some(),
         };
         self.fonts.push((font.clone(), prepared.clone()));

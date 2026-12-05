@@ -10,11 +10,13 @@
 # Every step whose frame is compared also checks a literal value, so a step holds while its stored image is made anew:
 # the caret's place and the note list's rows from the frame log, the lifted item's place, the window's place.
 #
-# A frame is compared once the program has settled: the screen is taken again until it equals the stored image, or
-# fails after a while. The caret blinks, so the caret's place is left out of the comparison. A channel of a pixel may
-# differ by as much as the one rule for a frame the graphics card drew, which the program
-# graphics-card-channel-difference of the crate stored-images prints. With --record, the stored images are written
-# from what the screen shows once it has stayed the same for a second.
+# A frame is compared once the program has settled: once the screen has stayed the same for a second, it is taken
+# again until it matches the stored image, or fails after a while. The caret blinks, so the caret's place is left out of the comparison. The screen matches by the
+# counted pixel rule for a frame the graphics card drew, whose two numbers the program graphics-card-pixel-rule of
+# the crate stored-images prints: at most a number of pixels may differ by more than a channel difference. A stored
+# image is drawn on the processor, never taken from the screen: the program writes each frame it presents, drawn
+# again on the processor, to a file (NOTEBOOK_PROCESSOR_FRAME), and with --record, once the screen has stayed the same
+# for a second, that frame is written as the stored image, after the screen is checked to match it.
 #
 # Usage: dbus-run-session -- python3 -I tools/end-to-end-linux.py <output-folder> [--record]
 import os
@@ -35,7 +37,7 @@ from protected_data_folders import refuse_protected_data_folder
 LAUNCH_TIME = "1795348800000"
 PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "notebook-desktop")
 STORED_FRAMES = os.path.join(REPOSITORY_ROOT, "tools", "end-to-end-frames")
-CHANNEL_DIFFERENCE_PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "graphics-card-channel-difference")
+PIXEL_RULE_PROGRAM = os.path.join(REPOSITORY_ROOT, "target", "release", "graphics-card-pixel-rule")
 CLOSE_WINDOW = os.path.join(REPOSITORY_ROOT, "tools", "close-x11-window.py")
 SCREEN_SIZE = (1200, 900)
 WINDOW_TITLE = "Notebook"
@@ -91,7 +93,8 @@ class Session:
     def __init__(self, output_folder, record):
         self.output_folder = output_folder
         self.record = record
-        self.channel_difference = read_channel_difference()
+        self.pixel_rule = read_pixel_rule()
+        self.processor_frame = os.path.join(output_folder, "processor-frame.png")
         self.library = os.path.join(output_folder, "library.sqlite")
         self.launches = 0
         self.app = None
@@ -159,7 +162,11 @@ class Session:
         self.launches += 1
         self.frame_log = os.path.join(self.output_folder, "frames-launch-%d.log" % self.launches)
         environment = dict(
-            os.environ, NOTEBOOK_FRAME_LOG="1", NOTEBOOK_CONTROL_LOG="1", NOTEBOOK_LAUNCH_TIME=LAUNCH_TIME
+            os.environ,
+            NOTEBOOK_FRAME_LOG="1",
+            NOTEBOOK_CONTROL_LOG="1",
+            NOTEBOOK_LAUNCH_TIME=LAUNCH_TIME,
+            NOTEBOOK_PROCESSOR_FRAME=self.processor_frame,
         )
         with open(self.frame_log, "w") as log, open(
             os.path.join(self.output_folder, "program-output-launch-%d.log" % self.launches), "w"
@@ -340,8 +347,18 @@ class Session:
         if self.record:
             image = self.still_screen(mask)
             image.save(path)
-            image.save(stored_path)
-            print("recorded: frame %s" % name)
+            drawn_on_processor = Image.open(self.processor_frame).convert("RGB")
+            if not same_outside(image, drawn_on_processor, mask, self.pixel_rule):
+                self.failures.append("frame " + name)
+                print(
+                    "FAILED: frame %s on the screen, %s, is unlike the same frame drawn on the processor, %s, so it "
+                    "is not stored" % (name, path, self.processor_frame),
+                    file=sys.stderr,
+                )
+                return
+            drawn_on_processor.save(stored_path)
+            differing = pixels_differing(image, drawn_on_processor, mask, self.pixel_rule[0])
+            print("recorded: frame %s, drawn on the processor; %d pixels of the screen differ" % (name, differing))
             return
         if not os.path.exists(stored_path):
             self.still_screen(mask).save(path)
@@ -349,12 +366,13 @@ class Session:
             print("FAILED: frame %s has no stored image; the screen is %s" % (name, path), file=sys.stderr)
             return
         stored = Image.open(stored_path).convert("RGB")
+        image = self.still_screen(mask)
         deadline = time.monotonic() + SETTLE_TIMEOUT
         while True:
-            image = self.screen()
-            if same_outside(image, stored, mask, self.channel_difference):
+            if same_outside(image, stored, mask, self.pixel_rule):
                 image.save(path)
-                print("ok: frame %s" % name)
+                differing = pixels_differing(image, stored, mask, self.pixel_rule[0])
+                print("ok: frame %s; %d pixels differ" % (name, differing))
                 return
             if time.monotonic() > deadline:
                 image.save(path)
@@ -367,6 +385,7 @@ class Session:
                 )
                 return
             time.sleep(POLL_INTERVAL)
+            image = self.screen()
 
     def still_screen(self, mask):
         last = self.screen()
@@ -389,12 +408,13 @@ class Session:
         return read_saved_text_size(self.library)
 
 
-def read_channel_difference():
+def read_pixel_rule():
     try:
-        printed = subprocess.run([CHANNEL_DIFFERENCE_PROGRAM], capture_output=True, text=True, check=True).stdout
-        return int(printed)
+        printed = subprocess.run([PIXEL_RULE_PROGRAM], capture_output=True, text=True, check=True).stdout
+        channel_difference, pixels = (int(number) for number in printed.split())
+        return (channel_difference, pixels)
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
-        raise CheckFailed("%s gave no channel difference: %s" % (CHANNEL_DIFFERENCE_PROGRAM, error))
+        raise CheckFailed("%s gave no pixel rule: %s" % (PIXEL_RULE_PROGRAM, error))
 
 
 def caret_mask(caret):
@@ -407,11 +427,16 @@ def masked(image, mask):
     return image
 
 
-def same_outside(image, other, mask, channel_difference=0):
-    if image.size != other.size:
-        return False
+def same_outside(image, other, mask, pixel_rule=(0, 0)):
+    channel_difference, pixels = pixel_rule
+    return image.size == other.size and pixels_differing(image, other, mask, channel_difference) <= pixels
+
+
+def pixels_differing(image, other, mask, channel_difference):
     difference = ImageChops.difference(masked(image, mask), masked(other, mask))
-    return difference.point(lambda value: 255 if value > channel_difference else 0).getbbox() is None
+    over = difference.point(lambda value: 255 if value > channel_difference else 0).split()
+    any_channel_over = ImageChops.lighter(ImageChops.lighter(over[0], over[1]), over[2])
+    return any_channel_over.histogram()[255]
 
 
 def difference_image(image, stored, mask):

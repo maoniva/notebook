@@ -3,8 +3,6 @@
 mod emoji;
 mod fading_rect;
 mod frame_renderer;
-#[cfg(feature = "vulkan")]
-mod graphics_card_pixels;
 mod image_from_pixels;
 mod paragraph;
 mod rounded_rect;

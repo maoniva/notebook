@@ -5,7 +5,7 @@
 # own session and another run at once are never touched. That goes through what a person does in the real program
 # under a virtual X screen and fails when a step's rows, text or
 # frame differ from what is expected. Run it through `livetree task end-to-end`; `-- --record` writes the stored
-# frames in tools/end-to-end-frames/ anew from what the screen shows.
+# frames in tools/end-to-end-frames/ anew from the program's frames drawn on the processor.
 #
 # Usage: tools/end-to-end-linux.sh [--record]
 set -eu
@@ -18,7 +18,7 @@ tools_folder=$repository_root/tools
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support -p stored-images --bin notebook-desktop \
-    --bin generate-library --bin graphics-card-channel-difference
+    --bin generate-library --bin graphics-card-pixel-rule
 small_library=$(target/release/generate-library small --if-missing)
 
 output_folder=$(new_run_folder end-to-end)

@@ -26,10 +26,14 @@ pub mod driven {
     #[cfg(target_os = "macos")]
     pub use crate::macos::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
     #[cfg(target_os = "macos")]
+    pub use drawing_vello::Image as PresentedImage;
+    #[cfg(target_os = "macos")]
     pub use host_macos::MACOS_ABILITIES as HOST_ABILITIES;
 
     #[cfg(target_os = "linux")]
     pub use crate::linux::{DrivenWindow, DrivenWindowOptions};
+    #[cfg(target_os = "linux")]
+    pub use drawing_skia::Image as PresentedImage;
     #[cfg(target_os = "linux")]
     pub use host_linux::HOST_ABILITIES;
     #[cfg(target_os = "linux")]

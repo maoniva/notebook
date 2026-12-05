@@ -2,7 +2,8 @@
 //! run the real program share (`docs/design/scripts.md`, "Stored images").
 //!
 //! A stored image is drawn by the processor renderer. A frame drawn on the processor matches it exactly, and one
-//! drawn on the graphics card may differ by [`GRAPHICS_CARD_CHANNEL_DIFFERENCE`] in any channel of any pixel.
+//! drawn on the graphics card matches it by the counted pixel rule: at most [`GRAPHICS_CARD_PIXELS_DIFFERING`] of its
+//! pixels may differ by more than [`COUNTED_CHANNEL_DIFFERENCE`] in a channel.
 //! `UPDATE_STORED_IMAGES` names the scripts whose stored images are written in place of compared, or among a
 //! renderer's own tests the stored images themselves.
 
@@ -13,15 +14,22 @@ use std::path::{Path, PathBuf};
 
 pub use update::StoredImageUpdate;
 
-/// The most a channel of a pixel of a frame drawn on the graphics card, or on its software driver, may differ from
-/// the stored image the processor renderer drew.
+/// How much a channel may differ before the counted pixel rule counts the pixel.
 ///
-/// The check `graphics-card-pixels` finds at most 1 on its page, the real program's frames under
-/// `livetree task end-to-end` reach 2 at a few pixels on glyph edges, and a colour emoji's picture, sampled from a
-/// texture on the graphics card and from memory on the processor, reaches 3 at two pixels of its edge in the script
-/// `emoji-are-whole-characters` and 4 at two pixels of a picture drawn smaller than its size in the check's page,
-/// both on the software driver.
-pub const GRAPHICS_CARD_CHANNEL_DIFFERENCE: u8 = 4;
+/// It applies to a frame drawn on the graphics card, or on its software driver, against the stored image the
+/// processor renderer drew.
+pub const COUNTED_CHANNEL_DIFFERENCE: u8 = 4;
+
+/// The counted pixel rule: the most pixels that may differ by more than [`COUNTED_CHANNEL_DIFFERENCE`] in a channel.
+///
+/// It applies to a frame drawn on the graphics card, or on its software driver, against the stored image the
+/// processor renderer drew.
+///
+/// Skia draws the edges of shapes and glyphs a little differently on the graphics card than on the processor, so the
+/// pixels that differ sit on edges, and their count follows what is drawn, not the frame's size. The number is the
+/// largest count measured over every frame compared, with half again added (`docs/design/scripts.md`, "Stored
+/// images").
+pub const GRAPHICS_CARD_PIXELS_DIFFERING: usize = 995;
 
 const DRAWN_IMAGES_FOLDER: &str = "/var/tmp/notebook-rust/drawn-images";
 const DRAWN_IMAGES_FOLDER_VARIABLE: &str = "NOTEBOOK_DRAWN_IMAGES_FOLDER";
@@ -36,12 +44,22 @@ pub enum DrawnOn {
 }
 
 impl DrawnOn {
-    /// The most a channel of a pixel of a frame drawn here may differ from its stored image.
+    /// How much a channel of a pixel of a frame drawn here may differ from its stored image before the pixel counts.
     #[must_use]
     pub const fn channel_difference(self) -> u8 {
         match self {
             Self::Processor => 0,
-            Self::GraphicsCard => GRAPHICS_CARD_CHANNEL_DIFFERENCE,
+            Self::GraphicsCard => COUNTED_CHANNEL_DIFFERENCE,
+        }
+    }
+
+    /// The most pixels of a frame drawn here that may differ from its stored image by more than
+    /// [`Self::channel_difference`] in a channel.
+    #[must_use]
+    pub const fn pixels_differing(self) -> usize {
+        match self {
+            Self::Processor => 0,
+            Self::GraphicsCard => GRAPHICS_CARD_PIXELS_DIFFERING,
         }
     }
 }
@@ -210,8 +228,8 @@ struct PngPixels {
 
 /// Whether the frame `drawn_png` matches the stored image `stored_png`, by the rule for the renderer that drew it.
 ///
-/// They match when they have the same size and colour type, and every channel of every pixel is within
-/// [`DrawnOn::channel_difference`].
+/// They match when they have the same size and colour type, and no more than [`DrawnOn::pixels_differing`] pixels
+/// differ by more than [`DrawnOn::channel_difference`] in a channel.
 #[must_use]
 pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
     let (Some(stored), Some(drawn)) = (pixels_of_png(stored_png), pixels_of_png(drawn_png)) else {
@@ -219,18 +237,50 @@ pub fn alike(stored_png: &[u8], drawn_png: &[u8], drawn_on: DrawnOn) -> bool {
     };
     (stored.width, stored.height, stored.colour_type)
         == (drawn.width, drawn.height, drawn.colour_type)
-        && channels_alike(&stored.channels, &drawn.channels, drawn_on)
+        && stored.channels.len() == drawn.channels.len()
+        && count_pixels_differing(
+            &stored.channels,
+            &drawn.channels,
+            stored.colour_type.samples(),
+            drawn_on.channel_difference(),
+        ) <= drawn_on.pixels_differing()
 }
 
-/// Whether the channels `drawn` match the channels `stored`, of two images of the same size and layout, by the rule
-/// for the renderer that drew them: as many channels, each within [`DrawnOn::channel_difference`].
+/// Whether the pixels `drawn` match the pixels `stored`, by the rule for the renderer that drew them.
+///
+/// Both hold four bytes a pixel, such as premultiplied red, green, blue and alpha. They match when they hold as many
+/// pixels, of which no more than [`DrawnOn::pixels_differing`] differ by more than [`DrawnOn::channel_difference`] in
+/// a channel.
 #[must_use]
-pub fn channels_alike(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> bool {
+pub fn pixels_alike(stored: &[u8], drawn: &[u8], drawn_on: DrawnOn) -> bool {
     stored.len() == drawn.len()
-        && stored
-            .iter()
-            .zip(drawn)
-            .all(|(stored, drawn)| stored.abs_diff(*drawn) <= drawn_on.channel_difference())
+        && count_pixels_differing(stored, drawn, 4, drawn_on.channel_difference())
+            <= drawn_on.pixels_differing()
+}
+
+/// How many of the pixels `drawn`, four bytes each, differ from the pixels `stored` by more than
+/// [`COUNTED_CHANNEL_DIFFERENCE`] in a channel, as the counted pixel rule counts them.
+#[must_use]
+pub fn pixels_differing(stored: &[u8], drawn: &[u8]) -> usize {
+    count_pixels_differing(stored, drawn, 4, COUNTED_CHANNEL_DIFFERENCE)
+}
+
+fn count_pixels_differing(
+    stored: &[u8],
+    drawn: &[u8],
+    channels_per_pixel: usize,
+    channel_difference: u8,
+) -> usize {
+    stored
+        .chunks(channels_per_pixel)
+        .zip(drawn.chunks(channels_per_pixel))
+        .filter(|(stored, drawn)| {
+            stored
+                .iter()
+                .zip(*drawn)
+                .any(|(stored, drawn)| stored.abs_diff(*drawn) > channel_difference)
+        })
+        .count()
 }
 
 fn pixels_of_png(bytes: &[u8]) -> Option<PngPixels> {

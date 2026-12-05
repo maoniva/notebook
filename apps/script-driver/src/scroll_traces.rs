@@ -189,6 +189,7 @@ fn window_options(title: &str) -> WindowOptions {
         frame_log: None,
         cache_folder: None,
         data_folder: None,
+        processor_frame_file: None,
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "host-linux"
-description = "The host for Linux: one window through winit, drawn on the graphics card through Vulkan."
+description = "The host for Linux: one window through winit, drawn with Skia on the graphics card through a Vulkan swapchain of its own."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,14 +20,13 @@ workspace = true
 
 [dependencies]
 drawing = { path = "../drawing" }
-drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 host-shared = { path = "../host-shared" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 clipboard-rs = { version = "=0.3.5", default-features = false }
-drawing-vello = { path = "../drawing-vello", features = ["vulkan"] }
+drawing-skia = { path = "../drawing-skia", features = ["vulkan"] }
 winit = { version = "=0.31.0-beta.4", default-features = false, features = [
     "x11",
     "wayland",
@@ -36,5 +35,4 @@ winit = { version = "=0.31.0-beta.4", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-drawing-skia = { path = "../drawing-skia" }
 host-test-apps = { path = "../host-test-apps" }

@@ -26,7 +26,7 @@ const BODY: ParagraphStyle = ParagraphStyle {
 
 const WIDTH: u16 = 480;
 
-pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
+fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
     let mut fonts = Fonts::bundled();
     fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::TextSize);
     let styled_ranges = [
@@ -167,28 +167,4 @@ fn an_emoji_picture_that_names_another_draws_as_that_one_or_its_mirror() {
 #[test]
 fn an_emoji_missing_from_the_nearest_picture_size_draws_from_another_size() {
     assert!(!is_blank(&drawn_alone("😀", 34, 1)));
-}
-
-pub fn sbix_line(top: f32) -> DisplayList {
-    let mut fonts = Fonts::bundled();
-    fonts.add_emoji_font(Path::new(SBIX_TEST_FONT), EmojiSizing::CoreText);
-    let paragraph =
-        fonts.lay_out_paragraph(Paragraph::plain("Pictures 👍 👧 👦 👩 😀", BODY), WIDTH);
-    let mut display_list = DisplayList::new();
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(
-            Point::new(0.0, top),
-            Size::new(f32::from(WIDTH) + 40.0, 40.0),
-        ),
-        colour: Colour::WHITE,
-    });
-    paragraph.draw(
-        Point::new(20.0, top + 6.0),
-        TextColours {
-            ink: Colour::opaque(30, 30, 40),
-            highlight: Colour::WHITE,
-        },
-        &mut display_list,
-    );
-    display_list
 }

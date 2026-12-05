@@ -7,6 +7,8 @@ mod filled_rects;
 mod glyphs;
 #[cfg(any(feature = "metal", feature = "vulkan"))]
 mod graphics_card_engine;
+#[cfg(feature = "vulkan")]
+mod graphics_card_pixels;
 mod groups;
 mod image_pixels;
 mod ink;
