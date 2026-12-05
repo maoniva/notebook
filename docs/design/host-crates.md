@@ -247,7 +247,7 @@ scenario program turns on.
 - **The frame log** (`NOTEBOOK_FRAME_LOG`): it measures the real program, which the speed budgets of
   `xtask/src/speed_budgets.rs` are set on, so it belongs to the shipped apps. Beside the times it writes what a run of the
   real program checks against literal values: the caret and selection told to the input method, each frame's drift,
-  the sync status line, and where a list drag's lifted item is drawn (`DriftLog`).
+  the sync status, and where a list drag's lifted item is drawn (`DriftLog`).
 - **The control log** (`NOTEBOOK_CONTROL_LOG`): beside the frame log, it writes each control's role, label and
   place after a frame that changed them, so `livetree task end-to-end` presses the real program's controls by their
   labels, as a script does, and finds no place from the screen. It is a variable of its own because describing every

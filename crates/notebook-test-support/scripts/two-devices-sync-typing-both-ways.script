@@ -16,13 +16,13 @@ on A: type " and bread"
 on A: wait 800 ms
 on A: expect saves saved
 sync A
-on A: expect sync status "Up to date"
+on A: expect sync status up to date
 on B: expect note 1 blocks body "Milk"
 
 sync B
 on B: expect library writes remote change writing 2 refusing 0
 on B: expect note 1 blocks body "Milk and bread"
-on B: expect sync status "Up to date"
+on B: expect sync status up to date
 on B: refresh
 on B: expect frame
 
