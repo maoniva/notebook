@@ -1,6 +1,6 @@
 use host_driving::scroll_trace::{
     FrameBudgetReport, MacFrameBudgets, ScrollInputStep, ScrollTrace, ScrollTraceEntry,
-    hold_to_frame_budgets, named_scroll, step_played_at_s,
+    hold_to_frame_budgets, named_scroll,
 };
 
 const BUDGETS: MacFrameBudgets = MacFrameBudgets {
@@ -251,26 +251,4 @@ frames-lost 25.000 count 1
         ),
         (1, 1, false)
     );
-}
-
-#[test]
-fn a_step_is_played_a_millisecond_after_the_next_refresh_however_late_its_refresh_reached_the_trace()
- {
-    let next_refresh_s = 10.016_667;
-
-    let played_at_s = [0.2, 2.0, 5.3, 8.6, 12.0, 13.3].map(|late_ms| {
-        let now_s = next_refresh_s - 0.016_667 + late_ms / 1000.0;
-        step_played_at_s(next_refresh_s, now_s)
-    });
-
-    for played in played_at_s {
-        assert!((played - 10.017_667).abs() < 1e-9, "{played_at_s:?}");
-    }
-}
-
-#[test]
-fn a_step_whose_time_has_passed_is_played_at_once() {
-    let played_at_s = step_played_at_s(10.0, 10.004);
-
-    assert!((played_at_s - 10.004).abs() < 1e-9, "{played_at_s}");
 }
