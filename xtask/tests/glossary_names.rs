@@ -203,7 +203,7 @@ fn a_function_named_offset_that_gives_a_text_offset_fails_and_one_that_gives_a_n
 }
 
 #[test]
-fn a_return_type_after_an_arrow_or_array_in_a_parameter_and_self_in_an_impl_of_text_offset_are_read() {
+fn arrows_and_arrays_in_parameters_and_self_in_an_impl_of_text_offset_are_read_rightly() {
     let outcome = small_workspace("glossary_names_signatures")
         .file(
             "crates/notebook-model/src/lib.rs",

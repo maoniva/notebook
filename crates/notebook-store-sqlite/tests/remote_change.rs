@@ -557,7 +557,10 @@ fn a_run_of_three_items_each_written_with_the_next_is_refused_whole_when_its_las
         vec![
             kept_beside(at_a_free_place),
             kept_beside(block_with_text(0, 1, "second of the run")),
-            block_item(block_with_text(0, 0, "from the other device"), read_before_the_save),
+            block_item(
+                block_with_text(0, 0, "from the other device"),
+                read_before_the_save,
+            ),
         ],
         false,
     );
@@ -571,7 +574,10 @@ fn a_run_of_three_items_each_written_with_the_next_is_refused_whole_when_its_las
     );
     assert_eq!(seen, [Vec::<ContentId>::new()]);
     assert_eq!(stored(&asker, ContentId::Block(block_id(42))).content, None);
-    assert_eq!(stored(&asker, ContentId::Block(block_id(1))), block_1_before);
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(1))),
+        block_1_before
+    );
     assert_eq!(
         stored(&asker, ContentId::Block(block_id(0))).content,
         Some(Content::Block(saved_here))

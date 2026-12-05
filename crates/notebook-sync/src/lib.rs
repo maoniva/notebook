@@ -23,8 +23,8 @@ pub use access::SyncAccess;
 pub use account::{AccountReply, AccountRequest};
 pub use key_items::library_key_of;
 pub use part_work::{
-    MergeReading, NoteLosingBlocks, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord, ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork,
-    SyncPartWorkJob, SyncReceipt,
+    MergeReading, NoteLosingBlocks, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord,
+    ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork, SyncPartWorkJob, SyncReceipt,
 };
 pub use payloads::{PayloadProblem, content_from_payload, payload};
 pub use record_names::{content_of_record_name, record_kind, record_name};

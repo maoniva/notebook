@@ -55,9 +55,10 @@ fn give_empty_block(
     let note = losing.note;
     let id_of_note = BlockId::new(note.id());
     let id = ContentId::Block(id_of_note);
-    if let Some((removal, _)) = items.iter_mut().find(|(item, _)| {
-        item.id == id && item.value.is_none() && leaves(item, reading, note)
-    }) {
+    if let Some((removal, _)) = items
+        .iter_mut()
+        .find(|(item, _)| item.id == id && item.value.is_none() && leaves(item, reading, note))
+    {
         removal.value = Some(Content::Block(empty_body_block(note, id_of_note)));
         removal.stays_queued = true;
         return;

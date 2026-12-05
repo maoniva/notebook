@@ -25,8 +25,8 @@ pub use account::{
 };
 pub use base64url::{decode_base64url, encode_base64url};
 pub use device::{
-    ChallengeNonce, DeviceKey, DeviceLabel, DevicePublicKey, DeviceRegistration, RegistrationProblem,
-    SessionSignature, SignPub, auth_message,
+    ChallengeNonce, DeviceKey, DeviceLabel, DevicePublicKey, DeviceRegistration,
+    RegistrationProblem, SessionSignature, SignPub, auth_message,
 };
 pub use envelope::Subkey;
 pub use frames::{
@@ -44,8 +44,9 @@ pub use numbers::{
     SESSION_LIFETIME, Sequence, Timestamp, Version,
 };
 pub use records::{
-    BatchProblem, Cursor, FetchProblem, FetchReply, FetchRequest, FetchResult, PullReply, PullRequest, PushReply, PushRequest,
-    PushResult, RecordDeletion, RecordPayload, RecordSave, SealedParent, ServerRecord,
+    BatchProblem, Cursor, FetchProblem, FetchReply, FetchRequest, FetchResult, PullReply,
+    PullRequest, PushReply, PushRequest, PushResult, RecordDeletion, RecordPayload, RecordSave,
+    SealedParent, ServerRecord,
 };
 pub use refusals::ErrorReply;
 pub use routes::{Endpoint, LibraryAction, Method, Route};

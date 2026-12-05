@@ -295,10 +295,8 @@ fn assert_moved_and_given_a_new_block(devices: &TwoDevices) {
 
 #[test]
 fn a_note_whose_given_block_another_device_moved_away_is_given_a_new_block_and_the_move_kept() {
-    let devices = moved_given_block_and_removed_block_0(
-        "tests/a-given-block-moved-by-another-device",
-        true,
-    );
+    let devices =
+        moved_given_block_and_removed_block_0("tests/a-given-block-moved-by-another-device", true);
 
     assert_moved_and_given_a_new_block(&devices);
 }

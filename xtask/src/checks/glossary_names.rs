@@ -85,10 +85,11 @@ fn functions_giving_a_text_offset<'a>(
             "impl" if starts_an_item(at.checked_sub(1).map_or("", text)) => {
                 impl_start = Some(at);
             }
-            "{" => in_text_offset_impl.push(impl_start.take().map_or(
-                self_is_text_offset,
-                |start| impl_type_is_text_offset(&text, start, at),
-            )),
+            "{" => {
+                in_text_offset_impl.push(impl_start.take().map_or(self_is_text_offset, |start| {
+                    impl_type_is_text_offset(&text, start, at)
+                }))
+            }
             "}" => {
                 in_text_offset_impl.pop();
             }
@@ -107,7 +108,11 @@ fn starts_an_item(before: &str) -> bool {
     matches!(before, "" | "}" | ";" | "]" | "{" | "unsafe")
 }
 
-fn impl_type_is_text_offset<'t>(text: &impl Fn(usize) -> &'t str, start: usize, end: usize) -> bool {
+fn impl_type_is_text_offset<'t>(
+    text: &impl Fn(usize) -> &'t str,
+    start: usize,
+    end: usize,
+) -> bool {
     let mut type_start = start + 1;
     if text(type_start) == "<" {
         type_start = after_closing(text, type_start, "<", ">");
@@ -118,7 +123,9 @@ fn impl_type_is_text_offset<'t>(text: &impl Fn(usize) -> &'t str, start: usize, 
     let type_end = (type_start..end)
         .find(|&place| matches!(text(place), "<" | "where"))
         .unwrap_or(end);
-    (type_start..type_end).last().is_some_and(|place| text(place) == TEXT_OFFSET_TYPE)
+    (type_start..type_end)
+        .last()
+        .is_some_and(|place| text(place) == TEXT_OFFSET_TYPE)
 }
 
 fn gives_a_text_offset<'t>(
