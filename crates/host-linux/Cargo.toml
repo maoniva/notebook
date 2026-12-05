@@ -36,4 +36,5 @@ winit = { version = "=0.31.0-beta.4", default-features = false, features = [
 ] }
 
 [dev-dependencies]
+drawing-skia = { path = "../drawing-skia" }
 host-test-apps = { path = "../host-test-apps" }

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing::{FrameRenderer, FrameSize};
-use drawing_vello::{Image, ProcessorRenderer};
+use drawing_skia::{Image, ProcessorRenderer};
 use geometry::{Insets, Point, Scale, Size, Vector};
 use host_contract::{
     AppArea, Appearance, EventOutcome, Haptics, HostAbilities, HostEventKind, HostRequest,
@@ -91,7 +91,9 @@ fn a_frame_is_drawn_into_the_surface_s_device_pixels() {
 
     let frame = host.frame(AT_START);
     let mut image = Image::blank(host.frame_size().into());
-    let Ok(()) = ProcessorRenderer::new().draw_frame(&frame.display_list, frame.scale, &mut image);
+    ProcessorRenderer::new()
+        .draw_frame(&frame.display_list, frame.scale, &mut image)
+        .unwrap();
 
     assert_eq!(
         host.frame_size(),

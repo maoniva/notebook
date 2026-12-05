@@ -68,16 +68,18 @@ on the software driver, and none names a renderer of its own.
 
 | Task | Where | Renderer, and why |
 |---|---|---|
-| `test`, `verify` | No screen | The processor target, through the test host and the tests of `drawing-vello`. `host-linux` builds the graphics card target on Linux, so the tests link wgpu, but no test makes a device. |
+| `test`, `verify` | No screen | Skia's processor target, through the test host and the tests of `drawing-skia`. `host-linux` builds vello's graphics card target on Linux, so the tests link wgpu, but no test makes a device. |
 | `graphics-card-pixels` | No screen | The graphics card target off the screen, on the Intel card and on the software driver, each against the processor target: how far their pixels differ, which the other rows rely on |
 | `screenshot`, `drive`, `clipboard`, `window-place`, `end-to-end` | Xvfb, X11 | The software driver, which the host falls back to because the Intel card cannot present to Xvfb. They check behaviour and frames, not speed. They are the tasks that show the app opens with no usable graphics card. |
 | `input-method` | Headless GNOME Shell on the Intel card: X11 through Xwayland, and Wayland | The Intel card. Opening, scrolling, typing and composing on the graphics card on both window systems, and the check that the frame log names the card, not the software driver |
 | `speed` | Headless GNOME Shell on the Intel card, Wayland | The Intel card, for numbers of the app as a person runs it |
 
 - **Stored images.** `expect frame like` in a driven script and the end-to-end check compare a frame of the
-  software driver's with a stored image. They allow the difference `graphics-card-pixels` records between the
-  graphics card target and the processor target, so the same stored images serve the test host (processor) and the
-  real program (graphics card); the number is in `docs/design/scripts.md`.
+  software driver's with a stored image. The stored images are drawn by Skia's processor target, as the
+  test host draws, and the real program still draws with vello, so these comparisons fail until the Linux host draws
+  with Skia (#300, `docs/not-yet.md`). Then they allow the difference between the graphics card target and the
+  processor target that `docs/design/scripts.md` gives, so the same stored images serve the test host and the real
+  program.
 - **Input under GNOME Shell.** A headless GNOME Shell gives no keyboard focus to a window that `xdotool` presses keys
   at, and Wayland has no `xdotool`. The tasks under it press keys and turn the wheel through Mutter's RemoteDesktop
   D-Bus interface, which takes the compositor's own input path to the focused window, X11 or Wayland
