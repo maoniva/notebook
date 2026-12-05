@@ -7,11 +7,11 @@ use notebook_model::{
 use notebook_store::{NoteToPut, NotebookToPut, Save};
 use notebook_sync_contract::ToEngine;
 use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, RoundEnd, sync_library_file,
+    AppSide, DeviceEngine, HarnessServer, sync_library_file,
 };
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 
-use crate::support::{opened, save};
+use crate::opened_library::{opened, save};
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -100,17 +100,16 @@ fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note
     let mut b_keys = a_keys.another_device();
     sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A starts a library");
     sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B joins it");
-    {
-        let (b_storage, _part_work) = opened(&b_library);
-        save(
-            &b_storage,
-            Save {
-                notes_to_remove: vec![note_id()],
-                blocks_to_remove: vec![block_id(1), block_id(2)],
-                ..Save::default()
-            },
-        );
-    }
+    let (b_storage, _b_part_work) = opened(&b_library);
+    save(
+        &b_storage,
+        Save {
+            notes_to_remove: vec![note_id()],
+            blocks_to_remove: vec![block_id(1), block_id(2)],
+            ..Save::default()
+        },
+    );
+    drop(b_storage);
     let (storage, part_work) = opened(&a_library);
     save(
         &storage,
@@ -128,7 +127,6 @@ fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note
         .run_round_holding_the_first_push(
             server.contract(),
             &mut AppSide::Storage(&storage, &mut a_keys),
-            RoundEnd::AtRest,
             &mut |server| sync_library_file(&b_library, &mut b_keys, server, 2),
         )
         .expect("A pulls, B deletes the note for good, and A pushes its edit");

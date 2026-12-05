@@ -26,7 +26,7 @@ use sync_protocol::{
 use sync_test_server::MemoryServer;
 use sync_test_server::contract::ContractServer;
 
-use crate::support::{opened, save};
+use crate::opened_library::{opened, save};
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -53,7 +53,6 @@ fn note_block(note: u8, number: u8, order_key: OrderKey, text: String) -> NoteBl
     }
 }
 
-/// A library of one notebook whose notes hold as many blocks as `blocks_of_notes` says, each note's in turn.
 fn library_of_notes(blocks_of_notes: &[u8]) -> Save {
     let mut save = Save {
         notebooks: vec![NotebookToPut {
@@ -103,8 +102,6 @@ fn stored_cursor(part_work: &PartWorkSender) -> Option<Cursor> {
     }
 }
 
-/// The in-memory server, but that it starts the library's next generation before every pull, so that each pull is
-/// refused `generationMismatch`.
 struct GenerationMovingBeforeEveryPull<'a>(&'a mut MemoryServer);
 
 impl SyncServer for GenerationMovingBeforeEveryPull<'_> {
@@ -188,7 +185,6 @@ impl ContractServer for GenerationMovingBeforeEveryPull<'_> {
     }
 }
 
-/// An app on another thread that refuses every item of every remote change, until it is stopped.
 fn app_refusing_every_item(app_end: SyncEngine, stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         while !stop.load(Ordering::Relaxed) {
@@ -248,10 +244,8 @@ fn a_round_refused_again_after_pulling_from_0_ends_unavailable() {
         )
         .expect("A's round is refused twice");
 
-    assert_eq!(
-        (done.pulls, &done.statuses[..]),
-        (2, &[SyncStatus::Unavailable][..])
-    );
+    assert_eq!(done.pulls, 2);
+    assert_eq!(done.statuses, [SyncStatus::Unavailable]);
     assert!(matches!(
         done.endings[..],
         [RoundEnding::ServerFailed(ServerFailure::Refused(
@@ -283,21 +277,20 @@ fn a_slice_refused_three_times_waits_for_the_next_round_and_stores_no_cursor() {
             RoundEnd::AtRest,
         )
         .expect("B joins A's library");
-    {
-        let (a_storage, _a_part_work) = opened(&a_library);
-        save(
-            &a_storage,
-            Save {
-                blocks: vec![note_block(
-                    0,
-                    0,
-                    OrderKey::between(None, None),
-                    "Edited on A".to_owned(),
-                )],
-                ..Save::default()
-            },
-        );
-    }
+    let (a_storage, _a_part_work) = opened(&a_library);
+    save(
+        &a_storage,
+        Save {
+            blocks: vec![note_block(
+                0,
+                0,
+                OrderKey::between(None, None),
+                "Edited on A".to_owned(),
+            )],
+            ..Save::default()
+        },
+    );
+    drop(a_storage);
     sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A pushes its edit");
     let cursor_before = stored_cursor(&b_part_work);
     let part_work_times = engine.time_part_work();

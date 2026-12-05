@@ -1,7 +1,7 @@
 use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{
     CLIENT_PUSH_PAYLOAD_BYTES, Generation, PUSH_RECORDS, PushReply, PushRequest, PushResult,
-    RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord,
+    RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord, Version,
 };
 
 use crate::access::SyncAccess;
@@ -15,6 +15,7 @@ struct SentRecord {
     name: RecordName,
     id: ContentId,
     change_number: ChangeNumber,
+    expected_version: Option<Version>,
     payload: Option<Vec<u8>>,
 }
 
@@ -47,28 +48,31 @@ impl PushBatch {
     }
 
     /// Adds the record of `queued`: a save of its payload sealed under `nonce`, a deletion, or nothing to send when
-    /// its payload is what was agreed or it never reached the server.
+    /// its payload is what was agreed or it never reached the server, unless it is to be sent unchanged.
     ///
-    /// A payload sealed past [`sync_protocol::PAYLOAD_BYTES`] is left out, neither sent nor settled, so it stays queued. A save that
-    /// would take a batch that sends something past [`CLIENT_PUSH_PAYLOAD_BYTES`] is left out too and closes the
-    /// batch, so it waits for the next push.
-    ///
-    /// A record `sent_unchanged` is sent even when its payload is what was agreed, as one brought back beside a
-    /// record answered `tombstone`.
-    pub fn add(
-        &mut self,
-        access: &SyncAccess,
-        queued: QueuedRecord,
-        nonce: [u8; 12],
-        sent_unchanged: bool,
-    ) {
-        let QueuedRecord { change, agreed, .. } = queued;
-        let id = change.id;
-        let change_number = change.change_number;
+    /// A payload sealed past [`sync_protocol::PAYLOAD_BYTES`] is left out, neither sent nor settled, so it stays
+    /// queued. A save that would take a batch that sends something past [`CLIENT_PUSH_PAYLOAD_BYTES`] is left out too
+    /// and closes the batch, so it waits for the next push.
+    pub fn add(&mut self, access: &SyncAccess, queued: QueuedRecord, nonce: [u8; 12]) {
+        let QueuedRecord {
+            change,
+            agreed,
+            sent_unchanged,
+            ..
+        } = queued;
+        let (id, change_number) = (change.id, change.change_number);
         let name =
             RecordName::parse(&record_name(id)).expect("a record name the client makes is valid");
         let expected_version = agreed.as_ref().and_then(|agreed| agreed.version);
-        match (change.content.as_ref().map(payload), agreed) {
+        let plain = change.content.as_ref().map(payload);
+        let sent = SentRecord {
+            name,
+            id,
+            change_number,
+            expected_version,
+            payload: plain.clone(),
+        };
+        match (plain, agreed) {
             (Some(plain), Some(agreed))
                 if !sent_unchanged && agreed.version.is_some() && plain == agreed.base =>
             {
@@ -78,40 +82,7 @@ impl PushBatch {
                     forget: false,
                 });
             }
-            (Some(plain), _) => {
-                let sealed = access
-                    .payload_key
-                    .seal(nonce, &plain, name.as_str().as_bytes());
-                let sealed_length = sealed.len();
-                let Some(payload) = RecordPayload::new(sealed) else {
-                    return;
-                };
-                if !self.sends_nothing()
-                    && self.sealed_bytes + sealed_length > CLIENT_PUSH_PAYLOAD_BYTES
-                {
-                    self.closed = true;
-                    return;
-                }
-                self.sealed_bytes += sealed_length;
-                let save = RecordSave {
-                    name: name.clone(),
-                    kind: RecordKind::parse(record_kind(id))
-                        .expect("a record kind the client makes is valid"),
-                    parent: None,
-                    writer: access.writer.clone(),
-                    expected_version,
-                    payload,
-                };
-                self.saves.push((
-                    save,
-                    SentRecord {
-                        name,
-                        id,
-                        change_number,
-                        payload: Some(plain),
-                    },
-                ));
-            }
+            (Some(_), _) => self.add_save(access, sent, nonce),
             (None, None) => self.settled.push(PushedRecord::Settled {
                 id,
                 change_number,
@@ -119,20 +90,38 @@ impl PushBatch {
             }),
             (None, Some(_)) => {
                 let deletion = RecordDeletion {
-                    name: name.clone(),
+                    name: sent.name.clone(),
                     expected_version,
                 };
-                self.deletions.push((
-                    deletion,
-                    SentRecord {
-                        name,
-                        id,
-                        change_number,
-                        payload: None,
-                    },
-                ));
+                self.deletions.push((deletion, sent));
             }
         }
+    }
+
+    fn add_save(&mut self, access: &SyncAccess, sent: SentRecord, nonce: [u8; 12]) {
+        let plain = sent.payload.as_deref().unwrap_or_default();
+        let sealed = access
+            .payload_key
+            .seal(nonce, plain, sent.name.as_str().as_bytes());
+        let sealed_length = sealed.len();
+        let Some(payload) = RecordPayload::new(sealed) else {
+            return;
+        };
+        if !self.sends_nothing() && self.sealed_bytes + sealed_length > CLIENT_PUSH_PAYLOAD_BYTES {
+            self.closed = true;
+            return;
+        }
+        self.sealed_bytes += sealed_length;
+        let save = RecordSave {
+            name: sent.name.clone(),
+            kind: RecordKind::parse(record_kind(sent.id))
+                .expect("a record kind the client makes is valid"),
+            parent: None,
+            writer: access.writer.clone(),
+            expected_version: sent.expected_version,
+            payload,
+        };
+        self.saves.push((save, sent));
     }
 
     /// The push request, with notebooks saved before notes and notes before blocks, so the other device meets each

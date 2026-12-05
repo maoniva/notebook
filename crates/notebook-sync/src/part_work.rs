@@ -7,17 +7,20 @@ use notebook_store::{
 };
 use sync_protocol::{Cursor, Generation, Version};
 
+mod beside_tombstone;
+mod queue_reading;
 mod reading_beside;
 
+use beside_tombstone::queue_beside_tombstone;
+use queue_reading::read_queued_records;
 use reading_beside::read_beside;
 
-use crate::payloads::content_from_payload;
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
     Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, forget_agreed,
-    forget_left_library, parent_of, point_at_library, read_agreed, read_agreed_children,
-    read_cursor, read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed,
-    write_cursor, write_session, write_version,
+    forget_left_library, point_at_library, read_agreed, read_cursor, read_sync_library,
+    read_unconfirmed, start_pull_from_start, write_agreed, write_cursor, write_session,
+    write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -177,6 +180,9 @@ pub struct QueuedRecord {
     /// Whether its deletion waits for the deletion of what it belongs to to be answered: a block's for its note's,
     /// and a notebook's for its notes', so that the server never holds a block whose note it deleted.
     pub held_back: bool,
+    /// Whether it is sent even when its payload is what was agreed, as a record brought back beside one answered
+    /// `tombstone`. The rounds set it; reading the change queue leaves it false.
+    pub sent_unchanged: bool,
 }
 
 /// What a piece of the engine's part work gives.
@@ -285,49 +291,6 @@ impl SyncPartWork {
     }
 }
 
-fn queue_beside_tombstone(
-    transaction: &mut PartTransaction<'_>,
-    record: ContentId,
-    after: Option<ContentId>,
-) -> Result<PartWorkAnswer, StoreError> {
-    let note = match transaction.read_content(record)?.content {
-        Some(Content::Note(note)) => Some(note.id),
-        Some(Content::Block(note_block)) => Some(note_block.note),
-        Some(Content::Notebook(_)) | None => None,
-    };
-    let mut queued = Vec::new();
-    let Some(note) = note else {
-        return Ok(PartWorkAnswer::QueuedBeside { queued, last: None });
-    };
-    let mut beside = Vec::new();
-    if after.is_none() {
-        if let Some(Content::Note(stored)) =
-            transaction.read_content(ContentId::Note(note))?.content
-        {
-            beside.push(ContentId::Notebook(stored.notebook));
-        }
-        beside.push(ContentId::Note(note));
-    }
-    let blocks = read_agreed_children(
-        transaction,
-        ContentId::Note(note),
-        after,
-        BESIDE_TOMBSTONE_RECORDS,
-    )?;
-    let last = blocks
-        .last()
-        .map(|(block, _)| *block)
-        .filter(|_| blocks.len() == BESIDE_TOMBSTONE_RECORDS as usize);
-    beside.extend(blocks.into_iter().map(|(block, _)| block));
-    for id in beside {
-        if id != record && transaction.read_content(id)?.content.is_some() {
-            transaction.queue_change(id)?;
-            queued.push(id);
-        }
-    }
-    Ok(PartWorkAnswer::QueuedBeside { queued, last })
-}
-
 fn read_notes_without_blocks(
     transaction: &mut PartTransaction<'_>,
     notes: &[NoteId],
@@ -340,47 +303,6 @@ fn read_notes_without_blocks(
         }
     }
     Ok(without_blocks)
-}
-
-fn read_queued_records(
-    transaction: &mut PartTransaction<'_>,
-    after: ChangeNumber,
-    count: u32,
-) -> Result<Vec<QueuedRecord>, StoreError> {
-    let changes = transaction.read_change_queue(after, count)?;
-    let mut queued = Vec::with_capacity(changes.len());
-    for change in changes {
-        let agreed = read_agreed(transaction, change.id)?;
-        let held_back = match (&change.content, &agreed) {
-            (None, Some(agreed)) => deletion_held_back(transaction, change.id, agreed)?,
-            _ => false,
-        };
-        queued.push(QueuedRecord {
-            change,
-            agreed,
-            held_back,
-        });
-    }
-    Ok(queued)
-}
-
-fn deletion_held_back(
-    transaction: &mut PartTransaction<'_>,
-    id: ContentId,
-    agreed: &Agreed,
-) -> Result<bool, StoreError> {
-    if let ContentId::Notebook(_) = id {
-        return Ok(!read_agreed_children(transaction, id, None, 1)?.is_empty());
-    }
-    let Some(parent) = content_from_payload(id, &agreed.base)
-        .ok()
-        .and_then(|content| parent_of(&content))
-        .filter(|parent| matches!(parent, ContentId::Note(_)))
-    else {
-        return Ok(false);
-    };
-    Ok(transaction.read_content(parent)?.content.is_none()
-        && read_agreed(transaction, parent)?.is_some())
 }
 
 fn read_for_merge(

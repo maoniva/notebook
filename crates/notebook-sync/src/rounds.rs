@@ -168,17 +168,18 @@ enum RoundState {
         batch: PushBatch,
     },
     WritingPushed {
-        pass: u32,
-        conflicts: Vec<ServerRecord>,
-        sent: bool,
-        tombstoned: Vec<ContentId>,
+        pass_answered: PassAnswered,
         unwritten: Vec<PushedRecord>,
     },
-    QueueingBeside {
-        pass: u32,
-        conflicts: Vec<ServerRecord>,
-        tombstoned: Vec<ContentId>,
-    },
+    QueueingBeside(PassAnswered),
+}
+
+#[derive(Debug)]
+struct PassAnswered {
+    pass: u32,
+    conflicts: Vec<ServerRecord>,
+    sent: bool,
+    tombstoned: Vec<ContentId>,
 }
 
 #[derive(Debug)]
@@ -438,28 +439,21 @@ impl SyncRounds {
             }
             (
                 RoundState::WritingPushed {
-                    pass,
-                    conflicts,
-                    sent,
-                    tombstoned,
+                    pass_answered,
                     unwritten,
                 },
                 PartWorkAnswer::Done,
             ) => {
                 if unwritten.is_empty() {
-                    self.records_pushed_stored(pass, conflicts, sent, tombstoned);
+                    self.records_pushed_stored(pass_answered);
                 } else {
-                    self.write_pushed(pass, conflicts, sent, tombstoned, unwritten);
+                    self.write_pushed(pass_answered, unwritten);
                 }
             }
             (
-                RoundState::QueueingBeside {
-                    pass,
-                    conflicts,
-                    tombstoned,
-                },
+                RoundState::QueueingBeside(pass_answered),
                 PartWorkAnswer::QueuedBeside { queued, last },
-            ) => self.queued_beside(pass, conflicts, tombstoned, queued, last),
+            ) => self.queued_beside(pass_answered, queued, last),
             (_, _) => self.end_round(SyncStatus::Unavailable),
         }
     }

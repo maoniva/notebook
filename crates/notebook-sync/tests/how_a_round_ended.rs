@@ -8,7 +8,7 @@ use notebook_test_support::sync_harness::{
 };
 use notebook_test_support::{ScratchFolder, make_library_file};
 
-use crate::support::opened;
+use crate::opened_library::opened;
 
 #[test]
 fn a_round_whose_storage_fails_ends_in_a_failure_on_the_device() {

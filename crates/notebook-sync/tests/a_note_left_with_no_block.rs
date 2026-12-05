@@ -8,7 +8,7 @@ use notebook_store::{NoteToPut, NotebookToPut, Save};
 use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 
-use crate::support::{opened, save};
+use crate::opened_library::{opened, save};
 
 const CREATED: i64 = 1_763_500_000_000;
 

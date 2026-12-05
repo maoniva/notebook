@@ -1,20 +1,20 @@
-use host_contract::{ServiceRequest, ServiceResult};
 use host_test::TestKeyStore;
-use notebook_app::KeyStoreServices;
 use notebook_model::{
     Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
 };
 use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, Save};
 use notebook_sync::{SyncAccess, payload, record_kind, record_name};
 use notebook_sync_contract::{SyncStatus, ToEngine};
-use notebook_test_support::sync_harness::{AppSide, DeviceEngine, HarnessServer, RoundEnd};
+use notebook_test_support::sync_harness::{
+    AppSide, DeviceEngine, HarnessServer, RoundEnd, library_key,
+};
 use notebook_test_support::{ScratchFolder, make_library_file};
 use sync_protocol::{
     Cursor, Generation, LibraryKey, PullRequest, PushRequest, PushResult, RecordKind, RecordName,
     RecordPayload, RecordSave, Sequence, SignedIn, SyncServer, Writer,
 };
 
-use crate::support::{opened, queued_records, save};
+use crate::opened_library::{opened, queued_records, save};
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -69,23 +69,6 @@ fn library_of_one_block() -> Save {
     }
 }
 
-fn library_key(keys: &mut TestKeyStore, signed: SignedIn) -> LibraryKey {
-    let store = KeyStoreServices::of_tests().library_keys_store();
-    let ServiceResult::SecretsRead(secrets) = keys.answer(ServiceRequest::ReadSecrets { store })
-    else {
-        panic!("the key store reads its library keys");
-    };
-    let secret = secrets
-        .into_iter()
-        .find(|secret| secret.account == signed.library.to_text())
-        .expect("the key store holds the library's key");
-    let bytes: [u8; 16] = secret.bytes.0[1..]
-        .try_into()
-        .expect("a library key is 16 bytes");
-    LibraryKey::new(bytes)
-}
-
-/// Saves on the server, as another device of a newer app would, a copy of the block in payload format 2.
 fn save_a_copy_of_a_newer_format(server: &mut dyn SyncServer, signed: SignedIn, key: &LibraryKey) {
     let writer = Writer::parse("a-newer-device").expect("a writer");
     let access = SyncAccess::new(signed, key, writer.clone());
@@ -146,7 +129,8 @@ fn an_edit_whose_conflict_cannot_be_read_is_pushed_once_in_a_round_and_stays_que
         )
         .expect("A starts a library and pushes its block");
     let signed = engine.signed_in().expect("A is signed in");
-    let key = library_key(&mut keys, signed);
+    let key =
+        library_key(&mut keys, signed.library).expect("the key store holds the library's key");
     save_a_copy_of_a_newer_format(server.contract(), signed, &key);
     save(
         &storage,

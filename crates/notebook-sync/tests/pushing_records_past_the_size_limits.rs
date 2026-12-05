@@ -12,7 +12,7 @@ use notebook_test_support::sync_harness::{
 };
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 
-use crate::support::{opened, queued_records};
+use crate::opened_library::{opened, queued_records};
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -43,7 +43,6 @@ fn note_block(number: u8, order_key: OrderKey, text: String) -> NoteBlock {
     }
 }
 
-/// A note of one notebook whose blocks hold `texts`, in order.
 fn library_of_one_note(texts: Vec<String>) -> Save {
     let notebook = NotebookId::new(id([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
     let mut save = Save {
@@ -71,7 +70,6 @@ fn library_of_one_note(texts: Vec<String>) -> Save {
     save
 }
 
-/// A text whose block's payload, as the first block of the note, is `payload_bytes` long.
 fn text_of_payload_length(payload_bytes: usize) -> String {
     let empty = payload(&Content::Block(note_block(
         0,
@@ -89,7 +87,6 @@ fn text_of_payload_length(payload_bytes: usize) -> String {
     text
 }
 
-/// Runs the rounds of the device whose library file is `library_file` until it rests, starting a library.
 fn first_device_syncs(
     server: &mut HarnessServer,
     library_file: &Path,

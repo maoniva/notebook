@@ -186,8 +186,6 @@ impl SyncRounds {
         }
     }
 
-    /// Gives each of `notes`, which hold no block, one empty body block, as a remote change whose items stay queued.
-    /// The block's id is the note's, so that two devices that give the same note one give it the same block.
     fn give_empty_blocks(&mut self, mut applying: Applying, notes: &[NoteId]) {
         if notes.is_empty() {
             self.finish_page(applying);
@@ -236,7 +234,6 @@ impl SyncRounds {
     }
 }
 
-/// The notes a slice's records belong to or are, on the server or on this device, whose blocks it may change.
 fn notes_touched(slice: &[PulledRecord], reading: &MergeReading) -> Vec<NoteId> {
     let server_copies = slice
         .iter()
