@@ -74,7 +74,12 @@ fn notebook_switcher(host: &TestHost<NotebookApp>) -> Result<(Rect, String, u64)
         .value
         .as_deref()
         .and_then(|value| value.split_whitespace().next()?.parse().ok())
-        .ok_or_else(|| format!("the notebook switcher counts no notes: {:?}", switcher.value))?;
+        .ok_or_else(|| {
+            format!(
+                "the notebook switcher counts no notes: {:?}",
+                switcher.value
+            )
+        })?;
     Ok((switcher.rect, switcher.label.clone(), notes))
 }
 
