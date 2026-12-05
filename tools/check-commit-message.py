@@ -15,7 +15,10 @@ there changes, when a script that was already there loses an `expect` line that 
 gains back, or when a test that was already there loses an assertion that no test the commit changes holds after
 it, however laid out: in Rust a test is a `.rs` file in a `tests` folder and an assertion `assert!`, `assert_eq!`,
 `assert_ne!` or a `prop_assert` macro, and in a TypeScript test under `services/` an `expect(...)` with the calls
-chained on it. One in a string or a comment does not count. A renamed file counts as the one it was. A new file
+chained on it. An assertion whose literal values (strings, characters, numbers, booleans) are all in an assertion
+the commit adds is kept, so one read another way or given a message does not count, nor does one in a string or a
+comment, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each new check. A
+renamed file counts as the one it was. A new file
 and a deleted file do not count. A merge is not checked for this: its changes are those of the commits it brings,
 each checked as it was made. An amend is checked for what it stages on top of the commit it replaces.
 """
@@ -40,6 +43,8 @@ CHARACTER_LITERAL = re.compile(r"'(\\[^']*|[^\\'\n])'")
 RUST_ASSERTION = re.compile(r"\b(?:assert|assert_eq|assert_ne|prop_assert\w*)!\s*[(\[{]")
 TYPESCRIPT_EXPECTATION = re.compile(r"\bexpect\s*\(")
 CHAINED_CALL = re.compile(r"\s*\.\s*\w+\s*")
+LITERAL_WORD = re.compile(r"(?<![\w.])(?:\d[\w.]*|true|false|null|undefined|None)\b")
+TESTS_LISTING_EVERY_CHECK = ("xtask/tests/every_check.rs",)
 
 
 def git(*arguments: str) -> str:
@@ -206,11 +211,30 @@ def file_at(revision: str, path: str) -> str:
     return git("show", f"{revision}:{path}")
 
 
+def assertion_literals(assertion: str, rust: bool) -> Counter[str]:
+    """The literal values an assertion holds: its strings, characters, numbers and booleans, each as written."""
+    mask = code_mask(assertion, rust)
+    literals: Counter[str] = Counter()
+    start = None
+    for index, is_code in enumerate([*mask, True]):
+        if not is_code and start is None:
+            start = index
+        elif is_code and start is not None:
+            literals[assertion[start:index]] += 1
+            start = None
+    code = "".join(character if is_code else " " for character, is_code in zip(assertion, mask))
+    literals.update(LITERAL_WORD.findall(code))
+    return literals
+
+
 def removed_assertions(name_status: str, base: str, commit: str | None) -> list[tuple[str, str]]:
-    """The assertions taken out of tests that were there before and are still there, and not put back, however laid
-    out, in any test the commit changes."""
+    """The assertions taken out of tests that were there before and are still there, or whose literal values
+    changed. An assertion found again, however laid out, in any test the commit changes is kept, and so is one whose
+    literals are all in an assertion the commit adds, such as one that reads its value another way or adds a
+    message."""
     fields = name_status.split("\0")
-    kept: Counter[str] = Counter()
+    after: Counter[str] = Counter()
+    after_literals: dict[str, Counter[str]] = {}
     before: list[tuple[str, str, bool]] = []
     index = 0
     while index < len(fields) and fields[index]:
@@ -218,20 +242,29 @@ def removed_assertions(name_status: str, base: str, commit: str | None) -> list[
         paths = fields[index + 1 : index + (3 if status[0] in "RC" else 2)]
         index += 1 + len(paths)
         rust = is_rust_test(paths[-1])
-        if not rust and not is_sync_worker_test(paths[-1]):
+        if paths[-1] in TESTS_LISTING_EVERY_CHECK or (not rust and not is_sync_worker_test(paths[-1])):
             continue
         if status[0] != "D":
-            kept.update(assertion_key(found) for found in assertions(file_at(commit or "", paths[-1]), rust))
+            for found in assertions(file_at(commit or "", paths[-1]), rust):
+                after[assertion_key(found)] += 1
+                after_literals[assertion_key(found)] = assertion_literals(found, rust)
         if status == "M" or status[0] == "R":
             before.append((paths[0], file_at(base, paths[0]), rust))
-    removed = []
+    unmatched = []
     for path, text, rust in before:
         for found in assertions(text, rust):
             key = assertion_key(found)
-            if kept[key] > 0:
-                kept[key] -= 1
+            if after[key] > 0:
+                after[key] -= 1
             else:
-                removed.append((path, re.sub(r"\s+", " ", found)))
+                unmatched.append((path, found, assertion_literals(found, rust)))
+    removed = []
+    for path, found, literals in unmatched:
+        holder = next((key for key, count in after.items() if count > 0 and literals <= after_literals[key]), None)
+        if holder is None:
+            removed.append((path, re.sub(r"\s+", " ", found)))
+        else:
+            after[holder] -= 1
     return removed
 
 

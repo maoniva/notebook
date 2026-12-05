@@ -340,6 +340,36 @@ fn one_of_two_alike_assertions_taken_out_needs_a_line() {
 }
 
 #[test]
+fn an_assertion_whose_literals_stay_or_grow_or_the_list_of_every_check_needs_no_line() {
+    let repository = Repository::new("rust-assertion-literals-kept");
+    repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width(), 12);\nassert!(height() > 0);\nassert_eq!(name(), \"Journal\");\n",
+        )
+        .write(
+            "xtask/tests/every_check.rs",
+            "assert_eq!(outcome.output, \"layers-file: ok\\n\");\n",
+        );
+    repository.commit(&["-m", "Assert the model's size and name"]);
+
+    let changed = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(model.width(), 12);\nassert!(model.height() > 0, \"a height of {}\", model.height());\n\
+             assert_eq!(model.name(), \"Journal\");\nassert_eq!(model.depth(), 3);\n",
+        )
+        .write(
+            "xtask/tests/every_check.rs",
+            "assert_eq!(outcome.output, \"layers-file: ok\\nnot-yet-rows: ok\\n\");\n",
+        )
+        .commit(&["-m", "Read the size from the model, and check the new check"]);
+
+    assert_eq!(outcome(&changed), (true, ""));
+    repository.remove();
+}
+
+#[test]
 fn a_moved_or_reformatted_assertion_or_one_outside_a_test_or_in_a_string_needs_no_line() {
     let repository = Repository::new("rust-assertion-moved");
     repository
