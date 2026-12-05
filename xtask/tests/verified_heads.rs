@@ -505,3 +505,20 @@ fn a_redirection_is_not_read_as_the_pull_request() {
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn help_or_turning_auto_off_counts_only_as_a_flag_not_as_a_flag_s_value() {
+    let (folder, refused) = unverified_pull_request("flag-values");
+
+    let outcomes = [
+        outcome_of(&folder, "gh pr merge -b --disable-auto 512"),
+        outcome_of(&folder, "gh pr merge --body \"--help\" 512"),
+        outcome_of(&folder, "gh pr merge 512 --disable-auto"),
+    ];
+
+    assert_eq!(
+        outcomes,
+        [(2, refused.clone()), (2, refused), (0, String::new())]
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

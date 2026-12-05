@@ -142,12 +142,9 @@ def first_word_not_a_flag(words: list[str]) -> int | None:
 
 def pull_request_head(arguments: list[str], folder: str) -> str | None:
     """The head of the pull request `gh pr merge` is given, or None when it only asks for help."""
-    if "--help" in arguments or "-h" in arguments or "--disable-auto" in arguments:
-        return None
-    if "--auto" in arguments:
-        raise Refusal(AUTO_MERGE_REFUSED)
     named = None
     repository = REPOSITORY
+    flags = []
     skip_value = False
     for index, word in enumerate(arguments):
         if skip_value:
@@ -157,11 +154,16 @@ def pull_request_head(arguments: list[str], folder: str) -> str | None:
             skip_value = True
             if word in ("-R", "--repo") and index + 1 < len(arguments):
                 repository = arguments[index + 1]
-            continue
-        if word.startswith("--repo="):
-            repository = word.split("=", 1)[1]
-        elif not word.startswith("-") and named is None:
+        elif word.startswith("-"):
+            flags.append(word)
+            if word.startswith("--repo="):
+                repository = word.split("=", 1)[1]
+        elif named is None:
             named = word
+    if any(flag in ("--help", "-h", "--disable-auto") for flag in flags):
+        return None
+    if "--auto" in flags:
+        raise Refusal(AUTO_MERGE_REFUSED)
     view = ["gh", "pr", "view", named, "-R", repository] if named else ["gh", "pr", "view"]
     shown = subprocess.run([*view, "--json", "headRefOid"], capture_output=True, text=True, cwd=folder)
     which = f"pull request {named}" if named else "the current branch's pull request"
