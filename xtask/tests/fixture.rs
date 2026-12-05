@@ -76,6 +76,7 @@ struct Package {
     location: PackageLocation,
     dependencies: Vec<String>,
     dev_dependencies: Vec<String>,
+    features: Vec<String>,
 }
 
 pub struct Fixture {
@@ -194,6 +195,12 @@ impl Fixture {
         self
     }
 
+    /// Gives a package a feature that turns on nothing else, for a dependency named `package/feature` to turn on.
+    pub fn feature(mut self, package: &str, feature: &str) -> Self {
+        self.package_mut(package).features.push(feature.to_owned());
+        self
+    }
+
     pub fn dependency(mut self, from: &str, to: &str) -> Self {
         self.package_mut(from).dependencies.push(to.to_owned());
         self
@@ -214,6 +221,7 @@ impl Fixture {
             location,
             dependencies: dependencies.iter().map(|&d| d.to_owned()).collect(),
             dev_dependencies: Vec::new(),
+            features: Vec::new(),
         });
         self
     }
@@ -411,15 +419,27 @@ impl Fixture {
         self.write_dependencies(&mut manifest, &package.dependencies);
         manifest.push_str("\n[dev-dependencies]\n");
         self.write_dependencies(&mut manifest, &package.dev_dependencies);
+        manifest.push_str("\n[features]\n");
+        for feature in &package.features {
+            writeln!(manifest, "{feature} = []").unwrap();
+        }
         fs::write(directory.join("Cargo.toml"), manifest).unwrap();
     }
 
     fn write_dependencies(&self, manifest: &mut String, dependencies: &[String]) {
         for dependency in dependencies {
-            let path = self.package_directory(dependency);
+            let (name, features) = dependency
+                .split_once('/')
+                .map_or((dependency.as_str(), ""), |(name, feature)| (name, feature));
+            let path = self.package_directory(name);
+            let features = if features.is_empty() {
+                String::new()
+            } else {
+                format!(", features = [\"{features}\"]")
+            };
             writeln!(
                 manifest,
-                "{dependency} = {{ path = \"{}\" }}",
+                "{name} = {{ path = \"{}\"{features} }}",
                 path.display()
             )
             .unwrap();
