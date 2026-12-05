@@ -71,6 +71,9 @@ fn unknown_crate_problems(layers: &Layers, members: &[String]) -> Vec<(String, S
         .chain(&layers.kit)
         .chain(heavy_crates)
         .chain(&layers.sync_engine)
+        .chain(&layers.screen_crates)
+        .chain(&layers.no_blocking_work)
+        .chain(&layers.blocking_work)
         .filter(|listed| !members.contains(listed))
         .map(|listed| {
             let problem =

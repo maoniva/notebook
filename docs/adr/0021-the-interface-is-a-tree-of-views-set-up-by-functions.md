@@ -54,8 +54,8 @@ screen code was a compile error or a check failure:
 - **Values are made only during a set-up.** A value made anywhere else panics, naming the value and the line, in
   every build.
 - **Screen code keeps a handle only in its own scope's closures, its props and its children**, as "Handles stay in
-  their scope" in "The interface kit" of `docs/architecture.md` says; `cargo xtask check handle-escapes` is to check it
-  on written types (#330).
+  their scope" in "The interface kit" of `docs/architecture.md` says; `cargo xtask check handle-escapes` checks it
+  on written types (rule 27).
 - **A view mounted away from the view that opened it belongs to the opener's scope**, so a menu or a dialog never
   outlives the handles it reads.
 

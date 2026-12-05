@@ -1205,7 +1205,8 @@ crate `notebook-sync-contract`: the messages below, and the two ends they pass b
 it and on no crate of the engine; the engine's crates are everything listed under `sync-engine` in `layers.toml`,
 and a check keeps every crate but them, the programs and the test-only crates from depending on one (rule 12, ADR
 0019). The library, the editor and the sidebars see the same and less: the notes sidebar takes `SyncStatus`,
-`notebook-library` takes storage's remote change, and `notebook-editor` sees nothing of sync.
+which `notebook-model` holds and the contract names from there, so the sidebar reaches no storage crate (rule
+28), `notebook-library` takes storage's remote change, and `notebook-editor` sees nothing of sync.
 
 | To the engine | When |
 |---|---|
@@ -1487,7 +1488,7 @@ test library key between them and no further (`tools/bundle-mac-linux.sh` and `t
 ## The sync status
 
 A short line at the foot of the notes sidebar, in the secondary text colour, never a dialog. The engine reports the
-state as the sync contract's `SyncStatus`, and the notes sidebar holds the words. When more than one state holds, the
+state as the sync contract's `SyncStatus`, which `notebook-model` holds and the contract names from there, and the notes sidebar holds the words. When more than one state holds, the
 first in this table is shown:
 
 | State | Shown when | Words |
