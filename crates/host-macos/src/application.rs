@@ -20,7 +20,7 @@ use super::host_view::{HostContentView, Starting, Timing};
 use super::window_placing::frame_top_left;
 use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_shared::{FirstUse, FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
 struct Launch {
     app: Box<dyn App>,
@@ -28,6 +28,7 @@ struct Launch {
     title: String,
     size: NSSize,
     renderer_preparation: RendererPreparation,
+    first_use: FirstUse,
 }
 
 pub struct AppDelegateIvars {
@@ -116,6 +117,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
             f64::from(options.surface_size.height),
         ),
         renderer_preparation,
+        first_use: options.first_use,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -260,6 +262,7 @@ impl AppDelegate {
                 app,
                 timing: launch.timing,
                 renderer,
+                first_use: launch.first_use,
             };
             HostContentView::new(mtm, frame, starting)
         }) {

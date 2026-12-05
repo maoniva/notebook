@@ -22,6 +22,7 @@ mod synced_keychain;
 mod utf16_document;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod wake_timer;
+mod warm_up_steps;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::path::PathBuf;
