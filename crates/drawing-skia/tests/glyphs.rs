@@ -1,0 +1,79 @@
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Point, Rect, Size};
+use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
+
+use crate::drawn::drawn;
+use crate::stored_image::assert_matches_stored_image;
+
+const SAMPLE: &str = "Notebook keeps every note in one continuous scroll, so a person can read a whole notebook \
+                      from top to bottom without opening anything.";
+
+const INK: Colour = Colour::opaque(30, 30, 40);
+
+const fn body(weight: u16) -> ParagraphStyle {
+    ParagraphStyle {
+        font_size: 17,
+        line_height: 26,
+        weight,
+        bold_weight: 700,
+    }
+}
+
+fn paragraph_drawn_at(
+    fonts: &mut Fonts,
+    text: &str,
+    style: ParagraphStyle,
+    width: u16,
+) -> DisplayList {
+    let paragraph = fonts.lay_out_paragraph(Paragraph::plain(text, style), width);
+    let mut display_list = DisplayList::new();
+    paragraph.draw(
+        Point::new(20.0, 12.0),
+        TextColours {
+            ink: INK,
+            highlight: Colour::WHITE,
+        },
+        &mut display_list,
+    );
+    display_list
+}
+
+#[test]
+fn a_paragraph_draws_as_the_stored_image() {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::default(), Size::new(400.0, 128.0)),
+        colour: Colour::WHITE,
+    });
+    for item in paragraph_drawn_at(&mut Fonts::bundled(), SAMPLE, body(400), 360).into_items() {
+        display_list.push(item);
+    }
+    assert_matches_stored_image(&drawn(&display_list, 400, 128), "paragraph");
+}
+
+fn ink_of(display_list: &DisplayList) -> u32 {
+    drawn(display_list, 120, 50)
+        .premultiplied_rgba()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|pixel| u32::from(pixel[3]))
+        .sum()
+}
+
+#[test]
+fn a_variable_font_draws_heavier_as_its_weight_axis_rises() {
+    let mut fonts = Fonts::bundled();
+    let inks: Vec<u32> = [400, 550, 700]
+        .into_iter()
+        .map(|weight| {
+            ink_of(&paragraph_drawn_at(
+                &mut fonts,
+                "Hamburg",
+                body(weight),
+                100,
+            ))
+        })
+        .collect();
+    assert_eq!(inks, [60_915, 78_055, 96_404]);
+}

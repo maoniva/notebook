@@ -1,0 +1,200 @@
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
+use geometry::{Point, Rect, Scale};
+use skia_safe::font::Edging;
+use skia_safe::gradient::{Colors, Gradient, Interpolation, shaders};
+use skia_safe::paint::{Cap, Join, Style};
+use skia_safe::{
+    BlurStyle, Canvas, ClipOp, Color, Color4f, Font, FontHinting, MaskFilter, Paint, PathBuilder,
+    RRect, TileMode,
+};
+
+use crate::typefaces::Typefaces;
+
+/// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into
+/// Skia's calls, which every target of the renderer shares.
+pub fn draw_display_list(
+    canvas: &Canvas,
+    typefaces: &mut Typefaces,
+    display_list: &DisplayList,
+    scale: Scale,
+) {
+    canvas.save();
+    canvas.scale((scale.0, scale.0));
+    draw_items(canvas, typefaces, display_list);
+    canvas.restore();
+}
+
+fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &DisplayList) {
+    for item in display_list.items() {
+        match item {
+            DisplayItem::FillRect { rect, colour } => {
+                canvas.draw_rect(skia_rect(*rect), &fill_paint(*colour));
+            }
+            DisplayItem::FillRectFadingDown { rect, colour } => {
+                fill_rect_fading(canvas, *rect, [*colour, clear(*colour)]);
+            }
+            DisplayItem::FillRectFadingUp { rect, colour } => {
+                fill_rect_fading(canvas, *rect, [clear(*colour), *colour]);
+            }
+            DisplayItem::FillRoundedRect {
+                rect,
+                corner_radius,
+                colour,
+            } => {
+                canvas.draw_rrect(rounded_rect(*rect, *corner_radius), &fill_paint(*colour));
+            }
+            DisplayItem::StrokePath {
+                path,
+                width,
+                colour,
+            } => {
+                canvas.draw_path(&skia_path(path), &stroke_paint(*width, *colour));
+            }
+            DisplayItem::Clip {
+                rect,
+                corner_radius,
+                items,
+            } => {
+                canvas.save();
+                canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
+                draw_items(canvas, typefaces, items);
+                canvas.restore();
+            }
+            DisplayItem::Faded { opacity, items } => {
+                canvas.save_layer_alpha(None, (*opacity).into());
+                draw_items(canvas, typefaces, items);
+                canvas.restore();
+            }
+            DisplayItem::Scaled { scaling, items } => {
+                canvas.save();
+                canvas.translate((scaling.about.x, scaling.about.y));
+                canvas.scale((scaling.factor, scaling.factor));
+                canvas.translate((-scaling.about.x, -scaling.about.y));
+                draw_items(canvas, typefaces, items);
+                canvas.restore();
+            }
+            DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow),
+            DisplayItem::GlyphRun(glyph_run) => fill_glyph_run(canvas, typefaces, glyph_run),
+        }
+    }
+}
+
+fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
+    let colours = [colour4f(top), colour4f(bottom)];
+    let gradient = Gradient::new(
+        Colors::new_evenly_spaced(&colours, TileMode::Clamp, None),
+        Interpolation::default(),
+    );
+    let x = rect.origin.x;
+    let shader = shaders::linear_gradient(
+        ((x, rect.origin.y), (x, rect.origin.y + rect.size.height)),
+        &gradient,
+        None,
+    );
+    let mut paint = Paint::default();
+    paint.set_shader(shader);
+    paint.set_anti_alias(true);
+    canvas.draw_rect(skia_rect(rect), &paint);
+}
+
+fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphRun) {
+    let Some(typeface) = typefaces.typeface(&glyph_run.font, &glyph_run.normalized_coords) else {
+        return;
+    };
+    let mut font = Font::from_typeface(typeface, glyph_run.font_size);
+    font.set_hinting(FontHinting::None);
+    font.set_subpixel(true);
+    font.set_baseline_snap(false);
+    font.set_edging(Edging::AntiAlias);
+    let (glyph_ids, places): (Vec<u16>, Vec<skia_safe::Point>) = glyph_run
+        .glyphs
+        .iter()
+        .filter_map(|glyph| {
+            let id = u16::try_from(glyph.id).ok()?;
+            Some((id, skia_safe::Point::new(glyph.place.x, glyph.place.y)))
+        })
+        .unzip();
+    let origin = (glyph_run.origin.x, glyph_run.origin.y);
+    canvas.draw_glyphs_at(
+        &glyph_ids,
+        places.as_slice(),
+        origin,
+        &font,
+        &fill_paint(glyph_run.colour),
+    );
+}
+
+fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
+    let mut dropped = shadow.rect;
+    dropped.origin.y += shadow.drop;
+    let mut paint = fill_paint(shadow.colour);
+    paint.set_mask_filter(MaskFilter::blur(
+        BlurStyle::Normal,
+        shadow.blur_deviation,
+        true,
+    ));
+    canvas.save();
+    canvas.clip_rrect(
+        rounded_rect(shadow.rect, shadow.corner_radius),
+        ClipOp::Difference,
+        true,
+    );
+    canvas.draw_rrect(rounded_rect(dropped, shadow.corner_radius), &paint);
+    canvas.restore();
+}
+
+fn rounded_rect(rect: Rect, corner_radius: f32) -> RRect {
+    RRect::new_rect_xy(skia_rect(rect), corner_radius, corner_radius)
+}
+
+fn skia_path(path: &Path) -> skia_safe::Path {
+    let point = |point: Point| skia_safe::Point::new(point.x, point.y);
+    let mut builder = PathBuilder::new();
+    for step in path.steps() {
+        match *step {
+            PathStep::MoveTo(to) => builder.move_to(point(to)),
+            PathStep::LineTo(to) => builder.line_to(point(to)),
+            PathStep::CubicTo(first, second, to) => {
+                builder.cubic_to(point(first), point(second), point(to))
+            }
+        };
+    }
+    builder.detach()
+}
+
+fn stroke_paint(width: f32, colour: Colour) -> Paint {
+    let mut paint = fill_paint(colour);
+    paint.set_style(Style::Stroke);
+    paint.set_stroke_width(width);
+    paint.set_stroke_cap(Cap::Round);
+    paint.set_stroke_join(Join::Round);
+    paint
+}
+
+const fn clear(colour: Colour) -> Colour {
+    Colour { alpha: 0, ..colour }
+}
+
+fn colour4f(colour: Colour) -> Color4f {
+    Color4f::from(skia_colour(colour))
+}
+
+const fn skia_colour(colour: Colour) -> Color {
+    Color::from_argb(colour.alpha, colour.red, colour.green, colour.blue)
+}
+
+fn skia_rect(rect: Rect) -> skia_safe::Rect {
+    skia_safe::Rect::from_xywh(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.width,
+        rect.size.height,
+    )
+}
+
+fn fill_paint(colour: Colour) -> Paint {
+    let mut paint = Paint::default();
+    paint.set_color(skia_colour(colour));
+    paint.set_anti_alias(true);
+    paint
+}
