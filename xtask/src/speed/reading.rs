@@ -3,10 +3,10 @@ use std::path::Path;
 use std::process::Command;
 
 use super::Measurement;
-use super::budgets;
 use super::logs::Log;
 use super::measuring;
 use super::statistics::Sorted;
+use crate::speed_budgets;
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "reading",
@@ -16,7 +16,6 @@ pub const MEASUREMENT: Measurement = Measurement {
     in_each_note_order: false,
 };
 
-const BUDGET_ROW: &str = "Reading one screen of blocks from storage";
 const LAUNCHES: [(&str, &str); 2] = [
     ("first-launch.log", "First launch"),
     ("later-launch.log", "Later launch"),
@@ -40,7 +39,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let mut screen_reads = Vec::new();
     println!("Reading: the large generated library on the storage thread, in milliseconds\n");
     println!(
@@ -70,20 +69,16 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
                 .flatten(),
         );
     }
-    let budget = budgets::share_within(root, BUDGET_ROW)?;
+    let budget = speed_budgets::READING.limit;
     let reads = Sorted::new(screen_reads);
     let at_rank = reads.at_rank(budget.fraction());
     println!();
-    measuring::report_against_budget(
-        root,
-        BUDGET_ROW,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {at_rank:.2} ms",
-                budget.count, budget.out_of
-            ),
-            within: at_rank <= budget.milliseconds,
-            budget: format!("{} ms", budget.milliseconds),
-        },
-    )
+    Ok(measuring::report_against_budget(
+        &speed_budgets::READING,
+        &format!(
+            "{} in {} within {at_rank:.2} ms",
+            budget.count, budget.out_of
+        ),
+        Some(at_rank),
+    ))
 }

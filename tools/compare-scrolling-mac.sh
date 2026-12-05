@@ -5,6 +5,9 @@
 # marked for agents, which it leases alone (tools/mac-agent-display.sh), plays the scroll inside the program and
 # writes the trace when the window closes. A trace counts only once its window was seen on that display. The traces
 # and the comparison of each scroll go to NOTEBOOK_SCROLL_TRACES, /var/tmp/notebook-rust/scroll-traces unless set.
+# The comparison holds the app to the Mac's budgets for a scroll, which `xtask speed-budget` prints from
+# xtask/src/speed_budgets.rs as <budget>=<limit>. The script driver refuses a comparison missing one of them by
+# name, at run time: the compiler does not tie these three to their measurement.
 #
 # The scrolls are trackpad-drag, wheel, past-the-start, past-the-end and scroll-bar-drag, all of them when none is
 # named, and the selection drags past either end of docs/research/edge-scrolling.md: selection-past-the-end,
@@ -26,7 +29,7 @@ cd "$repository_root"
 . tools/mac-agent-display.sh
 if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
     livetree task --medium -- cargo build --locked --release -j 2 -p notebook-script-driver \
-        --bin notebook-script-driver -p notebook-test-support --bin generate-library
+        --bin notebook-script-driver -p notebook-test-support --bin generate-library -p xtask --bin xtask
 fi
 large_library=$(target/release/generate-library large --if-missing)
 
@@ -53,6 +56,10 @@ momentum_through_keep_anchor() {
         }' "$1"
 }
 
+late_frames_budget=$(target/release/xtask speed-budget mac-scrolling-late-frames-beyond-the-native-view)
+frames_drawing_no_blocks_budget=$(target/release/xtask speed-budget mac-scrolling-frames-drawing-no-blocks)
+bounce_drawn_within_budget=$(target/release/xtask speed-budget mac-scrolling-bounce-drawn-within)
+
 mkdir -p "$output_root"
 for scroll in "$@"; do
     rm -f "$output_root/$scroll-library.sqlite" "$output_root/$scroll-library.sqlite-wal" \
@@ -62,7 +69,8 @@ for scroll in "$@"; do
         "$output_root/$scroll-library.sqlite" "$output_root/$scroll-app.txt" 2>"$output_root/$scroll-frame-log.txt"
     $run_traced target/release/notebook-script-driver trace "$scroll" native large "$output_root/$scroll-native.txt"
     echo "== $scroll"
-    target/release/notebook-script-driver compare "$output_root/$scroll-app.txt" "$output_root/$scroll-native.txt" |
+    target/release/notebook-script-driver compare "$output_root/$scroll-app.txt" "$output_root/$scroll-native.txt" \
+        "$late_frames_budget" "$frames_drawing_no_blocks_budget" "$bounce_drawn_within_budget" |
         tee "$output_root/$scroll-comparison.txt"
     if [ "$scroll" = by-hand ]; then
         momentum_through_keep_anchor "$output_root/$scroll-frame-log.txt" | tee -a "$output_root/$scroll-comparison.txt"

@@ -235,9 +235,17 @@ impl Fixture {
     }
 
     pub fn speed(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("speed", arguments)
+    }
+
+    pub fn speed_budget(&self, arguments: &[&str]) -> CheckOutcome {
+        self.run_xtask("speed-budget", arguments)
+    }
+
+    fn run_xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {
         self.write();
         let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
-            .arg("speed")
+            .arg(command)
             .args(arguments)
             .current_dir(&self.root)
             .output()

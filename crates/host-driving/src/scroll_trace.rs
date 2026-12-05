@@ -7,7 +7,7 @@ mod trace_entries;
 use host_contract::App;
 
 pub use comparison::{
-    LATE_FRAMES_BEYOND_THE_NATIVE_VIEW, ScrollComparison, ScrollTraceSummary, compare, summarize,
+    MacScrollingBudgets, ScrollComparison, ScrollTraceSummary, compare, summarize,
 };
 pub use host_macos::{RunError, ScrollEventPhase, WindowOptions};
 pub use scroll_input::{SCROLL_NAMES, ScrollInputStep, ScrollTraceOptions, named_scroll};

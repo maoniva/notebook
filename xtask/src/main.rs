@@ -1,6 +1,7 @@
 //! The checks that enforce the rules of `docs/architecture.md`, run as `cargo xtask check`, the speed
-//! measurements that hold the program to its budgets, run as `cargo xtask speed`, and the choice of the pre-push
-//! hook whether a push runs the real Worker's tests, run as `cargo xtask touches-sync`.
+//! measurements that hold the program to its budgets, run as `cargo xtask speed`, a budget printed for a script
+//! that measures outside `xtask`, run as `cargo xtask speed-budget`, and the choice of the pre-push hook whether a
+//! push runs the real Worker's tests, run as `cargo xtask touches-sync`.
 
 mod checks;
 mod dependency_graph;
@@ -10,6 +11,7 @@ mod number_claims;
 mod runner;
 mod source_files;
 mod speed;
+mod speed_budgets;
 mod touches_sync;
 mod tracked_files;
 mod version_lists;
@@ -33,6 +35,7 @@ fn main() -> ExitCode {
         Some((command, speed_arguments)) if command == "speed" => {
             speed::run(&root, speed_arguments)
         }
+        Some((command, [name])) if command == "speed-budget" => print_speed_budget(name),
         Some((command, [])) if command == "touches-sync" => touches_sync::run(&root),
         _ => {
             eprint!("{USAGE}");
@@ -43,6 +46,7 @@ fn main() -> ExitCode {
                 );
             }
             eprint!("\n{}", speed::usage());
+            eprint!("\n{}", speed_budgets::usage());
             eprint!(
                 "\nusage: cargo xtask touches-sync < <changed paths>\n  says yes when a push changes the sync Worker, \
                  the sync engine, the sync contract or what runs the real Worker's tests\n"
@@ -50,4 +54,16 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn print_speed_budget(name: &str) -> ExitCode {
+    let Some(budget) = speed_budgets::printed_budget(name) else {
+        eprint!(
+            "there is no budget to print named {name}\n\n{}",
+            speed_budgets::usage()
+        );
+        return ExitCode::FAILURE;
+    };
+    println!("{budget}");
+    ExitCode::SUCCESS
 }

@@ -2,33 +2,6 @@ use std::fmt::Write as _;
 
 use crate::fixture::Fixture;
 
-const BUDGETS: &str = "# Architecture
-
-## Speed budgets
-
-| What | Budget |
-|---|---|
-| The work for one keystroke: edit, layout and display list | 95 in 100 within 4 ms |
-| A key press to its frame | 99 in 100 within 16.7 ms, each in one frame |
-| Drift while scrolling | 0 pixels: no block moves except by the scroll itself |
-| Paper in place of blocks while scrolling fast | 0 frames |
-| The app's part of a frame while scrolling fast | 8 ms |
-| Saving 3 unsaved blocks | 95 in 100 within 5 ms |
-| Writing a remote change of one slice | 95 in 100 within 4 ms |
-| Scrolling the note list | 99 in 100 within 2 ms |
-| Going to a note from the note list | 95 in 100 within 12 ms |
-| Switching notebooks | 95 in 100 within 50 ms |
-| Searching | 95 in 100 within 50 ms |
-| Cold open on Linux, the first launch after an install: median, from process start to the first presented frame | 500 ms |
-| Cold open on Linux, the first launch on a library file: median under Xvfb, from process start to the first presented frame | 60 ms |
-| Cold open on Linux, a later launch: median under Xvfb, from process start to the first presented frame | 50 ms |
-| Cold open on Linux after a reboot, with the page cache dropped: median under Xvfb | 120 ms |
-| Scrolling fast through 200 notes | at most 1 frame in 100 over 16.7 ms |
-| Reading one screen of blocks from storage | 95 in 100 within 3 ms |
-
-## Build speed
-";
-
 fn launch_log(start: f64, frame: f64, app: f64) -> String {
     format!(
         "launch started: unix_ms={start:.3}\n\
@@ -47,7 +20,6 @@ fn launch_log(start: f64, frame: f64, app: f64) -> String {
 
 fn cold_open_logs(name: &str, later_frame: f64) -> Fixture {
     Fixture::new(name)
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/cold-open/first-launch-1.log",
             &launch_log(1000.0, 50.0, 20.0),
@@ -70,7 +42,7 @@ fn cold_open_logs(name: &str, later_frame: f64) -> Fixture {
         )
         .file(
             "logs/cold-open/after-install-1.log",
-            &launch_log(6000.0, 400.0, 10.0),
+            &launch_log(6000.0, 300.0, 10.0),
         )
 }
 
@@ -88,16 +60,16 @@ fn the_cold_open_report_gives_the_median_of_each_step_and_each_total_against_its
          | Opening the library file and making the app | 2.0 | 2.0 | 2.0 | 2.0 |\n\
          | Event loop | 13.0 | 13.0 | 13.0 | 13.0 |\n\
          | Window | 1.0 | 1.0 | 1.0 | 1.0 |\n\
-         | Until the first frame starts | 363.0 | 4.0 | 7.0 | 55.0 |\n\
+         | Until the first frame starts | 263.0 | 4.0 | 7.0 | 55.0 |\n\
          | First frame: the app, with the launch read | 10.0 | 21.0 | 6.0 | 8.0 |\n\
          | First frame: drawing on the graphics card and presenting | 6.0 | 6.0 | 6.0 | 6.0 |\n\
-         | **Total** (fastest to slowest) | **400.0** (400.0 to 400.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
+         | **Total** (fastest to slowest) | **300.0** (300.0 to 300.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
          | Launches | 1 | 3 | 1 | 1 |\n\
          \n\
-         Cold open on Linux, the first launch after an install: 400.0 ms, within 500 ms\n\
-         Cold open on Linux, the first launch on a library file: 52.0 ms, within 60 ms\n\
-         Cold open on Linux, a later launch: 40.0 ms, within 50 ms\n\
-         Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 120 ms\n"
+         Cold open on Linux, the first launch after an install: 300.0 ms, within 350 ms\n\
+         Cold open on Linux, the first launch on a library file: 52.0 ms, within 150 ms\n\
+         Cold open on Linux, a later launch: 40.0 ms, within 150 ms\n\
+         Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 240 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -105,32 +77,46 @@ fn the_cold_open_report_gives_the_median_of_each_step_and_each_total_against_its
 #[test]
 fn a_cold_open_over_its_budget_fails_naming_the_budget() {
     let outcome =
-        cold_open_logs("speed_cold_open_over", 51.5).speed(&["cold-open", "--logs", "logs"]);
+        cold_open_logs("speed_cold_open_over", 151.5).speed(&["cold-open", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Cold open on Linux, the first launch on a library file: 52.0 ms, within 60 ms\n\
-         Cold open on Linux, a later launch: 51.5 ms, over the budget of 50 ms\n\
-         Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 120 ms\n"
+        "Cold open on Linux, the first launch on a library file: 52.0 ms, within 150 ms\n\
+         Cold open on Linux, a later launch: 151.5 ms, over the budget of 150 ms\n\
+         Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 240 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
 
 #[test]
-fn a_budget_missing_from_the_architecture_document_stops_the_report() {
-    let outcome = cold_open_logs("speed_budget_missing", 40.0)
-        .file(
-            "docs/architecture.md",
-            &BUDGETS.replace(
-                "| Cold open on Linux, a later launch",
-                "| Cold open, a later launch",
-            ),
-        )
-        .speed(&["cold-open", "--logs", "logs"]);
+fn a_budget_the_mac_s_scroll_comparison_reads_is_printed_alone() {
+    let outcome = Fixture::new("speed_budget_printed")
+        .speed_budget(&["mac-scrolling-late-frames-beyond-the-native-view"]);
 
-    assert!(outcome.output.ends_with(
-        "cannot measure: docs/architecture.md has no row starting \"Cold open on Linux, a later launch\" \
-         under \"## Speed budgets\"\n"
-    ));
+    assert_eq!(
+        outcome.output,
+        "mac-scrolling-late-frames-beyond-the-native-view=1\n"
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_budget_that_cannot_be_printed_lists_those_that_can() {
+    let outcome = Fixture::new("speed_budget_unknown").speed_budget(&["scrolling"]);
+
+    assert_eq!(
+        outcome.output,
+        "there is no budget to print named scrolling\n\
+         \n\
+         usage: cargo xtask speed-budget <budget>\n\
+         \n\
+         budgets:\n  \
+         mac-scrolling-late-frames-beyond-the-native-view: 1, held on the Mac app; frames late after input in a \
+         scroll, beyond NSTextView's in the same run\n  \
+         mac-scrolling-frames-drawing-no-blocks: 0, held on the Mac app; frames that drew no blocks, in any scroll \
+         of the large generated library\n  \
+         mac-scrolling-bounce-drawn-within: 1, held on the Mac app; how far in points a frame drew the notes from \
+         where the scroll view's place past an end put them\n"
+    );
     assert!(!outcome.succeeded);
 }
 
@@ -141,11 +127,11 @@ fn frame(number: u32, unix_ms: f64, app_ms: f64, draw_ms: f64) -> String {
     )
 }
 
-fn scrolling_log(slow_frame_ms: f64, reached_start: u8) -> String {
+fn scrolling_log(slow_frame_ms: f64, slow_every: u32, reached_start: u8) -> String {
     let mut log = "launch started: unix_ms=1000.000\n".to_owned() + &frame(1, 1050.0, 20.0, 6.0);
     log.push_str("wheel started: unix_ms=2000.000\n");
     for number in 2..=200 {
-        let (app_ms, draw_ms) = if number % 50 == 0 {
+        let (app_ms, draw_ms) = if number % slow_every == 0 {
             (6.0, slow_frame_ms - 3.0)
         } else {
             (1.0, 9.0)
@@ -164,11 +150,7 @@ fn scrolling_log_with_drift(slow_frame_ms: f64, drift_pixels: &[u32]) -> String 
     scrolling_log_with_paper(slow_frame_ms, drift_pixels, &vec![0; drift_pixels.len()])
 }
 
-fn scrolling_log_with_paper(
-    slow_frame_ms: f64,
-    drift_pixels: &[u32],
-    paper_pixels: &[u32],
-) -> String {
+fn drift_and_paper(drift_pixels: &[u32], paper_pixels: &[u32]) -> String {
     let mut log = String::new();
     for pixels in drift_pixels {
         writeln!(log, "frame drift: pixels={pixels}").unwrap();
@@ -176,13 +158,20 @@ fn scrolling_log_with_paper(
     for pixels in paper_pixels {
         writeln!(log, "frame paper in place of blocks: pixels={pixels}").unwrap();
     }
-    log + &scrolling_log(slow_frame_ms, 1)
+    log
+}
+
+fn scrolling_log_with_paper(
+    slow_frame_ms: f64,
+    drift_pixels: &[u32],
+    paper_pixels: &[u32],
+) -> String {
+    drift_and_paper(drift_pixels, paper_pixels) + &scrolling_log(slow_frame_ms, 50, 1)
 }
 
 #[test]
 fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel_starts() {
     let outcome = Fixture::new("speed_scrolling")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/scrolling/scrolling.log",
             &scrolling_log_with_drift(15.0, &[0, 0, 0]),
@@ -202,18 +191,17 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Frames: 199, of which 4 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, over the budget of 1 in 100\n\
+         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 12 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
     );
-    assert!(!outcome.succeeded);
+    assert!(outcome.succeeded);
 }
 
 #[test]
 fn scrolling_within_the_budget_passes() {
     let outcome = Fixture::new("speed_scrolling_within")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/scrolling/scrolling.log",
             &scrolling_log_with_drift(13.0, &[0, 0]),
@@ -224,10 +212,10 @@ fn scrolling_within_the_budget_passes() {
         "Frames: 199, of which 0 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 0 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 1 in 100\n\
+         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 12 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -235,21 +223,21 @@ fn scrolling_within_the_budget_passes() {
 #[test]
 fn scrolling_over_its_budget_fails_naming_the_budget() {
     let outcome = Fixture::new("speed_scrolling_over")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/scrolling/scrolling.log",
-            &scrolling_log_with_drift(16.8, &[0]),
+            &(drift_and_paper(&[0], &[0]) + &scrolling_log(16.8, 5, 1)),
         )
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Frames: 199, of which 4 took over 16.7 ms\n\
-         Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
+        "Frames: 199, of which 40 took over 16.7 ms\n\
+         Frames in which the app's part took over 1 ms: 40, with a median of 6.0 ms, and 40 of them took over 16.7 \
+         ms\n\
          \n\
-         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, over the budget of 1 in 100\n\
+         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 12 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -257,7 +245,6 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
 #[test]
 fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
     let outcome = Fixture::new("speed_scrolling_drift")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/scrolling/scrolling.log",
             &scrolling_log_with_drift(13.0, &[0, 3, 0, 12]),
@@ -265,10 +252,10 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 1 in 100\n\
+        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 12 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -276,7 +263,6 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
 #[test]
 fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget() {
     let outcome = Fixture::new("speed_scrolling_paper")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/scrolling/scrolling.log",
             &scrolling_log_with_paper(13.0, &[0, 0], &[0, 120, 0]),
@@ -286,7 +272,7 @@ fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget(
     assert!(outcome.output.ends_with(
         "Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 1 of 3 frames, 120 pixels at most, over the budget of 0 frames\n\
-         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 8 ms\n"
+         The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -294,8 +280,7 @@ fn a_frame_that_draws_paper_in_place_of_blocks_while_scrolling_fails_its_budget(
 #[test]
 fn scrolling_with_no_drift_in_its_log_is_not_reported() {
     let outcome = Fixture::new("speed_scrolling_no_drift")
-        .file("docs/architecture.md", BUDGETS)
-        .file("logs/scrolling/scrolling.log", &scrolling_log(13.0, 1))
+        .file("logs/scrolling/scrolling.log", &scrolling_log(13.0, 50, 1))
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert!(
@@ -309,8 +294,7 @@ fn scrolling_with_no_drift_in_its_log_is_not_reported() {
 #[test]
 fn scrolling_that_never_reached_the_start_of_the_notebook_is_not_reported() {
     let outcome = Fixture::new("speed_scrolling_short")
-        .file("docs/architecture.md", BUDGETS)
-        .file("logs/scrolling/scrolling.log", &scrolling_log(14.0, 0))
+        .file("logs/scrolling/scrolling.log", &scrolling_log(14.0, 50, 0))
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert_eq!(
@@ -336,7 +320,6 @@ fn reading_log(launch_read_ms: f64, slowest_ms: f64) -> String {
 #[test]
 fn the_reading_report_holds_the_screen_reads_of_both_launches_to_the_budget() {
     let outcome = Fixture::new("speed_reading")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/reading/first-launch.log", &reading_log(15.0, 4.0))
         .file("logs/reading/later-launch.log", &reading_log(0.9, 3.5))
         .speed(&["reading", "--logs", "logs"]);
@@ -350,7 +333,7 @@ fn the_reading_report_holds_the_screen_reads_of_both_launches_to_the_budget() {
          | First launch | 1.5 | 15.0 | 20 | 0.21 | 0.90 | 4.00 |\n\
          | Later launch | 1.5 | 0.9 | 20 | 0.21 | 0.90 | 3.50 |\n\
          \n\
-         Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 3 ms\n"
+         Reading one screen of blocks from storage: 95 in 100 within 0.90 ms, within 95 in 100 within 4 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -358,17 +341,17 @@ fn the_reading_report_holds_the_screen_reads_of_both_launches_to_the_budget() {
 #[test]
 fn reading_over_its_budget_fails_naming_the_budget() {
     let slow_later_launch =
-        reading_log(0.9, 3.5).replace("screen read: ms=0.900", "screen read: ms=3.200");
+        reading_log(0.9, 4.5).replace("screen read: ms=0.900", "screen read: ms=4.200");
     let outcome = Fixture::new("speed_reading_over")
-        .file("docs/architecture.md", BUDGETS)
-        .file("logs/reading/first-launch.log", &reading_log(15.0, 4.0))
+        .file("logs/reading/first-launch.log", &reading_log(15.0, 4.8))
         .file("logs/reading/later-launch.log", &slow_later_launch)
         .speed(&["reading", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "| Later launch | 1.5 | 0.9 | 20 | 0.21 | 3.20 | 3.50 |\n\
+        "| Later launch | 1.5 | 0.9 | 20 | 0.21 | 4.20 | 4.50 |\n\
          \n\
-         Reading one screen of blocks from storage: 95 in 100 within 3.20 ms, over the budget of 3 ms\n"
+         Reading one screen of blocks from storage: 95 in 100 within 4.20 ms, over the budget of 95 in 100 within \
+         4 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -485,7 +468,6 @@ fn typing_log(last_key: KeyFrames) -> String {
 #[test]
 fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_select_all() {
     let outcome = Fixture::new("speed_typing")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/typing/typing.log", &typing_log(ONE_FRAME))
         .speed(&["typing", "--logs", "logs"]);
 
@@ -503,8 +485,8 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
          \n\
          Keys: 20, of which 20 were presented in one frame each\n\
          \n\
-         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 4 ms\n\
-         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 16.7 ms\n\
+         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 36 ms\n\
          \n\
          Select All in the 8,200-block note: 1200.0 ms from the key to its frame, of which handling the key took \
          900.0 ms, the frame's app part 290.0 ms, and drawing it on the graphics card and presenting it 9.0 ms\n"
@@ -515,7 +497,6 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
 #[test]
 fn a_key_whose_first_frame_was_drawn_before_it_fails_the_budget_for_a_key_press_to_its_frame() {
     let outcome = Fixture::new("speed_typing_two_frames")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/typing/typing.log",
             &typing_log(KeyFrames {
@@ -528,9 +509,9 @@ fn a_key_whose_first_frame_was_drawn_before_it_fails_the_budget_for_a_key_press_
     assert!(outcome.output.contains(
         "Keys: 20, of which 19 were presented in one frame each\n\
          \n\
-         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 4 ms\n\
+         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
          A key press to its frame: 99 in 100 within 10.00 ms, 1 of them not in one frame, over the budget of 99 \
-         in 100 within 16.7 ms\n"
+         in 100 within 36 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -538,7 +519,6 @@ fn a_key_whose_first_frame_was_drawn_before_it_fails_the_budget_for_a_key_press_
 #[test]
 fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
     let outcome = Fixture::new("speed_typing_no_frame")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/typing/typing.log",
             &typing_log(KeyFrames {
@@ -550,7 +530,7 @@ fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
 
     assert!(outcome.output.contains(
         "A key press to its frame: 99 in 100 within inf ms, 1 of them not in one frame, over the budget of 99 in \
-         100 within 16.7 ms\n"
+         100 within 36 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -558,7 +538,6 @@ fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
 #[test]
 fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
     let outcome = Fixture::new("speed_typing_frames_after")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/typing/typing.log",
             &typing_log(KeyFrames {
@@ -571,8 +550,8 @@ fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
     assert!(outcome.output.contains(
         "Keys: 20, of which 20 were presented in one frame each\n\
          \n\
-         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 4 ms\n\
-         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 16.7 ms\n"
+         The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 36 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -593,7 +572,6 @@ fn saving_log(first_ms: f64, slow_ms: f64) -> String {
 #[test]
 fn the_saving_report_holds_the_saves_to_the_budget() {
     let outcome = Fixture::new("speed_saving")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/saving/saving.log", &saving_log(2.0, 4.0))
         .speed(&["saving", "--logs", "logs"]);
 
@@ -606,7 +584,7 @@ fn the_saving_report_holds_the_saves_to_the_budget() {
          |---|---|---|---|---|\n\
          | 20 | 2.00 | 0.61 | 2.00 | 4.00 |\n\
          \n\
-         Saving 3 unsaved blocks: 95 in 100 within 2.00 ms, within 5 ms\n"
+         Saving 3 unsaved blocks: 95 in 100 within 2.00 ms, within 95 in 100 within 3 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -614,14 +592,13 @@ fn the_saving_report_holds_the_saves_to_the_budget() {
 #[test]
 fn saving_over_its_budget_fails_naming_the_budget() {
     let outcome = Fixture::new("speed_saving_over")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/saving/saving.log", &saving_log(5.5, 6.0))
         .speed(&["saving", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
         "| 20 | 5.50 | 0.61 | 5.50 | 6.00 |\n\
          \n\
-         Saving 3 unsaved blocks: 95 in 100 within 5.50 ms, over the budget of 5 ms\n"
+         Saving 3 unsaved blocks: 95 in 100 within 5.50 ms, over the budget of 95 in 100 within 3 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -644,7 +621,6 @@ fn slice_writing_log(eight_blocks_ms: f64) -> String {
 #[test]
 fn the_slice_writing_report_holds_the_slice_size_to_the_budget() {
     let outcome = Fixture::new("speed_slice_writing")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/slice-writing/slice-writing.log",
             &slice_writing_log(2.0),
@@ -661,7 +637,7 @@ fn the_slice_writing_report_holds_the_slice_size_to_the_budget() {
          | 4 | 20 | 1.01 | 1.10 | 1.19 | 9.00 |\n\
          | 8 | 20 | 2.01 | 2.10 | 2.19 | 9.00 |\n\
          \n\
-         Writing a remote change of one slice: 95 in 100 within 2.19 ms, within 4 ms\n"
+         Writing a remote change of one slice: 95 in 100 within 2.19 ms, within 95 in 100 within 8 ms\n"
     );
     assert!(outcome.succeeded);
 }
@@ -669,17 +645,17 @@ fn the_slice_writing_report_holds_the_slice_size_to_the_budget() {
 #[test]
 fn the_slice_writing_report_fails_when_the_slice_size_is_over_the_budget() {
     let outcome = Fixture::new("speed_slice_writing_over")
-        .file("docs/architecture.md", BUDGETS)
         .file(
             "logs/slice-writing/slice-writing.log",
-            &slice_writing_log(4.0),
+            &slice_writing_log(8.0),
         )
         .speed(&["slice-writing", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "| 8 | 20 | 4.01 | 4.11 | 4.19 | 9.00 |\n\
+        "| 8 | 20 | 8.01 | 8.11 | 8.19 | 9.00 |\n\
          \n\
-         Writing a remote change of one slice: 95 in 100 within 4.19 ms, over the budget of 4 ms\n"
+         Writing a remote change of one slice: 95 in 100 within 8.19 ms, over the budget of 95 in 100 within \
+         8 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -708,7 +684,6 @@ fn note_list_log(slowest_go_ms: f64) -> String {
 #[test]
 fn the_note_list_report_holds_scrolling_and_going_to_a_note_to_their_budgets() {
     let outcome = Fixture::new("speed_note_list")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/note-list/note-list.log", &note_list_log(7.0))
         .speed(&["note-list", "--logs", "logs"]);
 
@@ -726,7 +701,6 @@ fn the_note_list_report_holds_scrolling_and_going_to_a_note_to_their_budgets() {
 #[test]
 fn going_to_a_note_over_its_budget_fails() {
     let outcome = Fixture::new("speed_note_list_over")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/note-list/note-list.log", &note_list_log(20.0))
         .speed(&["note-list", "--logs", "logs"]);
 
@@ -740,7 +714,6 @@ fn going_to_a_note_over_its_budget_fails() {
 fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
     let log = ["switch notebook: ms=7.000\nswitch notebook: ms=30.000\n"; 10].concat();
     let outcome = Fixture::new("speed_notebooks")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/notebooks/notebook-switching.log", &log)
         .speed(&["notebooks", "--logs", "logs"]);
 
@@ -759,7 +732,6 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
 fn the_search_report_holds_each_letter_typed_to_its_budget() {
     let log = ["search letter: ms=4.000\nsearch letter: ms=60.000\n"; 10].concat();
     let outcome = Fixture::new("speed_search")
-        .file("docs/architecture.md", BUDGETS)
         .file("logs/search/search.log", &log)
         .speed(&["search", "--logs", "logs"]);
 

@@ -7,6 +7,7 @@ use super::logs::Log;
 use super::measuring;
 use super::note_list::report_one;
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
+use crate::speed_budgets::{self, ShareWithin, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "saving-while-pulling",
@@ -18,13 +19,10 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "saving-while-pulling.log";
-const MOMENTS: [(&str, &str); 3] = [
-    ("key", "The work for one keystroke while a pull is applied"),
-    ("save", "Saving while a pull is applied"),
-    (
-        "taking in",
-        "Taking in the sync engine's messages while a pull is applied",
-    ),
+const MOMENTS: [(&str, SpeedBudget<ShareWithin>); 3] = [
+    ("key", speed_budgets::TYPING_WHILE_PULLING),
+    ("save", speed_budgets::SAVING_WHILE_PULLING),
+    ("taking in", speed_budgets::TAKING_IN_WHILE_PULLING),
 ];
 
 fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), String> {
@@ -45,7 +43,7 @@ fn take(root: &Path, folder: &Path, note_order: Option<&str>) -> Result<(), Stri
     quiet.release()
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let pulled = log.value("pulled", "blocks")?;
     println!(
@@ -57,13 +55,11 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
     println!("| What | Times | Median | Budget's share within | Slowest |");
     println!("|---|---|---|---|---|");
     let mut reported = Vec::new();
-    for (moment, row) in MOMENTS {
-        reported.push((row, report_one(root, &log, moment, row)?));
+    for (moment, budget) in MOMENTS {
+        reported.push((budget, report_one(&log, moment, &budget)?));
     }
     println!();
-    let mut within_every = true;
-    for (row, one) in reported {
-        within_every &= measuring::report_against_budget(root, row, &one)?;
-    }
-    Ok(within_every)
+    Ok(measuring::Verdict::all(
+        reported.iter().map(|(budget, one)| one.report(budget)),
+    ))
 }

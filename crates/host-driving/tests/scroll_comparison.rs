@@ -1,6 +1,12 @@
 use host_driving::scroll_trace::{
-    ScrollEventPhase, ScrollInputStep, ScrollTrace, ScrollTraceEntry, SelectionDragHold, compare,
-    named_scroll, summarize,
+    MacScrollingBudgets, ScrollEventPhase, ScrollInputStep, ScrollTrace, ScrollTraceEntry,
+    SelectionDragHold, compare, named_scroll, summarize,
+};
+
+const MAC_BUDGETS: MacScrollingBudgets = MacScrollingBudgets {
+    late_frames_beyond_the_native_view: 1,
+    frames_without_items: 0,
+    bounce_drawn_within_points: 1.0,
 };
 
 const REFRESHES: &str = "\
@@ -91,7 +97,7 @@ committed 42.000 at 100.00 knob 1.0000 took 0.500
 ",
     ]);
 
-    let comparison = compare(&app, &native);
+    let comparison = compare(&app, &native, &MAC_BUDGETS);
 
     assert_eq!(
         comparison.differences,
@@ -115,7 +121,7 @@ fn the_same_scroll_shows_no_difference() {
         "scroller-moved 1.500 to 70.00\ncommitted 3.000 at 70.00 knob 0.7000 took 0.500\n",
     ]);
 
-    let comparison = compare(&native, &native);
+    let comparison = compare(&native, &native, &MAC_BUDGETS);
 
     assert_eq!(comparison.differences, Vec::<String>::new());
 }
@@ -211,7 +217,7 @@ committed 19.667 at 104.00 knob 1.0000 took 0.500
 ",
     ]);
 
-    let comparison = compare(&app, &native);
+    let comparison = compare(&app, &native, &MAC_BUDGETS);
 
     assert_eq!(
         comparison.differences,
@@ -220,6 +226,15 @@ committed 19.667 at 104.00 knob 1.0000 took 0.500
             "the app drew its content up to 3.0 points from where the scroll view's bounce put them"
                 .to_owned(),
         ]
+    );
+    let looser = MacScrollingBudgets {
+        late_frames_beyond_the_native_view: 1,
+        frames_without_items: 1,
+        bounce_drawn_within_points: 3.0,
+    };
+    assert_eq!(
+        compare(&app, &native, &looser).differences,
+        Vec::<String>::new()
     );
 }
 
@@ -260,8 +275,13 @@ committed 52.000 at 90.00 knob 0.9000 took 0.500
 ",
     ]);
 
-    assert!(compare(&one_late, &native).within_mac_budget);
-    assert!(!compare(&two_late, &native).within_mac_budget);
+    assert!(compare(&one_late, &native, &MAC_BUDGETS).within_mac_budget);
+    assert!(!compare(&two_late, &native, &MAC_BUDGETS).within_mac_budget);
+    let two_more_allowed = MacScrollingBudgets {
+        late_frames_beyond_the_native_view: 2,
+        ..MAC_BUDGETS
+    };
+    assert!(compare(&two_late, &native, &two_more_allowed).within_mac_budget);
 }
 
 const SELECTION_DRAGS: &str = "\
@@ -319,7 +339,7 @@ scroller-moved 510.000 to 100.00
 ",
     ]);
 
-    let comparison = compare(&app, &native);
+    let comparison = compare(&app, &native, &MAC_BUDGETS);
 
     assert_eq!(
         comparison.differences,

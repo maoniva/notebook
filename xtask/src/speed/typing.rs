@@ -3,11 +3,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Measurement;
-use super::budgets::{self, ShareBudget};
 use super::logs::{Log, PresentedFrame};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
+use crate::speed_budgets::{self, ShareWithin};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "typing",
@@ -18,8 +18,6 @@ pub const MEASUREMENT: Measurement = Measurement {
 };
 
 const LOG_FILE: &str = "typing.log";
-const WORK_BUDGET_ROW: &str = "The work for one keystroke";
-pub const FRAME_BUDGET_ROW: &str = "A key press to its frame";
 const TYPING_STARTED: &str = "typing started";
 const TYPING_STOPPED: &str = "typing stopped";
 const SELECT_ALL_STARTED: &str = "select all started";
@@ -211,14 +209,14 @@ pub fn print_key_times(keys: &[TypedKey]) {
     }
 }
 
-fn report(root: &Path, folder: &Path) -> Result<bool, String> {
+fn report(folder: &Path) -> Result<measuring::Verdict, String> {
     let log = Log::read(&folder.join(LOG_FILE))?;
     let keys = typed_keys(&log)?;
     if keys.is_empty() {
         return Err(format!("{LOG_FILE} has no key pressed while typing"));
     }
-    let work_budget = budgets::share_within(root, WORK_BUDGET_ROW)?;
-    let frame_budget = budgets::share_within(root, FRAME_BUDGET_ROW)?;
+    let work_budget = speed_budgets::TYPING_WORK.limit;
+    let frame_budget = speed_budgets::KEY_TO_FRAME.limit;
     println!(
         "Typing: {} keys, {} ms apart, into the 8,200-block note of the large generated library\n",
         log.value(TYPING_STARTED, "keys")?,
@@ -235,17 +233,13 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         &keys.iter().map(TypedKey::work).collect::<Vec<_>>(),
     );
     let within_work = measuring::report_against_budget(
-        root,
-        WORK_BUDGET_ROW,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {work_at_rank:.2} ms",
-                work_budget.count, work_budget.out_of
-            ),
-            within: work_at_rank <= work_budget.milliseconds,
-            budget: share_budget(&work_budget),
-        },
-    )?;
+        &speed_budgets::TYPING_WORK,
+        &format!(
+            "{} in {} within {work_at_rank:.2} ms",
+            work_budget.count, work_budget.out_of
+        ),
+        Some(work_at_rank),
+    );
     let all_in_one_frame = in_one_frame == keys.len();
     let frame_at_rank = at_rank(
         &frame_budget,
@@ -257,33 +251,22 @@ fn report(root: &Path, folder: &Path) -> Result<bool, String> {
         format!("{} of them not in one frame", keys.len() - in_one_frame)
     };
     let within_frame = measuring::report_against_budget(
-        root,
-        FRAME_BUDGET_ROW,
-        &measuring::Reported {
-            measured: format!(
-                "{} in {} within {frame_at_rank:.2} ms, {frames_of_each}",
-                frame_budget.count, frame_budget.out_of
-            ),
-            within: all_in_one_frame && frame_at_rank <= frame_budget.milliseconds,
-            budget: share_budget(&frame_budget),
-        },
-    )?;
+        &speed_budgets::KEY_TO_FRAME,
+        &format!(
+            "{} in {} within {frame_at_rank:.2} ms, {frames_of_each}",
+            frame_budget.count, frame_budget.out_of
+        ),
+        all_in_one_frame.then_some(frame_at_rank),
+    );
     report_select_all(&log)?;
-    Ok(within_work && within_frame)
+    Ok(measuring::Verdict::all([within_work, within_frame]))
 }
 
-pub fn at_rank(budget: &ShareBudget, times: &[Option<f64>]) -> f64 {
+pub fn at_rank(budget: &ShareWithin, times: &[Option<f64>]) -> f64 {
     let never_presented = times.iter().filter(|time| time.is_none()).count();
     let mut known: Vec<f64> = times.iter().flatten().copied().collect();
     known.extend(std::iter::repeat_n(f64::INFINITY, never_presented));
     Sorted::new(known).at_rank(budget.fraction())
-}
-
-pub fn share_budget(budget: &ShareBudget) -> String {
-    format!(
-        "{} in {} within {} ms",
-        budget.count, budget.out_of, budget.milliseconds
-    )
 }
 
 fn report_select_all(log: &Log) -> Result<(), String> {

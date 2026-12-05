@@ -90,7 +90,7 @@ fn the_driver_takes_one_script_and_an_output_folder() {
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
+         <app-trace> <native-trace> <budget>=<limit>..., or type <library-file> <log-file>\n"
     );
 }
 
@@ -105,7 +105,7 @@ fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
         String::from_utf8_lossy(&output.stderr),
         "unknown option --help; usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace>, or type <library-file> <log-file>\n"
+         <app-trace> <native-trace> <budget>=<limit>..., or type <library-file> <log-file>\n"
     );
     assert!(!output_folder.exists());
 }
@@ -120,6 +120,9 @@ fn comparing_two_traces_of_a_drag_names_where_they_differ() {
         Path::new("compare"),
         &folder.join("app-drag-towards-the-end.txt"),
         &folder.join("native-drag-towards-the-end.txt"),
+        Path::new("mac-scrolling-bounce-drawn-within=1"),
+        Path::new("mac-scrolling-late-frames-beyond-the-native-view=1"),
+        Path::new("mac-scrolling-frames-drawing-no-blocks=0"),
     ]);
 
     assert_eq!(output.status.code(), Some(0));
@@ -136,6 +139,25 @@ fn comparing_two_traces_of_a_drag_names_where_they_differ() {
          - no bounce at the end in the app: the native view went 6.0 points past it\n\
          - 1 of 2 frames after input were late for the display's refresh (every 16.7 ms) in the app, missing 1 \
          refreshes, and 0 of 4 in the native view\n"
+    );
+}
+
+#[test]
+fn a_comparison_missing_one_of_the_mac_s_budgets_is_refused_naming_it() {
+    let folder = Path::new(SCROLL_TRACES_FOLDER);
+
+    let output = run_driver(&[
+        Path::new("compare"),
+        &folder.join("app-drag-towards-the-end.txt"),
+        &folder.join("native-drag-towards-the-end.txt"),
+        Path::new("mac-scrolling-late-frames-beyond-the-native-view=1"),
+        Path::new("mac-scrolling-frames-drawing-no-blocks=0"),
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "notebook-script-driver: no limit was given for the budget mac-scrolling-bounce-drawn-within\n"
     );
 }
 
