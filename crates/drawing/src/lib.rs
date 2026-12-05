@@ -1,4 +1,5 @@
-//! The display list, as plain data, and the seam every renderer stands behind to draw one.
+//! The display list, as plain data, and the seam every renderer stands behind to draw one, with where a variable
+//! font's axes are set by the normalized coordinates a glyph run carries.
 
 mod colour;
 mod display_list;

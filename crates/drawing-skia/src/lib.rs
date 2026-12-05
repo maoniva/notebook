@@ -1,13 +1,14 @@
 //! Draws a display list with Skia, behind the seam [`drawing::FrameRenderer`]: onto an [`Image`] in memory with
-//! Skia's processor target, with [`ProcessorRenderer`], for tests. Glyphs are drawn by Skia's font machinery from the
+//! Skia's processor target, with [`ProcessorRenderer`], for tests and for the Linux host's frames drawn again on the
+//! processor that `NOTEBOOK_PROCESSOR_FRAME` asks for. Glyphs are drawn by Skia's font machinery from the
 //! glyph ids and places the display list gives, unhinted. A graphics card renderer warms up
 //! (`FrameRenderer::warm_up`) by drawing a display list off the screen onto a texture made as its target is.
 //!
 //! With the feature `vulkan`, [`GraphicsCardRenderer`] draws with Skia's Ganesh engine on Vulkan, through `ash`, onto
 //! a swapchain of our own on a window or onto a surface off the screen, on a graphics card or on the software driver
 //! with the same code. With the feature `metal`, [`GraphicsCardRenderer`] draws with Ganesh on Metal onto Metal
-//! textures, with glyphs by Core Text, and the crate links Foundation, which Skia's Metal code calls and
-//! skia-bindings names only for macOS. The two features name the same types, and a build turns on one of them.
+//! textures, with glyphs by Core Text, and the crate links Foundation and CoreGraphics, which Skia's Metal code calls
+//! and skia-bindings names only for macOS. The two features name the same types, and a build turns on one of them.
 //!
 //! With any of them, or with `graphite-vulkan` or `graphite-metal` in their place, [`OffScreenDrawing`] draws into a
 //! texture off the screen with the build's engine and times the main thread and the graphics card apart: the drawing
@@ -19,6 +20,8 @@ mod graphics_card;
 mod image;
 #[cfg(feature = "metal-device")]
 mod metal;
+#[cfg(feature = "vulkan")]
+mod not_presented;
 #[cfg(any(
     feature = "vulkan",
     feature = "metal",
@@ -35,8 +38,8 @@ mod warm_up;
 
 #[cfg(feature = "vulkan")]
 pub use graphics_card::{
-    Card, CardChoice, GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable,
-    NotPresented, PreparationTimes, RendererPreparation, WindowHandles,
+    Card, CardChoice, FRAMES_REFUSED_BEFORE_GIVING_UP, GraphicsCardRenderer, GraphicsCardSurface,
+    GraphicsCardUnavailable, NotPresented, PreparationTimes, RendererPreparation, WindowHandles,
 };
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]

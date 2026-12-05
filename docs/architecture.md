@@ -165,8 +165,9 @@ the sync engine.
 4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
    tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
    (`docs/not-yet.md`).
-5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
-   `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
+5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates and the test-only
+   crates that drive one host on its platform (`host-driving`, `host-ios-scenarios` and `notebook-measuring-build`),
+   which `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.
 7. Every crate except the adapters compiles for the web and for Android, so neither is designed out.
    The check runs the linter for `wasm32-unknown-unknown` and `aarch64-linux-android`, and for

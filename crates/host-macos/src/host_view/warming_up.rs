@@ -56,11 +56,11 @@ impl HostContentView {
                     host.frame_size(),
                 );
                 if let Some(frame_log) = frame_log {
-                    let details = drawn.map_or_else(
-                        |not_presented| not_presented.reason(),
-                        |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
+                    frame_log.warm_up_drawn(
+                        number,
+                        drawn.map_err(|not_presented| not_presented.reason()),
+                        None,
                     );
-                    frame_log.happening("warm-up drawn", &format!("number={number} {details}"));
                 }
             }
             None => {

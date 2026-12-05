@@ -41,7 +41,10 @@ the same machine, card and shell as ticket #79. The column "With Skia" holds the
 set again by the rule, a fifth to a half above the slowest run, tightening only: a key press to its frame, scrolling
 fast and the cold open after an install tightened, and the app's part of a frame and the other three cold opens kept
 their budgets, which already sit within that range. Saving 3 unsaved blocks, which draws nothing, was over its budget
-in all three runs, and is reported to the owner on #295 with its budget unchanged.
+in all three runs, and is reported to the owner on #295 with its budget unchanged. Measured again at one sitting on 5
+December 2026, alternating `main` before Skia and the phase branch three times each, under the quiet lease at a load
+average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the phase branch within 1.04, 3.24 and
+3.31 ms: both are slow, so the machine changed, not the code, and the budget stays.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Measured on the processor, under Xvfb | At 13 px, on the processor | On the graphics card, at 13 px (ticket #79) | With the glyph atlas, at 13 px (ticket #120) | With Skia, at 13 px (ticket #301) |
 |---|---|---|---|---|---|---|
@@ -63,7 +66,7 @@ in all three runs, and is reported to the owner on #295 with its budget unchange
 | Taking in the sync engine's messages while a pull is applied: each wake of that run that finds messages from the engine, taking them in, which writes each remote change on the storage thread and waits for it, lays it out, and the frame after it: one slice's write, 8 ms, and 2 ms for the interface thread | `TAKING_IN_WHILE_PULLING` | 95 in 100 within 1.90, 2.07 and 2.28 ms over three runs of about 1,175 wakes, the slowest 22.4 to 24.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 1.83 to 1.94 ms over three runs; it presents nothing |
 | Scrolling the note list: the wheel turned over the note list of the large generated library one row at a time from its end to its start, 226 rows, in a 1200 by 900 window with the notes sidebar open, each turn and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `NOTE_LIST_SCROLLING` | 99 in 100 within 0.68 to 0.96 ms over three runs, the median 0.53 to 0.55 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.60 to 0.85 ms over three runs; it presents nothing |
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `GOING_TO_A_NOTE` | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 8.12 to 9.97 ms over three runs; it presents nothing |
-| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 1.17 to 1.34 ms over three runs; it presents nothing |
+| Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land |
 | Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing |
 | Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing |
 | No stutter on a first use on Linux: the slowest frame after the first of 5 first launches after an install, each opening, scrolling with the wheel, typing and opening each sidebar (`first-use`, ticket #301) | `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` | not measured | not measured | not measured | not measured | Not held by #301: 33.5, 45.1 and 36.5 ms over three runs, the notes sidebar's first opening; held since #497, with the app's views warmed up: 22.8, 25.7 and 24.2 ms over three runs; the budget is two refreshes, 33.3 ms |
@@ -167,7 +170,7 @@ The warm-up frame took 45 to 47 ms after an install and 23 to 26 ms later; on a 
 kept pipelines of the first. The first frame took 105 to 127 ms after an install with nothing, 79 to 81 ms after the
 warm-up frame, and 33 to 53 ms on a later launch.
 
-**Kept: nothing.** Every arrangement holds the cold open after an install, within 350 ms, and none keeps every frame
+**Kept: nothing.** Every arrangement holds the cold open after an install, its median within 240 ms, and none keeps every frame
 after the first within two refreshes (33.3 ms) after an install: in each, the notes sidebar's first opening draws one
 frame of 34 to 47 ms, its app part under 1 ms, which the warm-up frame does not prevent (#497). No more complex
 arrangement beats nothing by more than the spread between runs: after an install the warm-up frame's median slowest
@@ -292,8 +295,9 @@ wanted a frame is one after input that drew a frame, or one the trace's frame ti
 - The notebook view's refreshes without a frame are not the drawing's, which held 95 in 100 within 7.10 ms there. At
   each one looked at, the trace's wheel click reached the app 12 to 13 ms after its refresh, against about 3 ms for
   the rest, so its frame came a refresh later (`docs/not-yet.md`). A trial run earlier in the ticket lost 2 of 301.
-- A key press to its frame through the driven window was 99 in 100 within 50.23 ms at the first sitting, over its
-  36 ms, and within 22.06 ms at the second; the work for one keystroke 2.41 and 2.37 ms, within its 3 ms.
+- A key press to its frame through the driven window was 99 in 100 within 50.23 ms at the first sitting and within
+  22.06 ms at the second, both over `KEY_TO_FRAME`'s 20 ms, which #301 tightened from 36 ms from Linux runs; #501
+  holds getting the Mac within it (`docs/not-yet.md`); the work for one keystroke 2.41 and 2.37 ms, within its 3 ms.
 - The after-install cold opens' slowest, 1072.4 and 1195.8 ms, was each run's first launch; the rest took 639 to
   659 ms. Why the first is slower is not measured.
 
@@ -315,7 +319,7 @@ frame there. The cold open is the median, from the fastest to the slowest.
 | The warm-up frame | First after an install | 750.4 ms, from 745.3 to 1178.3 | 110.9, 107.4, 122.5, 106.8, 108.5 ms |
 | The warm-up frame | Later | 266.6 ms, from 261.9 to 272.4 | 9.8, 10.0, 39.4, 88.4, 116.3 ms |
 
-- Kept: nothing, the Mac app's arrangement (`FirstUse::KEPT_ARRANGEMENT`, which `apps/desktop` uses). Neither arrangement holds a first use without a stutter:
+- Kept: nothing, the Mac app's arrangement (`FirstUseArrangement::KEPT`, which `apps/desktop` uses). Neither arrangement holds a first use without a stutter:
   after an install the slowest frame, 105 to 123 ms, is the first opening of the notes sidebar in both, while Metal
   compiles on the main thread what Skia asks of it. The warm-up frame draws for 328 to 337 ms before the window opens
   and does not take that frame away, and it adds about 50 ms to every later launch's cold open. The stutter is held

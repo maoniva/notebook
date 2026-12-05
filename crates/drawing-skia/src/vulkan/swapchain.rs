@@ -292,7 +292,7 @@ impl Swapchain {
                 .wait_for_fences(&[self.acquired], true, u64::MAX)
                 .and_then(|()| device.reset_fences(&[self.acquired]))
         }
-        .map_err(SwapchainFailure::Failed)?;
+        .map_err(SwapchainFailure::of)?;
         let image = *self
             .images
             .get(index as usize)

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{
@@ -21,11 +21,13 @@ const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 ///
 /// Where the graphics card cannot present to the window, as on an X server with no way to share the card's memory,
 /// the frames are drawn with the software driver instead, through the same Vulkan code, and the frame log says so.
+/// So they are when the graphics card is lost while the program runs, or refuses frame after frame.
 pub struct WindowDrawing {
     surface: GraphicsCardSurface,
     renderer: GraphicsCardRenderer,
     window: Arc<dyn Window>,
     processor_frames: Option<ProcessorFrames>,
+    frames_readable: bool,
 }
 
 impl std::fmt::Debug for WindowDrawing {
@@ -110,24 +112,33 @@ impl WindowDrawing {
             renderer,
             window: Arc::clone(window),
             processor_frames: None,
+            frames_readable: false,
         })
     }
 
     /// Warms the renderer up with `display_list` at `scale`, as it would be drawn onto the window, and writes the
-    /// pipelines it compiled to the folder they are kept in, when they are kept. Gives what the frame log says of
-    /// it: how long it took and how many kept pipelines were read so far, or why it was not drawn.
-    pub fn warm_up(&mut self, display_list: &DisplayList, scale: Scale) -> String {
+    /// pipelines it compiled to the folder they are kept in, when they are kept. Gives how long it took.
+    ///
+    /// # Errors
+    ///
+    /// Returns why it was not drawn.
+    pub fn warm_up(
+        &mut self,
+        display_list: &DisplayList,
+        scale: Scale,
+    ) -> Result<Duration, String> {
         let started = Instant::now();
         let warmed_up = self.renderer.warm_up(display_list, scale, &self.surface);
         self.renderer.keep_pipelines();
-        match warmed_up {
-            Ok(()) => format!(
-                "ms={:.3} kept_pipelines_read={}",
-                started.elapsed().as_secs_f64() * 1000.0,
-                self.renderer.kept_pipelines_read()
-            ),
-            Err(not_drawn) => not_drawn.reason(),
-        }
+        warmed_up
+            .map(|()| started.elapsed())
+            .map_err(|not_drawn| not_drawn.reason())
+    }
+
+    /// How many kept pipelines the renderer has read from the folder they are kept in.
+    #[must_use]
+    pub fn kept_pipelines_read(&self) -> usize {
+        self.renderer.kept_pipelines_read()
     }
 
     /// Draws `frame` onto the window at `size` device pixels, and presents it, and then writes the pipelines the
@@ -174,6 +185,12 @@ impl WindowDrawing {
         })
     }
 
+    /// Why each pipeline the graphics card compiled since the last call could not be kept, one line for each.
+    #[must_use]
+    pub fn take_pipelines_not_kept(&self) -> Vec<String> {
+        self.renderer.take_pipelines_not_kept()
+    }
+
     /// The size the last frame was drawn at, in device pixels.
     #[must_use]
     pub fn size(&self) -> FrameSize {
@@ -182,7 +199,48 @@ impl WindowDrawing {
 
     /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.
     pub const fn keep_frames_readable(&mut self) {
+        self.frames_readable = true;
         self.surface.keep_frames_readable();
+    }
+
+    /// Draws the next frames with the software driver, after the renderer drawing them stopped for good, as
+    /// `not_presented` says: the graphics card was lost, or refused frame after frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the frames were already drawn with the software driver, or it cannot draw onto the
+    /// window.
+    ///
+    /// The window's swapchain and surface are let go before the software driver's are made, since a window takes one
+    /// at a time: on Wayland a second would attach objects of its own to the same surface, which the compositor
+    /// takes for a fault of the protocol, and elsewhere Vulkan may refuse it as a window in use.
+    pub fn draw_with_software_driver(
+        &mut self,
+        not_presented: &NotPresented,
+        frame_log: Option<&FrameLog>,
+    ) -> Result<(), RunError> {
+        if self.renderer.card().is_software_driver {
+            return Err(RunError::from_platform(format!(
+                "the software driver stopped drawing: {}",
+                not_presented.reason()
+            )));
+        }
+        eprintln!(
+            "notebook: drawing with the software driver from now on: {}",
+            not_presented.reason()
+        );
+        if let Some(frame_log) = frame_log {
+            frame_log.happening("drawing with the software driver", &not_presented.reason());
+        }
+        let size = self.surface.size();
+        self.surface = self.renderer.off_screen_surface(size);
+        let (renderer, mut surface) = on_software_driver(&self.window, size, frame_log, None)?;
+        if self.frames_readable {
+            surface.keep_frames_readable();
+        }
+        self.renderer = renderer;
+        self.surface = surface;
+        Ok(())
     }
 
     /// The pixels of the last frame presented, read back from the graphics card, once frames are kept readable.

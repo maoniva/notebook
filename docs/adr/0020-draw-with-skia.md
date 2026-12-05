@@ -53,7 +53,10 @@ its scroll view's layout pass, at most once in a commit.
 - `drawing-skia` holds C++ through skia-bindings, and `unsafe` where it hands Skia a device or a surface.
 - rust-skia follows Skia's milestones and breaks its interface between them; skia-safe is pinned to one exact
   version, and an upgrade is a ticket of its own, with its checksums.
-- Pipelines are compiled on first use. Whether they are kept between launches, a warm-up frame is drawn, or both, is
-  decided by measuring a first launch after an install and a later launch (#290). On Linux #301 measured both and
-  kept neither, since neither beat doing nothing by more than the spread between runs; a host can still do either
-  when asked (`docs/design/drawing-on-linux.md`).
+- Pipelines are compiled on first use. Whether they are kept between launches, the renderer is warmed up, or both, is
+  decided by measuring a first launch after an install and a later launch (#290). On Linux #301 measured a warm-up
+  frame of every kind of item and kept pipelines and kept neither, since neither beat doing nothing by more than the
+  spread between runs. #497 warms up instead with the app's own views, drawn off the screen after the first frame,
+  which holds no stutter after an install on Linux, and the programs keep that alone, on Linux, the Mac and the
+  iPhone; Skia keeps no pipelines on Metal, and a host can still keep them on Linux when asked
+  (`docs/design/drawing-on-linux.md`, `docs/speed-measurements.md`). This changes what #303 kept on the Mac, nothing.

@@ -11,8 +11,8 @@ use objc2_ui_kit::UIView;
 use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
-use host_apple::{LayerDrawing, ScrollerHost};
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_apple::{LayerDrawing, ScrollerHost, note_graphics_card_ready};
+use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
@@ -56,15 +56,7 @@ impl FrameDrawing {
     /// onto a second layer added over the view above the platform's selection views.
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
-            let times = renderer.preparation_times();
-            frame_log.graphics_card_ready(
-                GraphicsCardPreparation {
-                    drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
-                    device: times.device,
-                    renderer: times.context,
-                },
-                "",
-            );
+            note_graphics_card_ready(frame_log, &renderer);
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
         let over_selection = layer_drawing.add_layer_over_selection();

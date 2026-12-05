@@ -24,7 +24,7 @@ mod thread_wakes;
 mod warm_up;
 
 pub use fallback_preferences::fallback_preferences;
-pub use first_use::FirstUse;
+pub use first_use::{FirstUse, FirstUseArrangement};
 pub use frame_log::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 pub use key_store_check::{
     KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, UnavailableKeyStore, check_key_store,

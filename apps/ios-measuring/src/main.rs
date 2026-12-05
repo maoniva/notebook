@@ -21,7 +21,9 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 #[cfg(feature = "measuring")]
-use host_ios::{FirstUse, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
+use host_ios::{
+    FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run,
+};
 #[cfg(feature = "measuring")]
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
 #[cfg(any(feature = "ganesh-comparison", feature = "graphite-comparison"))]
@@ -82,10 +84,12 @@ fn open_measured_notebook() -> Result<NotIos, Box<dyn Error>> {
         },
         program_started,
     )?;
-    let first_use_arrangement =
-        std::env::var(FIRST_USE_VARIABLE).unwrap_or_else(|_| FirstUse::KEPT_ARRANGEMENT.to_owned());
-    let first_use = FirstUse::arrangement_named(&first_use_arrangement)
-        .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
+    let first_use_arrangement = match std::env::var(FIRST_USE_VARIABLE) {
+        Ok(name) => FirstUseArrangement::named(&name)
+            .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
+        Err(_) => FirstUseArrangement::KEPT,
+    };
+    let first_use = FirstUse::arranged(first_use_arrangement);
     let scene_watcher = measuring_scene_watcher(MeasuringOptions {
         listener: std::env::var(LISTENER_VARIABLE).unwrap_or_else(|_| {
             option_env!("NOTEBOOK_MEASURING_LISTENER")
@@ -96,7 +100,7 @@ fn open_measured_notebook() -> Result<NotIos, Box<dyn Error>> {
             .unwrap_or("a build that was not named")
             .to_owned(),
         starts_itself: std::env::var_os(STARTS_ITSELF_VARIABLE).is_some(),
-        first_use: first_use_arrangement,
+        first_use: first_use_arrangement.name().to_owned(),
         program_started,
     });
     let options = IosOptions {

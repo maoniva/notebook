@@ -26,8 +26,11 @@ use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
-use drawing_skia::NotPresented;
 use host_shared::{FrameLog, WarmUp};
+
+mod warming_up;
+
+use warming_up::warm_up_step;
 
 /// Opens one window and runs `app` in it until the app closes it.
 ///
@@ -192,9 +195,14 @@ impl<A: App> DesktopLoop<A> {
                 }
             }
             WindowEvent::Ime(ref ime) => host.pass_input_method_event(input_method_event(ime), now),
-            WindowEvent::RedrawRequested if present_frame(open, self.frame_log.as_mut(), now) => {
-                self.warm_up.frame_presented();
-            }
+            WindowEvent::RedrawRequested => match present_frame(open, self.frame_log.as_mut(), now)
+            {
+                Ok(true) => self.warm_up.frame_presented(),
+                Ok(false) => {}
+                Err(error) => {
+                    self.error.replace(Some(error));
+                }
+            },
             _ => {}
         }
     }
@@ -268,6 +276,10 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
     ) {
         let arrived = Instant::now();
         self.pass_window_event(&event);
+        if self.error.borrow().is_some() {
+            event_loop.exit();
+            return;
+        }
         self.after_events(event_loop);
         if let (Some(frame_log), true) = (&self.frame_log, is_key_press(&event)) {
             frame_log.key_pressed(arrived, Instant::now());
@@ -283,31 +295,6 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
             }
         }
         self.after_events(event_loop);
-    }
-}
-
-fn warm_up_step<A: App>(
-    open: &mut OpenWindow<A>,
-    warm_up: &mut WarmUp,
-    frame_log: Option<&FrameLog>,
-) {
-    if !warm_up.has_step_waiting() {
-        return;
-    }
-    match open.host.warm_up_display_list(warm_up) {
-        Some((number, display_list)) => {
-            let scale = open.host.state().area.scale;
-            let details = open.drawing.warm_up(&display_list, scale);
-            open.drawing.log_compiled_programs(frame_log);
-            if let Some(frame_log) = frame_log {
-                frame_log.happening("warm-up drawn", &format!("number={number} {details}"));
-            }
-        }
-        None => {
-            if let Some(frame_log) = frame_log {
-                frame_log.happening("warm-up ended", "");
-            }
-        }
     }
 }
 
@@ -369,9 +356,9 @@ fn modifiers_of(state: ModifiersState) -> Modifiers {
 
 fn present_frame<A: App>(
     open: &mut OpenWindow<A>,
-    frame_log: Option<&mut FrameLog>,
+    mut frame_log: Option<&mut FrameLog>,
     now: HostTime,
-) -> bool {
+) -> Result<bool, RunError> {
     let frame_started = Instant::now();
     let frame = open.host.frame(now);
     let frame_drawn = Instant::now();
@@ -384,14 +371,12 @@ fn present_frame<A: App>(
     if let Err(not_written) = &processor_frame {
         eprintln!("notebook: the processor frame: {not_written}");
     }
-    if presented
-        .as_ref()
-        .is_err_and(NotPresented::is_worth_drawing_again_at_once)
-    {
-        open.window.request_redraw();
-    }
     open.drawing.log_compiled_programs(frame_log.as_deref());
-    if let Some(frame_log) = frame_log {
+    let pipelines_not_kept = open.drawing.take_pipelines_not_kept();
+    if let Some(frame_log) = frame_log.as_deref_mut() {
+        for why in pipelines_not_kept {
+            frame_log.happening("pipeline not kept", &why);
+        }
         match &presented {
             Ok(()) => {
                 frame_log.frame_presented(frame_started, frame_drawn);
@@ -402,7 +387,17 @@ fn present_frame<A: App>(
             }
         }
     }
-    presented.is_ok()
+    let Err(not_presented) = presented else {
+        return Ok(true);
+    };
+    if not_presented.needs_another_renderer() {
+        open.drawing
+            .draw_with_software_driver(&not_presented, frame_log.as_deref())?;
+        open.window.request_redraw();
+    } else if not_presented.is_worth_drawing_again_at_once() {
+        open.window.request_redraw();
+    }
+    Ok(false)
 }
 
 const fn is_key_press(event: &WindowEvent) -> bool {
