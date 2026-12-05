@@ -307,39 +307,6 @@ fn note_fields(deleted: u8, modified: i64) -> NoteFields {
     }
 }
 
-fn expected_deleted(base: NoteFields, local: NoteFields, remote: NoteFields) -> Option<Time> {
-    let local_changed = local.deleted != base.deleted;
-    let remote_changed = remote.deleted != base.deleted;
-    let edited = |side: NoteFields| side.modified != base.modified;
-    match (local_changed, remote_changed) {
-        _ if local.deleted == remote.deleted => local.deleted,
-        (true, false) if local.deleted.is_some() && edited(remote) => None,
-        (true, false) => local.deleted,
-        (false, true) if remote.deleted.is_some() && edited(local) => None,
-        (false, true) => remote.deleted,
-        _ if local.deleted.is_none() || remote.deleted.is_none() => None,
-        _ => remote.deleted,
-    }
-}
-
-#[test]
-fn every_deleted_state_and_edit_of_a_note_merges_as_the_table_says() {
-    for base in 0..3 {
-        for local in 0..6 {
-            for remote in 0..6 {
-                let base = note_fields(base, 0);
-                let local = note_fields(local / 2, i64::from(local % 2) * 10);
-                let remote = note_fields(remote / 2, i64::from(remote % 2) * 20);
-                assert_eq!(
-                    merge_note(Some(&base), &local, &remote).deleted,
-                    expected_deleted(base, local, remote),
-                    "base {base:?}, local {local:?}, remote {remote:?}"
-                );
-            }
-        }
-    }
-}
-
 #[test]
 fn a_merged_note_keeps_the_later_modified_and_merging_it_again_changes_nothing() {
     let some_note = || (0_u8..3, 0_i64..3, proptest::option::of(0_i32..3));

@@ -21,7 +21,7 @@ pub struct NoteFields {
 ///
 /// The notebook, created and written are plain fields. Modified is the later of the two copies. The deleted state is
 /// a plain field, except that the note is not deleted when one side moved it to Recently Deleted and the other
-/// edited it or restored it.
+/// edited it in its notebook or restored it.
 #[must_use]
 pub fn merge_note(
     base: Option<&NoteFields>,
@@ -65,9 +65,10 @@ fn merge_deleted(
     let moved_to_deleted =
         |side: &NoteFields| side.deleted.is_some() && side.deleted != base.deleted;
     let restored = |side: &NoteFields| side.deleted.is_none() && base.deleted.is_some();
-    let edited_in_place =
-        |side: &NoteFields| side.deleted == base.deleted && side.modified != base.modified;
-    let kept_by = |side: &NoteFields| restored(side) || edited_in_place(side);
+    let edited_in_its_notebook = |side: &NoteFields| {
+        side.deleted.is_none() && base.deleted.is_none() && side.modified != base.modified
+    };
+    let kept_by = |side: &NoteFields| restored(side) || edited_in_its_notebook(side);
     if (moved_to_deleted(local) && kept_by(remote)) || (moved_to_deleted(remote) && kept_by(local))
     {
         None

@@ -205,3 +205,74 @@ fn a_notebook_with_no_base_takes_the_servers_name() {
         named("Home")
     );
 }
+
+const DELETED_STATE_TABLE: [(&str, &str, &str, &str); 31] = [
+    ("-", "-", "-", "-"),
+    ("-", "- edited", "- edited", "-"),
+    ("-", "t1", "-", "t1"),
+    ("-", "-", "t1", "t1"),
+    ("-", "t1 edited", "-", "t1"),
+    ("-", "t1", "- edited", "-"),
+    ("-", "- edited", "t1", "-"),
+    ("-", "t1 edited", "- edited", "-"),
+    ("-", "- edited", "t1 edited", "-"),
+    ("-", "t1", "t1 edited", "t1"),
+    ("-", "t1", "t2", "t2"),
+    ("-", "t2 edited", "t1 edited", "t1"),
+    ("t1", "t1", "t1", "t1"),
+    ("t1", "t1 edited", "t1 edited", "t1"),
+    ("t1", "-", "t1", "-"),
+    ("t1", "t1", "-", "-"),
+    ("t1", "-", "t1 edited", "-"),
+    ("t1", "t1 edited", "-", "-"),
+    ("t1", "-", "- edited", "-"),
+    ("t1", "-", "t2", "-"),
+    ("t1", "t2", "-", "-"),
+    ("t1", "- edited", "t2 edited", "-"),
+    ("t1", "t2 edited", "- edited", "-"),
+    ("t1", "t2", "t1", "t2"),
+    ("t1", "t1", "t2", "t2"),
+    ("t1", "t2", "t1 edited", "t2"),
+    ("t1", "t1 edited", "t2", "t2"),
+    ("t1", "t2 edited", "t2", "t2"),
+    ("t2", "t1", "t2 edited", "t1"),
+    ("t2", "t2 edited", "t1", "t1"),
+    ("t2", "-", "t1", "-"),
+];
+
+fn deleted_state(cell: &str) -> Option<Time> {
+    match cell.trim_end_matches(" edited") {
+        "-" => None,
+        "t1" => Some(at(1)),
+        "t2" => Some(at(2)),
+        other => panic!("a deleted state: {other}"),
+    }
+}
+
+fn note_of_row(cell: &str, modified_when_edited: i64) -> NoteFields {
+    NoteFields {
+        deleted: deleted_state(cell),
+        modified: if cell.ends_with(" edited") {
+            at(modified_when_edited)
+        } else {
+            at(0)
+        },
+        ..note()
+    }
+}
+
+#[test]
+fn a_notes_deleted_state_merges_as_the_table_of_the_design_note_says() {
+    for (base, local, remote, merged) in DELETED_STATE_TABLE {
+        assert_eq!(
+            merge_note(
+                Some(&note_of_row(base, 0)),
+                &note_of_row(local, 10),
+                &note_of_row(remote, 20)
+            )
+            .deleted,
+            deleted_state(merged),
+            "base {base}, local {local}, remote {remote}"
+        );
+    }
+}
