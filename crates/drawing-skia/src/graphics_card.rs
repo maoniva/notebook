@@ -341,16 +341,15 @@ fn make_again(
 }
 
 fn not_presented_after(failure: SwapchainFailure) -> NotPresented {
-    if failure == SwapchainFailure::DeviceLost {
-        NotPresented::DeviceLost(failure.name())
-    } else {
-        NotPresented::NoSwapchainImage(match failure {
-            SwapchainFailure::OutOfDate => SwapchainStatus::OutOfDate,
-            SwapchainFailure::SurfaceLost => SwapchainStatus::SurfaceLost,
-            SwapchainFailure::DeviceLost | SwapchainFailure::Failed(_) => {
-                SwapchainStatus::Failed(failure.name())
-            }
-        })
+    match failure {
+        SwapchainFailure::DeviceLost => NotPresented::DeviceLost(failure.name()),
+        SwapchainFailure::OutOfDate => NotPresented::NoSwapchainImage(SwapchainStatus::OutOfDate),
+        SwapchainFailure::SurfaceLost => {
+            NotPresented::NoSwapchainImage(SwapchainStatus::SurfaceLost)
+        }
+        SwapchainFailure::Failed(_) => {
+            NotPresented::NoSwapchainImage(SwapchainStatus::Failed(failure.name()))
+        }
     }
 }
 
