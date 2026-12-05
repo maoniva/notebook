@@ -2000,6 +2000,7 @@ dependencies = [
  "host-contract",
  "host-test",
  "notebook-app",
+ "notebook-store",
  "notebook-store-sqlite",
  "notebook-test-support",
 ]

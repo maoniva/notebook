@@ -2,7 +2,7 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice};
 
-/// The system's Metal device and a command queue of its own, for a context of either engine off the screen.
+/// The system's Metal device and a command queue of its own, from which either engine makes its context.
 pub struct MetalDevice {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
     command_queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
@@ -23,6 +23,18 @@ impl MetalDevice {
             device,
             command_queue,
         })
+    }
+
+    /// The Metal device.
+    #[cfg(feature = "metal")]
+    pub fn device(&self) -> &ProtocolObject<dyn MTLDevice> {
+        &self.device
+    }
+
+    /// The command queue each frame's commands go to.
+    #[cfg(feature = "metal")]
+    pub fn command_queue(&self) -> &ProtocolObject<dyn MTLCommandQueue> {
+        &self.command_queue
     }
 
     /// The device's name, as Metal gives it.

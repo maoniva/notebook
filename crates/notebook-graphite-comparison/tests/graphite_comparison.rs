@@ -1,3 +1,4 @@
+use notebook_app::APP_IDENTIFIER;
 use notebook_graphite_comparison::compare_engine;
 use notebook_test_support::{Recipe, ScratchFolder, make_generated_library};
 
@@ -61,4 +62,39 @@ fn assert_view_reported(lines: &[&str], view: &str, size: &str, scale: &str) {
     ] {
         assert!(milliseconds(frames, part) > 0.0, "{part} in {frames:?}");
     }
+}
+
+#[test]
+fn the_comparison_refuses_a_library_in_a_protected_data_folder_and_leaves_it_alone() {
+    let folder = ScratchFolder::new("graphite-comparison").unwrap();
+    let data_folder = folder.path().join("share").join(APP_IDENTIFIER);
+    std::fs::create_dir_all(&data_folder).unwrap();
+    let library_file = data_folder.join("library.sqlite");
+    std::fs::write(&library_file, b"real notes").unwrap();
+    let mut report = Vec::new();
+
+    let refused = compare_engine(&library_file, 4, &mut report).unwrap_err();
+
+    assert!(
+        refused.contains(APP_IDENTIFIER),
+        "the refusal names no protected data folder: {refused}"
+    );
+    assert_eq!(std::fs::read(&library_file).unwrap(), b"real notes");
+    assert_eq!(report, b"");
+}
+
+#[test]
+fn the_comparison_times_nothing_when_the_library_never_opens() {
+    let folder = ScratchFolder::new("graphite-comparison").unwrap();
+    let library_file = folder.path().join("not-a-library.sqlite");
+    std::fs::write(&library_file, b"these bytes are no SQLite file").unwrap();
+    let mut report = Vec::new();
+
+    let failed = compare_engine(&library_file, 4, &mut report).unwrap_err();
+
+    assert!(
+        failed.contains("did not open"),
+        "the failure does not say the library did not open: {failed}"
+    );
+    assert_eq!(String::from_utf8(report).unwrap(), "");
 }

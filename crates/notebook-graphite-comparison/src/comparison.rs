@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use drawing_skia::CardChoice;
 use drawing_skia::{OffScreenDrawing, OffScreenFrameTimes};
 use notebook_app::STARTER_LIBRARY_FILE_NAME;
+use notebook_store::app_data_folders_holding;
 
 use crate::real_frame::{ComparedView, RealFrame, real_frame};
 
@@ -18,12 +19,20 @@ use crate::real_frame::{ComparedView, RealFrame, real_frame};
 ///
 /// # Errors
 ///
-/// Returns what failed when storage could not start, the graphics card cannot draw, or `report` cannot be written.
+/// Refuses `library_file` when it lies in a protected data folder, such as the app's own, which holds the owner's
+/// real notes; returns what failed when storage could not start, the graphics card cannot draw, or `report` cannot
+/// be written.
 pub fn compare_engine(
     library_file: &Path,
     frames: usize,
     report: &mut dyn Write,
 ) -> Result<(), String> {
+    if let Some(folder) = app_data_folders_holding(library_file).first() {
+        return Err(format!(
+            "{} lies in {folder}, a protected data folder, where the Graphite comparison opens no library",
+            library_file.display()
+        ));
+    }
     let mut device_named = false;
     for view in ComparedView::ALL {
         let frame = real_frame(library_file, view)?;

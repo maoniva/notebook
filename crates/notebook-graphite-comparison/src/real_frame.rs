@@ -50,22 +50,22 @@ pub struct RealFrame {
     pub size: FrameSize,
 }
 
-/// Opens `library_file` in `view` and takes the app's frame once it has settled.
+/// Opens `library_file` in `view` and takes the app's frame once the library has opened, its notebook view has a
+/// viewport anchor, and nothing moves.
 ///
 /// # Errors
 ///
-/// Returns what failed when storage could not start.
+/// Returns what failed when storage could not start, or when the library did not open and settle within
+/// `MOST_FRAMES_TO_SETTLE` frames, so that no frame of an unopened app is timed.
 pub fn real_frame(library_file: &Path, view: ComparedView) -> Result<RealFrame, String> {
     let storage = start_storage_thread().map_err(|error| error.to_string())?;
     let app = NotebookApp::new(storage, library_file.to_owned(), wall_clock(), RANDOM_SEED);
     let mut host = TestHost::new(app, view.host_state());
-    for _ in 0..MOST_FRAMES_TO_SETTLE {
-        std::thread::sleep(Duration::from_millis(1));
-        host.pass_thread_wakes();
-        host.advance_time(FRAME_INTERVAL);
-        if host.refresh().is_none() {
-            break;
-        }
+    if !settled_with_the_library_open(&mut host) {
+        return Err(format!(
+            "{} did not open and settle within {MOST_FRAMES_TO_SETTLE} frames",
+            library_file.display()
+        ));
     }
     let frame = host.force_frame();
     Ok(RealFrame {
@@ -75,5 +75,15 @@ pub fn real_frame(library_file: &Path, view: ComparedView) -> Result<RealFrame, 
             width: whole_pixels_u16(whole_pixels_covering(frame.size.width * frame.scale.0)),
             height: whole_pixels_u16(whole_pixels_covering(frame.size.height * frame.scale.0)),
         },
+    })
+}
+
+fn settled_with_the_library_open(host: &mut TestHost<NotebookApp>) -> bool {
+    (0..MOST_FRAMES_TO_SETTLE).any(|_| {
+        std::thread::sleep(Duration::from_millis(1));
+        host.answer_key_store_requests();
+        host.pass_thread_wakes();
+        host.advance_time(FRAME_INTERVAL);
+        host.refresh().is_none() && host.app().viewport_anchor().is_some()
     })
 }
