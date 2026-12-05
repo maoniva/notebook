@@ -122,6 +122,7 @@ impl OpenLibrary {
             mut blocks,
             list_numbering,
         } = read;
+        let read = blocks.len();
         self.saving.put_over_stored(&mut blocks);
         let notes = self
             .notebook
@@ -130,8 +131,8 @@ impl OpenLibrary {
         let is_first = notes.first().map(|first| first.id) == Some(request.note);
         let is_last = notes.last().map(|last| last.id) == Some(request.note);
         let (from_start, to_end) = match request.part {
-            NotePart::First(count) => (true, blocks.len() < count_as_usize(count)),
-            NotePart::Last(count) => (blocks.len() < count_as_usize(count), true),
+            NotePart::First(count) => (true, read < count_as_usize(count)),
+            NotePart::Last(count) => (read < count_as_usize(count), true),
             NotePart::Whole => (true, true),
         };
         self.reaches_start = is_first && from_start;

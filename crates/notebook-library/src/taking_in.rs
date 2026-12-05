@@ -116,8 +116,9 @@ impl OpenLibrary {
             mut blocks,
             list_numbering,
         } = read;
-        self.saving.put_over_stored(&mut blocks);
         let reaches = blocks.len() < count_as_usize(request.count);
+        self.saving.put_over_stored(&mut blocks);
+        blocks.retain(|note_block| self.place_of(note_block.block.id()).is_none());
         let from = Some(request.from);
         match request.direction {
             Direction::Forward => {
