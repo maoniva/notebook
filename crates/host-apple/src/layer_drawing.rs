@@ -278,10 +278,17 @@ impl LayerDrawing {
     }
 
     /// The pixels of the last frame presented, once frames are kept readable: read back from the graphics card the
-    /// first time they are asked for, waiting for it to finish drawing the frame.
+    /// first time they are asked for, waiting for it to finish drawing the frame. A frame that cannot be read is kept,
+    /// to be read when next asked for.
     pub fn last_frame(&mut self) -> Option<Image> {
         let image = match self.last_frame.take()? {
-            LastFrame::Unread(drawn_frame) => self.renderer.read_back(&drawn_frame)?,
+            LastFrame::Unread(drawn_frame) => {
+                let Some(image) = self.renderer.read_back(&drawn_frame) else {
+                    self.last_frame = Some(LastFrame::Unread(drawn_frame));
+                    return None;
+                };
+                image
+            }
             LastFrame::Read(image) => image,
         };
         self.last_frame = Some(LastFrame::Read(image.clone()));
