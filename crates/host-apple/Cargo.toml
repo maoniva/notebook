@@ -68,6 +68,7 @@ objc2-security = { version = "=0.3.2", default-features = false, features = [
 ] }
 objc2-metal = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "objc2-core-foundation",
     "MTLAllocation",
     "MTLCommandBuffer",
     "MTLCommandQueue",

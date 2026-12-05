@@ -107,6 +107,29 @@ impl BudgetLimit for ShareWithin {
     }
 }
 
+impl std::fmt::Display for ShareWithin {
+    /// As a script reads it: `<count>/<out of>/<milliseconds>`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}/{}", self.count, self.out_of, self.milliseconds)
+    }
+}
+
+/// At most `count` in `out_of`. It is given the share, as a fraction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShareAtMost {
+    /// How many.
+    pub count: f64,
+    /// Out of how many.
+    pub out_of: f64,
+}
+
+impl std::fmt::Display for ShareAtMost {
+    /// As a script reads it: `<count>/<out of>`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.count, self.out_of)
+    }
+}
+
 /// At most `count` frames in `out_of` over `milliseconds`. It is given the share of frames over, as a fraction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SlowFrameShare {
@@ -138,9 +161,9 @@ pub struct NotHeld {
 }
 
 /// One speed budget. A measurement of `cargo xtask speed` reports through its budget, so that it cannot report without
-/// one, and a budget nothing reads does not build. The Mac's budgets for a scroll are the exception: their
-/// measurement is outside `xtask`, which prints them by name for `tools/compare-scrolling-mac.sh`, and the script
-/// driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how a budget is set,
+/// one, and a budget nothing reads does not build. The Mac's budgets for a scroll and for a frame are the exception:
+/// their measurement is outside `xtask`, which prints them by name for `tools/compare-scrolling-mac.sh` and
+/// `tools/speed-mac.sh`, and the script driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how a budget is set,
 /// and `docs/speed-measurements.md` holds the runs each was set from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpeedBudget<Limit> {
@@ -402,6 +425,29 @@ pub const MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS: SpeedBudget<f64> = SpeedBudg
     not_held: None,
 };
 
+/// 95 in 100 within 8.3 ms.
+pub const MAC_FRAME_DRAWING: SpeedBudget<ShareWithin> = SpeedBudget {
+    name: "mac-frame-drawing",
+    measures: "each frame's drawing, the main thread and the graphics card together, from the start of drawing it to \
+               the graphics card finishing it, in a scroll of the notebook view, a scroll of the note list and \
+               typing, each the app driving itself",
+    held_on: MAC_APP,
+    limit: within(95.0, 8.3),
+    not_held: None,
+};
+
+/// At most 1 in 100.
+pub const MAC_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedBudget {
+    name: "mac-refreshes-without-a-frame",
+    measures: "refreshes that wanted a frame and got none, of those that wanted one, in the same three",
+    held_on: MAC_APP,
+    limit: ShareAtMost {
+        count: 1.0,
+        out_of: 100.0,
+    },
+    not_held: None,
+};
+
 struct PrintedBudget {
     name: &'static str,
     measures: &'static str,
@@ -420,11 +466,13 @@ impl PrintedBudget {
     }
 }
 
-fn printed_budgets() -> [PrintedBudget; 3] {
+fn printed_budgets() -> [PrintedBudget; 5] {
     [
         PrintedBudget::of(&MAC_SCROLLING_LATE_FRAMES),
         PrintedBudget::of(&MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS),
         PrintedBudget::of(&MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS),
+        PrintedBudget::of(&MAC_FRAME_DRAWING),
+        PrintedBudget::of(&MAC_REFRESHES_WITHOUT_A_FRAME),
     ]
 }
 

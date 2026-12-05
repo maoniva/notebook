@@ -1,14 +1,46 @@
-use drawing::{DisplayList, FrameRenderer, FrameSize};
-use drawing_skia::{GraphicsCardRenderer, Image, MetalTexture, NotDrawn};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+use drawing::{DisplayList, FontData, FrameRenderer, FrameSize};
+use drawing_skia::{
+    GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE, warm_up_frame,
+};
 use geometry::Scale;
 use host_contract::Frame;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_core_foundation::CGSize;
-use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDrawable, MTLPixelFormat};
-use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer, CATransaction, kCAGravityTopLeft};
+use objc2_metal::{
+    MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDrawable, MTLPixelFormat,
+};
+use objc2_quartz_core::{
+    CACurrentMediaTime, CAMetalDrawable, CAMetalLayer, CATransaction, kCAGravityTopLeft,
+};
 
 type Drawable = Retained<ProtocolObject<dyn CAMetalDrawable>>;
+type CommandBuffer = Retained<ProtocolObject<dyn MTLCommandBuffer>>;
+
+const FRAMES_AWAITING_THE_GRAPHICS_CARD: usize = 8;
+
+/// The frames presented whose commands the graphics card finished since last asked, and how many it will never
+/// report: more were waiting than are kept, or the graphics card failed them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FinishedFrames {
+    /// The frames finished, in the order they were presented.
+    pub finished: Vec<FinishedFrame>,
+    /// How many frames were given up.
+    pub lost: u32,
+}
+
+/// A frame presented whose commands the graphics card has finished.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FinishedFrame {
+    /// How long its drawing took, the main thread and the graphics card together: from the start of drawing it on
+    /// the main thread to the graphics card finishing its commands.
+    pub drawing: Duration,
+    /// When the graphics card finished, in seconds of the host's clock, as `CACurrentMediaTime` gives it.
+    pub finished_at_s: f64,
+}
 
 /// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
 /// transaction.
@@ -23,6 +55,8 @@ pub struct LayerDrawing {
     over_selection: Option<Retained<CAMetalLayer>>,
     frames_readable: bool,
     last_frame: Option<Image>,
+    awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
+    frames_lost: u32,
 }
 
 /// Why a frame did not reach a layer, which keeps the last frame presented there.
@@ -70,6 +104,8 @@ impl LayerDrawing {
             over_selection: None,
             frames_readable: false,
             last_frame: None,
+            awaiting_the_graphics_card: VecDeque::new(),
+            frames_lost: 0,
         }
     }
 
@@ -103,14 +139,72 @@ impl LayerDrawing {
     ///
     /// Returns [`NotPresented`] when the frame did not reach a layer, which keeps the last frame.
     pub fn draw(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
+        let started_s = CACurrentMediaTime();
         CATransaction::begin();
         CATransaction::setDisableActions(true);
         let presented = self.draw_and_present(frame, size);
         CATransaction::commit();
-        presented
+        let command_buffer = presented?;
+        if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
+            self.awaiting_the_graphics_card.pop_front();
+            self.frames_lost += 1;
+        }
+        self.awaiting_the_graphics_card
+            .push_back((started_s, command_buffer));
+        Ok(())
     }
 
-    fn draw_and_present(&mut self, frame: &Frame, size: FrameSize) -> Result<(), NotPresented> {
+    /// The frames presented whose commands the graphics card has finished since this was last asked, in the order
+    /// they were presented, and how many were lost meanwhile. Of frames the graphics card has not finished, the last
+    /// 8 are kept to be reported later, and an older one is lost, as is one the graphics card failed.
+    pub fn finished_frames(&mut self) -> FinishedFrames {
+        let mut finished = Vec::new();
+        while let Some((started_s, command_buffer)) = self.awaiting_the_graphics_card.front() {
+            let status = command_buffer.status();
+            if status == MTLCommandBufferStatus::Completed {
+                let finished_at_s = command_buffer.GPUEndTime();
+                finished.push(FinishedFrame {
+                    drawing: Duration::try_from_secs_f64(finished_at_s - started_s)
+                        .unwrap_or_default(),
+                    finished_at_s,
+                });
+            } else if status == MTLCommandBufferStatus::Error {
+                self.frames_lost += 1;
+            } else {
+                break;
+            }
+            self.awaiting_the_graphics_card.pop_front();
+        }
+        FinishedFrames {
+            finished,
+            lost: std::mem::take(&mut self.frames_lost),
+        }
+    }
+
+    /// Draws the warm-up frame of `fonts` onto a texture off the screen, so that the graphics card's pipelines for
+    /// every kind of display item are compiled before the first frame, and gives how long it took on the main
+    /// thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotPresented::NotDrawn`] when the device made no texture or Skia did not draw the frame.
+    pub fn draw_warm_up_frame(&mut self, fonts: &[FontData]) -> Result<Duration, NotPresented> {
+        let started = Instant::now();
+        let mut texture = self
+            .renderer
+            .off_screen_texture(WARM_UP_FRAME_SIZE)
+            .ok_or(NotPresented::NotDrawn(NotDrawn::TextureNotDrawable))?;
+        self.renderer
+            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut texture)
+            .map_err(NotPresented::NotDrawn)?;
+        Ok(started.elapsed())
+    }
+
+    fn draw_and_present(
+        &mut self,
+        frame: &Frame,
+        size: FrameSize,
+    ) -> Result<CommandBuffer, NotPresented> {
         let mut drawables = Vec::with_capacity(2);
         fit_layer(&self.layer, frame.scale, size);
         let (drawable, mut texture) = next_texture(&self.layer)?;
@@ -126,14 +220,14 @@ impl LayerDrawing {
             self.draw_onto(&frame.over_selection, frame.scale, &mut texture)?;
             drawables.push(drawable);
         }
-        self.present(&drawables)?;
+        let command_buffer = self.present(&drawables)?;
         if let Some(over) = &self.over_selection {
             over.setHidden(nothing_over);
         }
         if self.frames_readable {
             self.last_frame = texture.drawn_image().cloned();
         }
-        Ok(())
+        Ok(command_buffer)
     }
 
     fn draw_onto(
@@ -147,7 +241,7 @@ impl LayerDrawing {
             .map_err(NotPresented::NotDrawn)
     }
 
-    fn present(&self, drawables: &[Drawable]) -> Result<(), NotPresented> {
+    fn present(&self, drawables: &[Drawable]) -> Result<CommandBuffer, NotPresented> {
         let command_buffer = self
             .renderer
             .command_queue()
@@ -158,7 +252,7 @@ impl LayerDrawing {
         for drawable in drawables {
             drawable.present();
         }
-        Ok(())
+        Ok(command_buffer)
     }
 
     /// Keeps a copy of each frame presented from now on, for [`Self::last_frame`], as a driven window does.

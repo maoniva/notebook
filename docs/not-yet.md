@@ -281,7 +281,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | When a frame reached the screen. A scroll trace counts a frame at the first refresh after the platform's commit; the Metal drawable's `presentedTime`, which `host-apple` holds, is not read (`docs/research/key-to-glass.md`). | `host-apple` (`layer_drawing.rs`), `host-macos`, `cargo xtask speed` |
 | The note list as the real program presents it. `measure-note-list` times the app's part on the test host, which draws no pixels. | `xtask`, `tools/speed.sh` |
 | A remote change of new blocks timed, and the changes over 15 ms counted (`docs/design/storage.md`, "What sync will need"). | `xtask speed` (`slice_writing.rs`) |
-| The Mac's budgets for a scroll tied to their measurement by the compiler. `xtask speed-budget` prints them by name, and `notebook-script-driver compare` checks those names only when it runs on the Mac. | `xtask` (`speed_budgets.rs`), `notebook-script-driver` (`scroll_traces.rs`), with the comparison run from `xtask` |
+| The Mac's budgets for a scroll and for a frame tied to their measurement by the compiler. `xtask speed-budget` prints them by name, and `notebook-script-driver compare` and `frames` check those names only when they run on the Mac. | `xtask` (`speed_budgets.rs`), `notebook-script-driver` (`scroll_traces.rs`), with the comparison run from `xtask` |
 
 ## Building
 

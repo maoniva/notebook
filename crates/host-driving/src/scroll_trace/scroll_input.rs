@@ -28,6 +28,18 @@ pub enum ScrollInputStep {
         /// How many lines it turned.
         lines: i32,
     },
+    /// A wheel that clicks, turned by `lines` over the middle of the note list, with the notes sidebar open.
+    NoteListWheelClick {
+        /// How many lines it turned: positive shows what lies above.
+        lines: i32,
+    },
+    /// A key pressed and let go: one that types `text`, or with ⌘ held, a shortcut.
+    Key {
+        /// What the key types, or the key of the shortcut.
+        text: &'static str,
+        /// Whether ⌘ is held.
+        command: bool,
+    },
     /// Nothing, for one refresh.
     Rest,
     /// The scroll view put at its start at once, as before a scroll begins.
@@ -55,8 +67,9 @@ pub enum ScrollInputStep {
     SelectionRelease,
 }
 
-/// The names of the scrolls that [`named_scroll`] knows, in the order a comparison runs them.
-pub const SCROLL_NAMES: [&str; 8] = [
+/// The names of the scrolls that [`named_scroll`] knows: those a comparison runs, in its order, and then the runs the
+/// Mac's frame budgets and its first use are measured with.
+pub const SCROLL_NAMES: [&str; 12] = [
     "trackpad-drag",
     "wheel",
     "past-the-start",
@@ -65,6 +78,10 @@ pub const SCROLL_NAMES: [&str; 8] = [
     "selection-past-the-end",
     "selection-past-the-start",
     "selection-held-past-the-end",
+    "notebook-view-scroll",
+    "note-list-scroll",
+    "typing",
+    "first-use",
 ];
 
 const SETTLING_REFRESHES: usize = 180;
@@ -83,6 +100,15 @@ const SELECTION_DISTANCES_PAST_THE_START: [f64; 10] = [
 const SELECTION_HOLD_REFRESHES: usize = 90;
 const SELECTION_HELD_DISTANCE: f64 = 16.0;
 const SELECTION_HELD_REFRESHES: usize = 360;
+const NOTEBOOK_VIEW_CLICKS: usize = 300;
+const NOTE_LIST_CLICKS_EACH_WAY: usize = 120;
+const TYPED_WORDS: &str = "the quick brown fox jumps over the lazy dog ";
+const TYPED_KEYS: usize = 200;
+const REFRESHES_EACH_KEY: usize = 3;
+const FIRST_USE_CLICKS: usize = 120;
+const FIRST_USE_TYPED: &str = "the quick brown fox";
+const FIRST_USE_REFRESHES_EACH_KEY: usize = 4;
+const SIDEBAR_REFRESHES: usize = 30;
 
 /// The scroll called `name`, as the inputs a trace plays, one at each refresh, or `None` for a name it does not
 /// know.
@@ -100,9 +126,23 @@ const SELECTION_HELD_REFRESHES: usize = 360;
 ///   below the scroll view for six seconds, then let go.
 ///
 /// Each starts with the scroll view put at the end the scroll starts from and left to settle for three seconds, and
-/// ends with a second of rest.
+/// ends with a second of rest. The runs the Mac's frame budgets are measured with, each ending with a second of rest:
+///
+/// - `notebook-view-scroll`: the scroll view put at the end, then 300 clicks of a wheel towards the start, one at
+///   each refresh.
+/// - `note-list-scroll`: 120 clicks of a wheel over the note list towards its end and 120 back, one at each refresh,
+///   with the notes sidebar open as the library opened it, as the large generated library does.
+/// - `typing`: 200 keys typed where the library opened, one every third refresh.
+///
+/// And `first-use`, from where the library opened as a person's first use would be: 120 clicks of a wheel towards
+/// the end, one at each refresh, "the quick brown fox" typed a key every fourth refresh, and each sidebar opened and
+/// closed with ⌘1 and ⌘2, half a second apart.
 #[must_use]
 pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
+    if let Some(mut run) = frame_run(name) {
+        run.extend(rest(RESTING_REFRESHES));
+        return Some(run);
+    }
     let (start, mut steps) = match name {
         "trackpad-drag" => (
             ScrollInputStep::JumpToEnd,
@@ -148,6 +188,59 @@ pub fn named_scroll(name: &str) -> Option<Vec<ScrollInputStep>> {
     scroll.append(&mut steps);
     scroll.extend(rest(RESTING_REFRESHES));
     Some(scroll)
+}
+
+fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
+    let wheel = |lines, clicks| std::iter::repeat_n(ScrollInputStep::WheelClick { lines }, clicks);
+    let list_wheel =
+        |lines, clicks| std::iter::repeat_n(ScrollInputStep::NoteListWheelClick { lines }, clicks);
+    let shortcut = |text| ScrollInputStep::Key {
+        text,
+        command: true,
+    };
+    let run = match name {
+        "notebook-view-scroll" => [ScrollInputStep::JumpToEnd]
+            .into_iter()
+            .chain(rest(SETTLING_REFRESHES))
+            .chain(wheel(1, NOTEBOOK_VIEW_CLICKS))
+            .collect(),
+        "note-list-scroll" => rest(RESTING_REFRESHES)
+            .chain(list_wheel(-1, NOTE_LIST_CLICKS_EACH_WAY))
+            .chain(list_wheel(1, NOTE_LIST_CLICKS_EACH_WAY))
+            .collect(),
+        "typing" => rest(RESTING_REFRESHES)
+            .chain(typed(TYPED_WORDS, TYPED_KEYS, REFRESHES_EACH_KEY))
+            .collect(),
+        "first-use" => rest(RESTING_REFRESHES)
+            .chain(wheel(-1, FIRST_USE_CLICKS))
+            .chain(rest(SIDEBAR_REFRESHES))
+            .chain(typed(
+                FIRST_USE_TYPED,
+                FIRST_USE_TYPED.len(),
+                FIRST_USE_REFRESHES_EACH_KEY,
+            ))
+            .chain(["1", "1", "2", "2"].into_iter().flat_map(|key| {
+                std::iter::once(shortcut(key)).chain(rest(SIDEBAR_REFRESHES))
+            }))
+            .collect(),
+        _ => return None,
+    };
+    Some(run)
+}
+
+fn typed(
+    words: &'static str,
+    keys: usize,
+    refreshes_each_key: usize,
+) -> impl Iterator<Item = ScrollInputStep> {
+    (0..keys).flat_map(move |index| {
+        let at = index % words.len();
+        std::iter::once(ScrollInputStep::Key {
+            text: &words[at..=at],
+            command: false,
+        })
+        .chain(rest(refreshes_each_key - 1))
+    })
 }
 
 fn rest(refreshes: usize) -> impl Iterator<Item = ScrollInputStep> {

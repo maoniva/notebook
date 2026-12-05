@@ -1,6 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
+use drawing::FontData;
 use drawing_skia::{GraphicsCardRenderer, RendererPreparation};
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
@@ -28,6 +29,7 @@ struct Launch {
     title: String,
     size: NSSize,
     renderer_preparation: RendererPreparation,
+    warm_up_fonts: Option<Vec<FontData>>,
 }
 
 pub struct AppDelegateIvars {
@@ -116,6 +118,7 @@ pub fn run(app: Box<dyn App>, options: WindowOptions) -> Result<(), RunError> {
             f64::from(options.surface_size.height),
         ),
         renderer_preparation,
+        warm_up_fonts: options.first_use.warm_up_fonts,
     };
     let application = NSApplication::sharedApplication(mtm);
     application.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -260,6 +263,7 @@ impl AppDelegate {
                 app,
                 timing: launch.timing,
                 renderer,
+                warm_up_fonts: launch.warm_up_fonts,
             };
             HostContentView::new(mtm, frame, starting)
         }) {

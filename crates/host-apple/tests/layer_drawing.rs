@@ -1,9 +1,10 @@
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
 use drawing_skia::{Image, RendererPreparation};
 use geometry::{Point, Rect, Scale, Size};
-use host_apple::LayerDrawing;
+use host_apple::{FinishedFrames, LayerDrawing};
 use host_contract::Frame;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
@@ -108,4 +109,71 @@ fn apple_color_emoji_is_drawn_in_colour_by_core_text_from_its_file() {
         })
         .count();
     assert!(yellow > 100, "{yellow} yellow pixels");
+}
+
+#[test]
+fn the_warm_up_frame_is_drawn_off_the_screen_and_presents_nothing() {
+    let mut drawing = layer_drawing();
+    drawing.keep_frames_readable();
+
+    let drawn = drawing.draw_warm_up_frame(&Fonts::bundled().font_data());
+
+    assert!(drawn.is_ok(), "{drawn:?}");
+    assert!(drawing.last_frame().is_none());
+    assert_eq!(drawing.finished_frames(), FinishedFrames::default());
+}
+
+#[test]
+fn a_frame_presented_is_reported_once_the_graphics_card_has_finished_it() {
+    let mut drawing = layer_drawing();
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    });
+    drawing
+        .draw(&frame(display_list), SIZE)
+        .expect("the frame is presented");
+
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let mut finished = drawing.finished_frames().finished;
+    while finished.is_empty() && Instant::now() < deadline {
+        std::thread::yield_now();
+        finished = drawing.finished_frames().finished;
+    }
+
+    assert_eq!(finished.len(), 1);
+    assert!(
+        finished[0].drawing > Duration::ZERO && finished[0].drawing < Duration::from_secs(2),
+        "{finished:?}"
+    );
+    assert_eq!(drawing.finished_frames(), FinishedFrames::default());
+}
+
+#[test]
+fn a_frame_still_awaiting_the_graphics_card_when_eight_newer_wait_is_counted_lost() {
+    let mut drawing = layer_drawing();
+    let mut presented = 0;
+    let mut lost = 0;
+    let mut finished = 0;
+    while presented < 40 {
+        drawing
+            .draw(&frame(DisplayList::new()), SIZE)
+            .expect("the frame is presented");
+        presented += 1;
+        if presented % 20 == 0 {
+            let frames = drawing.finished_frames();
+            lost += frames.lost;
+            finished += frames.finished.len();
+        }
+    }
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while finished + usize::try_from(lost).unwrap() < 40 && Instant::now() < deadline {
+        let frames = drawing.finished_frames();
+        lost += frames.lost;
+        finished += frames.finished.len();
+    }
+
+    assert_eq!(finished + usize::try_from(lost).unwrap(), 40);
+    assert!(lost >= 12, "{lost} lost");
 }

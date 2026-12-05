@@ -5,7 +5,10 @@ use drawing::{DisplayList, FrameRenderer, FrameSize};
 use geometry::Scale;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_metal::{MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice};
+use objc2_metal::{
+    MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLPixelFormat, MTLStorageMode,
+    MTLTextureDescriptor, MTLTextureUsage,
+};
 use skia_safe::gpu::{
     self, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts, mtl,
 };
@@ -116,6 +119,27 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub const fn preparation_times(&self) -> PreparationTimes {
         self.preparation_times
+    }
+
+    /// A texture of `size` device pixels that no layer shows, to draw a frame onto off the screen, such as the
+    /// warm-up frame, or none when the device makes none.
+    #[must_use]
+    pub fn off_screen_texture(&self, size: FrameSize) -> Option<MetalTexture> {
+        // SAFETY: the pixel format is one Metal defines and the width and height are at most 65,535, within a 2D
+        // texture's limits on every Apple device that runs Metal.
+        let descriptor = unsafe {
+            MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(
+                MTLPixelFormat::BGRA8Unorm,
+                usize::from(size.width.max(1)),
+                usize::from(size.height.max(1)),
+                false,
+            )
+        };
+        descriptor.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
+        descriptor.setStorageMode(MTLStorageMode::Private);
+        self.device
+            .newTextureWithDescriptor(&descriptor)
+            .map(MetalTexture::new)
     }
 
     /// The device frames are drawn with.
