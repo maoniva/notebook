@@ -362,8 +362,8 @@ target:
   Linux host makes it from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is
   drawn; where the graphics card cannot present to the window it draws with the software driver
   (`docs/design/drawing-on-linux.md`).
-- `drawing-vello`'s processor target (vello_cpu) draws onto an `Image` in memory, on the calling thread. No app
-  draws with it: the test host draws this way only when a test asks for an image.
+- `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
+  with it: the test host draws this way only when a test asks for an image.
 
 A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
 the seam. It keeps the renderer between frames, so whatever the renderer caches, such as glyph outlines or compiled
@@ -1391,7 +1391,7 @@ against the same promises a real host keeps:
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
   one since the last, so a test never sees a frame drawn inside a batch. `force_frame` draws one unasked. Either
   comes back as a `Frame` holding its display list. An image of a frame, `host_test::draw_image`, through
-  `drawing-vello`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
+  `drawing-skia`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a
