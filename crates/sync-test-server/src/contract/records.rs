@@ -8,7 +8,7 @@ use crate::contract::run::{
 };
 use crate::contract::scenario;
 
-const NINETY_DAYS_MS: u64 = 7_776_000_000;
+pub const NINETY_DAYS_MS: u64 = 7_776_000_000;
 
 fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter()
@@ -16,9 +16,9 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-const FIRST: &str = "block.0190a4b2-6c00-7000-8000-000000000001";
-const SECOND: &str = "block.0190a4b2-6c00-7000-8000-000000000002";
-const THIRD: &str = "block.0190a4b2-6c00-7000-8000-000000000003";
+pub const FIRST: &str = "block.0190a4b2-6c00-7000-8000-000000000001";
+pub const SECOND: &str = "block.0190a4b2-6c00-7000-8000-000000000002";
+pub const THIRD: &str = "block.0190a4b2-6c00-7000-8000-000000000003";
 
 scenario!(
     "03: an empty library pulls an empty last page, its cursor where it started.",

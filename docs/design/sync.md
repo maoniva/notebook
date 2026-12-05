@@ -1637,6 +1637,7 @@ from a seeded source.
 | 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
 | 37 a device keeps its eight newest challenges: of nine a millisecond apart, the first no longer opens a session | new: the cap of the Worker's `Devices`, which the in-memory server keeps too |
 | 38 a socket opened with a token that is no session is told `unauthorized` and closed with 4401; 39 once a ready socket's session has expired, the next push by another device closes it the same way, in place of `changesAvailable` | new: the two places the Worker's `Sockets` refuses a socket |
+| 40 a cursor ahead of the library's last change is `cursorExpired`; 41 a pull from 0 whose first page ends below the tombstone floor keeps going while its cursor carries the current floor, and is `cursorExpired` once the floor moves again; 42 three records of 700,000 bytes come in two pages; 43 a fetch of three such records answers the first two; 44 once a tombstone is pruned, a save against its version is `notFound` and a create is `saved` | new: the Worker's rules on cursors, pages and fetches that the in-memory server keeps too |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
 How the contract runs (#152):
