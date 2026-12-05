@@ -19,6 +19,11 @@ when written; check it still holds before relying on it, and fix this file when 
   GitHub drops, and the push fails with exit code 141 after they passed. Keep the connection
   alive:
   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
+- What that means for a ticket's or an integration branch's push, which went unchecked before: push one branch at a
+  time from the worktree where it is checked out, with nothing uncommitted, since the checks run on `HEAD` and a
+  push of another commit (`git push origin a b`, or a branch not checked out) is refused; a force-push of a rebased
+  branch needs `NOTEBOOK_PUSH_REPLACES_REMOTE=1`; and `drive` and `end-to-end` need the virtual X screens of
+  `docs/tasks.md`, so a push from a machine without them fails unless it changes only Markdown.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
