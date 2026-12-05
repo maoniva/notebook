@@ -13,9 +13,8 @@
 # budgets and cold opens against the same file's, which `cargo xtask speed-budget` prints; the logs stay in
 # /var/tmp/notebook-rust/speed-mac. It fails when any is over its budget.
 #
-# Run it at the top level, `livetree task --medium --requires-display agent --exclusive -- tools/speed-mac.sh`: a
-# lease of the display alone asked from inside another livetree task, as `livetree task speed` would ask it, is not
-# granted, and the tool stops.
+# Run it at the top level, not inside another livetree task: it builds, then leases the display alone for itself, and
+# a lease asked from inside another livetree task is not granted, so the tool stops.
 #
 # Usage: tools/speed-mac.sh
 set -eu

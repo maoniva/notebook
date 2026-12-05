@@ -225,6 +225,17 @@ none of which is on an `ssh` command's `PATH`.
   scrolls each of the two windows with the trackpad and closes it with its red button.
 - Before a run that opens a window, check that the owner is not using the program: `pgrep -x notebook-desktop`.
   Never stop it.
+- A first launch after an install is measured by emptying `com.apple.metal` and `com.apple.metalfe` in
+  `$(getconf DARWIN_USER_CACHE_DIR)`, the Metal shader caches every unbundled program shares, as
+  `tools/speed-mac.sh` and `tools/first-use-mac.sh` do; any other unbundled program's next launch compiles its
+  shaders again too. Never empty the app's own folders in `tools/protected-data-folders.txt` for it.
+- On 5 December 2026, partway through a run of `tools/first-use-mac.sh`, the windows of several launches in a row
+  opened on the owner's display although `HOST_WINDOW_REGION` named the agent display, and the next run, on the
+  same code, kept every window on the agent display; the cause is not known. The tool now stops the whole run at
+  the first window `livetree display check` finds elsewhere: watch a measurement's first launches all the same.
+- A file copied to a checkout on the Mac with `rsync -a` keeps its time on Linux. Copied after the Mac built, it
+  can be older than that build, and cargo then builds without it: `touch` what was copied, or copy everything at
+  once with `tools/sync-mac.sh --work-tree`.
 - The macOS host draws on the graphics card, which gives no drawable to a window that cannot be seen. A window
   opened over `ssh` belongs to an app that is not active, so other windows can cover it. A covered window presents
   only its first frames, and its frame log says `frame not presented: ... status=Occluded`; it draws its frame

@@ -108,8 +108,24 @@ fn the_mac_s_frame_budgets_are_printed_as_a_share_out_of_a_count_and_a_time() {
     assert_eq!(
         (drawing.output.as_str(), refreshes.output.as_str()),
         (
-            "mac-frame-drawing=95/100/8.3\n",
-            "mac-refreshes-without-a-frame=1/100\n"
+            "mac-frame-drawing=95/100/9\n",
+            "mac-refreshes-without-a-frame=19/100\n"
+        )
+    );
+}
+
+#[test]
+fn the_mac_s_cold_open_budgets_are_printed_in_milliseconds() {
+    let after_install = Fixture::new("speed_budget_mac_after_install")
+        .speed_budget(&["mac-cold-open-after-install"]);
+    let later =
+        Fixture::new("speed_budget_mac_later_launch").speed_budget(&["mac-cold-open-later-launch"]);
+
+    assert_eq!(
+        (after_install.output.as_str(), later.output.as_str()),
+        (
+            "mac-cold-open-after-install=1500\n",
+            "mac-cold-open-later-launch=300\n"
         )
     );
 }
@@ -131,11 +147,16 @@ fn a_budget_that_cannot_be_printed_lists_those_that_can() {
          of the large generated library\n  \
          mac-scrolling-bounce-drawn-within: 1, held on the Mac app; how far in points a frame drew the notes from \
          where the scroll view's place past an end put them\n  \
-         mac-frame-drawing: 95/100/8.3, held on the Mac app; each frame's drawing, the main thread and the graphics \
+         mac-frame-drawing: 95/100/9, held on the Mac app; each frame's drawing, the main thread and the graphics \
          card together, from the start of drawing it to the graphics card finishing it, in a scroll of the notebook \
          view, a scroll of the note list and typing, each the app driving itself\n  \
-         mac-refreshes-without-a-frame: 1/100, held on the Mac app; refreshes that wanted a frame and got none, of \
-         those that wanted one, in the same three\n"
+         mac-refreshes-without-a-frame: 19/100, held on the Mac app; refreshes that wanted a frame and got none, of \
+         those that wanted one, in the same three\n  \
+         mac-cold-open-after-install: 1500, held on the Mac app; the median of 5 first launches after an install, \
+         with the Metal shader caches emptied, from spawning notebook-desktop to its first frame presented, in \
+         milliseconds\n  \
+         mac-cold-open-later-launch: 300, held on the Mac app; the median of 10 later launches, from spawning \
+         notebook-desktop to its first frame presented, in milliseconds\n"
     );
     assert!(!outcome.succeeded);
 }

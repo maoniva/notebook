@@ -296,13 +296,8 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     if kind == "frame-contents" {
         return frame_contents_of_words(&words);
     }
-    if let [_, at_ms, "count", count] = *words.as_slice()
-        && kind == "frames-lost"
-    {
-        return Some(ScrollTraceEntry::FramesLost {
-            at_ms: at_ms.parse().ok()?,
-            count: count.parse().ok()?,
-        });
+    if kind == "frames-lost" {
+        return frames_lost_of_words(&words);
     }
     let labels: &[&str] = match kind {
         "refresh" => &["every"],
@@ -337,7 +332,9 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
             visible_height,
         },
         ("frame-drawn", &[_, took_ms]) => ScrollTraceEntry::FrameDrawn { at_ms, took_ms },
-        ("frame-finished", &[_, drawing_ms]) => ScrollTraceEntry::FrameFinished { at_ms, drawing_ms },
+        ("frame-finished", &[_, drawing_ms]) => {
+            ScrollTraceEntry::FrameFinished { at_ms, drawing_ms }
+        }
         ("key-typed", &[_]) => ScrollTraceEntry::KeyTyped { at_ms },
         ("committed", &[_, scroller_offset, knob_fraction, took_ms]) => {
             ScrollTraceEntry::Committed {
@@ -348,6 +345,16 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
             }
         }
         _ => return None,
+    })
+}
+
+fn frames_lost_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
+    let [_, at_ms, "count", count] = *words else {
+        return None;
+    };
+    Some(ScrollTraceEntry::FramesLost {
+        at_ms: at_ms.parse().ok()?,
+        count: count.parse().ok()?,
     })
 }
 

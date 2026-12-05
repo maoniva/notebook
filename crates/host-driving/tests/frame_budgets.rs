@@ -51,9 +51,10 @@ frames-lost 20.000 count 2
 
 #[test]
 fn a_frame_drawn_too_slowly_and_a_refresh_left_without_its_frame_are_over_the_budgets() {
-    let typed = trace(&[
-        REFRESHES,
-        "\
+    let typed = trace(
+        &[
+            REFRESHES,
+            "\
 key-typed 1.000
 frame-drawn 2.500 took 1.500
 committed 3.000 at 0.00 knob 0.0000 took 2.000
@@ -67,8 +68,9 @@ frame-drawn 51.500 took 17.100
 committed 52.000 at 0.00 knob 0.0000 took 17.600
 frame-finished 47.000 drawing 12.000
 ",
-    ]
-    .concat());
+        ]
+        .concat(),
+    );
 
     let report = hold_to_frame_budgets(&typed, BUDGETS);
 
@@ -89,9 +91,10 @@ frame-finished 47.000 drawing 12.000
 
 #[test]
 fn frames_drawn_in_time_for_each_refresh_are_within_the_budgets() {
-    let typed = trace(&[
-        REFRESHES,
-        "\
+    let typed = trace(
+        &[
+            REFRESHES,
+            "\
 key-typed 1.000
 frame-drawn 2.500 took 1.500
 committed 3.000 at 0.00 knob 0.0000 took 2.000
@@ -101,8 +104,9 @@ frame-drawn 19.500 took 1.800
 committed 20.000 at 0.00 knob 0.0000 took 2.300
 frame-finished 25.000 drawing 7.000
 ",
-    ]
-    .concat());
+        ]
+        .concat(),
+    );
 
     let report = hold_to_frame_budgets(&typed, BUDGETS);
 
@@ -145,7 +149,8 @@ fn the_typing_run_types_two_hundred_keys_one_every_third_refresh() {
 
 #[test]
 fn the_note_list_run_turns_the_wheel_over_the_list_the_library_opened_with_down_and_back() {
-    let note_list = named_scroll("note-list-scroll").expect("the note list's scroll is a named run");
+    let note_list =
+        named_scroll("note-list-scroll").expect("the note list's scroll is a named run");
 
     assert!(
         !note_list
@@ -153,7 +158,10 @@ fn the_note_list_run_turns_the_wheel_over_the_list_the_library_opened_with_down_
             .any(|step| matches!(step, ScrollInputStep::Key { .. }))
     );
     assert_eq!(
-        count(&note_list, ScrollInputStep::NoteListWheelClick { lines: -1 }),
+        count(
+            &note_list,
+            ScrollInputStep::NoteListWheelClick { lines: -1 }
+        ),
         120
     );
     assert_eq!(
@@ -175,17 +183,24 @@ fn the_notebook_view_run_turns_the_wheel_at_each_refresh_from_the_end_towards_th
         .iter()
         .position(|step| *step == ScrollInputStep::WheelClick { lines: 1 })
         .expect("the wheel turns");
-    assert_eq!(notebook_view[first_click + 1], ScrollInputStep::WheelClick { lines: 1 });
+    assert_eq!(
+        notebook_view[first_click + 1],
+        ScrollInputStep::WheelClick { lines: 1 }
+    );
     assert_eq!(notebook_view[0], ScrollInputStep::JumpToEnd);
 }
 
 #[test]
-fn the_first_use_run_scrolls_types_and_opens_and_closes_each_sidebar_from_where_the_library_opened() {
+fn the_first_use_run_scrolls_types_and_opens_and_closes_each_sidebar_from_where_the_library_opened()
+{
     let first_use = named_scroll("first-use").expect("the first use is a named run");
 
     assert!(!first_use.contains(&ScrollInputStep::JumpToStart));
     assert!(!first_use.contains(&ScrollInputStep::JumpToEnd));
-    assert_eq!(count(&first_use, ScrollInputStep::WheelClick { lines: -1 }), 120);
+    assert_eq!(
+        count(&first_use, ScrollInputStep::WheelClick { lines: -1 }),
+        120
+    );
     for sidebar in ["1", "2"] {
         assert_eq!(
             count(
@@ -209,9 +224,10 @@ fn the_first_use_run_scrolls_types_and_opens_and_closes_each_sidebar_from_where_
 
 #[test]
 fn a_frame_the_graphics_card_never_reported_counts_as_slower_than_any_drawn() {
-    let typed = trace(&[
-        REFRESHES,
-        "\
+    let typed = trace(
+        &[
+            REFRESHES,
+            "\
 key-typed 1.000
 frame-drawn 2.500 took 1.500
 committed 3.000 at 0.00 knob 0.0000 took 2.000
@@ -221,8 +237,9 @@ frame-drawn 19.500 took 1.800
 committed 20.000 at 0.00 knob 0.0000 took 2.300
 frames-lost 25.000 count 1
 ",
-    ]
-    .concat());
+        ]
+        .concat(),
+    );
 
     let report = hold_to_frame_budgets(&typed, BUDGETS);
 

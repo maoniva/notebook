@@ -83,7 +83,10 @@ fn main() -> ExitCode {
         ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
         _ => match arguments.as_slice() {
             [script, output_folder]
-                if !matches!(words.first(), Some(&"trace" | &"compare" | &"frames" | &"type")) =>
+                if !matches!(
+                    words.first(),
+                    Some(&"trace" | &"compare" | &"frames" | &"type")
+                ) =>
             {
                 drive(Path::new(script), &PathBuf::from(output_folder))
             }

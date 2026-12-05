@@ -181,6 +181,15 @@ impl LayerDrawing {
         }
     }
 
+    /// Waits until the graphics card has finished every frame presented, and gives them, as
+    /// [`Self::finished_frames`] does, so that a program that ends reports its last frames too.
+    pub fn wait_for_the_graphics_card(&mut self) -> FinishedFrames {
+        for (_, command_buffer) in &self.awaiting_the_graphics_card {
+            command_buffer.waitUntilCompleted();
+        }
+        self.finished_frames()
+    }
+
     /// Draws the warm-up frame of `fonts` onto a texture off the screen, so that the graphics card's pipelines for
     /// every kind of display item are compiled before the first frame, and gives how long it took on the main
     /// thread.
