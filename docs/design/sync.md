@@ -602,8 +602,10 @@ equals the stored one.
   row `unconfirmed` (and, for a generation, forgets every version). Each page's records are then marked as held,
   by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
   equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
-  rows still unconfirmed are read 64 at a time, blocks first, then notes, then notebooks, and applied as pulled
-  deletions; only then is the cursor stored. **Every pull that starts from 0 does this**, a first pull after joining
+  rows still unconfirmed are read 64 at a time, notes first, then blocks, then notebooks, and applied as pulled
+  deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
+  are applied, which keeps them as "kept so before" however many come between (#434); only then is the cursor
+  stored. **Every pull that starts from 0 does this**, a first pull after joining
   too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
   through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
   pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".

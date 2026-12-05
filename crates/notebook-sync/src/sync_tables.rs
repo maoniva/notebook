@@ -262,20 +262,23 @@ pub fn confirm_records(
     Ok(())
 }
 
-/// Up to `count` records still unconfirmed, after `after` in their order: blocks first, then notes, then notebooks,
-/// each kind by id.
+/// Up to `count` records still unconfirmed, after `after` in their order: notes first, then blocks, then notebooks,
+/// each kind by id, so that a note kept from its deletion is no longer agreed when its blocks are applied.
 pub fn read_unconfirmed(
     transaction: &mut PartTransaction<'_>,
     after: Option<ContentId>,
     count: u32,
 ) -> Result<Vec<ContentId>, StoreError> {
-    let (after_kind, after_id) = after.map_or((3, Value::Bytes(Vec::new())), kind_and_id);
+    let (after_place, after_id) = after.map_or((-1, Value::Bytes(Vec::new())), |after| {
+        let (kind, id) = kind_and_id(after);
+        ((kind + 2) % 3, id)
+    });
     let rows = transaction.database().run(
         "SELECT record_kind, id FROM sync_records WHERE unconfirmed = 1 \
-         AND (record_kind < :kind OR (record_kind = :kind AND id > :id)) \
-         ORDER BY record_kind DESC, id LIMIT :count",
+         AND ((record_kind + 2) % 3 > :place OR ((record_kind + 2) % 3 = :place AND id > :id)) \
+         ORDER BY (record_kind + 2) % 3, id LIMIT :count",
         &[
-            (":kind", Value::Integer(after_kind)),
+            (":place", Value::Integer(after_place)),
             (":id", after_id),
             (":count", Value::Integer(i64::from(count))),
         ],

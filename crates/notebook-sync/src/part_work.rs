@@ -82,7 +82,7 @@ pub enum SyncPartWork {
         /// The block to queue after, or `None` for the first piece.
         after: Option<ContentId>,
     },
-    /// Read up to `count` records still unconfirmed after `after`, blocks first, then notes, then notebooks.
+    /// Read up to `count` records still unconfirmed after `after`, notes first, then blocks, then notebooks.
     ReadUnconfirmed {
         /// The record to read after, or `None` for the first.
         after: Option<ContentId>,
