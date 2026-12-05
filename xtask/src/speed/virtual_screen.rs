@@ -128,7 +128,7 @@ fn wait_until_settled(runtime_folder: &Path) -> Result<(), String> {
 }
 
 impl VirtualScreen {
-    /// Empties the program's caches, its kept pipelines and the driver's shaders, as an install leaves them.
+    /// Empties the program's cache folder and the driver's shader cache, as an install leaves them.
     pub fn empty_caches(&self) -> Result<(), String> {
         empty_folder(&self.cache_folder)
     }

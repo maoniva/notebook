@@ -13,8 +13,8 @@ test = false
 doctest = false
 
 [[bin]]
-name = "graphics-card-channel-difference"
-path = "src/bin/graphics_card_channel_difference.rs"
+name = "graphics-card-pixel-rule"
+path = "src/bin/graphics_card_pixel_rule.rs"
 test = false
 doctest = false
 

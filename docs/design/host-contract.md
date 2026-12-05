@@ -356,14 +356,16 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
 the display list and the scale, and a target that knows its own size in device pixels. Each adapter has its own
 target:
 
-- `drawing-vello`'s graphics card target (vello_gpu) draws onto a surface of the graphics card that the host made
-  from its window or layer, and presents it there. The macOS and iOS hosts make it from a `CAMetalLayer` and draw in
-  their scroll view's layout pass, so the frame reaches the screen in the same commit as the scroll view's move. The
-  Linux host makes it from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is
-  drawn; where the graphics card cannot present to the window it draws with the software driver
+- `drawing-skia`'s graphics card target, Skia's Ganesh engine, draws on Linux onto a swapchain of our own that the
+  host made from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn; where
+  the graphics card cannot present to the window it draws with the software driver through the same Vulkan code
   (`docs/design/drawing-on-linux.md`).
+- `drawing-vello`'s graphics card target (vello_gpu) still draws on the Mac and the iPhone, onto a surface of the
+  graphics card that the host made from a `CAMetalLayer`, in the scroll view's layout pass, so the frame reaches the
+  screen in the same commit as the scroll view's move, until they draw with Skia through Metal (#302).
 - `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
-  with it: the test host draws this way only when a test asks for an image.
+  with it: the test host draws this way only when a test asks for an image, and the Linux host only when
+  `livetree task end-to-end` asks for each frame drawn again for its stored images.
 
 A host names its adapter in one place, where it makes the renderer and its target, and draws every frame through
 the seam. It keeps the renderer between frames, so whatever the renderer caches, such as glyph outlines or compiled

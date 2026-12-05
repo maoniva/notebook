@@ -1,5 +1,5 @@
-//! The host for Linux: one window through winit, whose frames are drawn on the graphics card with `drawing-vello`,
-//! through Vulkan, onto a surface of the window.
+//! The host for Linux: one window through winit, whose frames are drawn with Skia on the graphics card by
+//! `drawing-skia`, through Vulkan, onto a swapchain of the window's, or on the software driver with the same code.
 //!
 //! [`run`] opens one window and runs an app in it until the app closes it. [`WindowHost`] keeps the host contract's
 //! rules for that window without the window itself, so the rules can be tested with no screen. [`parts`] holds what
@@ -60,13 +60,16 @@ pub struct WindowOptions {
     /// moment [`run`] is called, when the event loop and the window are made and for each frame presented, with
     /// the time since the program started, the wall clock and how long each frame took, for measuring.
     pub frame_log: Option<Instant>,
-    /// The app's own cache folder, where the graphics card's compiled pipelines are kept between launches, so that
-    /// a later launch need not compile them again. With none, every launch compiles them, or finds them in the
-    /// driver's own cache.
+    /// The app's own cache folder. The Linux host keeps nothing there yet: Skia's compiled pipelines are not kept
+    /// between launches (`docs/not-yet.md`), and the driver may keep them in its own cache.
     pub cache_folder: Option<PathBuf>,
     /// The app's own data folder, where the host's key store keeps each secret in a file only the user can read
     /// ([`FileKeyStore`]). With none, the key store's requests are answered unavailable.
     pub data_folder: Option<PathBuf>,
+    /// When given, a file each frame presented is also written to as a PNG, drawn on the processor with the renderer
+    /// that draws stored images, in place of the frame before: for a check of the real program, which stores it as
+    /// the stored image the screen is compared with.
+    pub processor_frame_file: Option<PathBuf>,
 }
 
 /// Why [`run`] stopped before the app closed the window.

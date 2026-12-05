@@ -20,7 +20,6 @@ workspace = true
 
 [dependencies]
 drawing = { path = "../drawing" }
-drawing-vello = { path = "../drawing-vello" }
 geometry = { path = "../geometry" }
 host-apple = { path = "../host-apple" }
 host-contract = { path = "../host-contract" }
@@ -28,6 +27,7 @@ host-macos = { path = "../host-macos" }
 host-shared = { path = "../host-shared" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+drawing-skia = { path = "../drawing-skia" }
 host-linux = { path = "../host-linux" }
 winit = { version = "=0.31.0-beta.4", default-features = false, features = [
     "x11",
@@ -37,6 +37,7 @@ winit = { version = "=0.31.0-beta.4", default-features = false, features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+drawing-vello = { path = "../drawing-vello" }
 objc2 = "=0.6.5"
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",

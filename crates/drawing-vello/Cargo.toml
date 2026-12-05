@@ -21,7 +21,6 @@ workspace = true
 [features]
 graphics-card = ["dep:pollster", "dep:vello_gpu", "dep:wgpu"]
 metal = ["graphics-card", "wgpu/metal"]
-vulkan = ["graphics-card", "wgpu/vulkan"]
 
 [dependencies]
 drawing = { path = "../drawing" }

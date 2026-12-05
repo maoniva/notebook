@@ -77,7 +77,6 @@ impl NotPresented {
 /// layer presents with the platform's transaction, the frame reaches the screen with the commit that follows.
 pub struct GraphicsCardRenderer {
     instance: wgpu::Instance,
-    adapter: wgpu::Adapter,
     adapter_description: Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,

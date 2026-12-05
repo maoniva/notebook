@@ -58,7 +58,7 @@ impl FrameDrawing {
                 GraphicsCardPreparation {
                     drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
                     device: times.device,
-                    shaders: times.shaders,
+                    renderer: times.shaders,
                 },
                 "",
             );

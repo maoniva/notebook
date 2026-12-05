@@ -32,7 +32,7 @@ pub fn fonts_with_emoji() -> Fonts {
     fonts
 }
 
-fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
+pub fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
     let mut fonts = fonts_with_emoji();
     let styled_ranges = [
         StyledRange {
@@ -77,8 +77,7 @@ fn emoji_lines(top: f32, ink: Colour, paper: Colour) -> DisplayList {
     display_list
 }
 
-#[test]
-fn emoji_draw_in_colour_whatever_the_ink_and_style_of_their_text() {
+pub fn emoji_in_both_appearances() -> DisplayList {
     let mut display_list = emoji_lines(0.0, Colour::opaque(30, 30, 40), Colour::WHITE);
     for item in emoji_lines(
         64.0,
@@ -89,7 +88,12 @@ fn emoji_draw_in_colour_whatever_the_ink_and_style_of_their_text() {
     {
         display_list.push(item);
     }
-    assert_matches_stored_image(&drawn(&display_list, 520, 128), "emoji");
+    display_list
+}
+
+#[test]
+fn emoji_draw_in_colour_whatever_the_ink_and_style_of_their_text() {
+    assert_matches_stored_image(&drawn(&emoji_in_both_appearances(), 520, 128), "emoji");
 }
 
 fn is_colour(pixel: [u8; 4]) -> bool {
