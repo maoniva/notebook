@@ -71,3 +71,9 @@ export async function setUsedBytes(base: string, library: LibraryID, usedBytes: 
     throw new Error(`the used bytes of ${library} could not be set`);
   }
 }
+
+export async function takeWakes(base: string, library: LibraryID): Promise<number> {
+  const response = await fetch(new URL(`/__test/wakes/${library}`, base), { method: "POST", signal: AbortSignal.timeout(reachTimeoutMs) });
+
+  return Number(await response.text());
+}

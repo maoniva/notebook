@@ -14,11 +14,11 @@ import {
 
 import { type AccessRoute, commit, type DeviceRoute, type LibraryContext, requestBody, type Signed } from "./Context.ts";
 import { sha256, verifySignature } from "./Crypto.ts";
-import { admitDevice, checkRegistration, isFounder, issueChallenge, newSession, openSession, takeChallenge } from "./Devices.ts";
+import { admitDevice, checkRegistration, isAdmitted, issueChallenge, newSession, openSession, takeChallenge } from "./Devices.ts";
 import { jsonReply, notFound, Refusal, refusalReply, reply, unauthorized } from "./Http.ts";
 import { installRecovery, recover, recoveryCounter } from "./Recovery.ts";
 import { createLibrary, eraseLibrary, libraryState } from "./Schema.ts";
-import { refuse } from "./Sockets.ts";
+import { isOpen, refuse } from "./Sockets.ts";
 
 export async function claimLibrary(context: LibraryContext, request: Request): Promise<Response> {
   const claim = await requestBody(request, claimLibraryRequest);
@@ -32,7 +32,7 @@ export async function claimLibrary(context: LibraryContext, request: Request): P
   }
 
   if (state.state === "active") {
-    return isFounder(context.sql, claim.device)
+    return isAdmitted(context.sql, claim.device)
       ? jsonReply(libraryReply, { libraryID: state.meta.libraryID, generation: state.meta.generation })
       : refusalReply(new Refusal({ error: "libraryExists" }));
   }
@@ -41,7 +41,7 @@ export async function claimLibrary(context: LibraryContext, request: Request): P
 
   context.storage.transactionSync(() => {
     createLibrary(context.sql, context.library, now);
-    admitDevice(context.sql, claim.device, null, now);
+    admitDevice(context.sql, claim.device, now);
     installRecovery(context.sql, claim.verifier);
   });
 
@@ -53,7 +53,7 @@ async function deleteLibrary(context: LibraryContext, signed: Signed): Promise<R
     eraseLibrary(context.sql, now);
   });
 
-  for (const socket of context.sockets()) {
+  for (const socket of context.sockets().filter(isOpen)) {
     refuse(socket, { type: "libraryDeleted" }, deletedCloseCode);
   }
 
