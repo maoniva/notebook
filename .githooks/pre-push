@@ -69,6 +69,24 @@ refuse_unchecked_commit_messages() {
     done
 }
 
+verified_heads_file="$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
+
+record_markdown_push_as_verified() {
+    if [ "$1" = "$zero_commit" ]; then
+        main_tip=$(remote_tip_here refs/heads/main) || return 0
+        markdown_base=$(git merge-base "$2" "$main_tip" 2>/dev/null) || markdown_base=
+    else
+        markdown_base=$1
+    fi
+    if [ -n "$markdown_base" ] && grep -qxF "$markdown_base" "$verified_heads_file" 2>/dev/null; then
+        echo "$2" >>"$verified_heads_file"
+        echo "pre-push: recorded $2 as verified, since only Markdown changed on a verified commit"
+    else
+        echo "pre-push: recorded nothing as verified, since the commit the Markdown changes build on was never"
+        echo "verified; run livetree task verify before merging"
+    fi
+}
+
 push_lines=$(cat)
 
 while read -r local_ref local_commit remote_ref remote_commit; do
@@ -101,8 +119,7 @@ while read -r local_ref local_commit remote_ref remote_commit; do
         echo "pre-push: ${remote_ref#refs/heads/} changes only Markdown files, so running cargo xtask check --docs"
         echo "instead of livetree task verify"
         livetree task check -- --docs </dev/null
-        echo "$local_commit" >>"$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
-        echo "pre-push: recorded $local_commit as verified, since only Markdown changed"
+        record_markdown_push_as_verified "$remote_commit" "$local_commit"
     else
         echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
         livetree task verify </dev/null

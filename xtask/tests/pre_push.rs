@@ -427,14 +427,20 @@ fn a_push_of_a_tag_runs_no_task() {
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
 
+fn head_of(work: &Path) -> String {
+    String::from_utf8(git(work, &["rev-parse", "HEAD"]).stdout).expect("a commit name")
+}
+
 #[test]
-fn a_push_of_only_markdown_records_its_commit_as_verified() {
+fn a_push_of_only_markdown_on_a_verified_base_records_its_commit_as_verified() {
     let folder = scratch("markdown-verified");
     let (work, _other) = remote_and_clones(&folder);
+    fs::write(work.join(".git/notebook-verified-heads"), head_of(&work)).expect("main is verified");
     git(&work, &["switch", "--quiet", "-c", "docs-fix"]);
     commit_file(&work, "docs/notes.md", "A plan\n");
-    let pushed_commit =
-        String::from_utf8(git(&work, &["rev-parse", "HEAD"]).stdout).expect("a commit name");
+    let pushed_commit = head_of(&work);
+    let main_commit =
+        String::from_utf8(git(&work, &["rev-parse", "main"]).stdout).expect("a commit name");
 
     let pushed = push(&work, &["docs-fix"]);
 
@@ -442,7 +448,31 @@ fn a_push_of_only_markdown_records_its_commit_as_verified() {
     assert_eq!(pushed.livetree_runs, "task check -- --docs\n");
     assert_eq!(
         fs::read_to_string(work.join(".git/notebook-verified-heads")).expect("the verified heads"),
-        pushed_commit
+        format!("{main_commit}{pushed_commit}")
     );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_of_only_markdown_on_a_base_never_verified_records_nothing() {
+    let folder = scratch("markdown-unverified-base");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "ticket"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+    git(
+        &work,
+        &["push", "--quiet", "--no-verify", "origin", "ticket"],
+    );
+    commit_file(&work, "docs/notes.md", "A plan\n");
+
+    let pushed = push(&work, &["ticket"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(pushed.livetree_runs, "task check -- --docs\n");
+    assert!(!work.join(".git/notebook-verified-heads").exists());
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
