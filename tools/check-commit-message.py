@@ -11,9 +11,12 @@ message says by git's own line "Lines starting with '#' will be ignored", passes
 
 It refuses an ordinary commit that changes what an existing test expects unless its message holds a line starting
 `Expected value:` and saying why the old value was wrong. A change counts when a stored image that was already
-there changes, or when a script that was already there loses an `expect` line that no script the commit changes
-gains back. A renamed image or script counts as the one it was. A new file, a deleted file, and a Rust test do not
-count. A merge is not checked for this: its changes are those of the commits it brings, each checked as it was
+there changes, when a script that was already there loses an `expect` line that no script the commit changes
+gains back, or when a test that was already there loses an assertion that no test the commit changes holds after
+it, however laid out: in Rust a test is a `.rs` file in a `tests` folder and an assertion `assert!`, `assert_eq!`,
+`assert_ne!` or a `prop_assert` macro, and in a TypeScript test under `services/` an `expect(...)` with the calls
+chained on it. One in a string or a comment does not count. A renamed file counts as the one it was. A new file
+and a deleted file do not count. A merge is not checked for this: its changes are those of the commits it brings, each checked as it was
 made. An amend is checked for what it stages on top of the commit it replaces.
 """
 
@@ -31,6 +34,11 @@ CONFLICTED_PATH = re.compile(r"^#?\t\S")
 STRIPPED_COMMENTS = re.compile(r"^#.*'#' will be ignored")
 SCISSORS = re.compile(r"^# -+ >8 -+$")
 DEVICE_PREFIX = re.compile(r"^on \S+\s+")
+RAW_STRING_START = re.compile(r'b?r(#*)"')
+CHARACTER_LITERAL = re.compile(r"'(\\[^']*|[^\\'\n])'")
+RUST_ASSERTION = re.compile(r"\b(?:assert|assert_eq|assert_ne|prop_assert\w*)!\s*[(\[{]")
+TYPESCRIPT_EXPECTATION = re.compile(r"\bexpect\s*\(")
+CHAINED_CALL = re.compile(r"\s*\.\s*\w+\s*")
 
 
 def git(*arguments: str) -> str:
@@ -112,12 +120,124 @@ def removed_expect_steps(script_diff: str) -> list[tuple[str, str]]:
     return [(path, step) for path, step in removed if step not in added]
 
 
+def is_rust_test(path: str) -> bool:
+    """Whether the path is a Rust file of a test program, which sits in a `tests` folder."""
+    return path.endswith(".rs") and "/tests/" in "/" + path
+
+
+def is_sync_worker_test(path: str) -> bool:
+    """Whether the path is a TypeScript test of a service, such as the sync Worker's `services/sync/test/*.test.ts`."""
+    return path.startswith("services/") and path.endswith(".ts") and ("/test/" in path or path.endswith(".test.ts"))
+
+
+def code_mask(text: str, rust: bool) -> list[bool]:
+    """For each character of the source, whether it is code rather than a string, a character or a comment."""
+    mask = [True] * len(text)
+    index = 0
+    while index < len(text):
+        rest = text[index : index + 2]
+        end = None
+        if rest == "//":
+            end = text.find("\n", index)
+        elif rest == "/*":
+            closing = text.find("*/", index + 2)
+            end = closing + 2 if closing >= 0 else len(text)
+        elif rust and (raw := RAW_STRING_START.match(text, index)) and not text[index - 1 : index].isalnum():
+            hashes = raw.group(1)
+            closing = text.find('"' + hashes, raw.end())
+            end = closing + 1 + len(hashes) if closing >= 0 else len(text)
+        elif text[index] == '"' or (not rust and text[index] in "'`"):
+            quote = text[index]
+            cursor = index + 1
+            while cursor < len(text) and text[cursor] != quote:
+                cursor += 2 if text[cursor] == "\\" else 1
+            end = cursor + 1
+        elif rust and (character := CHARACTER_LITERAL.match(text, index)):
+            end = character.end()
+        if end is None:
+            index += 1
+            continue
+        end = len(text) if end < 0 else min(end, len(text))
+        mask[index:end] = [False] * (end - index)
+        index = end
+    return mask
+
+
+def closing_bracket(text: str, mask: list[bool], opening: int) -> int:
+    """The index after the bracket that closes the one at `opening`, counting only brackets in code."""
+    depth = 0
+    for index in range(opening, len(text)):
+        if not mask[index]:
+            continue
+        if text[index] in "([{":
+            depth += 1
+        elif text[index] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return len(text)
+
+
+def assertions(text: str, rust: bool) -> list[str]:
+    """The assertions in a test's source, each as written: a Rust assertion macro, or a TypeScript `expect(...)` with
+    the calls chained on it."""
+    mask = code_mask(text, rust)
+    found = []
+    for start in (RUST_ASSERTION if rust else TYPESCRIPT_EXPECTATION).finditer(text):
+        if not mask[start.start()]:
+            continue
+        end = closing_bracket(text, mask, start.end() - 1)
+        while not rust and (call := CHAINED_CALL.match(text, end)):
+            end = call.end()
+            if text[end : end + 1] == "(":
+                end = closing_bracket(text, mask, end)
+        found.append(text[start.start() : end])
+    return found
+
+
+def assertion_key(assertion: str) -> str:
+    """The assertion with its layout taken out, so that one rustfmt or Prettier wrapped differently is the same."""
+    return re.sub(r",([)\]}])", r"\1", re.sub(r"\s+", "", assertion))
+
+
+def file_at(revision: str, path: str) -> str:
+    """The file at the revision, or at what is staged when the revision is empty."""
+    return git("show", f"{revision}:{path}")
+
+
+def removed_assertions(name_status: str, base: str, commit: str | None) -> list[tuple[str, str]]:
+    """The assertions taken out of tests that were there before and are still there, and not put back, however laid
+    out, in any test the commit changes."""
+    fields = name_status.split("\0")
+    kept: set[str] = set()
+    before: list[tuple[str, str, bool]] = []
+    index = 0
+    while index < len(fields) and fields[index]:
+        status = fields[index]
+        paths = fields[index + 1 : index + (3 if status[0] in "RC" else 2)]
+        index += 1 + len(paths)
+        rust = is_rust_test(paths[-1])
+        if not rust and not is_sync_worker_test(paths[-1]):
+            continue
+        if status[0] != "D":
+            kept.update(assertion_key(found) for found in assertions(file_at(commit or "", paths[-1]), rust))
+        if status == "M" or status[0] == "R":
+            before.append((paths[0], file_at(base, paths[0]), rust))
+    return [
+        (path, re.sub(r"\s+", " ", found))
+        for path, text, rust in before
+        for found in assertions(text, rust)
+        if assertion_key(found) not in kept
+    ]
+
+
 def expected_value_changes(base: str, commit: str | None) -> list[str]:
     """What the changes from `base` to `commit`, or to what is staged, change of what existing tests expect."""
     target = [base, commit] if commit else ["--cached", base]
-    images = changed_stored_images(git("diff", "--name-status", "-M", "-z", *target, "--"))
+    name_status = git("diff", "--name-status", "-M", "-z", *target, "--")
+    images = changed_stored_images(name_status)
     script_diff = git("diff", "-M", "-U0", "--no-color", *target, "--", "*.script")
-    steps = removed_expect_steps(script_diff)
+    steps = removed_expect_steps(script_diff) + removed_assertions(name_status, base, commit)
     return [f"  {image}: the stored image" for image in images] + [f"  {path}: {step}" for path, step in steps]
 
 
