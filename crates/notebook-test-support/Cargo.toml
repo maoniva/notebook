@@ -112,7 +112,6 @@ notebook-store = { path = "../notebook-store" }
 notebook-store-sqlite = { path = "../notebook-store-sqlite" }
 notebook-sync = { path = "../notebook-sync" }
 notebook-sync-contract = { path = "../notebook-sync-contract" }
-notebook-sync-net = { path = "../notebook-sync-net" }
 sync-protocol = { path = "../sync-protocol" }
 sync-test-server = { path = "../sync-test-server" }
 notebook-toolbar = { path = "../notebook-toolbar" }

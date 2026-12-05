@@ -19,6 +19,7 @@ mod layer_picture;
 mod layers_file;
 mod library_versions;
 mod lint_markers;
+mod named_dependencies;
 mod platform_checks;
 mod platforms;
 mod pre_push;

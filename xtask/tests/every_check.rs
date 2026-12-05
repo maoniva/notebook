@@ -38,7 +38,8 @@ fn check_with_no_names_runs_every_check_in_order() {
          drawn-expectations: ok\n  not checked: a \
          record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
          block_text_offset\n\
-         sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n"
+         sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n\
+         named-dependencies: ok\n  not checked: a crate named by any identifier of its name, such as a local variable, a name under tests/ for an entry of [dependencies], and a crate renamed in Cargo.toml or given another library name (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -53,7 +54,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          heavy-libraries, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
-         shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports\n"
+         shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies\n"
     );
     assert!(!outcome.succeeded);
 }

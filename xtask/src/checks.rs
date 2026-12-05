@@ -11,6 +11,7 @@ mod layer_picture;
 mod layers_file;
 mod library_versions;
 mod lint_markers;
+mod named_dependencies;
 mod platform_checks;
 mod platforms;
 mod program_main;
@@ -82,6 +83,7 @@ pub const ALL: &[Check] = &[
     glossary_names::CHECK,
     drawn_expectations::CHECK,
     sync_exports::CHECK,
+    named_dependencies::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

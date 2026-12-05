@@ -274,6 +274,11 @@ the sync engine.
     the behaviour without it. An item of the same name in another crate does not count. What a glob or a `pub mod`
     exports, a name reached through a glob import, a macro's body or another name for the crate, and public methods,
     fields and variants are left to review (`docs/not-yet.md`).
+25. A crate names each workspace crate it depends on. Each path dependency on a workspace crate in a crate's
+    `[dependencies]` or `[dev-dependencies]` is named, with `-` as `_`, in some `.rs` file of that crate, or has its
+    line in `exceptions.txt`, since a dependency between crates is a decision and one nothing uses still costs every
+    build that links it. Any identifier of the crate's name counts, under `tests/` too, and a crate renamed in
+    `Cargo.toml` or given another library name is not read (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
