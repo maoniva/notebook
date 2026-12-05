@@ -232,6 +232,21 @@ A `first-use` run of the warm-up alone with these 23 views held both budgets, th
 21.9 ms (20.1 to 25.3) after an install and 20.5 ms (18.7 to 25.7) later. Its steps took 9.4 to 25.4 ms for the first
 view and 1.7 to 15.2 ms for the others.
 
+After merging main, 261 scripts ran on Linux, and the warm-up check found 82 that compiled a program after the
+warm-up. Those 82 rebuilt 108 programs, and 11 of them compiled 15 programs the warm-up never readied. The renderer
+now keeps in memory, for the session, each program it compiles while it warms up, so a rebuild reads the compiled
+shaders and only makes the pipeline. With it, the check found 11 scripts compiling after the warm-up. None of them
+rebuilt a program; the programs they compiled are the same 15 the warm-up never readied. 109 rebuilds read the
+program from memory. One script kept at most 33 programs, 149,316 bytes. Three `first-use` runs at one sitting, the
+warm-up alone, held every budget:
+
+- Slowest frame after the first, after an install: 24.8, 21.9 and 24.7 ms (medians 20.5, 20.9 and 22.8).
+- Slowest frame after the first, later: 24.9, 24.1 and 23.3 ms.
+- Cold open after an install: 175.7, 167.5 and 164.8 ms.
+
+Against the three runs before, the frames are within their spread. In the last run's 10 launches, memory held at
+most 27 programs, 116,608 bytes.
+
 ## On the Mac
 
 Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on
