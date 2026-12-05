@@ -11,7 +11,7 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
-- A `git push` to `main` or a phase branch first fetches the branch from the remote and refuses the push when the
+- A `git push` of any branch first fetches the branch from the remote and refuses the push when the
   remote has commits the push lacks, or when the remote cannot be read; then it runs `livetree task verify`,
   `drive` and `end-to-end` (`.githooks/pre-push`), the last two about 4 minutes more when quiet and 10 under load,
   and then, when its commits change sync code, `livetree task sync-worker-network-client`, which needs Node and

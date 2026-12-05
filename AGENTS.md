@@ -44,7 +44,7 @@ Run these from the repository root.
 | `livetree task build`, `test`, `lint`, `format` | Build, test through `cargo-nextest`, check formatting and clippy, format |
 | `livetree task precheck` | The step before `verify`, after each change: formatting, the checks that read sources, and clippy on the changed crates, reporting every failure in one run |
 | `livetree task check` | Every check of the architecture's rules; `cargo xtask check <name>` runs one |
-| `livetree task verify` | Formatting, clippy, every check and the tests; a push to `main` or a phase branch runs it first |
+| `livetree task verify` | Formatting, clippy, every check and the tests; a push of any branch runs it first |
 
 `docs/tasks.md` has every other task and tool, each in full with its arguments: running the real program under a
 virtual screen (`drive`, `end-to-end`, `screenshot`), measuring speed, the sync Worker, generated libraries and runs,

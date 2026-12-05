@@ -20,7 +20,7 @@ only_markdown_changed() {
 
 is_checked_branch() {
     case "$1" in
-        refs/heads/main | refs/heads/phase-*) return 0 ;;
+        refs/heads/*) return 0 ;;
         *) return 1 ;;
     esac
 }

@@ -287,7 +287,7 @@ fn short_head(work: &Path) -> String {
 }
 
 #[test]
-fn a_commit_pushed_first_on_an_unchecked_branch_is_checked_when_a_phase_branch_brings_it() {
+fn a_commit_pushed_first_without_the_hook_is_checked_when_a_phase_branch_brings_it() {
     let folder = scratch("ticket-then-phase");
     let (work, _other) = remote_and_clones(&folder);
     git(&work, &["switch", "--quiet", "-c", "ticket"]);
@@ -385,5 +385,44 @@ fn a_push_told_it_replaces_the_remote_still_checks_commit_messages() {
         Some(MESSAGE_REFUSED)
     );
     assert_eq!(refused.livetree_runs, "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_of_any_branch_runs_verify_drive_and_end_to_end() {
+    let folder = scratch("any-branch");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "crate-review-fixes"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+
+    let pushed = push(&work, &["crate-review-fixes"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(
+        pushed.livetree_runs,
+        "task verify\ntask drive\ntask end-to-end\ntask -- cargo xtask touches-sync\n"
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_of_a_tag_runs_no_task() {
+    let folder = scratch("tag");
+    let (work, _other) = remote_and_clones(&folder);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+    git(&work, &["tag", "first-note"]);
+
+    let pushed = push(&work, &["first-note"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(pushed.livetree_runs, "");
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
