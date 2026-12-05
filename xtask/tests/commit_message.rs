@@ -264,12 +264,226 @@ fn a_deleted_script_needs_no_line() {
 }
 
 #[test]
-fn a_changed_rust_assertion_is_left_to_the_reviewer() {
+fn a_changed_rust_assertion_needs_a_line_saying_why_the_old_one_was_wrong() {
     let repository = Repository::new("rust-assertion");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(width(), 14);\nprop_assert!(\n    height() > 0,\n    \"a height\"\n);\n",
+    );
+    repository.commit(&[
+        "-m",
+        "Assert a height\n\nExpected value: the model is 14 wide since its margins grew",
+    ]);
 
     let changed = repository
-        .write("crates/model/tests/main.rs", "assert_eq!(width(), 14);\n")
+        .write("crates/model/tests/main.rs", "assert_eq!(width(), 16);\n")
         .commit(&["-m", "Widen the model"]);
+    let said = repository
+        .write("crates/model/tests/main.rs", "assert_eq!(width(), 18);\n")
+        .commit(&[
+            "-m",
+            "Widen the model\n\nExpected value: the model is as wide as its notebook now",
+        ]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(width(), 14)\n  crates/model/tests/main.rs: prop_assert!( \
+         height() > 0, \"a height\" )\n",
+    );
+    assert_eq!(outcome(&changed), (false, refused.as_str()));
+    assert_eq!(outcome(&said), (true, ""));
+    repository.remove();
+}
+
+#[test]
+fn a_changed_typescript_expectation_of_the_sync_worker_needs_a_line() {
+    let repository = Repository::new("typescript-expectation");
+    repository.write(
+        "services/sync/test/Records.test.ts",
+        "it(\"pushes\", async () => {\n  expect(records.length).toBe(2);\n  await expect(\n    push(),\n  ).resolves.toEqual({ ok: true });\n});\n",
+    );
+    repository.commit(&["-m", "Test the pushes"]);
+
+    let changed = repository
+        .write(
+            "services/sync/test/Records.test.ts",
+            "it(\"pushes\", async () => {\n  expect(records.length).toBe(3);\n  await expect(push()).resolves.toEqual({ ok: true });\n});\n",
+        )
+        .commit(&["-m", "Push one more"]);
+
+    let refused = expected_values_refused(
+        "  services/sync/test/Records.test.ts: expect(records.length).toBe(2)\n",
+    );
+    assert_eq!(outcome(&changed), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
+fn one_of_two_alike_assertions_taken_out_needs_a_line() {
+    let repository = Repository::new("rust-assertion-twice");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(width(), 12);\nwiden();\nassert_eq!(width(), 12);\n",
+    );
+    repository.commit(&["-m", "Widening twice leaves the width"]);
+
+    let removed = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width(), 12);\nwiden();\n",
+        )
+        .commit(&["-m", "Widen once"]);
+
+    let refused =
+        expected_values_refused("  crates/model/tests/main.rs: assert_eq!(width(), 12)\n");
+    assert_eq!(outcome(&removed), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
+fn an_assertion_read_another_way_with_the_same_literals_or_the_list_of_every_check_needs_no_line() {
+    let repository = Repository::new("rust-assertion-literals-kept");
+    repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width(), 12);\nassert!(height() > 0);\nassert_eq!(name(), \"Journal\");\n",
+        )
+        .write(
+            "xtask/tests/every_check.rs",
+            "assert_eq!(outcome.output, \"layers-file: ok\\n\");\n",
+        );
+    repository.commit(&["-m", "Assert the model's size and name"]);
+
+    let changed = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(model.width(), 12);\nassert!(model.height() > 0);\n\
+             assert_eq!(model.name(), \"Journal\");\nassert_eq!(model.depth(), 3);\n",
+        )
+        .write(
+            "xtask/tests/every_check.rs",
+            "assert_eq!(outcome.output, \"layers-file: ok\\nnot-yet-rows: ok\\n\");\n",
+        )
+        .commit(&[
+            "-m",
+            "Read the size from the model, and check the new check",
+        ]);
+
+    assert_eq!(outcome(&changed), (true, ""));
+    repository.remove();
+}
+
+#[test]
+fn an_assertion_weakened_or_with_no_literals_taken_out_needs_a_line() {
+    let repository = Repository::new("rust-assertion-weakened");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(height, expected_height);\nassert_eq!(width(), 40);\nassert_eq!(depth(), 40);\n\
+         assert_eq!(margin(), 40);\nassert_eq!(offset(), -40);\n",
+    );
+    repository.commit(&[
+        "-m",
+        "Assert the model's size\n\nExpected value: the model's size is asserted whole",
+    ]);
+
+    let weakened = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert!(ready());\nassert_ne!(width(), 40);\nassert!(depth() >= 40);\nassert_eq!(margin(), 40 * 0);\n\
+             assert_eq!(offset(), 40);\n",
+        )
+        .commit(&["-m", "Assert less"]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(height, expected_height)\n  crates/model/tests/main.rs: \
+         assert_eq!(width(), 40)\n  crates/model/tests/main.rs: assert_eq!(depth(), 40)\n  \
+         crates/model/tests/main.rs: assert_eq!(margin(), 40)\n  crates/model/tests/main.rs: assert_eq!(offset(), \
+         -40)\n",
+    );
+    assert_eq!(outcome(&weakened), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
+fn a_list_that_grows_needs_no_line_and_an_assertion_reading_another_name_does() {
+    let repository = Repository::new("rust-assertion-names");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(numbers, [\"01\", \"02\"]);\nassert_eq!(model.width(), 12);\nassert_eq!(notes.len(), 3);\n",
+    );
+    repository.commit(&["-m", "Assert the scenarios, the width and the notes"]);
+
+    let grown = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(numbers, [\"01\", \"02\", \"03\"]);\nassert_eq!(model.width(), 12);\n\
+             assert_eq!(notes.len(), 3);\n",
+        )
+        .commit(&["-m", "Run scenario 3 too"]);
+    let renamed = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(numbers, [\"01\", \"02\", \"03\"]);\nassert_eq!(model.height(), 12);\n\
+             assert_eq!(other.len(), 3);\n",
+        )
+        .commit(&["-m", "Assert other things"]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(model.width(), 12)\n  crates/model/tests/main.rs: \
+         assert_eq!(notes.len(), 3)\n",
+    );
+    assert_eq!(outcome(&grown), (true, ""));
+    assert_eq!(outcome(&renamed), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
+fn an_assertion_that_gains_a_literal_through_a_new_name_needs_a_line() {
+    let repository = Repository::new("rust-assertion-gains-a-name");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(width, 3);\nassert_eq!(height, 3);\n",
+    );
+    repository.commit(&[
+        "-m",
+        "Assert the size\n\nExpected value: the size is 3 by 3 now",
+    ]);
+
+    let weakened = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width.min(3), 3);\nassert_eq!(height.unwrap_or(3), 3);\n",
+        )
+        .commit(&["-m", "Clamp the size"]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(width, 3)\n  crates/model/tests/main.rs: assert_eq!(height, 3)\n",
+    );
+    assert_eq!(outcome(&weakened), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
+fn a_moved_or_reformatted_assertion_or_one_outside_a_test_or_in_a_string_needs_no_line() {
+    let repository = Repository::new("rust-assertion-moved");
+    repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width(), 12);\nlet script = \"assert_eq!(height(), 3);\";\n// assert!(gone());\n",
+        )
+        .write("crates/model/src/lib.rs", "assert!(width > 0);\n");
+    repository.commit(&["-m", "Assert in a string and a comment"]);
+
+    let changed = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "let script = \"assert_eq!(height(), 4);\";\n// assert!(kept());\n",
+        )
+        .write(
+            "crates/model/tests/width.rs",
+            "assert_eq!(\n    width(),\n    12,\n);\n",
+        )
+        .write("crates/model/src/lib.rs", "assert!(width > 1);\n")
+        .commit(&["-m", "Move the width's test into a file of its own"]);
 
     assert_eq!(outcome(&changed), (true, ""));
     repository.remove();

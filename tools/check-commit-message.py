@@ -11,16 +11,28 @@ message says by git's own line "Lines starting with '#' will be ignored", passes
 
 It refuses an ordinary commit that changes what an existing test expects unless its message holds a line starting
 `Expected value:` and saying why the old value was wrong. A change counts when a stored image that was already
-there changes, or when a script that was already there loses an `expect` line that no script the commit changes
-gains back. A renamed image or script counts as the one it was. A new file, a deleted file, and a Rust test do not
-count. A merge is not checked for this: its changes are those of the commits it brings, each checked as it was
-made. An amend is checked for what it stages on top of the commit it replaces.
+there changes, when a script that was already there loses an `expect` line that no script the commit changes
+gains back, or when a test that was already there loses an assertion that no test the commit changes holds after
+it, however laid out: in Rust a test is a `.rs` file in a `tests` folder and an assertion `assert!`, `assert_eq!`,
+`assert_ne!` or a `prop_assert` macro, and in a TypeScript test under `services/` an `expect(...)` with the calls
+chained on it. An assertion that holds a literal value (a string, a character, a number or a boolean) is kept when
+an assertion the commit adds is of the same kind (the same macro, or the same calls chained on `expect`), has the
+same operators, and either holds the same literal values and reads every name it read, method names among them, or
+holds more literal values and reads exactly its names, so one that reads its value through another value or whose
+list grew does not count, while `x` turned into `x.min(3)` does; one that changes or drops a value, a sign, an
+operator, a name or its kind, or that holds no literal value, does. So does one made stricter by an added operator,
+such as `n > 2` turned into `n > 2 && n < 5`, which needs the line though it asserts more. Nor does one in a string
+or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each
+new check. A renamed file counts as the one it was. A new file and a deleted file do not count. A merge is not
+checked for this: its changes are those of the commits it brings, each checked as it was made. An amend is checked
+for what it stages on top of the commit it replaces.
 """
 
 import argparse
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 EXPECTED_VALUE_WORDS = "Expected value:"
@@ -31,6 +43,16 @@ CONFLICTED_PATH = re.compile(r"^#?\t\S")
 STRIPPED_COMMENTS = re.compile(r"^#.*'#' will be ignored")
 SCISSORS = re.compile(r"^# -+ >8 -+$")
 DEVICE_PREFIX = re.compile(r"^on \S+\s+")
+RAW_STRING_START = re.compile(r'b?r(#*)"')
+CHARACTER_LITERAL = re.compile(r"'(\\[^']*|[^\\'\n])'")
+RUST_ASSERTION = re.compile(r"\b(?:assert|assert_eq|assert_ne|prop_assert\w*)!\s*[(\[{]")
+TYPESCRIPT_EXPECTATION = re.compile(r"\bexpect\s*\(")
+CHAINED_CALL = re.compile(r"\s*\.\s*\w+\s*")
+LITERAL_WORD = re.compile(r"(?<![\w.])(?:\d[\w.]*|true|false|null|undefined|None)\b")
+NAME = re.compile(r"\b[A-Za-z_]\w*\b")
+LITERAL_NAMES = {"true", "false", "null", "undefined", "None"}
+OPERATOR = re.compile(r"(?<![\w!])[-+*/%<>=!&|^?]+")
+TESTS_LISTING_EVERY_CHECK = ("xtask/tests/every_check.rs",)
 
 
 def git(*arguments: str) -> str:
@@ -112,12 +134,213 @@ def removed_expect_steps(script_diff: str) -> list[tuple[str, str]]:
     return [(path, step) for path, step in removed if step not in added]
 
 
+def is_rust_test(path: str) -> bool:
+    """Whether the path is a Rust file of a test program, which sits in a `tests` folder."""
+    return path.endswith(".rs") and "/tests/" in "/" + path
+
+
+def is_sync_worker_test(path: str) -> bool:
+    """Whether the path is a TypeScript test of a service, such as the sync Worker's `services/sync/test/*.test.ts`."""
+    return path.startswith("services/") and path.endswith(".ts") and ("/test/" in path or path.endswith(".test.ts"))
+
+
+def code_mask(text: str, rust: bool) -> list[bool]:
+    """For each character of the source, whether it is code rather than a string, a character or a comment."""
+    mask = [True] * len(text)
+    index = 0
+    while index < len(text):
+        rest = text[index : index + 2]
+        end = None
+        if rest == "//":
+            end = text.find("\n", index)
+        elif rest == "/*":
+            closing = text.find("*/", index + 2)
+            end = closing + 2 if closing >= 0 else len(text)
+        elif rust and (raw := RAW_STRING_START.match(text, index)) and not text[index - 1 : index].isalnum():
+            hashes = raw.group(1)
+            closing = text.find('"' + hashes, raw.end())
+            end = closing + 1 + len(hashes) if closing >= 0 else len(text)
+        elif text[index] == '"' or (not rust and text[index] in "'`"):
+            quote = text[index]
+            cursor = index + 1
+            while cursor < len(text) and text[cursor] != quote:
+                cursor += 2 if text[cursor] == "\\" else 1
+            end = cursor + 1
+        elif rust and (character := CHARACTER_LITERAL.match(text, index)):
+            end = character.end()
+        if end is None:
+            index += 1
+            continue
+        end = len(text) if end < 0 else min(end, len(text))
+        mask[index:end] = [False] * (end - index)
+        index = end
+    return mask
+
+
+def closing_bracket(text: str, mask: list[bool], opening: int) -> int:
+    """The index after the bracket that closes the one at `opening`, counting only brackets in code."""
+    depth = 0
+    for index in range(opening, len(text)):
+        if not mask[index]:
+            continue
+        if text[index] in "([{":
+            depth += 1
+        elif text[index] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return len(text)
+
+
+def assertions(text: str, rust: bool) -> list[str]:
+    """The assertions in a test's source, each as written: a Rust assertion macro, or a TypeScript `expect(...)` with
+    the calls chained on it."""
+    mask = code_mask(text, rust)
+    found = []
+    for start in (RUST_ASSERTION if rust else TYPESCRIPT_EXPECTATION).finditer(text):
+        if not mask[start.start()]:
+            continue
+        end = closing_bracket(text, mask, start.end() - 1)
+        while not rust and (call := CHAINED_CALL.match(text, end)):
+            end = call.end()
+            if text[end : end + 1] == "(":
+                end = closing_bracket(text, mask, end)
+        found.append(text[start.start() : end])
+    return found
+
+
+def assertion_key(assertion: str) -> str:
+    """The assertion with its layout taken out, so that one rustfmt or Prettier wrapped differently is the same."""
+    return re.sub(r",([)\]}])", r"\1", re.sub(r"\s+", "", assertion))
+
+
+def file_at(revision: str, path: str) -> str:
+    """The file at the revision, or at what is staged when the revision is empty."""
+    return git("show", f"{revision}:{path}")
+
+
+def assertion_signature(assertion: str, rust: bool) -> tuple[str, Counter[str], Counter[str]]:
+    """What an assertion asserts, apart from the names it reads: its kind, the Rust macro, such as `assert_ne`, or the
+    calls chained on `expect(...)`, such as `not.toBe`, its literal values (strings, characters, numbers and booleans)
+    and its operators, each as written."""
+    mask = code_mask(assertion, rust)
+    tokens: Counter[str] = Counter()
+    start = None
+    for index, is_code in enumerate([*mask, True]):
+        if not is_code and start is None:
+            start = index
+        elif is_code and start is not None:
+            tokens[assertion[start:index]] += 1
+            start = None
+    code = "".join(character if is_code else " " for character, is_code in zip(assertion, mask))
+    opening = code.index("(") if "(" in code else len(code)
+    if rust:
+        kind = code[: code.index("!")].strip() if "!" in code else code[:opening].strip()
+        body = code[opening:]
+    else:
+        argument_end = closing_bracket(assertion, mask, opening)
+        kind = ".".join(re.findall(r"\.\s*(\w+)", code[argument_end:]))
+        body = code[opening:]
+    tokens.update(LITERAL_WORD.findall(body))
+    return kind, tokens, Counter(OPERATOR.findall(body))
+
+
+def asserts_at_least(
+    old: tuple[str, Counter[str], Counter[str]],
+    old_names: set[str],
+    new: tuple[str, Counter[str], Counter[str]],
+    new_names: set[str],
+) -> bool:
+    """Whether the new assertion asserts all the old one did: the same kind and operators, and either the same
+    literal values and every name the old one read, method names among them, or more literal values, such as a list
+    that grew, with exactly the old names, so that a value gained through a new call, such as `x.min(3)`, counts."""
+    old_kind, old_literals, old_operators = old
+    new_kind, new_literals, new_operators = new
+    return (
+        old_kind == new_kind
+        and old_operators == new_operators
+        and (
+            (old_literals == new_literals and old_names <= new_names)
+            or (old_literals < new_literals and old_names == new_names)
+        )
+    )
+
+
+def assertion_names(assertion: str, rust: bool) -> set[str]:
+    """The names an assertion reads, such as `width` and `model`, leaving out its kind and its literal values."""
+    mask = code_mask(assertion, rust)
+    code = "".join(character if is_code else " " for character, is_code in zip(assertion, mask))
+    body = code[code.index("(") :] if "(" in code else code
+    return set(NAME.findall(body)) - LITERAL_NAMES
+
+
+def holds_a_literal(assertion: str, rust: bool) -> bool:
+    """Whether the assertion holds a string, a character, a number or a boolean."""
+    mask = code_mask(assertion, rust)
+    code = "".join(character if is_code else " " for character, is_code in zip(assertion, mask))
+    return not all(mask) or bool(LITERAL_WORD.search(code))
+
+
+def removed_assertions(name_status: str, base: str, commit: str | None) -> list[tuple[str, str]]:
+    """The assertions taken out of tests that were there before and are still there, or changed. An assertion found
+    again, however laid out, in any test the commit changes is kept, and so is one that holds a literal value when an
+    assertion the commit adds asserts at least as much (`asserts_at_least`)."""
+    fields = name_status.split("\0")
+    after: Counter[str] = Counter()
+    after_signatures: dict[str, tuple[str, Counter[str], Counter[str]]] = {}
+    after_names: dict[str, set[str]] = {}
+    before: list[tuple[str, str, bool]] = []
+    index = 0
+    while index < len(fields) and fields[index]:
+        status = fields[index]
+        paths = fields[index + 1 : index + (3 if status[0] in "RC" else 2)]
+        index += 1 + len(paths)
+        rust = is_rust_test(paths[-1])
+        if paths[-1] in TESTS_LISTING_EVERY_CHECK or (not rust and not is_sync_worker_test(paths[-1])):
+            continue
+        if status[0] != "D":
+            for found in assertions(file_at(commit or "", paths[-1]), rust):
+                after[assertion_key(found)] += 1
+                after_signatures[assertion_key(found)] = assertion_signature(found, rust)
+                after_names[assertion_key(found)] = assertion_names(found, rust)
+        if status == "M" or status[0] == "R":
+            before.append((paths[0], file_at(base, paths[0]), rust))
+    unmatched = []
+    for path, text, rust in before:
+        for found in assertions(text, rust):
+            key = assertion_key(found)
+            if after[key] > 0:
+                after[key] -= 1
+            else:
+                unmatched.append((path, found, rust))
+    removed = []
+    for path, found, rust in unmatched:
+        signature = assertion_signature(found, rust)
+        holder = None
+        if holds_a_literal(found, rust):
+            names = assertion_names(found, rust)
+            holder = next(
+                (
+                    key
+                    for key, count in after.items()
+                    if count > 0 and asserts_at_least(signature, names, after_signatures[key], after_names[key])
+                ),
+                None,
+            )
+        if holder is None:
+            removed.append((path, re.sub(r"\s+", " ", found)))
+        else:
+            after[holder] -= 1
+    return removed
+
+
 def expected_value_changes(base: str, commit: str | None) -> list[str]:
     """What the changes from `base` to `commit`, or to what is staged, change of what existing tests expect."""
     target = [base, commit] if commit else ["--cached", base]
-    images = changed_stored_images(git("diff", "--name-status", "-M", "-z", *target, "--"))
+    name_status = git("diff", "--name-status", "-M", "-z", *target, "--")
+    images = changed_stored_images(name_status)
     script_diff = git("diff", "-M", "-U0", "--no-color", *target, "--", "*.script")
-    steps = removed_expect_steps(script_diff)
+    steps = removed_expect_steps(script_diff) + removed_assertions(name_status, base, commit)
     return [f"  {image}: the stored image" for image in images] + [f"  {path}: {step}" for path, step in steps]
 
 

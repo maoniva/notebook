@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*[Mm][Ee][Rr][Gg][Ee].*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/merge-needs-verified-head.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

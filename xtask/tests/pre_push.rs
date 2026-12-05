@@ -287,7 +287,7 @@ fn short_head(work: &Path) -> String {
 }
 
 #[test]
-fn a_commit_pushed_first_on_an_unchecked_branch_is_checked_when_a_phase_branch_brings_it() {
+fn a_commit_pushed_first_without_the_hook_is_checked_when_a_phase_branch_brings_it() {
     let folder = scratch("ticket-then-phase");
     let (work, _other) = remote_and_clones(&folder);
     git(&work, &["switch", "--quiet", "-c", "ticket"]);
@@ -385,5 +385,126 @@ fn a_push_told_it_replaces_the_remote_still_checks_commit_messages() {
         Some(MESSAGE_REFUSED)
     );
     assert_eq!(refused.livetree_runs, "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_of_any_branch_runs_verify_drive_and_end_to_end() {
+    let folder = scratch("any-branch");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "crate-review-fixes"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+
+    let pushed = push(&work, &["crate-review-fixes"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(
+        pushed.livetree_runs,
+        "task verify\ntask drive\ntask end-to-end\ntask -- cargo xtask touches-sync\n"
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_of_a_tag_runs_no_task() {
+    let folder = scratch("tag");
+    let (work, _other) = remote_and_clones(&folder);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+    git(&work, &["tag", "first-note"]);
+
+    let pushed = push(&work, &["first-note"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(pushed.livetree_runs, "");
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+fn head_of(work: &Path) -> String {
+    String::from_utf8(git(work, &["rev-parse", "HEAD"]).stdout).expect("a commit name")
+}
+
+#[test]
+fn a_push_of_only_markdown_on_a_verified_base_records_its_commit_as_verified() {
+    let folder = scratch("markdown-verified");
+    let (work, _other) = remote_and_clones(&folder);
+    fs::write(work.join(".git/notebook-verified-heads"), head_of(&work)).expect("main is verified");
+    git(&work, &["switch", "--quiet", "-c", "docs-fix"]);
+    commit_file(&work, "docs/notes.md", "A plan\n");
+    let pushed_commit = head_of(&work);
+    let main_commit =
+        String::from_utf8(git(&work, &["rev-parse", "main"]).stdout).expect("a commit name");
+
+    let pushed = push(&work, &["docs-fix"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(pushed.livetree_runs, "task check -- --docs\n");
+    assert_eq!(
+        fs::read_to_string(work.join(".git/notebook-verified-heads")).expect("the verified heads"),
+        format!("{main_commit}{pushed_commit}")
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_push_of_only_markdown_on_a_base_never_verified_records_nothing() {
+    let folder = scratch("markdown-unverified-base");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "ticket"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/lib.rs",
+        "pub struct Note;\n",
+    );
+    git(
+        &work,
+        &["push", "--quiet", "--no-verify", "origin", "ticket"],
+    );
+    commit_file(&work, "docs/notes.md", "A plan\n");
+
+    let pushed = push(&work, &["ticket"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(pushed.livetree_runs, "task check -- --docs\n");
+    assert!(!work.join(".git/notebook-verified-heads").exists());
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_new_branch_adding_markdown_on_unchecked_code_runs_verify_and_records_nothing() {
+    let folder = scratch("markdown-on-unchecked-branch");
+    let (work, _other) = remote_and_clones(&folder);
+    fs::write(work.join(".git/notebook-verified-heads"), head_of(&work)).expect("main is verified");
+    git(&work, &["switch", "--quiet", "-c", "other"]);
+    commit_file(
+        &work,
+        "crates/notebook-model/src/a.rs",
+        "pub struct Note;\n",
+    );
+    git(
+        &work,
+        &["push", "--quiet", "--no-verify", "origin", "other"],
+    );
+    git(&work, &["switch", "--quiet", "-c", "bar"]);
+    commit_file(&work, "docs/n.md", "A note\n");
+
+    let pushed = push(&work, &["bar"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(
+        pushed.livetree_runs,
+        "task verify\ntask drive\ntask end-to-end\ntask -- cargo xtask touches-sync\n"
+    );
+    assert_eq!(
+        fs::read_to_string(work.join(".git/notebook-verified-heads")).expect("the verified heads"),
+        String::from_utf8(git(&work, &["rev-parse", "main"]).stdout).expect("a commit name")
+    );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
