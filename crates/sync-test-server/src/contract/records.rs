@@ -277,15 +277,36 @@ scenario!(
 );
 
 scenario!(
-    "26: a pull whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole page.",
+    "26: a pull of 401 records whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole first page of 400, then the last page.",
     fn scenario_26_a_pull_whose_reply_is_lost_gives_no_part_of_a_page(run, 26) {
-        run.save(record(&block(1), "alpha", None));
+        let first_push = (1..=400).map(|number| record(&block(number), "page", None)).collect();
+        ok(run.push(first_push, Vec::new()), "the first push");
+        run.save(record(&block(401), "last", None));
         run.server.lose_next_reply();
-        let lost = run.pull(FIRST_CURSOR);
+        let lost = run.pull(FIRST_CURSOR).map(|page| page.cursor);
         let whole = run.page(FIRST_CURSOR);
+        let final_page = run.page(whole.cursor);
         assert_eq!(
-            (lost.map(|page| shown(&page.records)), shown(&whole.records)),
-            (Err(ServerFailure::NoReply), pairs(&[(FIRST, "alpha")]))
+            (
+                lost,
+                whole.records.len(),
+                whole.records.last().map(|record| record.name.as_str().to_owned()),
+                whole.cursor,
+                whole.more_coming,
+                shown(&final_page.records),
+                final_page.cursor,
+                final_page.more_coming
+            ),
+            (
+                Err(ServerFailure::NoReply),
+                400,
+                Some("block.0190a4b2-6c00-7000-8000-000000000400".to_owned()),
+                cursor(400, 0),
+                true,
+                pairs(&[("block.0190a4b2-6c00-7000-8000-000000000401", "last")]),
+                cursor(401, 0),
+                false
+            )
         );
     }
 );

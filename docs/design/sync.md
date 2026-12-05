@@ -1567,7 +1567,7 @@ from a seeded source.
 | 20 a deleted library answers `notFound` on every route and its socket closes with `libraryDeleted` | changed: deletion in place of reset |
 | 21 a push by another device sends `changesAvailable` | ported |
 | 24 throttling refuses pull and push with a delay; 25 the quota refuses only pushes | ported |
-| 26 a pull whose reply never arrives gives no part of a page, and the next pull gives the whole page | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client |
+| 26 a pull of 401 records whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole first page of 400, its cursor and `moreComing`, then the last page: a pull that moved the server's state fails it | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client, whose answer is a whole page or none by its type, which gives the "no part of a page" half |
 | 28 a save against the tombstone's version brings the record back under its name | new |
 | 29 two admissions at once both succeed, one after reading the counter again | new |
 | 30 a claim retried answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
