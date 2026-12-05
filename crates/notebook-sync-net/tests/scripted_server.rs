@@ -46,6 +46,7 @@ pub struct ServerLog {
 #[derive(Default)]
 struct Knobs {
     refused: Vec<(LibraryAction, ErrorReply)>,
+    refused_once: Vec<(LibraryAction, ErrorReply)>,
     held: Vec<LibraryAction>,
     sockets_dropped_before_ready: bool,
 }
@@ -134,17 +135,33 @@ impl ScriptedServer {
         lock(&self.shared.sockets).len()
     }
 
-    /// The session of each open socket, oldest socket first.
-    pub fn open_socket_sessions(&self) -> Vec<SessionToken> {
-        lock(&self.shared.sockets)
+    /// Which of the sessions the server gave each open socket belongs to, by its place among them from 0, oldest
+    /// socket first.
+    pub fn open_socket_sessions(&self) -> Vec<Option<usize>> {
+        let tokens: Vec<SessionToken> = lock(&self.shared.sockets)
             .iter()
             .map(|socket| socket.token)
-            .collect()
+            .collect();
+        self.log().session_numbers(&tokens)
+    }
+
+    /// Which of the sessions the server gave each socket's hello carried, by its place among them from 0, oldest
+    /// hello first.
+    pub fn hello_sessions(&self) -> Vec<Option<usize>> {
+        let log = self.log();
+        log.session_numbers(&log.hellos)
     }
 
     /// Refuses every request of `action` with `refusal`, until [`Self::stop_refusing`].
     pub fn refuse(&self, action: LibraryAction, refusal: ErrorReply) {
         lock(&self.shared.knobs).refused.push((action, refusal));
+    }
+
+    /// Refuses the next request of `action` with `refusal`.
+    pub fn refuse_once(&self, action: LibraryAction, refusal: ErrorReply) {
+        lock(&self.shared.knobs)
+            .refused_once
+            .push((action, refusal));
     }
 
     /// Answers every request again.
@@ -320,12 +337,33 @@ struct LibraryRequest {
     body: String,
 }
 
+impl ServerLog {
+    fn session_numbers(&self, tokens: &[SessionToken]) -> Vec<Option<usize>> {
+        tokens
+            .iter()
+            .map(|token| self.sessions.iter().position(|session| session == token))
+            .collect()
+    }
+}
+
+impl Knobs {
+    fn refusal_of(&mut self, action: LibraryAction) -> Option<ErrorReply> {
+        if let Some(place) = self
+            .refused_once
+            .iter()
+            .position(|(refused, _)| *refused == action)
+        {
+            return Some(self.refused_once.remove(place).1);
+        }
+        self.refused
+            .iter()
+            .find(|(refused, _)| *refused == action)
+            .map(|(_, refusal)| refusal.clone())
+    }
+}
+
 fn answer(shared: &Shared, request: &LibraryRequest) -> Option<(u16, String)> {
-    let refusal = lock(&shared.knobs)
-        .refused
-        .iter()
-        .find(|(refused, _)| *refused == request.action)
-        .map(|(_, refusal)| refusal.clone());
+    let refusal = lock(&shared.knobs).refusal_of(request.action);
     if let Some(refusal) = refusal {
         return reply_of::<()>(Err(ServerFailure::Refused(refusal)));
     }

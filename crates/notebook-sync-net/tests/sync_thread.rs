@@ -66,19 +66,19 @@ fn foreground_retries_a_failed_round_at_once_and_starts_the_doublings_again() {
     let server = ScriptedServer::start();
     let clock = TestClock::new();
     let mut device = device_up_to_date(&server, &clock);
-    let pulls = server.requests_of("pull");
+    assert_eq!(server.requests_of("pull"), 2);
 
     server.refuse(LibraryAction::Pull, ErrorReply::Internal);
     device.save_block(1, "Saved while the server fails");
     wait_for_next_wait(&mut device, &clock, 30 * SECOND);
-    assert_eq!(server.requests_of("pull"), pulls + 1);
+    assert_eq!(server.requests_of("pull"), 3);
     clock.advance(30 * SECOND);
     wait_for_next_wait(&mut device, &clock, 60 * SECOND);
-    assert_eq!(server.requests_of("pull"), pulls + 2);
+    assert_eq!(server.requests_of("pull"), 4);
 
     device.tell(ToEngine::Foreground);
     wait_for_next_wait(&mut device, &clock, 30 * SECOND);
-    assert_eq!(server.requests_of("pull"), pulls + 3);
+    assert_eq!(server.requests_of("pull"), 5);
 }
 
 #[test]
@@ -116,41 +116,35 @@ fn background_shuts_the_socket_forgets_the_retry_and_finishes_the_round_under_wa
     let server = ScriptedServer::start();
     let clock = TestClock::new();
     let mut device = device_up_to_date(&server, &clock);
-    let pushes = server.requests_of("push");
+    assert_eq!(server.requests_of("push"), 0);
 
     server.refuse(LibraryAction::Push, ErrorReply::Internal);
     device.save_block(1, "Saved while pushes fail");
     wait_for_next_wait(&mut device, &clock, 30 * SECOND);
-    assert_eq!(server.requests_of("push"), pushes + 1);
+    assert_eq!(server.requests_of("push"), 1);
     server.stop_refusing();
 
     device.tell(ToEngine::Background);
     device.wait_until("the socket shut", |_| server.open_sockets() == 0);
     clock.advance(15 * 60 * SECOND);
     let_a_moment_pass(&mut device);
-    assert_eq!(server.requests_of("push"), pushes + 1);
+    assert_eq!(server.requests_of("push"), 1);
 
     server.hold(LibraryAction::Pull);
     server.hold(LibraryAction::Socket);
-    let pulls = server.requests_of("pull");
+    assert_eq!(server.requests_of("pull"), 3);
     device.tell(ToEngine::Foreground);
-    device.wait_until("the round's pull", |_| {
-        server.requests_of("pull") == pulls + 1
-    });
+    device.wait_until("the round's pull", |_| server.requests_of("pull") == 4);
     device.tell(ToEngine::Background);
     server.release();
-    device.wait_until("the round's push", |_| {
-        server.requests_of("push") == pushes + 2
-    });
+    device.wait_until("the round's push", |_| server.requests_of("push") == 2);
     device.wait_until("the socket shut", |_| server.open_sockets() == 0);
     clock.advance(15 * 60 * SECOND);
     let_a_moment_pass(&mut device);
-    assert_eq!(server.requests_of("pull"), pulls + 1);
+    assert_eq!(server.requests_of("pull"), 4);
 
     device.save_block(2, "Saved in the background");
-    device.wait_until("the save's push", |_| {
-        server.requests_of("push") == pushes + 3
-    });
+    device.wait_until("the save's push", |_| server.requests_of("push") == 3);
 }
 
 #[test]
@@ -190,28 +184,22 @@ fn a_socket_given_up_for_a_new_session_as_it_opens_is_shut_and_the_new_one_kept(
     device.wait_until("the socket asked for again", |_| {
         server.requests_of("socket") == 2
     });
-    server.refuse(LibraryAction::Pull, ErrorReply::Unauthorized);
+    server.refuse_once(LibraryAction::Pull, ErrorReply::Unauthorized);
     device.save_block(1, "Saved as the session is refused");
-    device.wait_until("a second session", |_| server.log().sessions.len() >= 2);
-    server.stop_refusing();
     device.wait_until("a socket for the new session asked for", |_| {
-        server.requests_of("socket") >= 3
+        server.requests_of("socket") == 3
     });
     server.release();
 
-    let newest_session = || server.log().sessions.last().copied();
-    device.wait_until("every socket asked for to say hello", |_| {
-        let hellos = server.log().hellos.len();
-        hellos == server.requests_of("socket")
+    device.wait_until("both sockets held to say hello", |_| {
+        server.log().hellos.len() == 3
     });
-    device.wait_until("one socket open, on the newest session", |_| {
-        server.open_socket_sessions() == Vec::from_iter(newest_session())
+    device.wait_until("one socket open, on the second session", |_| {
+        server.open_socket_sessions() == [Some(1)]
     });
     let_a_moment_pass(&mut device);
-    assert_eq!(
-        server.open_socket_sessions(),
-        Vec::from_iter(newest_session())
-    );
+    assert_eq!(server.open_socket_sessions(), [Some(1)]);
+    assert_eq!(server.log().sessions.len(), 2);
 }
 
 #[test]
@@ -219,15 +207,15 @@ fn library_deleted_and_unauthorized_on_the_socket_each_ask_for_a_round() {
     let server = ScriptedServer::start();
     let clock = TestClock::new();
     let mut device = device_up_to_date(&server, &clock);
-    let pulls = server.requests_of("pull");
+    assert_eq!(server.requests_of("pull"), 2);
 
     server.send_frame(ServerFrame::LibraryDeleted);
     device.wait_until("a pull after libraryDeleted", |_| {
-        server.requests_of("pull") == pulls + 1
+        server.requests_of("pull") == 3
     });
     server.send_frame(ServerFrame::Unauthorized);
     device.wait_until("a pull after unauthorized", |_| {
-        server.requests_of("pull") == pulls + 2
+        server.requests_of("pull") == 4
     });
 }
 
@@ -236,15 +224,12 @@ fn a_device_signed_in_again_opens_its_socket_with_the_new_session() {
     let server = ScriptedServer::start();
     let clock = TestClock::new();
     let mut device = device_up_to_date(&server, &clock);
-    let first_session = server.log().sessions.last().copied();
-    assert_eq!(server.log().hellos.last().copied(), first_session);
+    assert_eq!(server.hello_sessions(), [Some(0)]);
 
     server.set_clock_ahead(8 * 24 * 60 * 60 * SECOND);
     device.save_block(1, "Saved after the session ran out");
     device.wait_until("a second socket", |_| server.log().hellos.len() == 2);
 
-    let log = server.log();
-    assert_eq!(log.sessions.len(), 2);
-    assert_ne!(log.sessions[1], log.sessions[0]);
-    assert_eq!(log.hellos[1], log.sessions[1]);
+    assert_eq!(server.hello_sessions(), [Some(0), Some(1)]);
+    assert_eq!(server.log().sessions.len(), 2);
 }

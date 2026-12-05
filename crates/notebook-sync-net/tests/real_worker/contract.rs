@@ -1,13 +1,17 @@
+use std::net::TcpStream;
 use std::time::Duration;
 
-use notebook_sync_net::{NetworkServer, PING_INTERVAL, SyncServerAddress};
+use notebook_sync_net::{NetworkServer, SyncServerAddress};
 use sync_protocol::{
     AdmissionCounterReply, AdmissionRequest, ChallengeReply, ChallengeRequest, ClaimRequest,
-    FetchReply, FetchRequest, LibraryId, LibraryReply, OkReply, PrepareReply, PullReply,
-    PullRequest, PushReply, PushRequest, ServerAnswer, ServerFailure, ServerFrame, SessionReply,
-    SessionRequest, SignedIn, SocketEvent, SocketId, SyncServer, Timestamp,
+    ClientFrame, FetchReply, FetchRequest, LibraryAction, LibraryId, LibraryReply, OkReply,
+    PING_FRAME, PONG_FRAME, PrepareReply, PullReply, PullRequest, PushReply, PushRequest, Route,
+    ServerAnswer, ServerFailure, SessionReply, SessionRequest, SignedIn, SocketEvent, SocketId,
+    SyncServer, Timestamp, to_json,
 };
 use sync_test_server::contract::{ContractServer, EVERY_SCENARIO, founded_library};
+use tungstenite::stream::MaybeTlsStream;
+use tungstenite::{Message, WebSocket};
 
 use crate::real_worker::worker_address;
 
@@ -19,16 +23,10 @@ pub struct WorkerOverNetwork {
 
 impl WorkerOverNetwork {
     pub fn new() -> Self {
-        Self::with_ping_interval(PING_INTERVAL)
-    }
-
-    /// The Worker over the network, whose sockets ping each time `ping_interval` passes.
-    pub fn with_ping_interval(ping_interval: Duration) -> Self {
         let address = worker_address();
         Self {
-            server: NetworkServer::with_ping_interval(
+            server: NetworkServer::new(
                 SyncServerAddress::parse(&address).expect("the Worker's address"),
-                ping_interval,
             ),
             address: address.trim_end_matches('/').to_owned(),
             lose_next_reply: false,
@@ -159,19 +157,44 @@ fn the_network_client_keeps_every_contract_scenario_with_the_worker() {
 
 const LIBRARY_NO_SCENARIO_USES: u8 = 200;
 
-#[test]
-fn a_socket_that_pings_every_200_ms_stays_open_across_several_pings() {
-    let mut server = WorkerOverNetwork::with_ping_interval(Duration::from_millis(200));
-    let signed = founded_library(&mut server, LIBRARY_NO_SCENARIO_USES);
-    let socket = server.open_socket(signed).expect("the socket opens");
-    let mut events = Vec::new();
-    for _ in 0..10 {
-        events.extend(server.socket_events(socket, Duration::from_millis(100)));
+fn next_text(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> String {
+    loop {
+        match socket.read().expect("a frame within 5 s") {
+            Message::Text(text) => return text.as_str().to_owned(),
+            Message::Close(frame) => panic!("the Worker closed the socket: {frame:?}"),
+            _ => {}
+        }
     }
-    assert!(
-        events
-            .iter()
-            .all(|event| matches!(event, SocketEvent::Frame(ServerFrame::Ready { .. }))),
-        "{events:?}"
-    );
+}
+
+#[test]
+fn the_worker_answers_the_device_s_ping_with_the_pong_the_device_swallows() {
+    let signed = founded_library(&mut WorkerOverNetwork::new(), LIBRARY_NO_SCENARIO_USES);
+    let path = Route::Library {
+        library: signed.library,
+        action: LibraryAction::Socket,
+    }
+    .endpoint()
+    .path;
+    let url = SyncServerAddress::parse(&worker_address())
+        .expect("the Worker's address")
+        .socket_url(&path);
+    let (mut socket, _upgraded) = tungstenite::connect(url).expect("the socket opens");
+    if let MaybeTlsStream::Plain(stream) = socket.get_mut() {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("a read timeout");
+    }
+    socket
+        .send(Message::text(to_json(&ClientFrame::Hello {
+            token: signed.token,
+        })))
+        .expect("the hello is sent");
+    let ready = next_text(&mut socket);
+    assert!(ready.starts_with(r#"{"type":"ready","#), "{ready}");
+
+    socket
+        .send(Message::text(PING_FRAME))
+        .expect("the ping is sent");
+    assert_eq!(next_text(&mut socket), PONG_FRAME);
 }
