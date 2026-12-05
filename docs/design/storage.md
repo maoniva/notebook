@@ -1808,10 +1808,11 @@ UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row =
 DELETE FROM layout_environments;
 ```
 
-Saved heights then come back as notes are laid out. A storage test writes generated blocks through saves, runs
-these statements, and checks that `block_count`, `text_bytes`, the heading counts and the previews are what the
-triggers had kept, and that a search finds what it found before. `:whitespace` stands for the list of characters
-in "The note preview". Rebuilding the search index of the large generated library took 79 ms.
+Saved heights then come back as notes are laid out. Storage tests write blocks through saves, run these statements,
+and check that `block_count`, `text_bytes` and the heading counts (`notebook-store-sqlite`'s `rebuilding.rs`) and the
+previews (its `note_preview.rs`) are what the triggers had kept, and that a search finds what it found before, with
+every statement run whole in one run (`rebuilding.rs`). `:whitespace` stands for the list of characters in "The note
+preview". Rebuilding the search index of the large generated library took 79 ms.
 
 ## What sync will need
 
