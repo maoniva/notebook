@@ -826,6 +826,9 @@ and a block's place.
    becomes a new block with a new id right after it, with its kind, indent and checked. Its order key is
    `between(server block's key, the next block's key)`.
 
+With no base, a block's text follows these rules against empty text, not the no-base rule of a plain field: equal
+texts are kept, one side's empty text gives the other's, and two other texts keep both.
+
 - **Why keep both.** No merge rule may lose text the person typed. Overlapping edits have no merge that keeps both
   meanings, and two blocks show each version whole, for the person to choose.
 - **Characters, not bytes,** so an edit never splits a character and the result is UTF-8; offsets are counted in
@@ -874,19 +877,44 @@ every device. A merge is not a person's change, so it never sets modified to now
 
 The deleted state is a plain field, with two exceptions:
 
-1. If one side moved the note to Recently Deleted and the other side edited it (its modified changed from the base),
-   the note is not deleted. Every save of a block changes its note's modified, so an edit to any block shows here.
-   A merge keeps the later modified and never sets it to now, so an edit merged with a later edit of the same note
-   elsewhere leaves the note as the server holds it, and only the block is pushed. So a device that moved the note
-   to Recently Deleted also counts as an edit a block of that note it pulls from another device whose payload
-   differs from what it agreed for the block: the note is not deleted (#161, "How a slice uses the rules").
+1. If one side moved the note to Recently Deleted and the other side edited it in its notebook (its modified changed
+   from the base, and neither the base nor that side is deleted), the note is not deleted. Every save of a block
+   changes its note's modified, so an edit to any block shows here. A merge keeps the later modified and never sets
+   it to now, so an edit merged with a later edit of the same note elsewhere leaves the note as the server holds it,
+   and only the block is pushed. So a device that moved the note to Recently Deleted also counts as an edit a block
+   of that note it pulls from another device whose payload differs from what it agreed for the block: the note is
+   not deleted (#161, "How a slice uses the rules"). That rule of the engine for a pulled block is separate from
+   this exception and does not look at the base's deleted state: a note in Recently Deleted cannot be edited, so a
+   block changed elsewhere was edited in its notebook, on a device that had not yet pulled the move. When the base
+   here is already deleted, that device's note arrives not deleted, a restore against this base, so exception 2
+   gives the same result; the engine only reaches it before the note arrives.
 2. If one side deleted it and the other restored it, it is not deleted.
 
 - **Why.** A move to Recently Deleted is a step a person can undo, an edit made elsewhere is work they meant to
   keep, and a note left in Recently Deleted would hide that work. Restoring is the one wrong outcome that is cheap:
   the person can delete it again.
-- Generated: over every combination of base, local and remote of {not deleted, deleted at t1, deleted at t2} and
-  modified {unchanged, changed}, the table above.
+- **An edit made in Recently Deleted keeps it there.** When the base is already deleted, one side deleted it again at
+  a new time and the other edited it where it was, both sides hold the note in Recently Deleted, so no work is hidden:
+  the note stays deleted, at the time that changed.
+
+In the table, `-` is not deleted, `t1` and `t2` deleted at those times, and `edited` a modified changed from the base.
+Each row holds with local and remote swapped, but for a clash of two times, which takes the server's.
+
+| Base | Local | Remote | Merged | Why |
+|---|---|---|---|---|
+| `-` | `-` | `-` | `-` | Unchanged |
+| `-` | `t1` | `-` | `t1` | Changed on one side |
+| `-` | `t1`, edited or not | `-` edited | `-` | Exception 1 |
+| `-` | `t1` | `t1` edited | `t1` | Changed alike |
+| `-` | `t1` | `t2` | `t2`, the server's | A clash |
+| `t1` | `t1`, edited or not | `t1`, edited or not | `t1` | Unchanged |
+| `t1` | `-`, edited or not | `t1`, edited or not | `-` | Changed on one side |
+| `t1` | `-` | `-` edited | `-` | Changed alike |
+| `t1` | `-`, edited or not | `t2`, edited or not | `-` | Exception 2 |
+| `t1` | `t2`, edited or not | `t1`, edited or not | `t2` | Changed on one side; an edit in Recently Deleted |
+| `t1` | `t2` edited | `t2` | `t2` | Changed alike |
+
+- Literal rows of this table, every row an exception touches among them, are the test.
 
 ### Notebook names: the later notebook is numbered
 
@@ -940,9 +968,10 @@ slice holds a notebook, every notebook with its change number.
   the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
   the slice as written.
 - **A block another device changed, in a note this device moved to Recently Deleted** and still has queued, is an
-  edit of the note ("A note's deleted state"). The merge reads the note beside each pulled block, and the note
-  becomes not deleted: in its own merge when the slice brings the note's record new, and otherwise as an item of its
-  own before the slice's records, staying queued only when it then differs from what was agreed, with nothing new
+  edit of the note in its notebook, whatever the base's deleted state, since a note in Recently Deleted cannot be
+  edited ("A note's deleted state", under exception 1). The merge reads the note beside each pulled block, and the
+  note becomes not deleted: in its own merge when the slice brings the note's record new, and otherwise as an item of
+  its own before the slice's records, staying queued only when it then differs from what was agreed, with nothing new
   agreed. A block this device wrote itself, or whose payload is what it agreed, is no edit.
 - **With no base**, the deleted state is a plain field like the others: the server's copy wins a clash.
 - **Formats differ from Solid's.** Solid gave a clash of formats over one word to the server's copy; here each format
