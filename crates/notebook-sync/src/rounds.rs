@@ -6,13 +6,13 @@ use notebook_store::{ContentId, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
     Cursor, Generation, LibraryId, PullReply, PullRequest, PushRequest, Sequence, ServerAnswer,
-    ServerRecord, SignedIn, Timestamp,
+    ServerFailure, ServerRecord, SignedIn, Timestamp, Version,
 };
 
 use crate::access::SyncAccess;
 use crate::account::{AccountReply, AccountRequest};
 use crate::joining::Joining;
-use crate::part_work::{PartWorkAnswer, SyncPartWork};
+use crate::part_work::{PartWorkAnswer, PushedRecord, SyncPartWork};
 use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::PushBatch;
 use crate::record_names::content_of_record_name;
@@ -33,6 +33,9 @@ pub const SLICE_RECORDS: usize = 16;
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
 
+/// The most results of a push one piece of part work stores.
+pub const PUSHED_RECORDS_WRITTEN: usize = 64;
+
 /// The most pushes a round makes before it yields to another (`docs/design/sync.md`, "Pushing").
 pub const PUSH_PASSES: u32 = 8;
 
@@ -48,6 +51,17 @@ const FIRST_CURSOR: Cursor = Cursor {
     seq: Sequence::SMALLEST,
     floor: Sequence::SMALLEST,
 };
+
+/// How a round ended, which whoever steps the rounds backs off on (`docs/design/sync.md`, "Rounds").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RoundEnding {
+    /// Without a failure, which starts the backoff's doublings again.
+    WithoutFailure,
+    /// On the server's failure: no reply, a refusal the rounds do not handle, or a reply that breaks the protocol.
+    ServerFailed(ServerFailure),
+    /// On a failure on this device: storage, the key store, or an answer that does not fit what the rounds asked.
+    DeviceFailed,
+}
 
 /// What the rounds want done next, which whoever steps them does and answers.
 #[derive(Debug)]
@@ -95,6 +109,7 @@ pub struct SyncRounds {
     next_change: u64,
     generation: Generation,
     progress: RoundProgress,
+    ending: Option<RoundEnding>,
 }
 
 #[derive(Debug, Default)]
@@ -104,6 +119,9 @@ struct RoundProgress {
     cursor_held_back: bool,
     pulled_from_start: bool,
     refusals_pulled_from_start: u32,
+    left_out_of_pushes: Vec<ContentId>,
+    queued_beside: Vec<ContentId>,
+    server_failure: Option<ServerFailure>,
 }
 
 impl fmt::Debug for SyncRounds {
@@ -146,10 +164,18 @@ enum RoundState {
         batch: PushBatch,
     },
     WritingPushed {
-        pass: u32,
-        conflicts: Vec<ServerRecord>,
-        sent: bool,
+        pass_answered: PassAnswered,
+        unwritten: Vec<PushedRecord>,
     },
+    QueueingBeside(PassAnswered),
+}
+
+#[derive(Debug)]
+struct PassAnswered {
+    pass: u32,
+    conflicts: Vec<ServerRecord>,
+    sent: bool,
+    tombstoned: Vec<(ContentId, Version)>,
 }
 
 #[derive(Debug)]
@@ -201,6 +227,7 @@ impl SyncRounds {
             next_change: 1,
             generation: Generation::SMALLEST,
             progress: RoundProgress::default(),
+            ending: None,
         }
     }
 
@@ -238,6 +265,11 @@ impl SyncRounds {
     pub const fn read_key_store_again(&mut self) {
         self.connect_wanted = true;
         self.round_wanted = true;
+    }
+
+    /// How the round that ended last ended, once, so that whoever steps the rounds backs off on it.
+    pub const fn take_round_ending(&mut self) -> Option<RoundEnding> {
+        self.ending.take()
     }
 
     /// Asks for a round, as the server saying another device changed something does.
@@ -289,6 +321,16 @@ impl SyncRounds {
 
     fn end_round(&mut self, status: SyncStatus) {
         self.state = RoundState::Resting;
+        let server_failure = self.progress.server_failure.take();
+        self.ending = Some(match status {
+            SyncStatus::Offline | SyncStatus::Unavailable => {
+                server_failure.map_or(RoundEnding::DeviceFailed, RoundEnding::ServerFailed)
+            }
+            SyncStatus::UpToDate
+            | SyncStatus::Syncing
+            | SyncStatus::SomeUnreadable
+            | SyncStatus::NewerFormat => RoundEnding::WithoutFailure,
+        });
         self.tell_status(status);
     }
 
@@ -391,22 +433,21 @@ impl SyncRounds {
             }
             (
                 RoundState::WritingPushed {
-                    pass,
-                    conflicts,
-                    sent,
+                    pass_answered,
+                    unwritten,
                 },
                 PartWorkAnswer::Done,
             ) => {
-                if !conflicts.is_empty() {
-                    let records = opened_records(self.syncing_access(), &conflicts, &[]);
-                    self.start_applying(records, None, AfterApplying::Push(pass + 1));
-                } else if sent {
-                    self.round_wanted |= pass == PUSH_PASSES;
-                    self.start_push_pass(pass + 1);
+                if unwritten.is_empty() {
+                    self.records_pushed_stored(pass_answered);
                 } else {
-                    self.push_ended();
+                    self.write_pushed(pass_answered, unwritten);
                 }
             }
+            (
+                RoundState::QueueingBeside(pass_answered),
+                PartWorkAnswer::QueuedBeside { queued, last },
+            ) => self.queued_beside(pass_answered, queued, last),
             (_, _) => self.end_round(SyncStatus::Unavailable),
         }
     }

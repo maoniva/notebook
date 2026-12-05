@@ -6,18 +6,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use host_contract::{ServiceRequest, ServiceResult};
 use host_test::TestKeyStore;
 use notebook_app::{KeyStoreServices, key_store_answer};
 use notebook_store::{PartWorkSender, RequestNumber, Storage, StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync::{
-    EngineSources, PushedRecord, RoundStep, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob,
-    SyncRounds,
+    EngineSources, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob, SyncRounds, library_key_of,
 };
 use notebook_sync_contract::{
     EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
-use sync_protocol::{LibraryId, Timestamp};
+use sync_protocol::{LibraryId, LibraryKey, SignedIn, Timestamp};
 use sync_test_server::MemoryServer;
 use sync_test_server::contract::ContractServer;
 
@@ -25,6 +25,7 @@ use crate::random::SeededNumbers;
 
 mod part_work_times;
 mod rounds_done;
+mod stepping;
 
 pub use part_work_times::{PartWorkTimes, TimedPartWork};
 pub use rounds_done::{RoundDone, RoundEnd};
@@ -209,6 +210,12 @@ impl DeviceEngine {
         self.rounds.signed_in().map(|signed| signed.library)
     }
 
+    /// The library and session the device is signed in with, once it is, as a test pushes to the server beside it.
+    #[must_use]
+    pub fn signed_in(&self) -> Option<SignedIn> {
+        self.rounds.signed_in()
+    }
+
     /// Every notebook, note and block the device's library file holds, read on its storage thread.
     ///
     /// # Errors
@@ -221,90 +228,6 @@ impl DeviceEngine {
     /// Asks for the next round to read the key store again, as at a return to the front.
     pub const fn read_key_store_again(&mut self) {
         self.rounds.read_key_store_again();
-    }
-
-    /// Runs a round on `server`, as a device does when the server says another device changed something, until
-    /// `end`.
-    ///
-    /// # Errors
-    ///
-    /// Says why when the engine waits for an app that sends nothing, or storage fails.
-    pub fn run_round(
-        &mut self,
-        server: &mut dyn ContractServer,
-        app: &mut AppSide<'_>,
-        end: RoundEnd,
-    ) -> Result<RoundDone, String> {
-        self.rounds.want_round();
-        let mut done = RoundDone::default();
-        loop {
-            let messages: Vec<ToEngine> = lock(&self.queues).to_engine.drain(..).collect();
-            for message in messages {
-                self.rounds.take_message(message);
-            }
-            let step = self.rounds.next_step();
-            self.let_requests_take_time(end, &step);
-            match step {
-                RoundStep::Pull(signed, request) => {
-                    let answer = server.pull(signed, &request);
-                    self.rounds.take_pull_answer(answer);
-                }
-                RoundStep::Push(signed, request) => {
-                    if end == RoundEnd::AtRestLosingThePushReply && !done.push_reply_lost {
-                        done.push_reply_lost = true;
-                        server.lose_next_reply();
-                    }
-                    let answer = server.push(signed, &request);
-                    self.rounds.take_push_answer(answer);
-                }
-                RoundStep::Account(request) => {
-                    let answer = request.ask(server);
-                    self.rounds.take_account_answer(answer);
-                }
-                RoundStep::RunPartWork(work) => {
-                    if end == RoundEnd::CrashBeforeBasesAreStored && stores_bases(&work) {
-                        done.crashed = true;
-                        return Ok(done);
-                    }
-                    if let SyncPartWork::RecordsPushed(pushed) = &work {
-                        done.records_pushed += pushed
-                            .iter()
-                            .filter(|record| {
-                                matches!(
-                                    record,
-                                    PushedRecord::Saved { .. }
-                                        | PushedRecord::Settled { forget: true, .. }
-                                )
-                            })
-                            .count();
-                    }
-                    let answer = self.run_part_work(work)?;
-                    self.rounds.take_part_work_answer(answer);
-                }
-                RoundStep::Tell(message) => {
-                    match &message {
-                        ToApp::RemoteChange { remote_change, .. } => {
-                            done.remote_changes.push(remote_change.items.len());
-                        }
-                        ToApp::Status(status) => done.statuses.push(*status),
-                        ToApp::AskKeyStore(_) => {}
-                    }
-                    self.tell_app(message, app)?;
-                }
-                RoundStep::Wait => self.wait_for_the_app(app)?,
-                RoundStep::Rest => return Ok(done),
-            }
-        }
-    }
-
-    fn let_requests_take_time(&self, end: RoundEnd, step: &RoundStep) {
-        if let (
-            RoundEnd::AtRestWithRequestsTaking(milliseconds),
-            RoundStep::Pull(..) | RoundStep::Push(..) | RoundStep::Account(_),
-        ) = (end, step)
-        {
-            self.clock.fetch_add(milliseconds, Ordering::Relaxed);
-        }
     }
 
     /// How many of the engine's messages the app has not taken yet.
@@ -433,9 +356,38 @@ impl MessagesForTheApp {
     }
 }
 
-fn stores_bases(work: &SyncPartWork) -> bool {
-    matches!(work, SyncPartWork::RecordsPushed(pushed)
-        if pushed.iter().any(|record| matches!(record, PushedRecord::Saved { .. })))
+/// The key of `library` that `key_store` holds, as a test seals a record of its own with it.
+pub fn library_key(key_store: &mut TestKeyStore, library: LibraryId) -> Option<LibraryKey> {
+    let store = KeyStoreServices::of_tests().library_keys_store();
+    let ServiceResult::SecretsRead(secrets) =
+        key_store.answer(ServiceRequest::ReadSecrets { store })
+    else {
+        return None;
+    };
+    let secret = secrets
+        .into_iter()
+        .find(|secret| secret.account == library.to_text())?;
+    library_key_of(&notebook_sync_contract::SecretBytes(secret.bytes.0))
+}
+
+/// A storage thread with the library file at `library_file` open and the sync engine's file part, and its part work.
+///
+/// # Errors
+///
+/// Says why when the storage thread cannot start or the file does not open.
+pub fn open_library_file(library_file: &Path) -> Result<(Storage, PartWorkSender), String> {
+    let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
+        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
+    storage
+        .send(
+            RequestNumber(0),
+            StorageRequest::Open(library_file.to_path_buf()),
+        )
+        .map_err(|ended| ended.to_string())?;
+    match storage.wait_for_reply().map(|reply| reply.answer) {
+        Some(Ok(StorageAnswer::Opened)) => Ok((storage, part_work)),
+        other => Err(format!("the library file does not open: {other:?}")),
+    }
 }
 
 /// Brings the library file at `library_file` in step with the server before any app opens it, with the key store
@@ -453,18 +405,7 @@ pub fn sync_library_file(
     server: &mut dyn ContractServer,
     seed: u8,
 ) -> Result<(), String> {
-    let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
-        .map_err(|error| format!("the storage thread cannot start: {error}"))?;
-    storage
-        .send(
-            RequestNumber(0),
-            StorageRequest::Open(library_file.to_path_buf()),
-        )
-        .map_err(|ended| ended.to_string())?;
-    match storage.wait_for_reply().map(|reply| reply.answer) {
-        Some(Ok(StorageAnswer::Opened)) => {}
-        other => return Err(format!("the library file does not open: {other:?}")),
-    }
+    let (storage, part_work) = open_library_file(library_file)?;
     let (mut engine, _end) = DeviceEngine::new(part_work, seed);
     engine.rounds.take_message(ToEngine::Foreground);
     let mut settled = false;

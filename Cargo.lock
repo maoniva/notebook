@@ -2042,11 +2042,13 @@ dependencies = [
 name = "notebook-sync"
 version = "0.0.0"
 dependencies = [
+ "host-test",
  "notebook-merge",
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync-contract",
+ "notebook-test-support",
  "proptest",
  "sync-protocol",
  "sync-test-server",

@@ -553,7 +553,9 @@ to the storage thread, as one request of storage's own did in this note's first 
   sends.
 - **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
   behind it waits well under the 8 ms a slice may take; the
-  speed check measures saves while a pull is applied.
+  speed check measures saves while a pull is applied. The results of a push are stored 64 to a piece, and what a record
+  answered `tombstone` brings back is queued 64 records to a piece. A few pieces
+  are longer still, among them the one statement that starts a pull from 0 ("Pulling") (`docs/not-yet.md`).
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
   statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
   allows (#151).
@@ -570,6 +572,9 @@ its backoff. One round runs at a time; a reason that comes during a round starts
 - **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
   `retryAfter` the server gave; every other refusal, `internal` and `quotaExceeded` among them, and a reply that
   breaks the protocol double from 30 s to 15 minutes, since the device can do nothing about any of them sooner. A
+  round that fails on the device, in storage or the key store, or on an answer that does not fit what the round asked,
+  waits as a refusal does, from 30 s doubling to 15 minutes. `SyncRounds` says how each round ended
+  (`RoundEnding`), and the sync thread backs off on that, not on the last answer it saw. A
   round that ends without a failure starts the doublings again, and a request answered in a round that then fails
   does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
   once.
@@ -718,9 +723,16 @@ and `sync_held` is not used yet (`docs/not-yet.md`).
 
 **A note never holds no block.** Records arrive in the order the other device pushed them, which is notebooks, then
 notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a
-page ends with a live note holding no block, as when its blocks were removed on one device and its new ones are still
-on another, the sync thread gives it one empty body block, as an item of a remote change that stays queued, so it is
-pushed like an edit.
+slice leaves a note holding no block, as when its blocks were removed on one device and its new ones are still on
+another, the merge gives it one empty body block, as an item of the slice's own remote change that stays queued, so it
+is pushed like an edit. Only a block that leaves a note can leave it empty: a record of the slice whose copy on this
+device is a block while the server's copy is gone or is in another note. The merge reading reads, for each note not in
+Recently Deleted that such blocks leave, one more of its blocks than leave it, and the merge gives the block when every
+one it read leaves and none comes. The given block is written together with a block that leaves, both or neither, so
+storage never holds the note empty, whatever stops the round, and a refusal of either sends the slice again. Its id is
+the note's, so two devices that each give the same note one give it the same block; when this device holds a change to
+that id, such as its deletion, the item carries that change number, and when the slice removes that very block, the
+removal becomes the empty block instead.
 
 ### Pushing
 
@@ -730,7 +742,8 @@ pushed like an edit.
    by the queue rule. A record with no row and no base never reached the server: settled the same way.
 3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of notebooks, then notes, then blocks,
    so the other device meets each before what names it; then deletions, in the order of "Deleting". A record held
-   as a newer format is left out.
+   as a newer format is left out, and so is one sealed past 1,048,576 bytes, which stays queued. A record that would
+   take a batch past 2,000,000 sealed bytes closes it and goes in the next pass.
 4. **Seal and send.** Each save's `expectedVersion` is its base version, or null when it has none.
 5. **Each result:**
 
@@ -981,12 +994,20 @@ are (`docs/not-yet.md`).
 | Remove a block by an edit, such as joining two blocks | An edit to that block | The block comes back |
 | Delete a note or a block for good | No edit | Deleted |
 
-**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the
-edited record against its base version and is answered `tombstone(version)`, the deletion's own version; it pushes the
-record again against that version, and the Worker brings it back under its name ("The server"). It does the same, in
-the same pass, for every record the edited one needs that it holds: the note's other blocks, the note, and the note's
-notebook. Other devices pull them as new records. No id changes, so no undo step, selection or saved anchor needs
-mapping, and no alias table exists.
+**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the edited
+record against its base version and is answered `tombstone(version)`, the deletion's own version; it stores that version
+with an empty base, which no payload equals, as the server holds no copy to merge against, and pushes the record again
+against it, and the Worker brings it back under its name ("The server"). Once the reply is stored it queues what the
+record needs that it holds: for a block, its note; for a note, its notebook and every block agreed for it, in part work
+of at most 64 records a piece. Each is queued with its version forgotten and its base kept, so the next push sends it
+with no expected version: the server answers `tombstone` for one it deleted, which comes back the same way, and
+`conflict` for one still live, which merges against its base as any conflict does, so a note's live blocks edited
+elsewhere keep their merge. A note answered `tombstone` this way queues its own blocks in turn, so a block whose note
+was deleted too brings back the whole note. The tombstone's version of the record that started it is stored only by the
+last piece, so a round that ends before then sends the record against its old version again, is answered `tombstone`
+again, and queues the rest again. Within a round a block or notebook already queued so brings nothing more back. Other
+devices pull them as new records. No id changes, so no undo step, selection or saved anchor needs mapping, and no alias
+table exists.
 
 - **Why bring it back.** The edit is work the person meant to keep. Giving the note new ids, as Solid did, would also
   keep the work, at the cost of remapping every id the device holds; the same ids need no remap.
@@ -1012,9 +1033,11 @@ base otherwise, none staying queued (#268; the scripts `a-block-kept-beside-brin
 `...-after-a-crash` and `a-block-kept-beside-in-a-later-slice-brings-back-a-note-deleted-for-good`). The merge
 reads the note beside each pulled block, and, when it is gone here and queued, its notebook and its agreed blocks.
 
-**A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
-queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its
-blocks, and its `sync_records` row with it.
+**A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change queue) is
+not applied: the record stays, and is pushed as above. So is the deletion of a block whose note stays for a queued block
+of its own, when the note's deletion is in the same page or was kept before, so that the note comes back whole whether
+the deletion is pulled before the edit is pushed or after. Otherwise the record is removed, a note with its blocks, and
+its `sync_records` row with it.
 
 **What #155 built of this.** In `notebook-sync`, as the scripts `edit-meets-*`, `restore-and-permanent-delete-*` and
 `note-moved-while-edited-*` of `notebook-test-support` show on two devices:
