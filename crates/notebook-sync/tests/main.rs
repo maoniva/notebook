@@ -7,6 +7,7 @@ mod an_edit_pushed_against_a_tombstone;
 mod answered_by;
 mod applying_a_slice;
 mod how_a_round_ended;
+mod joining;
 mod notes;
 mod opened_library;
 mod payloads;

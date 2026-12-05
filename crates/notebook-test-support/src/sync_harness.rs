@@ -15,7 +15,8 @@ use notebook_sync::{
     EngineSources, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob, SyncRounds, library_key_of,
 };
 use notebook_sync_contract::{
-    EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
+    EngineWake, KeyStore, KeyStoreAnswer, KeyStoreRequest, SecretBytes, SyncEngine,
+    SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
 use sync_protocol::{LibraryId, LibraryKey, SignedIn, Timestamp};
 use sync_test_server::MemoryServer;
@@ -225,6 +226,11 @@ impl DeviceEngine {
         crate::LibraryRows::read(&self.part_work)
     }
 
+    /// Sets the device's clock to `milliseconds`, as a test of a session's expiry does.
+    pub fn set_clock(&self, milliseconds: u64) {
+        self.clock.store(milliseconds, Ordering::Relaxed);
+    }
+
     /// Asks for the next round to read the key store again, as at a return to the front.
     pub const fn read_key_store_again(&mut self) {
         self.rounds.read_key_store_again();
@@ -299,8 +305,7 @@ impl DeviceEngine {
                         remote_change,
                     } => (change, remote_change),
                     ToApp::AskKeyStore(request) => {
-                        let service = KeyStoreServices::of_tests().service_request(request);
-                        let answer = key_store_answer(key_store.answer(service));
+                        let answer = answer_key_store_request(key_store, request);
                         lock(&self.queues)
                             .to_engine
                             .push_back(ToEngine::KeyStoreAnswered(answer));
@@ -356,6 +361,43 @@ impl MessagesForTheApp {
     }
 }
 
+/// Answers `request` from `key_store`, as the test host does for the app.
+pub fn answer_key_store_request(
+    key_store: &mut TestKeyStore,
+    request: KeyStoreRequest,
+) -> KeyStoreAnswer {
+    let service = KeyStoreServices::of_tests().service_request(request);
+    key_store_answer(key_store.answer(service))
+}
+
+/// Every item of `store` that `key_store` holds, each its account and value, as a test reads them back.
+pub fn key_store_items(key_store: &mut TestKeyStore, store: KeyStore) -> Vec<(String, Vec<u8>)> {
+    match answer_key_store_request(key_store, KeyStoreRequest::ReadEvery(store)) {
+        KeyStoreAnswer::Read(items) => items
+            .into_iter()
+            .map(|(account, value)| (account, value.0))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Writes `value` under `account` in `store` of `key_store`, as another device or another client would.
+pub fn write_key_store_item(
+    key_store: &mut TestKeyStore,
+    store: KeyStore,
+    account: &str,
+    value: Vec<u8>,
+) {
+    answer_key_store_request(
+        key_store,
+        KeyStoreRequest::Write {
+            store,
+            account: account.to_owned(),
+            value: SecretBytes(value),
+        },
+    );
+}
+
 /// The key of `library` that `key_store` holds, as a test seals a record of its own with it.
 pub fn library_key(key_store: &mut TestKeyStore, library: LibraryId) -> Option<LibraryKey> {
     let store = KeyStoreServices::of_tests().library_keys_store();
@@ -367,7 +409,7 @@ pub fn library_key(key_store: &mut TestKeyStore, library: LibraryId) -> Option<L
     let secret = secrets
         .into_iter()
         .find(|secret| secret.account == library.to_text())?;
-    library_key_of(&notebook_sync_contract::SecretBytes(secret.bytes.0))
+    library_key_of(&SecretBytes(secret.bytes.0))
 }
 
 /// A storage thread with the library file at `library_file` open and the sync engine's file part, and its part work.
