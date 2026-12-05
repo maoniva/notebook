@@ -1,12 +1,12 @@
-# The dark appearance draws the notebook on black paper, with its text in #E0E0E0, as the owner asked.
+# The dark appearance draws the notebook on black paper, with its text in #E0E0E0.
 note
   body "Dark"
-host ios
+host linux desktop
 app area 300 by 300
 launched at 2026-12-05 09:00:00
 
 refresh
 appearance changes to dark
 refresh
-expect drawn in 0 0 300 by 200 fill #000000ff 0 0 300 by 300, text #e0e0e0ff 25.49 72.63 36.08 by 12.58 "Inter Regular" size 17 baseline 85 and no others
-expect device pixels at 2 2 0 0 0, 0 0 0
+expect drawn in 0 50 300 by 200 fill #000000ff 0 0 300 by 300, text #e0e0e0ff 25.49 72.63 36.08 by 12.58 "Inter Regular" size 17 baseline 85 and no others
+expect device pixels at 2 60 0 0 0, 0 0 0

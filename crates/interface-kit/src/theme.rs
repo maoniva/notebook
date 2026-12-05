@@ -30,7 +30,8 @@ pub struct Theme {
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
-    /// label is drawn over one fill.
+    /// label is drawn over one fill. The dark fills are fixed at the mix of the earlier ink, (237, 233, 223), and
+    /// lie a unit or two from a mix of today's.
     pub hovered_fill: Colour,
     /// The fill of a control that is shown on.
     pub on_fill: Colour,
@@ -71,7 +72,8 @@ pub struct Theme {
     pub type_to_find_millis: u16,
     /// The word on a destructive button.
     pub on_destructive: Colour,
-    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque.
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the hovered
+    /// fill is.
     pub field_fill: Colour,
     /// The fill behind selected text in a text field.
     pub text_selection: Colour,

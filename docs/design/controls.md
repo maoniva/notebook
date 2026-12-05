@@ -740,7 +740,7 @@ The new colours, with the ink and the paper those of the toolbar's theme:
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |
-| `field_fill` | 241, 240, 237 | 43, 41, 38 | A `Rounded` text field: the ink mixed into the paper at 7%, opaque |
+| `field_fill` | 241, 240, 237 | 43, 41, 38 | A `Rounded` text field: the ink mixed into the paper at 7%, opaque, fixed in the dark at the earlier ink's mix |
 | `text_selection` | 199, 220, 250 | 42, 70, 110 | Selected text in a field, the notebook view's own selection colour |
 | `scrim` | black at 20% | black at 20% | Behind a dialog |
 | `panel_shadow` | black at 20% | black at 36% | A dialog's shadow |
