@@ -30,7 +30,8 @@ const RANDOM_SEED: u64 = 129;
 /// # Errors
 ///
 /// Returns why when the library file lies in a protected data folder, when storage fails, when the notebook switcher
-/// or the other notebook's item in its menu never shows, or when a switch does not land in the other notebook.
+/// or the other notebook's item in its menu never shows, or when the frame timed for a switch does not show the other
+/// notebook.
 pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Result<(), String> {
     refuse_protected_data_folder(&library_file)?;
     add_second_notebook(&library_file)?;
@@ -49,13 +50,13 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
         host.advance_time(FRAME_INTERVAL);
         host.refresh();
         let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
-        settle(&mut host);
         let (_, switched_into, notes) = notebook_switcher(&host)?;
         if switched_into != other_name {
             return Err(format!(
-                "pressing {other_name} in the notebook switcher's menu left {switched_into} open"
+                "the frame after pressing {other_name} in the notebook switcher's menu showed {switched_into}"
             ));
         }
+        settle(&mut host);
         writeln!(out, "switch notebook: notes={notes} ms={milliseconds:.3}")
             .map_err(|error| error.to_string())?;
         other_name = current_name;
