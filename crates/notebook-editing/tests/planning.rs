@@ -347,3 +347,23 @@ fn setting_a_list_item_s_kind_to_body_keeps_its_text_and_indent() {
     );
     assert_eq!(planned.patch.selection, selection);
 }
+
+#[test]
+fn typing_nothing_over_an_empty_range_changes_nothing_unless_it_moves_the_caret() {
+    let before = blocks(&[written((1, 1, 0x80), BODY, "hello")]);
+    let planned = |selection| {
+        plan_edit(
+            &typed(1, "hello", (2, 2), ""),
+            whole_run(&before),
+            selection,
+        )
+    };
+
+    assert_eq!(
+        planned(caret(1, "hello", 2)).map(|_| ()),
+        Err(Refusal::ChangesNothing)
+    );
+    let moving = planned(caret(1, "hello", 4)).expect("an edit that moves the caret");
+    assert_eq!(moving.patch.put, []);
+    assert_eq!(moving.patch.selection, caret(1, "hello", 2));
+}

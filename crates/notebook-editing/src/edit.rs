@@ -97,11 +97,12 @@ pub enum Edit {
     },
     /// Makes every block from `first` to `last`, in notebook order and across notes, one deeper or one shallower,
     /// keeping its text, kind and formats and the selection. A list item takes its child blocks with it, and moves only
-    /// when every one of them can, none going past 0 or 8. The list items of a note move as one: going deeper, when
-    /// the first of them would be more than one deeper than the block before it, or above 0 as the first block of its
-    /// note, none of them moves. A list item that stays keeps its child blocks where they are, unless they are from
-    /// `first` to `last` themselves. Any other block moves alone, unless it would go past 0 or 8. No other block
-    /// changes.
+    /// when every one of them can, none going past 0 or 8. A list item that stays keeps its child blocks where they
+    /// are, unless they are from `first` to `last` themselves. Any other block moves alone, unless it would go past 0
+    /// or 8. Going deeper, the blocks of a note move as one when it holds a list item among them: when one of its list
+    /// items cannot move, or the first of them would be more than one deeper than the block before it, or is the
+    /// first block of its note, which never goes deeper, no block of that note moves, body blocks included. No other
+    /// block changes.
     ChangeIndent {
         /// The first block.
         first: BlockId,

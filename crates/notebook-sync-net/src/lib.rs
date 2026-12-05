@@ -21,6 +21,7 @@ use std::fmt;
 pub use backoff::{
     Backoff, FIRST_FAILING_WAIT, FIRST_UNREACHED_WAIT, LONGEST_FAILING_WAIT, LONGEST_UNREACHED_WAIT,
 };
+pub use engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
 pub use network_server::{CONNECT_TIMEOUT, NetworkServer, REQUEST_TIMEOUT, USER_AGENT};
 pub use notebook_sync::SYNC_FILE_PART;
 pub use server_address::{

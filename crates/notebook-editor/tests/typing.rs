@@ -42,6 +42,26 @@ fn typed_text_breaks_into_text_and_line_breaks_whichever_way_a_line_ends() {
     assert_eq!(typed_pieces("\u{7f}"), []);
 }
 
+#[test]
+fn every_character_at_which_a_line_must_break_types_as_a_line_break() {
+    assert_eq!(
+        typed_pieces("a\u{b}b\u{c}c\u{85}d\u{2028}e\u{2029}f"),
+        [
+            text("a"),
+            TypedPiece::LineBreak,
+            text("b"),
+            TypedPiece::LineBreak,
+            text("c"),
+            TypedPiece::LineBreak,
+            text("d"),
+            TypedPiece::LineBreak,
+            text("e"),
+            TypedPiece::LineBreak,
+            text("f"),
+        ]
+    );
+}
+
 fn formatted(text: &str, spans: &[(usize, usize, Formats)]) -> Block {
     Block::new(BlockParts {
         id: id(1),

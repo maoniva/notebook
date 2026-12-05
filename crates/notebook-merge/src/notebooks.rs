@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use notebook_model::{NotebookId, Time};
+use notebook_model::{NotebookId, Time, notebook_name_key};
 
 use crate::plain_fields::merge_plain;
 
@@ -55,7 +55,7 @@ pub fn unique_notebook_names(notebooks: &[NamedNotebook]) -> Vec<(NotebookId, St
     let mut taken = BTreeSet::new();
     let mut numbered = Vec::new();
     for notebook in in_order {
-        if !taken.insert(compared(&notebook.name)) {
+        if !taken.insert(notebook_name_key(&notebook.name)) {
             numbered.push(notebook);
         }
     }
@@ -65,14 +65,10 @@ pub fn unique_notebook_names(notebooks: &[NamedNotebook]) -> Vec<(NotebookId, St
         let name = numbers
             .clone()
             .map(|number| format!("{} {number}", notebook.name))
-            .find(|name| !taken.contains(&compared(name)))
+            .find(|name| !taken.contains(&notebook_name_key(name)))
             .unwrap_or_default();
-        taken.insert(compared(&name));
+        taken.insert(notebook_name_key(&name));
         renamed.push((notebook.id, name));
     }
     renamed
-}
-
-fn compared(name: &str) -> String {
-    name.to_ascii_lowercase()
 }
