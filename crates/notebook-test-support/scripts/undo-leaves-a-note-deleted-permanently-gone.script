@@ -1,0 +1,55 @@
+# Deleting a note permanently from Recently Deleted is no undo step: Undo after it goes on to the step before,
+# typing in another note, and the deleted count stays as the delete left it.
+
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Milk"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click list row "Eggs"
+press keys for move to note end
+type " and ham"
+expect note 1 blocks body "Eggs and ham"
+
+click menu button "Note Order"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect menu button "Notebook written in a script" reads "1 deleted note"
+click button "Delete Permanently" in list row "Milk"
+refresh
+click button "Delete Permanently"
+refresh
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+press keys for undo
+expect handled
+refresh
+expect menu button "Notebook written in a script" reads "0 deleted notes"
+expect list "Note List" counts 0 rows
+
+click menu button "Note Order"
+refresh
+click menu item "Back to Notes"
+refresh
+expect note count 2
+expect note 1 blocks body "Eggs"
+expect note 2 blocks body "Bread"
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
