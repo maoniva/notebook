@@ -1,5 +1,9 @@
 # The kit's controls
 
+**Being replaced** by `docs/design/components.md` (ADR 0021). It describes today's controls, which stay until the
+last ticket of Phase 3.2 deletes them (#342); each part still true of the kit moves into `components.md` as its view
+is built.
+
 What the interface kit gains for Phase 2 (spec #121, ticket #123): a list, a menu, a text field, a dialog and a
 calendar; the keyboard's focus; a role and a label on every control; a spring and easing beyond today's fade; and the
 theme's new values. It is written before the code. The tickets that build it are #127 (the list), #129 (the menu and

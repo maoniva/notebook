@@ -139,6 +139,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The type of the kit's list and menu following the person's text size. | `interface-kit` (`theme.rs`), with settings |
 | A menu taller than its room that scrolls. It is cut to its room (`docs/design/controls.md`, "The menu"). | `interface-kit`, `host-contract`, each host |
 | The calendar in a dialog: a focus ring, a width under seven days of 40, which no iPhone needs, and on the iPhone a sheet rising from the foot as the Swift app showed it. | `interface-kit` (`calendar`, `dialog/`) |
+| Storage of values kept per type in the arena. A read finds the value's place, checks its generation, clones its shared slot and checks its type, 12 to 13 ns against 5 ns for a shared handle in the second prototype, which did not show in a frame (#309); storage kept per type of value would remove most of it. | `reactive-values` (`arena.rs`) |
 
 ## Storage
 
