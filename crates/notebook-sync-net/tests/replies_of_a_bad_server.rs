@@ -128,10 +128,22 @@ fn a_reply_longer_than_16_mib_is_a_broken_protocol() {
 #[test]
 fn a_reply_that_is_not_utf_8_is_a_broken_protocol() {
     let mut server = server_answering(reply_of_200_with(b"{\"records\":\"\xff\"}"));
-    let answer = server.pull(SIGNED, &a_pull());
-    assert!(
-        matches!(&answer, Err(ServerFailure::BrokeProtocol(reason)) if reason.starts_with("the reply is not UTF-8")),
-        "{answer:?}"
+    assert_eq!(
+        server.pull(SIGNED, &a_pull()),
+        Err(ServerFailure::BrokeProtocol(
+            "the reply is not UTF-8: invalid utf-8 sequence of 1 bytes from index 12".to_owned()
+        ))
+    );
+}
+
+#[test]
+fn a_reply_that_is_not_http_is_a_broken_protocol() {
+    let mut server = server_answering(b"SSH-2.0-OpenSSH_9.6\r\n\r\n".to_vec());
+    assert_eq!(
+        server.pull(SIGNED, &a_pull()),
+        Err(ServerFailure::BrokeProtocol(
+            "protocol: http parse fail: invalid HTTP version".to_owned()
+        ))
     );
 }
 
@@ -159,18 +171,14 @@ fn user_agent_lines(request: &Receiver<Vec<String>>) -> Vec<String> {
         .collect()
 }
 
-fn notebook_user_agent() -> String {
-    format!(
-        "User-Agent: NotebookRust/{} (sync)",
-        env!("CARGO_PKG_VERSION")
-    )
-}
-
 #[test]
 fn a_request_says_it_comes_from_notebook() {
     let (mut server, request) = server_keeping_the_request(reply_of_200_with(b"{}"));
     let _answer = server.pull(SIGNED, &a_pull());
-    assert_eq!(user_agent_lines(&request), [notebook_user_agent()]);
+    assert_eq!(
+        user_agent_lines(&request),
+        ["User-Agent: NotebookRust/0.0.0 (sync)"]
+    );
 }
 
 #[test]
@@ -180,5 +188,8 @@ fn the_socket_s_upgrade_says_it_comes_from_notebook() {
             .to_vec(),
     );
     let _refused = server.open_socket(SIGNED);
-    assert_eq!(user_agent_lines(&request), [notebook_user_agent()]);
+    assert_eq!(
+        user_agent_lines(&request),
+        ["User-Agent: NotebookRust/0.0.0 (sync)"]
+    );
 }
