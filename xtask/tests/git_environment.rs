@@ -137,4 +137,48 @@ fn a_fixture_repository_is_made_in_its_folder_under_a_hook_s_git_dir() {
         files_under(&fixture_git_folder.join("refs/remotes")),
         ["origin/main"]
     );
+    fs::remove_dir_all(decoy.parent().expect("the decoy's folder"))
+        .expect("the scratch folder goes");
+}
+
+#[test]
+fn every_variable_git_names_for_its_repository_is_cleared() {
+    let output = in_folder_repository(Command::new("git").args(["rev-parse", "--local-env-vars"]))
+        .output()
+        .expect("git runs");
+    assert!(output.status.success());
+
+    let uncleared: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|name| !REPOSITORY_ENVIRONMENT.contains(name))
+        .map(str::to_owned)
+        .collect();
+
+    assert_eq!(uncleared, Vec::<String>::new());
+}
+
+#[test]
+fn every_test_starts_git_and_xtask_through_in_folder_repository() {
+    let tests_folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let starts = [
+        "Command::new(\"git\")",
+        "Command::new(env!(\"CARGO_BIN_EXE_xtask\"))",
+    ];
+    let mut unguarded = Vec::new();
+    for file in files_under(&tests_folder) {
+        let source = fs::read_to_string(tests_folder.join(&file)).expect("a readable test file");
+        let lines: Vec<&str> = source.lines().collect();
+        for (index, line) in lines.iter().enumerate() {
+            let starts_one = starts.iter().any(|start| line.contains(start));
+            let guarded = line.contains("in_folder_repository(")
+                || lines
+                    .get(index + 1)
+                    .is_some_and(|next| next.contains("in_folder_repository("));
+            if starts_one && !guarded {
+                unguarded.push(format!("{file}:{}", index + 1));
+            }
+        }
+    }
+
+    assert_eq!(unguarded, Vec::<String>::new());
 }
