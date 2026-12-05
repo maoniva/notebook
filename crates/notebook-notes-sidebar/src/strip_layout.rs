@@ -30,9 +30,6 @@ pub struct NotesSidebarOnStrip {
     /// The gutter kept beside the sidebar's trailing edge, where the strip's hairline is
     /// ([`strip_trailing_gutter`](crate::strip_trailing_gutter)).
     pub trailing_gutter: f32,
-    /// The room the sync status line takes above the foot ([`SyncStatusLine::band`](crate::SyncStatusLine::band)),
-    /// 0 while it shows nothing.
-    pub sync_status_band: f32,
 }
 
 impl NotesSidebarOnStrip {
@@ -42,22 +39,8 @@ impl NotesSidebarOnStrip {
     pub fn list_bands(&self) -> NoteListBands {
         NoteListBands::Strip {
             above: self.covered_top + ROWS_BELOW_COVERED_TOP,
-            below: self.covered_bottom + ROWS_ABOVE_FOOT + self.keyboard + self.sync_status_band,
+            below: self.covered_bottom + ROWS_ABOVE_FOOT + self.keyboard,
         }
-    }
-
-    /// Where the foot lies: the search field and New Note together, which the sync status line sits above.
-    #[must_use]
-    pub fn foot(&self) -> Rect {
-        let search_field = self.search_field();
-        let new_note = self.new_note();
-        Rect::new(
-            search_field.origin,
-            Size::new(
-                new_note.origin.x + new_note.size.width - search_field.origin.x,
-                FOOT_HEIGHT,
-            ),
-        )
     }
 
     /// Where the search field lies, at the foot of the sidebar, lifted above an on-screen keyboard.

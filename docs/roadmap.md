@@ -103,7 +103,8 @@ issue #147 and the design is `docs/design/sync.md`.
 - A Rust client on threads of its own: records, rounds, merge rules that never lose text, and generated tests.
 - The library key in iCloud Keychain, the one way a device gets it for now; a library starts by itself and every
   device settles on the oldest.
-- Sync always on, with its status at the foot of the notes sidebar, and no settings sheet.
+- Sync always on, with no settings sheet. The sync status was shown at the foot of the notes sidebar, and is shown
+  nowhere since #511 (`docs/not-yet.md`).
 
 ## Phase 4: settings and transcription
 

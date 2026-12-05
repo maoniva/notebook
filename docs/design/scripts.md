@@ -345,8 +345,8 @@ the first glyph's, and its size is in pixels per em. Numbers are pixels, written
 
 A stored image does not stand alone. A script that compares a frame with one also says in `expect drawn in` lines,
 or another literal expectation, what the image is there to show, such as the divider of a section break, the font an
-emoji is drawn in, the fade under the status bar, the new note control's fade and armed look, a dialog's scrim or the
-sync status line's ink. A change to that behaviour then fails on a line that names it and not only on a picture, and
+emoji is drawn in, the fade under the status bar, the new note control's fade and armed look, or a dialog's
+scrim. A change to that behaviour then fails on a line that names it and not only on a picture, and
 drawing every image again leaves each behaviour checked.
 
 
@@ -464,7 +464,7 @@ window does not start with focus, for three reasons:
 
 A script whose scene names `sync engine scripted` takes `sync engine sends status <status>`: the engine sends the
 app that `Status`, `up to date`, `syncing`, `offline`, `unavailable`, `some unreadable` or `newer format`, and wakes it
-as an engine's thread does. The line it shows is read with `expect sync status`.
+as an engine's thread does. The app keeps it as its newest status, which `expect sync status` reads.
 
 A script whose scene names `devices` takes these steps, and every other step through `on`. Each device's sync engine
 is stepped by the runner with no thread: a round runs only at a `sync` step, and takes no host time. Its clock stays
@@ -479,7 +479,7 @@ oldest.
 | `sync <name> with each request taking <n> ms` | The same, each request the device sends moving its clock on by that many milliseconds, as a slow connection would |
 | `expect sync statuses told in the last round <status>, <status>` | Each status the device's engine told its app in its last round, in order, by the names `sync engine sends status` takes, such as `syncing, up to date`; `none` when it told none |
 | `sync all` | A round on each device in the scene's order, again and again until a turn in which no device took in a remote change or pushed a record; it fails after 4 turns |
-| `expect sync status "<words>"` | The words of the sync status line at the foot of the notes sidebar, such as `expect sync status "Up to date"`, whether or not the sidebar is open; `expect sync status none` when the app syncs nothing or was told no status. It needs no devices |
+| `expect sync status <status>` | The newest sync status the app was told, by the names `sync engine sends status` takes, such as `expect sync status up to date`; `expect sync status none` when the app syncs nothing or was told no status. It needs no devices |
 | `remote change puts note <n> block <m> text "<text>"` | A remote change from the scripted sync engine, such as `remote change puts note 1 block 2 text "Milk"`: the block as the library file holds it now, with the text and no formats, against the change number the change queue holds for it now. A script with such a step runs one app that syncs through the scripted engine, whether or not its scene names `sync engine scripted`. It needs no devices, and runs on the test host only |
 | `server loses the next reply` | The reply to the next request any device sends is lost after the server has done its work, as a dropped connection loses it; the engine says it is offline |
 | `server is full` | The library is counted as holding as many bytes as the server's quota, so a push that adds any is refused and the engine says sync is unavailable |
