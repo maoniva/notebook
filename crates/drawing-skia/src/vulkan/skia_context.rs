@@ -43,6 +43,13 @@ impl GaneshContext {
         }
     }
 
+    /// Why each pipeline Skia compiled since the last call could not be written to the folder they are kept in.
+    pub fn take_pipelines_not_kept(&self) -> Vec<String> {
+        self.kept_pipelines
+            .as_ref()
+            .map_or_else(Vec::new, |kept| kept.take_not_written())
+    }
+
     /// How many kept pipelines were read from the folder they are kept in, in place of compiling them.
     pub fn kept_pipelines_read(&self) -> usize {
         self.kept_pipelines.as_ref().map_or(0, |kept| kept.read())

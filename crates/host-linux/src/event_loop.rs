@@ -356,7 +356,11 @@ fn present_frame<A: App>(
     if let Err(not_written) = &processor_frame {
         eprintln!("notebook: the processor frame: {not_written}");
     }
+    let pipelines_not_kept = open.drawing.take_pipelines_not_kept();
     if let Some(frame_log) = frame_log.as_deref_mut() {
+        for why in pipelines_not_kept {
+            frame_log.happening("pipeline not kept", &why);
+        }
         match &presented {
             Ok(()) => {
                 frame_log.frame_presented(frame_started, frame_drawn);

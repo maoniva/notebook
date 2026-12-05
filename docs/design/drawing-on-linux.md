@@ -61,6 +61,9 @@ stands. `docs/design/host-contract.md`, "Who turns a display list into pixels", 
   on this machine is Mesa's lavapipe: the same Skia, the same Vulkan code, drawn on the processor by the driver.
   There is no second way to present. It is slow, and it is what the app runs on in a virtual X screen: Xvfb has no
   DRI3, and Mesa's Intel driver needs it to present ("No DRI3 support detected").
+- **A pipeline that cannot be kept** in the cache folder, as when the disk is full, has its half-written file
+  removed and writes `pipeline not kept: <file> is not written: <why>` to the frame log, after the warm-up frame or
+  the frame that compiled it; the program draws on.
 - **The frame log says which card drew.** `graphics card ready: <times> software_driver=true|false card="..."
   driver="..." device_ms= renderer_ms=`, with the field `software_driver` written by `FrameLog` right after the
   times, which `input-method` reads, for each renderer made, and `drawing with the software driver: <why>` before

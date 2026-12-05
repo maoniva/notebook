@@ -138,6 +138,9 @@ impl WindowDrawing {
                 Err(not_drawn) => not_drawn.reason(),
             };
             frame_log.happening("warm-up frame drawn", &details);
+            for why in self.renderer.take_pipelines_not_kept() {
+                frame_log.happening("pipeline not kept", &why);
+            }
         }
     }
 
@@ -172,6 +175,12 @@ impl WindowDrawing {
         processor_frames.write(frame, size).inspect_err(|_| {
             let _already_gone = std::fs::remove_file(&processor_frames.file);
         })
+    }
+
+    /// Why each pipeline the graphics card compiled since the last call could not be kept, one line for each.
+    #[must_use]
+    pub fn take_pipelines_not_kept(&self) -> Vec<String> {
+        self.renderer.take_pipelines_not_kept()
     }
 
     /// The size the last frame was drawn at, in device pixels.

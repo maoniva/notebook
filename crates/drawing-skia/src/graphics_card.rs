@@ -130,6 +130,13 @@ impl GraphicsCardRenderer {
         self.context.keep_pipelines();
     }
 
+    /// Why each pipeline Skia compiled since the last call could not be written to the folder pipelines are kept in,
+    /// where nothing of it is left: one line for each, for the frame log.
+    #[must_use]
+    pub fn take_pipelines_not_kept(&self) -> Vec<String> {
+        self.context.take_pipelines_not_kept()
+    }
+
     /// How many kept pipelines were read from the folder they are kept in, in place of compiling them.
     #[must_use]
     pub fn kept_pipelines_read(&self) -> usize {

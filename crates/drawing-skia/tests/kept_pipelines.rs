@@ -82,3 +82,23 @@ fn kept_pipelines_whose_files_are_damaged_are_compiled_again() {
     drop(next_launch);
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn a_pipeline_that_cannot_be_written_says_why() {
+    let folder = emptied_folder("not-a-folder");
+    std::fs::create_dir_all(folder.parent().unwrap()).unwrap();
+    std::fs::write(&folder, b"a file where the folder would be").unwrap();
+
+    let launched = launch(CardChoice::SoftwareDriver, &folder);
+    let not_kept = launched.take_pipelines_not_kept();
+
+    std::fs::remove_file(&folder).unwrap();
+    assert!(!not_kept.is_empty(), "no pipeline was compiled");
+    assert!(
+        not_kept
+            .iter()
+            .all(|why| why.ends_with("is not written: File exists (os error 17)")),
+        "{not_kept:?}"
+    );
+    assert_eq!(launched.take_pipelines_not_kept(), Vec::<String>::new());
+}
