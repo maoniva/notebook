@@ -3,7 +3,7 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_shared::{FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -118,4 +118,53 @@ fn each_frame_presented_says_whether_the_software_driver_drew_it() {
 #[test]
 fn a_frame_presented_before_any_graphics_card_was_made_ready_names_none() {
     assert_eq!(presented_lines(None), ["frame 1 presented: "]);
+}
+
+#[derive(Clone)]
+struct HandMovedClocks {
+    monotonic: Rc<RefCell<Instant>>,
+    since_unix_epoch: Rc<RefCell<Duration>>,
+}
+
+impl HandMovedClocks {
+    fn move_on(&self, monotonic: Duration, wall: Duration) {
+        *self.monotonic.borrow_mut() += monotonic;
+        *self.since_unix_epoch.borrow_mut() += wall;
+    }
+}
+
+impl FrameLogClocks for HandMovedClocks {
+    fn now(&self) -> Instant {
+        *self.monotonic.borrow()
+    }
+
+    fn since_unix_epoch(&self) -> Option<Duration> {
+        Some(*self.since_unix_epoch.borrow())
+    }
+}
+
+#[test]
+fn a_key_is_timed_on_the_wall_clock_even_when_the_monotonic_clock_has_fallen_behind_it() {
+    let program_started = Instant::now();
+    let clocks = HandMovedClocks {
+        monotonic: Rc::new(RefCell::new(program_started)),
+        since_unix_epoch: Rc::new(RefCell::new(Duration::from_secs(1_000))),
+    };
+    let written = WrittenLines::default();
+    let frame_log = FrameLog::writing_on_clocks(
+        program_started,
+        Box::new(written.clone()),
+        Box::new(clocks.clone()),
+    );
+    clocks.move_on(Duration::from_secs(10), Duration::from_micros(10_000_500));
+    let note_started_unix_ms = clocks.since_unix_epoch.borrow().as_secs_f64() * 1000.0;
+    let arrived = clocks.now();
+    clocks.move_on(Duration::from_micros(200), Duration::from_micros(200));
+    frame_log.key_pressed(arrived, clocks.now());
+    let text = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(note_started_unix_ms, 1_010_000.5);
+    assert_eq!(
+        text,
+        "key pressed: since_start_ms=10000.000 unix_ms=1010000.500 handled_ms=0.200\n"
+    );
 }

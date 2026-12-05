@@ -36,11 +36,37 @@ pub struct GraphicsCardPreparation {
     pub renderer: Duration,
 }
 
+/// The clocks a frame log reads: the program's monotonic clock, which times its moments, and the wall clock, which
+/// places them in Unix time.
+pub trait FrameLogClocks {
+    /// Now on the monotonic clock.
+    fn now(&self) -> Instant;
+    /// Now on the wall clock, as time since the Unix epoch, or `None` when the wall clock is before it.
+    fn since_unix_epoch(&self) -> Option<Duration>;
+}
+
+struct SystemClocks;
+
+impl FrameLogClocks for SystemClocks {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+
+    fn since_unix_epoch(&self) -> Option<Duration> {
+        SystemTime::now().duration_since(UNIX_EPOCH).ok()
+    }
+}
+
 /// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
 /// since the program started and the wall clock.
+///
+/// A moment's wall clock time is the wall clock read as its line is written, less how long ago the moment was on the
+/// monotonic clock. So a moment and a line its caller times on the wall clock, such as the start of Select All in
+/// `cargo xtask speed typing`, keep the order they happened in, which a wall clock time counted on from the program's
+/// start does not: the monotonic clock falls behind the wall clock over a run, by about 0.5 ms on the Mac (#502).
 pub struct FrameLog {
     program_started: Instant,
-    program_started_unix: Option<Duration>,
+    clocks: Box<dyn FrameLogClocks>,
     presented_frames: u64,
     frames_drawn_by: Cell<Option<FramesDrawnBy>>,
     destination: RefCell<Box<dyn Write>>,
@@ -64,14 +90,19 @@ impl FrameLog {
     /// A log of the program started at `program_started`, written to `destination`.
     #[must_use]
     pub fn writing_to(program_started: Instant, destination: Box<dyn Write>) -> Self {
-        let now = Instant::now();
-        let program_started_unix = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .and_then(|since_epoch| since_epoch.checked_sub(now.duration_since(program_started)));
+        Self::writing_on_clocks(program_started, destination, Box::new(SystemClocks))
+    }
+
+    /// A log of the program started at `program_started`, written to `destination`, on `clocks`.
+    #[must_use]
+    pub fn writing_on_clocks(
+        program_started: Instant,
+        destination: Box<dyn Write>,
+        clocks: Box<dyn FrameLogClocks>,
+    ) -> Self {
         Self {
             program_started,
-            program_started_unix,
+            clocks,
             presented_frames: 0,
             frames_drawn_by: Cell::new(None),
             destination: RefCell::new(destination),
@@ -103,14 +134,14 @@ impl FrameLog {
 
     /// Writes that the window opened now.
     pub fn window_opened(&self) {
-        self.write_moment("window opened", Instant::now());
+        self.write_moment("window opened", self.clocks.now());
     }
 
     /// Counts a frame presented now, and writes how long the app's part and the drawing took, and, once a graphics
     /// card was made ready, whether the software driver drew it.
     pub fn frame_presented(&mut self, frame_started: Instant, frame_drawn: Instant) {
         self.presented_frames += 1;
-        let presented = Instant::now();
+        let presented = self.clocks.now();
         let drawn_by = self
             .frames_drawn_by
             .get()
@@ -178,7 +209,7 @@ impl FrameLog {
     pub fn happening(&self, happening: &str, details: &str) {
         self.write_line(&format!(
             "{happening}: {} {details}",
-            self.times_of(Instant::now())
+            self.times_of(self.clocks.now())
         ));
     }
 
@@ -188,9 +219,12 @@ impl FrameLog {
 
     fn times_of(&self, at: Instant) -> String {
         let since_start = at.saturating_duration_since(self.program_started);
+        let since_at = self.clocks.now().saturating_duration_since(at);
         let unix = self
-            .program_started_unix
-            .map_or(Duration::ZERO, |started| started + since_start);
+            .clocks
+            .since_unix_epoch()
+            .and_then(|now| now.checked_sub(since_at))
+            .unwrap_or(Duration::ZERO);
         format!(
             "since_start_ms={:.3} unix_ms={:.3}",
             milliseconds(since_start),
