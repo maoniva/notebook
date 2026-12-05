@@ -7,12 +7,21 @@ pull request's head is a line of `notebook-verified-heads` in the repository's c
 `tools/verify.sh` writes when it passes on a tree with nothing uncommitted. The head of `gh pr merge <number or url>`
 is read with `gh pr view <it> -R maoniva/notebook --json headRefOid` (`-R` as the command gives it), and with no pull
 request named, the current branch's; the merge tool's is its `expectedHeadSha`, since the tool refuses to merge any
-other. A refusal exits with 2 and says why on its error output, which Claude Code shows the agent. A pull request
-that cannot be read is refused, and `gh pr merge --help` goes through. A merge of a stack is refused, since its lower
-layers' heads are not named. A `gh pr merge` inside a quoted string, such as one given to `sh -c`, is not seen.
+other. A refusal exits with 2 and says why on its error output, which Claude Code shows the agent; so does any
+failure of the check itself. A pull request that cannot be read is refused, and `gh pr merge --help` goes through.
+A merge of a stack is refused, since its lower layers' heads are not named.
+
+`gh` is found by its file's name, so `/usr/bin/gh` and `command gh` count, and flags between `pr` and `merge`, such
+as `-R`, are read. A `gh api` call that names a pull request's merge route or the GraphQL merge mutations is
+refused, as is an MCP tool other than T3 Code's whose name holds "merge".
+
+Not seen: a `gh pr merge` inside a quoted string, such as one given to `sh -c` or `ssh`, or run by a script; `gh`
+under another name, such as an alias or a link; a merge through `curl` or the website; and a head verified on another
+machine or clone, whose `notebook-verified-heads` this one does not read.
 """
 
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -34,7 +43,8 @@ GH_MERGE_OPTIONS_WITH_VALUES = {
     "-t",
     "--subject",
 }
-COMMAND_SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")"}
+COMMAND_SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", ";;", "\n"}
+MERGE_ROUTE = re.compile(r"pulls/[^/\s]+/merge|mergePullRequest|enablePullRequestAutoMerge", re.IGNORECASE)
 
 
 class Refusal(Exception):
@@ -58,28 +68,60 @@ def verified_heads(folder: str) -> set[str]:
         return set()
 
 
+def simple_commands(command: str) -> list[list[str]]:
+    """The words of each simple command in the shell command, split at `&&`, `;`, `|` and the like."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    commands: list[list[str]] = [[]]
+    for word in lexer:
+        if word in COMMAND_SEPARATORS:
+            commands.append([])
+        else:
+            commands[-1].append(word)
+    return [words for words in commands if words]
+
+
 def gh_merge_arguments(command: str) -> list[list[str]]:
-    """The arguments after each `gh pr merge` the command runs."""
-    if "merge" not in command:
+    """The arguments of each `gh pr merge` the command runs, with the flags given between `pr` and `merge`."""
+    if "merge" not in command.lower():
         return []
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        words = list(lexer)
+        commands = simple_commands(command)
     except ValueError as error:
-        if "gh" in command and "pr" in command:
-            raise Refusal(f"cannot read the command ({error}), so whether it merges is unknown") from error
-        return []
+        raise Refusal(f"cannot read the command ({error}), so whether it merges is unknown") from error
     merges = []
-    for index in range(len(words) - 2):
-        if words[index : index + 3] == ["gh", "pr", "merge"]:
-            arguments = []
-            for word in words[index + 3 :]:
-                if word in COMMAND_SEPARATORS:
-                    break
-                arguments.append(word)
-            merges.append(arguments)
+    for words in commands:
+        for index, word in enumerate(words):
+            if Path(word).name != "gh":
+                continue
+            rest = words[index + 1 :]
+            group = first_word_not_a_flag(rest)
+            if group is None:
+                continue
+            if rest[group] == "api" and any(MERGE_ROUTE.search(argument) for argument in rest[group + 1 :]):
+                raise Refusal(
+                    "gh api reaches a pull request's merge, which this check cannot follow; merge with gh pr merge"
+                )
+            if rest[group] != "pr":
+                continue
+            after_group = rest[group + 1 :]
+            subcommand = first_word_not_a_flag(after_group)
+            if subcommand is not None and after_group[subcommand] == "merge":
+                merges.append(after_group[:subcommand] + after_group[subcommand + 1 :])
     return merges
+
+
+def first_word_not_a_flag(words: list[str]) -> int | None:
+    """Where the first word that is neither a flag nor a flag's value is, if there is one."""
+    skip_value = False
+    for index, word in enumerate(words):
+        if skip_value:
+            skip_value = False
+        elif word in GH_MERGE_OPTIONS_WITH_VALUES:
+            skip_value = True
+        elif not word.startswith("-"):
+            return index
+    return None
 
 
 def pull_request_head(arguments: list[str], folder: str) -> str | None:
@@ -128,6 +170,9 @@ def heads_to_merge(call: dict, folder: str) -> list[str]:
         merges = gh_merge_arguments(tool_input.get("command") or "")
         heads = [pull_request_head(arguments, folder) for arguments in merges]
         return [head for head in heads if head]
+    tool_name = str(call.get("tool_name") or "")
+    if tool_name.startswith("mcp__") and "merge" in tool_name.lower():
+        raise Refusal(f"{tool_name} may merge, and this check knows only {MERGE_TOOL}; merge with gh pr merge")
     return []
 
 

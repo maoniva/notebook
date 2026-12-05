@@ -362,3 +362,54 @@ fn a_call_the_check_cannot_follow_is_blocked_and_one_with_no_command_goes_throug
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_merge_written_another_way_is_still_checked() {
+    let folder = scratch("other-ways");
+    let unverified = "0123456789abcdef0123456789abcdef01234567";
+    fs::write(folder.join("pull-request-head"), unverified).expect("the pull request's head");
+    let not_verified = format!(
+        "merge-needs-verified-head: verify has not passed on {unverified}; run livetree task verify on that commit, \
+         with nothing uncommitted, and merge again\n"
+    );
+
+    let outcomes: Vec<(i32, String)> = [
+        "gh pr -R maoniva/notebook merge 512",
+        "/usr/bin/gh pr merge 512",
+        "command gh pr merge 512",
+        "cd /var/tmp; GH_PROMPT_DISABLED=1 gh pr merge 512 --merge",
+    ]
+    .iter()
+    .map(|command| {
+        let checked = hook(&folder, &bash_call(command));
+        (checked.exit_code, checked.printed)
+    })
+    .collect();
+    let api = hook(
+        &folder,
+        &bash_call("gh api -X PUT repos/maoniva/notebook/pulls/512/merge"),
+    );
+    let other_tool = hook(
+        &folder,
+        "{\"tool_name\": \"mcp__github__merge_pull_request\", \"tool_input\": {\"pull_number\": 512}}",
+    );
+
+    assert_eq!(outcomes, vec![(2, not_verified); 4]);
+    assert_eq!(
+        (api.exit_code, api.printed.as_str()),
+        (
+            2,
+            "merge-needs-verified-head: gh api reaches a pull request's merge, which this check cannot follow; \
+             merge with gh pr merge\n"
+        )
+    );
+    assert_eq!(
+        (other_tool.exit_code, other_tool.printed.as_str()),
+        (
+            2,
+            "merge-needs-verified-head: mcp__github__merge_pull_request may merge, and this check knows only \
+             mcp__t3-code__pull_request_merge; merge with gh pr merge\n"
+        )
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
