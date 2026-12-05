@@ -1,5 +1,6 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use skia_bindings::{GrContextOptions, GrContextOptions_PersistentCache, SkData, SkString};
@@ -42,6 +43,7 @@ pub struct KeptPipelines {
     folder: PathBuf,
     read: AtomicUsize,
     written: AtomicUsize,
+    not_written: Mutex<Vec<String>>,
 }
 
 impl std::fmt::Debug for KeptPipelines {
@@ -64,6 +66,7 @@ impl KeptPipelines {
                 folder,
                 read: AtomicUsize::new(0),
                 written: AtomicUsize::new(0),
+                not_written: Mutex::new(Vec::new()),
             })
         })
     }
@@ -71,6 +74,15 @@ impl KeptPipelines {
     /// How many kept pipelines Ganesh has read from the folder.
     pub fn read(&self) -> usize {
         self.read.load(Ordering::Relaxed)
+    }
+
+    /// Why each pipeline Ganesh compiled since the last call could not be written to the folder, whose half-written
+    /// file was removed.
+    pub fn take_not_written(&self) -> Vec<String> {
+        self.not_written
+            .lock()
+            .map(|mut not_written| std::mem::take(&mut *not_written))
+            .unwrap_or_default()
     }
 
     /// How many pipelines Ganesh has written to the folder.
@@ -114,10 +126,16 @@ impl KeptPipelines {
         let kept = std::fs::create_dir_all(&self.folder)
             .and_then(|()| std::fs::write(&written, &file))
             .and_then(|()| std::fs::rename(&written, &path));
-        if kept.is_ok() {
-            self.written.fetch_add(1, Ordering::Relaxed);
-        } else {
-            let _ = std::fs::remove_file(&written);
+        match kept {
+            Ok(()) => {
+                self.written.fetch_add(1, Ordering::Relaxed);
+            }
+            Err(error) => {
+                let _ = std::fs::remove_file(&written);
+                if let Ok(mut not_written) = self.not_written.lock() {
+                    not_written.push(format!("{} is not written: {error}", path.display()));
+                }
+            }
         }
     }
 }

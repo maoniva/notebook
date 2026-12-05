@@ -1,5 +1,4 @@
-use notebook_store::ContentId;
-use notebook_store::RemoteChange;
+use notebook_store::{ContentId, RemoteChange};
 use notebook_sync_contract::{RemoteChangeNumber, ToApp};
 use sync_protocol::Cursor;
 
@@ -120,7 +119,8 @@ impl SyncRounds {
         let RoundState::Applying(applying) = &self.state else {
             return;
         };
-        if applying.awaited != Awaited::ChangeApplied(change) {
+        let awaited = applying.awaited;
+        if awaited != Awaited::ChangeApplied(change) {
             return;
         }
         let RoundState::Applying(mut applying) =

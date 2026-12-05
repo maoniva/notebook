@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use notebook_sync::RoundEnding;
 use notebook_sync_net::Backoff;
 use sync_protocol::{ErrorReply, RetryAfter, ServerFailure};
 
@@ -65,16 +66,31 @@ fn starting_again_brings_back_the_first_waits() {
 #[test]
 fn rounds_that_each_pull_and_are_then_refused_wait_ever_longer_until_one_ends_without_failure() {
     let mut backoff = Backoff::default();
-    let refused = ServerFailure::Refused(ErrorReply::QuotaExceeded);
+    let refused = RoundEnding::ServerFailed(ServerFailure::Refused(ErrorReply::QuotaExceeded));
     let seen: Vec<Option<u64>> = [
-        Some(&refused),
-        Some(&refused),
-        Some(&refused),
-        None,
-        Some(&refused),
+        &refused,
+        &refused,
+        &refused,
+        &RoundEnding::WithoutFailure,
+        &refused,
     ]
     .into_iter()
-    .map(|failure| backoff.wait_after_round(failure).map(|wait| wait.as_secs()))
+    .map(|ending| backoff.wait_after_round(ending).map(|wait| wait.as_secs()))
     .collect();
     assert_eq!(seen, vec![Some(30), Some(60), Some(120), None, Some(30)]);
+}
+
+#[test]
+fn rounds_that_fail_on_the_device_wait_as_refused_ones_do() {
+    let mut backoff = Backoff::default();
+    let seen: Vec<Option<u64>> = [
+        RoundEnding::DeviceFailed,
+        RoundEnding::DeviceFailed,
+        RoundEnding::WithoutFailure,
+        RoundEnding::DeviceFailed,
+    ]
+    .iter()
+    .map(|ending| backoff.wait_after_round(ending).map(|wait| wait.as_secs()))
+    .collect();
+    assert_eq!(seen, vec![Some(30), Some(60), None, Some(30)]);
 }

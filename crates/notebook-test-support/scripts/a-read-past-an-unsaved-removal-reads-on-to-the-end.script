@@ -1,0 +1,81 @@
+# A read of more blocks across a block whose removal is not saved yet counts the blocks storage gave, not those left
+# once the removed block is taken out, so it does not take the end of the note for the end of the notebook. Joining
+# block 30 into block 29 while storage refuses saves leaves its removal unsaved, and scrolling down from the start
+# of the note reads on past it to the last block.
+
+note
+  body "Block 1."
+  body "Block 2."
+  body "Block 3."
+  body "Block 4."
+  body "Block 5."
+  body "Block 6."
+  body "Block 7."
+  body "Block 8."
+  body "Block 9."
+  body "Block 10."
+  body "Block 11."
+  body "Block 12."
+  body "Block 13."
+  body "Block 14."
+  body "Block 15."
+  body "Block 16."
+  body "Block 17."
+  body "Block 18."
+  body "Block 19."
+  body "Block 20."
+  body "Block 21."
+  body "Block 22."
+  body "Block 23."
+  body "Block 24."
+  body "Block 25."
+  body "Block 26."
+  body "Block 27."
+  body "Block 28."
+  body "Block 29."
+  body "Block 30."
+  body "Block 31."
+  body "Block 32."
+  body "Block 33."
+  body "Block 34."
+  body "Block 35."
+  body "Block 36."
+  body "Block 37."
+  body "Block 38."
+  body "Block 39."
+  body "Block 40."
+  body "Block 41."
+  body "Block 42."
+  body "Block 43."
+  body "Block 44."
+  body "Block 45."
+  body "Block 46."
+  body "Block 47."
+  body "Block 48."
+  body "Block 49."
+  body "Block 50."
+  body "Block 51."
+  body "Block 52."
+  body "Block 53."
+  body "Block 54."
+  body "Block 55."
+  body "Block 56."
+  body "Block 57."
+  body "Block 58."
+  body "Block 59."
+  body "Block 60."
+host linux desktop
+app area 480 by 200
+launched at 2026-11-19 09:00:00
+
+refresh
+storage refuses saves
+press keys for move to notebook start
+repeat 29 times, press keys for move down
+expect caret at note 1 block 30 offset 0
+press keys for delete backward
+expect caret at note 1 block 29 offset 9
+press keys for move to notebook start
+refresh
+repeat 60 times, scroll 10 lines down, refresh
+expect blocks loaded from note 1 block 50 to note 1 block 59

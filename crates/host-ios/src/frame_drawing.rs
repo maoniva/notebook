@@ -11,8 +11,8 @@ use objc2_ui_kit::UIView;
 use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
-use host_apple::{LayerDrawing, ScrollerHost};
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_apple::{LayerDrawing, ScrollerHost, note_graphics_card_ready};
+use host_shared::FrameLog;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
@@ -62,25 +62,16 @@ impl FrameDrawing {
         warm_up_fonts: Option<&[FontData]>,
     ) {
         if let Some(frame_log) = frame_log {
-            let times = renderer.preparation_times();
-            frame_log.graphics_card_ready(
-                GraphicsCardPreparation {
-                    drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
-                    device: times.device,
-                    renderer: times.context,
-                },
-                "",
-            );
+            note_graphics_card_ready(frame_log, &renderer);
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
         if let Some(fonts) = warm_up_fonts {
             let drawn = layer_drawing.draw_warm_up_frame(fonts);
             if let Some(frame_log) = frame_log {
-                let details = drawn.map_or_else(
-                    |not_presented| not_presented.reason(),
-                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
+                frame_log.warm_up_frame_drawn(
+                    drawn.map_err(|not_presented| not_presented.reason()),
+                    None,
                 );
-                frame_log.happening("warm-up frame drawn", &details);
             }
         }
         let over_selection = layer_drawing.add_layer_over_selection();

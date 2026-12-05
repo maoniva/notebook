@@ -1,4 +1,4 @@
-use notebook_model::{Block, OrderKey, Time};
+use notebook_model::{Block, NoteOrder, OrderKey, Time};
 use notebook_store::{
     LaunchRequest, LaunchedNotebook, MeasuredEnvironment, NoteBlock, NoteHeight, Save,
     StorageAnswer, StorageRequest, ViewportAnchorToSave,
@@ -7,8 +7,8 @@ use notebook_store::{
 use rusqlite::{Connection, StatementStatus};
 
 use crate::support::{
-    Asker, CREATED, ENVIRONMENT, block_id, new_library, note_blocks, note_id, notebook_id,
-    notebook_save,
+    Asker, CREATED, ENVIRONMENT, block_id, new_library, note_blocks, note_id, note_to_put,
+    notebook_id, notebook_save,
 };
 
 fn save(asker: &mut Asker, save: Save) {
@@ -19,8 +19,12 @@ fn save(asker: &mut Asker, save: Save) {
 }
 
 fn launch(asker: &mut Asker) -> LaunchedNotebook {
+    launch_in(asker, None)
+}
+
+fn launch_in(asker: &mut Asker, note_order: Option<NoteOrder>) -> LaunchedNotebook {
     let request = LaunchRequest {
-        note_order: None,
+        note_order,
         notebook: None,
         environment: ENVIRONMENT,
         blocks_before: 0,
@@ -132,6 +136,57 @@ fn a_block_moved_to_another_note_forgets_both_notes_saved_heights() {
     };
     save(&mut asker, moved);
     assert_eq!(saved_heights(&mut asker), (vec![None, None], None));
+}
+
+fn note_numbers_and_heights(notebook: &LaunchedNotebook) -> Vec<(u32, Option<u32>)> {
+    notebook
+        .notes
+        .iter()
+        .map(|note| {
+            let number = (0..2)
+                .find(|number| note_id(*number) == note.id)
+                .expect("a note");
+            (number, note.height)
+        })
+        .collect()
+}
+
+#[test]
+fn a_note_moved_in_the_modified_order_keeps_its_saved_height() {
+    let mut asker = measured_library();
+    let mut put = note_to_put(0);
+    put.modified = Time::from_unix_millis(CREATED + 4000);
+    save(
+        &mut asker,
+        Save {
+            notes: vec![put],
+            ..Save::default()
+        },
+    );
+    let notebook = launch_in(&mut asker, Some(NoteOrder::Modified));
+    assert_eq!(
+        note_numbers_and_heights(&notebook),
+        [(1, Some(66)), (0, Some(44))]
+    );
+}
+
+#[test]
+fn a_note_moved_in_the_written_order_keeps_its_saved_height() {
+    let mut asker = measured_library();
+    let mut put = note_to_put(0);
+    put.written = Some(30_000);
+    save(
+        &mut asker,
+        Save {
+            notes: vec![put],
+            ..Save::default()
+        },
+    );
+    let notebook = launch_in(&mut asker, Some(NoteOrder::Written));
+    assert_eq!(
+        note_numbers_and_heights(&notebook),
+        [(1, Some(66)), (0, Some(44))]
+    );
 }
 
 const FORGETTING_STEPS: i32 = 109;

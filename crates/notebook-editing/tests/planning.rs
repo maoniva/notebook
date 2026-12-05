@@ -2,14 +2,14 @@ use notebook_editing::{Edit, LoadedRun, Refusal, plan_edit};
 use notebook_model::{Formats, Kind, Selection};
 
 use crate::support::{
-    BODY, at, blocks, caret, id, indent, key, note, offset, span, texts, whole_run, written,
+    BODY, at, blocks, caret, id, indent, key, note, span, text_offset, texts, whole_run, written,
 };
 
 fn typed(block: u8, text: &str, (start, end): (usize, usize), typed: &str) -> Edit {
     Edit::ReplaceText {
         block: id(block),
-        start: offset(text, start),
-        end: offset(text, end),
+        start: text_offset(text, start),
+        end: text_offset(text, end),
         text: typed.to_owned(),
         formats: Formats::NONE,
     }
@@ -25,8 +25,8 @@ fn typing_replaces_a_range_gives_the_text_its_formats_and_puts_the_caret_after_i
     );
     let edit = Edit::ReplaceText {
         block: id(1),
-        start: offset("hello world", 5),
-        end: offset("hello world", 5),
+        start: text_offset("hello world", 5),
+        end: text_offset("hello world", 5),
         text: "!".to_owned(),
         formats: Formats::BOLD,
     };
@@ -89,8 +89,8 @@ fn typed_text_with_a_line_break_or_a_nul_and_a_range_off_the_text_are_refused() 
     );
     let inside_a_character = Edit::ReplaceText {
         block: id(1),
-        start: offset("abcd", 3),
-        end: offset("abcd", 3),
+        start: text_offset("abcd", 3),
+        end: text_offset("abcd", 3),
         text: "x".to_owned(),
         formats: Formats::NONE,
     };
@@ -346,4 +346,24 @@ fn setting_a_list_item_s_kind_to_body_keeps_its_text_and_indent() {
         (BODY, indent(1), "b")
     );
     assert_eq!(planned.patch.selection, selection);
+}
+
+#[test]
+fn typing_nothing_over_an_empty_range_changes_nothing_unless_it_moves_the_caret() {
+    let before = blocks(&[written((1, 1, 0x80), BODY, "hello")]);
+    let planned = |selection| {
+        plan_edit(
+            &typed(1, "hello", (2, 2), ""),
+            whole_run(&before),
+            selection,
+        )
+    };
+
+    assert_eq!(
+        planned(caret(1, "hello", 2)).map(|_| ()),
+        Err(Refusal::ChangesNothing)
+    );
+    let moving = planned(caret(1, "hello", 4)).expect("an edit that moves the caret");
+    assert_eq!(moving.patch.put, []);
+    assert_eq!(moving.patch.selection, caret(1, "hello", 2));
 }

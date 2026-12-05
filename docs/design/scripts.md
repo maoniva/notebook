@@ -151,6 +151,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `app goes to background`, `app comes to foreground` | The app leaves the screen or comes back: a `Lifecycle(Background)` or `Lifecycle(Foreground)` |
 | `close window` | The person asks to close the window: a `Lifecycle(CloseRequested)`. The test host closes it once the app asks to close, and `launch again` opens it again. |
 | `storage refuses saves`, `storage accepts saves` | From now on, storage answers every save as failed without writing it, or writes them again. Every other request is answered as before. |
+| `storage refuses reads of blocks` | From now on, storage answers every read of blocks, at launch, at an end of the loaded blocks, of a note or around a place, as failed without reading, as a library file it cannot read would. Every other request is answered as before. |
 | `storage holds replies back` | From now on, storage keeps each reply the app does not wait for until the script lets it through, as a slow storage thread would. A reply the app waits for, such as a save's, comes when it waits, with every reply held before it, in the order they were sent. Until then storage answers at once: each reply is ready by the time the app next looks for one, which is what a script that says nothing gets. |
 | `storage lets replies through` | Every reply held back is ready, in order, and storage wakes the app through the host, as the storage thread does when it sends a reply; replies to later requests are still held. |
 | `storage lets replies through to the search for "<text>"` | As `storage lets replies through`, but only the replies held back up to and including the reply to the first search for `text` held back, so that a search's answer can come while a later search is still out. It fails, naming the searches held back, when no reply to a search for `text` is held. |
@@ -181,6 +182,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
 | `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded; with `and no others` after it, no other block is loaded either |
+| `expect no block loaded twice` | No block is loaded at two places at once |
 | `expect caret drawn at <x> <y>` | The last frame drew the caret with its top left corner at that point of the app area |
 | `expect no caret drawn` | The last frame drew no caret: it is off screen, hidden by its blink, or the host draws it |
 | `expect note <n> block <n> drawn at <y>` | How far below the top of the app area the last frame drew that block, in pixels to a hundredth; it fails when the frame did not draw it |
@@ -537,7 +539,7 @@ Every step means what it means on the test host, with these differences:
 - Which renderer drew a frame: on Linux, `drawing-skia`'s graphics card target, Skia's Ganesh on Vulkan, under Xvfb
   on the software driver; on the Mac, Skia's Ganesh on Metal, on its graphics card,
   with glyphs by Core Text, so its frames are compared with no stored image ("Skipped on the Mac", below).
-  The driven window reads each frame back after presenting it. The stored images and the test host are drawn by
+  The driven window reads each frame back from the graphics card after drawing it and before presenting it. The stored images and the test host are drawn by
   Skia's processor target (`drawing-skia`), with no graphics card and no driver. A frame from the graphics card is
   compared with its stored image by the counted pixel rule, under "Stored images", and one drawn on the processor
   exactly. `livetree task graphics-card-pixels` holds `drawing-skia`'s own drawing to the same rule,
@@ -611,6 +613,17 @@ runner, the script driver, `graphics-card-pixels` and the end-to-end check all t
 - A frame unlike its stored image is written to `/var/tmp/notebook-rust/worktrees/<worktree>/drawn-images/<name>.png`,
   or to the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as the run's own `drawn-images/` under `drive`, and the
   failure names both and the variable's value that would store it.
+
+## Generated undo runs
+
+`GeneratedUndoRun` makes a script from a seed and runs it (`tests/generated_undo_runs.rs`, a fixed list of seeds,
+part of `livetree task test`): a library written in the script of six notes of nine blocks, in an app area 360 high
+so that scrolling lets blocks go, then typing, splits, joins, moves, indents, formats, deletions across notes,
+scrolls and saves, then Undo until nothing is left and Redo until nothing is left. The app is run once without the
+edits and once with them first, so that what each note holds and when it was created are written in the script as
+literals: after undoing everything they are the library's at the start, after redoing everything those the edits
+made, and the note list, read once the app is launched again, the one the edits left. A failure prints the script,
+which is kept in `scripts/` once the fault it shows is fixed.
 
 ## Extending the format
 

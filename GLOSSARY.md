@@ -7,7 +7,8 @@ Each entry gives a term in bold, what it means, and under _Avoid_ the words it r
 the avoided words that are wrong in any identifier of this codebase, in any case form (`SearchMatch`,
 `search_match`, `SEARCH_MATCH`) and with an `s` or `es` on a word. `cargo xtask check glossary-names` fails on an
 identifier that holds them as whole words (rule 22 of `docs/architecture.md`). An avoided word that is right in
-another sense, such as "offset" on its own, a library's or a platform's name, is left out of it.
+another sense, such as "offset" on its own, a library's or a platform's name, is left out of it; the check fails
+a function named `offset` or `offsets` that gives a `TextOffset`.
 
 ## Language
 

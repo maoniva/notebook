@@ -15,6 +15,15 @@ pub enum Value {
     Bytes(Vec<u8>),
 }
 
+/// How the storage thread opens a library file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileAccess {
+    /// To read and write it, making it when it does not exist.
+    ReadAndWrite,
+    /// Only to read it: the database refuses every write, and a file that does not exist is not made.
+    ReadOnly,
+}
+
 /// One row a statement returned, its values in the order of the statement's columns.
 pub type Row = Vec<Value>;
 
@@ -22,6 +31,7 @@ pub type Row = Vec<Value>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatabaseError {
     message: String,
+    breaks_a_table_rule: bool,
 }
 
 impl DatabaseError {
@@ -30,7 +40,25 @@ impl DatabaseError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            breaks_a_table_rule: false,
         }
+    }
+
+    /// A statement refused because what it writes breaks a rule of the tables, such as a unique index, a column that
+    /// holds no null or a row another refers to, with the database's own message.
+    #[must_use]
+    pub fn table_rule_broken(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            breaks_a_table_rule: true,
+        }
+    }
+
+    /// Whether the statement was refused for breaking a rule of the tables, and not for a failure of the database
+    /// itself, such as a full disk.
+    #[must_use]
+    pub const fn breaks_a_table_rule(&self) -> bool {
+        self.breaks_a_table_rule
     }
 }
 

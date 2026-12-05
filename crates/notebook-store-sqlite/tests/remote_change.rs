@@ -1,18 +1,18 @@
 use std::sync::{Arc, Mutex};
 
-use notebook_model::{Block, NoteBlock};
+use notebook_model::{Block, BlockId, NoteBlock, NoteId, NoteOrder};
 use notebook_store::storage_link;
 use notebook_store::{
     ChangeNumber, Content, ContentId, NoteSummary, NoteToPut, PartTransaction, RemoteChange,
-    RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, Save, StorageAnswer, StorageRequest,
-    StoreError, StoredContent, StoredNote,
+    RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, Save, SearchRequest, StorageAnswer,
+    StorageRequest, StoreError, StoredContent, StoredNote,
 };
 
 use crate::block_writing_statements::{BlockWrites, BlockWritingStatements};
 
 use crate::support::{
-    Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
-    notebook_save,
+    Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, note_to_put,
+    notebook_id, notebook_save,
 };
 
 #[derive(Clone, Default)]
@@ -317,7 +317,7 @@ fn library_counting_block_writes() -> (Asker, BlockWrites, ScratchLibrary) {
     let part_work = server.part_work_sender();
     let counted = block_writes.clone();
     std::thread::spawn(move || {
-        server.serve(move |path| BlockWritingStatements::open(path, counted.clone()));
+        server.serve(move |path, _file_access| BlockWritingStatements::open(path, counted.clone()));
     });
     let mut asker = Asker::over(storage, part_work);
     assert_eq!(
@@ -411,12 +411,12 @@ fn a_slice_with_one_block_whose_change_number_moved_writes_the_rest_by_one_state
     );
 }
 
-#[test]
-fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_time() {
+fn the_block_at_block_0s_place() -> NoteBlock {
+    note_blocks(0, &["new block at block 0's key"], 40).remove(0)
+}
+
+fn slice_with_one_block_that_breaks_a_rule(blocks: &[NoteBlock], written_numbers: [u32; 3]) {
     let (mut asker, block_writes, _library) = library_counting_block_writes();
-    let mut blocks = four_changed_blocks();
-    let at_block_0s_place = note_blocks(0, &["new block at block 0's key"], 40).remove(0);
-    blocks[1] = at_block_0s_place;
     let before = block_writes.count();
     let items: Vec<RemoteItem> = blocks
         .iter()
@@ -424,10 +424,10 @@ fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_tim
         .map(|note_block| block_item(note_block, None))
         .collect();
     let (answer, _) = apply(&mut asker, items, false);
-    let the_run_then_each_block_but_the_refused_one = 4;
+    let the_run_then_each_of_its_four_blocks = 5;
     assert_eq!(
         block_writes.count() - before,
-        the_run_then_each_block_but_the_refused_one
+        the_run_then_each_of_its_four_blocks
     );
     let written = written(answer);
     assert_eq!(written.refused, [ContentId::Block(block_id(40))]);
@@ -437,14 +437,30 @@ fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_tim
             .iter()
             .map(|item| item.id)
             .collect::<Vec<_>>(),
-        [0, 2, 3].map(|number| ContentId::Block(block_id(number)))
+        written_numbers.map(|number| ContentId::Block(block_id(number)))
     );
-    for number in [0, 2, 3] {
-        assert_eq!(
-            stored(&asker, ContentId::Block(block_id(number))).content,
-            Some(Content::Block(blocks[number as usize].clone()))
-        );
+    for note_block in blocks {
+        if note_block.block.id() != block_id(40) {
+            assert_eq!(
+                stored(&asker, ContentId::Block(note_block.block.id())).content,
+                Some(Content::Block(note_block.clone()))
+            );
+        }
     }
+}
+
+#[test]
+fn a_slice_with_one_block_that_breaks_a_rule_is_written_again_one_block_at_a_time() {
+    let mut blocks = four_changed_blocks();
+    blocks[1] = the_block_at_block_0s_place();
+    slice_with_one_block_that_breaks_a_rule(&blocks, [0, 2, 3]);
+}
+
+#[test]
+fn a_slice_whose_first_block_breaks_a_rule_is_written_again_one_block_at_a_time() {
+    let mut blocks = four_changed_blocks();
+    blocks[0] = the_block_at_block_0s_place();
+    slice_with_one_block_that_breaks_a_rule(&blocks, [1, 2, 3]);
 }
 
 fn kept_beside(note_block: NoteBlock) -> RemoteItem {
@@ -523,6 +539,52 @@ fn a_block_kept_beside_is_refused_when_the_change_number_of_the_block_after_it_m
 }
 
 #[test]
+fn a_run_of_three_items_each_written_with_the_next_is_refused_whole_when_its_last_is_refused() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let read_before_the_save = stored(&asker, ContentId::Block(block_id(0))).change_number;
+    let saved_here = block_with_text(0, 0, "typed on this device");
+    assert_eq!(
+        asker.ask(StorageRequest::Save(Box::new(Save {
+            blocks: vec![saved_here.clone()],
+            ..Save::default()
+        }))),
+        Ok(StorageAnswer::Saved)
+    );
+    let block_1_before = stored(&asker, ContentId::Block(block_id(1)));
+    let at_a_free_place = note_blocks(0, &["", "", "kept from this device"], 40).remove(2);
+    let (answer, seen) = apply(
+        &mut asker,
+        vec![
+            kept_beside(at_a_free_place),
+            kept_beside(block_with_text(0, 1, "second of the run")),
+            block_item(
+                block_with_text(0, 0, "from the other device"),
+                read_before_the_save,
+            ),
+        ],
+        false,
+    );
+    assert_eq!(
+        written(answer).refused,
+        [
+            ContentId::Block(block_id(42)),
+            ContentId::Block(block_id(1)),
+            ContentId::Block(block_id(0))
+        ]
+    );
+    assert_eq!(seen, [Vec::<ContentId>::new()]);
+    assert_eq!(stored(&asker, ContentId::Block(block_id(42))).content, None);
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(1))),
+        block_1_before
+    );
+    assert_eq!(
+        stored(&asker, ContentId::Block(block_id(0))).content,
+        Some(Content::Block(saved_here))
+    );
+}
+
+#[test]
 fn a_block_kept_beside_and_the_block_after_it_are_written_together() {
     let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
     let at_a_free_place = note_blocks(0, &["", "", "kept from this device"], 40).remove(2);
@@ -597,4 +659,42 @@ fn an_item_to_be_written_with_the_next_that_comes_last_refuses_the_whole_change(
     );
     assert_eq!(seen, Vec::<Vec<ContentId>>::new());
     assert_eq!(stored(&asker, ContentId::Block(block_id(0))), before);
+}
+
+fn found(asker: &mut Asker, text: &str) -> Vec<(NoteId, BlockId)> {
+    let request = SearchRequest {
+        text: text.to_owned(),
+        notebook: notebook_id(),
+        note_order: NoteOrder::Created,
+    };
+    match asker.ask(StorageRequest::Search(request)) {
+        Ok(StorageAnswer::SearchHits(hits)) => {
+            hits.into_iter().map(|hit| (hit.note, hit.block)).collect()
+        }
+        other => panic!("the search answers with hits, not {other:?}"),
+    }
+}
+
+#[test]
+fn a_search_finds_the_text_a_remote_change_wrote_and_not_the_text_it_replaced_or_removed() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let items = vec![
+        block_item(block_with_text(0, 0, "zebra crossing"), None),
+        block_item(block_with_text(0, 1, "yellow lantern"), None),
+        RemoteItem::alone(
+            ContentId::Note(note_id(1)),
+            Some(Content::Note(note_to_put(1))),
+            None,
+            false,
+        ),
+        block_item(block_with_text(1, 2, "violet harbour"), None),
+        RemoteItem::alone(ContentId::Block(block_id(3)), None, None, false),
+    ];
+    let (answer, _) = apply(&mut asker, items, false);
+    assert_eq!(written(answer).refused, []);
+    assert_eq!(found(&mut asker, "zebra"), [(note_id(0), block_id(0))]);
+    assert_eq!(found(&mut asker, "lantern"), [(note_id(0), block_id(1))]);
+    assert_eq!(found(&mut asker, "harbour"), [(note_id(1), block_id(2))]);
+    assert_eq!(found(&mut asker, "block"), []);
+    assert_eq!(found(&mut asker, "note 1 block 1"), []);
 }

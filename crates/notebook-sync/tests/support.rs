@@ -82,6 +82,10 @@ impl Asker {
         reply.answer
     }
 
+    pub const fn part_work(&self) -> &PartWorkSender {
+        &self.part_work
+    }
+
     pub fn open(&mut self, path: &Path) -> Result<StorageAnswer, StoreError> {
         self.ask(StorageRequest::Open(path.to_path_buf()))
     }

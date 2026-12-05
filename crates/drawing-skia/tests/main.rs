@@ -4,6 +4,8 @@ mod drawn;
 mod emoji;
 mod fading_rect;
 mod filled_rects;
+#[cfg(feature = "vulkan")]
+mod frames_not_presented;
 mod glyphs;
 #[cfg(any(feature = "metal", feature = "vulkan"))]
 mod graphics_card_engine;

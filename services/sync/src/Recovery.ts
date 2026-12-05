@@ -28,7 +28,7 @@ export function recover(sql: SqlStorage, request: RecoverRequest, proofHash: Byt
     return notFound;
   }
 
-  admitDevice(sql, request.device, null, now);
+  admitDevice(sql, request.device, now);
   sql.exec("UPDATE recovery SET counter = counter + 1, verifier = ?", request.nextVerifier);
 
   return { counter: current.counter + 1 };

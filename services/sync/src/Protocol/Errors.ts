@@ -63,8 +63,24 @@ function isPlainErrorCode(value: string): value is PlainErrorCode {
   return plainCodes.some((code) => code === value);
 }
 
+const messageUnits = 500;
+
 function isMessage(value: string): value is string {
-  return value.length <= 500;
+  return value.length <= messageUnits;
+}
+
+export function fittedMessage(message: string): string {
+  let fitted = "";
+
+  for (const character of message) {
+    if (fitted.length + character.length > messageUnits) {
+      break;
+    }
+
+    fitted += character;
+  }
+
+  return fitted;
 }
 
 const plainError = struct<PlainError>({ error: text(isPlainErrorCode, "an error code") });

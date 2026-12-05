@@ -7,6 +7,8 @@ pub enum SwapchainFailure {
     OutOfDate,
     /// The window's surface was lost, and must be made again with the swapchain.
     SurfaceLost,
+    /// The graphics card was lost, as when its driver was reset, and nothing more can be drawn on this device.
+    DeviceLost,
     /// Vulkan failed otherwise.
     Failed(vk::Result),
 }
@@ -16,6 +18,7 @@ impl SwapchainFailure {
         match result {
             vk::Result::ERROR_OUT_OF_DATE_KHR | vk::Result::SUBOPTIMAL_KHR => Self::OutOfDate,
             vk::Result::ERROR_SURFACE_LOST_KHR => Self::SurfaceLost,
+            vk::Result::ERROR_DEVICE_LOST => Self::DeviceLost,
             other => Self::Failed(other),
         }
     }
@@ -26,6 +29,7 @@ impl SwapchainFailure {
         match self {
             Self::OutOfDate => "OutOfDate".to_owned(),
             Self::SurfaceLost => "SurfaceLost".to_owned(),
+            Self::DeviceLost => "DeviceLost".to_owned(),
             Self::Failed(result) => format!("{result:?}"),
         }
     }
@@ -37,7 +41,8 @@ pub enum NotMadeAgain {
     /// The window has no area, as when it is minimised, so there is nothing to present until it has one.
     WindowHasNoArea,
     /// Vulkan or the window refused, for `reason`; `failure` is what the next frame makes the swapchain again after,
-    /// [`SwapchainFailure::SurfaceLost`] when the surface was lost meanwhile.
+    /// [`SwapchainFailure::SurfaceLost`] when the surface was lost meanwhile, or
+    /// [`SwapchainFailure::DeviceLost`] when the device was, after which nothing is made again.
     Refused {
         /// What to make the swapchain again after.
         failure: SwapchainFailure,
@@ -57,7 +62,7 @@ impl NotMadeAgain {
     pub(super) fn of_vulkan(result: vk::Result, what: &str) -> Self {
         Self::Refused {
             failure: match SwapchainFailure::of(result) {
-                SwapchainFailure::SurfaceLost => SwapchainFailure::SurfaceLost,
+                lost @ (SwapchainFailure::SurfaceLost | SwapchainFailure::DeviceLost) => lost,
                 SwapchainFailure::OutOfDate | SwapchainFailure::Failed(_) => {
                     SwapchainFailure::OutOfDate
                 }

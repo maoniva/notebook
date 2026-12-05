@@ -14,6 +14,7 @@ mod drawn_in_steps;
 mod expectations;
 mod focus_ring_checks;
 mod generated_run;
+mod generated_undo_run;
 mod haptic_steps;
 mod input_method_steps;
 mod key_steps;
@@ -57,6 +58,7 @@ use host_test_apps::ControlsPage;
 use stored_images::{StoredImageUpdate, StoredImages};
 
 pub use crate::script::generated_run::{GeneratedRun, GeneratedRunFailure, shortest_failing};
+pub use crate::script::generated_undo_run::{GeneratedUndoRun, GeneratedUndoRunFailure};
 pub use crate::script::input_method_steps::InputMethodInput;
 pub use crate::script::library_file_saves::{save_note_order, save_viewport_anchor};
 pub use crate::script::mouse_phase::MousePhase;

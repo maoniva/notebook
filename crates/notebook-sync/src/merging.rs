@@ -7,10 +7,12 @@ use notebook_store::{ChangeNumber, Content, ContentId, NotebookToPut, RemoteItem
 
 mod bringing_back;
 mod fields;
+mod given_blocks;
 mod recently_deleted;
 
 use bringing_back::notes_deleted_for_good_here;
 use fields::{named_notebook, note_fields, note_to_put, notebook_fields};
+use given_blocks::give_empty_blocks;
 use recently_deleted::{
     brought_back_from_recently_deleted, kept_from_recently_deleted, not_deleted,
     note_edited_elsewhere,
@@ -40,6 +42,10 @@ use crate::sync_tables::{Agreed, parent_of as sync_parent};
 /// a note this device moved to Recently Deleted, is an edit of that note, which is then not deleted; and in a note
 /// this device deleted for good, brings the note back whole, as an edit of it does, even when that block alone
 /// shows the edit.
+///
+/// A note not in Recently Deleted that the slice leaves with no block is given one empty body block, whose id is the
+/// note's, written together with a block that leaves it, so that the note is never stored without a block. When the
+/// slice moves the block of the note's id into another note, the given block takes a new id instead.
 /// `deleted_in_page` names what the server deleted in the page the slice is of.
 pub fn merged_slice(
     slice: &[PulledRecord],
@@ -84,7 +90,9 @@ pub fn merged_slice(
             merging.take(pulled, read);
         }
     }
-    merging.items
+    let mut items = merging.items;
+    give_empty_blocks(&mut items, reading, merging.random);
+    items
 }
 
 struct SliceMerge<'a> {
@@ -224,19 +232,23 @@ impl SliceMerge<'_> {
                 let note = ContentId::Note(note_block.note);
                 self.related(note).is_some_and(|related| {
                     related.stored.content.is_some()
-                        && changed_here(related)
+                        && (changed_here(related)
+                            || self.holds_a_block_changed_here(note_block.note))
                         && (related.agreed.is_none() || self.deleted_in_page.contains(&note))
                 })
             }
-            Content::Note(note) => self.reading.related.iter().any(|related| {
-                related.stored.change_number.is_some()
-                    && matches!(&related.stored.content, Some(Content::Block(note_block)) if note_block.note == note.id)
-            }),
-            Content::Notebook(notebook) => self
-                .reading
-                .notebooks_holding_notes
-                .contains(&notebook.id),
+            Content::Note(note) => self.holds_a_block_changed_here(note.id),
+            Content::Notebook(notebook) => {
+                self.reading.notebooks_holding_notes.contains(&notebook.id)
+            }
         }
+    }
+
+    fn holds_a_block_changed_here(&self, note: NoteId) -> bool {
+        self.reading.related.iter().any(|related| {
+            changed_here(related)
+                && matches!(&related.stored.content, Some(Content::Block(note_block)) if note_block.note == note)
+        })
     }
 
     fn push_gone(

@@ -90,11 +90,6 @@ impl MemoryServer {
         self.now = now;
     }
 
-    /// Changes the limits the server keeps.
-    pub const fn set_settings(&mut self, settings: ServerSettings) {
-        self.settings = settings;
-    }
-
     /// Loses the reply to the next request, after the server has done its work.
     pub const fn lose_next_reply(&mut self) {
         self.lose_next_reply = true;
@@ -344,10 +339,12 @@ impl SyncServer for MemoryServer {
         let outcome = self
             .signed(signed)
             .and_then(|(active, _)| active.records.pull(request.cursor));
-        if std::mem::take(&mut self.lose_next_pull_reply) {
+        let pull_reply_lost = std::mem::take(&mut self.lose_next_pull_reply);
+        let answer = self.answer(outcome);
+        if pull_reply_lost {
             return Err(ServerFailure::NoReply);
         }
-        self.answer(outcome)
+        answer
     }
 
     fn fetch_records(

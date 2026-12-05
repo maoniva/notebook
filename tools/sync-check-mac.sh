@@ -10,6 +10,8 @@
 # It fails when the program ends before its seconds, as when it did not start. It needs livetree on the PATH, and
 # sources mac-env.sh beside it when it is not, so a folder it was copied into with mac-env.sh, mac-agent-display.sh,
 # in-login-session.sh, protected-data-folders.sh and protected-data-folders.txt runs it under nohup from an ssh shell.
+# What the file holds of sync it reads through read-sync-library, built for the Mac and copied beside it, since only
+# the sync engine reads the engine's tables.
 #
 # Usage: NOTEBOOK_SYNC_SERVER=<address> tools/sync-check-mac.sh <test bundle .app> <library file> <seconds> <frame log>
 set -eu
@@ -24,6 +26,8 @@ bundle=$1
 library=$2
 seconds=$3
 frame_log=$4
+[ -x "$here/read-sync-library" ] ||
+    { echo "Refused: $here lacks read-sync-library, which this script needs beside it" >&2; exit 1; }
 case "$seconds" in
     '' | *[!0-9]*) echo "$usage" >&2; exit 2 ;;
 esac
@@ -56,8 +60,7 @@ fi
         wait "$program" || true' \
     sh "$bundle/Contents/MacOS/notebook-desktop" "$library" "$frame_log" "$seconds"
 
+"$here/read-sync-library" "$library"
 sqlite3 "file:$library?mode=ro" \
-    "SELECT 'joined: ' || count(*) FROM sync_library WHERE library_id IS NOT NULL;
-     SELECT 'agreed records: ' || count(*) FROM sync_records;
-     SELECT 'queued changes: ' || count(*) FROM unsynced_changes;
+    "SELECT 'queued changes: ' || count(*) FROM unsynced_changes;
      SELECT 'blocks: ' || count(*) FROM blocks;"

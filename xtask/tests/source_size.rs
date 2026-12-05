@@ -38,7 +38,8 @@ fn a_source_file_and_a_test_file_over_their_limits_fail_naming_the_first_line_pa
 
 #[test]
 fn a_crate_over_its_limit_fails() {
-    let mut fixture = small_workspace("size_crate_over");
+    let mut fixture =
+        small_workspace("size_crate_over").file("crates/notebook-view/src/lib.rs", "");
     for index in 0..41 {
         fixture = fixture.file(
             &format!("crates/notebook-view/src/part_{index}.rs"),

@@ -9,8 +9,9 @@ fn check_with_no_names_runs_every_check_in_order() {
     assert_eq!(
         outcome.output,
         "layers-file: ok\nlayer-order: ok\nkit-crates: ok\nheavy-libraries: ok\ngraphite-switch: ok\nlayer-picture: ok\n\
-         database-queries: ok\n  not checked: queries built from pieces at run time or written in a macro \
-         (docs/not-yet.md)\nplatform-checks: ok\n  not checked: platform checks made at run time other than \
+         database-queries: ok\n  not checked: queries built from pieces at run time or written in a macro, and \
+         under tools/ any table of the sync engine's but sync_library, sync_records and sync_held (docs/not-yet.md)\n\
+         platform-checks: ok\n  not checked: platform checks made at run time other than \
          std::env::consts (docs/not-yet.md)\nunsafe: ok\nplatforms: ok\n  \
          not checked: linking a program, the targets x86_64-apple-darwin and aarch64-apple-ios-sim, the \
          programs, the tools and the test-only crates but the platform crates, Objective-C method names in \
@@ -35,11 +36,14 @@ fn check_with_no_names_runs_every_check_in_order() {
          app identifier's start written with no / beside it (an argument to Path::join), a # inside a string of a \
          shell or Python file, which is taken for a comment, whether a script passes each path it handles to the \
          guard, and scripts outside tools/ or not ending in .sh or .py\n\
-         glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
-         string literals and Markdown\n\
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n\
          drawn-expectations: ok\n  not checked: a \
          record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
-         block_text_offset\n"
+         block_text_offset\n\
+         sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n\
+         named-dependencies: ok\n  not checked: a crate named by any identifier of its name, such as a local variable, a name under tests/ for an entry of [dependencies], and a crate renamed in Cargo.toml or given another library name (docs/not-yet.md)\n\
+         not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \
+         later, yet, waits on and put off (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -54,7 +58,8 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          heavy-libraries, graphite-switch, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
-         shared-numbers, protected-data-folders, glossary-names, drawn-expectations\n"
+         shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies, \
+         not-yet-rows\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -74,8 +79,9 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
          shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
          fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
          checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
-         glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
-         string literals and Markdown\n"
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n\
+         not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \
+         later, yet, waits on and put off (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }

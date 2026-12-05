@@ -2,6 +2,7 @@
 //! the client's cryptography: the derived keys, the envelope, the admission proofs, the device key, its id and the
 //! message it signs. Nonces, keys and times are passed in; nothing here reads a clock, makes a random number or does
 //! input or output.
+#![warn(unnameable_types)]
 
 mod account;
 mod base64url;
@@ -28,7 +29,7 @@ pub use device::{
     ChallengeNonce, DeviceKey, DeviceLabel, DevicePublicKey, DeviceRegistration,
     RegistrationProblem, SessionSignature, SignPub, auth_message,
 };
-pub use envelope::{ENVELOPE_OVERHEAD, Subkey};
+pub use envelope::Subkey;
 pub use frames::{
     ClientFrame, LIBRARY_DELETED_CLOSE_CODE, PING_FRAME, PONG_FRAME, ServerFrame,
     UNAUTHORIZED_CLOSE_CODE,
@@ -37,14 +38,11 @@ pub use identifiers::{
     DeviceId, LibraryId, NotAllowed, RecordKind, RecordName, RefusalMessage, SessionToken, Writer,
 };
 pub use json::{ProtocolError, parse_json, to_json};
-pub use keys::{AdmissionProof, AdmissionVerifier, LibraryKey, SealingRoot, sha256};
-pub use limits::{
-    CLIENT_PUSH_PAYLOAD_BYTES, FETCH_NAMES, PAYLOAD_BYTES, PULL_PAGE_BYTES, PULL_PAGE_RECORDS,
-    PUSH_BODY_BYTES, PUSH_RECORDS, REQUEST_BODY_BYTES, SERVER_PUSH_PAYLOAD_BYTES,
-};
+pub use keys::{AdmissionProof, AdmissionVerifier, LibraryKey, SealingRoot};
+pub use limits::{CLIENT_PUSH_PAYLOAD_BYTES, PULL_PAGE_BYTES, PULL_PAGE_RECORDS, PUSH_RECORDS};
 pub use numbers::{
-    AdmissionCounter, CHALLENGE_LIFETIME, Generation, LARGEST_EXACT_NUMBER, Lifetime, OutOfRange,
-    RetryAfter, SESSION_LIFETIME, Sequence, Timestamp, Version,
+    AdmissionCounter, CHALLENGE_LIFETIME, Generation, Lifetime, OutOfRange, RetryAfter,
+    SESSION_LIFETIME, Sequence, Timestamp, Version,
 };
 pub use records::{
     BatchProblem, Cursor, FetchProblem, FetchReply, FetchRequest, FetchResult, PullReply,

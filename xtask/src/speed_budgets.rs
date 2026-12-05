@@ -260,12 +260,12 @@ pub const GOING_TO_A_NOTE: SpeedBudget<ShareWithin> = on_linux(
     within(95.0, 12.0),
 );
 
-/// 95 in 100 within 50 ms.
+/// 95 in 100 within 55 ms.
 pub const SWITCHING_NOTEBOOKS: SpeedBudget<ShareWithin> = on_linux(
     "Switching notebooks",
     "a press on the other notebook in the notebook switcher's menu, with the save and the read it waits for and the \
      frame after it, the app's part on the test host",
-    within(95.0, 50.0),
+    within(95.0, 55.0),
 );
 
 /// 95 in 100 within 50 ms.

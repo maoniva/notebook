@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use drawing::FontData;
-use host_shared::FirstUse;
+use host_shared::{FirstUse, FirstUseArrangement};
 
 fn font() -> FontData {
     FontData::new(Arc::new(vec![0_u8; 4]), 0)
@@ -10,7 +10,10 @@ fn font() -> FontData {
 #[test]
 fn each_arrangement_for_a_first_use_is_named_for_what_it_does() {
     let fonts = vec![font()];
-    let arranged = |name| FirstUse::arrangement_named(name, fonts.clone());
+    let arranged = |name| {
+        FirstUseArrangement::named(name)
+            .map(|arrangement| FirstUse::arranged(arrangement, fonts.clone()))
+    };
     assert_eq!(
         arranged("nothing"),
         Some(FirstUse {
@@ -44,9 +47,24 @@ fn each_arrangement_for_a_first_use_is_named_for_what_it_does() {
 
 #[test]
 fn the_programs_keep_the_arrangement_that_does_nothing_for_a_first_use() {
-    assert_eq!(FirstUse::KEPT_ARRANGEMENT, "nothing");
     assert_eq!(
-        FirstUse::arrangement_named(FirstUse::KEPT_ARRANGEMENT, vec![font()]),
-        Some(FirstUse::default())
+        (
+            FirstUseArrangement::KEPT.name(),
+            FirstUse::arranged(FirstUseArrangement::KEPT, vec![font()])
+        ),
+        ("nothing", FirstUse::default())
+    );
+}
+
+#[test]
+fn each_arrangement_is_found_by_its_name() {
+    assert_eq!(
+        ["nothing", "warm-up-frame", "kept-pipelines", "both"].map(FirstUseArrangement::named),
+        [
+            Some(FirstUseArrangement::Nothing),
+            Some(FirstUseArrangement::WarmUpFrame),
+            Some(FirstUseArrangement::KeptPipelines),
+            Some(FirstUseArrangement::Both)
+        ]
     );
 }

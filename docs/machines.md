@@ -11,7 +11,7 @@ when written; check it still holds before relying on it, and fix this file when 
 - `livetree` runs only inside a git worktree. To run something in a scratch folder under `/var/tmp`, start
   `livetree` from your worktree and `cd` inside the command:
   `livetree task -- sh -c 'cd /var/tmp/notebook-rust/<behaviour> && ./run.sh'`.
-- A `git push` to `main` or a phase branch first fetches the branch from the remote and refuses the push when the
+- A `git push` of any branch first fetches the branch from the remote and refuses the push when the
   remote has commits the push lacks, or when the remote cannot be read; then it runs `livetree task verify`,
   `drive` and `end-to-end` (`.githooks/pre-push`), the last two about 4 minutes more when quiet and 10 under load,
   and then, when its commits change sync code, `livetree task sync-worker-network-client`, which needs Node and
@@ -19,6 +19,11 @@ when written; check it still holds before relying on it, and fix this file when 
   GitHub drops, and the push fails with exit code 141 after they passed. Keep the connection
   alive:
   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=30" git push origin <branch>`.
+- What that means for a ticket's or an integration branch's push, which went unchecked before: push one branch at a
+  time from the worktree where it is checked out, with nothing uncommitted, since the checks run on `HEAD` and a
+  push of another commit (`git push origin a b`, or a branch not checked out) is refused; a force-push of a rebased
+  branch needs `NOTEBOOK_PUSH_REPLACES_REMOTE=1`; and `drive` and `end-to-end` need the virtual X screens of
+  `docs/tasks.md`, so a push from a machine without them fails unless it changes only Markdown.
 - To wait for a long command, run it in the background and wait on it (`t3_background_wait`, loaded through
   ToolSearch first), or wait for a condition with Monitor and an `until` loop. A plain `sleep` is refused.
 - Scratch data, experiment code, generated libraries and large build folders go under `/var/tmp/notebook-rust/`,
@@ -102,7 +107,10 @@ when written; check it still holds before relying on it, and fix this file when 
 - Measured on 21 November 2026 in new worktrees at load averages of 8 to 12 on 12 cores: `livetree task verify`
   took 343 s with only `target/debug` copied, 232 s of it the architecture's checks compiling for iOS, macOS, the
   web and Android, and 153 s with every folder copied, 31 s of it those checks; `cargo build --release -p
-  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy.
+  notebook-desktop` compiled 251 crates in 186 s from cold and 18 in 10 s from the copy. On 5 December 2026, after
+  the Linux host moved to Skia and vello, wgpu and naga were removed (#306), the same build from cold, into an empty
+  `CARGO_TARGET_DIR` under `/var/tmp` through `livetree task --heavy`, compiled 249 crates in 148 s and 141 s at load
+  averages of 7 to 12.
 - `.ltconf` runs it as `livetree init`'s script, which T3 Code runs for each new worktree of this project.
 - `livetree init` reads the `init` section from the primary checkout's `.ltconf`, `/home/avinoam/code/notebook-rust`,
   not the worktree's own, while `livetree task` reads the worktree's. Keep the primary checkout on `main`, fast-forwarded

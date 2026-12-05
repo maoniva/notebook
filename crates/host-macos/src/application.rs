@@ -2,7 +2,7 @@ use std::cell::{OnceCell, RefCell};
 use std::time::Instant;
 
 use drawing::FontData;
-use drawing_skia::{GraphicsCardRenderer, RendererPreparation};
+use drawing_skia::RendererPreparation;
 use host_contract::{App, ScreenPosition};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -21,7 +21,8 @@ use super::host_view::{HostContentView, Starting, Timing};
 use super::window_placing::frame_top_left;
 use super::window_watcher::tell_watcher;
 use super::{RunError, ScreenRegion, WINDOW_REGION_VARIABLE, WindowOptions};
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_apple::note_graphics_card_ready;
+use host_shared::FrameLog;
 
 struct Launch {
     app: Box<dyn App>,
@@ -361,16 +362,4 @@ fn main_menu(mtm: MainThreadMarker, quit_title: &str) -> Retained<NSMenu> {
     app_item.setSubmenu(Some(&app_menu));
     menu_bar.addItem(&app_item);
     menu_bar
-}
-
-fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRenderer) {
-    let times = renderer.preparation_times();
-    frame_log.graphics_card_ready(
-        GraphicsCardPreparation {
-            drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
-            device: times.device,
-            renderer: times.context,
-        },
-        "",
-    );
 }

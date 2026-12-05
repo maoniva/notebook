@@ -368,10 +368,7 @@ fn post_to_listener(address: &str, name: &str, json: &str) -> String {
 fn the_listener_of_the_tools_stores_a_post_as_json_that_reads_back() {
     let clock = Clock::new();
     let records = clock.records();
-    let folder = format!(
-        "/var/tmp/notebook-rust/tests/{}-measuring-listener",
-        std::process::id()
-    );
+    let folder = test_folder("measuring-listener");
     let mut listener = Command::new("python3")
         .args([LISTENER, "listen", "127.0.0.1", "0", &folder])
         .stdout(Stdio::piped())
@@ -411,11 +408,16 @@ fn the_listener_of_the_tools_stores_a_post_as_json_that_reads_back() {
     );
 }
 
-fn hold(records: &FrameRecords, folder_name: &str, budgets: [&str; 2]) -> Output {
-    let folder = format!(
-        "/var/tmp/notebook-rust/tests/{}-{folder_name}",
+fn test_folder(name: &str) -> String {
+    format!(
+        "{}/notebook-measuring-build-{}-{name}",
+        env!("CARGO_TARGET_TMPDIR"),
         std::process::id()
-    );
+    )
+}
+
+fn hold(records: &FrameRecords, folder_name: &str, budgets: [&str; 2]) -> Output {
+    let folder = test_folder(folder_name);
     std::fs::create_dir_all(&folder).unwrap();
     let whole = format!("{folder}/whole.json");
     std::fs::write(&whole, post(records, PostScope::Whole)).unwrap();

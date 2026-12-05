@@ -52,7 +52,6 @@ const libraryTables = [
     sign_pub BLOB NOT NULL,
     label BLOB NOT NULL,
     added_at INTEGER NOT NULL,
-    added_by TEXT,
     last_seen_at INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS sessions (

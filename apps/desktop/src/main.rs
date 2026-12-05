@@ -22,7 +22,8 @@ use std::time::Instant;
 
 use geometry::Size;
 use host::window::{
-    FirstUse, WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run,
+    FirstUse, FirstUseArrangement, WindowOptions, cache_folder, check_key_store, data_folder,
+    emoji_font, run,
 };
 use notebook_app::{APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
@@ -77,14 +78,12 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-desktop: {refused}");
     }
-    let first_use_arrangement = std::env::var(FIRST_USE_VARIABLE);
-    let first_use = FirstUse::arrangement_named(
-        first_use_arrangement
-            .as_deref()
-            .unwrap_or(FirstUse::KEPT_ARRANGEMENT),
-        opened.app.font_data(),
-    )
-    .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
+    let first_use_arrangement = match std::env::var(FIRST_USE_VARIABLE) {
+        Ok(name) => FirstUseArrangement::named(&name)
+            .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
+        Err(_) => FirstUseArrangement::KEPT,
+    };
+    let first_use = FirstUse::arranged(first_use_arrangement, opened.app.font_data());
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,

@@ -20,7 +20,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use host_ios::{
-    FirstUse, IosOptions, NotIos, bundle_folder, check_key_store, data_folder, emoji_font, run,
+    FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, check_key_store, data_folder,
+    emoji_font, run,
 };
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
@@ -76,10 +77,12 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-ios: {refused}");
     }
-    let first_use_arrangement =
-        std::env::var(FIRST_USE_VARIABLE).unwrap_or_else(|_| FirstUse::KEPT_ARRANGEMENT.to_owned());
-    let first_use = FirstUse::arrangement_named(&first_use_arrangement, opened.app.font_data())
-        .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
+    let first_use_arrangement = match std::env::var(FIRST_USE_VARIABLE) {
+        Ok(name) => FirstUseArrangement::named(&name)
+            .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
+        Err(_) => FirstUseArrangement::KEPT,
+    };
+    let first_use = FirstUse::arranged(first_use_arrangement, opened.app.font_data());
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,

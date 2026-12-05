@@ -263,11 +263,10 @@ impl HostContentView {
         if let Some(fonts) = warm_up_fonts {
             let drawn = views.drawing.draw_warm_up_frame(&fonts);
             if let Some(frame_log) = &timing.frame_log {
-                let details = drawn.map_or_else(
-                    |not_presented| not_presented.reason(),
-                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
+                frame_log.warm_up_frame_drawn(
+                    drawn.map_err(|not_presented| not_presented.reason()),
+                    None,
                 );
-                frame_log.happening("warm-up frame drawn", &details);
             }
         }
         let scroll_view = views.scroll_view.clone();
@@ -485,6 +484,8 @@ impl HostContentView {
         if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
             let Running { views, timing, .. } = &mut *running;
             views.report_frames_left(timing.frame_log.as_ref());
+        } else {
+            eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
         }
         if let Some(window) = self.window() {
             window.close();

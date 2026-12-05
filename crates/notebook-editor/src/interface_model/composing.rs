@@ -155,7 +155,7 @@ impl InterfaceModel {
         let text: String = composing
             .text
             .chars()
-            .filter(|character| !matches!(character, '\n' | '\r'))
+            .filter(|character| !Block::LINE_BREAKS.contains(character))
             .collect();
         if text.is_empty() {
             if !range.start.is_at(range.end) {
@@ -268,7 +268,7 @@ impl InterfaceModel {
         let in_block = over.start.block == block && over.end.block == block;
         let before = over.end.text_offset.get() <= composing.start;
         let after = composing.end <= over.start.text_offset.get();
-        if !in_block || !(before || after) || text.contains(['\n', '\r']) {
+        if !in_block || !(before || after) || text.contains(Block::LINE_BREAKS) {
             return Ok(false);
         }
         let selection_in_text = self.selection_in_composing_text(composing);

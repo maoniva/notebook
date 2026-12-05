@@ -1,5 +1,5 @@
 use notebook_editing::{Edit, PlannedEdit, StepJoining, UndoSteps, plan_edit};
-use notebook_model::{Formats, NoteBlock};
+use notebook_model::{BlockId, Formats, NoteBlock};
 
 use crate::support::{BODY, blocks, caret, id, note, texts, whole_run, written};
 
@@ -75,4 +75,102 @@ fn a_remote_change_that_takes_a_note_away_cuts_the_steps_that_change_it() {
 
     assert!(kept);
     assert_eq!(steps.step_to_undo(), None);
+}
+
+fn three_blocks() -> Vec<NoteBlock> {
+    blocks(&[
+        written((1, 1, 0x10), BODY, "a"),
+        written((1, 2, 0x20), BODY, "b"),
+        written((1, 3, 0x30), BODY, "c"),
+    ])
+}
+
+fn typed_in(blocks_now: &mut [NoteBlock], block: u8, typed: &str) -> PlannedEdit {
+    let place = blocks_now
+        .iter()
+        .position(|note_block| note_block.block.id() == id(block))
+        .expect("the block is there");
+    let text = blocks_now[place].block.text().to_owned();
+    let end = caret(block, &text, text.len());
+    let edit = Edit::ReplaceText {
+        block: id(block),
+        start: end.head.text_offset,
+        end: end.head.text_offset,
+        text: typed.to_owned(),
+        formats: Formats::NONE,
+    };
+    let planned =
+        plan_edit(&edit, whole_run(blocks_now), end).expect("typing at the end of a block");
+    blocks_now[place] = planned.patch.put[0].clone();
+    planned
+}
+
+fn steps_to_undo(steps: &mut UndoSteps) -> Vec<Vec<(BlockId, String)>> {
+    let mut found = Vec::new();
+    while let Some(step) = steps.step_to_undo() {
+        found.push(owned_texts(&step.patch.put));
+        steps.undone();
+    }
+    found
+}
+
+fn steps_to_redo(steps: &mut UndoSteps) -> Vec<Vec<(BlockId, String)>> {
+    let mut found = Vec::new();
+    while let Some(step) = steps.step_to_redo() {
+        found.push(owned_texts(&step.patch.put));
+        steps.redone();
+    }
+    found
+}
+
+fn owned_texts(put: &[NoteBlock]) -> Vec<(BlockId, String)> {
+    texts(put)
+        .into_iter()
+        .map(|(block, text)| (block, text.to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_remote_change_cuts_the_undo_step_that_names_its_block_and_every_older_one() {
+    let mut steps = UndoSteps::default();
+    let mut blocks_now = three_blocks();
+    for (block, typed) in [(1, "x"), (2, "y"), (3, "z")] {
+        steps.record(typed_in(&mut blocks_now, block, typed), StepJoining::Alone);
+    }
+
+    steps.cut_at_remote_change(&[id(2)], &[]);
+
+    assert_eq!(steps_to_undo(&mut steps), [[(id(3), "cz".to_owned())]]);
+}
+
+#[test]
+fn a_remote_change_cuts_the_redo_step_that_names_its_block_and_every_later_one() {
+    let mut steps = UndoSteps::default();
+    let mut blocks_now = three_blocks();
+    for (block, typed) in [(1, "x"), (2, "y"), (3, "z")] {
+        steps.record(typed_in(&mut blocks_now, block, typed), StepJoining::Alone);
+    }
+    for _ in 0..3 {
+        steps.undone();
+    }
+
+    steps.cut_at_remote_change(&[id(2)], &[]);
+
+    assert_eq!(steps_to_redo(&mut steps), [[(id(1), "ax".to_owned())]]);
+}
+
+#[test]
+fn typing_after_a_remote_change_s_cut_starts_a_new_undo_step() {
+    let mut steps = UndoSteps::default();
+    let mut blocks_now = three_blocks();
+    steps.record(typed_in(&mut blocks_now, 2, "y"), StepJoining::Alone);
+    steps.record(typed_in(&mut blocks_now, 1, "x"), StepJoining::Typing);
+
+    steps.cut_at_remote_change(&[id(2)], &[]);
+    steps.record(typed_in(&mut blocks_now, 1, "w"), StepJoining::Typing);
+
+    assert_eq!(
+        steps_to_undo(&mut steps),
+        [[(id(1), "axw".to_owned())], [(id(1), "ax".to_owned())]]
+    );
 }

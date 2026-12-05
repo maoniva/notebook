@@ -61,6 +61,7 @@ struct Recording {
     library_writes: Vec<LibraryWrite>,
     block_reads: Vec<SentBlockRead>,
     refusing_saves: bool,
+    refusing_block_reads: bool,
     save_time: Duration,
     holding_replies: bool,
     ready: VecDeque<StorageReply>,
@@ -116,6 +117,11 @@ impl RecordedStorage {
     /// Makes storage refuse every save from now on, or write them again.
     pub fn refuse_saves(&self, refusing: bool) {
         self.with(|recording| recording.refusing_saves = refusing);
+    }
+
+    /// Makes storage refuse every read of blocks from now on, without reading.
+    pub fn refuse_block_reads(&self) {
+        self.with(|recording| recording.refusing_block_reads = true);
     }
 
     /// Makes storage take `time` more over each save from now on, on the wall clock.
@@ -210,14 +216,23 @@ impl RecordedStorage {
         if let Some(read) = block_read(&request) {
             self.with(|recording| recording.block_reads.push(read));
         }
-        let (refusing, save_time) =
-            self.with(|recording| (recording.refusing_saves, recording.save_time));
+        let (refusing, refusing_reads, save_time) = self.with(|recording| {
+            (
+                recording.refusing_saves,
+                recording.refusing_block_reads,
+                recording.save_time,
+            )
+        });
         if is_save {
             thread::sleep(save_time);
         }
         let answer = if is_save && refusing {
             Err(StoreError::Database(DatabaseError::new(
                 "the script makes storage refuse saves",
+            )))
+        } else if refusing_reads && block_read(&request).is_some() {
+            Err(StoreError::Database(DatabaseError::new(
+                "the script makes storage refuse reads of blocks",
             )))
         } else {
             real.send(number, request)

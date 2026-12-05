@@ -186,6 +186,26 @@ impl FrameLog {
         ));
     }
 
+    /// Writes that the warm-up frame was drawn, in the time it took, with how many kept pipelines were read for it
+    /// where the host keeps them, or why it was not drawn.
+    pub fn warm_up_frame_drawn(
+        &self,
+        drawn: Result<Duration, String>,
+        kept_pipelines_read: Option<usize>,
+    ) {
+        let details = match drawn {
+            Ok(took) => {
+                let milliseconds = format!("ms={:.3}", took.as_secs_f64() * 1000.0);
+                match kept_pipelines_read {
+                    Some(read) => format!("{milliseconds} kept_pipelines_read={read}"),
+                    None => milliseconds,
+                }
+            }
+            Err(why) => why,
+        };
+        self.happening("warm-up frame drawn", &details);
+    }
+
     /// Writes that the graphics card is ready, with what its `preparation` says, and the renderer's `details`.
     ///
     /// The field `software_driver=true|false` comes right after the times, written here whatever renderer the host

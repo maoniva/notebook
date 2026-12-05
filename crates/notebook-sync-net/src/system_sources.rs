@@ -18,13 +18,24 @@ impl Default for SystemSources {
     }
 }
 
+impl SystemSources {
+    /// The timestamp of `time`: its whole milliseconds since the Unix epoch, the epoch for a system clock set before
+    /// it, and the largest timestamp for one set past it.
+    #[must_use]
+    pub fn timestamp_of(time: SystemTime) -> Timestamp {
+        let Ok(since_epoch) = time.duration_since(UNIX_EPOCH) else {
+            return Timestamp::SMALLEST;
+        };
+        u64::try_from(since_epoch.as_millis())
+            .ok()
+            .and_then(Timestamp::new)
+            .unwrap_or(Timestamp::LARGEST)
+    }
+}
+
 impl EngineSources for SystemSources {
     fn now(&mut self) -> Timestamp {
-        let since_epoch = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
-        Timestamp::new(u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX))
-            .unwrap_or_default()
+        Self::timestamp_of(SystemTime::now())
     }
 
     fn fill_random(&mut self, bytes: &mut [u8]) {

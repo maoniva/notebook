@@ -183,12 +183,6 @@ pub const SESSION_LIFETIME: Lifetime = Lifetime {
 };
 
 impl Lifetime {
-    /// The lifetime in milliseconds.
-    #[must_use]
-    pub const fn milliseconds(self) -> u64 {
-        self.milliseconds
-    }
-
     /// When something issued at `issued` expires, no later than the largest time.
     #[must_use]
     pub fn expiry(self, issued: Timestamp) -> Timestamp {

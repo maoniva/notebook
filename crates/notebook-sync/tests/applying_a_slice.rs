@@ -11,6 +11,7 @@ use notebook_sync::{
 };
 use sync_protocol::{Cursor, Generation, Sequence, Version};
 
+use crate::opened_library::stored_cursor;
 use crate::support::{Asker, ScratchLibrary};
 
 const CREATED: i64 = 1_763_500_000_000;
@@ -92,13 +93,6 @@ fn read_block(asker: &Asker) -> ReadRecord {
     }
 }
 
-fn stored_cursor(asker: &Asker) -> Option<Cursor> {
-    match asker.in_part_work(|transaction| SyncPartWork::ReadCursor.run(transaction)) {
-        Ok(PartWorkAnswer::Cursor(cursor)) => cursor,
-        other => panic!("expected the cursor, but got {other:?}"),
-    }
-}
-
 fn the_other_devices_change(read_change_number: Option<ChangeNumber>) -> (RemoteItem, SyncReceipt) {
     let arriving = block("from the other device");
     let item = RemoteItem {
@@ -153,10 +147,17 @@ fn a_remote_change_and_the_engines_bases_and_cursor_are_written_together() {
     );
     assert_eq!(read.stored.change_number, None);
     assert_eq!(
-        read.agreed.map(|agreed| agreed.version),
-        Some(Version::new(7))
+        read.agreed,
+        Some(Agreed {
+            version: Version::new(7),
+            base: vec![
+                1, 1, 154, 152, 202, 131, 0, 114, 1, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128,
+                21, 0, 0, 0, 102, 114, 111, 109, 32, 116, 104, 101, 32, 111, 116, 104, 101, 114,
+                32, 100, 101, 118, 105, 99, 101, 0, 0, 0, 0,
+            ],
+        })
     );
-    assert_eq!(stored_cursor(&asker), Some(cursor()));
+    assert_eq!(stored_cursor(asker.part_work()), Some(cursor()));
     asker.close();
 }
 
@@ -175,7 +176,7 @@ fn a_crash_between_a_remote_changes_write_and_its_bases_leaves_neither() {
     );
     assert_eq!(read_block(&asker), before);
     assert_eq!(before.agreed, None);
-    assert_eq!(stored_cursor(&asker), None);
+    assert_eq!(stored_cursor(asker.part_work()), None);
     asker.close();
 }
 
@@ -204,6 +205,6 @@ fn a_refused_item_has_no_base_written_and_keeps_the_cursor_back() {
         Some(Content::Block(block("typed again here")))
     );
     assert_eq!(read.agreed, None);
-    assert_eq!(stored_cursor(&asker), None);
+    assert_eq!(stored_cursor(asker.part_work()), None);
     asker.close();
 }

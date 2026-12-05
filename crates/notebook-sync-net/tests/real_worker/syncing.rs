@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use notebook_sync_contract::SyncStatus;
 
-use crate::real_worker::devices::{SharedLibraryKeys, TestDevice};
+use crate::devices::{SharedLibraryKeys, TestDevice};
 use crate::real_worker::network::CuttableNetwork;
 use crate::real_worker::worker_address;
 

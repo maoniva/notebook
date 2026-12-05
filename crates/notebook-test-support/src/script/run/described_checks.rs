@@ -336,7 +336,7 @@ pub(in crate::script) fn middle_of(
     ))
 }
 
-fn states_of(description: &ControlDescription) -> Vec<ControlState> {
+pub(in crate::script) fn states_of(description: &ControlDescription) -> Vec<ControlState> {
     CONTROL_STATES
         .into_iter()
         .filter(|&state| description.states.contains(state))
@@ -354,7 +354,7 @@ fn states_words(states: &[ControlState]) -> String {
         .join(", ")
 }
 
-fn held_words(held: &[HeldControl]) -> String {
+pub(in crate::script) fn held_words(held: &[HeldControl]) -> String {
     if held.is_empty() {
         return "nothing".to_owned();
     }

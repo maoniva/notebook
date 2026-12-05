@@ -49,7 +49,9 @@ frames, in milliseconds, with the highest 95th of 100 in brackets, unless a tabl
 **Linux, the Intel UHD 630 through Vulkan**, 5 December 2026, load average 3 to 4 on 12 cores, the app launched at a
 fixed time. Each run launches each engine twice: first with Mesa's shader cache in a new empty folder, as after an
 install, then again on the cache that launch filled. The later frames' cells give the range of the six launches'
-medians, with the highest 95th of 100 in brackets:
+medians, with the highest 95th of 100 in brackets. A launch draws the desktop window first, in the same process, so
+the iPhone's screen's first frame never meets an empty shader cache: in the launch that emptied it, the desktop
+window's frames had already filled it.
 
 | | Ganesh | Graphite |
 |---|---|---|
@@ -61,7 +63,7 @@ medians, with the highest 95th of 100 in brackets:
 | iPhone's screen: a whole frame | 0.75 to 0.84 (1.5) | 3.1 to 4.4 (5.1) |
 | iPhone's screen: main thread | 0.22 to 0.27 | 0.8 to 1.9 |
 | iPhone's screen: graphics card | 0.53 to 0.58 | 2.3 to 2.5 |
-| iPhone's screen: first frame, shader cache empty | 11.8, 13.5, 11.4 | 17.4, 15.1, 14.9 |
+| iPhone's screen: first frame, after the desktop window's in the launch with the cache emptied | 11.8, 13.5, 11.4 | 17.4, 15.1, 14.9 |
 | iPhone's screen: first frame, shader cache filled | 11.7, 11.4, 11.5 | 15.3, 14.9, 16.4 |
 
 **The Mac, an Apple M1 through Metal**, 5 December 2026, load average falling from 12 to 6 on 8 cores while the

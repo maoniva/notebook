@@ -21,6 +21,7 @@ impl SyncRounds {
             return;
         }
         self.reconnects += 1;
+        self.progress.server_failure = None;
         self.access = None;
         self.state = RoundState::Connecting;
         let outcome = start(&mut self.joining);
@@ -28,6 +29,7 @@ impl SyncRounds {
     }
 
     pub(super) fn fail_round(&mut self, failure: &ServerFailure) {
+        self.progress.server_failure = Some(failure.clone());
         match failure {
             ServerFailure::Refused(ErrorReply::NotFound) => {
                 if let Some(library) = self.signed_in().map(|signed| signed.library) {
@@ -79,7 +81,11 @@ impl SyncRounds {
         if !matches!(self.state, RoundState::Connecting | RoundState::Leaving) {
             return;
         }
+        let failure = answer.as_ref().err().cloned();
         let outcome = self.joining.take_account_answer(answer, &mut *self.sources);
+        if matches!(outcome, JoinOutcome::Failed(_)) {
+            self.progress.server_failure = failure;
+        }
         self.follow_joining(outcome);
     }
 

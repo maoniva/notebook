@@ -60,6 +60,21 @@ pub fn open_library_file(database: &mut impl Database, path: &Path) -> Result<()
     Ok(())
 }
 
+/// Checks, changing nothing, that the file behind `database` is a library of [`LIBRARY_FILE_VERSION`], for a file
+/// opened only to read.
+pub fn check_library_file_to_read(database: &mut impl Database) -> Result<(), StoreError> {
+    let application_id = read_integer_pragma(database, "application_id")?;
+    let file_version = read_integer_pragma(database, "user_version")?;
+    match (application_id, file_version) {
+        (APPLICATION_ID, LIBRARY_FILE_VERSION) => Ok(()),
+        (APPLICATION_ID, file_version) if file_version > LIBRARY_FILE_VERSION => {
+            Err(StoreError::NewerVersion { file_version })
+        }
+        (APPLICATION_ID, file_version) => Err(StoreError::OlderVersionToRead { file_version }),
+        _ => Err(StoreError::NotALibrary),
+    }
+}
+
 /// How large the write-ahead log may grow before the storage thread, with nothing else to do, moves it into the file:
 /// SQLite's own default of 1,000 pages of 4 KiB.
 pub const IDLE_WRITE_AHEAD_LOG_LIMIT: u64 = 4 * 1024 * 1024;
@@ -158,7 +173,7 @@ fn in_transaction<D: Database, T>(
         Ok(result)
     });
     if result.is_err() {
-        database.run_batch("ROLLBACK")?;
+        let _rollback_failure = database.run_batch("ROLLBACK");
     }
     result
 }

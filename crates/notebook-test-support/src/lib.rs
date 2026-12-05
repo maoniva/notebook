@@ -1,5 +1,5 @@
-//! Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, and
-//! the script runner.
+//! Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, the
+//! program that reads what a library file holds of sync, and the script runner.
 //!
 //! A generated library is made from a [`Recipe`]: [`Recipe::content`] gives everything it holds as one storage
 //! save, and [`make_generated_library`] writes that into a library file. The same recipe always gives the same file.
@@ -12,6 +12,21 @@
 //! differed. The crate's test program runs every script in its `scripts` folder. [`run_script_file_on`] runs one on
 //! another [`ScriptHost`], such as a real host's window that the `notebook-script-driver` program drives.
 //! [`sync_harness`] runs several devices' sync engines, as a script's `devices` line does.
+//!
+//! The `read-sync-library` program, through [`report_sync_library`], prints whether a library file joined a library
+//! and how many records it agreed on, reading the file only, for the tools that check a device synced.
+//!
+//! # What a test can take from here
+//!
+//! - Several devices syncing: a script's `devices` line, or in Rust [`sync_harness`]: a [`sync_harness::HarnessServer`]
+//!   the devices share, a [`sync_harness::DeviceEngine`] for each with its own library file and key, stepped round by
+//!   round on the test's thread, and [`sync_harness::sync_library_file`] and [`sync_harness::open_library_file`] for
+//!   one file. [`LibraryRows`] reads what a library file holds, to compare devices.
+//! - A library to start from: [`notes_of_lines`] for a storage save of notes from their texts, [`make_library_file`]
+//!   to write a save into a library file, and [`Recipe`] with [`make_generated_library`] for a large generated one.
+//! - Storage for an app under test: [`start_storage_that_answers_at_once`].
+//! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
+//! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
 
 mod content;
 mod drawn_items;
@@ -36,6 +51,7 @@ mod slice_writing_times;
 /// The devices share one in-memory server, each with its own library file and key, and a test decides when each
 /// round runs and where a device crashes.
 pub mod sync_harness;
+mod sync_library_report;
 mod text;
 mod timing_host;
 mod watched_app;
@@ -56,15 +72,17 @@ pub use recipe::{LongNote, OtherNotebook, Recipe};
 pub use saving_times::time_saves;
 pub use scratch_folder::{ScratchFolder, worktree_scratch_folder};
 pub use script::{
-    GeneratedRun, GeneratedRunFailure, InputMethodInput, MousePhase, OpenScriptHost, PassedOver,
-    ScriptFailure, ScriptHost, assert_script_file_passes, run_script, run_script_file,
-    run_script_file_on, run_script_on, run_script_with_stored_image_update, save_note_order,
-    save_viewport_anchor, shortest_failing, start_storage_that_answers_at_once,
+    GeneratedRun, GeneratedRunFailure, GeneratedUndoRun, GeneratedUndoRunFailure, InputMethodInput,
+    MousePhase, OpenScriptHost, PassedOver, ScriptFailure, ScriptHost, assert_script_file_passes,
+    run_script, run_script_file, run_script_file_on, run_script_on,
+    run_script_with_stored_image_update, save_note_order, save_viewport_anchor, shortest_failing,
+    start_storage_that_answers_at_once,
 };
 pub use search_times::{SEARCHES, time_search};
 pub use sidebar_times::time_sidebars;
 pub use slice_writing_times::{report_slice_writes, time_slice_writes};
 pub use stored_images::{DrawnOn, StoredImageUpdate};
+pub use sync_library_report::report_sync_library;
 pub use watched_app::{
     FrameWatch, LastFrameKept, WatchedApp, WatchedNotebook, why_a_driven_window_does_not_run,
 };

@@ -436,7 +436,7 @@ if measuring_listener:
     measuring_text = f"""<p><strong>This is the measuring build.</strong> It installs beside Notebook as
 "Measuring", opens only the generated library it carries, and posts frame timings, numbers and labels only, to
 <code>{html.escape(measuring_listener)}</code> on the tailnet. Keep Tailscale connected on this phone. Open it,
-choose Run by itself and leave the phone still for about two minutes; then choose Run by hand and follow what the
+choose Run by itself and leave the phone still for about three minutes; then choose Run by hand and follow what the
 screen says.</p>"""
 (folder / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
