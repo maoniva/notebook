@@ -6,6 +6,7 @@ mod a_note_left_with_no_block;
 mod an_edit_pushed_against_a_tombstone;
 mod answered_by;
 mod applying_a_slice;
+mod deleting_for_good;
 mod how_a_round_ended;
 mod joining;
 mod notes;

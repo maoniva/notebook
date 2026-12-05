@@ -1,0 +1,47 @@
+use host_test::TestKeyStore;
+use notebook_model::NoteId;
+use notebook_store::Save;
+use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
+use notebook_test_support::{ScratchFolder, make_library_file};
+
+use crate::notes::{block_id, library_of_notes, note_id};
+use crate::opened_library::rows_of;
+use crate::two_devices::save_to;
+
+fn note_ids(library_file: &std::path::Path) -> Vec<NoteId> {
+    rows_of(library_file)
+        .notes
+        .iter()
+        .map(|(note, _)| note.id)
+        .collect()
+}
+
+#[test]
+fn a_note_deleted_for_good_stays_deleted_when_a_device_joins_with_a_file_from_before() {
+    let mut server = HarnessServer::default();
+    let folder = ScratchFolder::new("tests/deleted-for-good-then-a-file-from-before-joins")
+        .expect("a folder");
+    let a_library = folder.path().join("a.sqlite");
+    make_library_file(library_of_notes(&[2, 1]), &a_library).expect("A's library");
+    let mut a_keys = TestKeyStore::default();
+    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A starts a library");
+    let b_library = folder.path().join("b.sqlite");
+    std::fs::copy(&a_library, &b_library).expect("A's library file is copied");
+    save_to(
+        &a_library,
+        Save {
+            notes_to_remove: vec![note_id(0)],
+            blocks_to_remove: vec![block_id(0, 0), block_id(0, 1)],
+            ..Save::default()
+        },
+    );
+    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A deletes note 0");
+    let mut b_keys = a_keys.another_device();
+
+    sync_library_file(&b_library, &mut b_keys, server.contract(), 2)
+        .expect("B joins with the copy");
+    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs");
+
+    assert_eq!(note_ids(&a_library), [note_id(1)]);
+    assert_eq!(note_ids(&b_library), [note_id(1)]);
+}

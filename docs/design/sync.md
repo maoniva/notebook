@@ -1034,8 +1034,8 @@ base otherwise, none staying queued (#268; the scripts `a-block-kept-beside-brin
 reads the note beside each pulled block, and, when it is gone here and queued, its notebook and its agreed blocks.
 
 **A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change queue) is
-not applied: the record stays, and is pushed as above. So is the deletion of a block whose note stays for a queued block
-of its own, when the note's deletion is in the same page or was kept before, so that the note comes back whole whether
+not applied: the record stays, and is pushed as above. So is the deletion of a block whose note stays for a block of
+its own that this device changed, when the note's deletion is in the same page or was kept before, so that the note comes back whole whether
 the deletion is pulled before the edit is pushed or after. Otherwise the record is removed, a note with its blocks, and
 its `sync_records` row with it.
 
@@ -1048,7 +1048,9 @@ its `sync_records` row with it.
   this device deleted, from their bases, as items of the same remote change, not queued, with nothing new agreed.
 - **A pulled deletion is kept**, its record staying queued with nothing agreed, when this device changed it; when it
   is a block whose note this device changed and the server deleted (in the same page, or kept so before); when it is
-  a note one of whose blocks is queued; and when it is a notebook that still holds a note. Kept records are pushed
+  a note one of whose blocks this device changed, by the test a block's own deletion uses (its payload differs from
+  its base), so that a note and its blocks are kept or removed together, and a block queued only because joining
+  queued every record keeps no note (#433); and when it is a notebook that still holds a note. Kept records are pushed
   with no expected version, answered `tombstone(version)`, which `write_version` stores with an empty base, and sent
   again against it. Storage queues an item that stays queued even when writing it changes nothing, so a block that
   comes back unchanged is pushed too.
