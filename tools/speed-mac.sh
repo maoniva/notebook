@@ -1,14 +1,17 @@
 #!/bin/sh
 # Takes on the Mac the part of `livetree task speed` that can be measured there, with the large generated library:
 # typing, through the host's driven window, since no key can be posted to the program from an agent's session
-# (docs/machines.md); saving, through `measure-saving`, as on Linux; and the cold open of the program on a later
-# launch, from process start to its first frame presented (docs/research/macos-scrolling/cold-open.py). Scrolling,
-# reading and the cold open on a first launch are measured elsewhere: scrolling on macOS by its scroll traces, the
-# first launch, which compiles the graphics card's shaders, by ticket #78 (ADR 0010).
+# (docs/machines.md); saving, through `measure-saving`, as on Linux; the Mac's two frame budgets, in three runs each
+# of a scroll of the notebook view, a scroll of the note list and typing, the app driving itself in a scroll trace
+# (`notebook-script-driver trace` and `frames`); and the cold open of the program, from process start to its first
+# frame presented, on the first launch after an install, with the Metal shader caches emptied, and on a later launch
+# (docs/research/macos-scrolling/cold-open.py). Scrolling against NSTextView is measured by
+# tools/compare-scrolling-mac.sh, and the arrangements for a first use by tools/first-use-mac.sh.
 #
 # The window opens on the display marked for agents, leased alone, as tools/mac-agent-display.sh does. Typing and
-# saving are reported against the budgets in xtask/src/speed_budgets.rs by `cargo xtask speed --logs`; the logs stay in
-# /var/tmp/notebook-rust/speed-mac.
+# saving are reported against the budgets in xtask/src/speed_budgets.rs by `cargo xtask speed --logs`, and the frame
+# budgets and cold opens against the same file's, which `cargo xtask speed-budget` prints; the logs stay in
+# /var/tmp/notebook-rust/speed-mac. It fails when any is over its budget.
 #
 # Run it at the top level, `livetree task --medium --requires-display agent --exclusive -- tools/speed-mac.sh`: a
 # lease of the display alone asked from inside another livetree task, as `livetree task speed` would ask it, is not
@@ -23,17 +26,22 @@ tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 refuse_protected_data_folder "$logs_folder"
 cold_open_launches=10
+cold_open_launches_after_install=5
+frame_runs="notebook-view-scroll note-list-scroll typing"
+runs_of_each=3
 
 cd "$repository_root"
 . tools/mac-agent-display.sh
-cargo build --locked --release -j 2 -p notebook-desktop -p notebook-test-support -p notebook-script-driver \
-    --bin notebook-desktop --bin generate-library --bin measure-saving --bin save-viewport-anchor \
-    --bin notebook-script-driver
+if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
+    cargo build --locked --release -j 2 -p notebook-desktop -p notebook-test-support -p notebook-script-driver \
+        -p xtask --bin notebook-desktop --bin generate-library --bin measure-saving --bin save-viewport-anchor \
+        --bin notebook-script-driver --bin xtask
+fi
 on_agent_display --exclusive "$0" "$@"
 
 large_library=$(target/release/generate-library large --if-missing | tail -n 1)
 rm -rf "$logs_folder"
-mkdir -p "$logs_folder/typing" "$logs_folder/saving"
+mkdir -p "$logs_folder/typing" "$logs_folder/saving" "$logs_folder/frames"
 for measured in typing saving; do
     cp "$large_library" "$logs_folder/$measured/library.sqlite"
     target/release/save-viewport-anchor large "$logs_folder/$measured/library.sqlite" 121 4100
@@ -43,8 +51,44 @@ run_on_agent_display target/release/notebook-script-driver type "$logs_folder/ty
     "$logs_folder/typing/typing.log"
 sleep 1.5
 target/release/measure-saving "$logs_folder/saving/library.sqlite" >"$logs_folder/saving/saving.log"
-cargo xtask speed typing saving --logs "$logs_folder"
+over=0
+cargo xtask speed typing saving --logs "$logs_folder" || over=1
 
 echo
-python3 docs/research/macos-scrolling/cold-open.py target/release/notebook-desktop "$large_library" \
-    "$cold_open_launches" later-launch
+drawing_budget=$(target/release/xtask speed-budget mac-frame-drawing)
+refreshes_budget=$(target/release/xtask speed-budget mac-refreshes-without-a-frame)
+for run in $frame_runs; do
+    number=1
+    while [ "$number" -le "$runs_of_each" ]; do
+        library=$logs_folder/frames/$run-$number.sqlite
+        cp "$large_library" "$library"
+        target/release/save-viewport-anchor large "$library" 121 4100
+        sleep 1.5
+        NOTEBOOK_FRAME_LOG=1 run_on_agent_display target/release/notebook-script-driver trace "$run" app "$library" \
+            "$logs_folder/frames/$run-$number-trace.txt" >/dev/null 2>"$logs_folder/frames/$run-$number-frame-log.txt"
+        target/release/notebook-script-driver frames "$logs_folder/frames/$run-$number-trace.txt" "$drawing_budget" \
+            "$refreshes_budget" || over=1
+        number=$((number + 1))
+    done
+done
+
+# Holds the median of a run of cold-open.py to the budget `cargo xtask speed-budget` prints for it.
+hold_cold_open() {
+    budget=$(target/release/xtask speed-budget "$1")
+    shift
+    python3 docs/research/macos-scrolling/cold-open.py target/release/notebook-desktop "$large_library" "$@" |
+        tee "$logs_folder/cold-open.txt"
+    median=$(tail -n 1 "$logs_folder/cold-open.txt" | cut -d ' ' -f 2)
+    if awk -v median="$median" -v budget="${budget#*=}" 'BEGIN { exit !(median <= budget) }'; then
+        echo "${budget%%=*}: the median $median ms is within ${budget#*=} ms"
+    else
+        echo "${budget%%=*}: the median $median ms is over ${budget#*=} ms"
+        over=1
+    fi
+}
+
+echo
+hold_cold_open mac-cold-open-after-install "$cold_open_launches_after_install" after-install --first
+echo
+hold_cold_open mac-cold-open-later-launch "$cold_open_launches" later-launch
+exit "$over"

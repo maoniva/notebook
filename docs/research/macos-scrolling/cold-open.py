@@ -3,20 +3,22 @@
 Usage: cold-open.py <binary> <library> <launches> <variant-label> [--first]
 Run it inside a lease of the display marked for agents, with HOST_WINDOW_REGION set from it
 (tools/mac-agent-display.sh): a launch counts only when its window was on that display.
-With --first, the bundled app's own Metal shader cache is deleted before each launch, as after an install.
+With --first, the Metal shader caches every unbundled program shares, which the program run from its build folder
+uses, are deleted before each launch, as after an install. The last line is the median, as `median <ms>`.
 """
 import os, re, shutil, signal, statistics, subprocess, sys, time
 
 binary, library, launches, label = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 first = "--first" in sys.argv
 cache_root = subprocess.run(["getconf", "DARWIN_USER_CACHE_DIR"], capture_output=True, text=True).stdout.strip()
-app_metal_cache = os.path.join(cache_root, "com.maoniva.notebook", "com.apple.metal")
+metal_caches = [os.path.join(cache_root, name) for name in ("com.apple.metal", "com.apple.metalfe")]
 scratch = f"/var/tmp/notebook-rust/cold-open/{label}"
 os.makedirs(scratch, exist_ok=True)
 totals, lines_kept = [], []
 for launch in range(launches + 1):
     if first:
-        shutil.rmtree(app_metal_cache, ignore_errors=True)
+        for cache in metal_caches:
+            shutil.rmtree(cache, ignore_errors=True)
     copy = os.path.join(scratch, "library.sqlite")
     for suffix in ("", "-wal", "-shm"):
         if os.path.exists(copy + suffix):
@@ -53,3 +55,4 @@ for launch in range(launches + 1):
     card = [l for l in log if l.startswith("graphics card ready")]
     print(f"{label} launch {launch}: {total:.1f} ms; {card[0].split('unix_ms=')[1] if card else ''}; " + "; ".join(l.split(":")[0] + " " + l.split("since_start_ms=")[1].split()[0] for l in log if "since_start_ms=" in l and not l.startswith("scroller")))
 print(f"{label}: median {statistics.median(totals):.1f} ms, fastest {min(totals):.1f}, slowest {max(totals):.1f}, of {len(totals)}")
+print(f"median {statistics.median(totals):.1f}")
