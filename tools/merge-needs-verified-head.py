@@ -125,7 +125,7 @@ def heads_to_merge(call: dict, folder: str) -> list[str]:
             raise Refusal("the merge names no expectedHeadSha, so whether verify passed on it is unknown")
         return [expected]
     if call.get("tool_name") == "Bash":
-        merges = gh_merge_arguments(tool_input.get("command", ""))
+        merges = gh_merge_arguments(tool_input.get("command") or "")
         heads = [pull_request_head(arguments, folder) for arguments in merges]
         return [head for head in heads if head]
     return []
@@ -147,8 +147,11 @@ def main() -> int:
     except Refusal as refusal:
         print(f"merge-needs-verified-head: {refusal}", file=sys.stderr)
         return 2
-    except ValueError as error:
-        print(f"merge-needs-verified-head: cannot read the tool call ({error}), so it is refused", file=sys.stderr)
+    except Exception as error:
+        print(
+            f"merge-needs-verified-head: the check failed ({type(error).__name__}: {error}), so the call is refused",
+            file=sys.stderr,
+        )
         return 2
     return 0
 

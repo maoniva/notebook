@@ -302,3 +302,63 @@ fn the_merge_tool_of_t3_code_is_checked_by_its_expected_head() {
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_call_the_check_cannot_follow_is_blocked_and_one_with_no_command_goes_through() {
+    let folder = scratch("unfollowable");
+    let missing_folder = folder.join("gone");
+    let heads_file = folder.join("work/.git/notebook-verified-heads");
+    fs::write(folder.join("pull-request-head"), head(&folder)).expect("the pull request's head");
+    fs::write(&heads_file, format!("{}\n", head(&folder))).expect("the verified heads");
+    fs::set_permissions(&heads_file, fs::Permissions::from_mode(0o000)).expect("unreadable heads");
+
+    let list = hook(&folder, "[\"gh pr merge 512\"]");
+    let no_command = hook(
+        &folder,
+        "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": null}}",
+    );
+    let unreadable_heads = hook(&folder, &bash_call("gh pr merge 512 --merge"));
+    let missing_cwd = hook(
+        &folder,
+        &format!(
+            "{{\"tool_name\": \"Bash\", \"cwd\": \"{}\", \"tool_input\": {{\"command\": \"gh pr merge 512\"}}}}",
+            missing_folder.display()
+        ),
+    );
+    fs::set_permissions(&heads_file, fs::Permissions::from_mode(0o644)).expect("readable heads");
+
+    assert_eq!(
+        (list.exit_code, list.printed.as_str()),
+        (
+            2,
+            "merge-needs-verified-head: the check failed (AttributeError: 'list' object has no attribute 'get'), \
+             so the call is refused\n"
+        )
+    );
+    assert_eq!((no_command.exit_code, no_command.printed.as_str()), (0, ""));
+    assert_eq!(
+        (unreadable_heads.exit_code, unreadable_heads.printed.as_str()),
+        (
+            2,
+            format!(
+                "merge-needs-verified-head: the check failed (PermissionError: [Errno 13] Permission denied: '{}'), \
+                 so the call is refused\n",
+                heads_file.display()
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(
+        (missing_cwd.exit_code, missing_cwd.printed.as_str()),
+        (
+            2,
+            format!(
+                "merge-needs-verified-head: the check failed (FileNotFoundError: [Errno 2] No such file or \
+                 directory: '{}'), so the call is refused\n",
+                missing_folder.display()
+            )
+            .as_str()
+        )
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
