@@ -266,7 +266,12 @@ wanted a frame is one after input that drew a frame, or one the trace's frame ti
 Measured on 5 December 2026 by `tools/speed-mac.sh` (#501), three runs at one sitting, on the same M1 Mac, display and
 library, at load averages of 4.2 to 8.4 (1, 5 and 15 minutes) over the sitting. The driven window now has the
 graphics card copy each frame as it is drawn and reads the copy back only when it asks for the image, after the frame
-log has noted the frame presented, so the time to the frame no longer holds Skia's wait for the graphics card.
+log has noted the frame presented, so the time to the frame no longer holds Skia's wait for the graphics card. The
+driven window still asks for the image after every frame it presents, so it waits for the graphics card to finish
+each frame before the next key: `KEY_TO_FRAME` there leaves out a frame queueing behind an earlier one the graphics
+card has not finished, which the app, reading nothing back, could meet. Reading the copy only when a caller asks for
+the image would need the script driver's host, which saves every frame presented and reads the image without
+changing the window, to read it otherwise.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
 |---|---|---|---|
