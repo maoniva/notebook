@@ -5,9 +5,7 @@ use geometry::Point;
 use host_contract::{FrameRequest, HostTime};
 use notebook_editor::{OpenSidebars, Sidebar};
 use notebook_model::{Id, NoteId, Time};
-use notebook_notes_sidebar::{
-    NoteDialog, NoteDialogAsks, NoteListBands, NoteListPlace, NoteListRows,
-};
+use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
 use notebook_store::NoteSummary;
 
 use super::sides_of;
@@ -84,8 +82,12 @@ impl NotebookApp {
         let kept_wakes = self.wakes;
         let requests_before = self.requests.len();
         let time = self.slide_for_warm_up(sidebar, slide, into_the_slide);
-        self.keep_note_list_in_place(time);
-        self.give_sample_notes_while_none_are_read(time);
+        let read = self
+            .library
+            .notebook()
+            .is_some_and(|notebook| !notebook.notes.is_empty());
+        let sample_notes = (!read).then(|| sample_notes(self.wall_time(self.last_event_time)));
+        self.keep_note_list_in_place_showing(time, sample_notes.as_deref());
         self.place_info_sidebar_for_frame(state, time);
         let time = shown.map_or(time, |shown| {
             self.show_for_warm_up(shown, time);
@@ -157,35 +159,6 @@ impl NotebookApp {
                     Some(OpenDialog::Note(NoteDialog::show(asks, theme, time)));
                 self.place_dialog();
             }
-        }
-    }
-
-    fn give_sample_notes_while_none_are_read(&mut self, time: HostTime) {
-        let read = self
-            .library
-            .notebook()
-            .is_some_and(|notebook| !notebook.notes.is_empty());
-        let Some(place) = self.notes_sidebar_place().filter(|_| !read) else {
-            return;
-        };
-        let now = self.wall_time(time);
-        let notes = sample_notes(now);
-        let note_order = self.model.note_order();
-        if let Some(note_list) = self.sidebars.note_list.as_mut() {
-            note_list.place(
-                NoteListPlace {
-                    content: place.content,
-                    shown: place.shown,
-                    sync_status_band: 0.0,
-                    bands: NoteListBands::Beside,
-                },
-                notes.len(),
-            );
-            note_list.give_rows(
-                (NoteListRows::Notes(&notes), note_order),
-                now,
-                &mut self.fonts,
-            );
         }
     }
 }
