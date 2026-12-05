@@ -21,6 +21,8 @@ pub struct RoundDone {
     pub remote_changes: Vec<usize>,
     /// How many records the server saved or deleted.
     pub records_pushed: usize,
+    /// How many pulls the engine sent.
+    pub pulls: usize,
     /// How many pushes the engine sent.
     pub pushes: usize,
     /// Whether the device crashed where it was asked to.
@@ -29,7 +31,7 @@ pub struct RoundDone {
     pub push_reply_lost: bool,
     /// Each sync status the engine told the app, in order.
     pub statuses: Vec<SyncStatus>,
-    /// How each round ended that the engine rested after, in order.
+    /// How each round the engine ran ended, in order.
     pub endings: Vec<RoundEnding>,
 }
 

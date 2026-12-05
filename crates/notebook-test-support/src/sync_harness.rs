@@ -260,6 +260,7 @@ impl DeviceEngine {
         self.rounds.want_round();
         let mut done = RoundDone::default();
         loop {
+            done.endings.extend(self.rounds.take_round_ending());
             let messages: Vec<ToEngine> = lock(&self.queues).to_engine.drain(..).collect();
             for message in messages {
                 self.rounds.take_message(message);
@@ -268,6 +269,7 @@ impl DeviceEngine {
             self.let_requests_take_time(end, &step);
             match step {
                 RoundStep::Pull(signed, request) => {
+                    done.pulls += 1;
                     let answer = server.pull(signed, &request);
                     self.rounds.take_pull_answer(answer);
                 }

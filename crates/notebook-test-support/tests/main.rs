@@ -15,6 +15,7 @@ mod pushing_records_past_the_size_limits;
 mod reading_while_scrolling;
 mod recipes;
 mod records_against_frame;
+mod rules_of_the_rounds;
 mod runner;
 mod saving_while_a_pull_is_applied;
 mod scratch_folders;
