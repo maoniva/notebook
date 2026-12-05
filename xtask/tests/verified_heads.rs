@@ -413,3 +413,35 @@ fn a_merge_written_another_way_is_still_checked() {
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn an_auto_merge_is_blocked_even_of_a_verified_head_and_turning_one_off_goes_through() {
+    let folder = scratch("auto-merge");
+    let verified = head(&folder);
+    fs::write(folder.join("pull-request-head"), &verified).expect("the pull request's head");
+    fs::write(
+        folder.join("work/.git/notebook-verified-heads"),
+        format!("{verified}\n"),
+    )
+    .expect("the verified heads");
+    let refused = "merge-needs-verified-head: an auto-merge merges whatever is pushed later, which verify has not \
+                   passed on; merge the verified head without auto\n";
+
+    let gh_auto = hook(&folder, &bash_call("gh pr merge 512 --auto --merge"));
+    let gh_disable = hook(&folder, &bash_call("gh pr merge 999 --disable-auto"));
+    let tool_auto = hook(
+        &folder,
+        &format!(
+            "{{\"tool_name\": \"mcp__t3-code__pull_request_merge\", \"tool_input\": {{\"number\": 512, \
+             \"expectedHeadSha\": \"{verified}\", \"auto\": true}}}}"
+        ),
+    );
+
+    assert_eq!((gh_auto.exit_code, gh_auto.printed.as_str()), (2, refused));
+    assert_eq!((gh_disable.exit_code, gh_disable.printed.as_str()), (0, ""));
+    assert_eq!(
+        (tool_auto.exit_code, tool_auto.printed.as_str()),
+        (2, refused)
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

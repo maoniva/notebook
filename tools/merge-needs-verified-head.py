@@ -8,8 +8,9 @@ pull request's head is a line of `notebook-verified-heads` in the repository's c
 is read with `gh pr view <it> -R maoniva/notebook --json headRefOid` (`-R` as the command gives it), and with no pull
 request named, the current branch's; the merge tool's is its `expectedHeadSha`, since the tool refuses to merge any
 other. A refusal exits with 2 and says why on its error output, which Claude Code shows the agent; so does any
-failure of the check itself. A pull request that cannot be read is refused, and `gh pr merge --help` goes through.
-A merge of a stack is refused, since its lower layers' heads are not named.
+failure of the check itself. A pull request that cannot be read is refused, and `gh pr merge --help` and
+`--disable-auto` go through. A merge of a stack is refused, since its lower layers' heads are not named, and so is
+an auto-merge (`--auto`, or the tool's `auto`), which would merge a later push.
 
 `gh` is found by its file's name, so `/usr/bin/gh` and `command gh` count, and flags between `pr` and `merge`, such
 as `-R`, are read. A `gh api` call that names a pull request's merge route or the GraphQL merge mutations is
@@ -43,7 +44,11 @@ GH_MERGE_OPTIONS_WITH_VALUES = {
     "-t",
     "--subject",
 }
-COMMAND_SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", ";;", "\n"}
+AUTO_MERGE_REFUSED = (
+    "an auto-merge merges whatever is pushed later, which verify has not passed on; merge the verified head "
+    "without auto"
+)
+COMMAND_SEPARATORS ={"&&", "||", ";", "|", "&", "(", ")", ";;", "\n"}
 MERGE_ROUTE = re.compile(r"pulls/[^/\s]+/merge|mergePullRequest|enablePullRequestAutoMerge", re.IGNORECASE)
 
 
@@ -126,8 +131,10 @@ def first_word_not_a_flag(words: list[str]) -> int | None:
 
 def pull_request_head(arguments: list[str], folder: str) -> str | None:
     """The head of the pull request `gh pr merge` is given, or None when it only asks for help."""
-    if "--help" in arguments or "-h" in arguments:
+    if "--help" in arguments or "-h" in arguments or "--disable-auto" in arguments:
         return None
+    if "--auto" in arguments:
+        raise Refusal(AUTO_MERGE_REFUSED)
     named = None
     repository = REPOSITORY
     skip_value = False
@@ -160,6 +167,8 @@ def heads_to_merge(call: dict, folder: str) -> list[str]:
     """The heads the tool call would merge."""
     tool_input = call.get("tool_input") or {}
     if call.get("tool_name") == MERGE_TOOL:
+        if tool_input.get("auto"):
+            raise Refusal(AUTO_MERGE_REFUSED)
         if tool_input.get("stack"):
             raise Refusal("a merge of a stack merges heads this check cannot see; merge each pull request on its own")
         expected = tool_input.get("expectedHeadSha")
