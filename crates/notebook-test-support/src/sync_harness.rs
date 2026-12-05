@@ -11,7 +11,9 @@ use host_test::TestKeyStore;
 use notebook_app::{KeyStoreServices, key_store_answer};
 use notebook_store::{PartWorkSender, RequestNumber, Storage, StorageAnswer, StorageRequest};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync::{EngineSources, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob, SyncRounds};
+use notebook_sync::{
+    EngineSources, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob, SyncRounds, library_key_of,
+};
 use notebook_sync_contract::{
     EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
@@ -365,8 +367,7 @@ pub fn library_key(key_store: &mut TestKeyStore, library: LibraryId) -> Option<L
     let secret = secrets
         .into_iter()
         .find(|secret| secret.account == library.to_text())?;
-    let (_form, bytes) = secret.bytes.0.split_first()?;
-    Some(LibraryKey::new(bytes.try_into().ok()?))
+    library_key_of(&notebook_sync_contract::SecretBytes(secret.bytes.0))
 }
 
 /// Brings the library file at `library_file` in step with the server before any app opens it, with the key store
