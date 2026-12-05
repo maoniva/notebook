@@ -3,6 +3,7 @@
 //! state machine with no input or output of its own ([`SyncRounds`]); the part work it runs on the storage thread
 //! ([`SyncPartWork`]) and the receipt of a remote change ([`SyncReceipt`]); and its file part in the library file,
 //! [`SYNC_FILE_PART`], whose tables only this crate reads and writes. `docs/design/sync.md` holds the design.
+#![warn(unnameable_types)]
 
 mod access;
 mod account;

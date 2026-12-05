@@ -131,9 +131,7 @@ fn write_library_key(library_hex: &str, item: &str) -> KeyStoreAsked {
 }
 
 fn library_key_item(byte: u8) -> Vec<u8> {
-    let mut value = vec![1];
-    value.extend_from_slice(&[byte; 16]);
-    value
+    [[1].as_slice(), &[byte; 16]].concat()
 }
 
 struct LaunchedDevice {
@@ -258,8 +256,7 @@ fn a_device_key_item_of_another_form_is_not_taken_and_the_round_fails_on_the_dev
     let mut server = HarnessServer::default();
     let folder = ScratchFolder::new("tests/joining-device-key-of-another-form").expect("a folder");
     let mut keys = TestKeyStore::default();
-    let mut other_form = vec![2];
-    other_form.extend_from_slice(&[7; 32]);
+    let other_form = [[2].as_slice(), &[7; 32]].concat();
     write_key_store_item(&mut keys, KeyStore::DeviceKey, "device", other_form);
     let mut device = LaunchedDevice::on(&empty_library_file(&folder, "a.sqlite"), 1);
 
@@ -312,18 +309,13 @@ fn a_library_key_item_skipped_starts_a_library(folder_name: &str, item: Vec<u8>)
 
 #[test]
 fn a_library_key_of_another_form_is_skipped_and_the_device_starts_a_library() {
-    let mut other_form = vec![2];
-    other_form.extend_from_slice(&[7; 16]);
-    a_library_key_item_skipped_starts_a_library(
-        "tests/joining-key-item-of-another-form",
-        other_form,
-    );
+    let other_form = [[2].as_slice(), &[7; 16]].concat();
+    a_library_key_item_skipped_starts_a_library("tests/joining-key-of-another-form", other_form);
 }
 
 #[test]
 fn a_library_key_of_the_form_but_one_byte_short_is_skipped_and_the_device_starts_a_library() {
-    let mut short = vec![1];
-    short.extend_from_slice(&[7; 15]);
+    let short = [[1].as_slice(), &[7; 15]].concat();
     a_library_key_item_skipped_starts_a_library("tests/joining-key-item-one-byte-short", short);
 }
 

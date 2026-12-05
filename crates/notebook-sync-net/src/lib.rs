@@ -6,6 +6,7 @@
 //!
 //! A program finds the server's address with [`SyncServerAddress::for_program`] and starts the engine with
 //! [`start_program_sync`]; the engine takes the time and random bytes from the system ([`SystemSources`]). `docs/design/sync.md`, "The sync thread", holds the design.
+#![warn(unnameable_types)]
 
 mod backoff;
 mod engine_link;
