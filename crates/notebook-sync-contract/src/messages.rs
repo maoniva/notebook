@@ -1,12 +1,27 @@
 use notebook_store::{ContentId, RemoteChange};
 
-pub use notebook_model::SyncStatus;
-
 use crate::key_store::{KeyStoreAnswer, KeyStoreRequest};
 
 /// The number an engine gives each remote change it sends, which the app's answer carries back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RemoteChangeNumber(pub u64);
+
+/// How sync stands, as the engine tells the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncStatus {
+    /// Every change on this device is sent, and every change on the server is here.
+    UpToDate,
+    /// A round is under way, or the device is joining a library.
+    Syncing,
+    /// The server cannot be reached; changes wait.
+    Offline,
+    /// The server refuses, is over a limit, or fails; changes wait.
+    Unavailable,
+    /// Some records could not be read.
+    SomeUnreadable,
+    /// Some records are of a newer format than this app reads.
+    NewerFormat,
+}
 
 /// A message from the app to the engine.
 #[derive(Debug, PartialEq, Eq)]
@@ -33,7 +48,7 @@ pub enum ToEngine {
 /// A message from the engine to the app.
 #[derive(Debug)]
 pub enum ToApp {
-    /// The sync status to show; the newest is the one shown.
+    /// How sync stands now; the app keeps the newest.
     Status(SyncStatus),
     /// Content from another device, to take in.
     RemoteChange {

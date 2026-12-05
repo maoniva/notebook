@@ -31,7 +31,6 @@ pub struct ShownSidebars {
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     pub(super) search_field: Option<notebook_notes_sidebar::SearchField>,
-    pub(super) sync_status_line: Option<notebook_notes_sidebar::SyncStatusLine>,
     pub(super) strip_keyboard: Option<interface_kit::Eased>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,

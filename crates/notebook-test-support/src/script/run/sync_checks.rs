@@ -18,12 +18,12 @@ impl ScriptRun {
     pub(super) fn take_sync_step(&mut self, step: &SyncStep) -> Result<(), String> {
         match step {
             SyncStep::ExpectSyncStatus(expected) => {
-                let line = self.host.app().sync_status_line();
-                if line == expected.as_deref() {
+                let status = self.host.app().sync_status();
+                if status == *expected {
                     Ok(())
                 } else {
                     Err(format!(
-                        "expected the sync status line {expected:?}, but it is {line:?}"
+                        "expected the sync status {expected:?}, but it is {status:?}"
                     ))
                 }
             }

@@ -1,6 +1,6 @@
 [package]
 name = "notebook-notes-sidebar"
-description = "What the notes sidebar shows: its header, the notebook switcher, search, the note list and the sync status line."
+description = "What the notes sidebar shows: its header, the notebook switcher, search and the note list."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
