@@ -1,4 +1,5 @@
 use sync_protocol::Timestamp;
+use sync_test_server::contract::EVERY_SCENARIO;
 use sync_test_server::{MemoryServer, ServerSettings};
 
 use crate::contract_scenarios;
@@ -27,4 +28,21 @@ fn the_settings_are_the_workers_deployed_ones() {
     };
 
     assert_eq!(ServerSettings::DEPLOYED, deployed);
+}
+
+#[test]
+fn every_scenario_is_the_design_notes_numbers() {
+    let numbers: Vec<&str> = EVERY_SCENARIO
+        .iter()
+        .map(|(name, _)| name.get(9..11).unwrap_or(name))
+        .collect();
+
+    assert_eq!(
+        numbers,
+        [
+            "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14",
+            "16", "17", "18", "19", "20", "21", "24", "25", "26", "28", "29", "30", "31", "32",
+            "33", "34", "35", "36",
+        ]
+    );
 }
