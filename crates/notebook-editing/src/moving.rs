@@ -3,7 +3,7 @@ use std::ops::Range;
 use notebook_model::{BlockId, NoteBlock, OrderKey, Selection};
 
 use crate::edit::{LoadedRun, MoveDirection, PlannedEdit, Refusal};
-use crate::note_blocks::{NoteBlocks, plan_in_each_note, rebuilt};
+use crate::note_blocks::{NoteBlocks, plan_in_each_note};
 
 pub fn plan_block_moves(
     run: LoadedRun<'_>,
@@ -114,7 +114,7 @@ fn moved_past(
             order_key = Some(key.clone());
             NoteBlock {
                 note: note_block.note,
-                block: rebuilt(&note_block.block, |parts| parts.order_key = key),
+                block: note_block.block.clone().with_order_key(key),
             }
         })
         .collect();

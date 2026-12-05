@@ -270,6 +270,25 @@ fn a_block_text_cannot_hold_any_character_at_which_a_line_must_break() {
 }
 
 #[test]
+fn a_block_under_a_new_order_key_keeps_everything_else() {
+    let text = "Hello world";
+    let mut first = parts(text, vec![span(text, 0, 5, Formats::BOLD)]);
+    first.kind = Kind::Checkbox { checked: true };
+    first.indent = Indent::new(3).expect("3 is an indent");
+    let block = Block::new(first).expect("a valid block");
+    let new_key = OrderKey::from_bytes(vec![0x42]).expect("an order key");
+
+    let moved = block.clone().with_order_key(new_key);
+
+    assert_eq!(moved.order_key().as_bytes(), [0x42]);
+    assert_eq!(moved.id(), block.id());
+    assert_eq!(moved.kind(), Kind::Checkbox { checked: true });
+    assert_eq!(moved.indent().get(), 3);
+    assert_eq!(moved.text(), "Hello world");
+    assert_eq!(moved.spans(), [span(text, 0, 5, Formats::BOLD)]);
+}
+
+#[test]
 fn a_line_break_an_older_build_kept_in_a_block_text_reads_as_a_space_and_the_spans_move_with_it() {
     let text = "one\u{2028}two";
     let kept = parts(

@@ -282,6 +282,13 @@ impl Block {
         self
     }
 
+    /// The same block at the order key `order_key`: its id, kind, indent, text and spans as they are.
+    #[must_use]
+    pub fn with_order_key(mut self, order_key: OrderKey) -> Self {
+        self.0.order_key = order_key;
+        self
+    }
+
     /// The values the block was built from.
     #[must_use]
     pub fn into_parts(self) -> BlockParts {
