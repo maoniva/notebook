@@ -67,7 +67,9 @@ pub fn queued_records(part_work: &PartWorkSender) -> Vec<ContentId> {
         )))
         .expect("the storage thread runs");
     match answered.recv().expect("the part work is answered") {
-        Ok(PartWorkAnswer::ChangeQueue(rows)) => rows.into_iter().map(|row| row.change.id).collect(),
+        Ok(PartWorkAnswer::ChangeQueue(rows)) => {
+            rows.into_iter().map(|row| row.change.id).collect()
+        }
         other => panic!("the change queue is not read: {other:?}"),
     }
 }

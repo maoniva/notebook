@@ -6,6 +6,7 @@ mod display_list_reading;
 mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
+mod how_a_round_ended;
 mod measuring_refusals;
 mod other_hosts;
 mod pushing_against_a_copy_that_cannot_be_read;

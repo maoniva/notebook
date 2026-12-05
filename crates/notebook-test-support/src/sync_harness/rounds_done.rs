@@ -1,3 +1,4 @@
+use notebook_sync::RoundEnding;
 use notebook_sync_contract::SyncStatus;
 
 /// Where a round the harness steps stops.
@@ -28,6 +29,8 @@ pub struct RoundDone {
     pub push_reply_lost: bool,
     /// Each sync status the engine told the app, in order.
     pub statuses: Vec<SyncStatus>,
+    /// How each round ended that the engine rested after, in order.
+    pub endings: Vec<RoundEnding>,
 }
 
 impl RoundDone {

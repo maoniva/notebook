@@ -2,7 +2,8 @@ use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{PushReply, ServerAnswer, ServerRecord};
 
 use super::{
-    AfterApplying, PUSHED_RECORDS_WRITTEN, QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds,
+    AfterApplying, PUSHED_RECORDS_WRITTEN, QUEUE_ROWS_READ, RoundEnding, RoundState, RoundStep,
+    SyncRounds,
 };
 use crate::part_work::{PushedRecord, QueuedRecord, SyncPartWork};
 use crate::pulling::{PulledRecord, opened_records};
@@ -36,6 +37,7 @@ impl SyncRounds {
         self.starter = None;
         if pass > PUSH_PASSES {
             self.state = RoundState::Resting;
+            self.ending = Some(RoundEnding::WithoutFailure);
             return;
         }
         self.read_queue(pass, PushBatch::default(), ChangeNumber(0));

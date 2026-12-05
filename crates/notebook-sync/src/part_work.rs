@@ -301,7 +301,9 @@ fn queue_beside_tombstone(
     };
     let mut beside = Vec::new();
     if after.is_none() {
-        if let Some(Content::Note(stored)) = transaction.read_content(ContentId::Note(note))?.content {
+        if let Some(Content::Note(stored)) =
+            transaction.read_content(ContentId::Note(note))?.content
+        {
             beside.push(ContentId::Notebook(stored.notebook));
         }
         beside.push(ContentId::Note(note));

@@ -6,7 +6,7 @@ use notebook_store::{ContentId, StoreError};
 use notebook_sync_contract::{RemoteChangeNumber, SyncStatus, ToApp, ToEngine};
 use sync_protocol::{
     Cursor, Generation, LibraryId, PullReply, PullRequest, PushRequest, Sequence, ServerAnswer,
-    ServerRecord, SignedIn, Timestamp,
+    ServerFailure, ServerRecord, SignedIn, Timestamp,
 };
 
 use crate::access::SyncAccess;
@@ -55,6 +55,17 @@ const FIRST_CURSOR: Cursor = Cursor {
     floor: Sequence::SMALLEST,
 };
 
+/// How a round ended, which whoever steps the rounds backs off on (`docs/design/sync.md`, "Rounds").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RoundEnding {
+    /// Without a failure, which starts the backoff's doublings again.
+    WithoutFailure,
+    /// On the server's failure: no reply, a refusal the rounds do not handle, or a reply that breaks the protocol.
+    ServerFailed(ServerFailure),
+    /// On a failure on this device: storage, the key store, or an answer that does not fit what the rounds asked.
+    DeviceFailed,
+}
+
 /// What the rounds want done next, which whoever steps them does and answers.
 #[derive(Debug)]
 pub enum RoundStep {
@@ -101,6 +112,7 @@ pub struct SyncRounds {
     next_change: u64,
     generation: Generation,
     progress: RoundProgress,
+    ending: Option<RoundEnding>,
 }
 
 #[derive(Debug, Default)]
@@ -113,6 +125,7 @@ struct RoundProgress {
     left_out_of_pushes: Vec<ContentId>,
     sent_unchanged: Vec<ContentId>,
     notes_touched: Vec<NoteId>,
+    server_failure: Option<ServerFailure>,
 }
 
 impl fmt::Debug for SyncRounds {
@@ -219,6 +232,7 @@ impl SyncRounds {
             next_change: 1,
             generation: Generation::SMALLEST,
             progress: RoundProgress::default(),
+            ending: None,
         }
     }
 
@@ -256,6 +270,11 @@ impl SyncRounds {
     pub const fn read_key_store_again(&mut self) {
         self.connect_wanted = true;
         self.round_wanted = true;
+    }
+
+    /// How the round that ended last ended, once, so that whoever steps the rounds backs off on it.
+    pub const fn take_round_ending(&mut self) -> Option<RoundEnding> {
+        self.ending.take()
     }
 
     /// Asks for a round, as the server saying another device changed something does.
@@ -307,6 +326,16 @@ impl SyncRounds {
 
     fn end_round(&mut self, status: SyncStatus) {
         self.state = RoundState::Resting;
+        let server_failure = self.progress.server_failure.take();
+        self.ending = Some(match status {
+            SyncStatus::Offline | SyncStatus::Unavailable => {
+                server_failure.map_or(RoundEnding::DeviceFailed, RoundEnding::ServerFailed)
+            }
+            SyncStatus::UpToDate
+            | SyncStatus::Syncing
+            | SyncStatus::SomeUnreadable
+            | SyncStatus::NewerFormat => RoundEnding::WithoutFailure,
+        });
         self.tell_status(status);
     }
 

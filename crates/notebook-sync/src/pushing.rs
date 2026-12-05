@@ -1,7 +1,7 @@
 use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{
-    CLIENT_PUSH_PAYLOAD_BYTES, Generation, PUSH_RECORDS, PushReply, PushRequest,
-    PushResult, RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord,
+    CLIENT_PUSH_PAYLOAD_BYTES, Generation, PUSH_RECORDS, PushReply, PushRequest, PushResult,
+    RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord,
 };
 
 use crate::access::SyncAccess;

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use notebook_store::{PartWorkSender, StoreError};
 use notebook_sync::{PartWorkAnswer, RoundStep, SyncPartWork, SyncPartWorkJob, SyncRounds};
 use notebook_sync_contract::{SyncEngine, ToEngine};
-use sync_protocol::{ServerAnswer, ServerFailure, ServerFrame, SignedIn, SocketEvent, SyncServer};
+use sync_protocol::{ServerFailure, ServerFrame, SignedIn, SocketEvent, SyncServer};
 
 use crate::backoff::Backoff;
 use crate::engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
@@ -56,8 +56,6 @@ pub fn start_sync_thread(
         arrivals_sender: arrivals_sender.clone(),
         in_front: false,
         closed: false,
-        round_under_way: false,
-        round_failure: None,
         round_backoff: Backoff::default(),
         round_retry_at: None,
         key_store_read_at: None,
@@ -89,8 +87,6 @@ struct SyncThread {
     arrivals_sender: Sender<Arrival>,
     in_front: bool,
     closed: bool,
-    round_under_way: bool,
-    round_failure: Option<ServerFailure>,
     round_backoff: Backoff,
     round_retry_at: Option<Instant>,
     key_store_read_at: Option<Instant>,
@@ -137,21 +133,17 @@ impl SyncThread {
             match self.rounds.next_step() {
                 RoundStep::Pull(signed, request) => {
                     let answer = self.server.pull(signed, &request);
-                    self.note_answer(&answer);
                     self.rounds.take_pull_answer(answer);
                 }
                 RoundStep::Push(signed, request) => {
                     let answer = self.server.push(signed, &request);
-                    self.note_answer(&answer);
                     self.rounds.take_push_answer(answer);
                 }
                 RoundStep::Account(request) => {
                     let answer = request.ask(&mut self.server);
-                    self.note_answer(&answer);
                     self.rounds.take_account_answer(answer);
                 }
                 RoundStep::RunPartWork(work) => {
-                    self.round_under_way = true;
                     let answer = self.run_part_work(work);
                     self.rounds.take_part_work_answer(answer);
                 }
@@ -177,17 +169,11 @@ impl SyncThread {
         }
     }
 
-    fn note_answer<T>(&mut self, answer: &ServerAnswer<T>) {
-        self.round_under_way = true;
-        self.round_failure = answer.as_ref().err().cloned();
-    }
-
     fn round_rested(&mut self) {
-        if !std::mem::take(&mut self.round_under_way) {
+        let Some(ending) = self.rounds.take_round_ending() else {
             return;
-        }
-        let failure = self.round_failure.take();
-        let wait = self.round_backoff.wait_after_round(failure.as_ref());
+        };
+        let wait = self.round_backoff.wait_after_round(&ending);
         if let Some(wait) = wait.filter(|_| self.in_front) {
             self.round_retry_at = Some(Instant::now() + wait);
         }

@@ -170,10 +170,9 @@ impl SyncRounds {
             let notes = std::mem::replace(touched, rest);
             applying.awaited = Awaited::NotesWithoutBlocks;
             self.state = RoundState::Applying(applying);
-            self.steps
-                .push_back(RoundStep::RunPartWork(SyncPartWork::ReadNotesWithoutBlocks(
-                    notes,
-                )));
+            self.steps.push_back(RoundStep::RunPartWork(
+                SyncPartWork::ReadNotesWithoutBlocks(notes),
+            ));
             return;
         }
         match applying.cursor {

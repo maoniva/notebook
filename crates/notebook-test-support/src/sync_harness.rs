@@ -318,7 +318,10 @@ impl DeviceEngine {
                     self.tell_app(message, app)?;
                 }
                 RoundStep::Wait => self.wait_for_the_app(app)?,
-                RoundStep::Rest => return Ok(done),
+                RoundStep::Rest => {
+                    done.endings.extend(self.rounds.take_round_ending());
+                    return Ok(done);
+                }
             }
         }
     }

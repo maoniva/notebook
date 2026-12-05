@@ -570,6 +570,9 @@ its backoff. One round runs at a time; a reason that comes during a round starts
 - **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
   `retryAfter` the server gave; every other refusal, `internal` and `quotaExceeded` among them, and a reply that
   breaks the protocol double from 30 s to 15 minutes, since the device can do nothing about any of them sooner. A
+  round that fails on the device, in storage or the key store, or on an answer that does not fit what the round asked,
+  waits as a refusal does, from 30 s doubling to 15 minutes. `SyncRounds` says how each round ended
+  (`RoundEnding`), and the sync thread backs off on that, not on the last answer it saw. A
   round that ends without a failure starts the doublings again, and a request answered in a round that then fails
   does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
   once.
