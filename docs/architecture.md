@@ -398,11 +398,15 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## Threads and launch
 
-Two threads, two more when the program syncs, and no async runtime (ADR 0008):
+Two threads, a third once a worker value is made, two more when the program syncs, and no async runtime
+(ADR 0008):
 
 - **Interface thread:** the host's main thread. The open library, the editor, layout and display lists live here.
 - **Storage thread:** owns the one database connection. Requests go in and replies come back as messages. A file
   part's crate sends it part work on the same channel, which answers by itself (`docs/design/storage.md`).
+- **Worker thread:** the interface kit's, in `reactive-values`, started by the first worker value, not at launch. It
+  runs pure computation for worker values one piece at a time and answers through the host's wake
+  (`docs/design/components.md`, "Worker values").
 - **Sync thread** and **socket thread**, in `notebook-sync-net`, only when the program has a sync server's address:
   the first runs the rounds, blocking on each request, and the second blocks reading the WebSocket
   (`docs/design/sync.md`, "The sync thread").

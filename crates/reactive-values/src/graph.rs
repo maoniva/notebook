@@ -1,11 +1,15 @@
 use std::cell::{Cell, RefCell};
 use std::panic::Location;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use crate::arena::ArenaValue;
 use crate::set_up;
 
 const FIRST_REVISION: u64 = 1;
+
+/// How long a derived value may run in a debug build. It is to be set from a measurement of the debug build (#334).
+const TIME_LIMIT: Duration = Duration::from_millis(4);
 
 struct DerivedRun {
     name: &'static str,
@@ -71,7 +75,7 @@ impl Drop for RunningStackPopped {
 }
 
 /// Runs `compute` as the derived value `name`, recording what it reads. Values cannot be made while it runs. A panic
-/// out of it ends the run.
+/// out of it ends the run. In a debug build, a run longer than the time limit panics naming the value.
 pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, Sources) {
     GRAPH.with(|graph| {
         graph.running.borrow_mut().push(DerivedRun {
@@ -80,7 +84,11 @@ pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, 
         });
     });
     let ended = RunningStackPopped;
+    let started = cfg!(debug_assertions).then(Instant::now);
     let value = set_up::outside_set_up(compute);
+    if let Some(started) = started {
+        refuse_run_past_time_limit(name, started.elapsed());
+    }
     let reads = GRAPH.with(|graph| {
         graph
             .running
@@ -108,4 +116,12 @@ pub fn refuse_write_while_running(value_name: &str, written_at: &Location<'stati
             set_up::file_and_line(written_at)
         );
     }
+}
+
+fn refuse_run_past_time_limit(name: &str, ran_for: Duration) {
+    assert!(
+        ran_for <= TIME_LIMIT,
+        "the derived value `{name}` ran longer than the time limit of {} ms: move its work into a worker value",
+        TIME_LIMIT.as_millis()
+    );
 }

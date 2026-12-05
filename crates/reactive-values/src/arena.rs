@@ -14,6 +14,10 @@ pub trait ArenaValue: Any {
     fn changed_at(&self) -> u64;
     /// For a derived value that is up to date, the value's name when working it out again gives another result.
     fn differs_when_worked_out_again(&self) -> Option<&'static str>;
+    /// For a worker value, takes in the answers waiting for it; whether its state changed.
+    fn take_in_answers(&self) -> bool {
+        false
+    }
     fn mark_dropped(&self);
     fn as_any(&self) -> &dyn Any;
 }

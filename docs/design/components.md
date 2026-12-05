@@ -94,17 +94,31 @@ missed read.
   value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
-- **The time limit** (#325): a derived value that runs longer than a set time panics in debug builds and fails on the
-  test host, with its name. It starts at 4 ms and is set by measurement.
+- **The time limit** (#325): a derived value, or a worker value's inputs, that runs longer than the limit panics in
+  debug builds, which fails a script on the test host, naming the value. The limit is 4 ms, in one place in
+  `graph.rs`, until #334 sets it from a measurement of the debug build. Release builds time nothing.
 
 ### Worker values
 
 A **worker value** is made from a function of tracked inputs and a piece of work (#325). Its states are **ready**
-with a value and **pending** with the last ready value, if any; a failure is in the work's own result. The work runs
-on the kit's worker thread, or on the app's storage thread for work that reads the library, and answers with its
-request's number; the host's wake brings the interface thread round, where the kit writes the answer. An answer to a
-request that is no longer the latest is dropped, and the work can check a flag to stop early. An answer already there
-when the work starts is taken in within the same frame. A worker value holds exactly what its view shows.
+with the answer to its latest request and **pending** with the last ready value, if any; a failure is in the work's
+own result. It holds exactly what its view shows.
+
+- **Requests.** The inputs' function is tracked as a derived value's is, and runs again only when read after a source
+  changed. Each time its result differs from the last request's inputs, the worker value sends a new request with the
+  next number and becomes pending. Equal inputs send nothing.
+- **Where the work runs.** `worker(name, inputs, work)` runs `work` on the kit's one worker thread, which the first
+  worker value starts, for pure computation. `worker_on(name, inputs, send_request)` hands each request to the
+  caller, which sends it where the work runs, such as the app's storage thread for work that reads the library
+  (ADR 0008, ADR 0012); the graph never learns what storage is. There is no async runtime.
+- **The answering path.** The work answers on its own thread through the request, with the request's number. The
+  answer waits in the worker value's channel, and the wake the kit gives with `set_wake`, the host's, brings the
+  interface thread round, where `take_in_answers` writes it and stamps the value. A read of a worker value also takes
+  in what waits, so an answer already there when the work starts is taken in within the same frame.
+- **A stale answer.** An answer to a request that is no longer the latest, or to a worker value whose scope was
+  dropped, is dropped. A newer request or the drop sets the old request's stop flag, which the work can check to stop
+  early.
+- **The check switch** works out a worker value's inputs again and fails when they differ from the latest request's.
 
 ## Views and components
 

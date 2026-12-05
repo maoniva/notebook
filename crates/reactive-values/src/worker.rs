@@ -1,0 +1,383 @@
+use std::any::Any;
+use std::cell::{Cell, RefCell};
+use std::marker::PhantomData;
+use std::panic::Location;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, OnceLock};
+use std::thread;
+
+use crate::arena::{self, ArenaValue, DROPPED, ValueId, live_arena_values};
+use crate::graph::{self, Sources, next_stamp, record_read, run_recording};
+use crate::reactive::ValueData;
+use crate::read::Readable;
+
+/// What a worker value holds: the answer to its latest request, or, while that work runs, the last answer it took in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorkerState<T> {
+    /// The answer to the latest request.
+    Ready(T),
+    /// The latest request is not answered yet; the last ready value, if there was one.
+    Pending(Option<T>),
+}
+
+/// A flag the work can check to stop early: it is set once a newer request is made or the worker value is dropped.
+#[derive(Clone, Debug, Default)]
+pub struct StopFlag(Arc<AtomicBool>);
+
+impl StopFlag {
+    /// Whether the work's answer is no longer wanted.
+    #[must_use]
+    pub fn stop_asked(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    fn ask_to_stop(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+type Wake = Arc<dyn Fn() + Send + Sync>;
+
+thread_local! {
+    static WAKE: RefCell<Option<Wake>> = const { RefCell::new(None) };
+}
+
+/// Sets what brings this thread round when work answers a worker value made on it. The kit gives the host's wake.
+pub fn set_wake(wake: impl Fn() + Send + Sync + 'static) {
+    WAKE.set(Some(Arc::new(wake)));
+}
+
+/// A worker value's request for work, sent to the thread that does it. It answers from there through
+/// [`WorkRequest::answer`].
+pub struct WorkRequest<I, T> {
+    inputs: I,
+    number: u64,
+    stop_flag: StopFlag,
+    answers: Sender<(u64, T)>,
+    wake: Option<Wake>,
+}
+
+impl<I: std::fmt::Debug, T> std::fmt::Debug for WorkRequest<I, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkRequest")
+            .field("inputs", &self.inputs)
+            .field("number", &self.number)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<I, T> WorkRequest<I, T> {
+    /// What the work is asked to work on.
+    #[must_use]
+    pub const fn inputs(&self) -> &I {
+        &self.inputs
+    }
+
+    /// The request's number: each request of a worker value has the next one, from 1.
+    #[must_use]
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+
+    /// The flag set once this request is no longer the latest.
+    #[must_use]
+    pub const fn stop_flag(&self) -> &StopFlag {
+        &self.stop_flag
+    }
+
+    /// Gives the answer to the interface thread and wakes it. An answer to a request that is no longer the latest, or
+    /// to a worker value that was dropped, is dropped there.
+    pub fn answer(self, answer: T) {
+        if self.answers.send((self.number, answer)).is_ok()
+            && let Some(wake) = &self.wake
+        {
+            wake();
+        }
+    }
+}
+
+/// The part of a worker value that knows the type of its inputs: it works them out and sends requests.
+trait AskForWork<T> {
+    /// Works out the inputs again, keeping them when they differ from the last requested; whether they did.
+    fn inputs_changed(&self, name: &'static str) -> (bool, Sources);
+    fn send_request(&self, number: u64, stop_flag: StopFlag, answers: Sender<(u64, T)>);
+    fn inputs_differ_when_worked_out_again(&self, name: &'static str) -> bool;
+}
+
+struct Asking<I, T> {
+    inputs: Box<dyn Fn() -> I>,
+    send_request: Box<dyn Fn(WorkRequest<I, T>)>,
+    requested: RefCell<Option<I>>,
+}
+
+impl<I: Clone + PartialEq, T> AskForWork<T> for Asking<I, T> {
+    fn inputs_changed(&self, name: &'static str) -> (bool, Sources) {
+        let (inputs, sources) = run_recording(name, &self.inputs);
+        let mut requested = self.requested.borrow_mut();
+        let changed = requested.as_ref() != Some(&inputs);
+        if changed {
+            *requested = Some(inputs);
+        }
+        (changed, sources)
+    }
+
+    fn send_request(&self, number: u64, stop_flag: StopFlag, answers: Sender<(u64, T)>) {
+        let inputs = self
+            .requested
+            .borrow()
+            .clone()
+            .expect("a request is sent after its inputs were worked out");
+        (self.send_request)(WorkRequest {
+            inputs,
+            number,
+            stop_flag,
+            answers,
+            wake: WAKE.with_borrow(Clone::clone),
+        });
+    }
+
+    fn inputs_differ_when_worked_out_again(&self, name: &'static str) -> bool {
+        let (again, _sources) = run_recording(name, &self.inputs);
+        self.requested.borrow().as_ref() != Some(&again)
+    }
+}
+
+struct WorkerNode<T> {
+    name: &'static str,
+    asking: Box<dyn AskForWork<T>>,
+    sources: RefCell<Sources>,
+    up_to_date_at: Cell<u64>,
+    latest_number: Cell<u64>,
+    latest_stop_flag: RefCell<StopFlag>,
+    answers: Receiver<(u64, T)>,
+    answer_sender: Sender<(u64, T)>,
+    state: RefCell<WorkerState<T>>,
+    changed_at: Cell<u64>,
+    dropped: Cell<bool>,
+}
+
+impl<T: PartialEq + 'static> WorkerNode<T> {
+    fn bring_up_to_date(&self) -> u64 {
+        let now = graph::revision();
+        let up_to_date_at = self.up_to_date_at.get();
+        if up_to_date_at != now {
+            if up_to_date_at == 0 || self.sources.borrow().changed_since(up_to_date_at) {
+                let (changed, sources) = self.asking.inputs_changed(self.name);
+                *self.sources.borrow_mut() = sources;
+                if changed {
+                    self.request();
+                }
+            }
+            self.up_to_date_at.set(now);
+        }
+        self.take_in_waiting_answers();
+        self.changed_at.get()
+    }
+
+    fn request(&self) {
+        let number = self.latest_number.get() + 1;
+        self.latest_number.set(number);
+        let stop_flag = StopFlag::default();
+        self.latest_stop_flag.replace(stop_flag.clone()).ask_to_stop();
+        self.mark_pending();
+        self.asking.send_request(number, stop_flag, self.answer_sender.clone());
+    }
+
+    fn mark_pending(&self) {
+        let mut state = self.held_state(self.name);
+        *state = match std::mem::replace(&mut *state, WorkerState::Pending(None)) {
+            WorkerState::Ready(last) => {
+                self.changed_at.set(next_stamp());
+                WorkerState::Pending(Some(last))
+            }
+            pending @ WorkerState::Pending(_) => pending,
+        };
+    }
+
+    fn take_in_waiting_answers(&self) -> bool {
+        let mut taken_in = false;
+        while let Ok((number, answer)) = self.answers.try_recv() {
+            if number == self.latest_number.get() {
+                taken_in |= self.write_state(WorkerState::Ready(answer));
+            }
+        }
+        taken_in
+    }
+
+    fn held_state(&self, name: &str) -> std::cell::RefMut<'_, WorkerState<T>> {
+        let Ok(held) = self.state.try_borrow_mut() else {
+            panic!("the worker value `{name}` took in new work or an answer while it was being read");
+        };
+        held
+    }
+
+    fn write_state(&self, state: WorkerState<T>) -> bool {
+        let mut held = self.held_state(self.name);
+        if *held == state {
+            return false;
+        }
+        *held = state;
+        self.changed_at.set(next_stamp());
+        true
+    }
+}
+
+impl<T: PartialEq + 'static> ArenaValue for WorkerNode<T> {
+    fn changed_at(&self) -> u64 {
+        if self.dropped.get() {
+            DROPPED
+        } else {
+            self.bring_up_to_date()
+        }
+    }
+
+    fn differs_when_worked_out_again(&self) -> Option<&'static str> {
+        if self.dropped.get() || self.up_to_date_at.get() != graph::revision() {
+            return None;
+        }
+        self.asking
+            .inputs_differ_when_worked_out_again(self.name)
+            .then_some(self.name)
+    }
+
+    fn take_in_answers(&self) -> bool {
+        !self.dropped.get() && self.take_in_waiting_answers()
+    }
+
+    fn mark_dropped(&self) {
+        self.dropped.set(true);
+        self.latest_stop_flag.borrow().ask_to_stop();
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+/// Takes in every answer that reached this thread's worker values, as the kit does when the wake brings the thread
+/// round. Whether any worker value took in an answer.
+pub fn take_in_answers() -> bool {
+    live_arena_values()
+        .iter()
+        .fold(false, |taken_in, node| node.take_in_answers() | taken_in)
+}
+
+/// A handle to a worker value: worked out off the interface thread, ready or pending with its last value.
+pub struct Worker<T> {
+    id: ValueId,
+    value_type: PhantomData<*const T>,
+}
+
+impl<T> Clone for Worker<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Worker<T> {}
+
+impl<T> PartialEq for Worker<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl<T> std::fmt::Debug for Worker<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Worker(made at {})", self.id.made_at())
+    }
+}
+
+type WorkerJob = Box<dyn FnOnce() + Send>;
+
+fn worker_thread() -> &'static Sender<WorkerJob> {
+    static WORKER_THREAD: OnceLock<Sender<WorkerJob>> = OnceLock::new();
+    WORKER_THREAD.get_or_init(|| {
+        let (jobs, waiting_jobs) = mpsc::channel::<WorkerJob>();
+        thread::Builder::new()
+            .name(String::from("reactive-values worker"))
+            .spawn(move || {
+                for job in waiting_jobs {
+                    let _failed_work_answers_nothing =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                }
+            })
+            .expect("the worker thread starts");
+        jobs
+    })
+}
+
+/// Makes a worker value named `name` in the current scope, whose `work` runs on the kit's one worker thread, started
+/// with the first worker value. `inputs` is tracked as a derived value's function is; each time its result changes,
+/// a new request goes to `work`, which can check the stop flag to give up early.
+#[track_caller]
+#[must_use]
+pub fn worker<I, T>(
+    name: &'static str,
+    inputs: impl Fn() -> I + 'static,
+    work: impl Fn(&I, &StopFlag) -> T + Send + Sync + 'static,
+) -> Worker<T>
+where
+    I: Clone + PartialEq + ValueData + 'static,
+    T: PartialEq + ValueData + 'static,
+{
+    let jobs = worker_thread();
+    let work = Arc::new(work);
+    worker_on(name, inputs, move |request: WorkRequest<I, T>| {
+        let work = Arc::clone(&work);
+        let _worker_thread_ended = jobs.send(Box::new(move || {
+            let answer = work(request.inputs(), request.stop_flag());
+            request.answer(answer);
+        }));
+    })
+}
+
+/// Makes a worker value named `name` in the current scope, whose requests `send_request` sends to the thread that
+/// does the work, such as the app's storage thread. That thread answers through [`WorkRequest::answer`].
+#[track_caller]
+#[must_use]
+pub fn worker_on<I, T>(
+    name: &'static str,
+    inputs: impl Fn() -> I + 'static,
+    send_request: impl Fn(WorkRequest<I, T>) + 'static,
+) -> Worker<T>
+where
+    I: Clone + PartialEq + ValueData + 'static,
+    T: PartialEq + ValueData + 'static,
+{
+    let (answer_sender, answers) = mpsc::channel();
+    let node: Rc<dyn ArenaValue> = Rc::new(WorkerNode {
+        name,
+        asking: Box::new(Asking {
+            inputs: Box::new(inputs),
+            send_request: Box::new(send_request),
+            requested: RefCell::new(None),
+        }),
+        sources: RefCell::new(Sources::default()),
+        up_to_date_at: Cell::new(0),
+        latest_number: Cell::new(0),
+        latest_stop_flag: RefCell::new(StopFlag::default()),
+        answers,
+        answer_sender,
+        state: RefCell::new(WorkerState::Pending(None)),
+        changed_at: Cell::new(graph::revision()),
+        dropped: Cell::new(false),
+    });
+    Worker {
+        id: arena::insert(name, Location::caller(), node),
+        value_type: PhantomData,
+    }
+}
+
+impl<T: PartialEq + 'static> Readable<WorkerState<T>> for Worker<T> {
+    #[track_caller]
+    fn with<R>(&self, read: impl FnOnce(&WorkerState<T>) -> R) -> R {
+        let node = arena::arena_value(self.id, Location::caller());
+        let worker = arena::arena_value_as::<WorkerNode<T>>(&*node);
+        worker.bring_up_to_date();
+        record_read(&node);
+        read(&worker.state.borrow())
+    }
+}
