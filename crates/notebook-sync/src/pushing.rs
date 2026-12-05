@@ -48,18 +48,13 @@ impl PushBatch {
     }
 
     /// Adds the record of `queued`: a save of its payload sealed under `nonce`, a deletion, or nothing to send when
-    /// its payload is what was agreed or it never reached the server, unless it is to be sent unchanged.
+    /// its payload is what was agreed or it never reached the server.
     ///
     /// A payload sealed past [`sync_protocol::PAYLOAD_BYTES`] is left out, neither sent nor settled, so it stays
     /// queued. A save that would take a batch that sends something past [`CLIENT_PUSH_PAYLOAD_BYTES`] is left out too
     /// and closes the batch, so it waits for the next push.
     pub fn add(&mut self, access: &SyncAccess, queued: QueuedRecord, nonce: [u8; 12]) {
-        let QueuedRecord {
-            change,
-            agreed,
-            sent_unchanged,
-            ..
-        } = queued;
+        let QueuedRecord { change, agreed, .. } = queued;
         let (id, change_number) = (change.id, change.change_number);
         let name =
             RecordName::parse(&record_name(id)).expect("a record name the client makes is valid");
@@ -73,9 +68,7 @@ impl PushBatch {
             payload: plain.clone(),
         };
         match (plain, agreed) {
-            (Some(plain), Some(agreed))
-                if !sent_unchanged && agreed.version.is_some() && plain == agreed.base =>
-            {
+            (Some(plain), Some(agreed)) if agreed.version.is_some() && plain == agreed.base => {
                 self.settled.push(PushedRecord::Settled {
                     id,
                     change_number,

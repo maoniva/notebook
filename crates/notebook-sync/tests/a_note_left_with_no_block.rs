@@ -11,8 +11,8 @@ use notebook_test_support::sync_harness::{HarnessServer, sync_library_file};
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 use sync_protocol::{ServerFailure, SyncServer};
 
+use crate::answered_by::AnsweredBy;
 use crate::opened_library::{opened, save};
-use crate::pulls_answered_by::PullsAnsweredBy;
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -175,16 +175,16 @@ fn a_note_a_page_leaves_with_no_block_is_given_one_though_the_next_page_fails() 
         .send(ToEngine::Foreground)
         .expect("the engine takes messages");
     let mut pulls = 0;
-    let mut second_pull_unanswered = PullsAnsweredBy {
-        server: server.memory().expect("the in-memory server"),
-        pull: Box::new(move |server, signed, request| {
-            pulls += 1;
-            if pulls == 2 {
-                return Err(ServerFailure::NoReply);
-            }
-            server.pull(signed, request)
-        }),
-    };
+    let mut second_pull_unanswered = AnsweredBy::new(
+        server.memory().expect("the in-memory server"),
+    )
+    .pulls(move |server, signed, request| {
+        pulls += 1;
+        if pulls == 2 {
+            return Err(ServerFailure::NoReply);
+        }
+        server.pull(signed, request)
+    });
 
     let done = engine
         .run_round(

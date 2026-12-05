@@ -1,7 +1,7 @@
 use notebook_store::{Content, ContentId, PartTransaction, StoreError};
 
 use super::{BESIDE_TOMBSTONE_RECORDS, PartWorkAnswer};
-use crate::sync_tables::{note_of, read_agreed_children};
+use crate::sync_tables::{empty_agreed_base, note_of, read_agreed_children};
 
 pub fn queue_beside_tombstone(
     transaction: &mut PartTransaction<'_>,
@@ -40,6 +40,7 @@ pub fn queue_beside_tombstone(
     for id in beside {
         if id != record && transaction.read_content(id)?.content.is_some() {
             transaction.queue_change(id)?;
+            empty_agreed_base(transaction, id)?;
             queued.push(id);
         }
     }

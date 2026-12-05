@@ -1,16 +1,20 @@
-use std::path::Path;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
 
 use host_test::TestKeyStore;
 use notebook_model::{
     Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
 };
 use notebook_store::{NoteToPut, NotebookToPut, Save};
-use notebook_sync_contract::ToEngine;
+use notebook_sync_contract::{SyncStatus, ToEngine};
 use notebook_test_support::sync_harness::{
     AppSide, DeviceEngine, HarnessServer, sync_library_file,
 };
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 
+use sync_protocol::{ServerFailure, SyncServer};
+
+use crate::answered_by::AnsweredBy;
 use crate::opened_library::{opened, save};
 
 const CREATED: i64 = 1_763_500_000_000;
@@ -88,10 +92,14 @@ fn texts_of_the_note(library_file: &Path) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note() {
-    let mut server = HarnessServer::default();
-    let folder = ScratchFolder::new("tests/an-edit-pushed-against-a-tombstone").expect("a folder");
+struct NoteDeletedOnB {
+    a_library: PathBuf,
+    b_library: PathBuf,
+    a_keys: TestKeyStore,
+    b_keys: TestKeyStore,
+}
+
+fn note_deleted_on_b(server: &mut HarnessServer, folder: &ScratchFolder) -> NoteDeletedOnB {
     let a_library = folder.path().join("a.sqlite");
     let b_library = folder.path().join("b.sqlite");
     make_library_file(library_of_a_note_of_two_blocks(), &a_library).expect("A's library");
@@ -110,6 +118,24 @@ fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note
         },
     );
     drop(b_storage);
+    NoteDeletedOnB {
+        a_library,
+        b_library,
+        a_keys,
+        b_keys,
+    }
+}
+
+#[test]
+fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note() {
+    let mut server = HarnessServer::default();
+    let folder = ScratchFolder::new("tests/an-edit-pushed-against-a-tombstone").expect("a folder");
+    let NoteDeletedOnB {
+        a_library,
+        b_library,
+        mut a_keys,
+        mut b_keys,
+    } = note_deleted_on_b(&mut server, &folder);
     let (storage, part_work) = opened(&a_library);
     save(
         &storage,
@@ -135,6 +161,65 @@ fn an_edit_pushed_after_its_note_was_deleted_for_good_brings_back_the_whole_note
     sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B syncs");
     sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs");
 
+    let whole_note = ["Plan the launch", "Book the hall in May"];
+    assert_eq!(texts_of_the_note(&a_library), whole_note);
+    assert_eq!(texts_of_the_note(&b_library), whole_note);
+}
+
+#[test]
+fn a_note_brought_back_is_sent_whole_though_the_round_ends_before_its_push() {
+    let mut server = HarnessServer::default();
+    let folder =
+        ScratchFolder::new("tests/a-note-brought-back-past-a-failed-push").expect("a folder");
+    let NoteDeletedOnB {
+        a_library,
+        b_library,
+        mut a_keys,
+        mut b_keys,
+    } = note_deleted_on_b(&mut server, &folder);
+    let (storage, part_work) = opened(&a_library);
+    save(
+        &storage,
+        Save {
+            blocks: vec![note_block(2, "Book the hall in May")],
+            ..Save::default()
+        },
+    );
+    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
+    app_end
+        .send(ToEngine::Foreground)
+        .expect("the engine takes messages");
+    let a_pushes = Cell::new(None::<u32>);
+    let mut second_push_unanswered = AnsweredBy::new(
+        server.memory().expect("the in-memory server"),
+    )
+    .pushes(|server, signed, request| {
+        a_pushes.set(a_pushes.get().map(|pushes| pushes + 1));
+        if a_pushes.get() == Some(2) {
+            return Err(ServerFailure::NoReply);
+        }
+        server.push(signed, request)
+    });
+
+    let done = engine
+        .run_round_holding_the_first_push(
+            &mut second_push_unanswered,
+            &mut AppSide::Storage(&storage, &mut a_keys),
+            &mut |server| {
+                sync_library_file(&b_library, &mut b_keys, server, 2)?;
+                a_pushes.set(Some(0));
+                Ok(())
+            },
+        )
+        .expect("A pushes its edit against the tombstone, and its next push is unanswered");
+    drop(second_push_unanswered);
+    drop(engine);
+    drop(storage);
+    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs again");
+    sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B syncs");
+    sync_library_file(&a_library, &mut a_keys, server.contract(), 1).expect("A syncs");
+
+    assert_eq!(done.statuses, [SyncStatus::Offline], "{:?}", done.endings);
     let whole_note = ["Plan the launch", "Book the hall in May"];
     assert_eq!(texts_of_the_note(&a_library), whole_note);
     assert_eq!(texts_of_the_note(&b_library), whole_note);

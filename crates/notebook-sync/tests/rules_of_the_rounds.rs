@@ -19,8 +19,8 @@ use notebook_test_support::sync_harness::{
 use notebook_test_support::{ScratchFolder, make_library_file};
 use sync_protocol::{Cursor, ErrorReply, ServerFailure, SyncServer};
 
+use crate::answered_by::AnsweredBy;
 use crate::opened_library::{opened, save};
-use crate::pulls_answered_by::PullsAnsweredBy;
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -144,13 +144,12 @@ fn a_round_refused_again_after_pulling_from_0_ends_unavailable() {
             RoundEnd::AtRest,
         )
         .expect("A starts a library");
-    let mut moving = PullsAnsweredBy {
-        server: server.memory().expect("the in-memory server"),
-        pull: Box::new(|server, signed, request| {
+    let mut moving = AnsweredBy::new(server.memory().expect("the in-memory server")).pulls(
+        |server, signed, request| {
             server.start_next_generation_by_hand(signed.library);
             server.pull(signed, request)
-        }),
-    };
+        },
+    );
 
     let done = engine
         .run_round(

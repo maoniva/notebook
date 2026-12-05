@@ -442,6 +442,20 @@ pub fn write_version(
     Ok(())
 }
 
+/// Empties the base agreed for `content` while keeping its version, so that no payload equals it and the record is
+/// sent against its version, however many rounds later.
+pub fn empty_agreed_base(
+    transaction: &mut PartTransaction<'_>,
+    content: ContentId,
+) -> Result<(), StoreError> {
+    let (kind, id) = kind_and_id(content);
+    transaction.database().run(
+        "UPDATE sync_records SET base = x'' WHERE record_kind = :kind AND id = :id",
+        &[(":kind", Value::Integer(kind)), (":id", id)],
+    )?;
+    Ok(())
+}
+
 /// Forgets what this device and the server agreed on for `content`, once the record is gone from both.
 pub fn forget_agreed(
     transaction: &mut PartTransaction<'_>,

@@ -960,15 +960,17 @@ are (`docs/not-yet.md`).
 | Remove a block by an edit, such as joining two blocks | An edit to that block | The block comes back |
 | Delete a note or a block for good | No edit | Deleted |
 
-**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the
-edited record against its base version and is answered `tombstone(version)`, the deletion's own version; it pushes the
-record again against that version, and the Worker brings it back under its name ("The server"). It does the same, in
-the same pass, for every record the edited one needs that it holds: the note's other blocks, the note, and the note's
-notebook. It queues them in part work of at most 64 blocks a piece once the reply is stored, and the next pass sends
-each, unchanged as it is, against its own version, so that each meets its own tombstone and comes back the same way;
-a record sent so brings nothing more back when it is answered `tombstone` in turn. Other devices pull them as new
-records. No id changes, so no undo step, selection or saved anchor needs
-mapping, and no alias table exists.
+**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the edited
+record against its base version and is answered `tombstone(version)`, the deletion's own version; it pushes the record
+again against that version, and the Worker brings it back under its name ("The server"). It does the same, in the same
+pass, for every record the edited one needs that it holds: the note's other blocks, the note, and the note's notebook.
+It queues them in part work of at most 64 blocks a piece once the reply is stored, and empties the base each one agreed,
+keeping its version, as a record given a version with nothing agreed has. No payload equals an empty base, so the next
+push sends each, unchanged as it is, against its own version, though the round ends first and the next round sends it,
+and each meets its own tombstone and comes back the same way. A record sent so brings nothing more back in the same
+round when it is answered `tombstone` in turn; in a later round it queues the note again, which costs one more push of
+the note's records and stops once none meets a tombstone. Other devices pull them as new records. No id changes, so no
+undo step, selection or saved anchor needs mapping, and no alias table exists.
 
 - **Why bring it back.** The edit is work the person meant to keep. Giving the note new ids, as Solid did, would also
   keep the work, at the cost of remapping every id the device holds; the same ids need no remap.

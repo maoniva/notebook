@@ -11,14 +11,51 @@ use sync_test_server::contract::ContractServer;
 
 type PullAnswer<'a> =
     Box<dyn FnMut(&mut MemoryServer, SignedIn, &PullRequest) -> ServerAnswer<PullReply> + 'a>;
+type PushAnswer<'a> =
+    Box<dyn FnMut(&mut MemoryServer, SignedIn, &PushRequest) -> ServerAnswer<PushReply> + 'a>;
 
-/// The in-memory server, but that each pull is answered by `pull`, which may ask the server or not.
-pub struct PullsAnsweredBy<'a> {
-    pub server: &'a mut MemoryServer,
-    pub pull: PullAnswer<'a>,
+/// The in-memory server, but that each pull is answered by `pull` and each push by `push`, which may ask the server or
+/// not.
+pub struct AnsweredBy<'a> {
+    server: &'a mut MemoryServer,
+    pull: PullAnswer<'a>,
+    push: PushAnswer<'a>,
 }
 
-impl SyncServer for PullsAnsweredBy<'_> {
+impl<'a> AnsweredBy<'a> {
+    /// The in-memory server answering everything itself.
+    pub fn new(server: &'a mut MemoryServer) -> Self {
+        Self {
+            server,
+            pull: Box::new(MemoryServer::pull),
+            push: Box::new(MemoryServer::push),
+        }
+    }
+
+    /// The same, but that `pull` answers each pull.
+    pub fn pulls(
+        self,
+        pull: impl FnMut(&mut MemoryServer, SignedIn, &PullRequest) -> ServerAnswer<PullReply> + 'a,
+    ) -> Self {
+        Self {
+            pull: Box::new(pull),
+            ..self
+        }
+    }
+
+    /// The same, but that `push` answers each push.
+    pub fn pushes(
+        self,
+        push: impl FnMut(&mut MemoryServer, SignedIn, &PushRequest) -> ServerAnswer<PushReply> + 'a,
+    ) -> Self {
+        Self {
+            push: Box::new(push),
+            ..self
+        }
+    }
+}
+
+impl SyncServer for AnsweredBy<'_> {
     fn claim(&mut self, library: LibraryId, request: &ClaimRequest) -> ServerAnswer<LibraryReply> {
         self.server.claim(library, request)
     }
@@ -68,7 +105,7 @@ impl SyncServer for PullsAnsweredBy<'_> {
     }
 
     fn push(&mut self, signed: SignedIn, request: &PushRequest) -> ServerAnswer<PushReply> {
-        self.server.push(signed, request)
+        (self.push)(self.server, signed, request)
     }
 
     fn delete_library(&mut self, signed: SignedIn) -> ServerAnswer<OkReply> {
@@ -84,7 +121,7 @@ impl SyncServer for PullsAnsweredBy<'_> {
     }
 }
 
-impl ContractServer for PullsAnsweredBy<'_> {
+impl ContractServer for AnsweredBy<'_> {
     fn set_clock(&mut self, now: Timestamp) {
         ContractServer::set_clock(self.server, now);
     }

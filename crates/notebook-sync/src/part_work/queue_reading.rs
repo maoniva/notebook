@@ -21,7 +21,6 @@ pub fn read_queued_records(
             change,
             agreed,
             held_back,
-            sent_unchanged: false,
         });
     }
     Ok(queued)

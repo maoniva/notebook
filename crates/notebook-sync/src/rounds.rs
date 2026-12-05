@@ -123,7 +123,7 @@ struct RoundProgress {
     pulled_from_start: bool,
     refusals_pulled_from_start: u32,
     left_out_of_pushes: Vec<ContentId>,
-    sent_unchanged: Vec<ContentId>,
+    queued_beside: Vec<ContentId>,
     server_failure: Option<ServerFailure>,
 }
 

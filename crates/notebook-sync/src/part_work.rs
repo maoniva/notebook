@@ -180,9 +180,6 @@ pub struct QueuedRecord {
     /// Whether its deletion waits for the deletion of what it belongs to to be answered: a block's for its note's,
     /// and a notebook's for its notes', so that the server never holds a block whose note it deleted.
     pub held_back: bool,
-    /// Whether it is sent even when its payload is what was agreed, as a record brought back beside one answered
-    /// `tombstone`. The rounds set it; reading the change queue leaves it false.
-    pub sent_unchanged: bool,
 }
 
 /// What a piece of the engine's part work gives.

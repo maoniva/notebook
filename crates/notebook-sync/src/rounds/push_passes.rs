@@ -26,7 +26,7 @@ impl SyncRounds {
                     conflicts,
                     mut tombstoned,
                 } = batch.results(reply);
-                tombstoned.retain(|id| !self.progress.sent_unchanged.contains(id));
+                tombstoned.retain(|id| !self.progress.queued_beside.contains(id));
                 let pass_answered = PassAnswered {
                     pass,
                     conflicts,
@@ -71,13 +71,12 @@ impl SyncRounds {
             .into_iter()
             .filter(|row| !row.held_back && !left_out.contains(&row.change.id))
             .collect();
-        for mut row in to_send {
+        for row in to_send {
             if batch.is_full() {
                 break;
             }
             let mut nonce = [0; 12];
             self.sources.fill_random(&mut nonce);
-            row.sent_unchanged = self.progress.sent_unchanged.contains(&row.change.id);
             batch.add(self.syncing_access(), row, nonce);
         }
         if let Some(after) = after.filter(|_| !read_every_row && !batch.is_full()) {
@@ -171,7 +170,7 @@ impl SyncRounds {
         queued: Vec<ContentId>,
         last: Option<ContentId>,
     ) {
-        self.progress.sent_unchanged.extend(queued);
+        self.progress.queued_beside.extend(queued);
         if let (Some(record), Some(last)) = (pass_answered.tombstoned.first().copied(), last) {
             self.queue_beside(pass_answered, record, Some(last));
             return;
