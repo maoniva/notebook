@@ -92,13 +92,15 @@ fn edited(base: &Characters, edit: &SideEdit) -> Characters {
 
 #[derive(Clone, Debug)]
 struct Fields {
+    note: u8,
     kind: u8,
     indent: u8,
     order_key: u8,
 }
 
 fn some_fields() -> impl Strategy<Value = Fields> {
-    (0_u8..3, 0_u8..2, 0_u8..2).prop_map(|(kind, indent, order_key)| Fields {
+    (0_u8..2, 0_u8..3, 0_u8..2, 0_u8..2).prop_map(|(note, kind, indent, order_key)| Fields {
+        note,
         kind,
         indent,
         order_key,
@@ -138,7 +140,7 @@ fn block_of(characters: &Characters, fields: &Fields) -> NoteBlock {
     })
     .expect("a block");
     NoteBlock {
-        note: note_id(1),
+        note: note_id(1 + fields.note),
         block,
     }
 }
@@ -216,6 +218,9 @@ fn a_block_merge_loses_no_text_and_gives_the_same_text_in_either_order() {
                 prop_assert_eq!(server.block.spans(), remote.block.spans());
                 prop_assert_eq!(kept.block.text(), local.block.text());
                 prop_assert_eq!(kept.block.spans(), local.block.spans());
+                prop_assert_eq!(kept.block.kind(), local.block.kind());
+                prop_assert_eq!(kept.block.indent(), local.block.indent());
+                prop_assert_eq!(kept.note, server.note);
             }
         }
         Ok(())
@@ -242,6 +247,7 @@ fn a_format_changed_on_one_side_over_text_the_other_did_not_touch_is_in_the_resu
         remote_edit.at = remote_edit.at.max(start + length);
         remote_edit.formats = 0..0;
         let fields = Fields {
+            note: 0,
             kind: 0,
             indent: 0,
             order_key: 0,

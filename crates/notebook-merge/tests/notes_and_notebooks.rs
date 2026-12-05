@@ -4,7 +4,7 @@ use notebook_merge::{
 };
 use notebook_model::{NotebookId, Time};
 
-use crate::support::{block_id, id, key};
+use crate::support::{block_id, id, key, sketch};
 
 const START: i64 = 1_700_000_000_000;
 
@@ -165,5 +165,10 @@ fn of_two_blocks_at_one_order_key_the_smaller_id_keeps_it() {
             id: block_id(7),
             order_key: key(&[0x81]),
         }
+    );
+    let moved = order_key_clash(block_id(2), block_id(7), &key(&[0x80]), None);
+    assert_eq!(
+        moved.applied_to(&sketch("seven").at(&[0x80]).block_with_id(block_id(7)).block),
+        sketch("seven").at(&[0x81]).block_with_id(block_id(7)).block
     );
 }

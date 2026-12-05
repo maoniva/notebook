@@ -1,7 +1,7 @@
-use notebook_merge::{BlockMerge, merge_block};
+use notebook_merge::{BlockMerge, block_kept_beside, merge_block};
 use notebook_model::{Formats, Kind};
 
-use crate::support::{Sketch, sketch};
+use crate::support::{Sketch, block_id, key, sketch};
 
 fn merged(base: Option<Sketch>, local: Sketch, remote: Sketch) -> BlockMerge {
     let base = base.map(Sketch::block);
@@ -232,5 +232,81 @@ fn a_kind_changed_on_both_sides_takes_the_servers_and_checked_merges_on_its_own(
             sketch("milk").kind(Kind::Bullet)
         ),
         merged_into(sketch("milk").kind(Kind::Bullet))
+    );
+}
+
+#[test]
+fn a_blocks_note_and_order_key_merge_together_as_its_place() {
+    assert_eq!(
+        merged(
+            Some(sketch("one").in_note(1).at(&[0x80])),
+            sketch("one").in_note(2).at(&[0x80]),
+            sketch("one").in_note(1).at(&[0x90])
+        ),
+        merged_into(sketch("one").in_note(1).at(&[0x90]))
+    );
+    assert_eq!(
+        merged(
+            Some(sketch("one").in_note(1).at(&[0x80])),
+            sketch("one").in_note(2).at(&[0x70]),
+            sketch("one").in_note(1).at(&[0x80])
+        ),
+        merged_into(sketch("one").in_note(2).at(&[0x70]))
+    );
+}
+
+#[test]
+fn an_indent_changed_on_both_sides_takes_the_servers() {
+    assert_eq!(
+        merged(
+            Some(sketch("one")),
+            sketch("one").indent(1),
+            sketch("one").indent(2)
+        ),
+        merged_into(sketch("one").indent(2))
+    );
+}
+
+#[test]
+fn a_block_kept_beside_the_servers_keeps_this_devices_kind_indent_and_checked() {
+    assert_eq!(
+        merged(
+            Some(sketch("one")),
+            sketch("two")
+                .kind(Kind::Checkbox { checked: true })
+                .indent(1),
+            sketch("won").kind(Kind::Bullet)
+        ),
+        kept_both(
+            sketch("won").kind(Kind::Bullet).indent(1),
+            sketch("two")
+                .kind(Kind::Checkbox { checked: true })
+                .indent(1)
+        )
+    );
+}
+
+#[test]
+fn a_block_kept_beside_takes_the_new_id_and_a_key_between_the_servers_and_the_next() {
+    let local = sketch("two")
+        .kind(Kind::Checkbox { checked: true })
+        .indent(1)
+        .at(&[0x80])
+        .block();
+    assert_eq!(
+        block_kept_beside(&local, block_id(9), &key(&[0x80]), Some(&key(&[0x90]))),
+        sketch("two")
+            .kind(Kind::Checkbox { checked: true })
+            .indent(1)
+            .at(&[0x88])
+            .block_with_id(block_id(9))
+    );
+    assert_eq!(
+        block_kept_beside(&local, block_id(9), &key(&[0x80]), None),
+        sketch("two")
+            .kind(Kind::Checkbox { checked: true })
+            .indent(1)
+            .at(&[0x81])
+            .block_with_id(block_id(9))
     );
 }
