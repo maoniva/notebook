@@ -37,8 +37,9 @@ mod warm_up_frame;
 
 #[cfg(feature = "vulkan")]
 pub use graphics_card::{
-    Card, CardChoice, FRAMES_REFUSED_BEFORE_GIVING_UP, GraphicsCardRenderer, GraphicsCardSurface,
-    GraphicsCardUnavailable, NotPresented, PreparationTimes, RendererPreparation, WindowHandles,
+    Card, CardChoice, FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP,
+    GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, NotPresented,
+    NotPresentedInARow, PreparationTimes, RendererPreparation, WindowHandles,
 };
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]
