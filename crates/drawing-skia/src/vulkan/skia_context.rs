@@ -1,13 +1,13 @@
-use std::ffi::c_void;
 use std::path::PathBuf;
 
 use ash::vk::Handle;
-use skia_safe::gpu::vk::{self as skia_vk, GetProcOf};
+use skia_safe::gpu::vk as skia_vk;
 use skia_safe::gpu::{
     self, ContextOptions, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts,
 };
 use skia_safe::{ColorType, Surface};
 
+use super::backend_context::with_backend_context;
 use super::device::VulkanDevice;
 use super::kept_pipelines::KeptPipelines;
 use super::swapchain::AcquiredImage;
@@ -59,52 +59,16 @@ pub fn graphics_card_context(
     device: &VulkanDevice,
     pipeline_folder: Option<PathBuf>,
 ) -> Result<GaneshContext, String> {
-    let entry = device.entry();
-    let instance = device.instance();
-    let get_proc = |of: GetProcOf| {
-        let found = match of {
-            // SAFETY: Skia asks only while it makes the context, with a live instance or none and a name it holds.
-            GetProcOf::Instance(instance, name) => unsafe {
-                entry.get_instance_proc_addr(ash::vk::Instance::from_raw(instance as u64), name)
-            },
-            // SAFETY: Skia asks only while it makes the context, with the live device and a name it holds.
-            GetProcOf::Device(skia_device, name) => unsafe {
-                (instance.fp_v1_0().get_device_proc_addr)(
-                    ash::vk::Device::from_raw(skia_device as u64),
-                    name,
-                )
-            },
-        };
-        found.map_or(std::ptr::null(), |function| function as *const c_void)
-    };
-    let version = device.api_version();
-    let builder = skia_vk::BackendContext::new_builder(
-        instance.handle().as_raw() as skia_vk::Instance,
-        device.physical_device().as_raw() as skia_vk::PhysicalDevice,
-        device.device().handle().as_raw() as skia_vk::Device,
-        (
-            device.queue().as_raw() as skia_vk::Queue,
-            device.queue_family() as usize,
-        ),
-        &get_proc,
-        Some(skia_vk::Version::from((
-            ash::vk::api_version_major(version) as usize,
-            ash::vk::api_version_minor(version) as usize,
-            ash::vk::api_version_patch(version) as usize,
-        ))),
-    )
-    .with_extensions(&["VK_KHR_surface"], &["VK_KHR_swapchain"]);
-    // SAFETY: the instance, physical device, device and queue are the device's, which outlives the context: every
-    // holder of the context also holds the device behind an `Arc`, dropped after it. No device features are given.
-    let backend = unsafe { builder.build() };
     let mut options = ContextOptions::new();
     let mut kept_pipelines = pipeline_folder.and_then(KeptPipelines::in_folder);
     if let Some(kept_pipelines) = &mut kept_pipelines {
         // SAFETY: the context is made into a `GaneshContext` beside them, which drops it first.
         unsafe { kept_pipelines.hand_to(&mut options) };
     }
-    let context = direct_contexts::make_vulkan(&backend, &options)
-        .ok_or_else(|| "Skia made no context on the device".to_owned())?;
+    let context = with_backend_context(device, |backend| {
+        direct_contexts::make_vulkan(backend, &options)
+    })
+    .ok_or_else(|| "Skia made no context on the device".to_owned())?;
     Ok(GaneshContext {
         context,
         kept_pipelines,

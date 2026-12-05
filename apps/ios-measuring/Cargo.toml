@@ -15,8 +15,26 @@ test = false
 [lints]
 workspace = true
 
+# The measuring build itself is the default. The Graphite comparison's section runs first with `ganesh-comparison`,
+# and with `graphite-comparison` built with no default features, alone: the app and the hosts draw with Ganesh, and
+# no prebuilt file of Skia holds both engines (docs/tasks.md).
+[features]
+default = ["measuring"]
+measuring = [
+    "dep:host-ios",
+    "dep:notebook-measuring-build",
+    "dep:notebook-app",
+    "dep:notebook-store-sqlite",
+]
+ganesh-comparison = ["dep:notebook-graphite-comparison", "notebook-graphite-comparison/metal"]
+graphite-comparison = [
+    "dep:notebook-graphite-comparison",
+    "notebook-graphite-comparison/graphite-metal",
+]
+
 [dependencies]
-host-ios = { path = "../../crates/host-ios" }
-notebook-measuring-build = { path = "../../crates/notebook-measuring-build" }
-notebook-app = { path = "../../crates/notebook-app" }
-notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
+host-ios = { path = "../../crates/host-ios", optional = true }
+notebook-graphite-comparison = { path = "../../crates/notebook-graphite-comparison", optional = true }
+notebook-measuring-build = { path = "../../crates/notebook-measuring-build", optional = true }
+notebook-app = { path = "../../crates/notebook-app", optional = true }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite", optional = true }

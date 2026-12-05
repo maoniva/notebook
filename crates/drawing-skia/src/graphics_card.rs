@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use geometry::{Scale, whole_pixels_u16};
 use skia_safe::gpu::{self, Budgeted, SurfaceOrigin};
-use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
+use skia_safe::{Color, Surface};
 
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
@@ -231,7 +231,7 @@ impl GraphicsCardRenderer {
         let mut skia_surface = gpu::surfaces::render_target(
             self.context.context(),
             Budgeted::Yes,
-            &rgba_info(size),
+            &ImageSize::from(size).skia_info_of_premultiplied_rgba(),
             None,
             SurfaceOrigin::TopLeft,
             None,
@@ -440,28 +440,13 @@ fn swapchain_settings(size: FrameSize) -> SwapchainSettings {
     }
 }
 
-fn rgba_info(size: FrameSize) -> ImageInfo {
-    ImageInfo::new(
-        (i32::from(size.width), i32::from(size.height)),
-        ColorType::RGBA8888,
-        AlphaType::Premul,
-        None,
-    )
-}
-
 fn read_back(skia_surface: &mut Surface, size: FrameSize) -> Result<Image, NotPresented> {
-    let mut image = Image::blank(ImageSize::from(size));
-    let row_bytes = usize::from(size.width) * 4;
-    if skia_surface.read_pixels(
-        &rgba_info(size),
-        image.premultiplied_rgba_mut(),
-        row_bytes,
-        (0, 0),
-    ) {
-        Ok(image)
-    } else {
-        Err(NotPresented::Refused(
+    Image::read_back_through_engine(ImageSize::from(size), |info, pixels, row_bytes| {
+        skia_surface.read_pixels(info, pixels, row_bytes, (0, 0))
+    })
+    .ok_or_else(|| {
+        NotPresented::Refused(
             "Skia could not read the frame back from the graphics card".to_owned(),
-        ))
-    }
+        )
+    })
 }

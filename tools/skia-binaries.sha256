@@ -1,8 +1,12 @@
 4fe93b2ebbd74629c9014c32210bbb0773e61400f20d91ea0aba70f98f19699d  skia-binaries-30669978c3f39a73e8a7-x86_64-unknown-linux-gnu-jpegd-jpege-pdf.tar.gz
 05554ece294c5cc4cd47164f305b82e597539df3ef130118323de52e233d6362  skia-binaries-30669978c3f39a73e8a7-x86_64-unknown-linux-gnu-ganesh-jpegd-jpege-pdf-vulkan.tar.gz
+085503ef489f4a039694fac024bdc085e43867aab2b75a295177ab8844fbe842  skia-binaries-30669978c3f39a73e8a7-x86_64-unknown-linux-gnu-graphite-jpegd-jpege-pdf-vulkan.tar.gz
 6e659951fa7b29ba1ca4cd88f7f43112a4838efd3420717324985004b980a229  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-darwin-jpegd-jpege-pdf.tar.gz
 ab57f2687668da89df7dd1e1b625eb2756dc97f18241c52a0367e794decb89b0  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-darwin-ganesh-jpegd-jpege-metal-pdf.tar.gz
+1dbe4f3eb856c9ce3e7d7ced04405df6e06f0f749c18f581bc1c083be24154a1  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-darwin-graphite-jpegd-jpege-metal-pdf.tar.gz
 b03e561ae0675db9ae0ebabc7bfe1ce5c5647207d1cd7d3aa8a421f39eff39fd  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-ios-jpegd-jpege-pdf.tar.gz
 9af4af3fc7c097e9fad1973dfff909a40300285a66dbc72c36273a8ba9ee7732  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-ios-ganesh-jpegd-jpege-metal-pdf.tar.gz
+e99e8697817352f4b1abb09059300b32ca47bed626e21193411a0c66a226d3f1  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-ios-graphite-jpegd-jpege-metal-pdf.tar.gz
 6d7ffcbdbf3a34c137a3b58ff2e082ea1e7f1c7fe2eec3de3fcd5173daab2e91  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-ios-sim-jpegd-jpege-pdf.tar.gz
 4245dc939947d6a737fc5edc6453a880537140800d94ca960e05dc8e5f405ff2  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-ios-sim-ganesh-jpegd-jpege-metal-pdf.tar.gz
+3a323d3856381ea3c03098851ba1cfbd6d7b6e46f25ebe3d55dc3b4a199c425d  skia-binaries-30669978c3f39a73e8a7-aarch64-apple-ios-sim-graphite-jpegd-jpege-metal-pdf.tar.gz

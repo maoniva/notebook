@@ -1,13 +1,14 @@
 [profile.default]
 fail-fast = false
 # The tests need no graphics card and no driver: the check of the graphics card's pixels runs only in its own
-# profile, through `livetree task graphics-card-pixels` (docs/design/drawing-on-linux.md). The contract scenarios
+# profile, through `livetree task graphics-card-pixels` (docs/design/drawing-on-linux.md), and so do the tests of the
+# Graphite comparison's drawing off the screen, which make a device too (docs/tasks.md, "The Graphite comparison"). The contract scenarios
 # against the real Worker need it running, and run only in their own profile, through `livetree task sync-worker`.
-default-filter = "not test(/graphics_card_pixels::/) and not test(/kept_pipelines::/) and not test(/real_worker::/)"
+default-filter = "not test(/graphics_card_pixels::/) and not test(/kept_pipelines::/) and not test(/off_screen_drawing::/) and not test(/graphite_comparison::/) and not test(/real_worker::/)"
 
 [profile.graphics-card-pixels]
 fail-fast = false
-default-filter = "test(/graphics_card_pixels::/) or test(/kept_pipelines::/)"
+default-filter = "test(/graphics_card_pixels::/) or test(/kept_pipelines::/) or test(/off_screen_drawing::/) or test(/graphite_comparison::/)"
 
 [profile.sync-worker]
 fail-fast = false

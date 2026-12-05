@@ -3,17 +3,15 @@ use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
 use geometry::Scale;
-use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
-    MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLPixelFormat, MTLStorageMode,
-    MTLTextureDescriptor, MTLTextureUsage,
+    MTLCommandQueue, MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor,
+    MTLTextureUsage,
 };
-use skia_safe::gpu::{
-    self, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts, mtl,
-};
-use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
+use skia_safe::gpu::{self, DirectContext, SurfaceOrigin, backend_render_targets, mtl};
+use skia_safe::{Color, ColorType, Surface};
 
+use super::device::MetalDevice;
 use super::texture::MetalTexture;
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
@@ -88,15 +86,14 @@ pub struct Adapter {
 pub struct GraphicsCardRenderer {
     context: DirectContext,
     typefaces: Typefaces,
-    command_queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
-    device: Retained<ProtocolObject<dyn MTLDevice>>,
+    metal: MetalDevice,
     preparation_times: PreparationTimes,
 }
 
 impl std::fmt::Debug for GraphicsCardRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GraphicsCardRenderer")
-            .field("device", &self.device.name().to_string())
+            .field("device", &self.metal.name())
             .field("typefaces", &self.typefaces)
             .finish_non_exhaustive()
     }
@@ -106,13 +103,13 @@ impl GraphicsCardRenderer {
     /// The Metal device frames are drawn with, for a layer to give its drawables from.
     #[must_use]
     pub fn device(&self) -> &ProtocolObject<dyn MTLDevice> {
-        &self.device
+        self.metal.device()
     }
 
     /// The command queue each frame's commands go to, for the caller to present a texture after them.
     #[must_use]
     pub fn command_queue(&self) -> &ProtocolObject<dyn MTLCommandQueue> {
-        &self.command_queue
+        self.metal.command_queue()
     }
 
     /// How long making the graphics card ready took.
@@ -137,7 +134,8 @@ impl GraphicsCardRenderer {
         };
         descriptor.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
         descriptor.setStorageMode(MTLStorageMode::Private);
-        self.device
+        self.metal
+            .device()
             .newTextureWithDescriptor(&descriptor)
             .map(MetalTexture::new)
     }
@@ -146,7 +144,7 @@ impl GraphicsCardRenderer {
     #[must_use]
     pub fn adapter(&self) -> Adapter {
         Adapter {
-            name: self.device.name().to_string(),
+            name: self.metal.name(),
             is_software_driver: false,
         }
     }
@@ -207,20 +205,9 @@ impl GraphicsCardRenderer {
 }
 
 fn read_back(surface: &mut Surface, size: FrameSize) -> Option<Image> {
-    let mut image = Image::blank(ImageSize {
-        width: size.width,
-        height: size.height,
-    });
-    let info = ImageInfo::new(
-        (i32::from(size.width), i32::from(size.height)),
-        ColorType::RGBA8888,
-        AlphaType::Premul,
-        None,
-    );
-    let row_bytes = usize::from(size.width) * 4;
-    surface
-        .read_pixels(&info, image.premultiplied_rgba_mut(), row_bytes, (0, 0))
-        .then_some(image)
+    Image::read_back_through_engine(ImageSize::from(size), |info, pixels, row_bytes| {
+        surface.read_pixels(info, pixels, row_bytes, (0, 0))
+    })
 }
 
 /// The graphics card being made ready.
@@ -229,13 +216,7 @@ fn read_back(surface: &mut Surface, size: FrameSize) -> Option<Image> {
 /// before its first frame, and then Skia's context on the thread that draws, since a context stays on one thread.
 #[derive(Debug)]
 pub struct RendererPreparation {
-    thread: JoinHandle<Result<MetalDevice, GraphicsCardUnavailable>>,
-}
-
-struct MetalDevice {
-    device: Retained<ProtocolObject<dyn MTLDevice>>,
-    command_queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
-    made_in: Duration,
+    thread: JoinHandle<Result<(MetalDevice, Duration), GraphicsCardUnavailable>>,
 }
 
 impl RendererPreparation {
@@ -243,7 +224,12 @@ impl RendererPreparation {
     #[must_use]
     pub fn start() -> Self {
         Self {
-            thread: std::thread::spawn(MetalDevice::make),
+            thread: std::thread::spawn(|| {
+                let started = Instant::now();
+                MetalDevice::new()
+                    .map(|metal| (metal, started.elapsed()))
+                    .map_err(unavailable)
+            }),
         }
     }
 
@@ -253,42 +239,20 @@ impl RendererPreparation {
     ///
     /// Returns [`GraphicsCardUnavailable`] when Metal has no device or Skia makes no context for it.
     pub fn finish(self) -> Result<GraphicsCardRenderer, GraphicsCardUnavailable> {
-        let metal = self
+        let (metal, made_in) = self
             .thread
             .join()
             .unwrap_or_else(|_| Err(unavailable("making the Metal device panicked")))?;
         let started = Instant::now();
-        let device = Retained::as_ptr(&metal.device);
-        let command_queue = Retained::as_ptr(&metal.command_queue);
-        // SAFETY: both pointers are to live Metal objects, which Skia's backend context retains while it lives.
-        let backend = unsafe { mtl::BackendContext::new(device.cast(), command_queue.cast()) };
-        let context = direct_contexts::make_metal(&backend, None)
-            .ok_or_else(|| unavailable("Skia made no context for the Metal device"))?;
+        let context = metal.ganesh_context().map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
             typefaces: Typefaces::of_the_platform(),
-            command_queue: metal.command_queue,
-            device: metal.device,
+            metal,
             preparation_times: PreparationTimes {
-                device: metal.made_in,
+                device: made_in,
                 context: started.elapsed(),
             },
-        })
-    }
-}
-
-impl MetalDevice {
-    fn make() -> Result<Self, GraphicsCardUnavailable> {
-        let started = Instant::now();
-        let device =
-            MTLCreateSystemDefaultDevice().ok_or_else(|| unavailable("Metal has no device"))?;
-        let command_queue = device
-            .newCommandQueue()
-            .ok_or_else(|| unavailable("the Metal device made no command queue"))?;
-        Ok(Self {
-            device,
-            command_queue,
-            made_in: started.elapsed(),
         })
     }
 }

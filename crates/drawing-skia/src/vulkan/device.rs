@@ -40,6 +40,7 @@ pub struct VulkanDevice {
     queue: vk::Queue,
     queue_family: u32,
     api_version: u32,
+    #[cfg(feature = "vulkan")]
     window_surface_extensions: Vec<&'static CStr>,
     card: Card,
 }
@@ -65,6 +66,7 @@ impl VulkanDevice {
             unsafe { Entry::load() }.map_err(|error| format!("no Vulkan loader: {error}"))?;
         let MadeInstance {
             instance,
+            #[cfg(feature = "vulkan")]
             window_surface_extensions,
             api_version,
         } = make_instance(&entry)?;
@@ -77,6 +79,7 @@ impl VulkanDevice {
                 queue: opened.queue,
                 queue_family: opened.queue_family,
                 api_version: opened.api_version,
+                #[cfg(feature = "vulkan")]
                 window_surface_extensions,
                 card: opened.card,
             }),
@@ -121,6 +124,7 @@ impl VulkanDevice {
         self.api_version
     }
 
+    #[cfg(feature = "vulkan")]
     pub fn offers_window_surface(&self, extension: &CStr) -> bool {
         self.window_surface_extensions.contains(&extension)
     }
@@ -151,6 +155,7 @@ impl Drop for VulkanDevice {
 
 struct MadeInstance {
     instance: Instance,
+    #[cfg(feature = "vulkan")]
     window_surface_extensions: Vec<&'static CStr>,
     api_version: u32,
 }
@@ -195,6 +200,7 @@ fn make_instance(entry: &Entry) -> Result<MadeInstance, String> {
         .map_err(|error| format!("Vulkan made no instance: {error}"))?;
     Ok(MadeInstance {
         instance,
+        #[cfg(feature = "vulkan")]
         window_surface_extensions,
         api_version,
     })

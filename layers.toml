@@ -40,7 +40,7 @@ platform-crates = [
 # `notebook-sync-contract`, which the app depends on, never joins the list.
 sync-engine = ["sync-protocol", "notebook-merge", "notebook-sync", "notebook-sync-net", "sync-test-server"]
 adapters = ["host", "host-apple", "host-ios", "host-linux", "host-macos", "host-shared", "host-test", "drawing-skia", "drawing-vello", "notebook-store-sqlite", "notebook-sync-net"]
-test-only = ["notebook-test-support", "host-driving", "host-ios-scenarios", "notebook-measuring-build", "host-test-apps", "stored-images", "sync-test-server"]
+test-only = ["notebook-test-support", "notebook-graphite-comparison", "host-driving", "host-ios-scenarios", "notebook-measuring-build", "host-test-apps", "stored-images", "sync-test-server"]
 tools = ["notebook-script-driver", "notebook-ios-scenarios", "notebook-ios-measuring", "xtask"]
 kit = [
     "geometry",

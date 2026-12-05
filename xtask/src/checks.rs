@@ -4,6 +4,7 @@ mod conflict_markers;
 mod database_queries;
 mod drawn_expectations;
 mod glossary_names;
+mod graphite_switch;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
@@ -59,6 +60,7 @@ pub const ALL: &[Check] = &[
     layer_order::CHECK,
     kit_crates::CHECK,
     heavy_libraries::CHECK,
+    graphite_switch::CHECK,
     layer_picture::CHECK,
     database_queries::CHECK,
     platform_checks::CHECK,

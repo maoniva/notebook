@@ -5,7 +5,8 @@
 #
 # tools/skia-binaries.sha256 names every file kept, with its checksum: for Linux, the Mac, the iPhone and the
 # simulator, one file with Skia's processor target alone, which a build without a graphics card feature reads, and
-# one with Ganesh on the platform's graphics library. The release is the version of skia-bindings in Cargo.lock.
+# one with Ganesh on the platform's graphics library, and one with Graphite on it in place of Ganesh, which only the
+# Graphite comparison builds (docs/tasks.md). The release is the version of skia-bindings in Cargo.lock.
 #
 # `fetch_skia_binaries` downloads each file not yet in the folder and checks every file against its checksum,
 # refusing one that differs and naming it. `set_skia_binaries_url <cargo config file>` points SKIA_BINARIES_URL at

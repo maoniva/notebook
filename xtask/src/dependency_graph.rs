@@ -31,6 +31,7 @@ pub struct DependencyGraph {
     names: HashMap<String, String>,
     member_ids: HashMap<String, String>,
     dependencies: HashMap<String, Vec<(String, Vec<DependencyKind>)>>,
+    features: HashMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -55,6 +56,8 @@ struct MetadataResolve {
 struct MetadataNode {
     id: String,
     deps: Vec<MetadataDependency>,
+    #[serde(default)]
+    features: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -104,11 +107,13 @@ impl DependencyGraph {
             .into_iter()
             .map(|id| (names[&id].clone(), id))
             .collect();
+        let mut features = HashMap::new();
         let dependencies = metadata
             .resolve
             .nodes
             .into_iter()
             .map(|node| {
+                features.insert(names[&node.id].clone(), node.features);
                 (
                     node.id,
                     node.deps.into_iter().map(read_dependency).collect(),
@@ -120,6 +125,7 @@ impl DependencyGraph {
             names,
             member_ids,
             dependencies,
+            features,
         }
     }
 
@@ -131,6 +137,12 @@ impl DependencyGraph {
     /// The name of the package with a package id, as `cargo` prints the id in its messages.
     pub fn package_name(&self, package_id: &str) -> Option<&str> {
         self.names.get(package_id).map(String::as_str)
+    }
+
+    /// The features the workspace's build turns on in a package, with each crate's default features and no others:
+    /// none for a package the build does not reach.
+    pub fn features_on(&self, package: &str) -> &[String] {
+        self.features.get(package).map_or(&[], Vec::as_slice)
     }
 
     /// Every direct dependency of every workspace crate, sorted by the crate and then the dependency.

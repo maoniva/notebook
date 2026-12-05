@@ -8,30 +8,66 @@
 //! `NOTEBOOK_MEASURING_STARTS_ITSELF` set, it starts the pass that drives itself with no touch, as in the simulator.
 //! `NOTEBOOK_FIRST_USE` names the arrangement for a first use, as for `notebook-ios`, and `NOTEBOOK_FRAME_LOG` writes
 //! the frame log. It syncs nothing. On any platform other than iOS it stops at once with an error.
+//!
+//! With the feature `ganesh-comparison` or `graphite-comparison` it first runs the Graphite comparison's section
+//! (`notebook-graphite-comparison`): the app's real frame of the starter library it carries, drawn off the screen
+//! with that engine, its report written to standard error. Built with `graphite-comparison` and no default
+//! features, it runs that section alone and stops, since the app draws with Ganesh and no build holds both engines.
 
+#[cfg(feature = "measuring")]
 use std::error::Error;
 use std::process::ExitCode;
+#[cfg(feature = "measuring")]
 use std::time::Instant;
 
+#[cfg(feature = "measuring")]
 use host_ios::{FirstUse, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
+#[cfg(feature = "measuring")]
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
+#[cfg(any(feature = "ganesh-comparison", feature = "graphite-comparison"))]
+use notebook_graphite_comparison::compare_engine_on_starter_library;
+#[cfg(feature = "measuring")]
 use notebook_measuring_build::{MeasuringOptions, measuring_scene_watcher};
+#[cfg(feature = "measuring")]
 use notebook_store_sqlite::start_storage_thread;
 
-const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
-const LISTENER_VARIABLE: &str = "NOTEBOOK_MEASURING_LISTENER";
-const STARTS_ITSELF_VARIABLE: &str = "NOTEBOOK_MEASURING_STARTS_ITSELF";
-const DEFAULT_LISTENER: &str = "127.0.0.1:47490";
+#[cfg(any(feature = "ganesh-comparison", feature = "graphite-comparison"))]
+const COMPARED_FRAMES: usize = 100;
 
 fn main() -> ExitCode {
-    match open_notebook() {
+    #[cfg(any(feature = "ganesh-comparison", feature = "graphite-comparison"))]
+    if let Err(error) = compare_engine_on_starter_library(COMPARED_FRAMES, &mut std::io::stderr()) {
+        eprintln!("notebook-ios-measuring: the Graphite comparison: {error}");
+        return ExitCode::FAILURE;
+    }
+    open_notebook()
+}
+
+#[cfg(feature = "measuring")]
+fn open_notebook() -> ExitCode {
+    match open_measured_notebook() {
         Ok(not_ios) => eprintln!("notebook-ios-measuring: {not_ios}"),
         Err(error) => eprintln!("notebook-ios-measuring: {error}"),
     }
     ExitCode::FAILURE
 }
 
-fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
+#[cfg(not(feature = "measuring"))]
+const fn open_notebook() -> ExitCode {
+    ExitCode::SUCCESS
+}
+
+#[cfg(feature = "measuring")]
+const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
+#[cfg(feature = "measuring")]
+const LISTENER_VARIABLE: &str = "NOTEBOOK_MEASURING_LISTENER";
+#[cfg(feature = "measuring")]
+const STARTS_ITSELF_VARIABLE: &str = "NOTEBOOK_MEASURING_STARTS_ITSELF";
+#[cfg(feature = "measuring")]
+const DEFAULT_LISTENER: &str = "127.0.0.1:47490";
+
+#[cfg(feature = "measuring")]
+fn open_measured_notebook() -> Result<NotIos, Box<dyn Error>> {
     let program_started = Instant::now();
     let data_folder = data_folder(APP_IDENTIFIER);
     let emoji_font = emoji_font();
