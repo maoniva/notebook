@@ -1,7 +1,7 @@
 use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{
-    CLIENT_PUSH_PAYLOAD_BYTES, Generation, PUSH_RECORDS, PushReply, PushRequest, PushResult,
-    RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord,
+    CLIENT_PUSH_PAYLOAD_BYTES, Generation, PUSH_RECORDS, PushReply, PushRequest,
+    PushResult, RecordDeletion, RecordKind, RecordName, RecordPayload, RecordSave, ServerRecord,
 };
 
 use crate::access::SyncAccess;
@@ -25,12 +25,14 @@ pub struct PushBatch {
     deletions: Vec<(RecordDeletion, SentRecord)>,
     settled: Vec<PushedRecord>,
     sealed_bytes: usize,
+    closed: bool,
 }
 
 impl PushBatch {
-    /// Whether it holds as many records or bytes as a push may.
+    /// Whether it holds as many records or bytes as a push may, or a record that did not fit closed it.
     pub const fn is_full(&self) -> bool {
-        self.saves.len() + self.deletions.len() >= PUSH_RECORDS
+        self.closed
+            || self.saves.len() + self.deletions.len() >= PUSH_RECORDS
             || self.sealed_bytes >= CLIENT_PUSH_PAYLOAD_BYTES
     }
 
@@ -46,6 +48,10 @@ impl PushBatch {
 
     /// Adds the record of `queued`: a save of its payload sealed under `nonce`, a deletion, or nothing to send when
     /// its payload is what was agreed or it never reached the server.
+    ///
+    /// A payload sealed past [`sync_protocol::PAYLOAD_BYTES`] is left out, neither sent nor settled, so it stays queued. A save that
+    /// would take a batch that sends something past [`CLIENT_PUSH_PAYLOAD_BYTES`] is left out too and closes the
+    /// batch, so it waits for the next push.
     pub fn add(&mut self, access: &SyncAccess, queued: QueuedRecord, nonce: [u8; 12]) {
         let QueuedRecord { change, agreed, .. } = queued;
         let id = change.id;
@@ -65,7 +71,17 @@ impl PushBatch {
                 let sealed = access
                     .payload_key
                     .seal(nonce, &plain, name.as_str().as_bytes());
-                self.sealed_bytes += sealed.len();
+                let sealed_length = sealed.len();
+                let Some(payload) = RecordPayload::new(sealed) else {
+                    return;
+                };
+                if !self.sends_nothing()
+                    && self.sealed_bytes + sealed_length > CLIENT_PUSH_PAYLOAD_BYTES
+                {
+                    self.closed = true;
+                    return;
+                }
+                self.sealed_bytes += sealed_length;
                 let save = RecordSave {
                     name: name.clone(),
                     kind: RecordKind::parse(record_kind(id))
@@ -73,7 +89,7 @@ impl PushBatch {
                     parent: None,
                     writer: access.writer.clone(),
                     expected_version,
-                    payload: RecordPayload::new(sealed).expect("a payload the client seals fits"),
+                    payload,
                 };
                 self.saves.push((
                     save,
@@ -119,7 +135,7 @@ impl PushBatch {
             .map(|(deletion, _)| deletion.clone())
             .collect();
         PushRequest::new(generation, saves, deletions)
-            .expect("a batch within the client's limits is a push")
+            .expect("a batch holds at most 400 records and 2,000,000 sealed bytes")
     }
 
     /// What to store of the push's `reply`, and the server's copies of the records that conflicted.

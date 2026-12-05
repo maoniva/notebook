@@ -728,7 +728,8 @@ pushed like an edit.
    by the queue rule. A record with no row and no base never reached the server: settled the same way.
 3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of notebooks, then notes, then blocks,
    so the other device meets each before what names it; then deletions, in the order of "Deleting". A record held
-   as a newer format is left out.
+   as a newer format is left out, and so is one sealed past 1,048,576 bytes, which stays queued. A record that would
+   take a batch past 2,000,000 sealed bytes closes it and goes in the next pass.
 4. **Seal and send.** Each save's `expectedVersion` is its base version, or null when it has none.
 5. **Each result:**
 

@@ -250,6 +250,7 @@ impl DeviceEngine {
                     self.rounds.take_pull_answer(answer);
                 }
                 RoundStep::Push(signed, request) => {
+                    done.pushes += 1;
                     if end == RoundEnd::AtRestLosingThePushReply && !done.push_reply_lost {
                         done.push_reply_lost = true;
                         server.lose_next_reply();

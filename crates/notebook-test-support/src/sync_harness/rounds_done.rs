@@ -20,6 +20,8 @@ pub struct RoundDone {
     pub remote_changes: Vec<usize>,
     /// How many records the server saved or deleted.
     pub records_pushed: usize,
+    /// How many pushes the engine sent.
+    pub pushes: usize,
     /// Whether the device crashed where it was asked to.
     pub crashed: bool,
     /// Whether the reply to a push was lost, as it was asked to be.

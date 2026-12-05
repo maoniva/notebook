@@ -179,6 +179,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | Part work within 64 rows in every case. Storage runs whatever it is sent; joining queues the whole library in one piece, a slice that holds a notebook reads every notebook, and a pulled deletion of a note reads all its blocks (#429 has two more). | `notebook-sync` (`JoinLibrary`, `ReadForMerge`, `part_work.rs`), `notebook-store` |
+| Syncing a record sealed past 1,048,576 bytes, such as a block of about a million bytes of text. It stays queued and is never pushed. | `notebook-sync` (`pushing.rs`), with blobs on the server |
 | Merging text by grapheme cluster. Two edits can meet inside a cluster. | `notebook-merge` |
 | Repairing the list item rule after a merge of indents from two devices. | `notebook-merge` or `notebook-editing` |
 | Keeping undo steps a remote change touched, by rebasing them. The history is cut there. | `notebook-editing`, `notebook-library` |
