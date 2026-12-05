@@ -41,7 +41,9 @@ fn check_with_no_names_runs_every_check_in_order() {
          record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
          block_text_offset\n\
          sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n\
-         named-dependencies: ok\n  not checked: a crate named by any identifier of its name, such as a local variable, a name under tests/ for an entry of [dependencies], and a crate renamed in Cargo.toml or given another library name (docs/not-yet.md)\n"
+         named-dependencies: ok\n  not checked: a crate named by any identifier of its name, such as a local variable, a name under tests/ for an entry of [dependencies], and a crate renamed in Cargo.toml or given another library name (docs/not-yet.md)\n\
+         not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \
+         later, yet, waits on and put off (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -56,7 +58,8 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          heavy-libraries, graphite-switch, layer-picture, database-queries, platform-checks, unsafe, platforms, \
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
-         shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies\n"
+         shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies, \
+         not-yet-rows\n"
     );
     assert!(!outcome.succeeded);
 }
@@ -76,7 +79,9 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
          shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
          fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
          checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
-         glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n"
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n\
+         not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \
+         later, yet, waits on and put off (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }

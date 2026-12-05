@@ -34,6 +34,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
 
 ## Tests
 
+- A test's devices, libraries and fixtures come from `notebook-test-support`, whose crate doc lists them, such as
+  `sync_harness` for several devices; a stepper or fixture of a test's own beside them is a finding.
 - A test reads what the host sees: the frames, the display list and the requests the contract carries. A public
   accessor that only tests call is a finding; where the behaviour cannot be seen from outside, the smallest such
   accessor stays and the test says why.
@@ -45,8 +47,8 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   otherwise.
 - A change to what an existing test, script or stored image expects is a finding unless its commit holds a line
   `Expected value:` saying why the old value was wrong, and the reason given is a good one. `.githooks/commit-msg`
-  asks for the line when a stored image or a script's `expect` line changes; a changed Rust assertion it leaves to
-  the reviewer. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
+  asks for the line when a stored image, a script's `expect` line or an assertion in a test changes; a reviewer
+  judges whether the reason is good. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
 
 ## Style
 
