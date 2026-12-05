@@ -177,3 +177,32 @@ fn a_frame_still_awaiting_the_graphics_card_when_eight_newer_wait_is_counted_los
     assert_eq!(finished + usize::try_from(lost).unwrap(), 40);
     assert!(lost >= 12, "{lost} lost");
 }
+
+#[test]
+fn every_frame_presented_is_reported_once_the_graphics_card_is_waited_for() {
+    let mut drawing = layer_drawing();
+    for _ in 0..3 {
+        drawing
+            .draw(&frame(DisplayList::new()), SIZE)
+            .expect("the frame is presented");
+    }
+
+    let frames = drawing.wait_for_the_graphics_card();
+
+    assert_eq!((frames.finished.len(), frames.lost), (3, 0));
+    assert_eq!(drawing.finished_frames(), FinishedFrames::default());
+}
+
+#[test]
+fn an_off_screen_texture_larger_than_every_apple_device_draws_is_refused() {
+    let renderer = RendererPreparation::start()
+        .finish()
+        .expect("the Mac's graphics card draws");
+
+    let refused = renderer.off_screen_texture(FrameSize {
+        width: 8_193,
+        height: 10,
+    });
+
+    assert!(refused.is_none());
+}

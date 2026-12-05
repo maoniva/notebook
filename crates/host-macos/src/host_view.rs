@@ -482,6 +482,8 @@ impl HostContentView {
         if self.ivars().ended.replace(true) {
             return;
         }
+        let Running { views, timing, .. } = &mut *self.ivars().running.borrow_mut();
+        views.report_frames_left(timing.frame_log.as_ref());
         if let Some(window) = self.window() {
             window.close();
         }

@@ -214,8 +214,8 @@ table was measured, the budget of a key press to its frame was 16.7 ms.
 
 Measured on 4 December 2026 by `tools/speed-mac.sh` (ticket #302) on the same M1 Mac, display and library, with
 the Mac drawing with Skia's Ganesh engine on Metal and glyphs by Core Text, at a load average of 4 to 6 from other
-agents' builds. The budgets are today's, set on Linux; [#303](https://github.com/maoniva/notebook/issues/303) sets
-the Mac's own with Skia.
+agents' builds. The budgets are today's, set on Linux; the Mac's own with Skia, set by
+[#303](https://github.com/maoniva/notebook/issues/303), follow.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | On the Mac with Skia |
 |---|---|---|
@@ -228,6 +228,62 @@ the Mac's own with Skia.
 - The driven window reads every frame back, and Skia's `read_pixels` waits there for the graphics card to finish the
   frame, where the old renderer's copy was read only when asked for. That wait is in the drawing time above and is not in the
   app, which reads nothing back; it was not measured apart.
+
+### The Mac's frame budgets and cold opens with Skia
+
+Measured on 5 December 2026 by `tools/speed-mac.sh` (ticket #303), twice at one sitting, on the same M1 Mac, display
+and library, at a load average of 4 to 10, most of it the owner's own apps (an audio mixer and Bluetooth near a core
+each). Each run takes three scroll traces of each of three runs the app drives itself: the notebook view scrolled by
+300 wheel clicks, one at each refresh, from its end; the note list scrolled by 120 wheel clicks each way; and 200 keys
+typed one every third refresh. A frame's drawing is from the start of drawing it on the main thread to the graphics
+card finishing it (`GPUEndTime`); a frame the graphics card never reported counts as slower than any. A refresh that
+wanted a frame is one after input that drew a frame, or one the trace's frame timing counts as missed.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Six runs of each, two sittings | Budget |
+|---|---|---|---|
+| A frame's drawing, the main thread and the graphics card | `MAC_FRAME_DRAWING` | 95 in 100 within 6.75 to 7.10 ms scrolling the notebook view, 7.09 to 7.49 ms scrolling the note list, 3.00 to 3.29 ms typing; the slowest frame 21.6 to 32.9 ms | 95 in 100 within 9 ms, a fifth above 7.49 ms, from the starting 8.3 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 15 to 55 in 314 to 354 scrolling the notebook view, at most 15.5 in 100; 1 or 2 of 240 or 241 scrolling the note list; 1 or 2 of 201 or 202 typing | At most 19 in 100, a fifth above 15.5, from the starting 1 in 100 |
+| Cold open, the first launch after an install, with the Metal shader caches emptied: the median of 5 or 6 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 649.8 and 649.7 ms, from 639.4 to 1195.8; 668.5 ms by `tools/first-use-mac.sh`, slowest 1192.3 | 1500 ms, a quarter above 1195.8 |
+| Cold open, a later launch: the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 203.8 and 211.2 ms, from 199.8 to 247.5 | 300 ms, a fifth above 247.5 |
+
+- The notebook view's refreshes without a frame are not the drawing's, which held 95 in 100 within 7.10 ms there. At
+  each one looked at, the trace's wheel click reached the app 12 to 13 ms after its refresh, against about 3 ms for
+  the rest, so its frame came a refresh later (`docs/not-yet.md`). A trial run earlier in the ticket lost 2 of 301.
+- A key press to its frame through the driven window was 99 in 100 within 50.23 ms at the first sitting, over its
+  36 ms, and within 22.06 ms at the second; the work for one keystroke 2.41 and 2.37 ms, within its 3 ms.
+- The after-install cold opens' slowest, 1072.4 and 1195.8 ms, was each run's first launch; the rest took 639 to
+  659 ms. Why the first is slower is not measured.
+
+### A first use with Skia on Metal
+
+Measured on 5 December 2026 by `tools/first-use-mac.sh` (ticket #303) on the same M1 Mac and display, with the large
+generated library opened at block 121. Each arrangement was launched five times as the first launch after an install,
+with the Metal shader caches every unbundled program shares emptied, and five times as a later launch: once for
+`notebook-desktop`'s cold open, from spawning the process to its first frame presented, and once more for the script
+driver's `first-use` trace, which turns the wheel, types and opens and closes each sidebar, for its slowest frame
+after the first, the app's part and the drawing on the main thread. Only two arrangements exist on the Mac: Skia keeps
+no pipelines on Metal (`docs/not-yet.md`), so `kept-pipelines` and `both` are the same as `nothing` and the warm-up
+frame there. The cold open is the median, from the fastest to the slowest.
+
+| Arrangement | Launch | Cold open | Slowest frame after the first, each launch |
+|---|---|---|---|
+| Nothing | First after an install | 668.5 ms, from 631.2 to 1192.3 | 115.7, 105.5, 107.3, 113.2, 113.8 ms |
+| Nothing | Later | 215.9 ms, from 199.2 to 224.6 | 13.2, 47.8, 11.0, 16.8, 38.1 ms |
+| The warm-up frame | First after an install | 750.4 ms, from 745.3 to 1178.3 | 110.9, 107.4, 122.5, 106.8, 108.5 ms |
+| The warm-up frame | Later | 266.6 ms, from 261.9 to 272.4 | 9.8, 10.0, 39.4, 88.4, 116.3 ms |
+
+- Kept: nothing, the Mac app's arrangement (`FirstUse::KEPT_ARRANGEMENT`, which `apps/desktop` uses). Neither arrangement holds a first use without a stutter:
+  after an install the slowest frame, 105 to 123 ms, is the first opening of the notes sidebar in both, while Metal
+  compiles on the main thread what Skia asks of it. The warm-up frame draws for 328 to 337 ms before the window opens
+  and does not take that frame away, and it adds about 50 ms to every later launch's cold open. The stutter is held
+  by #497, as on Linux (`docs/not-yet.md`).
+- The notes sidebar's first opening is the second ⌘1 of the trace, since the library opens with the sidebar shown.
+  In some later launches the slowest frame was that one too, 47.8 ms with nothing and 116.3 ms with the warm-up
+  frame, although Metal's own cache held the shaders; why is not measured.
+  The Mac ran at a load average of 5 to 7, most of it the owner's own apps (an audio mixer and Bluetooth near a core
+  each).
+- An earlier run on 5 December 2026 lost the warm-up frame's launches after the first two to windows that opened off
+  the agent display (`docs/machines.md`); the table is from the run after, which counted all ten.
 
 ## In the iOS simulator
 

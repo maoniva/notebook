@@ -15,7 +15,7 @@ NOTEBOOK_FIRST_USE names the arrangement to both. The program on macOS runs unbu
 for it in the caches every unbundled program shares, `com.apple.metal` and `com.apple.metalfe` in the user's cache
 folder; Skia keeps no pipelines on the Mac (docs/not-yet.md). Run it inside a lease of the display marked for agents,
 with HOST_WINDOW_REGION set from it (tools/mac-agent-display.sh): a launch counts only when its window was on that
-display. Logs go in the output folder, and the table of results is printed.
+display, and the run stops at the first window found elsewhere. Logs go in the output folder, and the table of results is printed.
 """
 from __future__ import annotations
 
@@ -56,6 +56,14 @@ def on_the_leased_display(pid: int) -> bool:
     return os.environ.get("LIVETREE_DISPLAY_UUID", "?") in check
 
 
+def stop_off_the_leased_display(process: subprocess.Popen, log: Path) -> None:
+    check = subprocess.run(["livetree", "display", "check", "--pid", str(process.pid), "--json"],
+                           capture_output=True, text=True).stdout
+    process.kill()
+    process.wait()
+    sys.exit(f"{log.name}: its window was not on the leased display, so the run stops; livetree saw: {check}")
+
+
 def cold_open(release: Path, library: Path, environment: dict, log: Path) -> float | None:
     started_ms = time.time() * 1000
     process = subprocess.Popen([str(release / "notebook-desktop"), str(library)], stderr=subprocess.PIPE, text=True,
@@ -71,13 +79,15 @@ def cold_open(release: Path, library: Path, environment: dict, log: Path) -> flo
         if placed:
             break
         time.sleep(0.1)
+    log.write_text("".join(lines))
+    if not placed:
+        stop_off_the_leased_display(process, log)
     time.sleep(WAIT_AFTER_THE_FIRST_FRAME_S)
     process.send_signal(signal.SIGTERM)
     process.wait()
-    log.write_text("".join(lines))
     first = next((FRAME.match(line) for line in lines if FRAME.match(line)), None)
-    if not first or not placed:
-        print(f"{log.name}: not counted: {'no frame presented' if not first else 'its window was not on the display'}")
+    if not first:
+        print(f"{log.name}: not counted: no frame presented")
         return None
     return float(first.group(2)) - started_ms
 
@@ -88,11 +98,13 @@ def slowest_frame_after_the_first(release: Path, library: Path, environment: dic
                                     str(library), str(trace)], stderr=frame_log, stdout=subprocess.DEVNULL,
                                    env=environment)
         placed = False
-        for _ in range(50):
+        for _ in range(PLACEMENT_CHECKS * 2):
             if process.poll() is not None or on_the_leased_display(process.pid):
                 placed = process.poll() is None
                 break
             time.sleep(0.1)
+        if not placed and process.poll() is None:
+            stop_off_the_leased_display(process, log)
         process.wait()
     frames = [FRAME.match(line) for line in log.read_text().splitlines()]
     frames = [(int(m.group(1)), float(m.group(3)) + float(m.group(4))) for m in frames if m]

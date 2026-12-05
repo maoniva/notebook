@@ -16,7 +16,9 @@ use super::child_scroll_views::{ChildScrollViews, set_child};
 use super::covered_by_title_bar;
 use super::scroll_view::{HostDocumentView, HostScrollView, apply, fit_width};
 use super::window_watcher::tell_watcher;
-use host_apple::{LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize};
+use host_apple::{
+    FinishedFrames, LayerDrawing, ScrollViewPlace, ScrollerChange, ScrollerHost, ViewSize,
+};
 use host_shared::FrameLog;
 use host_shared::fallback_preferences;
 
@@ -48,6 +50,12 @@ impl std::fmt::Debug for HostViews {
 }
 
 impl HostViews {
+    /// Waits for the graphics card to finish every frame presented and reports them, and those lost, as a frame
+    /// does, so that a trace's last frames are counted before the program ends.
+    pub fn report_frames_left(&mut self, frame_log: Option<&FrameLog>) {
+        report_finished_frames(self.drawing.wait_for_the_graphics_card(), frame_log);
+    }
+
     /// Makes the views, `bounds` large and filling whatever holds them, drawing with `renderer`, and gives the view
     /// that holds the drawing layer, which goes below the scroll view.
     #[must_use]
@@ -271,15 +279,22 @@ pub fn draw_frame<A: App>(
             }
         }
     }
-    let frames = views.drawing.finished_frames();
+    report_finished_frames(views.drawing.finished_frames(), frame_log.as_deref());
+    let was_presented = presented.is_ok();
+    views.frames_drawn += u64::from(was_presented);
+    views.last_presented = was_presented.then_some(frame);
+    was_presented
+}
+
+fn report_finished_frames(frames: FinishedFrames, frame_log: Option<&FrameLog>) {
     if frames.lost > 0 {
-        if let Some(frame_log) = frame_log.as_deref() {
+        if let Some(frame_log) = frame_log {
             frame_log.happening("frames lost", &format!("count={}", frames.lost));
         }
         tell_watcher(|watcher| watcher.frames_lost(frames.lost));
     }
     for finished in frames.finished {
-        if let Some(frame_log) = frame_log.as_deref() {
+        if let Some(frame_log) = frame_log {
             frame_log.happening(
                 "frame finished",
                 &format!("drawing_ms={:.3}", finished.drawing.as_secs_f64() * 1000.0),
@@ -287,10 +302,6 @@ pub fn draw_frame<A: App>(
         }
         tell_watcher(|watcher| watcher.frame_finished(finished));
     }
-    let was_presented = presented.is_ok();
-    views.frames_drawn += u64::from(was_presented);
-    views.last_presented = was_presented.then_some(frame);
-    was_presented
 }
 
 fn appearance_of(appearance: &NSAppearance) -> Appearance {

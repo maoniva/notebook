@@ -17,6 +17,11 @@ use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::{Image, ImageSize};
 
+/// The longest side of a texture [`GraphicsCardRenderer::off_screen_texture`] makes, in device pixels.
+///
+/// It is the longest side of a 2D texture on every Apple device that runs Metal, the oldest iPhones among them.
+pub const LONGEST_TEXTURE_SIDE: usize = 8_192;
+
 /// Why the graphics card cannot draw: Metal has no device, or Skia refused a context for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GraphicsCardUnavailable {
@@ -119,16 +124,23 @@ impl GraphicsCardRenderer {
     }
 
     /// A texture of `size` device pixels that no layer shows, to draw a frame onto off the screen, such as the
-    /// warm-up frame, or none when the device makes none.
+    /// warm-up frame, or none when either side is longer than [`LONGEST_TEXTURE_SIDE`] or the device makes none.
     #[must_use]
     pub fn off_screen_texture(&self, size: FrameSize) -> Option<MetalTexture> {
-        // SAFETY: the pixel format is one Metal defines and the width and height are at most 65,535, within a 2D
-        // texture's limits on every Apple device that runs Metal.
+        let (width, height) = (
+            usize::from(size.width.max(1)),
+            usize::from(size.height.max(1)),
+        );
+        if width.max(height) > LONGEST_TEXTURE_SIDE {
+            return None;
+        }
+        // SAFETY: the pixel format is one Metal defines, and the width and height are at most 8,192, the longest
+        // side of a 2D texture on every Apple device that runs Metal.
         let descriptor = unsafe {
             MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(
                 MTLPixelFormat::BGRA8Unorm,
-                usize::from(size.width.max(1)),
-                usize::from(size.height.max(1)),
+                width,
+                height,
                 false,
             )
         };

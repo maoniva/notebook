@@ -309,26 +309,46 @@ pub const MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS: SpeedBudget<f64> = SpeedBudg
     not_held: None,
 };
 
-/// 95 in 100 within 8.3 ms.
+/// 95 in 100 within 9 ms.
 pub const MAC_FRAME_DRAWING: SpeedBudget<ShareWithin> = SpeedBudget {
     name: "mac-frame-drawing",
     measures: "each frame's drawing, the main thread and the graphics card together, from the start of drawing it to \
                the graphics card finishing it, in a scroll of the notebook view, a scroll of the note list and \
                typing, each the app driving itself",
     held_on: MAC_APP,
-    limit: within(95.0, 8.3),
+    limit: within(95.0, 9.0),
     not_held: None,
 };
 
-/// At most 1 in 100.
+/// At most 19 in 100.
 pub const MAC_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedBudget {
     name: "mac-refreshes-without-a-frame",
     measures: "refreshes that wanted a frame and got none, of those that wanted one, in the same three",
     held_on: MAC_APP,
     limit: ShareAtMost {
-        count: 1.0,
+        count: 19.0,
         out_of: 100.0,
     },
+    not_held: None,
+};
+
+/// 1500 ms.
+pub const MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<u32> = SpeedBudget {
+    name: "mac-cold-open-after-install",
+    measures: "the median of 5 first launches after an install, with the Metal shader caches emptied, from spawning \
+               notebook-desktop to its first frame presented, in milliseconds",
+    held_on: MAC_APP,
+    limit: 1500,
+    not_held: None,
+};
+
+/// 300 ms.
+pub const MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS: SpeedBudget<u32> = SpeedBudget {
+    name: "mac-cold-open-later-launch",
+    measures: "the median of 10 later launches, from spawning notebook-desktop to its first frame presented, in \
+               milliseconds",
+    held_on: MAC_APP,
+    limit: 300,
     not_held: None,
 };
 

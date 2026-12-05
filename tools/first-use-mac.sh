@@ -6,7 +6,8 @@
 # opens and closes each sidebar, driving itself. The windows open on the display marked for agents, leased alone
 # (tools/mac-agent-display.sh), with the large generated library. The logs stay in /var/tmp/notebook-rust/first-use-mac.
 #
-# Run it at the top level: `tools/first-use-mac.sh [arrangement ...]`, nothing and warm-up-frame when none is named.
+# Run it at the top level: `tools/first-use-mac.sh [arrangement ...]`, nothing and warm-up-frame when none is named,
+# with FIRST_USE_LAUNCHES set for other than five launches of each.
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,7 +15,7 @@ logs_folder=/var/tmp/notebook-rust/first-use-mac
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 refuse_protected_data_folder "$logs_folder"
-launches=5
+launches=${FIRST_USE_LAUNCHES:-5}
 
 cd "$repository_root"
 . tools/mac-agent-display.sh

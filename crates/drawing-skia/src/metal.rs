@@ -8,8 +8,8 @@ mod texture;
 pub use device::MetalDevice;
 #[cfg(feature = "metal")]
 pub use renderer::{
-    Adapter, GraphicsCardRenderer, GraphicsCardUnavailable, NotDrawn, PreparationTimes,
-    RendererPreparation,
+    Adapter, GraphicsCardRenderer, GraphicsCardUnavailable, LONGEST_TEXTURE_SIDE, NotDrawn,
+    PreparationTimes, RendererPreparation,
 };
 #[cfg(feature = "metal")]
 pub use texture::MetalTexture;

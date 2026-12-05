@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 
 use super::{
+    MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS, MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS,
     MAC_FRAME_DRAWING, MAC_REFRESHES_WITHOUT_A_FRAME, MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS,
     MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS, MAC_SCROLLING_LATE_FRAMES, Machine,
     SIMULATOR_FRAME_DRAWING, SIMULATOR_REFRESHES_WITHOUT_A_FRAME, SpeedBudget,
@@ -24,13 +25,15 @@ impl PrintedBudget {
     }
 }
 
-fn printed_budgets() -> [PrintedBudget; 7] {
+fn printed_budgets() -> [PrintedBudget; 9] {
     [
         PrintedBudget::of(&MAC_SCROLLING_LATE_FRAMES),
         PrintedBudget::of(&MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS),
         PrintedBudget::of(&MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS),
         PrintedBudget::of(&MAC_FRAME_DRAWING),
         PrintedBudget::of(&MAC_REFRESHES_WITHOUT_A_FRAME),
+        PrintedBudget::of(&MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS),
+        PrintedBudget::of(&MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS),
         PrintedBudget::of(&SIMULATOR_FRAME_DRAWING),
         PrintedBudget::of(&SIMULATOR_REFRESHES_WITHOUT_A_FRAME),
     ]
