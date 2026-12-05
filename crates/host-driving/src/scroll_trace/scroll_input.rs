@@ -199,8 +199,7 @@ fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
         command: true,
     };
     let run = match name {
-        "notebook-view-scroll" => [ScrollInputStep::JumpToEnd]
-            .into_iter()
+        "notebook-view-scroll" => std::iter::once(ScrollInputStep::JumpToEnd)
             .chain(rest(SETTLING_REFRESHES))
             .chain(wheel(1, NOTEBOOK_VIEW_CLICKS))
             .collect(),
@@ -219,9 +218,11 @@ fn frame_run(name: &str) -> Option<Vec<ScrollInputStep>> {
                 FIRST_USE_TYPED.len(),
                 FIRST_USE_REFRESHES_EACH_KEY,
             ))
-            .chain(["1", "1", "2", "2"].into_iter().flat_map(|key| {
-                std::iter::once(shortcut(key)).chain(rest(SIDEBAR_REFRESHES))
-            }))
+            .chain(
+                ["1", "1", "2", "2"]
+                    .into_iter()
+                    .flat_map(|key| std::iter::once(shortcut(key)).chain(rest(SIDEBAR_REFRESHES))),
+            )
             .collect(),
         _ => return None,
     };

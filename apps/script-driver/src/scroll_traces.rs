@@ -175,8 +175,8 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     let mut window = window_options("Notebook, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
     if let Ok(arrangement) = std::env::var(FIRST_USE_VARIABLE) {
-        window.first_use = FirstUse::arrangement_named(&arrangement, app.font_data())
-            .ok_or_else(|| {
+        window.first_use =
+            FirstUse::arrangement_named(&arrangement, app.font_data()).ok_or_else(|| {
                 Untraced::Setup(format!(
                     "{FIRST_USE_VARIABLE} names no arrangement for a first use"
                 ))

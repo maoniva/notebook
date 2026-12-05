@@ -64,13 +64,14 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-contract` | The types and traits that pass between the app and a host. It depends on `geometry` and `drawing` and nothing else. | A platform's libraries |
 | `host` | `window`, the one window of a desktop program on its platform's host: `host-linux` on Linux and `host-macos` on macOS, so that the program never checks the platform | Notebook types |
 | `host-apple` | What the macOS and iOS hosts share: `ScrollerHost`, the rules for an app in a scroll view the host owns; the UTF-16 document; the key rule; child scroll views; drawing onto a Metal layer, and onto a second over the platform's selection views on iOS; the main thread's wake and the wake timer | Notebook types |
-| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, and the scene watcher a scenario tool is told of the scene by | Notebook types |
+| `host-ios` | The host for iOS, on UIKit: its scene and `UIScrollView`, the platform's text input and gestures, the pasteboard and haptics, the scene watcher a scenario tool is told of the scene by, and the frame watcher the measuring build is told of each frame by | Notebook types |
 | `host-linux` | The host for Linux, on winit: its window, drawn with Skia on the graphics card through `drawing-skia`'s Vulkan swapchain, the window's input and input methods, and the X11 clipboard | Notebook types |
 | `host-macos` | The host for macOS, on AppKit (ADR 0011): its window and `NSScrollView`, keys and text input, the pasteboard | Notebook types |
 | `host-shared` | What every host shares: the frame log, what a host does for a first use (`FirstUse`: a warm-up frame of the app's fonts, and pipelines kept in the app's cache folder), the data folder rules, where each platform keeps its emoji font, the fallback preferences, the clipboard, haptics and key store traits, input method events and wheel deltas, and wakes from another thread | A platform's libraries |
 | `host-test` | The test host | A window |
 | `host-driving` | Driving a real host's window from a program: the driven windows of the Linux and macOS hosts, built from each host's `parts`, and on macOS recording, playing and comparing scroll traces, with the platform's own `NSTextView` to compare with | Shipped code |
 | `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives the app through, by the host's scene watcher, the recording of the scroll view, and the platform's own `UITextView` to compare with | Shipped code |
+| `notebook-measuring-build` | The measuring build of the iPhone app: a pass that drives the app itself and one by hand, the records of each frame the host draws, told by the host's frame watcher, the frame a test draw gives the host in place of the app's, and the posts to a listener | Shipped code |
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
@@ -118,7 +119,7 @@ crate, which the programs that ship cannot depend on (ADR 0016, `docs/design/hos
 A crate depends only on crates in a lower layer.
 
 ```
-6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-script-driver    xtask
+6  notebook-desktop    notebook-ios         notebook-ios-scenarios    notebook-ios-measuring    notebook-script-driver    xtask
 5  notebook-app
 4  notebook-toolbar    notebook-notes-sidebar    notebook-info-sidebar
 3  notebook-editor     notebook-drawing     interface-kit    notebook-sync
@@ -130,13 +131,14 @@ adapters, used only by layer 6 and by tests:
    host    host-apple    host-ios    host-linux    host-macos    host-shared    host-test    drawing-skia    drawing-vello    notebook-store-sqlite    notebook-sync-net
 
 used only by tests and tools:
-   notebook-test-support    host-driving    host-ios-scenarios    host-test-apps    stored-images    sync-test-server
+   notebook-test-support    host-driving    host-ios-scenarios    notebook-measuring-build    host-test-apps    stored-images    sync-test-server
 ```
 
 `layers.toml` is the authority, and `cargo xtask check` fails when this picture differs from it. `notebook-desktop`
 and `notebook-ios` are the programs in `apps/` that ship, `notebook-script-driver` is the developer program that runs
 a script against the real program (`docs/design/driving-a-host.md`), `notebook-ios-scenarios` is the iPhone program
-the text input scenarios install (`tools/ios-scenarios/`), and `xtask` holds the checks. Those three are tools, the
+the text input scenarios install (`tools/ios-scenarios/`), `notebook-ios-measuring` is the measuring build
+(`docs/installing.md`, "The measuring build"), and `xtask` holds the checks. Those four are tools, the
 only programs that may use the test-only crates. The file also lists the
 kit crates and which crates may see each heavy library, the folders where `unsafe` may appear, and the crates of
 the sync engine.
@@ -149,9 +151,9 @@ the sync engine.
    `host-driving`, graphics libraries in `drawing-vello`, and `ash`, the Vulkan binding, in `drawing-skia` alone,
    reaching the Linux hosts only through it; the
    vello renderer in `drawing-vello` alone, and Skia in `drawing-skia` alone; Apple bindings
-   in `host-apple`, `host-macos`, `host-ios`, `host-driving` and `host-ios-scenarios`, Metal's in `drawing-skia` too,
-   and in `drawing-vello` and `host-linux` only as
-   the graphics card and windowing libraries reach them; the SQLite driver in
+   in `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` and `notebook-measuring-build`,
+   Metal's in `drawing-skia` too, and in `drawing-vello` and `host-linux` only as the graphics card and windowing
+   libraries reach them; the SQLite driver in
    `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
    `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
    them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
@@ -413,7 +415,7 @@ before the change, and the app treats it as another app's: any folder whose name
 | Decompressing the pictures of Apple Color Emoji on iOS, which keeps them in Apple's `emjc` format compressed with LZFSE | lzfse_rust | `drawing-vello` |
 | Windows on Linux | winit | `host-linux` |
 | The clipboard on Linux | clipboard-rs, on X11, for representations named by any X11 target | `host-linux` |
-| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios` |
+| Apple platforms | AppKit and UIKit through objc2, written in Rust | `host-apple`, `host-macos`, `host-ios`, `host-driving`, `host-ios-scenarios`, `notebook-measuring-build` |
 | Metal, for Skia's Ganesh engine on the Mac and the iPhone | objc2-metal: the device and the command queue in `drawing-skia`, which draws onto a texture its caller gives it, and presenting a layer's drawable after Skia's commands in `host-apple` | `drawing-skia`, `host-apple` |
 | Storage | SQLite through rusqlite, with SQLite built in | `notebook-store-sqlite` |
 | Sync's cryptography | p256 (ECDSA), aes-gcm, hkdf and sha2 of RustCrypto, Rust alone so that they compile for the web and Android | `sync-protocol` |
@@ -455,7 +457,8 @@ the owner. The budgets are code, in `xtask/src/speed_budgets.rs`. Each budget th
 `livetree task speed` holds is tied by the compiler to the measurement that reads it. The Mac's budgets for a scroll,
 for a frame and for a cold open are not: `tools/compare-scrolling-mac.sh` and `tools/speed-mac.sh` read them by name
 through `cargo xtask speed-budget`, and the script driver and the script refuse a run that lacks one only when they
-run (`docs/not-yet.md`). The runs they were set from, with
+run (`docs/not-yet.md`). The simulator's budgets for a frame are read the same way, by `tools/measuring-simulator.sh`,
+and held to the measuring build's own sections: its pans, scrolls and typing, not its test draws. The runs they were set from, with
 their dates, machines and tickets, are in `docs/speed-measurements.md`.
 
 ## Build speed

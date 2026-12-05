@@ -28,7 +28,7 @@ const FRAMES_AWAITING_THE_GRAPHICS_CARD: usize = 8;
 pub struct FinishedFrames {
     /// The frames finished, in the order they were presented.
     pub finished: Vec<FinishedFrame>,
-    /// How many frames were given up.
+    /// How many frames were given up, each presented before every frame of `finished`.
     pub lost: u32,
 }
 
@@ -157,10 +157,16 @@ impl LayerDrawing {
     /// The frames presented whose commands the graphics card has finished since this was last asked, in the order
     /// they were presented, and how many were lost meanwhile. Of frames the graphics card has not finished, the last
     /// 8 are kept to be reported later, and an older one is lost, as is one the graphics card failed.
+    ///
+    /// Every frame lost was presented before every frame finished: a frame the graphics card failed after one it
+    /// finished waits for the next report, so that each drawing time can be matched to its frame by order alone.
     pub fn finished_frames(&mut self) -> FinishedFrames {
         let mut finished = Vec::new();
         while let Some((started_s, command_buffer)) = self.awaiting_the_graphics_card.front() {
             let status = command_buffer.status();
+            if status == MTLCommandBufferStatus::Error && !finished.is_empty() {
+                break;
+            }
             if status == MTLCommandBufferStatus::Completed {
                 let finished_at_s = command_buffer.GPUEndTime();
                 finished.push(FinishedFrame {

@@ -1,0 +1,22 @@
+[package]
+name = "notebook-ios-measuring"
+description = "The measuring build of the Notebook program for iOS, a tool that measures the app's frames and posts them to a listener."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[[bin]]
+name = "notebook-ios-measuring"
+path = "src/main.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+host-ios = { path = "../../crates/host-ios" }
+notebook-measuring-build = { path = "../../crates/notebook-measuring-build" }
+notebook-app = { path = "../../crates/notebook-app" }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }

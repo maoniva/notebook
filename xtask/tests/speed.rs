@@ -115,6 +115,22 @@ fn the_mac_s_frame_budgets_are_printed_as_a_share_out_of_a_count_and_a_time() {
 }
 
 #[test]
+fn the_simulator_s_frame_budgets_are_printed_as_a_share_out_of_a_count_and_a_time() {
+    let drawing = Fixture::new("speed_budget_simulator_frame_drawing")
+        .speed_budget(&["simulator-frame-drawing"]);
+    let refreshes = Fixture::new("speed_budget_simulator_refreshes_without_a_frame")
+        .speed_budget(&["simulator-refreshes-without-a-frame"]);
+
+    assert_eq!(
+        (drawing.output.as_str(), refreshes.output.as_str()),
+        (
+            "simulator-frame-drawing=95/100/8.3\n",
+            "simulator-refreshes-without-a-frame=1/100\n"
+        )
+    );
+}
+
+#[test]
 fn a_budget_that_cannot_be_printed_lists_those_that_can() {
     let outcome = Fixture::new("speed_budget_unknown").speed_budget(&["scrolling"]);
 
@@ -135,7 +151,13 @@ fn a_budget_that_cannot_be_printed_lists_those_that_can() {
          card together, from the start of drawing it to the graphics card finishing it, in a scroll of the notebook \
          view, a scroll of the note list and typing, each the app driving itself\n  \
          mac-refreshes-without-a-frame: 1/100, held on the Mac app; refreshes that wanted a frame and got none, of \
-         those that wanted one, in the same three\n"
+         those that wanted one, in the same three\n  \
+         simulator-frame-drawing: 95/100/8.3, held on the iOS simulator; each frame's drawing, the main thread and \
+         the graphics card together, from the start of drawing it to the graphics card finishing it, in the pans of \
+         the strip, scrolls of the notebook view and the note list and typing of the measuring build driving \
+         itself\n  \
+         simulator-refreshes-without-a-frame: 1/100, held on the iOS simulator; refreshes that wanted a frame and got \
+         none, of those that wanted one, in the same sections\n"
     );
     assert!(!outcome.succeeded);
 }

@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use drawing::{FontData, FrameSize};
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
@@ -7,6 +8,7 @@ use objc2_core_foundation::CGRect;
 use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::UIView;
 
+use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use host_apple::{LayerDrawing, ScrollerHost};
@@ -25,6 +27,7 @@ pub struct FrameDrawing {
     over_selection_view: Retained<UIView>,
     layer_drawing: Option<LayerDrawing>,
     last_presented: Option<Frame>,
+    in_place_of_app: Option<Frame>,
     frame_owed: bool,
     visible: bool,
     presents: OnePresentPerCommit,
@@ -42,6 +45,7 @@ impl FrameDrawing {
             over_selection_view,
             layer_drawing: None,
             last_presented: None,
+            in_place_of_app: None,
             frame_owed: true,
             visible: true,
             presents: OnePresentPerCommit::new(),
@@ -49,8 +53,14 @@ impl FrameDrawing {
     }
 
     /// Draws with `renderer` from now on, onto a layer added over the drawing view, and what goes over the selection
-    /// onto a second layer added over the view above the platform's selection views.
-    pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
+    /// onto a second layer added over the view above the platform's selection views. With `warm_up_fonts`, it first
+    /// draws the warm-up frame of those fonts off the screen, so that the pipelines its frames need are compiled.
+    pub fn use_renderer(
+        &mut self,
+        renderer: GraphicsCardRenderer,
+        frame_log: Option<&FrameLog>,
+        warm_up_fonts: Option<&[FontData]>,
+    ) {
         if let Some(frame_log) = frame_log {
             let times = renderer.preparation_times();
             frame_log.graphics_card_ready(
@@ -63,6 +73,16 @@ impl FrameDrawing {
             );
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
+        if let Some(fonts) = warm_up_fonts {
+            let drawn = layer_drawing.draw_warm_up_frame(fonts);
+            if let Some(frame_log) = frame_log {
+                let details = drawn.map_or_else(
+                    |not_presented| not_presented.reason(),
+                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
+                );
+                frame_log.happening("warm-up frame drawn", &details);
+            }
+        }
         let over_selection = layer_drawing.add_layer_over_selection();
         self.over_selection_view.layer().addSublayer(over_selection);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
@@ -104,7 +124,15 @@ impl FrameDrawing {
     /// Chooses the work of a layout pass whose host wants a frame or not, before it builds one: a pass that wants a
     /// frame after one was presented in this commit owes it to a pass at the next refresh.
     pub fn begin_layout_pass(&mut self, host_wants_frame: bool) -> LayoutPassWork {
-        let frame_wanted = (host_wants_frame || self.frame_owed) && !self.holds_frames_back();
+        if self.in_place_of_app.is_none() && !self.holds_frames_back() {
+            self.in_place_of_app =
+                tell_frame_watcher(|watcher| watcher.frame_in_place_of_app()).flatten();
+        }
+        let frame_wanted = (host_wants_frame || self.frame_owed || self.in_place_of_app.is_some())
+            && !self.holds_frames_back();
+        if frame_wanted {
+            tell_frame_watcher(|watcher| watcher.frame_wanted());
+        }
         let work = LayoutPassWork::choose(&mut self.presents, frame_wanted);
         if work == LayoutPassWork::WaitForNextRefresh {
             self.frame_owed = true;
@@ -148,6 +176,7 @@ impl FrameDrawing {
             if let Some(frame_log) = frame_log {
                 frame_log.happening("frame already presented", "");
             }
+            tell_frame_watcher(|watcher| watcher.frame_unchanged());
             return true;
         }
         let frame_drawn = Instant::now();
@@ -162,11 +191,78 @@ impl FrameDrawing {
             }
         }
         let was_presented = presented.is_ok();
+        self.tell_watcher_of_frame(
+            FrameTimes {
+                app_part: frame_drawn.duration_since(frame_started),
+                drawing_on_main_thread: frame_drawn.elapsed(),
+            },
+            was_presented,
+        );
         if was_presented {
             self.presents.note_presented();
         }
         self.last_presented = was_presented.then_some(frame);
         was_presented
+    }
+}
+
+impl FrameDrawing {
+    /// Draws and presents the frame the watcher gave in place of the app's, at `size` device pixels, if it gave one,
+    /// and says whether it did. The app's frame is then owed, so that the next frame the app wants is drawn whole.
+    /// With no renderer, the watcher is told the frame was drawn and not presented.
+    pub fn draw_in_place_of_app(&mut self, size: FrameSize) -> bool {
+        let Some(frame) = self.in_place_of_app.take() else {
+            return false;
+        };
+        tell_frame_watcher(|watcher| watcher.frame_asked(FrameCause::InPlaceOfApp));
+        let bounds = self.drawing_view.bounds();
+        let Some(layer_drawing) = self.layer_drawing.as_mut() else {
+            tell_frame_watcher(|watcher| watcher.frame_drawn(FrameTimes::default(), false));
+            return true;
+        };
+        fit_layer(layer_drawing, bounds);
+        let started = Instant::now();
+        let presented = layer_drawing.draw(&frame, size).is_ok();
+        self.tell_watcher_of_frame(
+            FrameTimes {
+                app_part: std::time::Duration::ZERO,
+                drawing_on_main_thread: started.elapsed(),
+            },
+            presented,
+        );
+        if presented {
+            self.presents.note_presented();
+            self.last_presented = None;
+            self.frame_owed = true;
+        }
+        true
+    }
+
+    /// The frame on screen, as the app last drew it.
+    pub fn frame_on_screen(&self) -> Option<Frame> {
+        self.last_presented.clone()
+    }
+
+    /// Tells the watcher, if there is one, of the frame drawn and of what the graphics card reported since.
+    pub fn tell_watcher_of_frame(&mut self, times: FrameTimes, presented: bool) {
+        tell_frame_watcher(|watcher| watcher.frame_drawn(times, presented));
+        self.tell_watcher_of_finished_frames();
+    }
+
+    /// Tells the watcher, if there is one, what the graphics card reported of the frames presented.
+    pub fn tell_watcher_of_finished_frames(&mut self) {
+        if !frames_watched() {
+            return;
+        }
+        if let Some(layer_drawing) = self.layer_drawing.as_mut() {
+            let reported = layer_drawing.finished_frames();
+            let drawing_times: Vec<std::time::Duration> = reported
+                .finished
+                .iter()
+                .map(|frame| frame.drawing)
+                .collect();
+            tell_frame_watcher(|watcher| watcher.frames_finished(&drawing_times, reported.lost));
+        }
     }
 }
 

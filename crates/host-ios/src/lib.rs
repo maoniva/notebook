@@ -17,6 +17,7 @@ mod edge_scrolling;
 mod floating_caret;
 #[cfg(target_os = "ios")]
 mod frame_drawing;
+mod frame_watcher;
 #[cfg(target_os = "ios")]
 mod key_presses;
 mod key_store_check;
@@ -57,9 +58,13 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
+pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
+pub use host_shared::FirstUse;
 pub use key_store_check::check_key_store;
 pub use layout_pass_work::LayoutPassWork;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};
+#[cfg(target_os = "ios")]
+pub use refresh_rate::moving_display_link;
 pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
@@ -100,6 +105,10 @@ pub struct IosOptions {
     /// When given, what is told of the app's scene when it connects, such as a tool that drives a text input
     /// scenario. A program that ships gives none.
     pub scene_watcher: Option<Box<dyn SceneWatcher>>,
+    /// What the host does so that the first frames draw without a stutter: with warm-up fonts, it draws the warm-up
+    /// frame off the screen before the first frame. Skia keeps no compiled pipelines on Metal, so `keep_pipelines`
+    /// is not read.
+    pub first_use: FirstUse,
 }
 
 impl std::fmt::Debug for IosOptions {
@@ -107,6 +116,7 @@ impl std::fmt::Debug for IosOptions {
         f.debug_struct("IosOptions")
             .field("frame_log", &self.frame_log)
             .field("scene_watcher", &self.scene_watcher.is_some())
+            .field("first_use", &self.first_use)
             .finish()
     }
 }

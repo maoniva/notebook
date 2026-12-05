@@ -29,10 +29,16 @@
 # real library key in iCloud Keychain; without it the build has no address and syncs nothing. It changes nothing for
 # a binary --binary names.
 #
-# Usage: tools/share-iphone.sh [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large]
-#                              [--with-sync-server]
-#        tools/share-iphone.sh --stop
-#        tools/share-iphone.sh --status
+# With `--measuring <listener host:port>` first, on Linux, it shares the measuring build in place of the app
+# (tools/iphone-measuring.sh): the program notebook-ios-measuring, told that listener, as
+# com.maoniva.notebook.measuring, which installs beside the app, with the large generated library unless --library
+# names another. That share has a folder, a Serve port (47444 to 127.0.0.1:47481) and a unit of its own, so it
+# leaves the app's shared build alone; `--measuring - --stop` and `--measuring - --status` act on it.
+#
+# Usage: tools/share-iphone.sh [--measuring <listener host:port>] [--expires <n>d|<n>h]
+#            [--binary <notebook-ios binary>] [--library <file>|large] [--with-sync-server]
+#        tools/share-iphone.sh [--measuring -] --stop
+#        tools/share-iphone.sh [--measuring -] --status
 set -eu
 
 app_identifier=com.maoniva.notebook
@@ -50,8 +56,22 @@ repository_root=$(cd "$(dirname "$0")/.." && pwd)
 tools_folder=$repository_root/tools
 . "$tools_folder/protected-data-folders.sh"
 . "$repository_root/tools/built-in-sync-server.sh"
-usage="usage: $0 [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] [--with-sync-server] | --stop | --status"
+usage="usage: $0 [--measuring <listener host:port>] [--expires <n>d|<n>h] [--binary <notebook-ios binary>] [--library <file>|large] [--with-sync-server] | --stop | --status"
 umask 077
+measuring_listener=""
+app_title=Notebook
+if [ "${1:-}" = --measuring ]; then
+    [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+    [ "$machine" = Linux ] || { echo "The measuring build is shared from Linux" >&2; exit 1; }
+    measuring_listener=$2
+    shift 2
+    app_identifier=com.maoniva.notebook.measuring
+    app_title="Notebook measuring"
+    share_folder=/var/tmp/notebook-rust/share-iphone-measuring
+    serve_port=47444
+    local_port=47481
+    server_unit=notebook-rust-share-iphone-measuring
+fi
 
 serve_status() {
     status_json=$("$tailscale" serve status --json) || {
@@ -191,6 +211,13 @@ expires=7d
 binary=""
 library=""
 with_sync_server=""
+if [ -n "$measuring_listener" ]; then
+    library=large
+    case "$measuring_listener" in
+        ?*:[0-9]*[0-9] | ?*:[0-9]) ;;
+        *) echo "--measuring takes the listener as host:port" >&2; exit 2 ;;
+    esac
+fi
 while [ $# -gt 0 ]; do
     case "$1" in
         --with-sync-server) with_sync_server=--with-sync-server; shift ;;
@@ -244,10 +271,15 @@ if [ -z "$binary" ]; then
         fi
         IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
             cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
+    elif [ -n "$measuring_listener" ]; then
+        NOTEBOOK_MEASURING_LISTENER=$measuring_listener \
+            NOTEBOOK_MEASURING_BUILD="branch $branch, commit $short_commit, build $build_number" \
+            livetree task --heavy -- tools/build-apple-linux.sh ios notebook-ios-measuring
     else
         livetree task --heavy -- tools/build-apple-linux.sh $with_sync_server ios
     fi
     binary=target/aarch64-apple-ios/release/notebook-ios
+    [ -z "$measuring_listener" ] || binary=target/aarch64-apple-ios/release/notebook-ios-measuring
 fi
 [ -f "$binary" ] || { echo "$binary is not a file" >&2; exit 1; }
 
@@ -306,6 +338,7 @@ if [ "$machine" = Darwin ]; then
     codesign --verify --strict "$bundle"
     security cms -D -i "$bundle/embedded.mobileprovision" > "$next/profile.plist"
 else
+    [ -z "$measuring_listener" ] || set -- --identifier "$app_identifier" "$@"
     tools/bundle-ios-linux.sh --build-number "$build_number" "$@" "$binary" "$bundle"
     openssl smime -verify -noverify -inform der -in "$bundle/embedded.mobileprovision" -out "$next/profile.plist" \
         2>/dev/null
@@ -335,10 +368,11 @@ fi
 
 token=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 python3 - "$next/build" "$host:$serve_port" "$token" "$app_identifier" "$build_number" "$branch" "$commit" \
-    "$commit_subject" "$uncommitted" "$library_file_version" "$expiry" "$starter_description" <<'PYTHON'
+    "$commit_subject" "$uncommitted" "$library_file_version" "$expiry" "$starter_description" "$app_title" \
+    "$measuring_listener" <<'PYTHON'
 import html, pathlib, sys, time, urllib.parse
 (folder, address, token, identifier, build_number, branch, commit, subject, uncommitted, library_version,
-    expiry, starter) = sys.argv[1:]
+    expiry, starter, title, measuring_listener) = sys.argv[1:]
 folder = pathlib.Path(folder)
 base = f"https://{address}/{token}/"
 (folder / "manifest.plist").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -366,7 +400,7 @@ base = f"https://{address}/{token}/"
                 <key>kind</key>
                 <string>software</string>
                 <key>title</key>
-                <string>Notebook</string>
+                <string>{title}</string>
             </dict>
         </dict>
     </array>
@@ -397,12 +431,19 @@ beside it, upgrades it to version {library_version} and opens it.</li>
 refuses that library and leaves it untouched. To start again, touch and hold the app on the Home Screen, choose
 Remove App, then Delete App, which deletes its library, and install from this page again.</li>
 </ul>"""
+measuring_text = ""
+if measuring_listener:
+    measuring_text = f"""<p><strong>This is the measuring build.</strong> It installs beside Notebook as
+"Measuring", opens only the generated library it carries, and posts frame timings, numbers and labels only, to
+<code>{html.escape(measuring_listener)}</code> on the tailnet. Keep Tailscale connected on this phone. Open it,
+choose Run by itself and leave the phone still for about two minutes; then choose Run by hand and follow what the
+screen says.</p>"""
 (folder / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notebook</title>
+<title>{html.escape(title)}</title>
 <style>
 body {{ font: 17px -apple-system, sans-serif; margin: 32px 20px; line-height: 1.4; }}
 a.install {{ display: block; text-align: center; background: #0a84ff; color: #fff; padding: 14px;
@@ -411,7 +452,8 @@ small {{ color: #666; }}
 </style>
 </head>
 <body>
-<h2>Notebook</h2>
+<h2>{html.escape(title)}</h2>
+{measuring_text}
 <p>Branch <code>{html.escape(branch)}</code>, commit <code>{commit[:7]}</code>: {html.escape(subject)}</p>
 {changes}
 <p>Build {build_number}. It reads library files of version {library_version}.</p>
@@ -458,7 +500,7 @@ expiry_text=$(python3 -c '
 import sys, time
 print(time.strftime("%d %B %Y at %H:%M", time.localtime(int(sys.argv[1]))))' "$expiry")
 cat > "$share_folder/published" <<PUBLISHED
-Shared: Notebook build $build_number, branch $branch, commit $commit
+Shared: $app_title build $build_number, branch $branch, commit $commit
 Starter library: ${starter_description:-none}
 Expires: $expiry_text
 PUBLISHED

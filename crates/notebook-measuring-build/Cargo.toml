@@ -1,0 +1,77 @@
+[package]
+name = "notebook-measuring-build"
+description = "The measuring build of the iPhone app: a pass that drives the app itself and one by hand, the records of each frame the host draws, told through its frame watcher, and the posts of them to a listener."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "notebook-measuring-build"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+geometry = { path = "../geometry" }
+host-apple = { path = "../host-apple" }
+host-contract = { path = "../host-contract" }
+host-ios = { path = "../host-ios" }
+
+[dev-dependencies]
+drawing = { path = "../drawing" }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "=0.6.5"
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2",
+    "CFCGTypes",
+    "CFDate",
+    "CFRunLoop",
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSDate",
+    "NSObject",
+    "NSObjCRuntime",
+    "NSProcessInfo",
+    "NSRunLoop",
+    "NSString",
+    "NSTimer",
+] }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "CABase",
+    "CADisplayLink",
+    "CAFrameRateRange",
+] }
+objc2-ui-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "objc2-quartz-core",
+    "NSText",
+    "UIApplication",
+    "UIButton",
+    "UIColor",
+    "UIControl",
+    "UIDevice",
+    "UIFont",
+    "UIGeometry",
+    "UILabel",
+    "UIPasteboard",
+    "UIResponder",
+    "UIScreen",
+    "UIScrollView",
+    "UITextInput",
+    "UITextInputTraits",
+    "UIView",
+    "UIWindow",
+] }

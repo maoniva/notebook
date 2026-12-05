@@ -212,5 +212,5 @@ pub fn note_list_scroll_view(
     } else {
         under.enclosingScrollView()?
     };
-    (!std::ptr::eq(&*list, scroll_view)).then_some(list)
+    (!std::ptr::eq(std::ptr::from_ref::<NSScrollView>(&list), scroll_view)).then_some(list)
 }

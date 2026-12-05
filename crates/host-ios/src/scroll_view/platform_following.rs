@@ -1,14 +1,16 @@
 use geometry::{Insets, pixels_from_f64};
-use host_contract::{Appearance, HostTime, Preferences};
+use host_contract::{Appearance, Frame, HostTime, Preferences};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, sel};
 
 use objc2_ui_kit::{
-    UIEdgeInsets, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle, UIView,
+    UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
+    UIView,
 };
 
 use super::HostScrollView;
+use super::child_scroll_views::UiKitChildScrollViews;
 use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::KeyboardMove;
 use crate::text_input_view::TextInputView;
@@ -19,6 +21,29 @@ impl HostScrollView {
     /// Each child scroll view's scroller, with how far it is moved from its start, as a scenario reads it.
     pub fn child_offsets(&self) -> Vec<(host_contract::ScrollerName, f64)> {
         self.ivars().children.borrow().offsets()
+    }
+
+    /// The scroll view of each child that scrolls up and down, with its height in points.
+    pub fn vertical_child_scroll_views(&self) -> Vec<(Retained<UIScrollView>, f64)> {
+        self.ivars().children.borrow().vertical_scroll_views()
+    }
+
+    /// The frame on screen, as the app last drew it, unless the host is busy.
+    pub fn frame_on_screen(&self) -> Option<Frame> {
+        self.ivars()
+            .running
+            .try_borrow()
+            .ok()?
+            .drawing
+            .frame_on_screen()
+    }
+
+    /// Tells the frame watcher, if there is one, what the graphics card reported of the frames presented, unless
+    /// the host is busy.
+    pub fn tell_watcher_of_finished_frames(&self) {
+        if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
+            running.drawing.tell_watcher_of_finished_frames();
+        }
     }
 
     pub(super) fn root(&self) -> Option<Retained<UIView>> {

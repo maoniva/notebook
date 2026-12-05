@@ -2014,6 +2014,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-ios-measuring"
+version = "0.0.0"
+dependencies = [
+ "host-ios",
+ "notebook-app",
+ "notebook-measuring-build",
+ "notebook-store-sqlite",
+]
+
+[[package]]
 name = "notebook-ios-scenarios"
 version = "0.0.0"
 dependencies = [
@@ -2032,6 +2042,22 @@ dependencies = [
  "notebook-editing",
  "notebook-model",
  "notebook-store",
+]
+
+[[package]]
+name = "notebook-measuring-build"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-ios",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
 ]
 
 [[package]]

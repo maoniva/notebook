@@ -6,6 +6,7 @@ use objc2::DefinedClass;
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use crate::frame_drawing::FrameDrawing;
+use crate::frame_watcher::tell_frame_watcher;
 use crate::layout_pass_work::LayoutPassWork;
 
 struct AfterLayout {
@@ -44,7 +45,10 @@ impl AfterLayout {
 
 impl HostScrollView {
     pub fn lay_out(&self) {
-        let Some(after) = self.lay_out_pass() else {
+        let pass_started = std::time::Instant::now();
+        let after = self.lay_out_pass();
+        tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
+        let Some(after) = after else {
             return;
         };
         self.set_wake_timer(after.wake_at, after.now);
@@ -82,9 +86,11 @@ impl HostScrollView {
             host.end_layout_pass(now);
             return Some(AfterLayout::waiting(host.wake_at(), now));
         }
-        running
-            .drawing
-            .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
+        if !running.drawing.draw_in_place_of_app(host.frame_size()) {
+            running
+                .drawing
+                .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
+        }
         let changes = host.take_scroller_changes();
         let mut content_moved = false;
         for change in changes {

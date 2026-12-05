@@ -67,7 +67,9 @@ fn read_budgets(budgets: &[&str]) -> Result<MacFrameBudgets, String> {
             .split_once('=')
             .is_some_and(|(name, _)| [DRAWING_BUDGET, REFRESHES_BUDGET].contains(&name))
     }) {
-        return Err(format!("{unknown} is not a budget for a frame, <budget>=<limit>"));
+        return Err(format!(
+            "{unknown} is not a budget for a frame, <budget>=<limit>"
+        ));
     }
     match (
         limit_of(DRAWING_BUDGET)?.as_slice(),
