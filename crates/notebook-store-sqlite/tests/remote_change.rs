@@ -1,18 +1,18 @@
 use std::sync::{Arc, Mutex};
 
-use notebook_model::{Block, NoteBlock};
+use notebook_model::{Block, BlockId, NoteBlock, NoteId, NoteOrder};
 use notebook_store::storage_link;
 use notebook_store::{
     ChangeNumber, Content, ContentId, NoteSummary, NoteToPut, PartTransaction, RemoteChange,
-    RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, Save, StorageAnswer, StorageRequest,
-    StoreError, StoredContent, StoredNote,
+    RemoteChangeReceipt, RemoteChangeWritten, RemoteItem, Save, SearchRequest, StorageAnswer,
+    StorageRequest, StoreError, StoredContent, StoredNote,
 };
 
 use crate::block_writing_statements::{BlockWrites, BlockWritingStatements};
 
 use crate::support::{
-    Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, notebook_id,
-    notebook_save,
+    Asker, CREATED, ScratchLibrary, block_id, new_library, note_blocks, note_id, note_to_put,
+    notebook_id, notebook_save,
 };
 
 #[derive(Clone, Default)]
@@ -613,4 +613,42 @@ fn an_item_to_be_written_with_the_next_that_comes_last_refuses_the_whole_change(
     );
     assert_eq!(seen, Vec::<Vec<ContentId>>::new());
     assert_eq!(stored(&asker, ContentId::Block(block_id(0))), before);
+}
+
+fn found(asker: &mut Asker, text: &str) -> Vec<(NoteId, BlockId)> {
+    let request = SearchRequest {
+        text: text.to_owned(),
+        notebook: notebook_id(),
+        note_order: NoteOrder::Created,
+    };
+    match asker.ask(StorageRequest::Search(request)) {
+        Ok(StorageAnswer::SearchHits(hits)) => {
+            hits.into_iter().map(|hit| (hit.note, hit.block)).collect()
+        }
+        other => panic!("the search answers with hits, not {other:?}"),
+    }
+}
+
+#[test]
+fn a_search_finds_the_text_a_remote_change_wrote_and_not_the_text_it_replaced_or_removed() {
+    let mut asker = library_of_two_notes_of_two_blocks_with_nothing_queued();
+    let items = vec![
+        block_item(block_with_text(0, 0, "zebra crossing"), None),
+        block_item(block_with_text(0, 1, "yellow lantern"), None),
+        RemoteItem::alone(
+            ContentId::Note(note_id(1)),
+            Some(Content::Note(note_to_put(1))),
+            None,
+            false,
+        ),
+        block_item(block_with_text(1, 2, "violet harbour"), None),
+        RemoteItem::alone(ContentId::Block(block_id(3)), None, None, false),
+    ];
+    let (answer, _) = apply(&mut asker, items, false);
+    assert_eq!(written(answer).refused, []);
+    assert_eq!(found(&mut asker, "zebra"), [(note_id(0), block_id(0))]);
+    assert_eq!(found(&mut asker, "lantern"), [(note_id(0), block_id(1))]);
+    assert_eq!(found(&mut asker, "harbour"), [(note_id(1), block_id(2))]);
+    assert_eq!(found(&mut asker, "block"), []);
+    assert_eq!(found(&mut asker, "note 1 block 1"), []);
 }
