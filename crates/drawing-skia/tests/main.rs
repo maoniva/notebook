@@ -12,4 +12,5 @@ mod ink;
 mod rounded_rect_shadow;
 mod shapes;
 mod stored_image;
+mod variable_font;
 mod warm_up_frame;

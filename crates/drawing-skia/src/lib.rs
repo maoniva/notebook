@@ -5,7 +5,6 @@
 //! and skia-bindings names only for macOS.
 
 mod display_list_drawing;
-mod font_variation;
 mod image;
 #[cfg(feature = "metal")]
 mod metal;

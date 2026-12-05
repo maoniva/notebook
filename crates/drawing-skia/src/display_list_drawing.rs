@@ -10,23 +10,20 @@ use skia_safe::{
 
 use crate::typefaces::Typefaces;
 
-/// Makes the canvas calls of `display_list` on `canvas`, at `scale`, and gives how many glyphs were left blank: the
-/// one translation of a display list into Skia's calls, which every target of the renderer shares.
+/// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 pub fn draw_display_list(
     canvas: &Canvas,
     typefaces: &mut Typefaces,
     display_list: &DisplayList,
     scale: Scale,
-) -> usize {
+) {
     canvas.save();
     canvas.scale((scale.0, scale.0));
-    let skipped_glyph_count = draw_items(canvas, typefaces, display_list);
+    draw_items(canvas, typefaces, display_list);
     canvas.restore();
-    skipped_glyph_count
 }
 
-fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &DisplayList) -> usize {
-    let mut skipped_glyph_count = 0;
+fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &DisplayList) {
     for item in display_list.items() {
         match item {
             DisplayItem::FillRect { rect, colour } => {
@@ -59,12 +56,12 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
             } => {
                 canvas.save();
                 canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
-                skipped_glyph_count += draw_items(canvas, typefaces, items);
+                draw_items(canvas, typefaces, items);
                 canvas.restore();
             }
             DisplayItem::Faded { opacity, items } => {
                 canvas.save_layer_alpha(None, (*opacity).into());
-                skipped_glyph_count += draw_items(canvas, typefaces, items);
+                draw_items(canvas, typefaces, items);
                 canvas.restore();
             }
             DisplayItem::Scaled { scaling, items } => {
@@ -72,16 +69,13 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
                 canvas.translate((scaling.about.x, scaling.about.y));
                 canvas.scale((scaling.factor, scaling.factor));
                 canvas.translate((-scaling.about.x, -scaling.about.y));
-                skipped_glyph_count += draw_items(canvas, typefaces, items);
+                draw_items(canvas, typefaces, items);
                 canvas.restore();
             }
             DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow),
-            DisplayItem::GlyphRun(glyph_run) => {
-                skipped_glyph_count += fill_glyph_run(canvas, typefaces, glyph_run);
-            }
+            DisplayItem::GlyphRun(glyph_run) => fill_glyph_run(canvas, typefaces, glyph_run),
         }
     }
-    skipped_glyph_count
 }
 
 fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
@@ -102,9 +96,9 @@ fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
     canvas.draw_rect(skia_rect(rect), &paint);
 }
 
-fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphRun) -> usize {
+fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphRun) {
     let Some(typeface) = typefaces.typeface(&glyph_run.font, &glyph_run.normalized_coords) else {
-        return glyph_run.glyphs.len();
+        return;
     };
     let mut font = Font::from_typeface(typeface, glyph_run.font_size);
     font.set_hinting(FontHinting::None);
@@ -127,7 +121,6 @@ fn fill_glyph_run(canvas: &Canvas, typefaces: &mut Typefaces, glyph_run: &GlyphR
         &font,
         &fill_paint(glyph_run.colour),
     );
-    glyph_run.glyphs.len() - glyph_ids.len()
 }
 
 fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {

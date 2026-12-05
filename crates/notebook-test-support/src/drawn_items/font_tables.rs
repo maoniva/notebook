@@ -15,7 +15,6 @@ pub struct GlyphBox {
 }
 
 const DEFAULT_UNITS_PER_EM: u16 = 1000;
-const F2DOT14_ONE: f32 = 16384.0;
 const FULL_NAME_ID: u16 = 4;
 
 impl<'f> FontTables<'f> {
@@ -95,98 +94,16 @@ impl<'f> FontTables<'f> {
     /// coordinate mapped back through the `avar` table, then out from the axis's default towards its least or most.
     /// The coordinates' steps of 1/16384 make a value such as 700.02 for 700, which the tenth rounds away.
     pub fn axes_at(&self, normalized_coords: &[i16]) -> Vec<(String, f32)> {
-        let Some(axes) = self.font.table(*b"fvar").and_then(variation_axes) else {
-            return Vec::new();
-        };
-        let segment_maps = self
-            .font
-            .table(*b"avar")
-            .map(segment_maps)
-            .unwrap_or_default();
-        axes.into_iter()
-            .zip(normalized_coords)
-            .enumerate()
-            .map(|(index, (axis, coordinate))| {
-                let mapped = f32::from(*coordinate) / F2DOT14_ONE;
-                let normalized = segment_maps
-                    .get(index)
-                    .map_or(mapped, |map| unmapped(map, mapped));
-                let value = (axis.value_at(normalized) * 10.0).round() / 10.0;
-                (axis.tag, value)
+        self.font
+            .variation_axis_values(normalized_coords)
+            .into_iter()
+            .take(normalized_coords.len())
+            .map(|axis| {
+                let tag = String::from_utf8_lossy(&axis.tag).into_owned();
+                (tag, (axis.value * 10.0).round() / 10.0)
             })
             .collect()
     }
-}
-
-struct VariationAxis {
-    tag: String,
-    least: f32,
-    default: f32,
-    most: f32,
-}
-
-impl VariationAxis {
-    fn value_at(&self, normalized: f32) -> f32 {
-        if normalized < 0.0 {
-            normalized.mul_add(self.default - self.least, self.default)
-        } else {
-            normalized.mul_add(self.most - self.default, self.default)
-        }
-    }
-}
-
-fn variation_axes(fvar: &[u8]) -> Option<Vec<VariationAxis>> {
-    let axes_start = usize::from(read_u16(fvar, 4)?);
-    let axis_count = usize::from(read_u16(fvar, 8)?);
-    let axis_size = usize::from(read_u16(fvar, 10)?);
-    (0..axis_count)
-        .map(|index| {
-            let record = axes_start + index * axis_size;
-            let fixed = |at: usize| read_i32(fvar, record + at).map(fixed_value);
-            Some(VariationAxis {
-                tag: String::from_utf8_lossy(fvar.get(record..record + 4)?).into_owned(),
-                least: fixed(4)?,
-                default: fixed(8)?,
-                most: fixed(12)?,
-            })
-        })
-        .collect()
-}
-
-fn segment_maps(avar: &[u8]) -> Vec<Vec<(f32, f32)>> {
-    let axis_count = read_u16(avar, 6).map_or(0, usize::from);
-    let mut at = 8;
-    let mut maps = Vec::new();
-    for _ in 0..axis_count {
-        let Some(pair_count) = read_u16(avar, at).map(usize::from) else {
-            break;
-        };
-        let pairs = (0..pair_count)
-            .filter_map(|pair| {
-                let from = read_i16(avar, at + 2 + pair * 4)?;
-                let to = read_i16(avar, at + 4 + pair * 4)?;
-                Some((f32::from(from) / F2DOT14_ONE, f32::from(to) / F2DOT14_ONE))
-            })
-            .collect();
-        maps.push(pairs);
-        at += 2 + pair_count * 4;
-    }
-    maps
-}
-
-fn unmapped(map: &[(f32, f32)], mapped: f32) -> f32 {
-    map.windows(2)
-        .find_map(|pair| {
-            let [(from_low, to_low), (from_high, to_high)] = [pair[0], pair[1]];
-            if mapped < to_low || mapped > to_high {
-                return None;
-            }
-            if (to_high - to_low).abs() < f32::EPSILON {
-                return Some(from_low);
-            }
-            Some((mapped - to_low).mul_add((from_high - from_low) / (to_high - to_low), from_low))
-        })
-        .unwrap_or(mapped)
 }
 
 fn full_name_in(name: &[u8]) -> Option<String> {
@@ -287,13 +204,6 @@ fn character_in_segment_mapping(subtable: &[u8], id: u32) -> Option<char> {
         .and_then(|character| char::from_u32(u32::from(character)))
 }
 
-fn fixed_value(fixed: i32) -> f32 {
-    let [whole_high, whole_low, fraction_high, fraction_low] = fixed.to_be_bytes();
-    let whole = i16::from_be_bytes([whole_high, whole_low]);
-    let fraction = u16::from_be_bytes([fraction_high, fraction_low]);
-    f32::from(whole) + f32::from(fraction) / 65536.0
-}
-
 fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
     bytes
         .get(at..at + 2)
@@ -310,10 +220,4 @@ fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
     bytes
         .get(at..at + 4)
         .map(|quad| u32::from_be_bytes([quad[0], quad[1], quad[2], quad[3]]))
-}
-
-fn read_i32(bytes: &[u8], at: usize) -> Option<i32> {
-    bytes
-        .get(at..at + 4)
-        .map(|quad| i32::from_be_bytes([quad[0], quad[1], quad[2], quad[3]]))
 }

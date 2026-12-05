@@ -3,8 +3,6 @@ use skia_safe::font_arguments::VariationPosition;
 use skia_safe::font_arguments::variation_position::Coordinate;
 use skia_safe::{Data, FontArguments, FontMgr, FourByteTag, Typeface};
 
-use crate::font_variation::design_position;
-
 /// The typefaces made for the glyph runs drawn so far, kept between frames: one for each font file, and one for
 /// each place its variation axes were set at.
 pub struct Typefaces {
@@ -67,11 +65,12 @@ impl Typefaces {
 }
 
 fn varied(typeface: &Typeface, font: &FontData, normalized_coords: &[i16]) -> Option<Typeface> {
-    let coordinates: Vec<Coordinate> = design_position(font, normalized_coords)
+    let coordinates: Vec<Coordinate> = font
+        .variation_axis_values(normalized_coords)
         .into_iter()
-        .map(|(tag, value)| Coordinate {
-            axis: FourByteTag::from(u32::from_be_bytes(tag)),
-            value,
+        .map(|axis| Coordinate {
+            axis: FourByteTag::from(u32::from_be_bytes(axis.tag)),
+            value: axis.value,
         })
         .collect();
     typeface.clone_with_arguments(&FontArguments::new().set_variation_design_position(
