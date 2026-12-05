@@ -9,6 +9,8 @@
 //! that `system_sources` gives it a clock set before the epoch and one past the largest timestamp, which the
 //! system's clock cannot be made to show. `SyncServerAddress::for_build` is public so that `server_address` gives
 //! it the address built in and the kind of build, which `for_program` takes from how the test program was built.
+//! `NetworkServer::with_ping_interval` is public so that `server_socket` sees a socket ping within a test's time,
+//! where `new` waits the whole `PING_INTERVAL`.
 
 mod backoff;
 mod devices;
