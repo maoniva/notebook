@@ -642,7 +642,7 @@ app is within it. It is not part of `livetree task speed`, which runs on Linux.
 
 - The budget is relative, so that it holds at another refresh rate, where both are measured on the same display: the
   scrolls play one input a refresh. One more frame leaves room for one frame the trace counts at the edge of a refresh.
-- The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and `docs/not-yet.md` holds it.
+- The drag of the scroll bar misses it: `docs/research/macos-scrolling.md` says why, and issue #474 holds it.
 - On 21 and 22 November 2026 the trackpad drag measured 15 to 20 frames late against `NSTextView`'s 2 on the commit
   this table was measured at, and 12 to 18 against 1 to 2 on `phase-1-fixes`, at one sitting: over the budget on
   both, so what changed is the Mac or how it was loaded, not the app.

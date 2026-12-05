@@ -132,12 +132,23 @@ branch and its own pull request into `main`.
 
 Not planned and not approved:
 
-- The sync section of settings: turning sync off, the link code, the recovery key, the device list and the server
-  address.
+- The sync section of settings: turning sync off, the link code, the recovery key, the device list with device
+  names and removing a device, a new library key after one is removed, joining by QR code or from the app on Linux,
+  and the server address.
+- Syncing while the app is closed, which on the iPhone needs Apple's push service.
 - Translation and other model features.
 - Screen reader support. Phase 2 gives every control a role and a label; publishing them to the platform is its
-  own phase.
+  own phase (`docs/design/controls.md`, "What publishing them would need").
 - More platforms: Android, the web and Windows.
+- More than one window, and drag and drop between the app and other apps.
+- Native controls on iOS, such as the toolbar, which the owner may want to try.
+- Tables and other blocks that hold blocks (ADR 0002), and marks on text beyond the five formats, such as a link
+  or a date.
+- Spell checking.
+- Undo that survives closing the app.
+- Exporting a note as Markdown to the system's Trash before it is deleted for good, and a deleted notebook's notes
+  with it, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge").
+- Giving the apps to others: TestFlight or the App Store, and a Mac app signed with a Developer ID and notarised.
 - Taking over the name "Notebook".
 
 `docs/research/old-app-library.md` and `docs/research/old-app-sync-transcription.md` describe how the old apps did
