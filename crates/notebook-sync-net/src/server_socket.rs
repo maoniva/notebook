@@ -84,7 +84,7 @@ impl Write for SharedStream {
 
 /// What closes a socket from this side, from another thread.
 #[derive(Debug)]
-pub struct SocketStopper(TcpStream);
+pub struct SocketStopper(Arc<TcpStream>);
 
 impl SocketStopper {
     /// Shuts the socket's connection down, which ends a wait for its events with its close.
@@ -97,7 +97,7 @@ impl SocketStopper {
 /// it.
 pub struct ServerSocket {
     websocket: WebSocket<SharedStream>,
-    connection: TcpStream,
+    connection: Arc<TcpStream>,
     ping_interval: Duration,
     last_sent: Instant,
     closed: bool,
@@ -230,17 +230,17 @@ impl ServerSocket {
         websocket.send(Message::text(hello)).map_err(no_reply)?;
         Ok(Self {
             websocket,
-            connection,
+            connection: Arc::new(connection),
             ping_interval,
             last_sent: Instant::now(),
             closed: false,
         })
     }
 
-    /// What closes this socket from another thread, or `None` when its connection cannot be shared.
+    /// What closes this socket from another thread.
     #[must_use]
-    pub fn stopper(&self) -> Option<SocketStopper> {
-        self.connection.try_clone().ok().map(SocketStopper)
+    pub fn stopper(&self) -> SocketStopper {
+        SocketStopper(Arc::clone(&self.connection))
     }
 
     /// The next thing the socket brings, waiting up to `wait` for it, and sending the ping each time its ping

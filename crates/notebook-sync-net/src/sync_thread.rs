@@ -79,7 +79,7 @@ pub fn start_sync_thread(
 enum SocketState {
     Shut,
     Opening,
-    Open(Option<SocketStopper>),
+    Open(SocketStopper),
 }
 
 struct SyncThread {
@@ -261,7 +261,7 @@ impl SyncThread {
     }
 
     fn shut_socket(&mut self) {
-        if let SocketState::Open(Some(stopper)) = &self.socket {
+        if let SocketState::Open(stopper) = &self.socket {
             stopper.stop();
         }
         self.socket = SocketState::Shut;
@@ -280,7 +280,7 @@ impl SyncThread {
 
     fn take_socket_news(&mut self, number: u64, news: SocketNews) {
         if number != self.socket_number {
-            if let SocketNews::Opened(Some(stopper)) = news {
+            if let SocketNews::Opened(stopper) = news {
                 stopper.stop();
             }
             return;
@@ -316,8 +316,16 @@ fn run_socket(
             return;
         }
     };
-    let opened = SocketNews::Opened(server.socket_stopper(socket));
-    if arrivals.send(Arrival::Socket(number, opened)).is_err() {
+    let Some(stopper) = server.socket_stopper(socket) else {
+        let unknown =
+            ServerFailure::BrokeProtocol("the socket opened is not the server's".to_owned());
+        let _ended = arrivals.send(Arrival::Socket(number, SocketNews::NotOpened(unknown)));
+        return;
+    };
+    if arrivals
+        .send(Arrival::Socket(number, SocketNews::Opened(stopper)))
+        .is_err()
+    {
         return;
     }
     loop {

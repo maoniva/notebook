@@ -83,9 +83,7 @@ impl NetworkServer {
     /// [`SocketEvent::Closed`]; or `None` when it is not one of this server's open sockets.
     #[must_use]
     pub fn socket_stopper(&self, socket: SocketId) -> Option<SocketStopper> {
-        self.socket(socket)?
-            .as_ref()
-            .and_then(ServerSocket::stopper)
+        self.socket(socket)?.as_ref().map(ServerSocket::stopper)
     }
 
     fn socket(&self, socket: SocketId) -> Option<&Option<ServerSocket>> {
