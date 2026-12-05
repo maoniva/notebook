@@ -1669,7 +1669,9 @@ How the contract runs (#152):
   real Worker with the test hooks of "Changed") under `wrangler dev` on a free port, and runs the same scenarios in
   `sync-test-server`'s tests through a plain HTTP/1.1 client and WebSocket client on `std::net`, which need no TLS
   and no heavy library. The clock is the test build's `/__test/clock/<ms>` and the bytes its
-  `/__test/used-bytes/<library>`; a lost reply is read and thrown away by the client. The test build has one clock,
+  `/__test/used-bytes/<library>`. Both clients reach them through one wrapper, `sync_test_server::contract`'s
+  `WorkerTestBuild`, which calls the hooks and loses a reply: the client reads the reply and the wrapper answers
+  `NoReply` in its place. The test build has one clock,
   so the scenarios run one at a time (the `sync-worker` profile of `.config/nextest.toml`), and the default profile
   leaves them out.
 - **The network client against the Worker**: the same task runs every scenario once more through `notebook-sync-net`'s

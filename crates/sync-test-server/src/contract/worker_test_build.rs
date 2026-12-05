@@ -12,7 +12,7 @@ use crate::contract::ContractServer;
 /// A client of the Worker's test build (`services/sync/test/Worker/Entry.ts`), as a [`ContractServer`].
 ///
 /// It holds a [`SyncServer`] that reaches the test build and the call of its test hooks by path, and loses a reply
-/// on the test's side: the reply is read and thrown away.
+/// on the test's side: the next request's answer, a reply read or a failure, is thrown away for `NoReply`.
 pub struct WorkerTestBuild<S> {
     server: S,
     call_test_hook: Box<dyn FnMut(&str)>,
