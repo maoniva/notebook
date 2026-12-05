@@ -17,6 +17,8 @@ folder; Skia keeps no pipelines on the Mac (docs/not-yet.md). Run it inside a le
 with HOST_WINDOW_REGION set from it (tools/mac-agent-display.sh): a launch counts only when its window was on that
 display. Logs go in the output folder, and the table of results is printed.
 """
+from __future__ import annotations
+
 import os, re, shutil, signal, statistics, subprocess, sys, time
 from pathlib import Path
 
