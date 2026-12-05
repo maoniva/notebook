@@ -608,8 +608,10 @@ equals the stored one.
   row `unconfirmed` (and, for a generation, forgets every version). Each page's records are then marked as held,
   by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
   equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
-  rows still unconfirmed are read 64 at a time, blocks first, then notes, then notebooks, and applied as pulled
-  deletions; only then is the cursor stored. **Every pull that starts from 0 does this**, a first pull after joining
+  rows still unconfirmed are read 64 at a time, notes first, then blocks, then notebooks, and applied as pulled
+  deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
+  are applied, which keeps them as "kept so before" however many come between (#434); only then is the cursor
+  stored. **Every pull that starts from 0 does this**, a first pull after joining
   too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
   through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
   pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
@@ -1045,8 +1047,8 @@ base otherwise, none staying queued (#268; the scripts `a-block-kept-beside-brin
 reads the note beside each pulled block, and, when it is gone here and queued, its notebook and its agreed blocks.
 
 **A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change queue) is
-not applied: the record stays, and is pushed as above. So is the deletion of a block whose note stays for a queued block
-of its own, when the note's deletion is in the same page or was kept before, so that the note comes back whole whether
+not applied: the record stays, and is pushed as above. So is the deletion of a block whose note stays for a block of
+its own that this device changed, when the note's deletion is in the same page or was kept before, so that the note comes back whole whether
 the deletion is pulled before the edit is pushed or after. Otherwise the record is removed, a note with its blocks, and
 its `sync_records` row with it.
 
@@ -1059,7 +1061,9 @@ its `sync_records` row with it.
   this device deleted, from their bases, as items of the same remote change, not queued, with nothing new agreed.
 - **A pulled deletion is kept**, its record staying queued with nothing agreed, when this device changed it; when it
   is a block whose note this device changed and the server deleted (in the same page, or kept so before); when it is
-  a note one of whose blocks is queued; and when it is a notebook that still holds a note. Kept records are pushed
+  a note one of whose blocks this device changed, by the test a block's own deletion uses (its payload differs from
+  its base), so that a note and its blocks are kept or removed together, and a block queued only because joining
+  queued every record keeps no note (#433); and when it is a notebook that still holds a note. Kept records are pushed
   with no expected version, answered `tombstone(version)`, which `write_version` stores with an empty base, and sent
   again against it. Storage queues an item that stays queued even when writing it changes nothing, so a block that
   comes back unchanged is pushed too.
@@ -1290,16 +1294,23 @@ It never writes a notebook, note or block: those go through the interface thread
 `notebook-sync`'s rounds give each piece of part work as plain data, and its module of statements runs it against a
 `PartTransaction`, so the thread and the harness run the same ones:
 
-| Part work | Answer |
+| Part work (`SyncPartWork`) | Answer |
 |---|---|
-| `ReadSyncLibrary` | The row of `sync_library` |
-| `WriteSyncLibrary { … }` | Done |
-| `ReadForMerge { names }` | Each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
-| `ReadChangeQueue { after, count }` | Up to `count` queue rows, oldest first, with what each names, its base and version |
-| `RecordsPushed { results }` | Bases and versions written, queue rows settled |
-| `QueueEverything` | Every notebook, note and block queued; versions forgotten |
-| `MarkUnconfirmed`, `RecordsGone { names }` | For a pull from 0 |
-| `Hold { … }`, `ReadHeld`, `Release { names }` | `sync_held` |
+| `ReadSyncLibrary` | `SyncLibrary`: the row of `sync_library`, the library, device, session and library left |
+| `JoinLibrary(JoinedLibrary)` | `Joined { starter }`: the file pointed at the library with a cursor at its start, every version forgotten, every base kept and every notebook, note and block queued; the device's untouched starter notebook, if it had one |
+| `WriteSession(StoredSession)` | `Done`: the session kept |
+| `ForgetLeftLibrary` | `Done`: the younger library left forgotten |
+| `ReadStarterToDrop(NotebookId)` | `StarterToDrop`: what dropping the starter notebook removes, blocks first, each with its change number |
+| `ReadCursor` | `Cursor`: the pull cursor, or none before the first page |
+| `WriteCursor(Cursor)` | `Done` |
+| `ReadForMerge(Vec<RecordToRead>)` | `ForMerge`: each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
+| `ReadChangeQueue { after, count }` | `ChangeQueue`: up to `count` queue rows after `after`, oldest first, each with what it names, its base and version, and whether its deletion is held back behind its parent's |
+| `RecordsPushed(Vec<PushedRecord>)` | `Done`: per record, a base and version written and the queue row settled, the queue row settled and what was agreed forgotten if asked, a version moved, or a tombstone's version with an empty base |
+| `QueueBesideTombstone { record, version, after }` | `QueuedBeside`: the records queued beside a record answered `tombstone`, a piece at a time, and the tombstone's version once every one is |
+| `StartPullFromStart { generation, forget_versions }` | `Done`: the cursor at the start of `generation`, every record agreed unconfirmed, and every version forgotten if asked |
+| `ConfirmRecords(Vec<ContentId>)` | `Done`: the records seen by a pull from the start confirmed |
+| `ReadUnconfirmed { after, count }` | `Unconfirmed`: up to `count` records still unconfirmed, notes first, then blocks, then notebooks |
+| `Hold { … }`, `ReadHeld`, `Release { names }` | Not built: `sync_held` is in `docs/not-yet.md` (#276) |
 
 The key store is reached through the host, which answers on the interface thread, so its requests pass through the
 app, as every host service does.

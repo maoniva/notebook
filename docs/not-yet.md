@@ -186,6 +186,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A note left with no block by a slice while a block of it is still to come in a later one, as when the other device moved the note's last block into another note before writing a new one in it. The note is given an empty body block, which it keeps beside the new one. | `notebook-sync` (`merging/given_blocks.rs`) |
 | Syncing a record sealed past 1,048,576 bytes, such as a block of about a million bytes of text. It stays queued and is never pushed. | `notebook-sync` (`pushing.rs`), with blobs on the server |
 | Holding a pulled record that cannot be read or is of a newer format, in `sync_held` (#276). It is dropped; a local edit to such a record is pushed once a round, refused `conflict`, and stays queued. | `notebook-sync` (`pulling.rs`, `rounds`) |
+| A script step that gives a device a copy of another device's library file. A copied file is tested in `notebook-sync`'s own tests, on files the harness syncs, and not by a script of several devices. | `notebook-test-support` (`script/devices_run.rs`) |
 | Merging text by grapheme cluster. Two edits can meet inside a cluster. | `notebook-merge` |
 | Repairing the list item rule after a merge of indents from two devices. | `notebook-merge` or `notebook-editing` |
 | Keeping undo steps a remote change touched, by rebasing them. The history is cut there. | `notebook-editing`, `notebook-library` |

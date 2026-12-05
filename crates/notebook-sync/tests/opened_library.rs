@@ -50,7 +50,7 @@ pub fn stored_cursor(part_work: &PartWorkSender) -> Option<Cursor> {
     }
 }
 
-pub fn run(
+fn run(
     part_work: &PartWorkSender,
     work: SyncPartWork,
 ) -> Result<PartWorkAnswer, notebook_store::StoreError> {

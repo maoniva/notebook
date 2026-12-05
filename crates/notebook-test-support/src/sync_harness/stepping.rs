@@ -56,6 +56,7 @@ impl DeviceEngine {
                 }
                 RoundStep::Push(signed, request) => self.push(&mut run, signed, &request),
                 RoundStep::Account(request) => {
+                    run.done.account_requests.push(request.clone());
                     let answer = request.ask(&mut *run.server);
                     self.rounds.take_account_answer(answer);
                 }
@@ -64,6 +65,7 @@ impl DeviceEngine {
                         run.done.crashed = true;
                         return Ok(run.done);
                     }
+                    run.done.part_work.push(work.clone());
                     run.done.records_pushed += records_pushed(&work);
                     let answer = self.run_part_work(work)?;
                     if let Ok(PartWorkAnswer::QueuedBeside { queued, .. }) = &answer {
@@ -115,7 +117,7 @@ fn note_told(done: &mut RoundDone, message: &ToApp) {
             done.remote_changes.push(remote_change.items.len());
         }
         ToApp::Status(status) => done.statuses.push(*status),
-        ToApp::AskKeyStore(_) => {}
+        ToApp::AskKeyStore(request) => done.key_store_requests.push(request.clone()),
     }
 }
 

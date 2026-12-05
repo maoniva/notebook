@@ -231,20 +231,21 @@ impl SliceMerge<'_> {
                 let note = ContentId::Note(note_block.note);
                 self.related(note).is_some_and(|related| {
                     related.stored.content.is_some()
-                        && (changed_here(related) || self.holds_a_queued_block(note_block.note))
+                        && (changed_here(related)
+                            || self.holds_a_block_changed_here(note_block.note))
                         && (related.agreed.is_none() || self.deleted_in_page.contains(&note))
                 })
             }
-            Content::Note(note) => self.holds_a_queued_block(note.id),
+            Content::Note(note) => self.holds_a_block_changed_here(note.id),
             Content::Notebook(notebook) => {
                 self.reading.notebooks_holding_notes.contains(&notebook.id)
             }
         }
     }
 
-    fn holds_a_queued_block(&self, note: NoteId) -> bool {
+    fn holds_a_block_changed_here(&self, note: NoteId) -> bool {
         self.reading.related.iter().any(|related| {
-            related.stored.change_number.is_some()
+            changed_here(related)
                 && matches!(&related.stored.content, Some(Content::Block(note_block)) if note_block.note == note)
         })
     }

@@ -1,5 +1,5 @@
-use notebook_sync::RoundEnding;
-use notebook_sync_contract::SyncStatus;
+use notebook_sync::{AccountRequest, RoundEnding, SyncPartWork};
+use notebook_sync_contract::{KeyStoreRequest, SyncStatus};
 
 /// Where a round the harness steps stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +41,12 @@ pub struct RoundDone {
     pub endings: Vec<RoundEnding>,
     /// How many records each piece of part work queued beside a record answered `tombstone`, in order.
     pub queued_beside_tombstones: Vec<usize>,
+    /// Each request the engine sent the key store, in order.
+    pub key_store_requests: Vec<KeyStoreRequest>,
+    /// Each request of joining the engine sent the server, in order.
+    pub account_requests: Vec<AccountRequest>,
+    /// Each piece of part work the engine ran, in order.
+    pub part_work: Vec<SyncPartWork>,
 }
 
 impl RoundDone {

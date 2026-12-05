@@ -30,4 +30,4 @@ pub use payloads::{PayloadProblem, content_from_payload, payload};
 pub use record_names::{content_of_record_name, record_kind, record_name};
 pub use rounds::{RoundEnding, RoundStep, SLICE_RECORDS, SyncRounds};
 pub use sources::EngineSources;
-pub use sync_tables::{Agreed, SYNC_FILE_PART};
+pub use sync_tables::{Agreed, JoinedLibrary, SYNC_FILE_PART, StoredSession, SyncLibraryRow};

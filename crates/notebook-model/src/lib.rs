@@ -24,7 +24,7 @@ pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use note_order::{NoteDates, NoteOrder};
 pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
 pub use notebook_name::{
-    NotebookNameProblem, notebook_name, notebook_name_key, same_notebook_name,
+    FIRST_NOTEBOOK_NAME, NotebookNameProblem, notebook_name, notebook_name_key, same_notebook_name,
 };
 pub use order_key::{OrderKey, OrderKeyError};
 pub use selection::{Affinity, Selection, TextPosition};

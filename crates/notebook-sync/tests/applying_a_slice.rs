@@ -147,8 +147,15 @@ fn a_remote_change_and_the_engines_bases_and_cursor_are_written_together() {
     );
     assert_eq!(read.stored.change_number, None);
     assert_eq!(
-        read.agreed.map(|agreed| agreed.version),
-        Some(Version::new(7))
+        read.agreed,
+        Some(Agreed {
+            version: Version::new(7),
+            base: vec![
+                1, 1, 154, 152, 202, 131, 0, 114, 1, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128,
+                21, 0, 0, 0, 102, 114, 111, 109, 32, 116, 104, 101, 32, 111, 116, 104, 101, 114,
+                32, 100, 101, 118, 105, 99, 101, 0, 0, 0, 0,
+            ],
+        })
     );
     assert_eq!(stored_cursor(asker.part_work()), Some(cursor()));
     asker.close();
