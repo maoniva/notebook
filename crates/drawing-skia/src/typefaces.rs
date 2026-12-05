@@ -5,6 +5,9 @@ use skia_safe::{Data, FontArguments, FontMgr, FourByteTag, Typeface};
 
 /// The typefaces made for the glyph runs drawn so far, kept between frames: one for each font file, and one for
 /// each place its variation axes were set at.
+///
+/// A font mapped from a file is opened from its file, which Skia maps into memory, and every other one from a copy
+/// of its bytes.
 pub struct Typefaces {
     font_manager: FontMgr,
     fonts: Vec<(FontData, Option<Typeface>)>,
@@ -31,6 +34,16 @@ impl std::fmt::Debug for Typefaces {
 }
 
 impl Typefaces {
+    /// Typefaces made by the platform's own font machinery, such as Core Text on Apple's platforms, in place of
+    /// FreeType's.
+    #[cfg(feature = "metal")]
+    pub fn of_the_platform() -> Self {
+        Self {
+            font_manager: FontMgr::new(),
+            ..Self::default()
+        }
+    }
+
     /// The typeface of `font` with its variation axes set at `normalized_coords`, or `None` when Skia cannot read
     /// the font.
     pub fn typeface(&mut self, font: &FontData, normalized_coords: &[i16]) -> Option<Typeface> {
@@ -56,9 +69,11 @@ impl Typefaces {
         if let Some((_, typeface)) = self.fonts.iter().find(|(known, _)| known == font) {
             return typeface.clone();
         }
-        let typeface = self
-            .font_manager
-            .new_from_data(Data::new_copy(font.bytes()), font.index());
+        let data = font
+            .file()
+            .and_then(Data::from_filename)
+            .unwrap_or_else(|| Data::new_copy(font.bytes()));
+        let typeface = self.font_manager.new_from_data(data, font.index());
         self.fonts.push((font.clone(), typeface.clone()));
         typeface
     }
