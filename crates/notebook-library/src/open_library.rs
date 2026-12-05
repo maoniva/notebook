@@ -409,7 +409,9 @@ impl OpenLibrary {
     }
 
     /// Saves at `now` what is unsaved, with what `view` holds that is not saved yet, and waits for storage to answer.
-    /// Says whether a save was sent. A save storage refuses leaves the blocks unsaved, to be tried again later.
+    /// Says whether a save was sent. A save storage refuses leaves the blocks unsaved, to be tried again later. After
+    /// a failure ([`Self::failure`]) it sends nothing, leaves what is unsaved unsaved and due again when a refused
+    /// save would be tried again, and says so.
     pub fn save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
         if !self.send_save(view, now) {
             return false;
@@ -421,6 +423,10 @@ impl OpenLibrary {
     /// Sends at `now` a save of what is unsaved, with what `view` holds that is not saved yet, without waiting for
     /// its answer, and says whether it sent one.
     pub(crate) fn send_save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
+        if self.failure.is_some() {
+            self.saving.put_off(now);
+            return false;
+        }
         let Some(notebook) = self.notebook.as_ref() else {
             return false;
         };
@@ -478,6 +484,7 @@ impl OpenLibrary {
     pub(crate) fn fail(&mut self, error: LibraryError) {
         self.failure.get_or_insert(error);
         self.awaited.clear();
+        self.saving.take_back_unanswered();
     }
 }
 

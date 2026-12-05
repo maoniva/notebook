@@ -410,6 +410,20 @@ impl Saving {
         }
     }
 
+    /// Puts the next save off until a refused save made at `now` would be tried again, for a save that cannot be
+    /// sent.
+    pub fn put_off(&mut self, now: Time) {
+        self.retry_at = Some(now.after(SAVE_RETRY_DELAY));
+    }
+
+    /// Makes what every save sent and not answered yet holds unsaved again, as if storage refused each, for when no
+    /// answer can come.
+    pub fn take_back_unanswered(&mut self) {
+        while let Some((number, sent)) = self.sent.pop() {
+            self.keep_unsaved_again(number, sent);
+        }
+    }
+
     fn keep_unsaved_again(&mut self, number: RequestNumber, sent: SentSave) {
         let mut unsaved = sent.changes;
         for (_, newer) in self.sent.iter().filter(|(other, _)| other.0 > number.0) {
