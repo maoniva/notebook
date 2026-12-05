@@ -299,18 +299,7 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     if kind == "frames-lost" {
         return frames_lost_of_words(&words);
     }
-    let labels: &[&str] = match kind {
-        "refresh" => &["every"],
-        "selection-dragged" => &["past"],
-        "knob-dragged" | "scroller-moved" => &["to"],
-        "scroller-extent" => &["extent", "visible"],
-        "frame-drawn" => &["took"],
-        "frame-finished" => &["drawing"],
-        "key-typed" => &[],
-        "committed" => &["at", "knob", "took"],
-        _ => return None,
-    };
-    let values = labelled_numbers(&words, labels)?;
+    let values = labelled_numbers(&words, labels_of(kind)?)?;
     let at_ms = values[0];
     Some(match (kind, values.as_slice()) {
         ("refresh", &[_, interval_ms]) => ScrollTraceEntry::Refresh { at_ms, interval_ms },
@@ -355,6 +344,20 @@ fn frames_lost_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
     Some(ScrollTraceEntry::FramesLost {
         at_ms: at_ms.parse().ok()?,
         count: count.parse().ok()?,
+    })
+}
+
+const fn labels_of(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind.as_bytes() {
+        b"refresh" => &["every"],
+        b"selection-dragged" => &["past"],
+        b"knob-dragged" | b"scroller-moved" => &["to"],
+        b"scroller-extent" => &["extent", "visible"],
+        b"frame-drawn" => &["took"],
+        b"frame-finished" => &["drawing"],
+        b"key-typed" => &[],
+        b"committed" => &["at", "knob", "took"],
+        _ => return None,
     })
 }
 

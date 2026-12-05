@@ -42,7 +42,7 @@ fn cold_open_logs(name: &str, later_frame: f64) -> Fixture {
         )
         .file(
             "logs/cold-open/after-install-1.log",
-            &launch_log(6000.0, 300.0, 10.0),
+            &launch_log(6000.0, 200.0, 10.0),
         )
 }
 
@@ -60,13 +60,13 @@ fn the_cold_open_report_gives_the_median_of_each_step_and_each_total_against_its
          | Opening the library file and making the app | 2.0 | 2.0 | 2.0 | 2.0 |\n\
          | Event loop | 13.0 | 13.0 | 13.0 | 13.0 |\n\
          | Window | 1.0 | 1.0 | 1.0 | 1.0 |\n\
-         | Until the first frame starts | 263.0 | 4.0 | 7.0 | 55.0 |\n\
+         | Until the first frame starts | 163.0 | 4.0 | 7.0 | 55.0 |\n\
          | First frame: the app, with the launch read | 10.0 | 21.0 | 6.0 | 8.0 |\n\
          | First frame: drawing on the graphics card and presenting | 6.0 | 6.0 | 6.0 | 6.0 |\n\
-         | **Total** (fastest to slowest) | **300.0** (300.0 to 300.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
+         | **Total** (fastest to slowest) | **200.0** (200.0 to 200.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
          | Launches | 1 | 3 | 1 | 1 |\n\
          \n\
-         Cold open on Linux, the first launch after an install: 300.0 ms, within 350 ms\n\
+         Cold open on Linux, the first launch after an install: 200.0 ms, within 240 ms\n\
          Cold open on Linux, the first launch on a library file: 52.0 ms, within 150 ms\n\
          Cold open on Linux, a later launch: 40.0 ms, within 150 ms\n\
          Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 240 ms\n"
@@ -233,7 +233,7 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Frames: 199, of which 4 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 12 in 100\n\
+         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -254,7 +254,7 @@ fn scrolling_within_the_budget_passes() {
         "Frames: 199, of which 0 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 0 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 12 in 100\n\
+         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -276,7 +276,7 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Frames in which the app's part took over 1 ms: 40, with a median of 6.0 ms, and 40 of them took over 16.7 \
          ms\n\
          \n\
-         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 12 in 100\n\
+         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -294,7 +294,7 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 12 in 100\n\
+        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -532,7 +532,7 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
          Keys: 20, of which 20 were presented in one frame each\n\
          \n\
          The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
-         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 36 ms\n\
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 20 ms\n\
          \n\
          Select All in the 8,200-block note: 1200.0 ms from the key to its frame, of which handling the key took \
          900.0 ms, the frame's app part 290.0 ms, and drawing it on the graphics card and presenting it 9.0 ms\n"
@@ -557,7 +557,7 @@ fn a_key_whose_first_frame_was_drawn_before_it_fails_the_budget_for_a_key_press_
          \n\
          The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
          A key press to its frame: 99 in 100 within 10.00 ms, 1 of them not in one frame, over the budget of 99 \
-         in 100 within 36 ms\n"
+         in 100 within 20 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -576,7 +576,7 @@ fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
 
     assert!(outcome.output.contains(
         "A key press to its frame: 99 in 100 within inf ms, 1 of them not in one frame, over the budget of 99 in \
-         100 within 36 ms\n"
+         100 within 20 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -597,7 +597,7 @@ fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
         "Keys: 20, of which 20 were presented in one frame each\n\
          \n\
          The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
-         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 36 ms\n"
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 20 ms\n"
     ));
     assert!(outcome.succeeded);
 }

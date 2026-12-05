@@ -90,7 +90,8 @@ fn the_driver_takes_one_script_and_an_output_folder() {
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace> <budget>=<limit>..., or type <library-file> <log-file>\n"
+         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
+         <library-file> <log-file>\n"
     );
 }
 
@@ -105,7 +106,8 @@ fn the_driver_refuses_an_unknown_option_rather_than_take_it_for_a_script() {
         String::from_utf8_lossy(&output.stderr),
         "unknown option --help; usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app \
          <library-file> <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare \
-         <app-trace> <native-trace> <budget>=<limit>..., or type <library-file> <log-file>\n"
+         <app-trace> <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type \
+         <library-file> <log-file>\n"
     );
     assert!(!output_folder.exists());
 }
@@ -176,8 +178,8 @@ fn a_trace_of_a_scroll_with_no_name_it_knows_is_refused_before_a_window_opens() 
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
         "notebook-script-driver: no scroll is called a-spin; the scrolls are trackpad-drag, wheel, past-the-start, \
-         past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end \
-         and by-hand\n"
+         past-the-end, scroll-bar-drag, selection-past-the-end, selection-past-the-start, selection-held-past-the-end, \
+         notebook-view-scroll, note-list-scroll, typing, first-use and by-hand\n"
     );
 }
 

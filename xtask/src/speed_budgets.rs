@@ -1,6 +1,8 @@
 #![deny(dead_code)]
 
-use std::fmt::Write as _;
+mod printed;
+
+pub use printed::{printed_budget, usage};
 
 mod limits;
 
@@ -97,23 +99,23 @@ pub const TYPING_WORK: SpeedBudget<ShareWithin> = SpeedBudget {
     )
 };
 
-/// 99 in 100 within 36 ms, each key in one frame with its glyph and its caret.
+/// 99 in 100 within 20 ms, each key in one frame with its glyph and its caret.
 pub const KEY_TO_FRAME: SpeedBudget<ShareWithin> = SpeedBudget {
     held_on: LINUX_AND_MAC_APP,
     ..on_linux(
         "A key press to its frame",
         "from the key arriving to its frame presented, and how many frames it took",
-        within(99.0, 36.0),
+        within(99.0, 20.0),
     )
 };
 
-/// At most 12 frames in 100 over 16.7 ms.
+/// At most 5 frames in 100 over 16.7 ms.
 pub const SCROLLING_SLOW_FRAMES: SpeedBudget<SlowFrameShare> = on_linux(
     "Scrolling fast through 200 notes",
     "frames of a fast wheel from the end of the large generated library to its start whose app part, drawing and \
      presenting take over the time",
     SlowFrameShare {
-        count: 12.0,
+        count: 5.0,
         out_of: 100.0,
         milliseconds: 16.7,
     },
@@ -140,12 +142,12 @@ pub const SCROLLING_APP_PART_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     Milliseconds(24.0),
 );
 
-/// 350 ms.
+/// 240 ms.
 pub const COLD_OPEN_AFTER_INSTALL_MILLISECONDS: SpeedBudget<Milliseconds> = on_linux(
     "Cold open on Linux, the first launch after an install",
     "the median of 5, with the program's cache folder and the driver's shader cache emptied, from process start to the first \
      presented frame",
-    Milliseconds(350.0),
+    Milliseconds(240.0),
 );
 
 /// 150 ms.
@@ -352,64 +354,3 @@ pub const SIMULATOR_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedB
     },
     not_held: None,
 };
-
-struct PrintedBudget {
-    name: &'static str,
-    measures: &'static str,
-    held_on: &'static [Machine],
-    limit: String,
-}
-
-impl PrintedBudget {
-    fn of<Limit: ToString>(budget: &SpeedBudget<Limit>) -> Self {
-        Self {
-            name: budget.name,
-            measures: budget.measures,
-            held_on: budget.held_on,
-            limit: budget.limit.to_string(),
-        }
-    }
-}
-
-fn printed_budgets() -> [PrintedBudget; 7] {
-    [
-        PrintedBudget::of(&MAC_SCROLLING_LATE_FRAMES),
-        PrintedBudget::of(&MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS),
-        PrintedBudget::of(&MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS),
-        PrintedBudget::of(&MAC_FRAME_DRAWING),
-        PrintedBudget::of(&MAC_REFRESHES_WITHOUT_A_FRAME),
-        PrintedBudget::of(&SIMULATOR_FRAME_DRAWING),
-        PrintedBudget::of(&SIMULATOR_REFRESHES_WITHOUT_A_FRAME),
-    ]
-}
-
-/// The budget named with its limit, `<name>=<limit>`, as `cargo xtask speed-budget <name>` prints it for a script
-/// to hand to the program that measures.
-pub fn printed_budget(name: &str) -> Option<String> {
-    printed_budgets()
-        .into_iter()
-        .find(|budget| budget.name == name)
-        .map(|budget| format!("{}={}", budget.name, budget.limit))
-}
-
-/// The usage of `cargo xtask speed-budget`, with each budget it prints.
-pub fn usage() -> String {
-    let mut usage = "usage: cargo xtask speed-budget <budget>\n\nbudgets:\n".to_owned();
-    for budget in printed_budgets() {
-        let machines: Vec<&str> = budget
-            .held_on
-            .iter()
-            .map(|machine| machine.words())
-            .collect();
-        writeln!(
-            usage,
-            "  {}: {}, held on {}; {}",
-            budget.name,
-            budget.limit,
-            machines.join(" and "),
-            budget.measures
-        )
-        .unwrap_or_default();
-    }
-    usage
-}

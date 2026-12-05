@@ -40,7 +40,7 @@ fn first_use_logs(name: &str, arrangement: &str, slowest_ms: f64, framed_steps: 
         fixture = fixture
             .file(
                 &format!("logs/first-use/{arrangement}-after-install-{number:02}.log"),
-                &first_use_log(start, 300.0, slowest_ms + f64::from(number), framed_steps),
+                &first_use_log(start, 200.0, slowest_ms + f64::from(number), framed_steps),
             )
             .file(
                 &format!("logs/first-use/{arrangement}-later-launch-{number:02}.log"),
@@ -67,9 +67,9 @@ fn the_first_use_report_holds_the_cold_open_and_the_slowest_frame_after_the_firs
         outcome.output,
         format!(
             "{FIRST_USE_HEADER}\
-             | kept | 300.0 (300.0 to 300.0) | 21.5 (21.0 to 22.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n\
+             | kept | 200.0 (200.0 to 200.0) | 21.5 (21.0 to 22.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n\
              \n\
-             kept: the cold open after an install: 300.0 ms, within 350 ms\n\
+             kept: the cold open after an install: 200.0 ms, within 240 ms\n\
              kept: the slowest frame after the first, after an install: 22.0 ms, within 33.3 ms\
              , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
              once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n"
@@ -122,7 +122,7 @@ fn the_first_use_arrangements_pass_when_one_of_them_holds_both_budgets() {
                     &format!(
                         "logs/first-use-arrangements/{arrangement}-after-install-{number:02}.log"
                     ),
-                    &first_use_log(start, 300.0, slowest_ms, 4),
+                    &first_use_log(start, 200.0, slowest_ms, 4),
                 )
                 .file(
                     &format!(
@@ -135,7 +135,7 @@ fn the_first_use_arrangements_pass_when_one_of_them_holds_both_budgets() {
     let outcome = fixture.speed(&["first-use-arrangements", "--logs", "logs"]);
 
     assert!(outcome.output.contains(
-        "| nothing | 300.0 (300.0 to 300.0) | 80.0 (80.0 to 80.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n"
+        "| nothing | 200.0 (200.0 to 200.0) | 80.0 (80.0 to 80.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n"
     ));
     assert!(outcome.output.contains(
         "nothing: the slowest frame after the first, after an install: 80.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n"
@@ -157,7 +157,7 @@ fn the_first_use_arrangements_say_when_none_holds_both_budgets() {
         fixture = fixture
             .file(
                 &format!("logs/first-use-arrangements/{arrangement}-after-install-01.log"),
-                &first_use_log(10_000.0, 300.0, 40.0, 4),
+                &first_use_log(10_000.0, 200.0, 40.0, 4),
             )
             .file(
                 &format!("logs/first-use-arrangements/{arrangement}-later-launch-01.log"),
