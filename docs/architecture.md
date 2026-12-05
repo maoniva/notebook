@@ -404,7 +404,8 @@ before the change, and the app treats it as another app's: any folder whose name
 | Job | Choice | Seen only by |
 |---|---|---|
 | Text layout | parley | `text-layout` |
-| Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
+| Renderer in the Linux app | vello_gpu on the graphics card, through wgpu: Vulkan, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
+| Renderer in the Mac and iPhone apps | Skia's Ganesh engine on Metal, with glyphs by Core Text, presented inside the scroll view's commit by `host-apple` (ADR 0010, ADR 0020, `docs/design/host-contract.md`) | `drawing-skia` |
 | Renderer in tests | Skia's processor target, from the same drawing calls as its graphics card target, with glyphs by FreeType (ADR 0020) | `drawing-skia` |
 | Renderer the app moves to in Phase 3.1, beside vello until vello goes | Skia through skia-safe, pinned to one version with Ganesh: its processor target for tests, and Ganesh on Metal and Vulkan for the apps. Its prebuilt files are fetched once by the setup scripts and read from a folder outside the checkout (ADR 0020, `tools/skia-binaries.sh`). | `drawing-skia` |
 | Decompressing the pictures of Apple Color Emoji on iOS, which keeps them in Apple's `emjc` format compressed with LZFSE | lzfse_rust | `drawing-vello` |
