@@ -67,28 +67,70 @@ fn an_address_with_another_scheme_a_path_or_no_host_is_refused() {
     );
 }
 
+const DEVELOPER_ADDRESS: &str = "http://127.0.0.1:8787";
+const BUILT_IN_ADDRESS: &str = "https://notebook-sync.example.workers.dev";
+const DEBUG_BUILD: bool = true;
+const RELEASE_BUILD: bool = false;
+
+fn address(text: &str) -> SyncServerAddress {
+    SyncServerAddress::parse(text).expect("an address")
+}
+
 #[test]
-fn a_developer_build_syncs_with_the_address_it_is_given_at_launch_which_says_it_came_from_the_environment()
- {
+fn a_debug_build_given_an_address_at_launch_syncs_with_it_and_says_it_came_from_the_environment() {
     assert_eq!(
-        SyncServerAddress::for_program(Some("http://127.0.0.1:8787")),
+        SyncServerAddress::for_build(Some(DEVELOPER_ADDRESS), Some(BUILT_IN_ADDRESS), DEBUG_BUILD),
         Ok(Some((
-            SyncServerAddress::parse("http://127.0.0.1:8787").expect("an address"),
+            address(DEVELOPER_ADDRESS),
             AddressSource::TheEnvironment
         )))
     );
 }
 
 #[test]
+fn a_release_build_given_an_address_at_launch_syncs_with_the_one_built_in() {
+    assert_eq!(
+        SyncServerAddress::for_build(
+            Some(DEVELOPER_ADDRESS),
+            Some(BUILT_IN_ADDRESS),
+            RELEASE_BUILD
+        ),
+        Ok(Some((address(BUILT_IN_ADDRESS), AddressSource::BuiltIn)))
+    );
+}
+
+#[test]
+fn a_debug_build_given_a_blank_address_at_launch_syncs_with_the_one_built_in() {
+    assert_eq!(
+        SyncServerAddress::for_build(Some("  "), Some(BUILT_IN_ADDRESS), DEBUG_BUILD),
+        Ok(Some((address(BUILT_IN_ADDRESS), AddressSource::BuiltIn)))
+    );
+    assert_eq!(
+        SyncServerAddress::for_build(Some(""), Some(BUILT_IN_ADDRESS), DEBUG_BUILD),
+        Ok(Some((address(BUILT_IN_ADDRESS), AddressSource::BuiltIn)))
+    );
+}
+
+#[test]
 fn a_program_built_with_no_address_and_given_none_syncs_nothing() {
-    assert_eq!(SyncServerAddress::for_program(None), Ok(None));
-    assert_eq!(SyncServerAddress::for_program(Some("  ")), Ok(None));
+    assert_eq!(
+        SyncServerAddress::for_build(None, None, DEBUG_BUILD),
+        Ok(None)
+    );
+    assert_eq!(
+        SyncServerAddress::for_build(Some("  "), None, DEBUG_BUILD),
+        Ok(None)
+    );
+    assert_eq!(
+        SyncServerAddress::for_build(None, Some(" "), RELEASE_BUILD),
+        Ok(None)
+    );
 }
 
 #[test]
 fn an_address_given_at_launch_that_does_not_parse_is_refused_rather_than_replaced() {
     assert_eq!(
-        SyncServerAddress::for_program(Some("127.0.0.1:8787")),
+        SyncServerAddress::for_build(Some("127.0.0.1:8787"), Some(BUILT_IN_ADDRESS), DEBUG_BUILD),
         Err(NotAnAddress("127.0.0.1:8787".to_owned()))
     );
 }

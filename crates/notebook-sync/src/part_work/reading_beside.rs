@@ -48,7 +48,7 @@ pub(super) fn read_beside(
             if let Some(notebook) = record.server_parent {
                 read_related(transaction, reading, notebook)?;
             }
-            for (block, _) in read_agreed_children(transaction, record.id, u32::MAX)? {
+            for (block, _) in read_agreed_children(transaction, record.id, None, u32::MAX)? {
                 read_related(transaction, reading, block)?;
             }
         }
@@ -77,7 +77,7 @@ fn read_beside_a_note_deleted_here(
     if let Some(notebook) = notebook {
         read_related(transaction, reading, notebook)?;
     }
-    for (block, _) in read_agreed_children(transaction, note, u32::MAX)? {
+    for (block, _) in read_agreed_children(transaction, note, None, u32::MAX)? {
         read_related(transaction, reading, block)?;
     }
     Ok(())

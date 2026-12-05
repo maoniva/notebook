@@ -287,6 +287,25 @@ pub fn notebook_holds_notes(
     Ok(!rows.is_empty())
 }
 
+/// Up to `count` of the blocks of `note`, by id.
+pub fn block_ids_of_note(
+    database: &mut impl Database,
+    note: NoteId,
+    count: u32,
+) -> Result<Vec<BlockId>, StoreError> {
+    let rows = database.run(
+        "SELECT b.id FROM blocks AS b JOIN notes AS n ON n.note_row = b.note_row \
+         WHERE n.id = :id ORDER BY b.id LIMIT :count",
+        &[
+            (":id", id_value(note.id())),
+            (":count", Value::Integer(i64::from(count))),
+        ],
+    )?;
+    rows.iter()
+        .map(|row| Ok(BlockId::new(id(row, 0)?)))
+        .collect()
+}
+
 /// Every notebook, by id.
 pub fn read_notebooks(database: &mut impl Database) -> Result<Vec<NotebookToPut>, StoreError> {
     let rows = database.run("SELECT id, name, created FROM notebooks ORDER BY id", &[])?;

@@ -1,9 +1,7 @@
-use notebook_model::{ListNumbering, NotebookId, Time};
+use notebook_model::{FIRST_NOTEBOOK_NAME, ListNumbering, NotebookId, Time};
 use notebook_store::NotebookToPut;
 
 use crate::{OpenLibrary, OpenNotebook};
-
-const FIRST_NOTEBOOK_NAME: &str = "Notebook";
 
 impl OpenLibrary {
     /// Whether the read at launch found no notebook in the library, and none has been made since.

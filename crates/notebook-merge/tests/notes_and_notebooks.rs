@@ -1,10 +1,10 @@
 use notebook_merge::{
-    MovedBlock, NamedNotebook, NoteFields, NotebookFields, merge_note, merge_notebook,
-    order_key_clash, unique_notebook_names,
+    NamedNotebook, NoteFields, NotebookFields, merge_note, merge_notebook,
+    moved_to_recently_deleted, order_key_clash, unique_notebook_names,
 };
 use notebook_model::{NotebookId, Time};
 
-use crate::support::{block_id, id, key};
+use crate::support::{block_id, id, key, sketch};
 
 const START: i64 = 1_700_000_000_000;
 
@@ -127,6 +127,14 @@ fn of_two_notebooks_of_one_name_the_later_is_numbered_without_regard_to_case() {
 }
 
 #[test]
+fn names_alike_only_outside_the_letters_a_to_z_are_both_kept_unnumbered() {
+    assert_eq!(
+        unique_notebook_names(&[notebook(1, "Élan", 5), notebook(2, "élan", 10)]),
+        vec![]
+    );
+}
+
+#[test]
 fn a_numbered_name_skips_the_numbers_other_notebooks_hold() {
     assert_eq!(
         unique_notebook_names(&[
@@ -144,18 +152,129 @@ fn a_numbered_name_skips_the_numbers_other_notebooks_hold() {
 
 #[test]
 fn of_two_blocks_at_one_order_key_the_smaller_id_keeps_it() {
+    let between = order_key_clash(block_id(2), block_id(7), &key(&[0x80]), Some(&key(&[0x90])));
+    assert_eq!((between.id, between.order_key), (block_id(7), key(&[0x88])));
+    let after = order_key_clash(block_id(7), block_id(2), &key(&[0x80]), None);
+    assert_eq!((after.id, after.order_key), (block_id(7), key(&[0x81])));
+    let moved = order_key_clash(block_id(2), block_id(7), &key(&[0x80]), None);
     assert_eq!(
-        order_key_clash(block_id(2), block_id(7), &key(&[0x80]), Some(&key(&[0x90]))),
-        MovedBlock {
-            id: block_id(7),
-            order_key: key(&[0x88]),
-        }
+        moved.applied_to(&sketch("seven").at(&[0x80]).block_with_id(block_id(7)).block),
+        sketch("seven").at(&[0x81]).block_with_id(block_id(7)).block
     );
+}
+
+#[test]
+fn a_note_with_no_base_takes_the_servers_value_of_each_field_that_differs() {
+    let local = NoteFields {
+        notebook: NotebookId::new(id(0xb2)),
+        written: Some(18_356),
+        deleted: Some(at(5)),
+        ..note()
+    };
+    let remote = NoteFields {
+        notebook: NotebookId::new(id(0xb3)),
+        written: Some(17_959),
+        ..note()
+    };
+    assert_eq!(merge_note(None, &local, &remote), remote);
+    let deleted_remote = NoteFields {
+        deleted: Some(at(5)),
+        ..note()
+    };
+    assert_eq!(merge_note(None, &note(), &deleted_remote), deleted_remote);
+}
+
+#[test]
+fn a_notebook_with_no_base_takes_the_servers_name() {
+    let named = |name: &str| NotebookFields {
+        name: name.to_owned(),
+        created: at(0),
+    };
     assert_eq!(
-        order_key_clash(block_id(7), block_id(2), &key(&[0x80]), None),
-        MovedBlock {
-            id: block_id(7),
-            order_key: key(&[0x81]),
-        }
+        merge_notebook(None, &named("Work"), &named("Home")),
+        named("Home")
     );
+}
+
+const DELETED_STATE_TABLE: [(&str, &str, &str, &str); 31] = [
+    ("-", "-", "-", "-"),
+    ("-", "- edited", "- edited", "-"),
+    ("-", "t1", "-", "t1"),
+    ("-", "-", "t1", "t1"),
+    ("-", "t1 edited", "-", "t1"),
+    ("-", "t1", "- edited", "-"),
+    ("-", "- edited", "t1", "-"),
+    ("-", "t1 edited", "- edited", "-"),
+    ("-", "- edited", "t1 edited", "-"),
+    ("-", "t1", "t1 edited", "t1"),
+    ("-", "t1", "t2", "t2"),
+    ("-", "t2 edited", "t1 edited", "t1"),
+    ("t1", "t1", "t1", "t1"),
+    ("t1", "t1 edited", "t1 edited", "t1"),
+    ("t1", "-", "t1", "-"),
+    ("t1", "t1", "-", "-"),
+    ("t1", "-", "t1 edited", "-"),
+    ("t1", "t1 edited", "-", "-"),
+    ("t1", "-", "- edited", "-"),
+    ("t1", "-", "t2", "-"),
+    ("t1", "t2", "-", "-"),
+    ("t1", "- edited", "t2 edited", "-"),
+    ("t1", "t2 edited", "- edited", "-"),
+    ("t1", "t2", "t1", "t2"),
+    ("t1", "t1", "t2", "t2"),
+    ("t1", "t2", "t1 edited", "t2"),
+    ("t1", "t1 edited", "t2", "t2"),
+    ("t1", "t2 edited", "t2", "t2"),
+    ("t2", "t1", "t2 edited", "t1"),
+    ("t2", "t2 edited", "t1", "t1"),
+    ("t2", "-", "t1", "-"),
+];
+
+fn deleted_state(cell: &str) -> Option<Time> {
+    match cell.trim_end_matches(" edited") {
+        "-" => None,
+        "t1" => Some(at(1)),
+        "t2" => Some(at(2)),
+        other => panic!("a deleted state: {other}"),
+    }
+}
+
+fn note_of_row(cell: &str, modified_when_edited: i64) -> NoteFields {
+    NoteFields {
+        deleted: deleted_state(cell),
+        modified: if cell.ends_with(" edited") {
+            at(modified_when_edited)
+        } else {
+            at(0)
+        },
+        ..note()
+    }
+}
+
+#[test]
+fn a_notes_deleted_state_merges_as_the_table_of_the_design_note_says() {
+    for (base, local, remote, merged) in DELETED_STATE_TABLE {
+        assert_eq!(
+            merge_note(
+                Some(&note_of_row(base, 0)),
+                &note_of_row(local, 10),
+                &note_of_row(remote, 20)
+            )
+            .deleted,
+            deleted_state(merged),
+            "base {base}, local {local}, remote {remote}"
+        );
+    }
+}
+
+#[test]
+fn a_note_was_moved_to_recently_deleted_when_its_deleted_time_is_new() {
+    let deleted_at = |seconds| NoteFields {
+        deleted: Some(at(seconds)),
+        ..note()
+    };
+    assert!(moved_to_recently_deleted(&note(), &deleted_at(1)));
+    assert!(moved_to_recently_deleted(&deleted_at(1), &deleted_at(2)));
+    assert!(!moved_to_recently_deleted(&deleted_at(1), &deleted_at(1)));
+    assert!(!moved_to_recently_deleted(&deleted_at(1), &note()));
 }

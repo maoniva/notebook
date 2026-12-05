@@ -12,6 +12,8 @@ use crate::contract::ContractServer;
 
 pub const START_MS: u64 = 1_800_000_000_000;
 
+pub const SEVEN_DAYS_MS: u64 = 604_800_000;
+
 pub const FIRST_CURSOR: Cursor = Cursor {
     generation: Generation::SMALLEST,
     seq: Sequence::SMALLEST,
@@ -51,16 +53,21 @@ pub fn cursor(seq: u64, floor: u64) -> Cursor {
     }
 }
 
-pub fn writer() -> Writer {
-    Writer::parse("device-one").unwrap_or_else(|| panic!("no writer"))
+pub fn record(name: &RecordName, payload: &str, expected: Option<u64>) -> RecordSave {
+    record_by("device-one", name, payload, expected)
 }
 
-pub fn record(name: &RecordName, payload: &str, expected: Option<u64>) -> RecordSave {
+pub fn record_by(
+    writer: &str,
+    name: &RecordName,
+    payload: &str,
+    expected: Option<u64>,
+) -> RecordSave {
     RecordSave {
         name: name.clone(),
         kind: RecordKind::parse("block").unwrap_or_else(|| panic!("no kind")),
         parent: None,
-        writer: writer(),
+        writer: Writer::parse(writer).unwrap_or_else(|| panic!("no writer {writer}")),
         expected_version: expected.map(version),
         payload: RecordPayload::new(payload.as_bytes().to_vec())
             .unwrap_or_else(|| panic!("payload too large")),

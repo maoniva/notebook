@@ -18,9 +18,3 @@ pub const FETCH_NAMES: usize = 64;
 
 /// The most bytes of one sealed payload.
 pub const PAYLOAD_BYTES: usize = 1_048_576;
-
-/// The most bytes of a push's body, as the server reads it.
-pub const PUSH_BODY_BYTES: usize = 4_194_304;
-
-/// The most bytes of any other request's body, as the server reads it.
-pub const REQUEST_BODY_BYTES: usize = 16_384;

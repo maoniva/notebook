@@ -14,6 +14,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Missing | Where it plugs in |
 |---|---|
 | A bounded typeface cache in drawing with Skia. `Typefaces` keeps every font file's typeface and every place its variation axes were set at for as long as the renderer lives, and finds one by searching its lists from the start. | `drawing-skia` (`typefaces.rs`) |
+| Splitting text an older build stored or synced with a vertical tab, a form feed, U+0085, U+2028 or U+2029 into blocks. Reading it puts a space in each place, which is written back when the block is next saved, and a note preview made from it keeps the character until then. | `notebook-model` (`BlockParts::with_older_line_breaks_as_spaces`), `notebook-store`, `notebook-sync` |
 | Composing text that holds a line break. Applying `Compose` leaves line breaks out. | `notebook-editor` (`interface_model/composing.rs`) |
 | Keeping a composition while an input method replaces text in another block. The composition ends first. | `notebook-app` |
 | Hiding the caret while composing, which winit's `Preedit` with no selection asks for. The Linux host puts the caret at the end of the composing text. | `host-linux`, `notebook-app` |
@@ -157,7 +158,10 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Search that ranks its hits, chooses the best block of a note, shows words from the blocks beside a hit, takes more than 8 words, and splits Chinese, Japanese and Thai into words (`docs/design/storage.md`, "Searching"). | `notebook-store` |
 | Notebook names compared without regard to case beyond A to Z. `Élan` and `élan` are two notebooks. | `notebook-model`, `notebook-store` |
 | The written order's day in the person's own time zone. A note with no written day is placed by its created day in UTC (`docs/design/storage.md`, "The note order"). | `notebook-store`, with sync |
+| A library that stops once storage refuses a read or its thread ends. The person is told nothing, no edit after it is saved, and a close waits 5 s, trying the save every 500 ms, then closes and loses those edits (the script `a-failed-library-keeps-an-edit-unsaved-at-close`). With nothing unsaved, no save waits and a close is at once (`a-failed-library-with-nothing-unsaved-closes-at-once`). | `notebook-library`, `notebook-app` |
+| A note preview worked out again after an edit, Undo or Redo of a note whose first loaded block is the first of the loaded blocks. Its row in the note list keeps the preview it was read with until the notebook is read again (`notebook-library`, `follow_previews`; the generated undo run reads the note list after a launch). | `notebook-library` |
 | A note preview cut between whole letters. The cut at 60 characters can fall inside a flag or an accented letter. | `notebook-store` |
+| Telling apart why a `ROLLBACK` after a failed transaction failed. Its failure is dropped and the transaction's own answered, so were the connection left inside the transaction, the next request would fail at `BEGIN` (`docs/design/storage.md`, "Writing"). | `notebook-store` (`library_file.rs`, `in_transaction`), with a `Database` call that says whether a transaction is open |
 | Removing the copies of a library file kept before an upgrade, and keeping a copy before a file part's step (`docs/design/storage.md`, "Upgrading a file"). | `notebook-store` |
 
 ## Content and editing
@@ -195,7 +199,11 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Part work within 64 rows in every case. Storage runs whatever it is sent; joining queues the whole library in one piece, a slice that holds a notebook reads every notebook, and a pulled deletion of a note reads all its blocks (#429 has two more). | `notebook-sync` (`JoinLibrary`, `ReadForMerge`, `part_work.rs`), `notebook-store` |
+| Part work within 64 rows in every case. Storage runs whatever it is sent; joining queues the whole library in one piece, a slice that holds a notebook reads every notebook, a pulled deletion of a note reads all its blocks, dropping the starter notebook reads every notebook and every block of its notes, and a pull from 0 marks every row of `sync_records` in one statement. | `notebook-sync` (`JoinLibrary`, `ReadForMerge`, `part_work.rs`), `notebook-store` |
+| A note left with no block by a slice while a block of it is still to come in a later one, as when the other device moved the note's last block into another note before writing a new one in it. The note is given an empty body block, which it keeps beside the new one. | `notebook-sync` (`merging/given_blocks.rs`) |
+| Syncing a record sealed past 1,048,576 bytes, such as a block of about a million bytes of text. It stays queued and is never pushed. | `notebook-sync` (`pushing.rs`), with blobs on the server |
+| Holding a pulled record that cannot be read or is of a newer format, in `sync_held` (#276). It is dropped; a local edit to such a record is pushed once a round, refused `conflict`, and stays queued. | `notebook-sync` (`pulling.rs`, `rounds`) |
+| A script step that gives a device a copy of another device's library file. A copied file is tested in `notebook-sync`'s own tests, on files the harness syncs, and not by a script of several devices. | `notebook-test-support` (`script/devices_run.rs`) |
 | Merging text by grapheme cluster. Two edits can meet inside a cluster. | `notebook-merge` |
 | Repairing the list item rule after a merge of indents from two devices. | `notebook-merge` or `notebook-editing` |
 | Keeping undo steps a remote change touched, by rebasing them. The history is cut there. | `notebook-editing`, `notebook-library` |
@@ -203,11 +211,15 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Telling the person that the device joined another library, or that its library was gone. The status reads "Syncing…". | `notebook-app`, with the settings sheet |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit and the server down all show "Sync unavailable". | the Worker, `notebook-sync` |
 | "Syncing…" during one request that takes more than a second. The line changes once the request is answered. | `notebook-sync-net` (`sync_thread.rs`), with requests off the sync thread |
+| A tie between `sync-protocol`'s `FETCH_NAMES` and `fetchNames` in `services/sync/src/Protocol/Limits.ts`, or the upper side of `PULL_PAGE_BYTES` and `pullPageBytes`. No contract scenario can show the fetch limit, since `FetchRequest::new` refuses more than 64 names before a request is sent, and scenario 42 shows a page cut by bytes but not the exact limit. Each side holds the number on its own. | `sync-protocol` (`limits.rs`), with a check or test that reads `Limits.ts`, as `sync-test-server`'s tests read `wrangler.toml` |
+| `Backoff` kept out of `notebook-sync-net`'s exports. Its tests step the waits between attempts through it, since the sync thread reads the system's clock for them; `exceptions.txt` excuses it from `sync-exports`. | `notebook-sync-net` (`backoff.rs`, `sync_thread.rs`), with the sync thread's waits on its `SyncThreadClock` |
+| A push at `Background` of the rows a failed round left in the change queue. They wait for the next `Saved` or `Foreground` (`docs/design/sync.md`, "Rounds"). | `notebook-sync-net` (`sync_thread.rs`), asking for a round at `Background` when the queue holds rows |
 | Reconnecting the moment the network returns. Retries back off to at most 60 s. | a host ability for reachability, `notebook-sync` |
 | A library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). | `notebook-sync`, or a paid plan |
 | A frame on the socket that the device does not know, such as one a newer Worker sends. The socket reads past it. | `notebook-sync-net` (`server_socket.rs`) |
 | `parent_id` for records agreed before version 2 of the sync part, so a deleted note brings none of those blocks back. No library has synced outside the tests. | `notebook-sync` (`sync_tables.rs`) |
 | The key store answered off the main thread. A slow keychain would hold a frame. | `host-apple`, `host-linux` |
+| A cap on the bytes of a push reply's conflicts. The Worker sends each conflict's whole server copy, and a reply past 16 MiB is refused by the device as a broken protocol, so that push waits from 30 s to 15 minutes. | the Worker (`services/sync/src/Records.ts`) |
 | Naming the field of a refused body by its path, as the Worker does. `sync-protocol` gives a line and column. | `sync-protocol` |
 
 ## The interface model
@@ -236,12 +248,17 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Tuples in the tuple check as a closure's parameters, behind a type alias, and in a function a macro writes. | `xtask`, `tuple-parameters` |
 | The 56 functions that took a tuple before the tuple check. Each takes a struct or separate parameters when its file is next changed, and its `exceptions.txt` line goes. | the functions `exceptions.txt` names under `tuple-parameters` |
 | The script driver's logic in a crate below it. `exceptions.txt` excuses `apps/script-driver/src/main.rs` from `program-main`. | `apps/script-driver`, `notebook-test-support` |
+| `notebook-test-support` split along a concept, such as its script runner, now that it holds over 20,000 lines of Rust. `exceptions.txt` excuses it from `source-size`. | `notebook-test-support`, a new test-only crate |
 | App identifiers and names starting `Notebook` put together at run time or by a macro, such as `concat!("com.maoniva", ".notebook")`. | `xtask`, `app-identifiers` |
 | Knowing that a script passes each path it handles to the guard of the protected data folders. The check sees only that the script calls the guard, and a folder name built from pieces passes. The Mac's own runs keep the real `HOME`, which the keychain needs, and name a library file. | `xtask`, `protected-data-folders` |
 | A drawing record of `notebook-app` whose name lacks the word `drawn`, which `drawn-expectations` does not catch. | `xtask/src/checks/drawn_expectations.rs` |
 | In the platforms check: the targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim`, at about 40 seconds each cold, and the programs `notebook-ios` and `notebook-desktop` for their own platforms. | `xtask/src/checks/platforms.rs`, `rust-toolchain.toml` |
 | `notebook-store-sqlite` in the platforms check for macOS and iOS. Its C cannot be compiled for Apple on Linux; the built-in SQLite stays on purpose. | a way to compile C for Apple on Linux, then its two lines in `exceptions.txt` go |
 | The sync Worker's migration tags in the shared-numbers check, until a second migration is planned. | `xtask/src/number_claims.rs` |
+| In `sync-exports`: what a `pub use` of a glob or a `pub mod` exports, a name another crate reaches through a glob import or inside a macro's body, a crate imported under another name, and public methods, fields and variants. A name counts only through the crate's own path, such as `sync_protocol::Route` or `use sync_protocol::{Route}`. | `xtask/src/checks/sync_exports.rs` |
+| In `named-dependencies`: a dependency is named by any identifier of its name, so a local variable `geometry` names the crate `geometry`, and a name under `tests/` counts for an entry of `[dependencies]` as well as `[dev-dependencies]`; a crate renamed in `Cargo.toml` or given another library name is not read. | `xtask/src/checks/named_dependencies.rs` |
+| In `glossary-names`: of the functions that give a `TextOffset`, only those named exactly `offset` or `offsets` fail; a name such as `start_offset` or a variable `offset` is left to review. | `xtask/src/checks/glossary_names.rs` |
+| In `database-queries`: under `tools/`, only the names `sync_library`, `sync_records` and `sync_held` are read, written into the check, so a table the engine adds is not caught until the check names it. | `xtask/src/checks/database_queries.rs`, from `SYNC_FILE_PART`'s steps |
 
 ## Tests and scripts
 
@@ -272,7 +289,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | On iOS, a check by machine that the caret and the selection handles stay on their text while it scrolls, and a check of the host's wake from another thread. The screenshots of `s9-scrolling.sh` are looked at by eye. | `tools/ios-scenarios/`, `host-ios` |
 | Saved note heights, a saved viewport anchor and written days in a generated library. | `notebook-test-support` (`content.rs`), once `text-layout` can measure a note |
 | Generated multi-device runs of undo, formats, list kinds and indents, moving or copying a note, deleting a notebook, the written day, a launch with edits unsaved, pages of more than one slice, and `changesAvailable`; and shrinking a run on the real Worker (`docs/design/sync.md`, "Generated multi-device runs"). | `notebook-test-support` (`generated_run`) |
+| The Worker's order among a device's challenges issued in the same millisecond. Beyond eight, the in-memory server drops the oldest issued, and the Worker keeps eight of the latest expiry in an order SQLite leaves open; scenario 37 issues them a millisecond apart. | `sync-test-server`, once the Worker orders its challenges by when it issued them |
 | The in-memory server's rules on request bodies and sockets. It never answers `tooLarge` or `badRequest`, and has no hello deadline or ping; the Worker's own tests cover them. | `sync-test-server`, with requests as text |
+| A test of the 10 s connect and 30 s request timeouts. They are constants that no test can make short. | `notebook-sync-net` (`network_server.rs`, `server_socket.rs`), with the timeouts passed in |
 | TLS checked by a test. The local Worker is plain HTTP. | `notebook-sync-net`'s tests, with a certificate the test makes |
 | The key store in a window a script drives. It answers unavailable, so a script on a real window cannot sync. | `host-driving` |
 

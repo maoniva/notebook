@@ -6,14 +6,14 @@ use notebook_model::{NoteId, NotebookId, Time};
 use crate::change_queue::{
     ChangeNumber, Content, ContentId, change_number_of, forget_change, kind_and_id, queue_change,
 };
-use crate::database::{Database, Value};
+use crate::database::{Database, DatabaseError, Value};
 use crate::error::StoreError;
 use crate::library_file::in_write_transaction;
 use crate::part_work::PartTransaction;
 use crate::read::{NOTE_SUMMARY_COLUMNS, note_summary_from_row, notebooks_by_name};
 use crate::requests::{NoteSummary, NotebookSummary};
 use crate::rows::{block_values, id, id_value, optional_integer};
-use crate::save::{PUT_BLOCK, put_note, put_notebook};
+use crate::save::{PUT_BLOCK, PUT_NOTEBOOK_WITH_CREATED, put_note, put_notebook_by};
 
 /// One notebook, note or block that another device changed, as a remote change brings it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,9 +29,10 @@ pub struct RemoteItem {
     /// other device has, or when the other device no longer has it at all. Storage queues it even when writing it
     /// changed nothing.
     pub stays_queued: bool,
-    /// Whether it is written only together with the item after it, both or neither: a block kept beside an
-    /// overlapping edit, before the server's text of that block, so that the server's text never replaces this
-    /// device's while this device's is refused.
+    /// Whether it is written only together with the item after it, all or none of a run of items each written with
+    /// the next: a block kept beside an overlapping edit, before the server's text of that block, so that the
+    /// server's text never replaces this device's while this device's is refused; and a block that leaves a note,
+    /// before the empty block the note is given, so that the note is never stored without a block.
     pub written_with_next: bool,
 }
 
@@ -127,15 +128,19 @@ pub fn write_remote_change(
         while let Some(item) = items.next() {
             notes.extend(notes_of(database, &item)?);
             if item.written_with_next {
-                let next = items
-                    .next()
-                    .ok_or(StoreError::UnpairedRemoteItem(item.id))?;
-                notes.extend(notes_of(database, &next)?);
-                write_pair(database, [item, next], &mut written, &mut refused)?;
+                let mut together = vec![item];
+                while let Some(last) = together.last().filter(|last| last.written_with_next) {
+                    let next = items
+                        .next()
+                        .ok_or(StoreError::UnpairedRemoteItem(last.id))?;
+                    notes.extend(notes_of(database, &next)?);
+                    together.push(next);
+                }
+                write_together(database, together, &mut written, &mut refused)?;
                 continue;
             }
             if !is_block_put(&item) {
-                write_item(database, item, &mut written, &mut refused)?;
+                let _broken_rule = write_item(database, item, &mut written, &mut refused)?;
                 continue;
             }
             let mut run = vec![item];
@@ -243,10 +248,10 @@ fn write_block_run(
             database.run(GATHER_REMOTE_BLOCK, &values)?;
         }
     }
-    if database.run(PUT_REMOTE_BLOCKS, &[]).is_err() {
-        database.run_batch("ROLLBACK TO remote_blocks; RELEASE remote_blocks")?;
+    if let Err(error) = database.run(PUT_REMOTE_BLOCKS, &[]) {
+        roll_back_a_broken_rule_else_answer_the_failure(database, "remote_blocks", error)?;
         for item in standing {
-            write_item(database, item, written, refused)?;
+            let _broken_rule = write_item(database, item, written, refused)?;
         }
         return Ok(());
     }
@@ -262,26 +267,34 @@ fn write_block_run(
     Ok(())
 }
 
-fn write_pair(
+fn write_together(
     database: &mut impl Database,
-    pair: [RemoteItem; 2],
+    together: Vec<RemoteItem>,
     written: &mut Vec<RemoteItem>,
     refused: &mut Vec<ContentId>,
 ) -> Result<(), StoreError> {
-    let ids = pair.each_ref().map(|item| item.id);
-    let mut pair_written = Vec::new();
-    let mut pair_refused = Vec::new();
-    database.run_batch("SAVEPOINT remote_pair")?;
-    for item in pair {
-        write_item(database, item, &mut pair_written, &mut pair_refused)?;
+    let ids: Vec<ContentId> = together.iter().map(|item| item.id).collect();
+    let mut together_written = Vec::new();
+    let mut together_refused = Vec::new();
+    let mut broken_rule = None;
+    database.run_batch("SAVEPOINT remote_together")?;
+    for item in together {
+        let item_broken_rule =
+            write_item(database, item, &mut together_written, &mut together_refused)?;
+        broken_rule = broken_rule.or(item_broken_rule);
     }
-    if pair_refused.is_empty() {
-        database.run_batch("RELEASE remote_pair")?;
-        written.extend(pair_written);
-    } else {
-        database.run_batch("ROLLBACK TO remote_pair; RELEASE remote_pair")?;
-        refused.extend(ids);
+    if together_refused.is_empty() {
+        database.run_batch("RELEASE remote_together")?;
+        written.extend(together_written);
+        return Ok(());
     }
+    let rolled_back = database.run_batch("ROLLBACK TO remote_together; RELEASE remote_together");
+    if let Err(rollback_failure) = rolled_back {
+        return Err(StoreError::Database(
+            broken_rule.unwrap_or(rollback_failure),
+        ));
+    }
+    refused.extend(ids);
     Ok(())
 }
 
@@ -290,14 +303,16 @@ fn write_item(
     item: RemoteItem,
     written: &mut Vec<RemoteItem>,
     refused: &mut Vec<ContentId>,
-) -> Result<(), StoreError> {
+) -> Result<Option<DatabaseError>, StoreError> {
     if change_number_of(database, item.id)? != item.read_change_number {
         refused.push(item.id);
-        return Ok(());
+        return Ok(None);
     }
     database.run_batch("SAVEPOINT remote_item")?;
     let outcome = match &item.value {
-        Some(Content::Notebook(notebook)) => put_notebook(database, notebook),
+        Some(Content::Notebook(notebook)) => {
+            put_notebook_by(database, PUT_NOTEBOOK_WITH_CREATED, notebook)
+        }
         Some(Content::Note(note)) => put_note(database, note),
         Some(Content::Block(note_block)) => database
             .run(PUT_BLOCK, &block_values(note_block.note, &note_block.block))
@@ -314,15 +329,32 @@ fn write_item(
             }
             database.run_batch("RELEASE remote_item")?;
             written.push(item);
-            Ok(())
+            Ok(None)
         }
-        Err(StoreError::Database(_breaks_a_rule)) => {
-            database.run_batch("ROLLBACK TO remote_item; RELEASE remote_item")?;
+        Err(StoreError::Database(error)) => {
+            roll_back_a_broken_rule_else_answer_the_failure(
+                database,
+                "remote_item",
+                error.clone(),
+            )?;
             refused.push(item.id);
-            Ok(())
+            Ok(Some(error))
         }
         Err(other) => Err(other),
     }
+}
+
+fn roll_back_a_broken_rule_else_answer_the_failure(
+    database: &mut impl Database,
+    savepoint: &str,
+    error: DatabaseError,
+) -> Result<(), StoreError> {
+    if !error.breaks_a_table_rule() {
+        return Err(StoreError::Database(error));
+    }
+    database
+        .run_batch(&format!("ROLLBACK TO {savepoint}; RELEASE {savepoint}"))
+        .map_err(|_rollback_failure| StoreError::Database(error))
 }
 
 fn remove(database: &mut impl Database, content: ContentId) -> Result<(), StoreError> {

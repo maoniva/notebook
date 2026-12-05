@@ -62,6 +62,34 @@ pub fn open_file_parts(
     Ok(())
 }
 
+/// Checks, changing nothing, that each of `file_parts` is at its version in the file behind `database`, for a file
+/// opened only to read.
+pub fn check_file_parts_to_read(
+    database: &mut impl Database,
+    file_parts: &[FilePart],
+) -> Result<(), StoreError> {
+    for part in file_parts {
+        let part_version = read_part_version(database, part.name)?;
+        let known_version = part.version();
+        let name = part.name.to_owned();
+        if part_version > known_version {
+            return Err(StoreError::NewerFilePart {
+                name,
+                part_version,
+                known_version,
+            });
+        }
+        if part_version < known_version {
+            return Err(StoreError::OlderFilePartToRead {
+                name,
+                part_version,
+                known_version,
+            });
+        }
+    }
+    Ok(())
+}
+
 fn read_part_version(database: &mut impl Database, name: &str) -> Result<i64, StoreError> {
     let rows = database.run(
         "SELECT version FROM file_parts WHERE name = :name",

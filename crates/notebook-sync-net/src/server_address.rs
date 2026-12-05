@@ -6,12 +6,6 @@ use std::fmt;
 /// `livetree task sync-worker-dev` starts.
 pub const SERVER_ADDRESS_VARIABLE: &str = "NOTEBOOK_SYNC_SERVER";
 
-/// The environment variable a build reads the address to build in from.
-///
-/// `tools/built-in-sync-server.sh` sets it from `config/sync-server` only for a build asked for it with
-/// `--with-sync-server` (`docs/installing.md`).
-pub const BUILT_IN_ADDRESS_VARIABLE: &str = "NOTEBOOK_BUILT_IN_SYNC_SERVER";
-
 const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVER");
 
 /// Where a program's sync server address came from.
@@ -23,7 +17,7 @@ const BUILT_IN_ADDRESS: Option<&str> = option_env!("NOTEBOOK_BUILT_IN_SYNC_SERVE
 pub enum AddressSource {
     /// [`SERVER_ADDRESS_VARIABLE`], read at launch by a developer build.
     TheEnvironment,
-    /// The address built in from [`BUILT_IN_ADDRESS_VARIABLE`].
+    /// The address built in from `NOTEBOOK_BUILT_IN_SYNC_SERVER`.
     BuiltIn,
 }
 
@@ -82,9 +76,8 @@ impl SyncServerAddress {
         })
     }
 
-    /// The address a program syncs with, and where it came from: in a developer build, the one `developer_address`
-    /// gives, which is [`SERVER_ADDRESS_VARIABLE`] read at launch; otherwise, or when it gives none, the one built in
-    /// from [`BUILT_IN_ADDRESS_VARIABLE`]; or `None` when the program has neither, and syncs nothing.
+    /// The address a program syncs with, and where it came from, as [`Self::for_build`] chooses it with the
+    /// address built in from `NOTEBOOK_BUILT_IN_SYNC_SERVER` and whether this is a debug build.
     ///
     /// # Errors
     ///
@@ -92,12 +85,27 @@ impl SyncServerAddress {
     pub fn for_program(
         developer_address: Option<&str>,
     ) -> Result<Option<(Self, AddressSource)>, NotAnAddress> {
-        let developer_address = developer_address
-            .filter(|_| cfg!(debug_assertions))
-            .map(|address| (address, AddressSource::TheEnvironment));
-        developer_address
-            .or_else(|| BUILT_IN_ADDRESS.map(|address| (address, AddressSource::BuiltIn)))
-            .filter(|(address, _)| !address.trim().is_empty())
+        Self::for_build(developer_address, BUILT_IN_ADDRESS, cfg!(debug_assertions))
+    }
+
+    /// The address a program syncs with, and where it came from: in a debug build, the one `developer_address`
+    /// gives, which is [`SERVER_ADDRESS_VARIABLE`] read at launch; otherwise, or when it is missing or blank,
+    /// `built_in_address`; or `None` when neither gives one, and the program syncs nothing.
+    ///
+    /// # Errors
+    ///
+    /// Refuses an address that does not parse, rather than syncing with another.
+    pub fn for_build(
+        developer_address: Option<&str>,
+        built_in_address: Option<&str>,
+        debug_build: bool,
+    ) -> Result<Option<(Self, AddressSource)>, NotAnAddress> {
+        non_blank(developer_address)
+            .filter(|_| debug_build)
+            .map(|address| (address, AddressSource::TheEnvironment))
+            .or_else(|| {
+                non_blank(built_in_address).map(|address| (address, AddressSource::BuiltIn))
+            })
             .map(|(address, source)| Self::parse(address).map(|parsed| (parsed, source)))
             .transpose()
     }
@@ -142,6 +150,10 @@ impl SyncServerAddress {
             format!("{}:{}", self.host, self.port)
         }
     }
+}
+
+fn non_blank(address: Option<&str>) -> Option<&str> {
+    address.filter(|text| !text.trim().is_empty())
 }
 
 impl fmt::Display for SyncServerAddress {

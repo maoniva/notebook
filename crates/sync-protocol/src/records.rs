@@ -74,7 +74,7 @@ pub enum BatchProblem {
     /// It saves and deletes more than 400 records.
     TooManyRecords,
     /// It names one record twice.
-    NamesARecordTwice,
+    RecordNamedTwice,
     /// Its sealed payloads come to more than the server takes.
     TooManyPayloadBytes,
 }
@@ -83,7 +83,7 @@ impl fmt::Display for BatchProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::TooManyRecords => write!(f, "has more than {PUSH_RECORDS} records"),
-            Self::NamesARecordTwice => write!(f, "names a record twice"),
+            Self::RecordNamedTwice => write!(f, "names a record twice"),
             Self::TooManyPayloadBytes => {
                 write!(f, "has more than {SERVER_PUSH_PAYLOAD_BYTES} payload bytes")
             }
@@ -138,7 +138,7 @@ impl PushRequest {
             return Err(BatchProblem::TooManyRecords);
         }
         if names.iter().collect::<HashSet<_>>().len() != names.len() {
-            return Err(BatchProblem::NamesARecordTwice);
+            return Err(BatchProblem::RecordNamedTwice);
         }
         let payload_bytes: usize = saves.iter().map(|save| save.payload.bytes().len()).sum();
         if payload_bytes > SERVER_PUSH_PAYLOAD_BYTES {
@@ -278,19 +278,19 @@ struct FetchRequestFields {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FetchProblem {
     /// It names no record.
-    NamesNone,
+    NoNames,
     /// It names more than 64 records.
-    NamesTooMany,
+    TooManyNames,
     /// It names one record twice.
-    NamesARecordTwice,
+    RecordNamedTwice,
 }
 
 impl fmt::Display for FetchProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NamesNone => write!(f, "names is empty"),
-            Self::NamesTooMany => write!(f, "names more than {FETCH_NAMES} records"),
-            Self::NamesARecordTwice => write!(f, "names a record twice"),
+            Self::NoNames => write!(f, "names is empty"),
+            Self::TooManyNames => write!(f, "names more than {FETCH_NAMES} records"),
+            Self::RecordNamedTwice => write!(f, "names a record twice"),
         }
     }
 }
@@ -313,13 +313,13 @@ impl FetchRequest {
     /// The first [`FetchProblem`] found.
     pub fn new(generation: Generation, names: Vec<RecordName>) -> Result<Self, FetchProblem> {
         if names.is_empty() {
-            return Err(FetchProblem::NamesNone);
+            return Err(FetchProblem::NoNames);
         }
         if names.len() > FETCH_NAMES {
-            return Err(FetchProblem::NamesTooMany);
+            return Err(FetchProblem::TooManyNames);
         }
         if names.iter().collect::<HashSet<_>>().len() != names.len() {
-            return Err(FetchProblem::NamesARecordTwice);
+            return Err(FetchProblem::RecordNamedTwice);
         }
         Ok(Self { generation, names })
     }

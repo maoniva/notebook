@@ -6,6 +6,7 @@
 //!
 //! A program finds the server's address with [`SyncServerAddress::for_program`] and starts the engine with
 //! [`start_program_sync`]; the engine takes the time and random bytes from the system ([`SystemSources`]). `docs/design/sync.md`, "The sync thread", holds the design.
+#![warn(unnameable_types)]
 
 mod backoff;
 mod engine_link;
@@ -13,22 +14,20 @@ mod network_server;
 mod server_address;
 mod server_socket;
 mod sync_thread;
+mod sync_thread_clock;
 mod system_sources;
 mod tls;
 
 use std::fmt;
 
-pub use backoff::{
-    Backoff, FIRST_FAILING_WAIT, FIRST_UNREACHED_WAIT, LONGEST_FAILING_WAIT, LONGEST_UNREACHED_WAIT,
-};
-pub use network_server::{CONNECT_TIMEOUT, NetworkServer, REQUEST_TIMEOUT, USER_AGENT};
+pub use backoff::Backoff;
+pub use engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
+pub use network_server::NetworkServer;
 pub use notebook_sync::SYNC_FILE_PART;
-pub use server_address::{
-    AddressSource, BUILT_IN_ADDRESS_VARIABLE, NotAnAddress, SERVER_ADDRESS_VARIABLE,
-    SyncServerAddress,
-};
-pub use server_socket::{PING_INTERVAL, SocketStopper};
-pub use sync_thread::{KEY_STORE_READ_INTERVAL, start_sync_thread};
+pub use server_address::{AddressSource, NotAnAddress, SERVER_ADDRESS_VARIABLE, SyncServerAddress};
+pub use server_socket::SocketStopper;
+pub use sync_thread::start_sync_thread;
+pub use sync_thread_clock::{SyncThreadClock, SystemClock};
 pub use system_sources::SystemSources;
 
 use notebook_store::PartWorkSender;
@@ -72,24 +71,6 @@ impl ProgramSync {
     }
 }
 
-/// Starts a sync engine with the server [`SERVER_ADDRESS_VARIABLE`] names, in any build, as a test program does, or
-/// returns `None` when it names none.
-///
-/// # Errors
-///
-/// Says why a program with an address syncs nothing.
-pub fn start_test_program_sync(
-    part_work: PartWorkSender,
-) -> Result<Option<SyncEngine>, ProgramSyncRefused> {
-    let Ok(address) = std::env::var(SERVER_ADDRESS_VARIABLE) else {
-        return Ok(None);
-    };
-    let address = SyncServerAddress::parse(&address).map_err(ProgramSyncRefused::Address)?;
-    start_sync_thread(address, part_work)
-        .map(Some)
-        .map_err(ProgramSyncRefused::Thread)
-}
-
 /// Starts the program's sync engine, or returns `None` when the program has no server address and syncs nothing.
 ///
 /// The engine syncs the library file reached through `part_work` with the server address
@@ -109,7 +90,7 @@ pub fn start_program_sync(
     else {
         return Ok(None);
     };
-    start_sync_thread(address, part_work)
+    start_sync_thread(address, part_work, SystemClock)
         .map(|engine| {
             Some(ProgramSync {
                 engine,

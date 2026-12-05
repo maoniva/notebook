@@ -11,10 +11,19 @@ use crate::real_worker::http::{self, no_reply};
 
 const TEXT_OPCODE: u8 = 1;
 const CLOSE_OPCODE: u8 = 8;
+const PONG_OPCODE: u8 = 10;
+const FIN: u8 = 0x80;
 const MASK: [u8; 4] = [0x6e, 0x6f, 0x74, 0x65];
 
 pub struct WorkerSocket {
     stream: TcpStream,
+    frames: FrameReader,
+}
+
+/// The frames of the Worker's socket as they arrive, read into events; it panics on a frame it cannot read, so that
+/// a frame the Worker should not have sent fails the scenario.
+#[derive(Default)]
+pub struct FrameReader {
     buffer: Vec<u8>,
     closed: bool,
 }
@@ -84,9 +93,80 @@ impl WorkerSocket {
         stream.write_all(&masked_text(&hello)).map_err(no_reply)?;
         Ok(Self {
             stream,
-            buffer: Vec::new(),
-            closed: false,
+            frames: FrameReader::default(),
         })
+    }
+
+    pub fn events(&mut self, wait: Duration) -> Vec<SocketEvent> {
+        let deadline = Instant::now() + wait;
+        let mut events = self.frames.read(&[]);
+        let mut chunk = [0; 4096];
+        while events.is_empty() && !self.frames.closed {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() || self.stream.set_read_timeout(Some(left)).is_err() {
+                break;
+            }
+            match self.stream.read(&mut chunk) {
+                Ok(0) => {
+                    self.frames.closed = true;
+                    events.push(SocketEvent::Closed { code: None });
+                }
+                Ok(read) => events = self.frames.read(&chunk[..read]),
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+                {
+                    break;
+                }
+                Err(_) => {
+                    self.frames.closed = true;
+                    events.push(SocketEvent::Closed { code: None });
+                }
+            }
+        }
+        events
+    }
+}
+
+impl FrameReader {
+    /// The events of every whole frame read so far, with `bytes` added after what came before.
+    pub fn read(&mut self, bytes: &[u8]) -> Vec<SocketEvent> {
+        self.buffer.extend_from_slice(bytes);
+        let mut events = Vec::new();
+        while !self.closed {
+            let Some((first_byte, payload)) = self.take_frame() else {
+                break;
+            };
+            let opcode = first_byte & 0x0f;
+            assert!(
+                first_byte & FIN != 0 && opcode != 0,
+                "the Worker sent a fragment, of opcode {opcode}, which the test client does not join"
+            );
+            match opcode {
+                TEXT_OPCODE => {
+                    let text = String::from_utf8_lossy(&payload);
+                    if text != PONG_FRAME {
+                        let frame = parse_json::<ServerFrame>(&text).unwrap_or_else(|_| {
+                            panic!(
+                                "the Worker sent a text frame the test client cannot parse: {text}"
+                            )
+                        });
+                        events.push(SocketEvent::Frame(frame));
+                    }
+                }
+                CLOSE_OPCODE => {
+                    let code = payload
+                        .get(..2)
+                        .map(|code| u16::from_be_bytes([code[0], code[1]]));
+                    events.push(SocketEvent::Closed { code });
+                    self.closed = true;
+                }
+                PONG_OPCODE => {}
+                other => panic!(
+                    "the Worker sent a frame of opcode {other}, which the test client does not read"
+                ),
+            }
+        }
+        events
     }
 
     fn take_frame(&mut self) -> Option<(u8, Vec<u8>)> {
@@ -94,7 +174,7 @@ impl WorkerSocket {
         if buffer.len() < 2 {
             return None;
         }
-        let opcode = buffer[0] & 0x0f;
+        let first_byte = buffer[0];
         let masked = buffer[1] & 0x80 != 0;
         let (length, mut start) = match buffer[1] & 0x7f {
             126 if buffer.len() >= 4 => {
@@ -125,68 +205,6 @@ impl WorkerSocket {
             .map(|(index, byte)| byte ^ mask[index % 4])
             .collect();
         self.buffer.drain(..start + length);
-        Some((opcode, payload))
-    }
-
-    fn buffered_events(&mut self) -> Vec<SocketEvent> {
-        let mut events = Vec::new();
-        while !self.closed {
-            let Some((opcode, payload)) = self.take_frame() else {
-                break;
-            };
-            match opcode {
-                TEXT_OPCODE => {
-                    let text = String::from_utf8_lossy(&payload);
-                    if text != PONG_FRAME {
-                        events.extend(
-                            parse_json::<ServerFrame>(&text)
-                                .ok()
-                                .map(SocketEvent::Frame),
-                        );
-                    }
-                }
-                CLOSE_OPCODE => {
-                    let code = payload
-                        .get(..2)
-                        .map(|code| u16::from_be_bytes([code[0], code[1]]));
-                    events.push(SocketEvent::Closed { code });
-                    self.closed = true;
-                }
-                _ => {}
-            }
-        }
-        events
-    }
-
-    pub fn events(&mut self, wait: Duration) -> Vec<SocketEvent> {
-        let deadline = Instant::now() + wait;
-        let mut events = self.buffered_events();
-        let mut chunk = [0; 4096];
-        while events.is_empty() && !self.closed {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() || self.stream.set_read_timeout(Some(left)).is_err() {
-                break;
-            }
-            match self.stream.read(&mut chunk) {
-                Ok(0) => {
-                    self.closed = true;
-                    events.push(SocketEvent::Closed { code: None });
-                }
-                Ok(read) => {
-                    self.buffer.extend_from_slice(&chunk[..read]);
-                    events = self.buffered_events();
-                }
-                Err(error)
-                    if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
-                {
-                    break;
-                }
-                Err(_) => {
-                    self.closed = true;
-                    events.push(SocketEvent::Closed { code: None });
-                }
-            }
-        }
-        events
+        Some((first_byte, payload))
     }
 }

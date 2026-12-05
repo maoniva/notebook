@@ -1,4 +1,4 @@
-/// The limits the server keeps, which a test may change.
+/// The limits the server keeps, always the deployed ones: nothing changes them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ServerSettings {
     /// How long a deleted record's tombstone is kept, in milliseconds.

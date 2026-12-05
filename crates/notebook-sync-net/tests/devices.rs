@@ -15,7 +15,9 @@ use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_contract::{
     KeyStore, KeyStoreAnswer, KeyStoreRequest, SecretBytes, SyncEngine, SyncStatus, ToApp, ToEngine,
 };
-use notebook_sync_net::{SYNC_FILE_PART, SyncServerAddress, start_sync_thread};
+use notebook_sync_net::{
+    SYNC_FILE_PART, SyncServerAddress, SyncThreadClock, SystemClock, start_sync_thread,
+};
 
 const SCRATCH_AREA: &str = "tests/notebook-sync-net";
 const CREATED: i64 = 1_763_500_000_000;
@@ -48,18 +50,29 @@ pub struct SharedLibraryKeys(Arc<Mutex<KeyItems>>);
 pub struct TestDevice {
     folder: PathBuf,
     storage: Storage,
-    engine: SyncEngine,
+    engine: Option<SyncEngine>,
     library_keys: SharedLibraryKeys,
     device_keys: KeyItems,
     next_request: u64,
     /// The newest sync status the engine sent.
     pub status: Option<SyncStatus>,
+    /// How many times the engine asked to read every library key.
+    pub library_key_reads: u32,
 }
 
 impl TestDevice {
     /// A device with a new library file and a device key store of its own, syncing with the server at `address`
     /// with the library keys `library_keys`, and in front.
     pub fn start(address: &str, library_keys: &SharedLibraryKeys) -> Self {
+        Self::start_on_clock(address, library_keys, SystemClock)
+    }
+
+    /// A device as [`Self::start`] makes, whose sync thread goes by `clock`.
+    pub fn start_on_clock(
+        address: &str,
+        library_keys: &SharedLibraryKeys,
+        clock: impl SyncThreadClock,
+    ) -> Self {
         let folder = notebook_test_support::worktree_scratch_folder()
             .join(SCRATCH_AREA)
             .join(format!(
@@ -74,16 +87,18 @@ impl TestDevice {
         let engine = start_sync_thread(
             SyncServerAddress::parse(address).expect("an address"),
             part_work,
+            clock,
         )
         .expect("the sync thread starts");
         let mut device = Self {
             folder,
             storage,
-            engine,
+            engine: Some(engine),
             library_keys: library_keys.clone(),
             device_keys: KeyItems::new(),
             next_request: 1,
             status: None,
+            library_key_reads: 0,
         };
         let opened = device.ask(StorageRequest::Open(device.folder.join("library.sqlite")));
         assert_eq!(opened, StorageAnswer::Opened);
@@ -110,9 +125,19 @@ impl TestDevice {
 
     /// Sends the engine a message of the sync contract.
     pub fn tell(&self, message: ToEngine) {
+        assert!(self.try_tell(message), "the sync thread is running");
+    }
+
+    /// Sends the engine a message of the sync contract, and says whether its sync thread took it.
+    pub fn try_tell(&self, message: ToEngine) -> bool {
         self.engine
-            .send(message)
-            .expect("the sync thread is running");
+            .as_ref()
+            .is_some_and(|engine| engine.send(message).is_ok())
+    }
+
+    /// Drops the app's end of the engine, as an app that ends without `Close` does.
+    pub fn drop_engine(&mut self) {
+        self.engine = None;
     }
 
     /// Saves block `number` of the shared note, holding `text`, with its note and notebook, and tells the engine.
@@ -177,7 +202,7 @@ impl TestDevice {
     /// Takes in what the engine sent, as the app does: keeps the newest status, writes each remote change and
     /// answers it, and answers each key store request.
     pub fn take_in(&mut self) {
-        while let Some(message) = self.engine.try_receive() {
+        while let Some(message) = self.engine.as_ref().and_then(SyncEngine::try_receive) {
             match message {
                 ToApp::Status(status) => self.status = Some(status),
                 ToApp::RemoteChange {
@@ -202,6 +227,9 @@ impl TestDevice {
     }
 
     fn answer_key_store(&mut self, request: KeyStoreRequest) -> KeyStoreAnswer {
+        if request == KeyStoreRequest::ReadEvery(KeyStore::LibraryKeys) {
+            self.library_key_reads += 1;
+        }
         let store = match &request {
             KeyStoreRequest::ReadEvery(store)
             | KeyStoreRequest::Write { store, .. }
@@ -241,7 +269,7 @@ impl TestDevice {
 
 impl Drop for TestDevice {
     fn drop(&mut self) {
-        self.tell(ToEngine::Close);
+        let _ended_already = self.try_tell(ToEngine::Close);
         if !std::thread::panicking() {
             let _ignored = std::fs::remove_dir_all(&self.folder);
         }

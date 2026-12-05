@@ -2,14 +2,10 @@ use host_test::TestKeyStore;
 use notebook_model::{
     Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
 };
-use notebook_store::{
-    NoteToPut, NotebookToPut, RequestNumber, Save, StorageAnswer, StorageRequest,
-};
-use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync::SYNC_FILE_PART;
+use notebook_store::{NoteToPut, NotebookToPut, Save};
 use notebook_sync_contract::{SyncStatus, ToEngine};
 use notebook_test_support::sync_harness::{
-    AppSide, DeviceEngine, HarnessServer, RoundEnd, sync_library_file,
+    AppSide, DeviceEngine, HarnessServer, RoundEnd, open_library_file, sync_library_file,
 };
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
 
@@ -61,27 +57,8 @@ fn library_of_long_notes(notes: u8) -> Save {
     save
 }
 
-fn opened(
-    library_file: &std::path::Path,
-) -> (notebook_store::Storage, notebook_store::PartWorkSender) {
-    let (storage, part_work) =
-        start_storage_thread_with_file_parts(vec![SYNC_FILE_PART]).expect("a storage thread");
-    storage
-        .send(
-            RequestNumber(1),
-            StorageRequest::Open(library_file.to_path_buf()),
-        )
-        .expect("the storage thread runs");
-    let opened = storage.wait_for_reply().map(|reply| reply.answer);
-    assert!(
-        matches!(opened, Some(Ok(StorageAnswer::Opened))),
-        "{opened:?}"
-    );
-    (storage, part_work)
-}
-
 fn rows_of(library_file: &std::path::Path) -> LibraryRows {
-    let (_storage, part_work) = opened(library_file);
+    let (_storage, part_work) = open_library_file(library_file).expect("the library opens");
     LibraryRows::read(&part_work).expect("the rows")
 }
 
@@ -114,7 +91,7 @@ fn a_round_with_more_records_than_eight_pushes_hold_says_up_to_date_once_it_has_
     let pushed_library = folder.path().join("a.sqlite");
     make_library_file(library_of_long_notes(13), &pushed_library).expect("A's library");
     let mut a_keys = TestKeyStore::default();
-    let (storage, part_work) = opened(&pushed_library);
+    let (storage, part_work) = open_library_file(&pushed_library).expect("A's library opens");
     let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
     app_end
         .send(ToEngine::Foreground)
@@ -140,4 +117,36 @@ fn a_round_with_more_records_than_eight_pushes_hold_says_up_to_date_once_it_has_
         .map(|(_, blocks)| blocks.len())
         .collect();
     assert_eq!(blocks, [255; 13]);
+}
+
+#[test]
+fn the_records_of_a_push_are_stored_at_most_64_to_a_piece_of_part_work() {
+    let mut server = HarnessServer::default();
+    let folder = ScratchFolder::new("tests/pushing-stored-in-pieces").expect("a folder");
+    let pushed_library = folder.path().join("a.sqlite");
+    make_library_file(library_of_long_notes(1), &pushed_library).expect("A's library");
+    let mut a_keys = TestKeyStore::default();
+    let (storage, part_work) = open_library_file(&pushed_library).expect("A's library opens");
+    let (mut engine, app_end) = DeviceEngine::new(part_work, 1);
+    let part_work_times = engine.time_part_work();
+    app_end
+        .send(ToEngine::Foreground)
+        .expect("the engine takes messages");
+
+    let done = engine
+        .run_round(
+            server.contract(),
+            &mut AppSide::Storage(&storage, &mut a_keys),
+            RoundEnd::AtRest,
+        )
+        .expect("A starts a library and pushes its 257 records");
+
+    assert_eq!((done.pushes, done.records_pushed), (1, 257));
+    let pieces: Vec<usize> = part_work_times
+        .taken()
+        .iter()
+        .filter(|(piece, _)| piece.kind == "RecordsPushed" && piece.records > 0)
+        .map(|(piece, _)| piece.records)
+        .collect();
+    assert_eq!(pieces, [64, 64, 64, 64, 1]);
 }

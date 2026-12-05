@@ -1,8 +1,9 @@
 use sync_protocol::{
-    CLIENT_PUSH_PAYLOAD_BYTES, ErrorReply, PUSH_RECORDS, PushResult, RetryAfter, ServerFailure,
+    CLIENT_PUSH_PAYLOAD_BYTES, ErrorReply, PUSH_RECORDS, PullRequest, PushResult, RetryAfter,
+    ServerFailure,
 };
 
-use crate::contract::run::{FIRST_CURSOR, block, deletion, ok, record, shown};
+use crate::contract::run::{FIRST_CURSOR, block, deletion, device, ok, record, shown};
 use crate::contract::scenario;
 
 const QUOTA_BYTES: u64 = 500_000_000;
@@ -29,23 +30,29 @@ scenario!(
 );
 
 scenario!(
-    "24: a device's 1,201st signed request within a minute, a pull or a push, is refused with the seconds left in the minute.",
+    "24: a device's 1,201st signed request within a minute of its first, a pull or a push, is refused with the seconds left in that minute, while another device of the library is answered.",
     fn scenario_24_throttling_refuses_pull_and_push_with_a_delay(run, 24) {
         let founder = run.founder;
+        let other = run.admit(&device(2));
+        run.set_clock(7_000);
         let answered = (0..1_200)
             .filter(|_| run.server.prepare(founder).is_ok())
             .count();
-        run.set_clock(15_000);
+        run.set_clock(22_000);
         let pull = run.pull(FIRST_CURSOR).map(|_| ());
         let push = run.push(vec![record(&block(1), "alpha", None)], Vec::new()).map(|_| ());
-        run.set_clock(60_000);
+        let other_pull = run
+            .server
+            .pull(other, &PullRequest { cursor: FIRST_CURSOR })
+            .map(|page| shown(&page.records));
+        run.set_clock(67_000);
         let next_minute = run.pull(FIRST_CURSOR).map(|page| shown(&page.records));
         let wait = Err(ServerFailure::Refused(ErrorReply::Retry {
             retry_after: RetryAfter::new(45).unwrap_or(RetryAfter::LARGEST),
         }));
         assert_eq!(
-            (answered, pull, push, next_minute),
-            (1_200, wait.clone(), wait, Ok(Vec::new()))
+            (answered, pull, push, other_pull, next_minute),
+            (1_200, wait.clone(), wait, Ok(Vec::new()), Ok(Vec::new()))
         );
     }
 );

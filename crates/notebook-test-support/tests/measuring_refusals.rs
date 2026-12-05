@@ -2,16 +2,16 @@ use std::path::{Path, PathBuf};
 
 use notebook_model::NoteOrder;
 use notebook_test_support::{
-    Recipe, save_note_order, save_viewport_anchor, time_note_list, time_notebook_switching,
-    time_reads, time_saves, time_saving_while_pulling, time_search, time_sidebars,
-    time_slice_writes,
+    Recipe, report_sync_library, save_note_order, save_viewport_anchor, time_note_list,
+    time_notebook_switching, time_reads, time_saves, time_saving_while_pulling, time_search,
+    time_sidebars, time_slice_writes,
 };
 
 use crate::support::new_test_folder;
 
 type Measuring = fn(&Path) -> Result<(), String>;
 
-const MEASURING_PROGRAMS: [(&str, Measuring); 10] = [
+const MEASURING_PROGRAMS: [(&str, Measuring); 11] = [
     ("measure-reading", |file| {
         time_reads(file.to_path_buf(), &mut Vec::new())
     }),
@@ -41,6 +41,9 @@ const MEASURING_PROGRAMS: [(&str, Measuring); 10] = [
     }),
     ("save-viewport-anchor", |file| {
         save_viewport_anchor(&Recipe::SMALL, file, 1, 1)
+    }),
+    ("read-sync-library", |file| {
+        report_sync_library(file, &mut Vec::new())
     }),
 ];
 

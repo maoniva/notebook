@@ -63,6 +63,10 @@ pub fn merge_block(base: Option<&NoteBlock>, local: &NoteBlock, remote: &NoteBlo
 
 /// The block that keeps this device's version beside the block, a [`BlockMerge::KeptBoth`]'s `local`, under the new
 /// id `id`, right after the order key `after` and before `next`, the next key in the note.
+///
+/// # Panics
+///
+/// If `next` is not greater than `after`.
 #[must_use]
 pub fn block_kept_beside(
     local: &NoteBlock,
@@ -72,16 +76,12 @@ pub fn block_kept_beside(
 ) -> NoteBlock {
     NoteBlock {
         note: local.note,
-        block: with_order_key(&local.block, OrderKey::between(Some(after), next)).with_id(id),
+        block: local
+            .block
+            .clone()
+            .with_order_key(OrderKey::between(Some(after), next))
+            .with_id(id),
     }
-}
-
-pub fn with_order_key(block: &Block, order_key: OrderKey) -> Block {
-    let parts = BlockParts {
-        order_key,
-        ..block.clone().into_parts()
-    };
-    Block::new(parts).unwrap_or_else(|_| block.clone())
 }
 
 struct Fields {

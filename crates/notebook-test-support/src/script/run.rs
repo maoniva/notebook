@@ -327,6 +327,7 @@ impl ScriptRun {
             Expectation::Selection { anchor, head } => self.check_selection(*anchor, *head),
             Expectation::CaretDrawn(expected) => self.check_caret_drawn(*expected),
             Expectation::OnlyBlocksLoaded(from, to) => self.check_only_blocks_loaded(*from, *to),
+            Expectation::NoBlockLoadedTwice => self.check_no_block_loaded_twice(),
             Expectation::PointerShape(expected) => self.check_pointer_shape(*expected),
             Expectation::NoteBlocks { note, blocks } => self.check_note_blocks(*note, blocks),
             Expectation::NoteBlockIds { note, ids } => self.check_note_block_ids(*note, ids),

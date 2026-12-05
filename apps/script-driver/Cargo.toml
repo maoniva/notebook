@@ -25,6 +25,5 @@ geometry = { path = "../../crates/geometry" }
 host-driving = { path = "../../crates/host-driving" }
 host-contract = { path = "../../crates/host-contract" }
 notebook-app = { path = "../../crates/notebook-app" }
-notebook-model = { path = "../../crates/notebook-model" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
 notebook-test-support = { path = "../../crates/notebook-test-support" }

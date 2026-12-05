@@ -22,6 +22,7 @@ pub fn key(bytes: &[u8]) -> OrderKey {
 }
 
 pub struct Sketch {
+    pub note: u8,
     pub text: &'static str,
     pub kind: Kind,
     pub indent: u8,
@@ -31,6 +32,7 @@ pub struct Sketch {
 
 pub const fn sketch(text: &'static str) -> Sketch {
     Sketch {
+        note: 1,
         text,
         kind: Kind::Body,
         indent: 0,
@@ -52,6 +54,11 @@ impl Sketch {
 
     pub const fn indent(mut self, indent: u8) -> Self {
         self.indent = indent;
+        self
+    }
+
+    pub const fn in_note(mut self, note: u8) -> Self {
+        self.note = note;
         self
     }
 
@@ -84,7 +91,7 @@ impl Sketch {
         })
         .expect("a block");
         NoteBlock {
-            note: note_id(1),
+            note: note_id(self.note),
             block,
         }
     }
