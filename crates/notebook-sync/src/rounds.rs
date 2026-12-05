@@ -104,6 +104,7 @@ struct RoundProgress {
     cursor_held_back: bool,
     pulled_from_start: bool,
     refusals_pulled_from_start: u32,
+    left_out_of_pushes: Vec<ContentId>,
 }
 
 impl fmt::Debug for SyncRounds {
@@ -399,6 +400,7 @@ impl SyncRounds {
             ) => {
                 if !conflicts.is_empty() {
                     let records = opened_records(self.syncing_access(), &conflicts, &[]);
+                    self.leave_out_conflicts_not_opened(&conflicts, &records);
                     self.start_applying(records, None, AfterApplying::Push(pass + 1));
                 } else if sent {
                     self.round_wanted |= pass == PUSH_PASSES;

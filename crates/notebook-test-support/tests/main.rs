@@ -6,6 +6,7 @@ mod generate_library;
 mod generated_runs;
 mod measuring_refusals;
 mod other_hosts;
+mod pushing_against_a_copy_that_cannot_be_read;
 mod pushing_more_than_one_push_holds;
 mod pushing_records_past_the_size_limits;
 mod reading_while_scrolling;

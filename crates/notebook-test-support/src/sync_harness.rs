@@ -17,7 +17,7 @@ use notebook_sync::{
 use notebook_sync_contract::{
     EngineWake, SyncEngine, SyncEngineEnded, SyncEngineLink, ToApp, ToEngine,
 };
-use sync_protocol::{LibraryId, Timestamp};
+use sync_protocol::{LibraryId, SignedIn, Timestamp};
 use sync_test_server::MemoryServer;
 use sync_test_server::contract::ContractServer;
 
@@ -207,6 +207,12 @@ impl DeviceEngine {
     #[must_use]
     pub fn library(&self) -> Option<LibraryId> {
         self.rounds.signed_in().map(|signed| signed.library)
+    }
+
+    /// The library and session the device is signed in with, once it is, as a test pushes to the server beside it.
+    #[must_use]
+    pub fn signed_in(&self) -> Option<SignedIn> {
+        self.rounds.signed_in()
     }
 
     /// Every notebook, note and block the device's library file holds, read on its storage thread.

@@ -1,9 +1,11 @@
 use notebook_store::ChangeNumber;
-use sync_protocol::{PushReply, ServerAnswer};
+use sync_protocol::{PushReply, ServerAnswer, ServerRecord};
 
 use super::{QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds};
 use crate::part_work::{QueuedRecord, SyncPartWork};
+use crate::pulling::PulledRecord;
 use crate::pushing::PushBatch;
+use crate::record_names::content_of_record_name;
 use crate::rounds::PUSH_PASSES;
 
 impl SyncRounds {
@@ -55,7 +57,12 @@ impl SyncRounds {
     ) {
         let read_every_row = rows.len() < usize::try_from(QUEUE_ROWS_READ).unwrap_or(usize::MAX);
         let after = rows.last().map(|row| row.change.change_number);
-        for row in rows.into_iter().filter(|row| !row.held_back) {
+        let left_out = &self.progress.left_out_of_pushes;
+        let to_send: Vec<QueuedRecord> = rows
+            .into_iter()
+            .filter(|row| !row.held_back && !left_out.contains(&row.change.id))
+            .collect();
+        for row in to_send {
             if batch.is_full() {
                 break;
             }
@@ -83,5 +90,19 @@ impl SyncRounds {
         let signed = self.syncing_access().signed;
         self.state = RoundState::Pushing { pass, batch };
         self.steps.push_back(RoundStep::Push(signed, request));
+    }
+
+    /// Leaves out of the round's later pushes each record whose server copy, among `conflicts`, could not be opened
+    /// into `opened`, such as one of a newer format, since the same save would conflict again.
+    pub(super) fn leave_out_conflicts_not_opened(
+        &mut self,
+        conflicts: &[ServerRecord],
+        opened: &[PulledRecord],
+    ) {
+        let not_opened = conflicts
+            .iter()
+            .filter_map(|record| content_of_record_name(record.name.as_str()))
+            .filter(|id| !opened.iter().any(|pulled| pulled.id == *id));
+        self.progress.left_out_of_pushes.extend(not_opened);
     }
 }

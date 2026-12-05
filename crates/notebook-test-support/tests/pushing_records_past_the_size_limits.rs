@@ -1,21 +1,18 @@
 use std::path::Path;
-use std::sync::mpsc;
 
 use host_test::TestKeyStore;
 use notebook_model::{
     Block, BlockId, BlockParts, Id, Indent, Kind, NoteBlock, NoteId, NotebookId, OrderKey, Time,
 };
-use notebook_store::{
-    ChangeNumber, Content, ContentId, NoteToPut, NotebookToPut, PartWorkSender, RequestNumber,
-    Save, Storage, StorageAnswer, StorageRequest,
-};
-use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync::{PartWorkAnswer, SYNC_FILE_PART, SyncPartWork, SyncPartWorkJob, payload};
+use notebook_store::{Content, ContentId, NoteToPut, NotebookToPut, Save};
+use notebook_sync::payload;
 use notebook_sync_contract::{SyncStatus, ToEngine};
 use notebook_test_support::sync_harness::{
     AppSide, DeviceEngine, HarnessServer, RoundDone, RoundEnd, sync_library_file,
 };
 use notebook_test_support::{LibraryRows, ScratchFolder, make_library_file};
+
+use crate::support::{opened, queued_records};
 
 const CREATED: i64 = 1_763_500_000_000;
 
@@ -90,42 +87,6 @@ fn text_of_payload_length(payload_bytes: usize) -> String {
     )));
     assert_eq!(full.len(), payload_bytes);
     text
-}
-
-fn opened(library_file: &Path) -> (Storage, PartWorkSender) {
-    let (storage, part_work) =
-        start_storage_thread_with_file_parts(vec![SYNC_FILE_PART]).expect("a storage thread");
-    storage
-        .send(
-            RequestNumber(1),
-            StorageRequest::Open(library_file.to_path_buf()),
-        )
-        .expect("the storage thread runs");
-    let opened = storage.wait_for_reply().map(|reply| reply.answer);
-    assert!(
-        matches!(opened, Some(Ok(StorageAnswer::Opened))),
-        "{opened:?}"
-    );
-    (storage, part_work)
-}
-
-fn queued_records(part_work: &PartWorkSender) -> Vec<ContentId> {
-    let (answer, answered) = mpsc::channel();
-    part_work
-        .send(Box::new(SyncPartWorkJob::new(
-            SyncPartWork::ReadChangeQueue {
-                after: ChangeNumber(0),
-                count: 64,
-            },
-            move |result| {
-                let _taken = answer.send(result);
-            },
-        )))
-        .expect("the storage thread runs");
-    match answered.recv().expect("the part work is answered") {
-        Ok(PartWorkAnswer::ChangeQueue(rows)) => rows.into_iter().map(|row| row.change.id).collect(),
-        other => panic!("the change queue is not read: {other:?}"),
-    }
 }
 
 /// Runs the rounds of the device whose library file is `library_file` until it rests, starting a library.
