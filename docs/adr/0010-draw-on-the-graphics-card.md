@@ -1,5 +1,9 @@
 # Draw on the graphics card in the apps, and on the processor in tests
 
+**Partly replaced by ADR 0020, "Draw with Skia".** Its renderer, vello_gpu in the apps and vello_cpu in the tests,
+with "Which vello renderer" below, gives way to Skia. How a host presents, inside its scroll view's layout pass and
+at most once in a commit, stands.
+
 The apps turn display lists into frames on the graphics card with vello_gpu, on every platform. The tests and the test
 host turn them into pixels on the processor with vello_cpu, because a test must run with no graphics card and no
 driver. Both are targets of one adapter, `drawing-vello`, which turns a display list into vello's drawing calls once:

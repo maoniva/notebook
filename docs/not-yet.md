@@ -65,6 +65,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The new note control under a pen. Only a mouse's moves fade it in. | `notebook-app` |
 | One theme for every design value, which `docs/architecture.md` asks for. The kit's `Theme` holds the controls' values; the notebook view's are in `notebook-drawing`'s `theme.rs`, each sidebar's and the chrome's in a `theme.rs` of its crate, and input tolerances and motion constants sit beside the code that reads them. | `interface-kit`, `notebook-drawing`, `notebook-editor`, the sidebars' crates, `notebook-app` |
 | Clips to any shape but a rectangle with rounded corners, and dashed lines, in the display list. | `drawing`, `drawing-vello` |
+| Every display item but a filled rectangle in `drawing-skia`, which leaves the others undrawn, and its graphics card target. Nothing draws with it yet; #298 draws every item and the hosts' tickets add Ganesh. | `drawing-skia` |
 | Redrawing only the part of a frame that changed. Every frame is drawn whole. | `drawing-vello`, each host |
 | Shaders kept compiled across an install. A first launch on the Mac compiles them in about 1.12 s, and wgpu 30 offers no pipeline cache on Metal. | `drawing-vello`, `host-macos` |
 | Telling of glyphs the graphics card target leaves blank. It drops the count that the processor target keeps for tests. | `drawing-vello`, the frame log |

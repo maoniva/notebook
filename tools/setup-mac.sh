@@ -44,6 +44,10 @@ else
     install -m 0755 "$download_folder/cargo-nextest" "$cargo_bin/cargo-nextest"
 fi
 
+. "$repository_root/tools/skia-binaries.sh"
+fetch_skia_binaries
+set_skia_binaries_url "${CARGO_HOME:-$HOME/.cargo}/config.toml"
+
 echo "Setup done. Put the pinned toolchain first on the PATH of every shell that builds, since a cargo that is not"
 echo "rustup's own ignores rust-toolchain.toml:"
 echo "  export PATH=$toolchain_bin:$cargo_bin:\$PATH"

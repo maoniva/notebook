@@ -132,6 +132,10 @@ systemctl --user daemon-reload
 systemctl --user enable --now notebook-rust-trim-build-folders.timer >/dev/null 2>&1
 echo "Build folders are trimmed every day at 04:00 (notebook-rust-trim-build-folders.timer)"
 
+. "$repository_root/tools/skia-binaries.sh"
+fetch_skia_binaries
+set_skia_binaries_url "${CARGO_HOME:-$HOME/.cargo}/config.toml"
+
 git -C "$repository_root" config core.hooksPath .githooks
 echo "Pushes to main and phase branches run livetree task verify first, or only the docs checks for a push of Markdown files, and the real Worker's tests of notebook-sync-net for a push that changes sync code (.githooks/pre-push)"
 echo "Commits are refused when the message keeps git's list of conflicted files, or when a stored image or a script's expect line changes without a line Expected value: saying why (.githooks/commit-msg)"
