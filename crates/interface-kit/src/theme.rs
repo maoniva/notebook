@@ -321,7 +321,7 @@ const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
 });
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
-const DARK_INK: Colour = Colour::opaque(237, 233, 223);
+const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
 impl Theme {
     /// Dark ink on a light row, for a mouse.

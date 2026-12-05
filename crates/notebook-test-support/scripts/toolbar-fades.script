@@ -5,8 +5,8 @@
 # the edge's 31 at 13 (#0d) and the ink's 255 at 108 (#6c). The app asks for frames only while the toolbar fades.
 # While it fades out it takes no press: a click where bold was reaches the paper under it. Shown again while it fades out, it is whole again at once.
 #
-# A double click selects "noon", and the toolbar floats 8 above it at 193, 222, as in `toolbar-bold`, with bold's
-# middle at 313, 240.
+# A double click selects "noon", and the toolbar floats 8 above it at 241, 222, as in `toolbar-bold`, with bold's
+# middle at 361, 240.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -15,11 +15,11 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 350 279
-click at 350 279
+click at 398 279
+click at 398 279
 refresh
 expect frame
-expect toolbar at 193 222 326 by 36
+expect toolbar at 241 222 326 by 36
 expect toolbar opacity 255
 expect frame like toolbar-shown-before-fading
 refresh
@@ -34,14 +34,14 @@ wait 60 ms
 refresh
 expect frame
 expect toolbar opacity 108
-expect drawn in 193 222 326 by 36 shadow #0000000e 193 222 326 by 36 radius 18 drop 6 blur 16, rounded rect #fffefc64 193 222 326 by 36 radius 18, stroke #37342c0d 193 222 326 by 36 width 1, text #37342c6c 309.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245
+expect drawn in 241 222 326 by 36 shadow #0000000e 241 222 326 by 36 radius 18 drop 6 blur 16, rounded rect #fffefc64 241 222 326 by 36 radius 18, stroke #37342c0d 241 222 326 by 36 width 1, text #37342c6c 357.23 234.81 7.14 by 10.19 "Inter Regular" opsz 14 wght 750 size 14 baseline 245
 expect frame like toolbar-fading-out
 wait 60 ms
 refresh
 expect frame
 expect toolbar opacity 32
-expect hit kind at 313 240 background
-click at 313 240
+expect hit kind at 361 240 background
+click at 361 240
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 wait 60 ms
 refresh
@@ -56,8 +56,8 @@ expect no frame
 
 # A fade starts with the first frame after the toolbar hides. Shown again halfway through its fade, by a right-click
 # on the selection, it is whole at once.
-click at 350 279
-click at 350 279
+click at 398 279
+click at 398 279
 refresh
 expect toolbar opacity 255
 press keys for cancel
@@ -65,9 +65,9 @@ refresh
 wait 120 ms
 refresh
 expect toolbar opacity 32
-right click at 350 279
+right click at 398 279
 refresh
-expect toolbar at 193 222 326 by 36
+expect toolbar at 241 222 326 by 36
 expect toolbar opacity 255
 refresh
 expect no frame

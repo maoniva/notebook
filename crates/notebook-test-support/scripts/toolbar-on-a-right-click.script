@@ -14,24 +14,24 @@ refresh
 expect no toolbar
 
 # Outside a selection: the caret moves and the toolbar shows at it.
-click at 350 279
-click at 350 279
+click at 398 279
+click at 398 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 193 222 326 by 36
-right click at 330 279
+expect toolbar at 241 222 326 by 36
+right click at 378 279
 expect handled
 refresh
 expect caret at note 1 block 1 offset 29
-expect toolbar at 168 222 326 by 36
+expect toolbar at 216 222 326 by 36
 
 # Inside a selection: the selection stays and the toolbar shows over it.
 press keys for extend selection word right
 refresh
 expect selection from note 1 block 1 offset 29 to note 1 block 1 offset 34
 expect no toolbar
-right click at 350 279
+right click at 398 279
 expect handled
 refresh
 expect selection from note 1 block 1 offset 29 to note 1 block 1 offset 34
-expect toolbar at 190 222 326 by 36
+expect toolbar at 238 222 326 by 36

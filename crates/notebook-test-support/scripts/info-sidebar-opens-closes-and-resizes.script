@@ -5,55 +5,55 @@
 # right in the app area, so the pointer is released where the drag left it.
 library small
 host linux desktop
-app area 1200 by 800
+app area 1104 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
 
 refresh
-expect info sidebar shown 1200 0 0 by 800 progress 0
+expect info sidebar shown 1104 0 0 by 800 progress 0
 expect no group "Info Sidebar"
-expect button "Show Info Sidebar" at 1160 12, 28 by 26
+expect button "Show Info Sidebar" at 1064 12, 28 by 26
 expect button "Show Info Sidebar" is plain
 
 press keys for show or hide info sidebar
 expect handled
 wait 100 ms
 refresh
-expect info sidebar shown 1052.26 0 147.74 by 800 progress 0.64
-expect text column 256 0 688 by 800
+expect info sidebar shown 956.26 0 147.74 by 800 progress 0.64
+expect text column 256 0 592 by 800
 wait 500 ms
 refresh
-expect info sidebar shown 970 0 230 by 800 progress 1
+expect info sidebar shown 874 0 230 by 800 progress 1
 expect notes sidebar shown 0 0 250 by 800 progress 1
-expect text column 256 0 688 by 800
+expect text column 256 0 592 by 800
 expect least window size 920 by 360
-expect group "Info Sidebar" at 970 0, 230 by 800
-expect group "Note Dates" at 970 54, 230 by 44
+expect group "Info Sidebar" at 874 0, 230 by 800
+expect group "Note Dates" at 874 54, 230 by 44
 expect button "Show Info Sidebar" is on
 
-move pointer to 970 400
+move pointer to 874 400
 expect pointer shape resize sideways
-press at 970 400
-move pointer to 900 400
-release at 938 400
+press at 874 400
+move pointer to 804 400
+release at 842 400
 refresh
 expect window growths 38 left 0 right
-expect info sidebar shown 938 0 300 by 800 progress 1
-expect text column 250 0 688 by 800
+expect info sidebar shown 842 0 300 by 800 progress 1
+expect text column 250 0 592 by 800
 expect least window size 990 by 360
-move pointer to 938 400
-press at 938 400
-move pointer to 600 400
-release at 800 400
+move pointer to 842 400
+press at 842 400
+move pointer to 504 400
+release at 704 400
 refresh
 expect window growths 200 left 0 right
-expect info sidebar shown 938 0 500 by 800 progress 1
-expect text column 250 0 688 by 800
+expect info sidebar shown 842 0 500 by 800 progress 1
+expect text column 250 0 592 by 800
 
 click button "Show Info Sidebar"
 wait 600 ms
 refresh
-expect info sidebar shown 1438 0 0 by 800 progress 0
+expect info sidebar shown 1342 0 0 by 800 progress 0
 expect no group "Info Sidebar"
 expect no group "Note Dates"
 expect least window size 690 by 360

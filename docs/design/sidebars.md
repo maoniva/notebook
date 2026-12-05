@@ -19,7 +19,7 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 ## Words this note uses
 
 - **Text column**: the part of the app area the notebook view lays its text in, with the side margin on each side.
-  Today it is the whole app area's width up to 688: the longest text width, 640, and a side margin of 24 twice
+  Today it is the whole app area's width up to 592: the longest text width, 544, and a side margin of 24 twice
   (`notebook-drawing`'s `LONGEST_TEXT_WIDTH` and `SIDE_MARGIN`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
 - **Chrome**: the sidebars, with their headers, and the two buttons that open them. The toolbar is not chrome: its
@@ -106,7 +106,7 @@ as the Mac.
 |---|---|
 | The notes sidebar's width | 250 at first, from 230 to 400 |
 | The info sidebar's width | 230 at first, from 230 to 500 |
-| The text column | as wide as the room allows up to 688, and never asked to be under 440 |
+| The text column | as wide as the room allows up to 592, and never asked to be under 440 |
 | The window's least width | 440, and the width of each open sidebar |
 | The window's least height | 360 |
 | A sidebar's hairline | 1 wide at its inner edge, in the pane border colour: black at 0.07 in light, white at 0.24 in dark |
@@ -139,7 +139,7 @@ on the screen. Below, W is the app area's width, `left_open` and `right_open` ar
 the model has open and 0 for a closed one, and C is the text column's width.
 
 1. **When the app area's width changes by anything but a growth the app asked for**, which includes the first
-   layout and a resize by the person: C is `W - left_open - right_open`, at most 688, and `column_left` is the place
+   layout and a resize by the person: C is `W - left_open - right_open`, at most 592, and `column_left` is the place
    that centres the column in the whole app area, moved as little as it must to lie clear of both open sidebars:
    `clamp((W - C) / 2, left_open, W - right_open - C)`.
 2. **When a sidebar opens**, the room it lacks beside the column is `left_open - column_left` for the notes sidebar

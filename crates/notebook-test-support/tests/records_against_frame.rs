@@ -173,7 +173,7 @@ fn a_toolbar_filled_apart_from_its_shadow_fails_the_refresh_that_drew_it() {
             })
         }),
         Err(
-            "11: the app records the toolbar at 237 46 326 by 36, but the frame it drew draws a rounded rectangle with its \
+            "11: the app records the toolbar at 237 54 326 by 36, but the frame it drew draws a rounded rectangle with its \
              shadow nowhere"
                 .to_owned()
         )
@@ -191,7 +191,7 @@ fn a_toolbar_drawn_without_its_controls_fails_the_refresh_that_drew_it() {
             })
         }),
         Err(
-            "11: the app records the toolbar's control for \"list\" at 242 51 26 by 26, but the frame it drew draws \
+            "11: the app records the toolbar's control for \"list\" at 242 59 26 by 26, but the frame it drew draws \
              nothing inside it"
                 .to_owned()
         )

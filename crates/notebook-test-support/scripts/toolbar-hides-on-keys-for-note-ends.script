@@ -8,21 +8,21 @@ app area 800 by 600
 launched at 2026-11-19 09:00:00
 
 refresh
-click at 345 279
-click at 345 279
+click at 393 279
+click at 393 279
 refresh
 expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
-expect toolbar at 193 222 326 by 36
+expect toolbar at 241 222 326 by 36
 press keys for move to note end
 refresh
 expect no toolbar
 expect caret at note 1 block 1 offset 35
 
 wait 1000 ms
-click at 345 279
-click at 345 279
+click at 393 279
+click at 393 279
 refresh
-expect toolbar at 193 222 326 by 36
+expect toolbar at 241 222 326 by 36
 press keys for extend selection to note start
 refresh
 expect no toolbar

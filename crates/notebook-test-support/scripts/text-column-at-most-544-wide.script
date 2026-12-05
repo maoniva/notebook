@@ -1,0 +1,13 @@
+# However wide the window, a note's text is laid out at most 544 pixels wide, centred, with the side margin of 24 on
+# each side of it: the owner asked for a column 15% narrower than the 640 it was.
+note
+  body "A line long enough to wrap at the column's edge, so that the text runs show where the column ends and nothing past it, however wide the window around it is."
+host linux desktop
+app area 1000 by 400
+launched at 2026-12-05 09:00:00
+
+refresh
+expect text column 204 0 592 by 400
+# The lines wrap inside the 544 from 228 to 772, where a column of 640 would have taken the second line's first word
+# onto the first.
+expect drawn in 100 100 800 by 100 fill paper 0 0 1000 by 400, text ink 228.43 120.23 517.4 by 16.44 "Inter Regular" size 17 baseline 133, text ink 229.31 146.23 506.51 by 16.44 "Inter Regular" size 17 baseline 159, text ink 228.58 172.23 232.18 by 12.99 "Inter Regular" size 17 baseline 185 and no others

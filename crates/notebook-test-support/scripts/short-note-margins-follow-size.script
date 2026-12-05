@@ -82,7 +82,7 @@ refresh
 expect frame
 expect viewport offset 956
 expect block tops 1329 1373
-click at 400 423
+click at 448 423
 expect caret at note 2 block 2 offset 37
 press keys for move to line end
 press keys for split block
