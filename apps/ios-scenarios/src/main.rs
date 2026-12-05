@@ -22,8 +22,13 @@ use host_ios_scenarios::{Scenario, scene_watcher};
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
 };
+use notebook_store::PartWorkSender;
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
-use notebook_sync_net::{SYNC_FILE_PART, start_test_program_sync};
+use notebook_sync_contract::SyncEngine;
+use notebook_sync_net::{
+    ProgramSyncRefused, SERVER_ADDRESS_VARIABLE, SYNC_FILE_PART, SyncServerAddress, SystemClock,
+    start_sync_thread,
+};
 use notebook_test_support::report_slice_writes;
 
 const SCENARIO_VARIABLE: &str = "NOTEBOOK_SCENARIO";
@@ -52,7 +57,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     let emoji_font = emoji_font();
     let starter_library = bundle_folder().map(|bundle| bundle.join(STARTER_LIBRARY_FILE_NAME));
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])?;
-    let sync_engine = start_test_program_sync(part_work)?;
+    let sync_engine = start_sync_with_the_environment_s_address(part_work)?;
     let (opened, sync_refused) = ProgramApp::open(
         storage,
         std::env::args_os(),
@@ -72,6 +77,18 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         scene_watcher: scenario()?.map(scene_watcher),
     };
     Ok(run(opened.app, options))
+}
+
+fn start_sync_with_the_environment_s_address(
+    part_work: PartWorkSender,
+) -> Result<Option<SyncEngine>, ProgramSyncRefused> {
+    let Ok(address) = std::env::var(SERVER_ADDRESS_VARIABLE) else {
+        return Ok(None);
+    };
+    let address = SyncServerAddress::parse(&address).map_err(ProgramSyncRefused::Address)?;
+    start_sync_thread(address, part_work, SystemClock)
+        .map(Some)
+        .map_err(ProgramSyncRefused::Thread)
 }
 
 fn scenario() -> std::io::Result<Option<Scenario>> {

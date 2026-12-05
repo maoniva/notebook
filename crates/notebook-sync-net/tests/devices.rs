@@ -56,6 +56,8 @@ pub struct TestDevice {
     next_request: u64,
     /// The newest sync status the engine sent.
     pub status: Option<SyncStatus>,
+    /// How many times the engine asked to read every library key.
+    pub library_key_reads: u32,
 }
 
 impl TestDevice {
@@ -96,6 +98,7 @@ impl TestDevice {
             device_keys: KeyItems::new(),
             next_request: 1,
             status: None,
+            library_key_reads: 0,
         };
         let opened = device.ask(StorageRequest::Open(device.folder.join("library.sqlite")));
         assert_eq!(opened, StorageAnswer::Opened);
@@ -224,6 +227,9 @@ impl TestDevice {
     }
 
     fn answer_key_store(&mut self, request: KeyStoreRequest) -> KeyStoreAnswer {
+        if request == KeyStoreRequest::ReadEvery(KeyStore::LibraryKeys) {
+            self.library_key_reads += 1;
+        }
         let store = match &request {
             KeyStoreRequest::ReadEvery(store)
             | KeyStoreRequest::Write { store, .. }
