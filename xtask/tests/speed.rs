@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use crate::fixture::Fixture;
 
-fn launch_log(start: f64, frame: f64, app: f64) -> String {
+pub fn launch_log(start: f64, frame: f64, app: f64) -> String {
     format!(
         "launch started: unix_ms={start:.3}\n\
          program started: since_start_ms=0.000 unix_ms={:.3}\n\
@@ -42,7 +42,7 @@ fn cold_open_logs(name: &str, later_frame: f64) -> Fixture {
         )
         .file(
             "logs/cold-open/after-install-1.log",
-            &launch_log(6000.0, 300.0, 10.0),
+            &launch_log(6000.0, 200.0, 10.0),
         )
 }
 
@@ -60,13 +60,13 @@ fn the_cold_open_report_gives_the_median_of_each_step_and_each_total_against_its
          | Opening the library file and making the app | 2.0 | 2.0 | 2.0 | 2.0 |\n\
          | Event loop | 13.0 | 13.0 | 13.0 | 13.0 |\n\
          | Window | 1.0 | 1.0 | 1.0 | 1.0 |\n\
-         | Until the first frame starts | 263.0 | 4.0 | 7.0 | 55.0 |\n\
+         | Until the first frame starts | 163.0 | 4.0 | 7.0 | 55.0 |\n\
          | First frame: the app, with the launch read | 10.0 | 21.0 | 6.0 | 8.0 |\n\
          | First frame: drawing on the graphics card and presenting | 6.0 | 6.0 | 6.0 | 6.0 |\n\
-         | **Total** (fastest to slowest) | **300.0** (300.0 to 300.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
+         | **Total** (fastest to slowest) | **200.0** (200.0 to 200.0) | **52.0** (50.0 to 54.0) | **40.0** (40.0 to 40.0) | **90.0** (90.0 to 90.0) |\n\
          | Launches | 1 | 3 | 1 | 1 |\n\
          \n\
-         Cold open on Linux, the first launch after an install: 300.0 ms, within 350 ms\n\
+         Cold open on Linux, the first launch after an install: 200.0 ms, within 240 ms\n\
          Cold open on Linux, the first launch on a library file: 52.0 ms, within 150 ms\n\
          Cold open on Linux, a later launch: 40.0 ms, within 150 ms\n\
          Cold open on Linux after a reboot, with the page cache dropped: 90.0 ms, within 240 ms\n"
@@ -120,7 +120,7 @@ fn a_budget_that_cannot_be_printed_lists_those_that_can() {
     assert!(!outcome.succeeded);
 }
 
-fn frame(number: u32, unix_ms: f64, app_ms: f64, draw_ms: f64) -> String {
+pub fn frame(number: u32, unix_ms: f64, app_ms: f64, draw_ms: f64) -> String {
     format!(
         "frame {number} presented: since_start_ms=0.000 unix_ms={unix_ms:.3} app_ms={app_ms:.3} \
          draw_ms={draw_ms:.3}\n"
@@ -191,7 +191,7 @@ fn the_scrolling_report_counts_the_frames_over_the_budget_s_time_after_the_wheel
          Frames: 199, of which 4 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 4 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 12 in 100\n\
+         Scrolling fast through 200 notes: 2.01 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 3 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 3 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -212,7 +212,7 @@ fn scrolling_within_the_budget_passes() {
         "Frames: 199, of which 0 took over 16.7 ms\n\
          Frames in which the app's part took over 1 ms: 4, with a median of 6.0 ms, and 0 of them took over 16.7 ms\n\
          \n\
-         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 12 in 100\n\
+         Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 2 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 2 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -234,7 +234,7 @@ fn scrolling_over_its_budget_fails_naming_the_budget() {
          Frames in which the app's part took over 1 ms: 40, with a median of 6.0 ms, and 40 of them took over 16.7 \
          ms\n\
          \n\
-         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 12 in 100\n\
+         Scrolling fast through 200 notes: 20.10 frames in 100 over 16.7 ms, over the budget of 5 in 100\n\
          Drift while scrolling: 0 pixels at most, in 0 of 1 frames, within 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 1 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -252,7 +252,7 @@ fn a_block_that_drifts_while_scrolling_fails_the_drift_budget() {
         .speed(&["scrolling", "--logs", "logs"]);
 
     assert!(outcome.output.ends_with(
-        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 12 in 100\n\
+        "Scrolling fast through 200 notes: 0.00 frames in 100 over 16.7 ms, within 5 in 100\n\
          Drift while scrolling: 12 pixels at most, in 2 of 4 frames, over the budget of 0 pixels\n\
          Paper in place of blocks while scrolling fast: 0 of 4 frames, 0 pixels at most, within 0 frames\n\
          The app's part of a frame while scrolling fast: 6.0 ms at the longest, within 24 ms\n"
@@ -490,7 +490,7 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
          Keys: 20, of which 20 were presented in one frame each\n\
          \n\
          The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
-         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 36 ms\n\
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 20 ms\n\
          \n\
          Select All in the 8,200-block note: 1200.0 ms from the key to its frame, of which handling the key took \
          900.0 ms, the frame's app part 290.0 ms, and drawing it on the graphics card and presenting it 9.0 ms\n"
@@ -515,7 +515,7 @@ fn a_key_whose_first_frame_was_drawn_before_it_fails_the_budget_for_a_key_press_
          \n\
          The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
          A key press to its frame: 99 in 100 within 10.00 ms, 1 of them not in one frame, over the budget of 99 \
-         in 100 within 36 ms\n"
+         in 100 within 20 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -534,7 +534,7 @@ fn a_key_presented_in_no_frame_counts_as_over_the_budget() {
 
     assert!(outcome.output.contains(
         "A key press to its frame: 99 in 100 within inf ms, 1 of them not in one frame, over the budget of 99 in \
-         100 within 36 ms\n"
+         100 within 20 ms\n"
     ));
     assert!(!outcome.succeeded);
 }
@@ -555,7 +555,7 @@ fn the_frames_of_another_animation_after_a_key_s_own_frame_are_not_the_key_s() {
         "Keys: 20, of which 20 were presented in one frame each\n\
          \n\
          The work for one keystroke: 95 in 100 within 3.00 ms, within 95 in 100 within 3 ms\n\
-         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 36 ms\n"
+         A key press to its frame: 99 in 100 within 10.00 ms, each in one frame, within 99 in 100 within 20 ms\n"
     ));
     assert!(outcome.succeeded);
 }
@@ -748,174 +748,4 @@ fn the_search_report_holds_each_letter_typed_to_its_budget() {
         "Searching: 95 in 100 within 60.00 ms, over the budget of 95 in 100 within 50 ms\n"
     ));
     assert!(!outcome.succeeded);
-}
-
-const FIRST_USE_STEPS: [&str; 4] = [
-    "turning the wheel",
-    "typing",
-    "opening and closing the notes sidebar",
-    "opening and closing the info sidebar",
-];
-
-fn first_use_log(start: f64, cold_open: f64, slowest_ms: f64, framed_steps: usize) -> String {
-    let mut log = launch_log(start, cold_open, 10.0);
-    let mut at = start + 1000.0;
-    for (index, step) in FIRST_USE_STEPS.iter().enumerate() {
-        writeln!(
-            log,
-            "first use step started: unix_ms={at:.3} step=\"{step}\""
-        )
-        .unwrap();
-        if index < framed_steps {
-            let whole = if index == 1 { slowest_ms } else { 8.0 };
-            log.push_str(&frame(
-                2 + u32::try_from(index).unwrap(),
-                at + 50.0,
-                2.0,
-                whole - 2.0,
-            ));
-        }
-        at += 1000.0;
-    }
-    writeln!(log, "first use ended: unix_ms={at:.3}").unwrap();
-    log
-}
-
-fn first_use_logs(name: &str, arrangement: &str, slowest_ms: f64, framed_steps: usize) -> Fixture {
-    let mut fixture = Fixture::new(name);
-    for (number, start) in [(1, 10_000.0), (2, 20_000.0)] {
-        fixture = fixture
-            .file(
-                &format!("logs/first-use/{arrangement}-after-install-{number:02}.log"),
-                &first_use_log(start, 300.0, slowest_ms + f64::from(number), framed_steps),
-            )
-            .file(
-                &format!("logs/first-use/{arrangement}-later-launch-{number:02}.log"),
-                &first_use_log(start + 5000.0, 140.0, 9.0, framed_steps),
-            );
-    }
-    fixture
-}
-
-const FIRST_USE_HEADER: &str = "First use: the median of the launches in milliseconds, with the fastest and the \
-                                slowest\n\
-                                \n\
-                                | Arrangement | Cold open after an install | Slowest frame after the first, after an \
-                                install | Cold open, later launch | Slowest frame after the first, later launch |\n\
-                                |---|---|---|---|---|\n";
-
-#[test]
-fn the_first_use_report_holds_the_cold_open_and_the_slowest_frame_after_the_first_after_an_install()
-{
-    let outcome =
-        first_use_logs("speed_first_use", "kept", 20.0, 4).speed(&["first-use", "--logs", "logs"]);
-
-    assert_eq!(
-        outcome.output,
-        format!(
-            "{FIRST_USE_HEADER}\
-             | kept | 300.0 (300.0 to 300.0) | 21.5 (21.0 to 22.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n\
-             \n\
-             kept: the cold open after an install: 300.0 ms, within 350 ms\n\
-             kept: the slowest frame after the first, after an install: 22.0 ms, within 33.3 ms\
-             , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
-             once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n"
-        )
-    );
-    assert!(outcome.succeeded);
-}
-
-#[test]
-fn a_frame_after_the_first_over_two_refreshes_is_reported_as_not_held_with_its_issue() {
-    let outcome = first_use_logs("speed_first_use_over", "kept", 33.0, 4).speed(&[
-        "first-use",
-        "--logs",
-        "logs",
-    ]);
-
-    assert!(outcome.output.ends_with(
-        "kept: the slowest frame after the first, after an install: 35.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n"
-    ));
-    assert!(outcome.succeeded);
-}
-
-#[test]
-fn a_first_use_whose_step_drew_no_frame_is_not_reported() {
-    let outcome = first_use_logs("speed_first_use_unframed", "kept", 20.0, 3).speed(&[
-        "first-use",
-        "--logs",
-        "logs",
-    ]);
-
-    assert!(outcome.output.starts_with("cannot measure: "));
-    assert!(outcome.output.ends_with(
-        "kept-after-install-01.log: opening and closing the info sidebar drew no frame\n"
-    ));
-    assert!(!outcome.succeeded);
-}
-
-#[test]
-fn the_first_use_arrangements_pass_when_one_of_them_holds_both_budgets() {
-    let mut fixture = Fixture::new("speed_first_use_arrangements");
-    for (arrangement, slowest_ms) in [
-        ("nothing", 80.0),
-        ("warm-up-frame", 40.0),
-        ("kept-pipelines", 20.0),
-        ("both", 18.0),
-    ] {
-        for (number, start) in [(1, 10_000.0), (2, 20_000.0)] {
-            fixture = fixture
-                .file(
-                    &format!(
-                        "logs/first-use-arrangements/{arrangement}-after-install-{number:02}.log"
-                    ),
-                    &first_use_log(start, 300.0, slowest_ms, 4),
-                )
-                .file(
-                    &format!(
-                        "logs/first-use-arrangements/{arrangement}-later-launch-{number:02}.log"
-                    ),
-                    &first_use_log(start + 5000.0, 140.0, 9.0, 4),
-                );
-        }
-    }
-    let outcome = fixture.speed(&["first-use-arrangements", "--logs", "logs"]);
-
-    assert!(outcome.output.contains(
-        "| nothing | 300.0 (300.0 to 300.0) | 80.0 (80.0 to 80.0) | 140.0 (140.0 to 140.0) | 9.0 (9.0 to 9.0) |\n"
-    ));
-    assert!(outcome.output.contains(
-        "nothing: the slowest frame after the first, after an install: 80.0 ms, over the budget of 33.3 ms, not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\")\n"
-    ));
-    assert!(outcome.output.ends_with(
-        "both: the slowest frame after the first, after an install: 18.0 ms, within 33.3 ms\
-         , though xtask/src/speed_budgets.rs records it as not held, #497 (docs/not-yet.md, \"No stutter on the notes sidebar's first opening after an install on Linux\"); \
-         once it holds in three runs, take its record of not held out of xtask/src/speed_budgets.rs and say so on #497\n\
-         \n\
-         The simplest arrangement that holds both budgets: kept-pipelines\n"
-    ));
-    assert!(outcome.succeeded);
-}
-
-#[test]
-fn the_first_use_arrangements_say_when_none_holds_both_budgets() {
-    let mut fixture = Fixture::new("speed_first_use_arrangements_over");
-    for arrangement in ["nothing", "warm-up-frame", "kept-pipelines", "both"] {
-        fixture = fixture
-            .file(
-                &format!("logs/first-use-arrangements/{arrangement}-after-install-01.log"),
-                &first_use_log(10_000.0, 300.0, 40.0, 4),
-            )
-            .file(
-                &format!("logs/first-use-arrangements/{arrangement}-later-launch-01.log"),
-                &first_use_log(15_000.0, 140.0, 9.0, 4),
-            );
-    }
-    let outcome = fixture.speed(&["first-use-arrangements", "--logs", "logs"]);
-
-    assert!(
-        outcome
-            .output
-            .ends_with("\nNo arrangement holds both budgets\n")
-    );
 }

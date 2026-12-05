@@ -22,6 +22,13 @@ impl NotebookApp {
         self
     }
 
+    /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
+    /// first, so that the graphics card's pipelines for text are ready by then.
+    #[must_use]
+    pub fn font_data(&self) -> Vec<drawing::FontData> {
+        self.fonts.font_data()
+    }
+
     /// The text size blocks are laid out in, in whole pixels.
     ///
     /// A frame shows text as glyphs, so this is how a script sees which size the person chose.

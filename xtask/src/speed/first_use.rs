@@ -142,14 +142,11 @@ fn start_step(program: &RunningProgram, step: &str) -> Result<(), String> {
     ))
 }
 
-/// One launch: from its start to the first frame, and the slowest frame after the first.
 struct Launch {
     cold_open: f64,
     slowest_frame: f64,
 }
 
-/// Reads a launch, which must have drawn a frame in each step of its use, so that a step whose input never reached
-/// the window does not pass for one drawn without a stutter.
 fn read_launch(log: &Log) -> Result<Launch, String> {
     let launch_started = log.value(LAUNCH_STARTED, "unix_ms")?;
     let frames = log.presented_frames()?;
@@ -221,7 +218,6 @@ fn spread(values: &Sorted) -> String {
     )
 }
 
-/// One arrangement's launches after an install and later.
 struct Row {
     arrangement: &'static str,
     after_an_install: Cell,
@@ -236,7 +232,6 @@ fn read_row(folder: &Path, arrangement: &'static str) -> Result<Row, String> {
     })
 }
 
-/// Prints the table of `rows` and holds each to the budgets after an install.
 fn print_rows(rows: &[Row]) -> Vec<measuring::Verdict> {
     print_header();
     for row in rows {
@@ -286,8 +281,6 @@ fn report_kept(folder: &Path) -> Result<measuring::Verdict, String> {
     Ok(measuring::Verdict::all(print_rows(&rows)))
 }
 
-/// Names the simplest arrangement, in the order of [`ARRANGEMENTS`], that holds both budgets itself, and passes when
-/// one passes them, as a budget known not to hold passes.
 fn report_every_arrangement(folder: &Path) -> Result<measuring::Verdict, String> {
     let rows = ARRANGEMENTS
         .iter()
@@ -308,7 +301,6 @@ fn report_every_arrangement(folder: &Path) -> Result<measuring::Verdict, String>
     Ok(measuring::Verdict::any(verdicts))
 }
 
-/// Whether the launches after an install hold both budgets themselves, whether or not either is known not to hold.
 fn holds_both(after_an_install: &Cell) -> bool {
     COLD_OPEN_AFTER_INSTALL_MILLISECONDS
         .limit

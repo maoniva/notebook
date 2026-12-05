@@ -128,13 +128,9 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
-/// The bytes `data` holds.
-///
-/// # Safety
-///
-/// `data` is a live `SkData` Ganesh lends for the call.
 const unsafe fn bytes_of<'a>(data: *const SkData) -> &'a [u8] {
-    // SAFETY: as the caller promises; an empty `SkData` may hold a null pointer.
+    // SAFETY: every caller passes a live `SkData` that Ganesh lends for the call; an empty one may hold a null
+    // pointer, checked before its bytes are read.
     let span = unsafe { &(*data).fSpan };
     if span.fPtr.is_null() {
         return &[];

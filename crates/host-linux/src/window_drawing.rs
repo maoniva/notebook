@@ -14,8 +14,6 @@ use winit::window::Window;
 use super::RunError;
 use host_shared::{FirstUse, FrameLog, FramesDrawnBy, GraphicsCardPreparation};
 
-/// The folder in the app's cache folder that pipelines are kept in between launches, with a folder in it for the
-/// graphics card and one for the software driver, whose pipelines are its own.
 const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 
 /// The app's frames drawn with Skia on the graphics card onto a swapchain of the window's, each presented when it is
