@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__.*[Mm]erge.*",
+        "matcher": "Bash|mcp__.*[Mm][Ee][Rr][Gg][Ee].*",
         "hooks": [
           {
             "type": "command",

@@ -12,12 +12,15 @@ failure of the check itself. A pull request that cannot be read is refused, and 
 `--disable-auto` go through. A merge of a stack is refused, since its lower layers' heads are not named, and so is
 an auto-merge (`--auto`, or the tool's `auto`), which would merge a later push.
 
-`gh` is found by its file's name, so `/usr/bin/gh` and `command gh` count, and flags between `pr` and `merge`, such
-as `-R`, are read. A `gh api` call that names a pull request's merge route or the GraphQL merge mutations is
-refused, as is an MCP tool other than T3 Code's whose name holds "merge".
+`gh` is found by its file's name, so `/usr/bin/gh`, `command gh` and `env gh` count, in any simple command,
+backticks and `$(...)` among them, and flags between `pr` and `merge`, such as `-R`, are read; redirections are left
+out. A `gh api` call that names a pull request's merge route or the GraphQL merge mutations is refused, as is an MCP
+tool other than T3 Code's whose name holds "merge", in any case, such as `mcp__linear__merge_diff`, which merges
+no pull request but cannot be told apart.
 
 Not seen: a `gh pr merge` inside a quoted string, such as one given to `sh -c` or `ssh`, or run by a script; `gh`
-under another name, such as an alias or a link; a merge through `curl` or the website; and a head verified on another
+under another name, such as an alias or a link; a `gh api` call whose merge route or mutation is in a file, such
+as `gh api graphql -F query=@merge.graphql`; a merge through `curl` or the website; and a head verified on another
 machine or clone, whose `notebook-verified-heads` this one does not read.
 """
 
