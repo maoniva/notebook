@@ -29,6 +29,7 @@ AFTER_INSTALL, LATER_LAUNCH = "after-install", "later-launch"
 TWO_REFRESHES_MS = 33.3
 WAIT_BEFORE_LAUNCH_S = 1.5
 WAIT_AFTER_THE_FIRST_FRAME_S = 0.5
+PLACEMENT_CHECKS = 20
 FRAME = re.compile(r"^frame (\d+) presented: .*unix_ms=([0-9.]+) app_ms=([0-9.]+) draw_ms=([0-9.]+)")
 
 
@@ -64,7 +65,12 @@ def cold_open(release: Path, library: Path, environment: dict, log: Path) -> flo
         lines.append(line)
         if line.startswith("frame 1 presented"):
             break
-    placed = on_the_leased_display(process.pid)
+    placed = False
+    for _ in range(PLACEMENT_CHECKS):
+        placed = on_the_leased_display(process.pid)
+        if placed:
+            break
+        time.sleep(0.1)
     time.sleep(WAIT_AFTER_THE_FIRST_FRAME_S)
     process.send_signal(signal.SIGTERM)
     process.wait()
