@@ -13,7 +13,8 @@ const STAND_IN_CARGO: &str = "#!/bin/sh\n\
 
 const STAND_IN_GH: &str = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/../gh-runs\"\n\
                            case \"$*\" in\n\
-                           'pr view 512 -R maoniva/notebook --json headRefOid') \
+                           'pr view 512 -R maoniva/notebook --json headRefOid' | \
+                           'pr view https://github.com/maoniva/notebook/pull/512 -R maoniva/notebook --json headRefOid') \
                            printf '{\"headRefOid\": \"%s\"}\\n' \"$(cat \"$(dirname \"$0\")/../pull-request-head\")\" ;;\n\
                            'pr view --json headRefOid') \
                            printf '{\"headRefOid\": \"%s\"}\\n' \"$(cat \"$(dirname \"$0\")/../pull-request-head\")\" ;;\n\
@@ -547,5 +548,31 @@ fn auto_given_a_value_other_than_false_is_an_auto_merge() {
         outcomes,
         [(2, refused.clone()), (2, refused), (0, String::new())]
     );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_merge_in_any_simple_command_is_checked_and_other_merges_of_git_go_through() {
+    let (folder, refused) = unverified_pull_request("command-forms");
+
+    let checked: Vec<(i32, String)> = [
+        "git log --oneline | gh pr merge 512",
+        "git status\ngh pr merge 512",
+        "echo $(gh pr merge 512)",
+        "env GH_PROMPT_DISABLED=1 gh pr merge 512",
+        "\"gh\" pr merge 512",
+        "gh pr merge https://github.com/maoniva/notebook/pull/512 --merge",
+        "gh pr merge -b --disable-auto 512",
+    ]
+    .iter()
+    .map(|command| outcome_of(&folder, command))
+    .collect();
+    let allowed = [
+        outcome_of(&folder, "git merge origin/main"),
+        outcome_of(&folder, "git log --merges --oneline"),
+    ];
+
+    assert_eq!(checked, vec![(2, refused); 7]);
+    assert_eq!(allowed, [(0, String::new()), (0, String::new())]);
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
