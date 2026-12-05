@@ -62,8 +62,11 @@ impl FrameLogClocks for SystemClocks {
 ///
 /// A moment's wall clock time is the wall clock read as its line is written, less how long ago the moment was on the
 /// monotonic clock. So a moment and a line its caller times on the wall clock, such as the start of Select All in
-/// `cargo xtask speed typing`, keep the order they happened in, which a wall clock time counted on from the program's
-/// start does not: the monotonic clock falls behind the wall clock over a run, by about 0.5 ms on the Mac (#502).
+/// `cargo xtask speed typing`, keep the order they happened in while the wall clock does not step, which a wall clock
+/// time counted on from the program's start does not: the monotonic clock falls behind the wall clock over a run, by
+/// about 0.5 ms on the Mac (#502). Since each line reads the wall clock, a step of it between two lines moves one
+/// against the other: the time between two moments of the program is the difference of their times since it
+/// started.
 pub struct FrameLog {
     program_started: Instant,
     clocks: Box<dyn FrameLogClocks>,

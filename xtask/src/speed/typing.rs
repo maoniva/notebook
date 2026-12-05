@@ -93,6 +93,7 @@ fn select_all(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<()
 
 struct KeyPress {
     arrived_at: f64,
+    arrived_since_start: f64,
     handled: f64,
 }
 
@@ -100,7 +101,7 @@ pub struct TypedKey {
     handled: f64,
     frames_before_its_own: usize,
     its_frame: Option<PresentedFrame>,
-    arrived_at: f64,
+    arrived_since_start: f64,
 }
 
 impl TypedKey {
@@ -118,7 +119,7 @@ impl TypedKey {
 
     pub fn to_its_frame(&self) -> Option<f64> {
         self.its_frame
-            .map(|frame| frame.presented_at - self.arrived_at)
+            .map(|frame| frame.presented_since_start - self.arrived_since_start)
     }
 
     /// Whether the first frame presented after the key is its own, holding its text and its caret.
@@ -129,11 +130,12 @@ impl TypedKey {
 
 fn key_presses(log: &Log, from: f64, to: f64) -> Result<Vec<KeyPress>, String> {
     Ok(log
-        .values_of_every(KEY_PRESSED, &["unix_ms", "handled_ms"])?
+        .values_of_every(KEY_PRESSED, &["unix_ms", "since_start_ms", "handled_ms"])?
         .into_iter()
         .map(|values| KeyPress {
             arrived_at: values[0],
-            handled: values[1],
+            arrived_since_start: values[1],
+            handled: values[2],
         })
         .filter(|key| key.arrived_at >= from && key.arrived_at < to)
         .collect())
@@ -150,32 +152,37 @@ fn typed_keys(log: &Log) -> Result<Vec<TypedKey>, String> {
 /// The keys pressed between `started` and `stopped`, each with its own frame: the first presented after it and
 /// before the next whose work started after the key arrived, and so after the app handled it, since the app handles
 /// a key and draws a frame on one thread. Frames presented before it were drawn before the key, and frames after it,
-/// such as those of the chrome fading, belong to other animations.
+/// such as those of the chrome fading, belong to other animations. `started` and `stopped` are on the wall clock, as
+/// the measuring wrote them, and a key is held to its frames on the program's monotonic clock.
 pub fn keys_between(log: &Log, started: f64, stopped: f64) -> Result<Vec<TypedKey>, String> {
     let presses = key_presses(log, started, stopped)?;
     let frames = log.presented_frames()?;
-    let ends = presses
+    let next_keys = presses
         .iter()
         .skip(1)
-        .map(|key| key.arrived_at)
-        .chain([stopped]);
+        .map(|key| Some(key.arrived_since_start))
+        .chain([None]);
     Ok(presses
         .iter()
-        .zip(ends)
-        .map(|(key, end)| {
+        .zip(next_keys)
+        .map(|(key, next_key)| {
             let after_key: Vec<PresentedFrame> = frames
                 .iter()
-                .filter(|frame| frame.presented_at > key.arrived_at && frame.presented_at <= end)
+                .filter(|frame| {
+                    frame.presented_since_start > key.arrived_since_start
+                        && next_key.is_none_or(|next| frame.presented_since_start <= next)
+                        && frame.presented_at <= stopped
+                })
                 .copied()
                 .collect();
             let own = after_key
                 .iter()
-                .position(|frame| frame.started_at() >= key.arrived_at);
+                .position(|frame| frame.started_since_start() >= key.arrived_since_start);
             TypedKey {
                 handled: key.handled,
                 frames_before_its_own: own.unwrap_or(after_key.len()),
                 its_frame: own.map(|place| after_key[place]),
-                arrived_at: key.arrived_at,
+                arrived_since_start: key.arrived_since_start,
             }
         })
         .collect())
@@ -278,12 +285,12 @@ fn report_select_all(log: &Log) -> Result<(), String> {
     let frame = log
         .presented_frames()?
         .into_iter()
-        .find(|frame| frame.presented_at > key.arrived_at)
+        .find(|frame| frame.presented_since_start > key.arrived_since_start)
         .ok_or("Select All presented no frame")?;
     println!(
         "\nSelect All in the 8,200-block note: {:.1} ms from the key to its frame, of which handling the key took \
          {:.1} ms, the frame's app part {:.1} ms, and drawing it on the graphics card and presenting it {:.1} ms",
-        frame.presented_at - key.arrived_at,
+        frame.presented_since_start - key.arrived_since_start,
         key.handled,
         frame.app,
         frame.drawing
