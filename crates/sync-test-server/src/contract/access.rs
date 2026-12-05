@@ -269,3 +269,33 @@ scenario!(
         );
     }
 );
+
+scenario!(
+    "37: a device keeps its eight newest challenges: of nine asked for a millisecond apart, the first no longer opens a session, and the second and the ninth do.",
+    fn scenario_37_a_device_keeps_its_eight_newest_challenges(run, 37) {
+        let library = run.library;
+        let founder = device(1);
+        let nonces: Vec<_> = (1..=9)
+            .map(|millisecond| {
+                run.set_clock(millisecond);
+                ok(
+                    run.server.challenge(library, &ChallengeRequest { device_id: founder.device_id() }),
+                    "the challenge",
+                )
+                .nonce
+            })
+            .collect();
+        let mut session = |nonce| {
+            let request = SessionRequest {
+                device_id: founder.device_id(),
+                nonce,
+                signature: founder.sign(&auth_message(library, &nonce)),
+            };
+            run.server.session(library, &request).map(|_| ())
+        };
+        let first = session(nonces[0]);
+        let second = session(nonces[1]);
+        let ninth = session(nonces[8]);
+        assert_eq!((first, second, ninth), (Err(refused(ErrorReply::Unauthorized)), Ok(()), Ok(())));
+    }
+);

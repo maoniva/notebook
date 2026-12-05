@@ -99,6 +99,7 @@ macro_rules! for_every_scenario {
             access::scenario_34_a_wrong_proof_leaves_the_counter,
             records::scenario_35_records_by_name_answer_current_deleted_and_not_found,
             records::scenario_36_a_request_of_another_generation_is_refused_with_the_generation,
+            access::scenario_37_a_device_keeps_its_eight_newest_challenges,
         }
     };
 }
