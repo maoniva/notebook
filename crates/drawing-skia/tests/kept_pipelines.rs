@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use drawing::FrameRenderer;
-use drawing_skia::{CardChoice, GraphicsCardRenderer, RendererPreparation, WARM_UP_FRAME_SIZE, warm_up_frame};
+use drawing_skia::{
+    CardChoice, GraphicsCardRenderer, RendererPreparation, WARM_UP_FRAME_SIZE, warm_up_frame,
+};
 use geometry::Scale;
 
 use crate::warm_up_frame::fonts;
@@ -36,20 +38,28 @@ fn check_pipelines_are_kept(choice: CardChoice, name: &str) {
     first_launch.keep_pipelines();
     drop(first_launch);
     let kept = files_in(&folder);
-    assert!(kept > 0, "{name}: no pipeline was kept in {}", folder.display());
+    assert!(
+        kept > 0,
+        "{name}: no pipeline was kept in {}",
+        folder.display()
+    );
 
     let next_launch = launch(choice, &folder);
     println!(
         "{name}: {kept} kept pipelines written on the first launch, {} read on the next",
         next_launch.kept_pipelines_read()
     );
-    assert!(next_launch.kept_pipelines_read() > 0, "{name}: no kept pipeline was read");
+    assert!(
+        next_launch.kept_pipelines_read() > 0,
+        "{name}: no kept pipeline was read"
+    );
     drop(next_launch);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]
-fn pipelines_kept_on_one_launch_are_read_on_the_next_on_the_graphics_card_and_its_software_driver() {
+fn pipelines_kept_on_one_launch_are_read_on_the_next_on_the_graphics_card_and_its_software_driver()
+{
     check_pipelines_are_kept(CardChoice::GraphicsCard, "graphics-card");
     check_pipelines_are_kept(CardChoice::SoftwareDriver, "software-driver");
 }

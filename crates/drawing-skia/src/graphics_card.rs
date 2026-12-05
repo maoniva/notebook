@@ -11,8 +11,8 @@ use skia_safe::{AlphaType, Color, ColorType, ImageInfo, Surface};
 use crate::display_list_drawing::draw_display_list;
 use crate::typefaces::Typefaces;
 use crate::vulkan::{
-    AcquiredImage, KeptPipelines, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings, VulkanDevice,
-    flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
+    AcquiredImage, KeptPipelines, NotMadeAgain, Swapchain, SwapchainFailure, SwapchainSettings,
+    VulkanDevice, flush_for_presenting, graphics_card_context, surface_of_swapchain_image,
 };
 use crate::{Image, ImageSize};
 
@@ -115,11 +115,15 @@ impl RendererPreparation {
             .unwrap_or_else(|_| Err("making the graphics card ready panicked".to_owned()))
             .map_err(unavailable)?;
         let started = Instant::now();
-        let mut kept_pipelines = self.pipeline_folder.map(KeptPipelines::in_folder);
-        let context = graphics_card_context(&device, kept_pipelines.as_mut()).map_err(unavailable)?;
+        let mut kept_pipelines = self
+            .pipeline_folder
+            .map(|folder| Box::new(KeptPipelines::in_folder(folder)));
+        let context =
+            graphics_card_context(&device, kept_pipelines.as_mut()).map_err(unavailable)?;
         Ok(GraphicsCardRenderer {
             context,
             kept_pipelines,
+            pipelines_written_when_last_kept: 0,
             typefaces: Typefaces::default(),
             preparation_times: PreparationTimes {
                 device: device_time,
@@ -137,6 +141,7 @@ impl RendererPreparation {
 pub struct GraphicsCardRenderer {
     context: DirectContext,
     kept_pipelines: Option<Box<KeptPipelines>>,
+    pipelines_written_when_last_kept: usize,
     typefaces: Typefaces,
     preparation_times: PreparationTimes,
     device: Arc<VulkanDevice>,
@@ -157,11 +162,19 @@ impl GraphicsCardRenderer {
         self.device.card()
     }
 
-    /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Vulkan's cache
-    /// holds pipelines it has not written yet. The pipelines Skia compiles are written as it compiles them.
+    /// Writes Vulkan's pipeline cache to the folder pipelines are kept in, when one was given and Skia has compiled
+    /// a pipeline since it was last written, which costs nothing otherwise. Skia writes the shaders it compiles as it
+    /// compiles them.
     pub fn keep_pipelines(&mut self) {
-        if self.kept_pipelines.is_some() {
+        let Some(kept_pipelines) = &self.kept_pipelines else {
+            return;
+        };
+        let compiled_since = kept_pipelines.written() != self.pipelines_written_when_last_kept;
+        let vulkan_has_new = self.context.can_detect_new_vk_pipeline_cache_data()
+            && self.context.has_new_vk_pipeline_cache_data();
+        if compiled_since || vulkan_has_new {
             self.context.store_vk_pipeline_cache_data();
+            self.pipelines_written_when_last_kept = kept_pipelines.written();
         }
     }
 

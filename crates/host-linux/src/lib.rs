@@ -24,6 +24,7 @@ use std::time::Instant;
 
 use geometry::Size;
 use host_contract::HostAbilities;
+pub use host_shared::FirstUse;
 
 pub use event_loop::run;
 pub use file_key_store::FileKeyStore;
@@ -60,9 +61,11 @@ pub struct WindowOptions {
     /// moment [`run`] is called, when the event loop and the window are made and for each frame presented, with
     /// the time since the program started, the wall clock and how long each frame took, for measuring.
     pub frame_log: Option<Instant>,
-    /// The app's own cache folder. The Linux host keeps nothing there yet: Skia's compiled pipelines are not kept
-    /// between launches (`docs/not-yet.md`), and the driver may keep them in its own cache.
+    /// The app's own cache folder, where the graphics card's compiled pipelines are kept between launches when
+    /// `first_use` says to.
     pub cache_folder: Option<PathBuf>,
+    /// What the host does so that the frames of a first use draw without a stutter.
+    pub first_use: FirstUse,
     /// The app's own data folder, where the host's key store keeps each secret in a file only the user can read
     /// ([`FileKeyStore`]). With none, the key store's requests are answered unavailable.
     pub data_folder: Option<PathBuf>,

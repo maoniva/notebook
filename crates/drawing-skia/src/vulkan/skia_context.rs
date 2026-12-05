@@ -2,7 +2,9 @@ use std::ffi::c_void;
 
 use ash::vk::Handle;
 use skia_safe::gpu::vk::{self as skia_vk, GetProcOf};
-use skia_safe::gpu::{self, ContextOptions, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts};
+use skia_safe::gpu::{
+    self, ContextOptions, DirectContext, SurfaceOrigin, backend_render_targets, direct_contexts,
+};
 use skia_safe::{ColorType, Surface};
 
 use super::device::VulkanDevice;

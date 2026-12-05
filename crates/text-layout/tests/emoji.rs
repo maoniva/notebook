@@ -230,3 +230,18 @@ fn a_character_the_bundled_fonts_cover_is_an_emoji_when_the_emoji_variation_sele
     );
     assert_eq!(draws_from_the_emoji_font("a©b"), [false]);
 }
+
+#[test]
+fn the_fonts_drawn_with_are_the_four_bundled_and_the_emoji_font_once_added() {
+    let mut fonts = Fonts::bundled();
+    assert_eq!(fonts.font_data().len(), 4);
+    fonts.add_emoji_font(Path::new(TEST_EMOJI_FONT), EmojiSizing::TextSize);
+    let emoji_file_length = std::fs::read(TEST_EMOJI_FONT).unwrap().len();
+    let lengths: Vec<usize> = fonts
+        .font_data()
+        .iter()
+        .map(|font| font.bytes().len())
+        .collect();
+    assert_eq!(lengths.len(), 5);
+    assert_eq!(lengths.last(), Some(&emoji_file_length));
+}

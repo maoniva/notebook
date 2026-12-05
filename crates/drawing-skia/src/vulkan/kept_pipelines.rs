@@ -14,8 +14,13 @@ use skia_safe::gpu::ContextOptions;
 struct VirtualMethods {
     complete_destructor: unsafe extern "C" fn(*mut KeptPipelines),
     deleting_destructor: unsafe extern "C" fn(*mut KeptPipelines),
-    load: unsafe extern "C" fn(*mut *mut SkData, *mut KeptPipelines, *const SkData) -> *mut *mut SkData,
-    store_without_description: unsafe extern "C" fn(*mut KeptPipelines, *const SkData, *const SkData),
+    load: unsafe extern "C" fn(
+        *mut *mut SkData,
+        *mut KeptPipelines,
+        *const SkData,
+    ) -> *mut *mut SkData,
+    store_without_description:
+        unsafe extern "C" fn(*mut KeptPipelines, *const SkData, *const SkData),
     store: unsafe extern "C" fn(*mut KeptPipelines, *const SkData, *const SkData, *const SkString),
 }
 
@@ -35,6 +40,7 @@ pub struct KeptPipelines {
     virtual_methods: *const VirtualMethods,
     folder: PathBuf,
     read: AtomicUsize,
+    written: AtomicUsize,
 }
 
 impl std::fmt::Debug for KeptPipelines {
@@ -49,17 +55,23 @@ impl std::fmt::Debug for KeptPipelines {
 impl KeptPipelines {
     /// Pipelines kept in `folder`, which is made when the first is written.
     #[must_use]
-    pub fn in_folder(folder: PathBuf) -> Box<Self> {
-        Box::new(Self {
+    pub const fn in_folder(folder: PathBuf) -> Self {
+        Self {
             virtual_methods: &raw const VIRTUAL_METHODS,
             folder,
             read: AtomicUsize::new(0),
-        })
+            written: AtomicUsize::new(0),
+        }
     }
 
     /// How many kept pipelines Ganesh has read from the folder.
     pub fn read(&self) -> usize {
         self.read.load(Ordering::Relaxed)
+    }
+
+    /// How many pipelines Ganesh has written to the folder.
+    pub fn written(&self) -> usize {
+        self.written.load(Ordering::Relaxed)
     }
 
     /// Hands these kept pipelines to the context made with `options`, which must be dropped before they are.
@@ -77,7 +89,8 @@ impl KeptPipelines {
 
     fn pipeline_of(&self, key: &[u8]) -> Option<Vec<u8>> {
         let file = std::fs::read(self.file_of(key)).ok()?;
-        let key_length = usize::try_from(u64::from_le_bytes(file.get(..8)?.try_into().ok()?)).ok()?;
+        let key_length =
+            usize::try_from(u64::from_le_bytes(file.get(..8)?.try_into().ok()?)).ok()?;
         let kept_key = file.get(8..8 + key_length)?;
         (kept_key == key).then(|| file[8 + key_length..].to_vec())
     }
@@ -92,7 +105,9 @@ impl KeptPipelines {
         let kept = std::fs::create_dir_all(&self.folder)
             .and_then(|()| std::fs::write(&written, &file))
             .and_then(|()| std::fs::rename(&written, &path));
-        if kept.is_err() {
+        if kept.is_ok() {
+            self.written.fetch_add(1, Ordering::Relaxed);
+        } else {
             let _ = std::fs::remove_file(&written);
         }
     }
@@ -104,8 +119,12 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
-/// SAFETY: `data` is a live `SkData` Ganesh lends for the call.
-unsafe fn bytes_of<'a>(data: *const SkData) -> &'a [u8] {
+/// The bytes `data` holds.
+///
+/// # Safety
+///
+/// `data` is a live `SkData` Ganesh lends for the call.
+const unsafe fn bytes_of<'a>(data: *const SkData) -> &'a [u8] {
     // SAFETY: as the caller promises; an empty `SkData` may hold a null pointer.
     let span = unsafe { &(*data).fSpan };
     if span.fPtr.is_null() {
@@ -115,7 +134,7 @@ unsafe fn bytes_of<'a>(data: *const SkData) -> &'a [u8] {
     unsafe { std::slice::from_raw_parts(span.fPtr.cast::<u8>(), span.fSize) }
 }
 
-unsafe extern "C" fn destroyed(_cache: *mut KeptPipelines) {}
+const unsafe extern "C" fn destroyed(_cache: *mut KeptPipelines) {}
 
 unsafe extern "C" fn load(
     loaded: *mut *mut SkData,
@@ -124,11 +143,18 @@ unsafe extern "C" fn load(
 ) -> *mut *mut SkData {
     // SAFETY: Ganesh calls with the cache handed to it, which outlives its context, and a live key.
     let (cache, key) = unsafe { (&*cache, bytes_of(key)) };
-    let data = cache.pipeline_of(key).map_or(std::ptr::null_mut(), |pipeline| {
-        cache.read.fetch_add(1, Ordering::Relaxed);
-        // SAFETY: Skia copies the bytes into data it owns, with one reference, which the returned `sk_sp` takes.
-        unsafe { skia_bindings::C_SkData_MakeWithCopy(pipeline.as_ptr().cast::<c_void>(), pipeline.len()) }
-    });
+    let data = cache
+        .pipeline_of(key)
+        .map_or(std::ptr::null_mut(), |pipeline| {
+            cache.read.fetch_add(1, Ordering::Relaxed);
+            // SAFETY: Skia copies the bytes into data it owns, with one reference, which the returned `sk_sp` takes.
+            unsafe {
+                skia_bindings::C_SkData_MakeWithCopy(
+                    pipeline.as_ptr().cast::<c_void>(),
+                    pipeline.len(),
+                )
+            }
+        });
     // SAFETY: `loaded` is the caller's room for the returned `sk_sp<SkData>`, one pointer wide.
     unsafe { loaded.write(data) };
     loaded

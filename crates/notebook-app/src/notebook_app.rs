@@ -264,6 +264,13 @@ impl NotebookApp {
         }
     }
 
+    /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
+    /// first, so that the graphics card's pipelines for text are ready by then.
+    #[must_use]
+    pub fn font_data(&self) -> Vec<::drawing::FontData> {
+        self.fonts.font_data()
+    }
+
     /// The blocks loaded from storage, in notebook order.
     ///
     /// A host sees which blocks are drawn but not which are loaded, so this is how a test sees that blocks far from

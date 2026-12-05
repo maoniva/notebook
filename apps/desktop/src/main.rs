@@ -21,7 +21,9 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use geometry::Size;
-use host::window::{WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run};
+use host::window::{
+    FirstUse, WindowOptions, cache_folder, check_key_store, data_folder, emoji_font, run,
+};
 use notebook_app::{APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces};
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_net::{ProgramSync, SYNC_FILE_PART, start_program_sync};
@@ -30,6 +32,8 @@ const WINDOW_TITLE: &str = "Notebook";
 const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
 const PROCESSOR_FRAME_VARIABLE: &str = "NOTEBOOK_PROCESSOR_FRAME";
+const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
+const FIRST_USE_KEPT: &str = "nothing";
 
 fn main() -> ExitCode {
     if std::env::var_os(KEY_STORE_CHECK_VARIABLE).is_some() {
@@ -74,11 +78,18 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-desktop: {refused}");
     }
+    let first_use_arrangement = std::env::var(FIRST_USE_VARIABLE);
+    let first_use = FirstUse::arrangement_named(
+        first_use_arrangement.as_deref().unwrap_or(FIRST_USE_KEPT),
+        opened.app.font_data(),
+    )
+    .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
     let options = WindowOptions {
         title: WINDOW_TITLE.to_owned(),
         surface_size: WINDOW_SIZE,
         frame_log: opened.frame_log,
         cache_folder: cache_folder(APP_IDENTIFIER),
+        first_use,
         data_folder,
         processor_frame_file: std::env::var_os(PROCESSOR_FRAME_VARIABLE).map(PathBuf::from),
     };

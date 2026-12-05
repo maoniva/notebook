@@ -1,16 +1,21 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
-use drawing::{FrameRenderer, FrameSize};
+use drawing::{FontData, FrameRenderer, FrameSize};
 use drawing_skia::{
     CardChoice, GraphicsCardRenderer, GraphicsCardSurface, Image, ImageSize, NotPresented,
-    ProcessorRenderer, RendererPreparation,
+    ProcessorRenderer, RendererPreparation, WARM_UP_FRAME_SIZE, warm_up_frame,
 };
+use geometry::Scale;
 use host_contract::Frame;
 use winit::window::Window;
 
 use super::RunError;
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_shared::{FirstUse, FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+
+/// The folder in the app's cache folder that the graphics card's pipelines are kept in between launches.
+const KEPT_PIPELINES_FOLDER: &str = "pipelines";
 
 /// The app's frames drawn with Skia on the graphics card onto a swapchain of the window's, each presented when it is
 /// drawn.
@@ -37,14 +42,20 @@ impl std::fmt::Debug for WindowDrawing {
 #[derive(Debug)]
 pub struct WindowDrawingPreparation {
     preparation: RendererPreparation,
+    warm_up_fonts: Option<Vec<FontData>>,
 }
 
 impl WindowDrawingPreparation {
-    /// Starts making the graphics card ready, on a thread of its own.
+    /// Starts making the graphics card ready, on a thread of its own, keeping its pipelines in `cache_folder` when
+    /// `first_use` says to.
     #[must_use]
-    pub fn start() -> Self {
+    pub fn start(first_use: FirstUse, cache_folder: Option<&Path>) -> Self {
+        let pipeline_folder = cache_folder
+            .filter(|_| first_use.keep_pipelines)
+            .map(|folder| folder.join(KEPT_PIPELINES_FOLDER));
         Self {
-            preparation: RendererPreparation::start(CardChoice::GraphicsCard),
+            preparation: RendererPreparation::start(CardChoice::GraphicsCard, pipeline_folder),
+            warm_up_fonts: first_use.warm_up_fonts,
         }
     }
 }
@@ -76,12 +87,47 @@ impl WindowDrawing {
                 on_software_driver(window, size, frame_log)?
             }
         };
-        Ok(Self {
+        let mut drawing = Self {
             surface,
             renderer,
             window: Arc::clone(window),
             processor_frames: None,
-        })
+        };
+        if let Some(fonts) = preparation.warm_up_fonts {
+            drawing.draw_warm_up_frame(&fonts, frame_log);
+        }
+        Ok(drawing)
+    }
+
+    fn draw_warm_up_frame(&mut self, fonts: &[FontData], frame_log: Option<&FrameLog>) {
+        let started = Instant::now();
+        let mut surface = self.renderer.off_screen_surface(WARM_UP_FRAME_SIZE);
+        let drawn = self
+            .renderer
+            .draw_frame(&warm_up_frame(fonts), Scale(1.0), &mut surface);
+        if let Some(frame_log) = frame_log {
+            let details = match drawn {
+                Ok(()) => format!(
+                    "ms={:.3} kept_pipelines_read={}",
+                    started.elapsed().as_secs_f64() * 1000.0,
+                    self.renderer.kept_pipelines_read()
+                ),
+                Err(not_drawn) => not_drawn.reason(),
+            };
+            frame_log.happening("warm-up frame drawn", &details);
+        }
+    }
+
+    /// Writes the pipelines the graphics card has compiled since they were last written to the folder they are kept
+    /// in, when they are kept, and does nothing otherwise.
+    pub fn keep_pipelines(&mut self) {
+        self.renderer.keep_pipelines();
+    }
+
+    /// How many pipelines kept from an earlier launch have been read, in place of compiling them.
+    #[must_use]
+    pub fn kept_pipelines_read(&self) -> usize {
+        self.renderer.kept_pipelines_read()
     }
 
     /// Draws `frame` onto the window at `size` device pixels, and presents it.
@@ -164,7 +210,7 @@ fn on_software_driver(
     size: FrameSize,
     frame_log: Option<&FrameLog>,
 ) -> Result<(GraphicsCardRenderer, GraphicsCardSurface), RunError> {
-    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver)
+    let renderer = RendererPreparation::start(CardChoice::SoftwareDriver, None)
         .finish()
         .map_err(RunError::from_platform)?;
     note_ready(frame_log, &renderer);

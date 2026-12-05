@@ -43,7 +43,8 @@ use host_shared::FrameLog;
 /// or presented to.
 pub fn run<A: App + 'static>(app: A, options: WindowOptions) -> Result<(), RunError> {
     let app_made = Instant::now();
-    let preparation = WindowDrawingPreparation::start();
+    let preparation =
+        WindowDrawingPreparation::start(options.first_use.clone(), options.cache_folder.as_deref());
     let event_loop = EventLoop::new().map_err(RunError::from_platform)?;
     let started = Instant::now();
     let frame_log = options.frame_log.map(FrameLog::new);
@@ -365,6 +366,7 @@ fn present_frame<A: App>(
             }
         }
     }
+    open.drawing.keep_pipelines();
 }
 
 const fn is_key_press(event: &WindowEvent) -> bool {
