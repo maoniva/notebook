@@ -84,7 +84,7 @@ impl Write for SharedStream {
 
 /// What closes a socket from this side, from another thread.
 #[derive(Debug)]
-pub struct SocketStopper(TcpStream);
+pub struct SocketStopper(Arc<TcpStream>);
 
 impl SocketStopper {
     /// Shuts the socket's connection down, which ends a wait for its events with its close.
@@ -93,10 +93,12 @@ impl SocketStopper {
     }
 }
 
-/// An open WebSocket to the server: its connection, and when the device last sent anything on it.
+/// An open WebSocket to the server: its connection, how often it pings, and when the device last sent anything on
+/// it.
 pub struct ServerSocket {
     websocket: WebSocket<SharedStream>,
-    connection: TcpStream,
+    connection: Arc<TcpStream>,
+    ping_interval: Duration,
     last_sent: Instant,
     closed: bool,
 }
@@ -191,12 +193,17 @@ fn refused_upgrade(
 }
 
 impl ServerSocket {
-    /// Opens the socket of `signed`'s library at `address` and sends the hello frame with the session's token.
+    /// Opens the socket of `signed`'s library at `address` and sends the hello frame with the session's token. The
+    /// socket sends the ping each time `ping_interval` passes with nothing sent.
     ///
     /// # Errors
     ///
     /// [`ServerFailure::NoReply`] when the server cannot be reached, or the refusal it upgraded the socket with.
-    pub fn open(address: &SyncServerAddress, signed: SignedIn) -> Result<Self, ServerFailure> {
+    pub fn open(
+        address: &SyncServerAddress,
+        signed: SignedIn,
+        ping_interval: Duration,
+    ) -> Result<Self, ServerFailure> {
         let path = Route::Library {
             library: signed.library,
             action: LibraryAction::Socket,
@@ -223,20 +230,21 @@ impl ServerSocket {
         websocket.send(Message::text(hello)).map_err(no_reply)?;
         Ok(Self {
             websocket,
-            connection,
+            connection: Arc::new(connection),
+            ping_interval,
             last_sent: Instant::now(),
             closed: false,
         })
     }
 
-    /// What closes this socket from another thread, or `None` when its connection cannot be shared.
+    /// What closes this socket from another thread.
     #[must_use]
-    pub fn stopper(&self) -> Option<SocketStopper> {
-        self.connection.try_clone().ok().map(SocketStopper)
+    pub fn stopper(&self) -> SocketStopper {
+        SocketStopper(Arc::clone(&self.connection))
     }
 
-    /// The next thing the socket brings, waiting up to `wait` for it, and sending the ping each time
-    /// [`PING_INTERVAL`] passes with nothing sent. A socket that is closed brings nothing after its
+    /// The next thing the socket brings, waiting up to `wait` for it, and sending the ping each time its ping
+    /// interval passes with nothing sent. A socket that is closed brings nothing after its
     /// [`SocketEvent::Closed`].
     pub fn events(&mut self, wait: Duration) -> Vec<SocketEvent> {
         if self.closed {
@@ -245,7 +253,7 @@ impl ServerSocket {
         let until = Instant::now() + wait;
         loop {
             let now = Instant::now();
-            if self.last_sent + PING_INTERVAL <= now {
+            if self.last_sent + self.ping_interval <= now {
                 if self.websocket.send(Message::text(PING_FRAME)).is_err() {
                     return self.closed_with(None);
                 }
@@ -255,7 +263,7 @@ impl ServerSocket {
                 return Vec::new();
             }
             let read_wait = until
-                .min(self.last_sent + PING_INTERVAL)
+                .min(self.last_sent + self.ping_interval)
                 .saturating_duration_since(now)
                 .max(SHORTEST_READ_WAIT);
             if self.connection.set_read_timeout(Some(read_wait)).is_err() {

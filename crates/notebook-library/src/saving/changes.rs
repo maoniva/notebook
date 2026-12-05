@@ -93,6 +93,33 @@ impl Changes {
         *self = merged;
     }
 
+    /// Forgets every change `newer` makes to the same notebook, note or block, since `newer` holds a later one.
+    pub fn forget_what_is_in(&mut self, newer: &Self) {
+        let notebook_in_newer = |notebook: NotebookId| {
+            newer.notebooks.iter().any(|put| put.id == notebook)
+                || newer.notebooks_to_remove.contains(&notebook)
+        };
+        let note_in_newer = |note: NoteId| {
+            newer.notes.contains(&note)
+                || newer.notes_to_remove.contains(&note)
+                || newer.notes_outside.iter().any(|put| put.id == note)
+        };
+        self.notebooks.retain(|put| !notebook_in_newer(put.id));
+        self.notebooks_to_remove
+            .retain(|notebook| !notebook_in_newer(*notebook));
+        self.notes.retain(|note| !note_in_newer(*note));
+        self.notes_to_remove.retain(|note| !note_in_newer(*note));
+        self.notes_outside.retain(|put| !note_in_newer(put.id));
+        self.blocks
+            .retain(|(block, _)| !newer.block_places.contains_key(block));
+        self.block_places = self
+            .blocks
+            .iter()
+            .enumerate()
+            .map(|(place, (block, _))| (*block, place))
+            .collect();
+    }
+
     pub fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {
         self.block_places
             .get(&block)

@@ -1,14 +1,14 @@
 use std::fmt;
 use std::sync::mpsc::Sender;
 
-use notebook_model::{Block, NoteId, NotebookId, OrderKey};
+use notebook_model::{Block, BlockId, NoteId, NotebookId, OrderKey};
 
 use crate::change_queue::{
     self, ChangeNumber, ContentId, QueuedChange, StoredContent, read_content,
 };
-use crate::database::Database;
+use crate::database::{Database, FileAccess};
 use crate::error::StoreError;
-use crate::library_file::in_write_transaction;
+use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::requests::NotebookToPut;
 use crate::requests::StorageRequest;
 use crate::storage::{RequestNumber, StorageEnded};
@@ -109,6 +109,19 @@ impl<'a> PartTransaction<'a> {
         change_queue::notebook_holds_notes(&mut self.database, notebook)
     }
 
+    /// Up to `count` of the blocks of `note`, by id.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure, or a row that cannot be read.
+    pub fn read_block_ids_of_note(
+        &mut self,
+        note: NoteId,
+        count: u32,
+    ) -> Result<Vec<BlockId>, StoreError> {
+        change_queue::block_ids_of_note(&mut self.database, note, count)
+    }
+
     /// Every notebook, by id.
     ///
     /// # Errors
@@ -153,6 +166,16 @@ impl<'a> PartTransaction<'a> {
         change_number: ChangeNumber,
     ) -> Result<bool, StoreError> {
         change_queue::settle_change(&mut self.database, content, change_number)
+    }
+
+    /// Puts `content` in the change queue with a new change number, unless the queue holds it already, so that the
+    /// sync engine sends it in a later push.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's failure.
+    pub fn queue_change(&mut self, content: ContentId) -> Result<(), StoreError> {
+        change_queue::queue_change(&mut self.database, content)
     }
 
     /// Queues every notebook, then every note, then every block, each with a new change number.
@@ -209,14 +232,22 @@ impl PartWorkSender {
     }
 }
 
-/// Runs `work` in one write transaction on the open library, or finishes it with [`StoreError::NotOpen`] when none
-/// is open.
-pub fn run_part_work<D: Database>(library: Option<&mut D>, mut work: Box<dyn PartWork>) {
+/// Runs `work` in one transaction on the open library, a write transaction unless the library was opened only to
+/// read, or finishes it with [`StoreError::NotOpen`] when none is open.
+pub fn run_part_work<D: Database>(
+    library: Option<&mut D>,
+    file_access: FileAccess,
+    mut work: Box<dyn PartWork>,
+) {
     let outcome = library.map_or(Err(StoreError::NotOpen), |database| {
-        in_write_transaction(database, |database| {
+        let run = |database: &mut D| {
             let mut transaction = PartTransaction { database };
             work.run(&mut transaction)
-        })
+        };
+        match file_access {
+            FileAccess::ReadAndWrite => in_write_transaction(database, run),
+            FileAccess::ReadOnly => in_read_transaction(database, run),
+        }
     });
     work.finish(outcome);
 }

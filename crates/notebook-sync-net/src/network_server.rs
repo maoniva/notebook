@@ -13,7 +13,7 @@ use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::server_address::SyncServerAddress;
-use crate::server_socket::{ServerSocket, SocketStopper};
+use crate::server_socket::{PING_INTERVAL, ServerSocket, SocketStopper};
 use crate::tls::crypto_provider;
 
 /// What every request says it comes from. `workers.dev` refuses some libraries' own agents before the Worker runs.
@@ -38,13 +38,20 @@ const REPLY_CHARACTERS_KEPT_IN_A_FAILURE: usize = 200;
 pub struct NetworkServer {
     address: SyncServerAddress,
     agent: Agent,
+    ping_interval: Duration,
     sockets: Vec<Option<ServerSocket>>,
 }
 
 impl NetworkServer {
-    /// The server at `address`.
+    /// The server at `address`, whose sockets send the ping each time [`PING_INTERVAL`] passes with nothing sent.
     #[must_use]
     pub fn new(address: SyncServerAddress) -> Self {
+        Self::with_ping_interval(address, PING_INTERVAL)
+    }
+
+    /// The server at `address`, whose sockets send the ping each time `ping_interval` passes with nothing sent.
+    #[must_use]
+    pub fn with_ping_interval(address: SyncServerAddress, ping_interval: Duration) -> Self {
         let tls = TlsConfig::builder()
             .provider(TlsProvider::Rustls)
             .root_certs(RootCerts::PlatformVerifier)
@@ -61,6 +68,7 @@ impl NetworkServer {
         Self {
             address,
             agent,
+            ping_interval,
             sockets: Vec::new(),
         }
     }
@@ -75,9 +83,7 @@ impl NetworkServer {
     /// [`SocketEvent::Closed`]; or `None` when it is not one of this server's open sockets.
     #[must_use]
     pub fn socket_stopper(&self, socket: SocketId) -> Option<SocketStopper> {
-        self.socket(socket)?
-            .as_ref()
-            .and_then(ServerSocket::stopper)
+        self.socket(socket)?.as_ref().map(ServerSocket::stopper)
     }
 
     fn socket(&self, socket: SocketId) -> Option<&Option<ServerSocket>> {
@@ -120,14 +126,17 @@ impl NetworkServer {
                 request.call()
             }
         };
-        let mut reply = sent.map_err(|_unreached| ServerFailure::NoReply)?;
+        let mut reply = sent.map_err(|error| failure_of(&error))?;
         let status = reply.status().as_u16();
         let body = reply
             .body_mut()
             .with_config()
             .limit(LARGEST_REPLY_BYTES)
-            .read_to_string()
-            .map_err(|_cut_off| ServerFailure::NoReply)?;
+            .read_to_vec()
+            .map_err(|error| failure_of(&error))?;
+        let body = String::from_utf8(body).map_err(|error| {
+            ServerFailure::BrokeProtocol(format!("the reply is not UTF-8: {error}"))
+        })?;
         answer(status, &body)
     }
 
@@ -169,6 +178,19 @@ pub fn answer<T: DeserializeOwned>(status: u16, body: &str) -> ServerAnswer<T> {
         Err(ServerFailure::BrokeProtocol(format!(
             "{refusal:?} came with status {status}"
         )))
+    }
+}
+
+fn failure_of(error: &ureq::Error) -> ServerFailure {
+    match error {
+        ureq::Error::BodyExceedsLimit(_) => ServerFailure::BrokeProtocol(format!(
+            "the reply is longer than {LARGEST_REPLY_BYTES} bytes"
+        )),
+        ureq::Error::Protocol(_)
+        | ureq::Error::Http(_)
+        | ureq::Error::LargeResponseHeader(..)
+        | ureq::Error::StatusCode(_) => ServerFailure::BrokeProtocol(error.to_string()),
+        _ => ServerFailure::NoReply,
     }
 }
 
@@ -237,7 +259,7 @@ impl SyncServer for NetworkServer {
     }
 
     fn open_socket(&mut self, signed: SignedIn) -> ServerAnswer<SocketId> {
-        let socket = ServerSocket::open(&self.address, signed)?;
+        let socket = ServerSocket::open(&self.address, signed, self.ping_interval)?;
         self.sockets.push(Some(socket));
         Ok(SocketId(self.sockets.len() as u64 - 1))
     }

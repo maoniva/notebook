@@ -1,7 +1,7 @@
 //! The merge rules of sync (`docs/design/sync.md`, "Merge rules"): pure functions from the copy last agreed with the
 //! server, this device's copy and the server's copy to one result, the same on every device and every run.
 //!
-//! A plain field takes the side that changed it, and the server's copy when both did ([`merge_plain`]). A block's
+//! A plain field takes the side that changed it, and the server's copy when both did ([`merge_notebook`]). A block's
 //! text merges three ways, one edit from each side, and keeps both versions when the edits overlap or when the places
 //! a smallest character diff of either change could lie overlap; its formats merge for each character
 //! ([`merge_block`]). A note's modified time is the later one and an edit wins against a move to Recently Deleted
@@ -17,6 +17,5 @@ mod plain_fields;
 
 pub use blocks::{BlockMerge, block_kept_beside, merge_block};
 pub use notebooks::{NamedNotebook, NotebookFields, merge_notebook, unique_notebook_names};
-pub use notes::{NoteFields, merge_note};
+pub use notes::{NoteFields, merge_note, moved_to_recently_deleted};
 pub use order_keys::{MovedBlock, order_key_clash};
-pub use plain_fields::merge_plain;

@@ -28,15 +28,15 @@ pub fn indent(depth: u8) -> Indent {
     Indent::new(depth).expect("an indent from 0 to 8")
 }
 
-pub fn offset(text: &str, byte: usize) -> TextOffset {
+pub fn text_offset(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).expect("a character boundary")
 }
 
 pub fn span(start: usize, end: usize, formats: Formats) -> Span {
     let text = "x".repeat(end);
     Span {
-        start: offset(&text, start),
-        end: offset(&text, end),
+        start: text_offset(&text, start),
+        end: text_offset(&text, end),
         formats,
     }
 }
@@ -104,7 +104,7 @@ pub const fn whole_run(blocks: &[NoteBlock]) -> LoadedRun<'_> {
 }
 
 pub fn at(block: u8, text: &str, byte: usize) -> TextPosition {
-    TextPosition::new(id(block), offset(text, byte))
+    TextPosition::new(id(block), text_offset(text, byte))
 }
 
 pub fn caret(block: u8, text: &str, byte: usize) -> Selection {

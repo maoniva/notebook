@@ -43,6 +43,7 @@ impl SyncRounds {
             return;
         }
         self.progress.refusals_pulled_from_start += 1;
+        self.progress.server_failure = None;
         self.generation = generation;
         self.state = RoundState::StartingPullFromStart;
         self.steps

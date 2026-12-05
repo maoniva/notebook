@@ -318,6 +318,7 @@ the checkout of the branch, with the address in `config/sync-server`:
 livetree task --heavy -- tools/build-apple-linux.sh --debug macos
 tools/bundle-mac-linux.sh --identifier com.maoniva.notebook.scenarios \
     target/aarch64-apple-darwin/debug/notebook-desktop "/var/tmp/notebook-rust/sync-check-mac/Notebook Rust Scenarios.app"
+livetree task --heavy -- tools/build-apple-linux.sh macos notebook-test-support/read-sync-library
 livetree task --heavy -- tools/build-apple-linux.sh ios notebook-ios-scenarios
 tools/bundle-ios-linux.sh --build-number $(( $(date +%s) / 60 )) --identifier com.maoniva.notebook.scenarios \
     target/aarch64-apple-ios/release/notebook-ios-scenarios /var/tmp/notebook-rust/iphone-bundle/NotebookRustScenarios.app
@@ -325,7 +326,8 @@ target/release/generate-library small --path /var/tmp/notebook-rust/sync-check-m
 target/release/generate-library notebooks --path /var/tmp/notebook-rust/sync-check-mac/iphone-library.sqlite
 ```
 
-Then copy that folder, `tools/sync-check-mac.sh`, `tools/sync-check-iphone.sh`, `tools/mac-agent-display.sh`,
+Then copy that folder, `target/aarch64-apple-darwin/release/read-sync-library`, `tools/sync-check-mac.sh`,
+`tools/sync-check-iphone.sh`, `tools/mac-agent-display.sh`,
 `tools/in-login-session.sh`, `tools/mac-env.sh`, `tools/protected-data-folders.sh` and
 `tools/protected-data-folders.txt` to `/var/tmp/notebook-rust/sync-check-mac/` on the Mac, side by
 side, so the folder runs on its own from an `ssh` shell (`mac-env.sh` finds `livetree`, with no checkout beside it), install the iPhone bundle with

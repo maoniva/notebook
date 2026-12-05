@@ -1963,7 +1963,9 @@ dependencies = [
  "host-ios",
  "host-ios-scenarios",
  "notebook-app",
+ "notebook-store",
  "notebook-store-sqlite",
+ "notebook-sync-contract",
  "notebook-sync-net",
  "notebook-test-support",
 ]
@@ -2016,7 +2018,6 @@ dependencies = [
  "host-contract",
  "host-driving",
  "notebook-app",
- "notebook-model",
  "notebook-store-sqlite",
  "notebook-test-support",
 ]
@@ -2042,11 +2043,13 @@ dependencies = [
 name = "notebook-sync"
 version = "0.0.0"
 dependencies = [
+ "host-test",
  "notebook-merge",
  "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync-contract",
+ "notebook-test-support",
  "proptest",
  "sync-protocol",
  "sync-test-server",
@@ -2056,7 +2059,6 @@ dependencies = [
 name = "notebook-sync-contract"
 version = "0.0.0"
 dependencies = [
- "notebook-model",
  "notebook-store",
 ]
 
@@ -2101,7 +2103,6 @@ dependencies = [
  "notebook-store-sqlite",
  "notebook-sync",
  "notebook-sync-contract",
- "notebook-sync-net",
  "notebook-toolbar",
  "stored-images",
  "sync-protocol",

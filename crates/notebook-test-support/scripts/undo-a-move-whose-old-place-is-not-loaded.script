@@ -1,0 +1,91 @@
+# Undo of a move whose old place is no longer loaded reads the note first, and then puts the blocks back at their
+# old place among the loaded blocks, which stay in notebook order. Moving blocks 50 to 52 up passes block 49 over
+# them, to after them. In a window grown short, scrolling up lets the blocks after the moved ones go, block 49 among
+# them, while the moved blocks, unsaved, stay loaded: their old place, between blocks 49 and 53, is not loaded.
+
+note
+  body "Block 1."
+  body "Block 2."
+  body "Block 3."
+  body "Block 4."
+  body "Block 5."
+  body "Block 6."
+  body "Block 7."
+  body "Block 8."
+  body "Block 9."
+  body "Block 10."
+  body "Block 11."
+  body "Block 12."
+  body "Block 13."
+  body "Block 14."
+  body "Block 15."
+  body "Block 16."
+  body "Block 17."
+  body "Block 18."
+  body "Block 19."
+  body "Block 20."
+  body "Block 21."
+  body "Block 22."
+  body "Block 23."
+  body "Block 24."
+  body "Block 25."
+  body "Block 26."
+  body "Block 27."
+  body "Block 28."
+  body "Block 29."
+  body "Block 30."
+  body "Block 31."
+  body "Block 32."
+  body "Block 33."
+  body "Block 34."
+  body "Block 35."
+  body "Block 36."
+  body "Block 37."
+  body "Block 38."
+  body "Block 39."
+  body "Block 40."
+  body "Block 41."
+  body "Block 42."
+  body "Block 43."
+  body "Block 44."
+  body "Block 45."
+  body "Block 46."
+  body "Block 47."
+  body "Block 48."
+  body "Block 49."
+  body "Block 50."
+  body "Block 51."
+  body "Block 52."
+  body "Block 53."
+  body "Block 54."
+  body "Block 55."
+  body "Block 56."
+  body "Block 57."
+  body "Block 58."
+  body "Block 59."
+  body "Block 60."
+host linux desktop
+app area 480 by 2000
+launched at 2026-11-19 09:00:00
+
+refresh
+repeat 10 times, press keys for move up
+press keys for move to line start
+repeat 2 times, press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 50 offset 0 to note 1 block 52 offset 9
+press keys for move blocks up
+expect selection from note 1 block 49 offset 0 to note 1 block 51 offset 9
+press keys for move left
+window placed 480 by 200
+refresh
+repeat 30 times, scroll 10 lines up, refresh
+expect blocks loaded from note 1 block 1 to note 1 block 51 and no others
+expect block reads at launch
+
+press keys for undo
+expect handled
+expect block reads of a note
+expect blocks loaded from note 1 block 1 to note 1 block 60 and no others
+expect selection from note 1 block 50 offset 0 to note 1 block 52 offset 9
+refresh

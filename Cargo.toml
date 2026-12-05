@@ -16,6 +16,7 @@ redundant_imports = "warn"
 redundant_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 unsafe_op_in_unsafe_fn = "warn"
+unnameable_types = "warn"
 unused_lifetimes = "warn"
 
 [workspace.lints.clippy]

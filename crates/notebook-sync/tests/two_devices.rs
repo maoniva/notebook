@@ -1,0 +1,69 @@
+use std::path::PathBuf;
+
+use host_test::TestKeyStore;
+use notebook_store::Save;
+use notebook_sync_contract::{SyncEngine, ToEngine};
+use notebook_test_support::sync_harness::{DeviceEngine, HarnessServer, sync_library_file};
+use notebook_test_support::{ScratchFolder, make_library_file};
+
+use crate::opened_library::opened;
+
+/// Devices A and B, each with a library file of its own, both in the library A started.
+pub struct TwoDevices {
+    _folder: ScratchFolder,
+    pub a_library: PathBuf,
+    pub b_library: PathBuf,
+    pub a_keys: TestKeyStore,
+    pub b_keys: TestKeyStore,
+}
+
+impl TwoDevices {
+    /// A holding `library` and B holding nothing, in the folder named `folder`, once both have synced.
+    pub fn synced(server: &mut HarnessServer, folder: &str, library: Save) -> Self {
+        let folder = ScratchFolder::new(folder).expect("a folder");
+        let a_library = folder.path().join("a.sqlite");
+        let b_library = folder.path().join("b.sqlite");
+        make_library_file(library, &a_library).expect("A's library");
+        make_library_file(Save::default(), &b_library).expect("B's library");
+        let mut a_keys = TestKeyStore::default();
+        let mut b_keys = a_keys.another_device();
+        sync_library_file(&a_library, &mut a_keys, server.contract(), 1)
+            .expect("A starts a library");
+        sync_library_file(&b_library, &mut b_keys, server.contract(), 2).expect("B joins it");
+        Self {
+            _folder: folder,
+            a_library,
+            b_library,
+            a_keys,
+            b_keys,
+        }
+    }
+
+    pub fn a_syncs(&mut self, server: &mut HarnessServer) {
+        sync_library_file(&self.a_library, &mut self.a_keys, server.contract(), 1)
+            .expect("A syncs");
+    }
+
+    pub fn b_syncs(&mut self, server: &mut HarnessServer) {
+        sync_library_file(&self.b_library, &mut self.b_keys, server.contract(), 2)
+            .expect("B syncs");
+    }
+}
+
+/// An engine of the device numbered `seed` on the library file that `part_work` opened, in the foreground.
+pub fn engine_in_foreground(
+    part_work: notebook_store::PartWorkSender,
+    seed: u8,
+) -> (DeviceEngine, SyncEngine) {
+    let (engine, app_end) = DeviceEngine::new(part_work, seed);
+    app_end
+        .send(ToEngine::Foreground)
+        .expect("the engine takes messages");
+    (engine, app_end)
+}
+
+/// Saves `save` to the library file at `library_file`, as its app does after an edit.
+pub fn save_to(library_file: &std::path::Path, save: Save) {
+    let (storage, _part_work) = opened(library_file);
+    crate::opened_library::save(&storage, save);
+}

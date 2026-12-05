@@ -21,18 +21,13 @@ mod sync_tables;
 
 pub use access::SyncAccess;
 pub use account::{AccountReply, AccountRequest};
-pub use joining::{DEVICE_KEY_ACCOUNT, SESSION_RENEWED_BEFORE_MILLISECONDS};
-pub use key_items::KEY_ITEM_FORM;
+pub use key_items::library_key_of;
 pub use part_work::{
-    MergeReading, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord, ReadRecord, ReceiptRecord,
-    RecordToRead, SyncPartWork, SyncPartWorkJob, SyncReceipt,
+    MergeReading, NoteLosingBlocks, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord,
+    ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork, SyncPartWorkJob, SyncReceipt,
 };
-pub use payloads::{PAYLOAD_FORMAT, PayloadProblem, content_from_payload, payload};
+pub use payloads::{PayloadProblem, content_from_payload, payload};
 pub use record_names::{content_of_record_name, record_kind, record_name};
-pub use rounds::{
-    PUSH_PASSES, QUEUE_ROWS_READ, RoundStep, SLICE_ATTEMPTS, SLICE_RECORDS,
-    SYNCING_TOLD_AFTER_MILLISECONDS, SyncRounds,
-};
+pub use rounds::{RoundEnding, RoundStep, SLICE_RECORDS, SyncRounds};
 pub use sources::EngineSources;
-pub use starter::STARTER_NOTEBOOK_NAME;
 pub use sync_tables::{Agreed, JoinedLibrary, SYNC_FILE_PART, StoredSession, SyncLibraryRow};

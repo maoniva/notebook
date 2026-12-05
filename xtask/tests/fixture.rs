@@ -395,7 +395,11 @@ impl Fixture {
     fn write_package(&self, package: &Package) {
         let directory = self.package_directory(&package.name);
         fs::create_dir_all(directory.join("src")).unwrap();
-        fs::write(directory.join("src/lib.rs"), "").unwrap();
+        let mut names = String::new();
+        for dependency in package.dependencies.iter().chain(&package.dev_dependencies) {
+            writeln!(names, "use {} as _;", dependency.replace('-', "_")).unwrap();
+        }
+        fs::write(directory.join("src/lib.rs"), names).unwrap();
         let mut manifest = format!(
             "[package]\nname = \"{}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[dependencies]\n",
             package.name

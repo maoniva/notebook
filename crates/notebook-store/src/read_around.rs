@@ -14,7 +14,8 @@ pub fn read_around(
     in_read_transaction(database, |database| {
         let rows = database.run(
             &format!(
-                "SELECT n.notebook_row, {NOTE_PLACE_COLUMNS} FROM notes AS n WHERE n.id = :note_id"
+                "SELECT n.notebook_row, {NOTE_PLACE_COLUMNS} FROM notes AS n \
+                 WHERE n.id = :note_id AND n.deleted IS NULL"
             ),
             &[(":note_id", id_value(request.note.id()))],
         )?;

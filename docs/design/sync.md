@@ -67,7 +67,8 @@ Each notebook, note and block is one record, named after its kind and its id:
 
 `<id>` is the 16-byte id (`docs/design/storage.md`, "Ids and row numbers") written as a UUID in lowercase
 hexadecimal with hyphens, 8-4-4-4-12, such as `block.0190a4b2-6c00-7000-8000-000000000001`. The Worker allows names of
-up to 160 characters of `A-Za-z0-9._:-` and kinds of up to 16 of `a-z0-9`; the longest name here is 45.
+up to 160 characters of `A-Za-z0-9._:-` whose first is a letter or a digit, and kinds of up to 16 of `a-z0-9` whose
+first is a letter; the longest name here is 45.
 
 - **Glossary words, not abbreviations.** `nb.` and `blk.` save five bytes a record; the name is in every request and
   log, and a reader should not need a key to it.
@@ -340,7 +341,11 @@ the client sends exactly these fields (after the changes in "The server"):
 - **The admission counter is at most 4,294,967,295**, since a proof's info holds it in four bytes; a reply with a
   larger counter is refused as a body that breaks the protocol.
 - **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`
-  creates; with a version it updates and conflicts with any other live version.
+  creates; with a version it updates and conflicts with any other live version. A deletion with a version conflicts
+  with any other live version; with `expectedVersion: null` it deletes the live record whatever its version, and of
+  a record that is missing or already deleted it answers `deleted`. The client sends a deletion with null when it
+  holds no version for the record, as after `generationMismatch`, when the pull from the start forgets every
+  version and keeps every base.
 - **Limits the client keeps**: at most 400 records and 2,000,000 bytes of sealed payloads in one push, below the
   Worker's 400 and 2,097,152, as Solid kept them; a sealed payload of at most 1,048,576 bytes.
 - **Every request** carries `User-Agent: NotebookRust/<version> (sync)`. `workers.dev` refuses some libraries'
@@ -352,8 +357,10 @@ the client sends exactly these fields (after the changes in "The server"):
   developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the local Worker. A program
   built with no address syncs nothing and shows no sync status. `notebook-sync-net`'s `SyncServerAddress::for_program`
   reads both: the address built in is `NOTEBOOK_BUILT_IN_SYNC_SERVER` as the build found it, which a build asked for
-  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build. The bundle and install scripts build with no address
-  unless they are asked for one, so the owner's real library on the Mac is first synced only when the owner says so.
+  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build,
+  where a blank one leaves the address built in. `SyncServerAddress::for_build` makes the choice from the two
+  addresses and the kind of build. The bundle and install scripts build with no address unless they are asked for
+  one, so the owner's real library on the Mac is first synced only when the owner says so.
 
 ## The tables sync adds
 
@@ -552,7 +559,9 @@ to the storage thread, as one request of storage's own did in this note's first 
   sends.
 - **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
   behind it waits well under the 8 ms a slice may take; the
-  speed check measures saves while a pull is applied.
+  speed check measures saves while a pull is applied. The results of a push are stored 64 to a piece, and what a record
+  answered `tombstone` brings back is queued 64 records to a piece. A few pieces
+  are longer still, among them the one statement that starts a pull from 0 ("Pulling") (`docs/not-yet.md`).
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
   statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
   allows (#151).
@@ -569,11 +578,15 @@ its backoff. One round runs at a time; a reason that comes during a round starts
 - **Backoff**: a failed connection retries after 2 s, doubling to 60 s while the app is in front; `retry` waits the
   `retryAfter` the server gave; every other refusal, `internal` and `quotaExceeded` among them, and a reply that
   breaks the protocol double from 30 s to 15 minutes, since the device can do nothing about any of them sooner. A
+  round that fails on the device, in storage or the key store, or on an answer that does not fit what the round asked,
+  waits as a refusal does, from 30 s doubling to 15 minutes. `SyncRounds` says how each round ended
+  (`RoundEnding`), and the sync thread backs off on that, not on the last answer it saw. A
   round that ends without a failure starts the doublings again, and a request answered in a round that then fails
   does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
   once.
-- **At `Background`** the round under way finishes its request, a push starts if the change queue holds rows, and the
-  socket closes. A device syncs only while the app is open.
+- **At `Background`** the round under way finishes, the socket closes, and any wait for a retry is forgotten. Rows
+  that a failed round left in the change queue wait for the next `Saved` or `Foreground`. A device syncs only while
+  the app is open.
 
 ### Pulling
 
@@ -595,8 +608,10 @@ equals the stored one.
   row `unconfirmed` (and, for a generation, forgets every version). Each page's records are then marked as held,
   by name and 64 rows to a piece of part work, before the page is applied, so a record skipped because its version
   equals the stored one, or one this client cannot read, still counts as held. Once the last page is applied, the
-  rows still unconfirmed are read 64 at a time, blocks first, then notes, then notebooks, and applied as pulled
-  deletions; only then is the cursor stored. **Every pull that starts from 0 does this**, a first pull after joining
+  rows still unconfirmed are read 64 at a time, notes first, then blocks, then notebooks, and applied as pulled
+  deletions, so that a note kept for a block this device changed is no longer agreed by the time its other blocks
+  are applied, which keeps them as "kept so before" however many come between (#434); only then is the cursor
+  stored. **Every pull that starts from 0 does this**, a first pull after joining
   too, where no row is unconfirmed, and keeps its cursor back until the end, so a device that crashes part way
   through starts from 0 again rather than keeping a row unconfirmed past the pull that would delete it. A round
   pulls from 0 for a refusal at most once; refused again, it ends "Sync unavailable".
@@ -627,8 +642,13 @@ not taken in.
 4. **The interface thread takes it in**, at the next `WokenByThread`, one remote change a turn. `notebook-app`
    hands it to `notebook-library`, which:
    - **saves first.** When the open library holds an unsaved edit in a note the change names, the note itself or
-     any block of it, or to a notebook it names, it saves those edits now, as an ordinary save, and waits for it as
-     for any save;
+     any block of it, or any unsaved notebook change, it saves now, as an ordinary save, and waits for it as for any
+     save. That save carries every unsaved edit, those in other notes too, as the save due 800 ms after the last
+     edit would; a change that meets no unsaved edit saves nothing (the script
+     `a-remote-change-to-another-note-forces-no-save`). When storage refuses that save, the change still meets an unsaved edit, so the library sends
+     storage nothing of it and answers every item refused: the engine reads and merges them again once the edit is
+     saved (the script `a-remote-change-waits-while-the-save-before-it-is-refused`). Writing the change over the
+     unsaved edit would leave the edit to be saved later over the other device's text;
    - sends storage one `ApplyRemoteChange` request and **waits for its answer**. In one transaction storage writes
      each item whose change number is still the one step 1 read, and removes the queue row that writing it made
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
@@ -662,9 +682,9 @@ against, the row in storage. `notebook-library` holds no merge rule and does not
   one not yet saved would vanish from both, and a notebook then made under the name it held would meet it in one
   save, which storage refuses whole (the generated runs of seeds 1044 and 1045). Such changes are rare, so the
   extra save costs little. The script `an-unsaved-notebook-rename-outlasts-a-remote-change` shows it.
-- **Saving a note's edits, not every edit.** Typing in one note while a large pull applies to others forces no
-  save. A change to the note being typed in forces one save for each remote change that names it, which is one
-  save of the kind the app makes 800 ms after every edit, made sooner.
+- **Saving when an edit is met, not for every change.** Typing in one note while a large pull applies to others
+  forces no save. A change to the note being typed in forces one save for each remote change that names it, which
+  is the save the app makes 800 ms after every edit, of every unsaved edit, made sooner.
 - **The cost** is that such a change reaches the screen one visit to the sync thread later, a few milliseconds, and
   that a person who types into a block without a pause of that length keeps another device's change to the same
   note waiting. Their own text is saved each time, nothing is lost, and the change lands at the first pause.
@@ -716,9 +736,19 @@ and `sync_held` is not used yet (`docs/not-yet.md`).
 
 **A note never holds no block.** Records arrive in the order the other device pushed them, which is notebooks, then
 notes, then blocks, so a note normally arrives before its blocks and a block's replacement in the same push. When a
-page ends with a live note holding no block, as when its blocks were removed on one device and its new ones are still
-on another, the sync thread gives it one empty body block, as an item of a remote change that stays queued, so it is
-pushed like an edit.
+slice leaves a note holding no block, as when its blocks were removed on one device and its new ones are still on
+another, the merge gives it one empty body block, as an item of the slice's own remote change that stays queued, so it
+is pushed like an edit. Only a block that leaves a note can leave it empty: a record of the slice whose copy on this
+device is a block while the server's copy is gone or is in another note. The merge reading reads, for each note not in
+Recently Deleted that such blocks leave, one more of its blocks than leave it, and the merge gives the block when every
+one it read leaves and none comes. The given block is written together with a block that leaves, all or none of
+their run (`RemoteItem::written_with_next`, which chains when that block is already written with another), so
+storage never holds the note empty, whatever stops the round, and a refusal of any sends the slice again. Its id is
+the note's, so two devices that each give the same note one give it the same block; when this device holds a change to
+that id, such as its deletion, the item carries that change number, and when the slice removes that very block, the
+removal becomes the empty block instead. When a block of that id is in another note, on this device or in the slice,
+as when one device moved the note's given block away, the given block takes a new id from the rounds' random source
+instead, so the moved block keeps its text; two devices that both give it then give the note two empty blocks.
 
 ### Pushing
 
@@ -728,7 +758,8 @@ pushed like an edit.
    by the queue rule. A record with no row and no base never reached the server: settled the same way.
 3. **Build a batch** of at most 400 records and 2,000,000 sealed bytes: saves of notebooks, then notes, then blocks,
    so the other device meets each before what names it; then deletions, in the order of "Deleting". A record held
-   as a newer format is left out.
+   as a newer format is left out, and so is one sealed past 1,048,576 bytes, which stays queued. A record that would
+   take a batch past 2,000,000 sealed bytes closes it and goes in the next pass.
 4. **Seal and send.** Each save's `expectedVersion` is its base version, or null when it has none.
 5. **Each result:**
 
@@ -811,6 +842,9 @@ and a block's place.
    becomes a new block with a new id right after it, with its kind, indent and checked. Its order key is
    `between(server block's key, the next block's key)`.
 
+With no base, a block's text follows these rules against empty text, not the no-base rule of a plain field: equal
+texts are kept, one side's empty text gives the other's, and two other texts keep both.
+
 - **Why keep both.** No merge rule may lose text the person typed. Overlapping edits have no merge that keeps both
   meanings, and two blocks show each version whole, for the person to choose.
 - **Characters, not bytes,** so an edit never splits a character and the result is UTF-8; offsets are counted in
@@ -859,19 +893,44 @@ every device. A merge is not a person's change, so it never sets modified to now
 
 The deleted state is a plain field, with two exceptions:
 
-1. If one side moved the note to Recently Deleted and the other side edited it (its modified changed from the base),
-   the note is not deleted. Every save of a block changes its note's modified, so an edit to any block shows here.
-   A merge keeps the later modified and never sets it to now, so an edit merged with a later edit of the same note
-   elsewhere leaves the note as the server holds it, and only the block is pushed. So a device that moved the note
-   to Recently Deleted also counts as an edit a block of that note it pulls from another device whose payload
-   differs from what it agreed for the block: the note is not deleted (#161, "How a slice uses the rules").
+1. If one side moved the note to Recently Deleted and the other side edited it in its notebook (its modified changed
+   from the base, and neither the base nor that side is deleted), the note is not deleted. Every save of a block
+   changes its note's modified, so an edit to any block shows here. A merge keeps the later modified and never sets
+   it to now, so an edit merged with a later edit of the same note elsewhere leaves the note as the server holds it,
+   and only the block is pushed. So a device that moved the note to Recently Deleted also counts as an edit a block
+   of that note it pulls from another device whose payload differs from what it agreed for the block: the note is
+   not deleted (#161, "How a slice uses the rules"). That rule of the engine for a pulled block is separate from
+   this exception and does not look at the base's deleted state: a note in Recently Deleted cannot be edited, so a
+   block changed elsewhere was edited in its notebook, on a device that had not yet pulled the move. When the base
+   here is already deleted, that device's note arrives not deleted, a restore against this base, so exception 2
+   gives the same result; the engine only reaches it before the note arrives.
 2. If one side deleted it and the other restored it, it is not deleted.
 
 - **Why.** A move to Recently Deleted is a step a person can undo, an edit made elsewhere is work they meant to
   keep, and a note left in Recently Deleted would hide that work. Restoring is the one wrong outcome that is cheap:
   the person can delete it again.
-- Generated: over every combination of base, local and remote of {not deleted, deleted at t1, deleted at t2} and
-  modified {unchanged, changed}, the table above.
+- **An edit made in Recently Deleted keeps it there.** When the base is already deleted, one side deleted it again at
+  a new time and the other edited it where it was, both sides hold the note in Recently Deleted, so no work is hidden:
+  the note stays deleted, at the time that changed.
+
+In the table, `-` is not deleted, `t1` and `t2` deleted at those times, and `edited` a modified changed from the base.
+Each row holds with local and remote swapped, but for a clash of two times, which takes the server's.
+
+| Base | Local | Remote | Merged | Why |
+|---|---|---|---|---|
+| `-` | `-` | `-` | `-` | Unchanged |
+| `-` | `t1` | `-` | `t1` | Changed on one side |
+| `-` | `t1`, edited or not | `-` edited | `-` | Exception 1 |
+| `-` | `t1` | `t1` edited | `t1` | Changed alike |
+| `-` | `t1` | `t2` | `t2`, the server's | A clash |
+| `t1` | `t1`, edited or not | `t1`, edited or not | `t1` | Unchanged |
+| `t1` | `-`, edited or not | `t1`, edited or not | `-` | Changed on one side |
+| `t1` | `-` | `-` edited | `-` | Changed alike |
+| `t1` | `-`, edited or not | `t2`, edited or not | `-` | Exception 2 |
+| `t1` | `t2`, edited or not | `t1`, edited or not | `t2` | Changed on one side; an edit in Recently Deleted |
+| `t1` | `t2` edited | `t2` | `t2` | Changed alike |
+
+- Literal rows of this table, every row an exception touches among them, are the test.
 
 ### Notebook names: the later notebook is numbered
 
@@ -917,7 +976,7 @@ slice holds a notebook, every notebook with its change number.
 - **The block that keeps this device's version** beside an overlapping edit is a new item, staying queued, before
   the block. Its id takes the time of the block whose version it keeps and random bytes from the rounds' source.
   Its key comes after the block's, and before a block this device moved away from that key. The two are written
-  together or not at all (`RemoteItem::written_with_next`): storage refuses both when it refuses either, as when a
+  together or not at all (`RemoteItem::written_with_next`): storage refuses all of a run when it refuses one, as when a
   save just before the change put a new block at the kept block's key, so the server's text never replaces this
   device's while this device's is refused. Both are then read and merged again, and the kept block takes a place
   that is free (#267; the script `overlapping-edit-kept-when-an-unsaved-block-takes-its-place`).
@@ -925,9 +984,10 @@ slice holds a notebook, every notebook with its change number.
   the slice, the merge does not move it; storage refuses whichever item meets it first, and reading again finds
   the slice as written.
 - **A block another device changed, in a note this device moved to Recently Deleted** and still has queued, is an
-  edit of the note ("A note's deleted state"). The merge reads the note beside each pulled block, and the note
-  becomes not deleted: in its own merge when the slice brings the note's record new, and otherwise as an item of its
-  own before the slice's records, staying queued only when it then differs from what was agreed, with nothing new
+  edit of the note in its notebook, whatever the base's deleted state, since a note in Recently Deleted cannot be
+  edited ("A note's deleted state", under exception 1). The merge reads the note beside each pulled block, and the
+  note becomes not deleted: in its own merge when the slice brings the note's record new, and otherwise as an item of
+  its own before the slice's records, staying queued only when it then differs from what was agreed, with nothing new
   agreed. A block this device wrote itself, or whose payload is what it agreed, is no edit.
 - **With no base**, the deleted state is a plain field like the others: the server's copy wins a clash.
 - **Formats differ from Solid's.** Solid gave a clash of formats over one word to the server's copy; here each format
@@ -950,12 +1010,20 @@ are (`docs/not-yet.md`).
 | Remove a block by an edit, such as joining two blocks | An edit to that block | The block comes back |
 | Delete a note or a block for good | No edit | Deleted |
 
-**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the
-edited record against its base version and is answered `tombstone(version)`, the deletion's own version; it pushes the
-record again against that version, and the Worker brings it back under its name ("The server"). It does the same, in
-the same pass, for every record the edited one needs that it holds: the note's other blocks, the note, and the note's
-notebook. Other devices pull them as new records. No id changes, so no undo step, selection or saved anchor needs
-mapping, and no alias table exists.
+**An edit that meets a permanent delete comes back under the same ids.** The device holding the edit pushes the edited
+record against its base version and is answered `tombstone(version)`, the deletion's own version; it stores that version
+with an empty base, which no payload equals, as the server holds no copy to merge against, and pushes the record again
+against it, and the Worker brings it back under its name ("The server"). Once the reply is stored it queues what the
+record needs that it holds: for a block, its note; for a note, its notebook and every block agreed for it, in part work
+of at most 64 records a piece. Each is queued with its version forgotten and its base kept, so the next push sends it
+with no expected version: the server answers `tombstone` for one it deleted, which comes back the same way, and
+`conflict` for one still live, which merges against its base as any conflict does, so a note's live blocks edited
+elsewhere keep their merge. A note answered `tombstone` this way queues its own blocks in turn, so a block whose note
+was deleted too brings back the whole note. The tombstone's version of the record that started it is stored only by the
+last piece, so a round that ends before then sends the record against its old version again, is answered `tombstone`
+again, and queues the rest again. Within a round a block or notebook already queued so brings nothing more back. Other
+devices pull them as new records. No id changes, so no undo step, selection or saved anchor needs mapping, and no alias
+table exists.
 
 - **Why bring it back.** The edit is work the person meant to keep. Giving the note new ids, as Solid did, would also
   keep the work, at the cost of remapping every id the device holds; the same ids need no remap.
@@ -981,9 +1049,11 @@ base otherwise, none staying queued (#268; the scripts `a-block-kept-beside-brin
 `...-after-a-crash` and `a-block-kept-beside-in-a-later-slice-brings-back-a-note-deleted-for-good`). The merge
 reads the note beside each pulled block, and, when it is gone here and queued, its notebook and its agreed blocks.
 
-**A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change
-queue) is not applied: the record stays, and is pushed as above. Otherwise the record is removed, a note with its
-blocks, and its `sync_records` row with it.
+**A pulled deletion** of a record that this device has queued (its row or any record it needs is in the change queue) is
+not applied: the record stays, and is pushed as above. So is the deletion of a block whose note stays for a block of
+its own that this device changed, when the note's deletion is in the same page or was kept before, so that the note comes back whole whether
+the deletion is pulled before the edit is pushed or after. Otherwise the record is removed, a note with its blocks, and
+its `sync_records` row with it.
 
 **What #155 built of this.** In `notebook-sync`, as the scripts `edit-meets-*`, `restore-and-permanent-delete-*` and
 `note-moved-while-edited-*` of `notebook-test-support` show on two devices:
@@ -994,7 +1064,9 @@ blocks, and its `sync_records` row with it.
   this device deleted, from their bases, as items of the same remote change, not queued, with nothing new agreed.
 - **A pulled deletion is kept**, its record staying queued with nothing agreed, when this device changed it; when it
   is a block whose note this device changed and the server deleted (in the same page, or kept so before); when it is
-  a note one of whose blocks is queued; and when it is a notebook that still holds a note. Kept records are pushed
+  a note one of whose blocks this device changed, by the test a block's own deletion uses (its payload differs from
+  its base), so that a note and its blocks are kept or removed together, and a block queued only because joining
+  queued every record keeps no note (#433); and when it is a notebook that still holds a note. Kept records are pushed
   with no expected version, answered `tombstone(version)`, which `write_version` stores with an empty base, and sent
   again against it. Storage queues an item that stays queued even when writing it changes nothing, so a block that
   comes back unchanged is pushed too.
@@ -1213,7 +1285,9 @@ given up is shut at once.
 
 A program's engine joins on its own (#158): the sync thread runs `notebook-sync`'s rounds, which ask the key store
 through the app and the server through `RoundStep::Account`, and takes the time and random bytes from the system
-(`notebook-sync-net`'s `SystemSources`). It reads the key store again at each `Foreground` and every
+(`notebook-sync-net`'s `SystemSources`). It waits for its backoffs and its reads of the key store by a
+`SyncThreadClock`, the system's in a program and one the test moves in `notebook-sync-net`'s tests, which run it
+against a scripted server on a local port. It reads the key store again at each `Foreground` and every
 `KEY_STORE_READ_INTERVAL` (10 minutes) while the app is in front, and opens the socket again on whichever library
 the device is signed in to after joining another or signing in again. A socket's `libraryDeleted` or
 `unauthorized` asks for a round, whose requests then meet `notFound` or `unauthorized` and act on it.
@@ -1223,16 +1297,23 @@ It never writes a notebook, note or block: those go through the interface thread
 `notebook-sync`'s rounds give each piece of part work as plain data, and its module of statements runs it against a
 `PartTransaction`, so the thread and the harness run the same ones:
 
-| Part work | Answer |
+| Part work (`SyncPartWork`) | Answer |
 |---|---|
-| `ReadSyncLibrary` | The row of `sync_library` |
-| `WriteSyncLibrary { … }` | Done |
-| `ReadForMerge { names }` | Each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
-| `ReadChangeQueue { after, count }` | Up to `count` queue rows, oldest first, with what each names, its base and version |
-| `RecordsPushed { results }` | Bases and versions written, queue rows settled |
-| `QueueEverything` | Every notebook, note and block queued; versions forgotten |
-| `MarkUnconfirmed`, `RecordsGone { names }` | For a pull from 0 |
-| `Hold { … }`, `ReadHeld`, `Release { names }` | `sync_held` |
+| `ReadSyncLibrary` | `SyncLibrary`: the row of `sync_library`, the library, device, session and library left |
+| `JoinLibrary(JoinedLibrary)` | `Joined { starter }`: the file pointed at the library with a cursor at its start, every version forgotten, every base kept and every notebook, note and block queued; the device's untouched starter notebook, if it had one |
+| `WriteSession(StoredSession)` | `Done`: the session kept |
+| `ForgetLeftLibrary` | `Done`: the younger library left forgotten |
+| `ReadStarterToDrop(NotebookId)` | `StarterToDrop`: what dropping the starter notebook removes, blocks first, each with its change number |
+| `ReadCursor` | `Cursor`: the pull cursor, or none before the first page |
+| `WriteCursor(Cursor)` | `Done` |
+| `ReadForMerge(Vec<RecordToRead>)` | `ForMerge`: each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
+| `ReadChangeQueue { after, count }` | `ChangeQueue`: up to `count` queue rows after `after`, oldest first, each with what it names, its base and version, and whether its deletion is held back behind its parent's |
+| `RecordsPushed(Vec<PushedRecord>)` | `Done`: per record, a base and version written and the queue row settled, the queue row settled and what was agreed forgotten if asked, a version moved, or a tombstone's version with an empty base |
+| `QueueBesideTombstone { record, version, after }` | `QueuedBeside`: the records queued beside a record answered `tombstone`, a piece at a time, and the tombstone's version once every one is |
+| `StartPullFromStart { generation, forget_versions }` | `Done`: the cursor at the start of `generation`, every record agreed unconfirmed, and every version forgotten if asked |
+| `ConfirmRecords(Vec<ContentId>)` | `Done`: the records seen by a pull from the start confirmed |
+| `ReadUnconfirmed { after, count }` | `Unconfirmed`: up to `count` records still unconfirmed, notes first, then blocks, then notebooks |
+| `Hold { … }`, `ReadHeld`, `Release { names }` | Not built: `sync_held` is in `docs/not-yet.md` (#276) |
 
 The key store is reached through the host, which answers on the interface thread, so its requests pass through the
 app, as every host service does.
@@ -1388,9 +1469,9 @@ real library key.
 **A developer's address syncs through the test key stores (#164).** A program syncs through the app's own key
 stores only with the address built in. With an address from `NOTEBOOK_SYNC_SERVER`, which only a developer build
 reads, `notebook-desktop` and `notebook-ios` pass the test key stores' names, and `notebook-ios-scenarios`, which
-reads the variable in any build, always passes them: `start_program_sync` says where its address came from
-(`AddressSource`), and the program chooses the names by it. So a developer's run against a local or deployed Worker
-never reads or writes the person's real library key, on any host; on Linux its keys are in `test-library-keys` in
+reads the variable in any build in its own `start_sync_with_the_address_in_the_environment`, always passes them:
+`start_program_sync` says where its address came from (`AddressSource`), and the program chooses the names by it.
+So a developer's run against a local or deployed Worker never reads or writes the person's real library key, on any host; on Linux its keys are in `test-library-keys` in
 the data folder. The test programs on the Mac and the iPhone, bundled as `com.maoniva.notebook.scenarios` beside the
 app, claim the keychain access group of `com.maoniva.notebook.test`, never the app's, so iCloud Keychain carries a
 test library key between them and no further (`tools/bundle-mac-linux.sh` and `tools/bundle-ios-linux.sh`,
@@ -1567,11 +1648,15 @@ from a seeded source.
 | 20 a deleted library answers `notFound` on every route and its socket closes with `libraryDeleted` | changed: deletion in place of reset |
 | 21 a push by another device sends `changesAvailable` | ported |
 | 24 throttling refuses pull and push with a delay; 25 the quota refuses only pushes | ported |
-| 26 a pull whose reply never arrives gives no part of a page, and the next pull gives the whole page | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client |
+| 26 a pull of 401 records whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole first page of 400, its cursor and `moreComing`, then the last page: a pull that moved the server's state fails it | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client, whose answer is a whole page or none by its type, which gives the "no part of a page" half |
 | 28 a save against the tombstone's version brings the record back under its name | new |
 | 29 two admissions at once both succeed, one after reading the counter again | new |
-| 30 a claim retried answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
+| 30 a claim retried by an admitted device, the one that made the library or one admitted by its proof, answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter and admits nobody | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
 | 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
+| 37 a device keeps its eight newest challenges: of nine a millisecond apart, the first no longer opens a session | new: the cap of the Worker's `Devices`, which the in-memory server keeps too |
+| 38 a socket opened with a token that is no session is told `unauthorized` and closed with 4401; 39 once a ready socket's session has expired, the next push by another device closes it the same way, in place of `changesAvailable` | new: the two places the Worker's `Sockets` refuses a socket |
+| 40 a cursor ahead of the library's last change is `cursorExpired`; 41 a pull from 0 whose first page ends below the tombstone floor keeps going while its cursor carries the current floor, and is `cursorExpired` once the floor moves again; 42 three records of 700,000 bytes come in two pages; 43 a fetch of three such records answers the first two; 44 once a tombstone is pruned, a save against its version is `notFound` and a create is `saved` | new: the Worker's rules on cursors, pages and fetches that the in-memory server keeps too |
+| 45 a deletion with no expected version deletes the live record whatever its version | new: the rule of a deletion with null under "Talking to the server" |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
 How the contract runs (#152):
@@ -1584,7 +1669,9 @@ How the contract runs (#152):
   real Worker with the test hooks of "Changed") under `wrangler dev` on a free port, and runs the same scenarios in
   `sync-test-server`'s tests through a plain HTTP/1.1 client and WebSocket client on `std::net`, which need no TLS
   and no heavy library. The clock is the test build's `/__test/clock/<ms>` and the bytes its
-  `/__test/used-bytes/<library>`; a lost reply is read and thrown away by the client. The test build has one clock,
+  `/__test/used-bytes/<library>`. Both clients reach them through one wrapper, `sync_test_server::contract`'s
+  `WorkerTestBuild`, which calls the hooks and loses a reply: the client reads the reply and the wrapper answers
+  `NoReply` in its place. The test build has one clock,
   so the scenarios run one at a time (the `sync-worker` profile of `.config/nextest.toml`), and the default profile
   leaves them out.
 - **The network client against the Worker**: the same task runs every scenario once more through `notebook-sync-net`'s

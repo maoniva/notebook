@@ -1,0 +1,88 @@
+# Once storage refuses a read, the library stops: it sends storage nothing more, a save included. An edit made after
+# it stays unsaved, so a close request keeps the window open, trying the save again every 500 ms, and closes it only
+# 5 s after the request, as when storage refuses saves (`close-retries-refused-saves`).
+
+note
+  body "Block 1 of the long note."
+  body "Block 2 of the long note."
+  body "Block 3 of the long note."
+  body "Block 4 of the long note."
+  body "Block 5 of the long note."
+  body "Block 6 of the long note."
+  body "Block 7 of the long note."
+  body "Block 8 of the long note."
+  body "Block 9 of the long note."
+  body "Block 10 of the long note."
+  body "Block 11 of the long note."
+  body "Block 12 of the long note."
+  body "Block 13 of the long note."
+  body "Block 14 of the long note."
+  body "Block 15 of the long note."
+  body "Block 16 of the long note."
+  body "Block 17 of the long note."
+  body "Block 18 of the long note."
+  body "Block 19 of the long note."
+  body "Block 20 of the long note."
+  body "Block 21 of the long note."
+  body "Block 22 of the long note."
+  body "Block 23 of the long note."
+  body "Block 24 of the long note."
+  body "Block 25 of the long note."
+  body "Block 26 of the long note."
+  body "Block 27 of the long note."
+  body "Block 28 of the long note."
+  body "Block 29 of the long note."
+  body "Block 30 of the long note."
+  body "Block 31 of the long note."
+  body "Block 32 of the long note."
+  body "Block 33 of the long note."
+  body "Block 34 of the long note."
+  body "Block 35 of the long note."
+  body "Block 36 of the long note."
+  body "Block 37 of the long note."
+  body "Block 38 of the long note."
+  body "Block 39 of the long note."
+  body "Block 40 of the long note."
+  body "Block 41 of the long note."
+  body "Block 42 of the long note."
+  body "Block 43 of the long note."
+  body "Block 44 of the long note."
+  body "Block 45 of the long note."
+  body "Block 46 of the long note."
+  body "Block 47 of the long note."
+  body "Block 48 of the long note."
+  body "Block 49 of the long note."
+  body "Block 50 of the long note."
+  body "Block 51 of the long note."
+  body "Block 52 of the long note."
+  body "Block 53 of the long note."
+  body "Block 54 of the long note."
+  body "Block 55 of the long note."
+  body "Block 56 of the long note."
+  body "Block 57 of the long note."
+  body "Block 58 of the long note."
+  body "Block 59 of the long note."
+  body "Block 60 of the long note."
+host linux desktop
+app area 480 by 200
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block reads at launch
+storage refuses reads of blocks
+scroll 4 lines up
+refresh
+expect block reads backward of 9 blocks
+
+type " Typed."
+wait 800 ms
+expect saves none
+close window
+expect saves none
+expect window stays open
+wait 4999 ms
+expect saves none
+expect window stays open
+wait 1 ms
+expect window closes
+refresh

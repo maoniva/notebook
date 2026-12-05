@@ -24,6 +24,23 @@ impl ScriptRun {
         ))
     }
 
+    pub(super) fn check_no_block_loaded_twice(&self) -> Result<(), String> {
+        let loaded = self.host.app().loaded_blocks();
+        let twice: Vec<String> = loaded
+            .iter()
+            .enumerate()
+            .filter(|&(place, block)| loaded[..place].contains(block))
+            .map(|(_, block)| self.named(*block))
+            .collect();
+        if twice.is_empty() {
+            return Ok(());
+        }
+        Err(format!(
+            "expected no block loaded twice, but {} is",
+            twice.join(", ")
+        ))
+    }
+
     fn named(&self, block: BlockId) -> String {
         self.names.name_of(block).map_or_else(
             || "a block the library does not name".to_owned(),

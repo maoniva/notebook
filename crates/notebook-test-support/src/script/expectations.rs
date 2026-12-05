@@ -37,6 +37,7 @@ pub enum Expectation {
     Caret(PositionName),
     BlocksLoaded(BlockName, BlockName),
     OnlyBlocksLoaded(BlockName, BlockName),
+    NoBlockLoadedTwice,
     Selection {
         anchor: PositionName,
         head: PositionName,

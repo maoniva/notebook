@@ -1285,7 +1285,8 @@ in about 10 ms. The storage thread does nothing else meanwhile (`docs/not-yet.md
 240 notes and 20,152 blocks, took 0.37 s; the app can remove the notes over several saves and the notebook in the
 last, with no change to a table.
 
-A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
+A save that fails rolls back whole and is answered as failed with SQLite's message, even when the `ROLLBACK` after it
+fails too, as it does when SQLite has already rolled the transaction back by itself (`docs/not-yet.md`). `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
 
 ## Talking to the database
@@ -1696,6 +1697,11 @@ CREATE TABLE file_parts (
   missing steps run in the order the parts were named, each step in one write transaction with its new version
   written to `file_parts`, so a step that fails leaves the part at the version before it and refuses the file.
 - **A part the program does not name is left alone**, its tables and its row kept.
+- **At `OpenToRead`**, which opens the file through a read-only connection for a tool that reports on it, such as
+  `read-sync-library`, nothing runs: a file that is not a library of `LIBRARY_FILE_VERSION` is refused
+  (`StoreError::NotALibrary`, `NewerVersion` or `OlderVersionToRead`), as is one whose named part is not at the
+  program's version (`NewerFilePart` or `OlderFilePartToRead`). Part work on it runs in a read transaction, and a
+  request or part work that writes fails, so the file is left as it was, even while a program holds it.
 - **No copy is kept for a part's step.** A file whose own version is raised is copied first ("Upgrading a file"); a
   part's tables hold nothing that is not rebuildable from its server, as the sync engine's do.
 - **A part's crate has the test storage has** for its own tables: a list of each version's hash of its tables'
@@ -1732,6 +1738,10 @@ pub trait PartWork: Send {
 | `read_content(ContentId)` | A `StoredContent`: the notebook, note or block as stored (`NotebookToPut`, `NoteToPut` or `NoteBlock`), or none, and its change number when queued |
 | `read_note_blocks(NoteId)` | Every block of a note, in order |
 | `read_block_at_order_key(NoteId, &OrderKey)` | The block of a note holding an order key, if one does |
+| `read_order_key_after(NoteId, &OrderKey)` | The order key of the block of a note right after an order key, if one comes after it |
+| `read_notebook_holds_notes(NotebookId)` | Whether a notebook holds any note; a note in Recently Deleted counts, since removing the notebook would take it too |
+| `read_notebooks()` | Every notebook, as a `NotebookToPut`, by id |
+| `read_notebook_notes(NotebookId)` | Every note of a notebook, in Recently Deleted or not, by id |
 | `read_change_queue(after, count)` | Up to `count` `QueuedChange`s whose number is after `after`, oldest first, each with what it names as stored now, or none when it was removed |
 | `settle_change(ContentId, ChangeNumber)` | Settles a row by the queue rule, and says whether it was removed |
 | `queue_everything()` | Every notebook, then every note, then every block queued with a new number, each kind in row order |
@@ -1753,11 +1763,14 @@ nothing of the engine's:
 | `receipt: Box<dyn RemoteChangeReceipt>` | The engine's work, `run(&mut PartTransaction, written: &[ContentId])`, which storage runs after the items, told which were written |
 
 In one write transaction storage takes the items in order. Each whose change number is still the one read is
-written inside a savepoint: a notebook and a note by the save's own puts, a block by the save's upsert without freeing
-its place, a removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
+written inside a savepoint: a note by the save's own put, a notebook by a put that, unlike the save's, also writes
+the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, a
+removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
 block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
-the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
-removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
+the item is refused with those whose number moved. Any other failure of the database, such as a full disk, is
+answered with its message and rolls the whole change back, as is a broken rule whose rollback to the savepoint
+fails. A written item's queue row, which its own trigger raised,
+is removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
 **A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
 whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of
@@ -1777,8 +1790,9 @@ is gone, so the open library follows the change without another read.
 Storage's tests, on real files, show an item not queued written and left unqueued, one that stays queued keeping its
 row, one whose number moved refused while the rest are written, a held place and a missing note refused, a receipt
 that fails leaving nothing written, and the notes of the answer (`notebook-store-sqlite`'s `remote_change.rs`). They
-count the statements that write `blocks`: one for a slice of four block puts, one for the same slice with one block
-whose number moved, and five for one with a block at a held place (the one statement, then each item).
+count the statements sent to write `blocks`, whether or not they write a row: one for a slice of four block puts, one
+for the same slice with one block whose number moved, and five for one with a block at a held place, first or later in
+the run (the one statement, then each item).
 `notebook-sync`'s `applying_a_slice.rs` shows the engine's receipt landing in the same transaction.
 
 ## Rebuilding
@@ -1799,10 +1813,11 @@ UPDATE saved_viewport_anchors SET height_above_in_note = NULL, environment_row =
 DELETE FROM layout_environments;
 ```
 
-Saved heights then come back as notes are laid out. A storage test writes generated blocks through saves, runs
-these statements, and checks that `block_count`, `text_bytes`, the heading counts and the previews are what the
-triggers had kept, and that a search finds what it found before. `:whitespace` stands for the list of characters
-in "The note preview". Rebuilding the search index of the large generated library took 79 ms.
+Saved heights then come back as notes are laid out. Storage tests write blocks through saves, run these statements,
+and check that `block_count`, `text_bytes` and the heading counts (`notebook-store-sqlite`'s `rebuilding.rs`) and the
+previews (its `note_preview.rs`) are what the triggers had kept, and that a search finds what it found before, with
+every statement run whole in one run (`rebuilding.rs`). `:whitespace` stands for the list of characters in "The note
+preview". Rebuilding the search index of the large generated library took 79 ms.
 
 ## What sync will need
 

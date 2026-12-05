@@ -79,12 +79,12 @@ impl FormattedText {
             let next = byte + character.len_utf8();
             match spans.last_mut() {
                 Some(span) if span.end.get() == byte && span.formats == formats => {
-                    span.end = offset(&text, next);
+                    span.end = text_offset(&text, next);
                 }
                 _ if formats.is_none() => {}
                 _ => spans.push(Span {
-                    start: offset(&text, byte),
-                    end: offset(&text, next),
+                    start: text_offset(&text, byte),
+                    end: text_offset(&text, next),
                     formats,
                 }),
             }
@@ -208,7 +208,7 @@ fn diagonal_start(
     by_insertion.max(by_deletion)
 }
 
-fn offset(text: &str, byte: usize) -> TextOffset {
+fn text_offset(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).unwrap_or_else(|_| TextOffset::end_of(text))
 }
 

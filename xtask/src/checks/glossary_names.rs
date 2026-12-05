@@ -1,6 +1,7 @@
 use ra_ap_rustc_lexer::TokenKind;
 
 use crate::checks::{Check, Violation, line_violation};
+use crate::source_files::{SourceFile, SourceToken};
 use crate::tracked_files::is_repository_top;
 use crate::workspace::Workspace;
 
@@ -9,7 +10,8 @@ pub const CHECK: Check = Check {
     rule: 22,
     summary: "no identifier holds the words a GLOSSARY.md entry keeps out of code",
     limits: Some(
-        "names a macro puts together from pieces, and words in comments, string literals and Markdown",
+        "names a macro puts together from pieces, words in comments, string literals and Markdown, and a function \
+         giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)",
     ),
     reads_docs: true,
     run,
@@ -23,6 +25,8 @@ const TERM_START: &str = "**";
 const TERM_END: &str = "**:";
 const RAW_IDENTIFIER_START: &str = "r#";
 const PLURAL_ENDINGS: [&str; 2] = ["s", "es"];
+const BARE_OFFSET_NAMES: [&str; 2] = ["offset", "offsets"];
+const TEXT_OFFSET_TYPE: &str = "TextOffset";
 
 struct KeptOutFragment {
     words: Vec<String>,
@@ -30,20 +34,27 @@ struct KeptOutFragment {
 }
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
-    let glossary = match std::fs::read_to_string(workspace.root().join(GLOSSARY_FILE)) {
-        Ok(glossary) => glossary,
+    let fragments = match std::fs::read_to_string(workspace.root().join(GLOSSARY_FILE)) {
+        Ok(glossary) => read_fragments(&glossary)?,
         Err(error) if is_repository_top(workspace.root()) => {
             return Err(format!(
                 "{GLOSSARY_FILE} cannot be read in a git repository, which holds one: {error}"
             ));
         }
-        Err(_) => return Ok(Vec::new()),
+        Err(_) => Vec::new(),
     };
-    let fragments = read_fragments(&glossary)?;
     let mut violations = Vec::new();
     for file in &workspace.source_files()?.rust {
+        let tokens = file.code_tokens();
+        for (line, name) in functions_giving_a_text_offset(file, &tokens) {
+            let problem = format!(
+                "names the function {name}, which gives a {TEXT_OFFSET_TYPE}; \"offset\" on its own is a word \
+                 {GLOSSARY_FILE} avoids for a text offset, so the name is text_{name}"
+            );
+            violations.push(line_violation(RULE, &file.path, line, &problem));
+        }
         let mut reported: Vec<(usize, &str)> = Vec::new();
-        for token in file.code_tokens() {
+        for token in tokens {
             if !matches!(token.kind, TokenKind::Ident | TokenKind::RawIdent) {
                 continue;
             }
@@ -58,6 +69,121 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
         }
     }
     Ok(violations)
+}
+
+fn functions_giving_a_text_offset<'a>(
+    file: &'a SourceFile,
+    tokens: &[SourceToken],
+) -> Vec<(usize, &'a str)> {
+    let text = |at: usize| tokens.get(at).map_or("", |token| file.token_text(token));
+    let mut found = Vec::new();
+    let mut in_text_offset_impl: Vec<bool> = Vec::new();
+    let mut impl_start = None;
+    for at in 0..tokens.len() {
+        let self_is_text_offset = in_text_offset_impl.last().copied().unwrap_or(false);
+        match text(at) {
+            "impl" if starts_an_item(at.checked_sub(1).map_or("", text)) => {
+                impl_start = Some(at);
+            }
+            "{" => {
+                in_text_offset_impl.push(impl_start.take().map_or(self_is_text_offset, |start| {
+                    impl_type_is_text_offset(&text, start, at)
+                }))
+            }
+            "}" => {
+                in_text_offset_impl.pop();
+            }
+            "fn" if BARE_OFFSET_NAMES.contains(&text(at + 1))
+                && gives_a_text_offset(&text, at + 2, self_is_text_offset) =>
+            {
+                found.push((tokens[at + 1].line, file.token_text(&tokens[at + 1])));
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+fn starts_an_item(before: &str) -> bool {
+    matches!(before, "" | "}" | ";" | "]" | "{" | "unsafe")
+}
+
+fn impl_type_is_text_offset<'t>(
+    text: &impl Fn(usize) -> &'t str,
+    start: usize,
+    end: usize,
+) -> bool {
+    let mut type_start = start + 1;
+    if text(type_start) == "<" {
+        type_start = after_closing(text, type_start, "<", ">");
+    }
+    if let Some(for_at) = (type_start..end).find(|&place| text(place) == "for") {
+        type_start = for_at + 1;
+    }
+    let type_end = (type_start..end)
+        .find(|&place| matches!(text(place), "<" | "where"))
+        .unwrap_or(end);
+    (type_start..type_end)
+        .last()
+        .is_some_and(|place| text(place) == TEXT_OFFSET_TYPE)
+}
+
+fn gives_a_text_offset<'t>(
+    text: &impl Fn(usize) -> &'t str,
+    after_name: usize,
+    self_is_text_offset: bool,
+) -> bool {
+    let mut place = after_name;
+    if text(place) == "<" {
+        place = after_closing(text, place, "<", ">");
+    }
+    if text(place) != "(" {
+        return false;
+    }
+    place = after_closing(text, place, "(", ")");
+    if text(place) != "-" || text(place + 1) != ">" {
+        return false;
+    }
+    place += 2;
+    let mut depth = 0_usize;
+    loop {
+        match text(place) {
+            "" => return false,
+            "(" | "[" | "<" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            ">" if text(place - 1) != "-" => depth = depth.saturating_sub(1),
+            "{" | ";" | "where" if depth == 0 => return false,
+            TEXT_OFFSET_TYPE => return true,
+            "Self" if self_is_text_offset => return true,
+            _ => {}
+        }
+        place += 1;
+    }
+}
+
+fn after_closing<'t>(
+    text: &impl Fn(usize) -> &'t str,
+    open_at: usize,
+    open: &str,
+    close: &str,
+) -> usize {
+    let mut depth = 0_usize;
+    let mut place = open_at;
+    loop {
+        let token = text(place);
+        if token.is_empty() {
+            return place;
+        }
+        if token == open {
+            depth += 1;
+        } else if token == close && !(close == ">" && text(place - 1) == "-") {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return place + 1;
+            }
+        }
+        place += 1;
+    }
 }
 
 fn identifier_problem(identifier: &str, fragments: &[KeptOutFragment]) -> Option<String> {
