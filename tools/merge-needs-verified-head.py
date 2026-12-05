@@ -48,7 +48,8 @@ AUTO_MERGE_REFUSED = (
     "an auto-merge merges whatever is pushed later, which verify has not passed on; merge the verified head "
     "without auto"
 )
-COMMAND_SEPARATORS ={"&&", "||", ";", "|", "&", "(", ")", ";;", "\n"}
+COMMAND_SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", ";;", "\n"}
+REDIRECTION = re.compile(r"[&]?[<>]+[&]?")
 MERGE_ROUTE = re.compile(r"pulls/[^/\s]+/merge|mergePullRequest|enablePullRequestAutoMerge", re.IGNORECASE)
 
 
@@ -78,11 +79,21 @@ def simple_commands(command: str) -> list[list[str]]:
     lexer = shlex.shlex(command.replace("`", " ; "), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     commands: list[list[str]] = [[]]
-    for word in lexer:
+    words = list(lexer)
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if REDIRECTION.fullmatch(word):
+            descriptor = commands[-1][-1] if commands[-1] else ""
+            if descriptor.isdigit() and re.search(rf"(?<![\w-]){descriptor}{re.escape(word)}", command):
+                commands[-1].pop()
+            index += 2
+            continue
         if word in COMMAND_SEPARATORS:
             commands.append([])
         else:
             commands[-1].append(word)
+        index += 1
     return [words for words in commands if words]
 
 

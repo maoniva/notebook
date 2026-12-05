@@ -488,3 +488,20 @@ fn a_merge_inside_backticks_is_checked() {
     assert_eq!(backticks, (2, refused));
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_redirection_is_not_read_as_the_pull_request() {
+    let (folder, refused) = unverified_pull_request("redirections");
+
+    let outcomes = [
+        outcome_of(&folder, "gh pr merge --squash 2>&1"),
+        outcome_of(&folder, "gh pr merge --squash > merge.log"),
+        outcome_of(&folder, "gh pr merge --squash 2>/dev/null"),
+    ];
+
+    assert_eq!(
+        outcomes,
+        [(2, refused.clone()), (2, refused.clone()), (2, refused)]
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
