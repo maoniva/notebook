@@ -1216,7 +1216,7 @@ and a check keeps every crate but them, the programs and the test-only crates fr
 
 | To the app | What the app does |
 |---|---|
-| `Status(SyncStatus)` | Shows the sync status |
+| `Status(SyncStatus)` | Keeps it as the newest sync status |
 | `RemoteChange { change, remote_change }` | Takes it in ("Applying a slice") |
 | `AskKeyStore(KeyStoreRequest)` | Sends the host service, and passes its reply back |
 
@@ -1224,8 +1224,7 @@ and a check keeps every crate but them, the programs and the test-only crates fr
   never waits, messages are taken when the interface thread is woken, and the app hands the link a function that
   wakes it, which calls the host's `ThreadWaker` (`docs/design/host-contract.md`, "Wakes from another thread").
 - **The program makes the engine and hands the app its end**, as it starts the storage thread and hands the app
-  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status
-  is shown. The app sends `Close` in place of the first `Foreground` when the host's `secrets` ability is
+  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status. The app sends `Close` in place of the first `Foreground` when the host's `secrets` ability is
   `Unavailable`.
 - **The rules of the contract**, which every engine keeps:
   - it starts nothing before the first `Foreground`, and sends nothing after `Close`;
@@ -1486,9 +1485,9 @@ test library key between them and no further (`tools/bundle-mac-linux.sh` and `t
 
 ## The sync status
 
-A short line at the foot of the notes sidebar, in the secondary text colour, never a dialog. The engine reports the
-state as the sync contract's `SyncStatus`, and the notes sidebar holds the words. When more than one state holds, the
-first in this table is shown:
+The engine reports the state as the sync contract's `SyncStatus`, and the app keeps the newest. Nothing shows it for
+now (#511, `docs/not-yet.md`); the words below are what a way of showing it would say, as the notes sidebar's line
+did, never a dialog. When more than one state holds, the first in this table is the one told:
 
 | State | Shown when | Words |
 |---|---|---|
@@ -1499,8 +1498,8 @@ first in this table is shown:
 | Not read, newer | `sync_held` holds a record in a newer format | Some changes couldn’t be read. Update the app to see them. |
 | Up to date | Nothing above: the change queue is empty, and the last pull reached the end of the library | Up to date |
 
-- **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the line flicker.
-  While it waits, the line keeps what it showed.
+- **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the status flicker.
+  While it waits, the status stays what it was.
 - **How the engine tells it.** A round tells nothing as it starts. It tells `Syncing` at its first step once it has
   pulled a page that holds records or deletions, or sent a push, and `SYNCING_TOLD_AFTER_MILLISECONDS` (1,000) have
   passed on the engine's clock since it started; at once when it points the file at a library it joins or starts
@@ -1509,8 +1508,8 @@ first in this table is shown:
   single request that takes longer shows "Syncing…" only once it is answered (`docs/not-yet.md`).
 - **The punctuation is typographic**: the dash is U+2013 with a space each side, the ellipsis U+2026, the
   apostrophe U+2019.
-- The status is part of what a script reads: `expect sync status "Up to date"`.
-- A device with no key store or no server address shows no line.
+- The status is part of what a script reads: `expect sync status up to date`.
+- A device with no key store or no server address holds no status.
 
 ## The server
 

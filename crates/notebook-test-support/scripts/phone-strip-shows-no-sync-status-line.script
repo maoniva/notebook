@@ -1,0 +1,25 @@
+# On the iPhone the strip shows no sync status line for now (docs/not-yet.md): with a status told, nothing lies above
+# the strip's foot, and the search field and New Note keep their places.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+sync engine scripted
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+sync engine sends status newer format
+refresh
+expect sync status newer format
+expect no text "Sync Status"
+expect text field "Search" at 16 706, 301 by 46
+expect button "New Note" at 329 706, 46 by 46

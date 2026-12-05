@@ -1,0 +1,25 @@
+# The notes sidebar shows no sync status line for now (docs/not-yet.md): whatever status the engine tells, the app
+# keeps it and draws the foot of the sidebar as it does with none, and the notebook switcher keeps the foot.
+library notebooks
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+sync engine scripted
+
+refresh
+expect sync status none
+expect menu button "Journal" at 12 762, 226 by 28
+
+sync engine sends status up to date
+refresh
+expect sync status up to date
+expect no text "Sync Status"
+expect menu button "Journal" at 12 762, 226 by 28
+expect drawn in 18 770 232 by 30 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill pane border 249 0 1 by 800, shadow row shadow 12 762 226 by 28 radius 14 drop 6 blur 16, rounded rect row fill 12 762 226 by 28 radius 14, stroke row edge 12 762 226 by 28 width 1, text ink 24.59 771.27 42.12 by 8.88 "Inter Regular" opsz 14 wght 600 size 12 baseline 780, text secondary ink 74.6 771.15 40.88 by 8.99 "Inter Regular" size 12 baseline 780, stroke secondary ink 217.06 771.81 5.88 by 8.38 width 0.88 and no others
+
+sync engine sends status newer format
+refresh
+expect sync status newer format
+expect no text "Sync Status"
+expect menu button "Journal" at 12 762, 226 by 28

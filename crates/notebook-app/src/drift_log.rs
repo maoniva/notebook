@@ -9,6 +9,8 @@ use host_contract::{
 
 use interface_kit::DescribesControls;
 
+use notebook_sync_contract::SyncStatus;
+
 use crate::{DrawnPlaces, Drift, NotebookApp};
 
 /// A [`NotebookApp`] that writes how far a block drifted in each frame it draws.
@@ -17,8 +19,9 @@ use crate::{DrawnPlaces, Drift, NotebookApp};
 /// scroll since the frame before: a line `frame drift: pixels=<n>`, 0 when none drifted. For every frame it writes
 /// how much of the viewport's height it drew as paper in place of blocks not laid out yet: a line
 /// `frame paper in place of blocks: pixels=<n>`. Each frame drawn at another viewport offset than the frame before,
-/// the first among them, writes it: a line `viewport offset: pixels=<n>`. Each frame whose sync status line says other words than the frame
-/// before writes them too, as `sync status: <words>`, so a run shows how far sync got. Each frame that draws the
+/// the first among them, writes it: a line `viewport offset: pixels=<n>`. Each frame after the engine told another sync status than the frame
+/// before writes it too, as `sync status: <status>` by its name in the sync contract, such as `UpToDate`, so a run
+/// shows how far sync got. Each frame that draws the
 /// list item a list drag lifted at another place than the frame before writes `lifted item drawn at <x> <y>`, the top
 /// left corner of its first block in whole pixels of the app area, and the first frame after with none writes
 /// `no lifted item`, so a run of the real program sees where a lifted item is drawn, as a script does.
@@ -35,7 +38,7 @@ pub struct DriftLog {
     destination: Box<dyn Write>,
     last_places: Option<DrawnPlaces>,
     last_viewport_offset: Option<u64>,
-    last_sync_status_line: Option<&'static str>,
+    last_sync_status: Option<SyncStatus>,
     last_lifted_item: Option<Point>,
     last_controls: Option<String>,
 }
@@ -58,7 +61,7 @@ impl DriftLog {
             destination,
             last_places: None,
             last_viewport_offset: None,
-            last_sync_status_line: None,
+            last_sync_status: None,
             last_lifted_item: None,
             last_controls: None,
         }
@@ -158,12 +161,12 @@ impl App for DriftLog {
         .unwrap_or_default();
         self.last_places = Some(places);
         self.write_viewport_offset();
-        let sync_status_line = self.app.sync_status_line();
-        if sync_status_line != self.last_sync_status_line {
-            if let Some(words) = sync_status_line {
-                writeln!(self.destination, "sync status: {words}").unwrap_or_default();
+        let sync_status = self.app.sync_status();
+        if sync_status != self.last_sync_status {
+            if let Some(status) = sync_status {
+                writeln!(self.destination, "sync status: {status:?}").unwrap_or_default();
             }
-            self.last_sync_status_line = sync_status_line;
+            self.last_sync_status = sync_status;
         }
         self.write_lifted_item();
         self.write_controls();

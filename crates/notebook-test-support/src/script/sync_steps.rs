@@ -13,8 +13,8 @@ pub enum SyncStep {
         device: Option<String>,
         end: RoundEnd,
     },
-    /// The words of the sync status line, or none.
-    ExpectSyncStatus(Option<String>),
+    /// The newest sync status the app was told, or none.
+    ExpectSyncStatus(Option<SyncStatus>),
     /// Each status the device's engine told its app in its last round, in order.
     ExpectRoundStatuses(Vec<SyncStatus>),
     /// The scripted sync engine sends the app this status.
@@ -172,16 +172,10 @@ fn read_expect_sync_status(values: &mut Values) -> Result<Step, String> {
         values.exactly("none")?;
         return Ok(Step::Sync(SyncStep::ExpectSyncStatus(None)));
     }
-    let words = values.word("the sync status line's words in quotes, or none")?;
-    if !words.quoted {
-        return Err(format!(
-            "expected the sync status line's words in quotes, or none, but found {}",
-            words.text
-        ));
-    }
-    Ok(Step::Sync(SyncStep::ExpectSyncStatus(Some(
-        words.text.clone(),
-    ))))
+    Ok(Step::Sync(SyncStep::ExpectSyncStatus(Some(values.one_of(
+        "a sync status: up to date, syncing, offline, unavailable, some unreadable or newer format, or none",
+        SYNC_STATUSES,
+    )?))))
 }
 
 fn read_expect_round_statuses(values: &mut Values) -> Result<Step, String> {

@@ -439,8 +439,8 @@ _Avoid_: Remote patch, incoming patch, server update
 _Not in code_: remote patch, incoming patch, server update
 
 **Sync status**:
-What the line at the foot of the notes sidebar says about sync: up to date, syncing, offline, sync unavailable, or
-some changes not read.
+How sync stands, as the engine tells the app: up to date, syncing, offline, sync unavailable, or some changes not
+read. Nothing shows it for now (`docs/not-yet.md`).
 _Avoid_: Sync state, connection
 _Not in code_: sync state
 

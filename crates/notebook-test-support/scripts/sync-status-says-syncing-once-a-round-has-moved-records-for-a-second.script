@@ -16,7 +16,7 @@ on A: wait 800 ms
 on A: expect saves saved
 sync A with each request taking 600 ms
 on A: expect sync statuses told in the last round syncing, up to date
-on A: expect sync status "Up to date"
+on A: expect sync status up to date
 
 sync A with each request taking 600 ms
 on A: expect sync statuses told in the last round none

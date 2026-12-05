@@ -97,7 +97,7 @@ impl SyncEngineLink for StatusesHandedOn {
 }
 
 #[test]
-fn the_drift_log_writes_the_sync_status_line_each_time_it_changes() {
+fn the_drift_log_writes_the_sync_status_each_time_it_changes() {
     let test_folder = new_test_folder();
     let path = test_folder.path().join("library.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
@@ -128,13 +128,7 @@ fn the_drift_log_writes_the_sync_status_line_each_time_it_changes() {
         .lines()
         .filter(|line| line.starts_with("sync status"))
         .collect();
-    assert_eq!(
-        statuses,
-        [
-            "sync status: Syncing\u{2026}",
-            "sync status: Offline \u{2013} changes will sync when you\u{2019}re connected"
-        ]
-    );
+    assert_eq!(statuses, ["sync status: Syncing", "sync status: Offline"]);
 }
 
 #[test]

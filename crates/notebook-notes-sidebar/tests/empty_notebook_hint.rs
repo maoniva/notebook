@@ -16,7 +16,6 @@ fn words_of_an_empty_notebook(
         NoteListPlace {
             content,
             shown: content,
-            sync_status_band: 0.0,
             bands: NoteListBands::Beside,
         },
         0,
