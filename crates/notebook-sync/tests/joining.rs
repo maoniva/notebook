@@ -276,18 +276,15 @@ fn a_device_key_item_of_another_form_is_not_taken_and_the_round_fails_on_the_dev
     assert_eq!(asked(&done), []);
 }
 
-#[test]
-fn a_library_key_of_another_form_is_skipped_and_the_device_starts_a_library() {
+fn a_library_key_item_skipped_starts_a_library(folder_name: &str, item: Vec<u8>) {
     let mut server = HarnessServer::default();
-    let folder = ScratchFolder::new("tests/joining-key-item-of-another-form").expect("a folder");
+    let folder = ScratchFolder::new(folder_name).expect("a folder");
     let mut keys = TestKeyStore::default();
-    let mut other_form = vec![2];
-    other_form.extend_from_slice(&[7; 16]);
     write_key_store_item(
         &mut keys,
         KeyStore::LibraryKeys,
         &library(LIBRARY_HELD_BY_NO_SERVER_AND_OLDER_THAN_ANY).to_text(),
-        other_form,
+        item,
     );
     let mut device = LaunchedDevice::on(&empty_library_file(&folder, "a.sqlite"), 1);
 
@@ -311,6 +308,23 @@ fn a_library_key_of_another_form_is_skipped_and_the_device_starts_a_library() {
             Asked::Session(started),
         ]
     );
+}
+
+#[test]
+fn a_library_key_of_another_form_is_skipped_and_the_device_starts_a_library() {
+    let mut other_form = vec![2];
+    other_form.extend_from_slice(&[7; 16]);
+    a_library_key_item_skipped_starts_a_library(
+        "tests/joining-key-item-of-another-form",
+        other_form,
+    );
+}
+
+#[test]
+fn a_library_key_of_the_form_but_one_byte_short_is_skipped_and_the_device_starts_a_library() {
+    let mut short = vec![1];
+    short.extend_from_slice(&[7; 15]);
+    a_library_key_item_skipped_starts_a_library("tests/joining-key-item-one-byte-short", short);
 }
 
 #[test]
