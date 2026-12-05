@@ -408,7 +408,14 @@ fn key_and_frame(log: &mut String, key: &TypedKey) {
     }
 }
 
+const SELECT_ALL_KEYS: &str = "key pressed: since_start_ms=0.000 unix_ms=5010.000 handled_ms=0.100\n\
+                               key pressed: since_start_ms=0.000 unix_ms=5020.000 handled_ms=900.000\n";
+
 fn typing_log(last_key: KeyFrames) -> String {
+    typing_log_with_select_all_keys(last_key, SELECT_ALL_KEYS)
+}
+
+fn typing_log_with_select_all_keys(last_key: KeyFrames, select_all_keys: &str) -> String {
     let mut log = "launch started: unix_ms=1000.000\n".to_owned() + &frame(1, 1050.0, 20.0, 6.0);
     log.push_str("typing started: unix_ms=2000.000 keys=20 milliseconds_apart=50\n");
     for number in 0..20 {
@@ -430,8 +437,7 @@ fn typing_log(last_key: KeyFrames) -> String {
     }
     log.push_str("typing stopped: unix_ms=3100.000\n");
     log.push_str("select all started: unix_ms=5000.000\n");
-    log.push_str("key pressed: since_start_ms=0.000 unix_ms=5010.000 handled_ms=0.100\n");
-    log.push_str("key pressed: since_start_ms=0.000 unix_ms=5020.000 handled_ms=900.000\n");
+    log.push_str(select_all_keys);
     log.push_str(&frame(1, 6220.0, 290.0, 9.0));
     log + "select all stopped: unix_ms=7000.000\n"
 }
@@ -462,6 +468,45 @@ fn the_typing_report_holds_each_key_and_its_frame_to_the_budgets_and_times_selec
          Select All in the 8,200-block note: 1200.0 ms from the key to its frame, of which handling the key took \
          900.0 ms, the frame's app part 290.0 ms, and drawing it on the graphics card and presenting it 9.0 ms\n"
     );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_select_all_key_timed_before_its_start_on_another_clock_is_not_its_key() {
+    let outcome = Fixture::new("speed_typing_select_all_before")
+        .file(
+            "logs/typing/typing.log",
+            &typing_log_with_select_all_keys(
+                ONE_FRAME,
+                "key pressed: since_start_ms=0.000 unix_ms=4999.500 handled_ms=900.000\n",
+            ),
+        )
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(
+        outcome
+            .output
+            .ends_with("cannot measure: Select All has no key pressed\n")
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_select_all_key_timed_at_its_start_on_the_same_clock_is_its_key() {
+    let outcome = Fixture::new("speed_typing_select_all_at_start")
+        .file(
+            "logs/typing/typing.log",
+            &typing_log_with_select_all_keys(
+                ONE_FRAME,
+                "key pressed: since_start_ms=0.000 unix_ms=5000.000 handled_ms=900.000\n",
+            ),
+        )
+        .speed(&["typing", "--logs", "logs"]);
+
+    assert!(outcome.output.ends_with(
+        "Select All in the 8,200-block note: 1220.0 ms from the key to its frame, of which handling the key took \
+         900.0 ms, the frame's app part 290.0 ms, and drawing it on the graphics card and presenting it 9.0 ms\n"
+    ));
     assert!(outcome.succeeded);
 }
 
