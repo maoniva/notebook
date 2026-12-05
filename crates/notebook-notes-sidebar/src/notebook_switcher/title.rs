@@ -5,7 +5,7 @@ use crate::theme::{
     TITLE_COUNT_GAP, TITLE_COUNT_ROOM_BELOW, TITLE_LEAST_SCALE, TITLE_NAME, TITLE_SHRINKS_OVER,
     TITLE_SIDE_ROOM, TITLE_TOP,
 };
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use interface_kit::{Picture, PictureStep};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
@@ -142,10 +142,7 @@ impl NotebookSwitcher {
                     items.push(item.clone());
                 }
             }
-            opacity => items.push(DisplayItem::Faded {
-                opacity,
-                items: count,
-            }),
+            opacity => items.push(DisplayItem::Group(Group::new(count).faded(opacity))),
         }
     }
 }

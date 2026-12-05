@@ -9,7 +9,7 @@ mod frame_renderer;
 
 pub use colour::Colour;
 pub use display_list::{
-    DisplayItem, DisplayList, Glyph, GlyphRun, Path, PathStep, RoundedRectShadow,
+    DisplayItem, DisplayList, Glyph, GlyphRun, Group, Layer, Path, PathStep, RoundedRectShadow,
 };
 pub use font_data::FontData;
 pub use font_variation::VariationAxisValue;

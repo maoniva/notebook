@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
+use drawing::{DisplayItem, DisplayList, Group, RoundedRectShadow};
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::HostTime;
 use text_layout::TextColours;
@@ -40,21 +40,10 @@ impl<K: MenuItemKey> Menu<K> {
         }
         let mut items = DisplayList::new();
         self.draw_panels(&mut items);
-        if !whole {
-            let mut scaled = DisplayList::new();
-            scaled.push(DisplayItem::Scaled {
-                scaling: Scaling {
-                    about: self.grows_from,
-                    factor: look.scale,
-                },
-                items,
-            });
-            items = scaled;
-        }
-        display_list.push(DisplayItem::Faded {
-            opacity: look.opacity,
-            items,
-        });
+        let scaling = Scaling::new(self.grows_from, look.scale);
+        display_list.push(DisplayItem::Group(
+            Group::new(items).scaled(scaling).faded(look.opacity),
+        ));
     }
 
     fn draw_panels(&self, display_list: &mut DisplayList) {

@@ -1,4 +1,6 @@
-use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
+use drawing::{
+    Colour, DisplayItem, DisplayList, GlyphRun, Group, Path, PathStep, RoundedRectShadow,
+};
 use geometry::{Point, Rect, Scale};
 use skia_safe::font::Edging;
 use skia_safe::gradient::{Colors, Gradient, Interpolation, shaders};
@@ -59,23 +61,34 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
                 draw_items(canvas, typefaces, items);
                 canvas.restore();
             }
-            DisplayItem::Faded { opacity, items } => {
-                canvas.save_layer_alpha(None, (*opacity).into());
-                draw_items(canvas, typefaces, items);
-                canvas.restore();
-            }
-            DisplayItem::Scaled { scaling, items } => {
-                canvas.save();
-                canvas.translate((scaling.about.x, scaling.about.y));
-                canvas.scale((scaling.factor, scaling.factor));
-                canvas.translate((-scaling.about.x, -scaling.about.y));
-                draw_items(canvas, typefaces, items);
-                canvas.restore();
-            }
+            DisplayItem::Group(group) => draw_group(canvas, typefaces, group),
             DisplayItem::RoundedRectShadow(shadow) => fill_shadow(canvas, shadow),
             DisplayItem::GlyphRun(glyph_run) => fill_glyph_run(canvas, typefaces, glyph_run),
         }
     }
+}
+
+fn draw_group(canvas: &Canvas, typefaces: &mut Typefaces, group: &Group) {
+    if group.opacity == u8::MAX {
+        canvas.save();
+    } else {
+        canvas.save_layer_alpha(None, group.opacity.into());
+    }
+    canvas.translate((group.offset.x, group.offset.y));
+    let Group { scaling, turn, .. } = group;
+    if !scaling.is_none() {
+        canvas.translate((scaling.about.x, scaling.about.y));
+        canvas.scale((scaling.factor, scaling.factor));
+        canvas.translate((-scaling.about.x, -scaling.about.y));
+    }
+    if !turn.is_none() {
+        canvas.rotate(
+            turn.degrees,
+            Some(skia_safe::Point::new(turn.about.x, turn.about.y)),
+        );
+    }
+    draw_items(canvas, typefaces, &group.items);
+    canvas.restore();
 }
 
 fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {

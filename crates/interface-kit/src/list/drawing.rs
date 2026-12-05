@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList, Group, Path, PathStep};
 use geometry::{Point, Rect, Size};
 use text_layout::TextColours;
 
@@ -63,10 +63,9 @@ impl List {
             return;
         }
         let shown = (1.0 - below).clamp(0.0, 1.0) * f64::from(u8::MAX);
-        items.push(DisplayItem::Faded {
-            opacity: geometry::opacity_nearest(shown),
-            items: row_items,
-        });
+        items.push(DisplayItem::Group(
+            Group::new(row_items).faded(geometry::opacity_nearest(shown)),
+        ));
     }
 
     fn corner_radius(&self) -> f32 {
