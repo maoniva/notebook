@@ -201,10 +201,9 @@ none of which is on an `ssh` command's `PATH`.
   with Skia on Metal and glyphs by Core Text, so every comparison with a stored image, which holds FreeType's glyphs,
   is skipped there and counted in the last line (`docs/design/scripts.md`, "Stored images"). A script whose app area
   is taller than the display's 900 points fails there.
-- `rsync -a`, which `tools/sync-mac.sh` vendors the crates with, compares files by size and time alone, so on 4
-  December 2026 a vendored file differed on the Mac although the copy on Linux was right, and every build there failed
-  with "the listed checksum ... has changed". Copy the folder again with `rsync -a --checksum --delete
-  /var/tmp/notebook-rust/mac-vendor/ avinoam.local:/var/tmp/notebook-rust/vendor/`.
+- `tools/sync-mac.sh` copies the vendored crates with `rsync --checksum`: compared by size and time alone, as plain
+  `rsync -a` does, a vendored file differed on the Mac on 4 December 2026 although the copy on Linux was right, and
+  every build there failed with "the listed checksum ... has changed".
 - From a batch started with `nohup`, `livetree task drive` fails before running any script: it refuses to nest the
   display lease `tools/drive-mac.sh` takes inside its own task. Run `tools/drive-mac.sh [script-name ...]` directly
   there, which leases the display itself.
