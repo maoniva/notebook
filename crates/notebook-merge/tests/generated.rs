@@ -145,12 +145,77 @@ fn block_of(characters: &Characters, fields: &Fields) -> NoteBlock {
     }
 }
 
-fn characters_of(note_block: &NoteBlock) -> BTreeMap<char, isize> {
-    let mut counts = BTreeMap::new();
-    for character in note_block.block.text().chars() {
-        *counts.entry(character).or_insert(0) += 1;
+struct ReducedEdit {
+    start: usize,
+    end: usize,
+    inserted: Vec<char>,
+    could_lie: std::ops::Range<usize>,
+}
+
+fn reduced_edit(base: &NoteBlock, side: &NoteBlock) -> ReducedEdit {
+    let base: Vec<char> = base.block.text().chars().collect();
+    let side: Vec<char> = side.block.text().chars().collect();
+    let start = base
+        .iter()
+        .zip(&side)
+        .take_while(|(base, side)| base == side)
+        .count();
+    let end_length = base[start..]
+        .iter()
+        .rev()
+        .zip(side[start..].iter().rev())
+        .take_while(|(base, side)| base == side)
+        .count();
+    let end = base.len() - end_length;
+    let inserted = side[start..side.len() - end_length].to_vec();
+    let edit_characters: BTreeSet<char> =
+        base[start..end].iter().chain(&inserted).copied().collect();
+    let slides_over = |place: usize| edit_characters.contains(&base[place]);
+    let lowest_start = (0..start)
+        .rev()
+        .take_while(|&place| slides_over(place))
+        .last()
+        .unwrap_or(start);
+    let highest_end = (end..base.len())
+        .take_while(|&place| slides_over(place))
+        .last()
+        .map_or(end, |place| place + 1);
+    ReducedEdit {
+        start,
+        end,
+        inserted,
+        could_lie: lowest_start..highest_end,
     }
-    counts
+}
+
+impl ReducedEdit {
+    const fn is_empty(&self) -> bool {
+        self.start == self.end && self.inserted.is_empty()
+    }
+
+    const fn lies_apart_from(&self, other: &Self) -> bool {
+        self.could_lie.end < other.could_lie.start || other.could_lie.end < self.could_lie.start
+    }
+
+    fn inserted_text(&self) -> String {
+        self.inserted.iter().collect()
+    }
+}
+
+fn with_both_edits(base: &NoteBlock, first: &ReducedEdit, second: &ReducedEdit) -> String {
+    let (earlier, later) = if first.start < second.start {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    let base: Vec<char> = base.block.text().chars().collect();
+    base[..earlier.start]
+        .iter()
+        .chain(&earlier.inserted)
+        .chain(&base[earlier.end..later.start])
+        .chain(&later.inserted)
+        .chain(&base[later.end..])
+        .collect()
 }
 
 fn some_three_blocks() -> impl Strategy<Value = (NoteBlock, NoteBlock, NoteBlock)> {
@@ -194,20 +259,32 @@ fn a_block_merge_loses_no_text_and_gives_the_same_text_in_either_order() {
     check(&some_three_blocks(), |(base, local, remote)| {
         let merge = merge_block(Some(&base), &local, &remote);
         prop_assert_eq!(&merge, &merge_block(Some(&base), &local, &remote));
+        let local_edit = reduced_edit(&base, &local);
+        let remote_edit = reduced_edit(&base, &remote);
+        if local_edit.is_empty() || remote_edit.is_empty() {
+            let BlockMerge::Merged(merged) = &merge else {
+                return Err(TestCaseError::fail("an unchanged side kept both blocks"));
+            };
+            let changed = if local_edit.is_empty() {
+                &remote
+            } else {
+                &local
+            };
+            prop_assert_eq!(merged.block.text(), changed.block.text());
+        }
+        if local_edit.lies_apart_from(&remote_edit) {
+            let BlockMerge::Merged(merged) = &merge else {
+                return Err(TestCaseError::fail("edits that lie apart kept both blocks"));
+            };
+            prop_assert_eq!(
+                merged.block.text(),
+                with_both_edits(&base, &local_edit, &remote_edit)
+            );
+        }
         match merge {
-            BlockMerge::Merged(merged) if local.block.text() == remote.block.text() => {
-                prop_assert_eq!(merged.block.text(), local.block.text());
-            }
             BlockMerge::Merged(merged) => {
-                let mut expected = characters_of(&local);
-                for (character, count) in characters_of(&remote) {
-                    *expected.entry(character).or_insert(0) += count;
-                }
-                for (character, count) in characters_of(&base) {
-                    *expected.entry(character).or_insert(0) -= count;
-                }
-                expected.retain(|_, count| *count != 0);
-                prop_assert_eq!(characters_of(&merged), expected);
+                prop_assert!(merged.block.text().contains(&local_edit.inserted_text()));
+                prop_assert!(merged.block.text().contains(&remote_edit.inserted_text()));
                 if let BlockMerge::Merged(swapped) = merge_block(Some(&base), &remote, &local) {
                     prop_assert_eq!(swapped.block.text(), merged.block.text());
                 } else {
