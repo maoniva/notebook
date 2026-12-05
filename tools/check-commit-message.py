@@ -24,6 +24,7 @@ import argparse
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 EXPECTED_VALUE_WORDS = "Expected value:"
@@ -209,7 +210,7 @@ def removed_assertions(name_status: str, base: str, commit: str | None) -> list[
     """The assertions taken out of tests that were there before and are still there, and not put back, however laid
     out, in any test the commit changes."""
     fields = name_status.split("\0")
-    kept: set[str] = set()
+    kept: Counter[str] = Counter()
     before: list[tuple[str, str, bool]] = []
     index = 0
     while index < len(fields) and fields[index]:
@@ -223,12 +224,15 @@ def removed_assertions(name_status: str, base: str, commit: str | None) -> list[
             kept.update(assertion_key(found) for found in assertions(file_at(commit or "", paths[-1]), rust))
         if status == "M" or status[0] == "R":
             before.append((paths[0], file_at(base, paths[0]), rust))
-    return [
-        (path, re.sub(r"\s+", " ", found))
-        for path, text, rust in before
-        for found in assertions(text, rust)
-        if assertion_key(found) not in kept
-    ]
+    removed = []
+    for path, text, rust in before:
+        for found in assertions(text, rust):
+            key = assertion_key(found)
+            if kept[key] > 0:
+                kept[key] -= 1
+            else:
+                removed.append((path, re.sub(r"\s+", " ", found)))
+    return removed
 
 
 def expected_value_changes(base: str, commit: str | None) -> list[str]:
