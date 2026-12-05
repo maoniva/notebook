@@ -13,13 +13,21 @@ type PullAnswer<'a> =
     Box<dyn FnMut(&mut MemoryServer, SignedIn, &PullRequest) -> ServerAnswer<PullReply> + 'a>;
 type PushAnswer<'a> =
     Box<dyn FnMut(&mut MemoryServer, SignedIn, &PushRequest) -> ServerAnswer<PushReply> + 'a>;
+type ClaimAnswer<'a> =
+    Box<dyn FnMut(&mut MemoryServer, LibraryId, &ClaimRequest) -> ServerAnswer<LibraryReply> + 'a>;
+type AdmitAnswer<'a> = Box<
+    dyn FnMut(&mut MemoryServer, LibraryId, &AdmissionRequest) -> ServerAnswer<AdmissionCounterReply>
+        + 'a,
+>;
 
-/// The in-memory server, but that each pull is answered by `pull` and each push by `push`, which may ask the server or
-/// not.
+/// The in-memory server, but that each pull, push, claim and admission is answered by a closure of its own, which may
+/// ask the server or not.
 pub struct AnsweredBy<'a> {
     server: &'a mut MemoryServer,
     pull: PullAnswer<'a>,
     push: PushAnswer<'a>,
+    claim: ClaimAnswer<'a>,
+    admit: AdmitAnswer<'a>,
 }
 
 impl<'a> AnsweredBy<'a> {
@@ -29,6 +37,8 @@ impl<'a> AnsweredBy<'a> {
             server,
             pull: Box::new(MemoryServer::pull),
             push: Box::new(MemoryServer::push),
+            claim: Box::new(MemoryServer::claim),
+            admit: Box::new(MemoryServer::admit),
         }
     }
 
@@ -55,9 +65,39 @@ impl<'a> AnsweredBy<'a> {
     }
 }
 
+impl<'a> AnsweredBy<'a> {
+    /// The same, but that `claim` answers each claim.
+    pub fn claims(
+        self,
+        claim: impl FnMut(&mut MemoryServer, LibraryId, &ClaimRequest) -> ServerAnswer<LibraryReply>
+        + 'a,
+    ) -> Self {
+        Self {
+            claim: Box::new(claim),
+            ..self
+        }
+    }
+
+    /// The same, but that `admit` answers each admission.
+    pub fn admits(
+        self,
+        admit: impl FnMut(
+            &mut MemoryServer,
+            LibraryId,
+            &AdmissionRequest,
+        ) -> ServerAnswer<AdmissionCounterReply>
+        + 'a,
+    ) -> Self {
+        Self {
+            admit: Box::new(admit),
+            ..self
+        }
+    }
+}
+
 impl SyncServer for AnsweredBy<'_> {
     fn claim(&mut self, library: LibraryId, request: &ClaimRequest) -> ServerAnswer<LibraryReply> {
-        self.server.claim(library, request)
+        (self.claim)(self.server, library, request)
     }
 
     fn admission_counter(&mut self, library: LibraryId) -> ServerAnswer<AdmissionCounterReply> {
@@ -69,7 +109,7 @@ impl SyncServer for AnsweredBy<'_> {
         library: LibraryId,
         request: &AdmissionRequest,
     ) -> ServerAnswer<AdmissionCounterReply> {
-        self.server.admit(library, request)
+        (self.admit)(self.server, library, request)
     }
 
     fn challenge(
