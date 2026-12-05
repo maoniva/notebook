@@ -39,7 +39,7 @@ mod warm_up_frame;
 pub use graphics_card::{
     Card, CardChoice, FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP,
     GraphicsCardRenderer, GraphicsCardSurface, GraphicsCardUnavailable, NotPresented,
-    NotPresentedInARow, PreparationTimes, RendererPreparation, WindowHandles,
+    NotPresentedInARow, PreparationTimes, RendererPreparation, SwapchainStatus, WindowHandles,
 };
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]

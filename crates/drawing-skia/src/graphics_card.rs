@@ -18,7 +18,7 @@ use crate::{Image, ImageSize};
 
 pub use crate::not_presented::{
     FRAMES_MADE_AGAIN_BEFORE_GIVING_UP, FRAMES_REFUSED_BEFORE_GIVING_UP, NotPresented,
-    NotPresentedInARow,
+    NotPresentedInARow, SwapchainStatus,
 };
 
 pub use crate::vulkan::{Card, CardChoice, WindowHandles};
@@ -344,7 +344,13 @@ fn not_presented_after(failure: SwapchainFailure) -> NotPresented {
     if failure == SwapchainFailure::DeviceLost {
         NotPresented::DeviceLost(failure.name())
     } else {
-        NotPresented::NoSwapchainImage(failure.name())
+        NotPresented::NoSwapchainImage(match failure {
+            SwapchainFailure::OutOfDate => SwapchainStatus::OutOfDate,
+            SwapchainFailure::SurfaceLost => SwapchainStatus::SurfaceLost,
+            SwapchainFailure::DeviceLost | SwapchainFailure::Failed(_) => {
+                SwapchainStatus::Failed(failure.name())
+            }
+        })
     }
 }
 

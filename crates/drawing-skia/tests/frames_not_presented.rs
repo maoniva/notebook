@@ -1,4 +1,4 @@
-use drawing_skia::{NotPresented, NotPresentedInARow};
+use drawing_skia::{NotPresented, NotPresentedInARow, SwapchainStatus};
 
 const fn refused(refused: u32) -> NotPresentedInARow {
     NotPresentedInARow {
@@ -68,8 +68,8 @@ fn a_window_with_no_area_waits_for_a_resize_however_long_it_lasts() {
 
 #[test]
 fn a_swapchain_out_of_date_or_a_lost_surface_counts_apart_from_the_refusals() {
-    let out_of_date = NotPresented::NoSwapchainImage("OutOfDate".to_owned());
-    let surface_lost = NotPresented::NoSwapchainImage("SurfaceLost".to_owned());
+    let out_of_date = NotPresented::NoSwapchainImage(SwapchainStatus::OutOfDate);
+    let surface_lost = NotPresented::NoSwapchainImage(SwapchainStatus::SurfaceLost);
     let before = NotPresentedInARow {
         refused: 119,
         made_again: 7,
@@ -98,7 +98,8 @@ fn a_refusal_adds_one_to_the_refusals_in_a_row_and_a_window_with_no_area_starts_
 {
     let refused_frame =
         NotPresented::Refused("Vulkan made no swapchain: ERROR_INITIALIZATION_FAILED".to_owned());
-    let no_image = NotPresented::NoSwapchainImage("ERROR_UNKNOWN".to_owned());
+    let no_image =
+        NotPresented::NoSwapchainImage(SwapchainStatus::Failed("ERROR_UNKNOWN".to_owned()));
     let before = NotPresentedInARow {
         refused: 7,
         made_again: 3,
@@ -129,7 +130,7 @@ fn a_refusal_adds_one_to_the_refusals_in_a_row_and_a_window_with_no_area_starts_
 
 #[test]
 fn a_swapchain_made_again_on_every_frame_is_drawn_again_at_once_until_the_600th_in_a_row() {
-    let out_of_date = || NotPresented::NoSwapchainImage("OutOfDate".to_owned());
+    let out_of_date = || NotPresented::NoSwapchainImage(SwapchainStatus::OutOfDate);
     let made_again = |made_again| NotPresentedInARow {
         refused: 0,
         made_again,

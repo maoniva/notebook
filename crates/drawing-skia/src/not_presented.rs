@@ -28,12 +28,35 @@ impl NotPresentedInARow {
     };
 }
 
+/// Why the swapchain gave no image to draw into, or did not present one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SwapchainStatus {
+    /// The window changed, as when its size did, and the swapchain is made again for it.
+    OutOfDate,
+    /// The window's surface was lost, and is made again with the swapchain.
+    SurfaceLost,
+    /// Vulkan failed otherwise, with the result named.
+    Failed(String),
+}
+
+impl SwapchainStatus {
+    /// The status, as the frame log writes it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::OutOfDate => "OutOfDate",
+            Self::SurfaceLost => "SurfaceLost",
+            Self::Failed(result) => result,
+        }
+    }
+}
+
 /// Why a frame did not reach the window, which keeps the last frame presented there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotPresented {
-    /// The swapchain gave no image to draw into, for the reason named, such as `OutOfDate` when the window changed
-    /// size; it is made again for the next frame.
-    NoSwapchainImage(String),
+    /// The swapchain gave no image to draw into, or did not present it, as the status says; it is made again for the
+    /// next frame.
+    NoSwapchainImage(SwapchainStatus),
     /// Skia or Vulkan refused the frame.
     Refused(String),
     /// The window has no area, as when it is minimised, so nothing is drawn until it has one again.
@@ -53,7 +76,7 @@ impl NotPresented {
     pub fn reason(&self) -> String {
         match self {
             Self::NoSwapchainImage(status) => {
-                format!("reason=no_swapchain_image status={status}")
+                format!("reason=no_swapchain_image status={}", status.name())
             }
             Self::Refused(why) => format!("reason=refused {why}"),
             Self::WindowHasNoArea => "reason=window_has_no_area".to_owned(),
@@ -80,12 +103,10 @@ impl NotPresented {
     /// for a swapchain out of date, as while the window is resized, or a lost surface; one more refused for any other
     /// failure worth drawing again at once; and none of either once the window has no area, which waits for a resize.
     #[must_use]
-    pub fn in_a_row_after(&self, before: NotPresentedInARow) -> NotPresentedInARow {
+    pub const fn in_a_row_after(&self, before: NotPresentedInARow) -> NotPresentedInARow {
         match self {
             Self::WindowHasNoArea => NotPresentedInARow::NONE,
-            Self::NoSwapchainImage(status)
-                if matches!(status.as_str(), "OutOfDate" | "SurfaceLost") =>
-            {
+            Self::NoSwapchainImage(SwapchainStatus::OutOfDate | SwapchainStatus::SurfaceLost) => {
                 NotPresentedInARow {
                     made_again: before.made_again.saturating_add(1),
                     ..before
