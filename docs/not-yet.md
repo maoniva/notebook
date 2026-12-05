@@ -178,7 +178,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Part work within 64 rows in every case. Storage runs whatever it is sent; joining queues the whole library in one piece, a slice that holds a notebook reads every notebook, and a pulled deletion of a note reads all its blocks (#429 has two more). | `notebook-sync` (`JoinLibrary`, `ReadForMerge`, `part_work.rs`), `notebook-store` |
+| Part work within 64 rows in every case. Storage runs whatever it is sent; joining queues the whole library in one piece, a slice that holds a notebook reads every notebook, a pulled deletion of a note reads all its blocks, dropping the starter notebook reads every notebook and every block of its notes, and a pull from 0 marks every row of `sync_records` in one statement. | `notebook-sync` (`JoinLibrary`, `ReadForMerge`, `part_work.rs`), `notebook-store` |
 | Syncing a record sealed past 1,048,576 bytes, such as a block of about a million bytes of text. It stays queued and is never pushed. | `notebook-sync` (`pushing.rs`), with blobs on the server |
 | Holding a pulled record that cannot be read or is of a newer format, in `sync_held` (#276). It is dropped; a local edit to such a record is pushed once a round, refused `conflict`, and stays queued. | `notebook-sync` (`pulling.rs`, `rounds`) |
 | Merging text by grapheme cluster. Two edits can meet inside a cluster. | `notebook-merge` |

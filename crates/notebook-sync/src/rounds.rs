@@ -12,7 +12,7 @@ use sync_protocol::{
 use crate::access::SyncAccess;
 use crate::account::{AccountReply, AccountRequest};
 use crate::joining::Joining;
-use crate::part_work::{PartWorkAnswer, SyncPartWork};
+use crate::part_work::{PartWorkAnswer, PushedRecord, SyncPartWork};
 use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::PushBatch;
 use crate::record_names::content_of_record_name;
@@ -32,6 +32,9 @@ pub const SLICE_RECORDS: usize = 16;
 
 /// The most rows of the change queue one piece of part work reads.
 pub const QUEUE_ROWS_READ: u32 = 64;
+
+/// The most results of a push one piece of part work stores.
+pub const PUSHED_RECORDS_WRITTEN: usize = 64;
 
 /// The most notes one piece of part work reads to learn whether each holds a block.
 pub const NOTES_READ_FOR_BLOCKS: usize = 64;
@@ -156,6 +159,7 @@ enum RoundState {
         conflicts: Vec<ServerRecord>,
         sent: bool,
         tombstoned: Vec<ContentId>,
+        unwritten: Vec<PushedRecord>,
     },
     QueueingBeside {
         pass: u32,
@@ -409,9 +413,16 @@ impl SyncRounds {
                     conflicts,
                     sent,
                     tombstoned,
+                    unwritten,
                 },
                 PartWorkAnswer::Done,
-            ) => self.records_pushed_stored(pass, conflicts, sent, tombstoned),
+            ) => {
+                if unwritten.is_empty() {
+                    self.records_pushed_stored(pass, conflicts, sent, tombstoned);
+                } else {
+                    self.write_pushed(pass, conflicts, sent, tombstoned, unwritten);
+                }
+            }
             (
                 RoundState::QueueingBeside {
                     pass,

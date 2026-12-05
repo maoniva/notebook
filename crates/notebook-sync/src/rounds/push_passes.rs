@@ -1,8 +1,10 @@
 use notebook_store::{ChangeNumber, ContentId};
 use sync_protocol::{PushReply, ServerAnswer, ServerRecord};
 
-use super::{AfterApplying, QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds};
-use crate::part_work::{QueuedRecord, SyncPartWork};
+use super::{
+    AfterApplying, PUSHED_RECORDS_WRITTEN, QUEUE_ROWS_READ, RoundState, RoundStep, SyncRounds,
+};
+use crate::part_work::{PushedRecord, QueuedRecord, SyncPartWork};
 use crate::pulling::{PulledRecord, opened_records};
 use crate::pushing::{PushBatch, PushResults};
 use crate::record_names::content_of_record_name;
@@ -24,14 +26,7 @@ impl SyncRounds {
                     mut tombstoned,
                 } = batch.results(reply);
                 tombstoned.retain(|id| !self.progress.sent_unchanged.contains(id));
-                self.state = RoundState::WritingPushed {
-                    pass,
-                    conflicts,
-                    sent: true,
-                    tombstoned,
-                };
-                self.steps
-                    .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(pushed)));
+                self.write_pushed(pass, conflicts, true, tombstoned, pushed);
             }
             Err(failure) => self.fail_round(&failure),
         }
@@ -83,14 +78,7 @@ impl SyncRounds {
         }
         if batch.sends_nothing() {
             let settled = batch.take_settled();
-            self.state = RoundState::WritingPushed {
-                pass,
-                conflicts: Vec::new(),
-                sent: false,
-                tombstoned: Vec::new(),
-            };
-            self.steps
-                .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(settled)));
+            self.write_pushed(pass, Vec::new(), false, Vec::new(), settled);
             return;
         }
         self.progress.records_moved = true;
@@ -112,6 +100,30 @@ impl SyncRounds {
             .filter_map(|record| content_of_record_name(record.name.as_str()))
             .filter(|id| !opened.iter().any(|pulled| pulled.id == *id));
         self.progress.left_out_of_pushes.extend(not_opened);
+    }
+
+    /// Stores the first [`PUSHED_RECORDS_WRITTEN`] of `unwritten`, what the server did with each record of a push,
+    /// keeping the rest for the pieces after.
+    pub(super) fn write_pushed(
+        &mut self,
+        pass: u32,
+        conflicts: Vec<ServerRecord>,
+        sent: bool,
+        tombstoned: Vec<ContentId>,
+        mut unwritten: Vec<PushedRecord>,
+    ) {
+        let rest = unwritten.split_off(unwritten.len().min(PUSHED_RECORDS_WRITTEN));
+        self.state = RoundState::WritingPushed {
+            pass,
+            conflicts,
+            sent,
+            tombstoned,
+            unwritten: rest,
+        };
+        self.steps
+            .push_back(RoundStep::RunPartWork(SyncPartWork::RecordsPushed(
+                unwritten,
+            )));
     }
 
     /// Goes on once what a push's reply says is stored: queues what each record answered `tombstone` needs, applies

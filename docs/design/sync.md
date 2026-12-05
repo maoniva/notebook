@@ -552,7 +552,8 @@ to the storage thread, as one request of storage's own did in this note's first 
   sends.
 - **Part work is short.** A piece reads or writes at most 64 rows, of tables no trigger follows, so a save sent
   behind it waits well under the 8 ms a slice may take; the
-  speed check measures saves while a pull is applied.
+  speed check measures saves while a pull is applied. The results of a push are stored 64 to a piece. A few pieces
+  are longer still, among them the one statement that starts a pull from 0 ("Pulling") (`docs/not-yet.md`).
 - **Rule 4 gains one place.** Database queries appear in `notebook-store`, and in `notebook-sync`'s module of
   statements for its own tables, `crates/notebook-sync/src/sync_tables.rs`, which the check `database-queries`
   allows (#151).
