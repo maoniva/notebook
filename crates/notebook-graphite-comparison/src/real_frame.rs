@@ -31,7 +31,7 @@ impl ComparedView {
         }
     }
 
-    fn host_state(self) -> HostState {
+    const fn host_state(self) -> HostState {
         match self {
             Self::DesktopWindow => linux_desktop_state(Size::new(1200.0, 900.0)),
             Self::IphoneScreen => {

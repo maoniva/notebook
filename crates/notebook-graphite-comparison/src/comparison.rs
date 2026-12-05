@@ -9,9 +9,11 @@ use drawing_skia::{OffScreenDrawing, OffScreenFrameTimes};
 use crate::real_frame::{ComparedView, RealFrame, real_frame};
 
 /// Draws the app's real frame of `library_file` in each view with the build's engine, `frames` times after a first
-/// frame, and writes to `report` one line naming the engine and the device and, for each view, one line naming it,
-/// the time making the engine's context took, the first frame's times, and the median and 95th of 100 of the later
-/// frames'.
+/// frame, and writes a report of the times to `report`.
+///
+/// The report's first line names the engine and the device. For each view a line names it, its size and how many
+/// display items its frame holds, and three lines follow: the time making the engine's context took, the first
+/// frame's times, and the median and the 95th of 100 of the later frames' times.
 ///
 /// # Errors
 ///
@@ -37,12 +39,14 @@ pub fn compare_engine(
             .map_err(|error| error.to_string())?;
             device_named = true;
         }
-        let first = draw(&mut drawing, &frame)?;
-        let later = (0..frames)
-            .map(|_| draw(&mut drawing, &frame))
-            .collect::<Result<Vec<_>, _>>()?;
-        write_view(report, view, &frame, context_time, first, &later)
-            .map_err(|error| error.to_string())?;
+        let times = ViewTimes {
+            context: context_time,
+            first: draw(&mut drawing, &frame)?,
+            later: (0..frames)
+                .map(|_| draw(&mut drawing, &frame))
+                .collect::<Result<Vec<_>, _>>()?,
+        };
+        write_view(report, view, &frame, &times).map_err(|error| error.to_string())?;
     }
     Ok(())
 }
@@ -61,14 +65,19 @@ fn draw(drawing: &mut OffScreenDrawing, frame: &RealFrame) -> Result<OffScreenFr
     drawing.draw(&frame.display_list, frame.scale, frame.size)
 }
 
+struct ViewTimes {
+    context: Duration,
+    first: OffScreenFrameTimes,
+    later: Vec<OffScreenFrameTimes>,
+}
+
 fn write_view(
     report: &mut dyn Write,
     view: ComparedView,
     frame: &RealFrame,
-    context_time: Duration,
-    first: OffScreenFrameTimes,
-    later: &[OffScreenFrameTimes],
+    times: &ViewTimes,
 ) -> std::io::Result<()> {
+    let (first, later) = (times.first, &times.later);
     writeln!(
         report,
         "view={} size={}x{} scale={} display_items={}",
@@ -78,7 +87,7 @@ fn write_view(
         frame.scale.0,
         frame.display_list.items().len()
     )?;
-    writeln!(report, "context: ms={}", milliseconds(context_time))?;
+    writeln!(report, "context: ms={}", milliseconds(times.context))?;
     writeln!(
         report,
         "first frame: main_thread_ms={} graphics_card_ms={} whole_ms={}",

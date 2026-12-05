@@ -2033,6 +2033,7 @@ version = "0.0.0"
 dependencies = [
  "host-ios",
  "notebook-app",
+ "notebook-graphite-comparison",
  "notebook-measuring-build",
  "notebook-store-sqlite",
 ]

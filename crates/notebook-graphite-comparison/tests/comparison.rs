@@ -30,38 +30,35 @@ fn the_comparison_draws_the_app_s_real_frame_in_each_view_and_reports_each_part_
     assert_eq!(lines.len(), 9, "{report}");
     assert_eq!(field(lines[0], "engine"), ENGINE);
     assert!(lines[0].contains(" device=\""), "{report}");
-    for (first, view, size, scale) in [
-        (1, "desktop-window", "1200x900", "1"),
-        (5, "iphone-screen", "1179x2556", "3"),
+    assert_view_reported(&lines[1..5], "desktop-window", "1200x900", "1");
+    assert_view_reported(&lines[5..9], "iphone-screen", "1179x2556", "3");
+}
+
+fn assert_view_reported(lines: &[&str], view: &str, size: &str, scale: &str) {
+    let [view_line, context_line, first_frame, frames] = lines else {
+        panic!("not four lines for {view}: {lines:?}");
+    };
+    assert_eq!(field(view_line, "view"), view, "{lines:?}");
+    assert_eq!(field(view_line, "size"), size, "{lines:?}");
+    assert_eq!(field(view_line, "scale"), scale, "{lines:?}");
+    assert!(
+        field(view_line, "display_items").parse::<usize>().unwrap() > 20,
+        "the app's frame drew almost nothing: {lines:?}"
+    );
+    assert!(context_line.starts_with("context: "), "{lines:?}");
+    assert!(milliseconds(context_line, "ms") > 0.0, "{lines:?}");
+    assert!(first_frame.starts_with("first frame: "), "{lines:?}");
+    assert!(frames.starts_with("4 frames: "), "{lines:?}");
+    for (line, part) in [first_frame, frames].into_iter().flat_map(|line| {
+        ["main_thread_ms", "graphics_card_ms", "whole_ms"].map(|part| (line, part))
+    }) {
+        assert!(milliseconds(line, part) > 0.0, "{part} in {line:?}");
+    }
+    for part in [
+        "main_thread_95th_ms",
+        "graphics_card_95th_ms",
+        "whole_95th_ms",
     ] {
-        let [view_line, context_line, first_frame, frames] = [
-            lines[first],
-            lines[first + 1],
-            lines[first + 2],
-            lines[first + 3],
-        ];
-        assert_eq!(field(view_line, "view"), view, "{report}");
-        assert_eq!(field(view_line, "size"), size, "{report}");
-        assert_eq!(field(view_line, "scale"), scale, "{report}");
-        assert!(
-            field(view_line, "display_items").parse::<usize>().unwrap() > 20,
-            "the app's frame drew almost nothing: {report}"
-        );
-        assert!(context_line.starts_with("context: "), "{report}");
-        assert!(milliseconds(context_line, "ms") > 0.0, "{report}");
-        assert!(first_frame.starts_with("first frame: "), "{report}");
-        assert!(frames.starts_with("4 frames: "), "{report}");
-        for line in [first_frame, frames] {
-            for part in ["main_thread_ms", "graphics_card_ms", "whole_ms"] {
-                assert!(milliseconds(line, part) > 0.0, "{part} in {line:?}");
-            }
-        }
-        for part in [
-            "main_thread_95th_ms",
-            "graphics_card_95th_ms",
-            "whole_95th_ms",
-        ] {
-            assert!(milliseconds(frames, part) > 0.0, "{part} in {frames:?}");
-        }
+        assert!(milliseconds(frames, part) > 0.0, "{part} in {frames:?}");
     }
 }
