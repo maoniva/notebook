@@ -12,7 +12,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
 import { Device } from "./Support/Device.ts";
-import { Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
+import { admitDevice, Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
 let state: string;
@@ -44,6 +44,13 @@ test("the first claim creates generation 1 and a retry by the founder answers th
     { libraryID: client.library, generation: 1 },
     { libraryID: client.library, generation: 1 },
   ]);
+});
+
+test("a claim by a device the library admitted after it was made answers the library", async () => {
+  const linked = await claimedLibrary(server.base);
+  const second = await admitDevice(linked);
+
+  expect(await second.client.claim(second.device, linked.verifier)).toEqual({ libraryID: linked.client.library, generation: 1 });
 });
 
 test("another device cannot claim a claimed library", async () => {
