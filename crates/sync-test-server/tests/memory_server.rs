@@ -1,12 +1,12 @@
 use sync_protocol::{
-    AdmissionCounter, AdmissionProof, ChallengeRequest, ClaimRequest, Cursor, DeviceKey,
-    DeviceRegistration, Generation, LibraryId, LibraryKey, PullRequest, SealingRoot, Sequence,
-    ServerFailure, SessionRequest, SignedIn, SyncServer, Timestamp, auth_message,
+    Cursor, Generation, PullRequest, Sequence, ServerFailure, SyncServer, Timestamp,
 };
-use sync_test_server::contract::EVERY_SCENARIO;
+use sync_test_server::contract::{EVERY_SCENARIO, founded_library};
 use sync_test_server::{MemoryServer, ServerSettings};
 
 use crate::contract_scenarios;
+
+const LIBRARY_NO_SCENARIO_USES: u8 = 200;
 
 fn memory_server() -> MemoryServer {
     MemoryServer::new(Timestamp::SMALLEST, 7)
@@ -51,43 +51,10 @@ fn every_scenario_is_the_design_notes_numbers() {
     );
 }
 
-fn signed_in_library(server: &mut MemoryServer) -> SignedIn {
-    let library = LibraryId::new([
-        0x01, 0x9a, 0x7b, 0x3c, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0xff,
-    ]);
-    let library_key = LibraryKey::new([0x5a; 16]);
-    let device = DeviceKey::from_scalar([1; 32]).expect("a device key");
-    let first_proof = AdmissionProof::derive(&library_key, library, AdmissionCounter::SMALLEST);
-    let subkey = SealingRoot::derive(&library_key, library).device_subkey();
-    let claim = ClaimRequest {
-        device: DeviceRegistration {
-            device_id: device.device_id(),
-            label: device.label(&subkey, [7; 12]),
-            sign_pub: device.sign_pub(),
-        },
-        verifier: first_proof.verifier(),
-    };
-    server.claim(library, &claim).expect("the claim");
-    let device_id = device.device_id();
-    let challenge = server
-        .challenge(library, &ChallengeRequest { device_id })
-        .expect("the challenge");
-    let session = SessionRequest {
-        device_id,
-        nonce: challenge.nonce,
-        signature: device.sign(&auth_message(library, &challenge.nonce)),
-    };
-    let token = server
-        .session(library, &session)
-        .expect("the session")
-        .token;
-    SignedIn { library, token }
-}
-
 #[test]
 fn a_pull_that_loses_its_reply_spends_both_lost_reply_knobs() {
     let mut server = memory_server();
-    let signed = signed_in_library(&mut server);
+    let signed = founded_library(&mut server, LIBRARY_NO_SCENARIO_USES);
     let request = PullRequest {
         cursor: Cursor {
             generation: Generation::SMALLEST,
