@@ -4,10 +4,11 @@ use std::marker::PhantomData;
 use std::panic::Location;
 use std::rc::Rc;
 
-use crate::arena::{self, DROPPED, Node, ValueId};
+use crate::arena::{self, ArenaValue, DROPPED, ValueId};
 use crate::graph::{self, Sources, record_read, run_recording};
 use crate::reactive::ValueData;
 use crate::read::{Mapped, Readable};
+use crate::set_up::file_and_line;
 
 struct DerivedNode<T> {
     name: &'static str,
@@ -21,18 +22,18 @@ struct DerivedNode<T> {
     running: Cell<bool>,
 }
 
-struct RunningEnded<'node> {
+struct RunningFlagCleared<'node> {
     running: &'node Cell<bool>,
 }
 
-impl Drop for RunningEnded<'_> {
+impl Drop for RunningFlagCleared<'_> {
     fn drop(&mut self) {
         self.running.set(false);
     }
 }
 
 impl<T: PartialEq + 'static> DerivedNode<T> {
-    fn bring_up_to_date(&self) -> u64 {
+    fn bring_up_to_date(&self, read_at: Option<&'static Location<'static>>) -> u64 {
         let now = graph::revision();
         let up_to_date_at = self.up_to_date_at.get();
         if up_to_date_at == now {
@@ -46,15 +47,24 @@ impl<T: PartialEq + 'static> DerivedNode<T> {
                 "the derived value `{}` was read while it ran: derived values that read each other make a cycle",
                 self.name
             );
-            let ended = RunningEnded {
+            let ended = RunningFlagCleared {
                 running: &self.running,
             };
             let (value, sources) = run_recording(self.name, &self.compute);
             drop(ended);
             self.runs.set(self.runs.get() + 1);
             *self.sources.borrow_mut() = sources;
-            if self.value.borrow().as_ref() != Some(&value) {
-                *self.value.borrow_mut() = Some(value);
+            let Ok(mut kept) = self.value.try_borrow_mut() else {
+                let at = read_at.map_or_else(String::new, |read_at| {
+                    format!(" at {}", file_and_line(read_at))
+                });
+                panic!(
+                    "the derived value `{}` was worked out again{at} while it was being read",
+                    self.name
+                );
+            };
+            if kept.as_ref() != Some(&value) {
+                *kept = Some(value);
                 self.changed_at.set(now);
             }
         }
@@ -63,12 +73,12 @@ impl<T: PartialEq + 'static> DerivedNode<T> {
     }
 }
 
-impl<T: PartialEq + 'static> Node for DerivedNode<T> {
+impl<T: PartialEq + 'static> ArenaValue for DerivedNode<T> {
     fn changed_at(&self) -> u64 {
         if self.dropped.get() {
             DROPPED
         } else {
-            self.bring_up_to_date()
+            self.bring_up_to_date(None)
         }
     }
 
@@ -126,15 +136,15 @@ pub fn derived<T: PartialEq + ValueData + 'static>(
     derived_for_kit(name, compute)
 }
 
-/// Makes a derived value that need not hold data, for the interface kit's own values, such as a drawing. Screen code
-/// calls [`derived`].
+/// Makes a derived value that need not hold data, for the interface kit's own values. Screen code calls
+/// [`derived`].
 #[track_caller]
 #[must_use]
 pub fn derived_for_kit<T: PartialEq + 'static>(
     name: &'static str,
     compute: impl Fn() -> T + 'static,
 ) -> Derived<T> {
-    let node: Rc<dyn Node> = Rc::new(DerivedNode {
+    let node: Rc<dyn ArenaValue> = Rc::new(DerivedNode {
         name,
         compute: Box::new(compute),
         value: RefCell::new(None),
@@ -156,7 +166,7 @@ impl<T: PartialEq + 'static> Derived<T> {
     #[track_caller]
     #[must_use]
     pub fn changed_at(self) -> u64 {
-        arena::node(self.id, Location::caller()).changed_at()
+        arena::arena_value(self.id, Location::caller()).changed_at()
     }
 
     /// This handle with a plain function applied at each read, worked out again each time and not kept.
@@ -165,11 +175,11 @@ impl<T: PartialEq + 'static> Derived<T> {
         Mapped::new(self, map)
     }
 
-    /// How many times its function has run, which tells whether a view's drawing ran for a frame.
+    /// How many times its function has run.
     #[track_caller]
     #[must_use]
     pub fn runs(self) -> u64 {
-        arena::node_as::<DerivedNode<T>>(&*arena::node(self.id, Location::caller()))
+        arena::arena_value_as::<DerivedNode<T>>(&*arena::arena_value(self.id, Location::caller()))
             .runs
             .get()
     }
@@ -178,9 +188,10 @@ impl<T: PartialEq + 'static> Derived<T> {
 impl<T: PartialEq + 'static> Readable<T> for Derived<T> {
     #[track_caller]
     fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
-        let node = arena::node(self.id, Location::caller());
-        let derived = arena::node_as::<DerivedNode<T>>(&*node);
-        derived.bring_up_to_date();
+        let read_at = Location::caller();
+        let node = arena::arena_value(self.id, read_at);
+        let derived = arena::arena_value_as::<DerivedNode<T>>(&*node);
+        derived.bring_up_to_date(Some(read_at));
         record_read(&node);
         read(
             derived

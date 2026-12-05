@@ -2,14 +2,14 @@ use std::cell::{Cell, RefCell};
 use std::panic::Location;
 use std::rc::Rc;
 
-use crate::arena::Node;
+use crate::arena::ArenaValue;
 use crate::set_up;
 
 const FIRST_REVISION: u64 = 1;
 
 struct DerivedRun {
     name: &'static str,
-    reads: Vec<Rc<dyn Node>>,
+    reads: Vec<Rc<dyn ArenaValue>>,
 }
 
 struct Graph {
@@ -42,7 +42,7 @@ pub fn stamp_dropped_values() {
     let _thread_ending = GRAPH.try_with(|graph| graph.revision.set(graph.revision.get() + 1));
 }
 
-pub fn record_read(source: &Rc<dyn Node>) {
+pub fn record_read(source: &Rc<dyn ArenaValue>) {
     GRAPH.with(|graph| {
         if let Some(run) = graph.running.borrow_mut().last_mut()
             && !run.reads.iter().any(|read| Rc::ptr_eq(read, source))
@@ -54,7 +54,7 @@ pub fn record_read(source: &Rc<dyn Node>) {
 
 /// The values a run read, kept by a derived value to tell whether it must run again.
 #[derive(Default)]
-pub struct Sources(Vec<Rc<dyn Node>>);
+pub struct Sources(Vec<Rc<dyn ArenaValue>>);
 
 impl Sources {
     pub fn changed_since(&self, revision: u64) -> bool {
@@ -62,9 +62,9 @@ impl Sources {
     }
 }
 
-struct RunEnded;
+struct RunningStackPopped;
 
-impl Drop for RunEnded {
+impl Drop for RunningStackPopped {
     fn drop(&mut self) {
         let _thread_ending = GRAPH.try_with(|graph| graph.running.borrow_mut().pop());
     }
@@ -79,7 +79,7 @@ pub fn run_recording<T>(name: &'static str, compute: impl FnOnce() -> T) -> (T, 
             reads: Vec::new(),
         });
     });
-    let ended = RunEnded;
+    let ended = RunningStackPopped;
     let value = set_up::outside_set_up(compute);
     let reads = GRAPH.with(|graph| {
         graph

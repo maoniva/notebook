@@ -38,10 +38,11 @@ fn after_a_panic_inside_a_set_up_is_caught_values_go_to_the_scope_current_then()
     drop(outer_owner);
 
     assert_eq!(live_values(), 0);
-    assert!(
+    assert_eq!(
         panic_message(|| {
             let _ = Reactive::new("outside", 0_u32);
-        })
-        .starts_with("the value `outside` was made at")
+        }),
+        "the value `outside` was made at crates/reactive-values/tests/unwinding.rs:43 outside a set-up, such as in an \
+         event handler or while a derived value runs"
     );
 }

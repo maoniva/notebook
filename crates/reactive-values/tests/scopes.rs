@@ -71,12 +71,12 @@ fn a_cycle_of_values_read_before_its_scope_is_dropped_leaves_no_live_value_and_f
     });
     assert_eq!(reads_the_cycle.get(), 0);
     assert_eq!(live_values(), 3);
-    let freed_while_setting_up = FREED_MARKS.get();
+    assert_eq!(FREED_MARKS.get(), 1);
 
     drop(owner);
 
     assert_eq!(live_values(), 0);
-    assert_eq!(FREED_MARKS.get() - freed_while_setting_up, 1);
+    assert_eq!(FREED_MARKS.get(), 2);
 }
 
 #[test]
@@ -87,5 +87,11 @@ fn values_made_after_a_dropped_scope_take_its_places_and_still_read_their_own() 
     let (new, _owner) = scope("new row", || Reactive::new("row data", 2_u32));
 
     assert_eq!(new.get(), 2);
-    assert_ne!(old, new);
+    assert_eq!(
+        crate::panic_message(|| {
+            let _ = old.get();
+        }),
+        "a value made at crates/reactive-values/tests/scopes.rs:84 was read at crates/reactive-values/tests/scopes.rs:92 \
+         after its scope was dropped, and its place in the arena was used again"
+    );
 }

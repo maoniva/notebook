@@ -24,9 +24,12 @@ fn a_derived_value_runs_when_first_read_and_not_before() {
 #[test]
 fn a_derived_value_whose_sources_did_not_change_does_not_run() {
     let (counter, _owner) = scope("counter", counter);
+    let (unrelated, _unrelated_owner) = scope("toolbar", || Reactive::new("toolbar shown", false));
     assert_eq!(counter.doubled.get(), 2);
     counter.count.set(1);
+    unrelated.set(true);
 
+    assert_eq!(revision(), 2);
     assert_eq!(counter.doubled.get(), 2);
     assert_eq!(counter.doubled.get(), 2);
 
@@ -122,5 +125,24 @@ fn derived_values_that_read_each_other_panic_naming_the_one_read_while_it_ran() 
     assert_eq!(
         message,
         "the derived value `first` was read while it ran: derived values that read each other make a cycle"
+    );
+}
+
+#[test]
+fn a_derived_value_worked_out_again_inside_its_own_read_names_the_value_and_the_line() {
+    let (counter, _owner) = scope("counter", counter);
+    assert_eq!(counter.doubled.get(), 2);
+
+    let message = crate::panic_message(|| {
+        let _ = counter.doubled.with(|kept| {
+            counter.count.set(*kept + 5);
+            counter.doubled.get()
+        });
+    });
+
+    assert_eq!(
+        message,
+        "the derived value `doubled` was worked out again at crates/reactive-values/tests/derived.rs:139 while it \
+         was being read"
     );
 }

@@ -9,7 +9,7 @@ use crate::graph;
 use crate::set_up::{self, file_and_line};
 
 /// What the graph knows of any value in the arena.
-pub trait Node: Any {
+pub trait ArenaValue: Any {
     /// The stamp of the value's last change, worked out again first for a derived value; `u64::MAX` once dropped.
     fn changed_at(&self) -> u64;
     /// For a derived value that is up to date, the value's name when working it out again gives another result.
@@ -20,8 +20,8 @@ pub trait Node: Any {
 
 pub const DROPPED: u64 = u64::MAX;
 
-struct Slot {
-    node: Option<Rc<dyn Node>>,
+struct Place {
+    node: Option<Rc<dyn ArenaValue>>,
     generation: u32,
     name: &'static str,
     scope_name: Rc<str>,
@@ -37,8 +37,8 @@ struct ScopeData {
 }
 
 struct Arena {
-    slots: RefCell<Vec<Slot>>,
-    free_slots: RefCell<VecDeque<u32>>,
+    places: RefCell<Vec<Place>>,
+    free_places: RefCell<VecDeque<u32>>,
     scopes: RefCell<Vec<ScopeData>>,
     free_scopes: RefCell<Vec<u32>>,
     current_scope: Cell<u32>,
@@ -48,8 +48,8 @@ const THREAD_SCOPE: u32 = 0;
 
 thread_local! {
     static ARENA: Arena = Arena {
-        slots: RefCell::new(Vec::new()),
-        free_slots: RefCell::new(VecDeque::new()),
+        places: RefCell::new(Vec::new()),
+        free_places: RefCell::new(VecDeque::new()),
         scopes: RefCell::new(vec![ScopeData {
             name: Rc::from("the thread"),
             generation: 0,
@@ -87,17 +87,17 @@ impl PartialEq for ValueId {
 pub fn insert(
     name: &'static str,
     made_at: &'static Location<'static>,
-    node: Rc<dyn Node>,
+    node: Rc<dyn ArenaValue>,
 ) -> ValueId {
     set_up::refuse_outside_set_up(name, made_at);
     ARENA.with(|arena| {
         let scope = arena.current_scope.get();
         let mut scopes = arena.scopes.borrow_mut();
         let scope_name = Rc::clone(&scopes[scope as usize].name);
-        let mut slots = arena.slots.borrow_mut();
-        let index = if let Some(index) = arena.free_slots.borrow_mut().pop_front() {
-            let slot = &mut slots[index as usize];
-            *slot = Slot {
+        let mut places = arena.places.borrow_mut();
+        let index = if let Some(index) = arena.free_places.borrow_mut().pop_front() {
+            let slot = &mut places[index as usize];
+            *slot = Place {
                 node: Some(node),
                 generation: slot.generation + 1,
                 name,
@@ -105,28 +105,28 @@ pub fn insert(
             };
             index
         } else {
-            slots.push(Slot {
+            places.push(Place {
                 node: Some(node),
                 generation: 0,
                 name,
                 scope_name,
             });
-            u32::try_from(slots.len() - 1).expect("fewer than 4 billion values in the arena")
+            u32::try_from(places.len() - 1).expect("fewer than 4 billion values in the arena")
         };
         scopes[scope as usize].values.push(index);
         ValueId {
             index,
-            generation: slots[index as usize].generation,
+            generation: places[index as usize].generation,
             made_at,
         }
     })
 }
 
 /// The value `id` names. Panics naming the value, both places and the scope when its scope was dropped.
-pub fn node(id: ValueId, read_at: &'static Location<'static>) -> Rc<dyn Node> {
+pub fn arena_value(id: ValueId, read_at: &'static Location<'static>) -> Rc<dyn ArenaValue> {
     ARENA.with(|arena| {
-        let slots = arena.slots.borrow();
-        let slot = &slots[id.index as usize];
+        let places = arena.places.borrow();
+        let slot = &places[id.index as usize];
         match (&slot.node, slot.generation == id.generation) {
             (Some(node), true) => Rc::clone(node),
             (None, true) => panic!(
@@ -146,17 +146,17 @@ pub fn node(id: ValueId, read_at: &'static Location<'static>) -> Rc<dyn Node> {
 }
 
 /// The value behind a handle, as the type of value the handle names.
-pub fn node_as<N: 'static>(node: &dyn Node) -> &N {
+pub fn arena_value_as<N: 'static>(node: &dyn ArenaValue) -> &N {
     node.as_any()
         .downcast_ref()
         .expect("a handle names a value of its own type")
 }
 
 /// Every value the arena holds now.
-pub fn live_nodes() -> Vec<Rc<dyn Node>> {
+pub fn live_arena_values() -> Vec<Rc<dyn ArenaValue>> {
     ARENA.with(|arena| {
         arena
-            .slots
+            .places
             .borrow()
             .iter()
             .filter_map(|slot| slot.node.clone())
@@ -169,7 +169,7 @@ pub fn live_nodes() -> Vec<Rc<dyn Node>> {
 pub fn live_values() -> usize {
     ARENA.with(|arena| {
         arena
-            .slots
+            .places
             .borrow()
             .iter()
             .filter(|slot| slot.node.is_some())
@@ -271,7 +271,7 @@ fn new_scope(name: Rc<str>) -> ScopeOwner {
 }
 
 fn drop_scope(index: u32, generation: u32) {
-    let mut dropped: Vec<Rc<dyn Node>> = Vec::new();
+    let mut dropped: Vec<Rc<dyn ArenaValue>> = Vec::new();
     let _thread_ending = ARENA.try_with(|arena| {
         let mut scopes = arena.scopes.borrow_mut();
         let data = &scopes[index as usize];
@@ -290,10 +290,10 @@ fn drop_scope(index: u32, generation: u32) {
             stack.append(&mut data.children);
             let values = std::mem::take(&mut data.values);
             arena.free_scopes.borrow_mut().push(scope);
-            let mut slots = arena.slots.borrow_mut();
+            let mut places = arena.places.borrow_mut();
             for value in values {
-                dropped.extend(slots[value as usize].node.take());
-                arena.free_slots.borrow_mut().push_back(value);
+                dropped.extend(places[value as usize].node.take());
+                arena.free_places.borrow_mut().push_back(value);
             }
         }
     });

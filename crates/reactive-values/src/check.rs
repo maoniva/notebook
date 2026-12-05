@@ -1,11 +1,12 @@
 use std::cell::Cell;
 
-use crate::arena::live_nodes;
+use crate::arena::live_arena_values;
 
-/// Whether every derived value is worked out again at the end of each frame, to catch a read that went untracked.
+/// Whether [`check_derived_values`] works out again every derived value that is up to date, to catch a read that
+/// went untracked.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CheckSwitch {
-    /// Kept results are trusted, as in the apps.
+    /// [`check_derived_values`] does nothing.
     #[default]
     Off,
     /// Every derived value that is up to date is worked out again and compared with its kept result.
@@ -50,7 +51,7 @@ pub fn check_derived_values() -> Result<(), MissedRead> {
     if CHECK_SWITCH.get() == CheckSwitch::Off {
         return Ok(());
     }
-    live_nodes()
+    live_arena_values()
         .iter()
         .find_map(|node| node.differs_when_worked_out_again())
         .map_or(Ok(()), |name| Err(MissedRead { name }))

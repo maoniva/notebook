@@ -90,7 +90,7 @@ missed read.
 - **The check switch.** While it is on, every live derived value that is up to date is worked out again at the end of
   each frame, and the frame fails naming the first whose result differs from the kept one: a read that went untracked.
   Every script runs with it on. A derived value not read since the last write or drop is skipped: it has no kept
-  result for this revision to compare, and it runs again with its reads tracked the next time it is read. Working a
+  result for this revision to compare. The next read brings it up to date, and the check covers it from then. Working a
   value out again does not count as one of its runs, though a derived value it reads may be brought up to date.
 - **A write made while a derived value runs** panics in debug builds, naming the value written and the derived value
   that ran. A derived value has no effects.
@@ -127,9 +127,9 @@ when the work starts is taken in within the same frame. A worker value holds exa
 - **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
   opener's, though the kit lays it out on top of everything, so it closes when its opener goes.
 
-**Rule 12** of `docs/architecture.md`: screen code keeps a handle only in its own scope's closures, its props and its
-children, and screen code is functions. `cargo xtask check handle-escapes` reads the written types of the screen crates
-and fails on a handle inside `RefCell`, `Cell`, `OnceCell`, `Rc`, `Arc`, `Mutex`, a collection or another handle; in a
+**The handle rule**, which #330 adds to the rules of `docs/architecture.md`: screen code keeps a handle only in its own
+scope's closures, its props and its children, and screen code is functions. `cargo xtask check handle-escapes` is to read
+the written types of the screen crates and fail on a handle inside `RefCell`, `Cell`, `OnceCell`, `Rc`, `Arc`, `Mutex`, a collection or another handle; in a
 field of a type whose name ends in `Model` or starts with `Action`; in a `static` or a `thread_local!`; and on a type
 that implements the leaf trait (#330).
 

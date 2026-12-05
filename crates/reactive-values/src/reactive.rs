@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::panic::Location;
 use std::rc::Rc;
 
-use crate::arena::{self, DROPPED, Node, ValueId};
+use crate::arena::{self, ArenaValue, DROPPED, ValueId};
 use crate::graph::{self, next_stamp, record_read, refuse_write_while_running};
 use crate::read::{Mapped, Readable};
 use crate::set_up::file_and_line;
@@ -21,13 +21,13 @@ pub trait ValueData: Send {}
 #[diagnostic::do_not_recommend]
 impl<T: Send> ValueData for T {}
 
-pub struct ReactiveNode<T> {
+struct ReactiveNode<T> {
     name: &'static str,
     value: RefCell<T>,
     changed_at: Cell<u64>,
 }
 
-impl<T: 'static> Node for ReactiveNode<T> {
+impl<T: 'static> ArenaValue for ReactiveNode<T> {
     fn changed_at(&self) -> u64 {
         self.changed_at.get()
     }
@@ -45,7 +45,7 @@ impl<T: 'static> Node for ReactiveNode<T> {
     }
 }
 
-/// A handle to a reactive value: a value written by its one writer, whose readers are tracked.
+/// A handle to a reactive value: a value written through [`Reactive::set`], whose readers are tracked.
 pub struct Reactive<T> {
     id: ValueId,
     value_type: PhantomData<*const T>,
@@ -81,12 +81,12 @@ impl<T: PartialEq + ValueData + 'static> Reactive<T> {
 }
 
 impl<T: PartialEq + 'static> Reactive<T> {
-    /// Makes a reactive value that need not hold data, for the interface kit's own values, such as a layout. Screen
-    /// code calls [`Reactive::new`].
+    /// Makes a reactive value that need not hold data, for the interface kit's own values. Screen code calls
+    /// [`Reactive::new`].
     #[track_caller]
     #[must_use]
     pub fn new_for_kit(name: &'static str, value: T) -> Self {
-        let node: Rc<dyn Node> = Rc::new(ReactiveNode {
+        let node: Rc<dyn ArenaValue> = Rc::new(ReactiveNode {
             name,
             value: RefCell::new(value),
             changed_at: Cell::new(graph::revision()),
@@ -106,8 +106,8 @@ impl<T: PartialEq + 'static> Reactive<T> {
     #[track_caller]
     pub fn set(self, value: T) {
         let written_at = Location::caller();
-        let node = arena::node(self.id, written_at);
-        let reactive = arena::node_as::<ReactiveNode<T>>(&*node);
+        let node = arena::arena_value(self.id, written_at);
+        let reactive = arena::arena_value_as::<ReactiveNode<T>>(&*node);
         refuse_write_while_running(reactive.name, written_at);
         let Ok(mut held) = reactive.value.try_borrow_mut() else {
             panic!(
@@ -128,7 +128,7 @@ impl<T: PartialEq + 'static> Reactive<T> {
     #[track_caller]
     #[must_use]
     pub fn changed_at(self) -> u64 {
-        arena::node(self.id, Location::caller()).changed_at()
+        arena::arena_value(self.id, Location::caller()).changed_at()
     }
 
     /// This handle with a plain function applied at each read, worked out again each time and not kept.
@@ -137,17 +137,16 @@ impl<T: PartialEq + 'static> Reactive<T> {
         Mapped::new(self, map)
     }
 
-    /// A copy of the value that no derived value records as read, for the interface kit, such as for a value it writes
-    /// from what it held. Inside a derived value it is a missed read, which the check switch finds; screen code reads
-    /// through [`Readable`].
+    /// A copy of the value that no derived value records as read, for the interface kit. Inside a derived value it is
+    /// a missed read, which the check switch finds; screen code reads through [`Readable`].
     #[track_caller]
     #[must_use]
     pub fn get_untracked_for_kit(self) -> T
     where
         T: Clone,
     {
-        let node = arena::node(self.id, Location::caller());
-        arena::node_as::<ReactiveNode<T>>(&*node)
+        let node = arena::arena_value(self.id, Location::caller());
+        arena::arena_value_as::<ReactiveNode<T>>(&*node)
             .value
             .borrow()
             .clone()
@@ -157,8 +156,12 @@ impl<T: PartialEq + 'static> Reactive<T> {
 impl<T: PartialEq + 'static> Readable<T> for Reactive<T> {
     #[track_caller]
     fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
-        let node = arena::node(self.id, Location::caller());
+        let node = arena::arena_value(self.id, Location::caller());
         record_read(&node);
-        read(&arena::node_as::<ReactiveNode<T>>(&*node).value.borrow())
+        read(
+            &arena::arena_value_as::<ReactiveNode<T>>(&*node)
+                .value
+                .borrow(),
+        )
     }
 }
