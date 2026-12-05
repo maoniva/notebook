@@ -1,9 +1,11 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use drawing::Colour;
 use drawing::{DisplayList, FontData, FrameRenderer, FrameSize};
 use drawing_skia::{
-    GraphicsCardRenderer, Image, MetalTexture, NotDrawn, WARM_UP_FRAME_SIZE, warm_up_frame,
+    GraphicsCardRenderer, Image, KeptImage, MetalTexture, NotDrawn, PlacedImage,
+    WARM_UP_FRAME_SIZE, warm_up_frame,
 };
 use geometry::Scale;
 use host_contract::Frame;
@@ -57,6 +59,18 @@ pub struct LayerDrawing {
     last_frame: Option<Image>,
     awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
     frames_lost: u32,
+    waits_for_the_graphics_card: bool,
+}
+
+/// Images kept on the graphics card, composed into one frame in place of a frame of the app's.
+#[derive(Clone, Copy, Debug)]
+pub struct ComposedImages<'a> {
+    /// Each image, with where its left edge lies.
+    pub placed: &'a [PlacedImage<'a>],
+    /// What fills the frame where no image lies.
+    pub background: Colour,
+    /// The scale the frame is presented at.
+    pub scale: Scale,
 }
 
 /// Why a frame did not reach a layer, which keeps the last frame presented there.
@@ -106,6 +120,7 @@ impl LayerDrawing {
             last_frame: None,
             awaiting_the_graphics_card: VecDeque::new(),
             frames_lost: 0,
+            waits_for_the_graphics_card: false,
         }
     }
 
@@ -145,13 +160,70 @@ impl LayerDrawing {
         let presented = self.draw_and_present(frame, size);
         CATransaction::commit();
         let command_buffer = presented?;
+        self.await_the_graphics_card(started_s, command_buffer);
+        Ok(())
+    }
+
+    /// Draws each kept image of `composed` onto the layer at `size` device pixels, over its background, with its left
+    /// edge at its place in device pixels, and presents it with the commit that follows, in place of a frame of the app's, as a
+    /// measurement of composing frame layers.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotPresented`] when the images did not reach the layer, which keeps the last frame.
+    pub fn draw_kept_images(
+        &mut self,
+        composed: &ComposedImages<'_>,
+        size: FrameSize,
+    ) -> Result<(), NotPresented> {
+        let started_s = CACurrentMediaTime();
+        CATransaction::begin();
+        CATransaction::setDisableActions(true);
+        let presented = self.compose_and_present(composed, size);
+        CATransaction::commit();
+        self.await_the_graphics_card(started_s, presented?);
+        Ok(())
+    }
+
+    /// Draws `frame`'s display list onto an image the renderer keeps on the graphics card, at `size` device pixels,
+    /// for [`Self::draw_kept_images`], or gives none when Skia makes no surface for it.
+    pub fn keep_image(&mut self, frame: &Frame, size: FrameSize) -> Option<KeptImage> {
+        self.renderer
+            .keep_image(&frame.display_list, frame.scale, size)
+    }
+
+    /// Has each frame presented from now on wait on the main thread for the graphics card to finish it, or stops,
+    /// to measure the drawing with nothing of the next frame beside it.
+    pub const fn wait_for_the_graphics_card(&mut self, waits: bool) {
+        self.waits_for_the_graphics_card = waits;
+    }
+
+    fn compose_and_present(
+        &mut self,
+        composed: &ComposedImages<'_>,
+        size: FrameSize,
+    ) -> Result<CommandBuffer, NotPresented> {
+        fit_layer(&self.layer, composed.scale, size);
+        let (drawable, texture) = next_texture(&self.layer)?;
+        self.renderer
+            .draw_kept_images(composed.placed, composed.background, &texture)
+            .map_err(NotPresented::NotDrawn)?;
+        if let Some(over) = &self.over_selection {
+            over.setHidden(true);
+        }
+        self.present(&[drawable])
+    }
+
+    fn await_the_graphics_card(&mut self, started_s: f64, command_buffer: CommandBuffer) {
+        if self.waits_for_the_graphics_card {
+            command_buffer.waitUntilCompleted();
+        }
         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
             self.awaiting_the_graphics_card.pop_front();
             self.frames_lost += 1;
         }
         self.awaiting_the_graphics_card
             .push_back((started_s, command_buffer));
-        Ok(())
     }
 
     /// The frames presented whose commands the graphics card has finished since this was last asked, in the order

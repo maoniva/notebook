@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use drawing::FontData;
 use drawing_skia::GraphicsCardRenderer;
 use host_contract::{App, Frame, HostTime};
 use objc2::rc::Retained;
@@ -11,6 +12,9 @@ use super::layout_pass_work::LayoutPassWork;
 use super::one_present_per_commit::{AfterCommit, OnePresentPerCommit};
 use host_apple::{LayerDrawing, ScrollerHost};
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+
+#[cfg(feature = "measuring")]
+pub mod measured;
 
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and what each frame gives to go over the selection onto a second one in
@@ -49,8 +53,14 @@ impl FrameDrawing {
     }
 
     /// Draws with `renderer` from now on, onto a layer added over the drawing view, and what goes over the selection
-    /// onto a second layer added over the view above the platform's selection views.
-    pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
+    /// onto a second layer added over the view above the platform's selection views. With `warm_up_fonts`, it first
+    /// draws the warm-up frame of those fonts off the screen, so that the pipelines its frames need are compiled.
+    pub fn use_renderer(
+        &mut self,
+        renderer: GraphicsCardRenderer,
+        frame_log: Option<&FrameLog>,
+        warm_up_fonts: Option<&[FontData]>,
+    ) {
         if let Some(frame_log) = frame_log {
             let times = renderer.preparation_times();
             frame_log.graphics_card_ready(
@@ -63,6 +73,16 @@ impl FrameDrawing {
             );
         }
         let mut layer_drawing = LayerDrawing::new(renderer);
+        if let Some(fonts) = warm_up_fonts {
+            let drawn = layer_drawing.draw_warm_up_frame(fonts);
+            if let Some(frame_log) = frame_log {
+                let details = drawn.map_or_else(
+                    |not_presented| not_presented.reason(),
+                    |took| format!("ms={:.3}", took.as_secs_f64() * 1000.0),
+                );
+                frame_log.happening("warm-up frame drawn", &details);
+            }
+        }
         let over_selection = layer_drawing.add_layer_over_selection();
         self.over_selection_view.layer().addSublayer(over_selection);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
@@ -105,6 +125,12 @@ impl FrameDrawing {
     /// frame after one was presented in this commit owes it to a pass at the next refresh.
     pub fn begin_layout_pass(&mut self, host_wants_frame: bool) -> LayoutPassWork {
         let frame_wanted = (host_wants_frame || self.frame_owed) && !self.holds_frames_back();
+        #[cfg(feature = "measuring")]
+        let frame_wanted = frame_wanted || measured::request_waits();
+        #[cfg(feature = "measuring")]
+        if frame_wanted {
+            crate::measuring::note_frame_wanted();
+        }
         let work = LayoutPassWork::choose(&mut self.presents, frame_wanted);
         if work == LayoutPassWork::WaitForNextRefresh {
             self.frame_owed = true;
@@ -148,6 +174,8 @@ impl FrameDrawing {
             if let Some(frame_log) = frame_log {
                 frame_log.happening("frame already presented", "");
             }
+            #[cfg(feature = "measuring")]
+            crate::measuring::note_frame_unchanged();
             return true;
         }
         let frame_drawn = Instant::now();
@@ -162,6 +190,16 @@ impl FrameDrawing {
             }
         }
         let was_presented = presented.is_ok();
+        #[cfg(feature = "measuring")]
+        crate::measuring::note_frame(
+            crate::measuring::FrameTimes {
+                app_part: frame_drawn.duration_since(frame_started),
+                drawing_on_main_thread: frame_drawn.elapsed(),
+            },
+            was_presented,
+        );
+        #[cfg(feature = "measuring")]
+        self.note_finished_frames();
         if was_presented {
             self.presents.note_presented();
         }

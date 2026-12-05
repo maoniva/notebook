@@ -12,6 +12,8 @@ pub enum Machine {
     Linux,
     /// The Mac app, measured by `tools/speed-mac.sh` and `tools/compare-scrolling-mac.sh`.
     MacApp,
+    /// The iOS simulator on the Mac, measured by the measuring build through `tools/measuring-simulator.sh`.
+    Simulator,
 }
 
 impl Machine {
@@ -19,6 +21,7 @@ impl Machine {
         match self {
             Self::Linux => "Linux",
             Self::MacApp => "the Mac app",
+            Self::Simulator => "the iOS simulator",
         }
     }
 }
@@ -161,9 +164,9 @@ pub struct NotHeld {
 }
 
 /// One speed budget. A measurement of `cargo xtask speed` reports through its budget, so that it cannot report without
-/// one, and a budget nothing reads does not build. The Mac's budgets for a scroll and for a frame are the exception:
+/// one, and a budget nothing reads does not build. The Mac's and the simulator's budgets for a scroll and for a frame are the exception:
 /// their measurement is outside `xtask`, which prints them by name for `tools/compare-scrolling-mac.sh` and
-/// `tools/speed-mac.sh`, and the script driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how a budget is set,
+/// `tools/speed-mac.sh`, and `tools/measuring-simulator.sh`, and the script driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how a budget is set,
 /// and `docs/speed-measurements.md` holds the runs each was set from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpeedBudget<Limit> {
@@ -182,6 +185,7 @@ pub struct SpeedBudget<Limit> {
 const LINUX: &[Machine] = &[Machine::Linux];
 const LINUX_AND_MAC_APP: &[Machine] = &[Machine::Linux, Machine::MacApp];
 const MAC_APP: &[Machine] = &[Machine::MacApp];
+const SIMULATOR: &[Machine] = &[Machine::Simulator];
 
 const fn within(count: f64, milliseconds: f64) -> ShareWithin {
     ShareWithin {
@@ -448,6 +452,29 @@ pub const MAC_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedBudget 
     not_held: None,
 };
 
+/// 95 in 100 within 8.3 ms.
+pub const SIMULATOR_FRAME_DRAWING: SpeedBudget<ShareWithin> = SpeedBudget {
+    name: "simulator-frame-drawing",
+    measures: "each frame's drawing, the main thread and the graphics card together, from the start of drawing it to \
+               the graphics card finishing it, in the pans of the strip, scrolls of the notebook view and the note \
+               list and typing of the measuring build driving itself",
+    held_on: SIMULATOR,
+    limit: within(95.0, 8.3),
+    not_held: None,
+};
+
+/// At most 1 in 100.
+pub const SIMULATOR_REFRESHES_WITHOUT_A_FRAME: SpeedBudget<ShareAtMost> = SpeedBudget {
+    name: "simulator-refreshes-without-a-frame",
+    measures: "refreshes that wanted a frame and got none, of those that wanted one, in the same sections",
+    held_on: SIMULATOR,
+    limit: ShareAtMost {
+        count: 1.0,
+        out_of: 100.0,
+    },
+    not_held: None,
+};
+
 struct PrintedBudget {
     name: &'static str,
     measures: &'static str,
@@ -466,13 +493,15 @@ impl PrintedBudget {
     }
 }
 
-fn printed_budgets() -> [PrintedBudget; 5] {
+fn printed_budgets() -> [PrintedBudget; 7] {
     [
         PrintedBudget::of(&MAC_SCROLLING_LATE_FRAMES),
         PrintedBudget::of(&MAC_SCROLLING_FRAMES_DRAWING_NO_BLOCKS),
         PrintedBudget::of(&MAC_SCROLLING_BOUNCE_DRAWN_WITHIN_POINTS),
         PrintedBudget::of(&MAC_FRAME_DRAWING),
         PrintedBudget::of(&MAC_REFRESHES_WITHOUT_A_FRAME),
+        PrintedBudget::of(&SIMULATOR_FRAME_DRAWING),
+        PrintedBudget::of(&SIMULATOR_REFRESHES_WITHOUT_A_FRAME),
     ]
 }
 

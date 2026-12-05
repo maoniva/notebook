@@ -33,7 +33,6 @@ const WINDOW_SIZE: Size = Size::new(1200.0, 900.0);
 const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
 const PROCESSOR_FRAME_VARIABLE: &str = "NOTEBOOK_PROCESSOR_FRAME";
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
-const FIRST_USE_ARRANGEMENT: &str = "nothing";
 
 fn main() -> ExitCode {
     if std::env::var_os(KEY_STORE_CHECK_VARIABLE).is_some() {
@@ -82,7 +81,7 @@ fn open_notebook() -> Result<(), Box<dyn Error>> {
     let first_use = FirstUse::arrangement_named(
         first_use_arrangement
             .as_deref()
-            .unwrap_or(FIRST_USE_ARRANGEMENT),
+            .unwrap_or(FirstUse::KEPT_ARRANGEMENT),
         opened.app.font_data(),
     )
     .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;

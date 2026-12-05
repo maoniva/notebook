@@ -31,7 +31,9 @@ pub use key_rule::{KeyFacts, KeyTaker};
 #[cfg(target_os = "macos")]
 pub use keychain_signing::signed_for_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub use layer_drawing::{FinishedFrame, FinishedFrames, LayerDrawing, NotPresented};
+pub use layer_drawing::{
+    ComposedImages, FinishedFrame, FinishedFrames, LayerDrawing, NotPresented,
+};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
 #[cfg(any(target_os = "macos", target_os = "ios"))]

@@ -29,8 +29,8 @@ pub use graphics_card::{
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]
 pub use metal::{
-    Adapter, GraphicsCardRenderer, GraphicsCardUnavailable, MetalTexture, NotDrawn,
-    PreparationTimes, RendererPreparation,
+    Adapter, GraphicsCardRenderer, GraphicsCardUnavailable, KeptImage, MetalTexture, NotDrawn,
+    PlacedImage, PreparationTimes, RendererPreparation,
 };
 pub use processor::{ImageNotDrawable, ProcessorRenderer};
 pub use warm_up_frame::{WARM_UP_FRAME_SIZE, warm_up_frame};

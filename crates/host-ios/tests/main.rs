@@ -4,6 +4,7 @@ mod caret_tap;
 mod edge_scrolling;
 mod floating_caret;
 mod layout_pass_work;
+mod measuring;
 mod one_present_per_commit;
 mod refresh_rates;
 mod scroller_host;

@@ -11,13 +11,20 @@
 //! thread of its own, joining the oldest library whose key iCloud Keychain holds, or starting one: through the test
 //! key stores with an address from `NOTEBOOK_SYNC_SERVER` in a developer build, and through the app's own only with
 //! the one built in. On any platform other than iOS it stops at once with an error.
+//! `NOTEBOOK_FIRST_USE` names the arrangement for a first use, `nothing` or `warm-up-frame`, as on the Mac; with none
+//! it takes the one the programs keep. Built with the feature `measuring`, as the measuring build installed as
+//! `com.maoniva.notebook.measuring`, it opens under the measuring screen of `host_ios::measuring`, and posts what it
+//! measures to the listener `NOTEBOOK_MEASURING_LISTENER` named when it was built or names when it runs; with
+//! `NOTEBOOK_MEASURING_STARTS_ITSELF` set, it starts the pass that drives itself with no touch, as in the simulator.
 //! The text input scenarios run `notebook-ios-scenarios` instead, which this program does not contain.
 
 use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use host_ios::{IosOptions, NotIos, bundle_folder, check_key_store, data_folder, emoji_font, run};
+use host_ios::{
+    FirstUse, IosOptions, NotIos, bundle_folder, check_key_store, data_folder, emoji_font, run,
+};
 use notebook_app::{
     APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
 };
@@ -25,6 +32,7 @@ use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_net::{ProgramSync, SYNC_FILE_PART, start_program_sync};
 
 const KEY_STORE_CHECK_VARIABLE: &str = "NOTEBOOK_KEY_STORE_CHECK";
+const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
 fn main() -> ExitCode {
     if std::env::var_os(KEY_STORE_CHECK_VARIABLE).is_some() {
@@ -71,9 +79,28 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-ios: {refused}");
     }
+    let first_use_arrangement =
+        std::env::var(FIRST_USE_VARIABLE).unwrap_or_else(|_| FirstUse::KEPT_ARRANGEMENT.to_owned());
+    let first_use = FirstUse::arrangement_named(&first_use_arrangement, opened.app.font_data())
+        .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?;
+    #[cfg(feature = "measuring")]
+    host_ios::measuring::configure(host_ios::measuring::MeasuringOptions {
+        listener: std::env::var("NOTEBOOK_MEASURING_LISTENER").unwrap_or_else(|_| {
+            option_env!("NOTEBOOK_MEASURING_LISTENER")
+                .unwrap_or("127.0.0.1:47490")
+                .to_owned()
+        }),
+        build: option_env!("NOTEBOOK_MEASURING_BUILD")
+            .unwrap_or("a build that was not named")
+            .to_owned(),
+        starts_itself: std::env::var_os("NOTEBOOK_MEASURING_STARTS_ITSELF").is_some(),
+        first_use: first_use_arrangement,
+        program_started,
+    });
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: None,
+        first_use,
     };
     Ok(run(opened.app, options))
 }
