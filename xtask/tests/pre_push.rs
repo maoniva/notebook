@@ -426,3 +426,23 @@ fn a_push_of_a_tag_runs_no_task() {
     assert_eq!(pushed.livetree_runs, "");
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_push_of_only_markdown_records_its_commit_as_verified() {
+    let folder = scratch("markdown-verified");
+    let (work, _other) = remote_and_clones(&folder);
+    git(&work, &["switch", "--quiet", "-c", "docs-fix"]);
+    commit_file(&work, "docs/notes.md", "A plan\n");
+    let pushed_commit =
+        String::from_utf8(git(&work, &["rev-parse", "HEAD"]).stdout).expect("a commit name");
+
+    let pushed = push(&work, &["docs-fix"]);
+
+    assert!(pushed.succeeded, "{}", pushed.errors);
+    assert_eq!(pushed.livetree_runs, "task check -- --docs\n");
+    assert_eq!(
+        fs::read_to_string(work.join(".git/notebook-verified-heads")).expect("the verified heads"),
+        pushed_commit
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

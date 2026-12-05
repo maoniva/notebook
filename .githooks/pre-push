@@ -101,6 +101,8 @@ while read -r local_ref local_commit remote_ref remote_commit; do
         echo "pre-push: ${remote_ref#refs/heads/} changes only Markdown files, so running cargo xtask check --docs"
         echo "instead of livetree task verify"
         livetree task check -- --docs </dev/null
+        echo "$local_commit" >>"$(git rev-parse --path-format=absolute --git-common-dir)/notebook-verified-heads"
+        echo "pre-push: recorded $local_commit as verified, since only Markdown changed"
     else
         echo "pre-push: running livetree task verify before pushing ${remote_ref#refs/heads/}"
         livetree task verify </dev/null
