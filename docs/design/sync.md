@@ -1213,7 +1213,9 @@ given up is shut at once.
 
 A program's engine joins on its own (#158): the sync thread runs `notebook-sync`'s rounds, which ask the key store
 through the app and the server through `RoundStep::Account`, and takes the time and random bytes from the system
-(`notebook-sync-net`'s `SystemSources`). It reads the key store again at each `Foreground` and every
+(`notebook-sync-net`'s `SystemSources`). It waits for its backoffs and its reads of the key store by a
+`SyncThreadClock`, the system's in a program and one the test moves in `notebook-sync-net`'s tests, which run it
+against a scripted server on a local port. It reads the key store again at each `Foreground` and every
 `KEY_STORE_READ_INTERVAL` (10 minutes) while the app is in front, and opens the socket again on whichever library
 the device is signed in to after joining another or signing in again. A socket's `libraryDeleted` or
 `unauthorized` asks for a round, whose requests then meet `notFound` or `unauthorized` and act on it.

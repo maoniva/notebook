@@ -13,6 +13,7 @@ mod network_server;
 mod server_address;
 mod server_socket;
 mod sync_thread;
+mod sync_thread_clock;
 mod system_sources;
 mod tls;
 
@@ -29,6 +30,7 @@ pub use server_address::{
 };
 pub use server_socket::{PING_INTERVAL, SocketStopper};
 pub use sync_thread::{KEY_STORE_READ_INTERVAL, start_sync_thread};
+pub use sync_thread_clock::{SyncThreadClock, SystemClock};
 pub use system_sources::SystemSources;
 
 use notebook_store::PartWorkSender;
@@ -85,7 +87,7 @@ pub fn start_test_program_sync(
         return Ok(None);
     };
     let address = SyncServerAddress::parse(&address).map_err(ProgramSyncRefused::Address)?;
-    start_sync_thread(address, part_work)
+    start_sync_thread(address, part_work, SystemClock)
         .map(Some)
         .map_err(ProgramSyncRefused::Thread)
 }
@@ -109,7 +111,7 @@ pub fn start_program_sync(
     else {
         return Ok(None);
     };
-    start_sync_thread(address, part_work)
+    start_sync_thread(address, part_work, SystemClock)
         .map(|engine| {
             Some(ProgramSync {
                 engine,
