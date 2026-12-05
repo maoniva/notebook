@@ -17,8 +17,9 @@ it, however laid out: in Rust a test is a `.rs` file in a `tests` folder and an 
 `assert_ne!` or a `prop_assert` macro, and in a TypeScript test under `services/` an `expect(...)` with the calls
 chained on it. An assertion that holds a literal value (a string, a character, a number or a boolean) is kept when
 an assertion the commit adds is of the same kind (the same macro, or the same calls chained on `expect`), has the
-same operators, holds every literal value it held and maybe more, and reads every name it read, method names among
-them, so one that reads its value through another value or whose list grew does not count; one that changes or
+same operators, and either holds the same literal values and reads every name it read, method names among them, or
+holds more literal values and reads exactly its names, so one that reads its value through another value or whose
+list grew does not count, while `x` turned into `x.min(3)` does; one that changes or
 drops a value, a sign, an operator, a name or its kind, or that holds no literal value, does. Nor does one in a
 string or a comment count, nor `xtask/tests/every_check.rs`, which lists every check's output and changes with each
 new check. A renamed file counts as the one it was. A new file and a deleted file do not count. A merge is not
@@ -249,15 +250,18 @@ def asserts_at_least(
     new: tuple[str, Counter[str], Counter[str]],
     new_names: set[str],
 ) -> bool:
-    """Whether the new assertion asserts all the old one did: the same kind and operators, every literal value of the
-    old one and maybe more, such as a list that grew, and every name the old one read, method names among them."""
+    """Whether the new assertion asserts all the old one did: the same kind and operators, and either the same
+    literal values and every name the old one read, method names among them, or more literal values, such as a list
+    that grew, with exactly the old names, so that a value gained through a new call, such as `x.min(3)`, counts."""
     old_kind, old_literals, old_operators = old
     new_kind, new_literals, new_operators = new
     return (
         old_kind == new_kind
         and old_operators == new_operators
-        and old_literals <= new_literals
-        and old_names <= new_names
+        and (
+            (old_literals == new_literals and old_names <= new_names)
+            or (old_literals < new_literals and old_names == new_names)
+        )
     )
 
 

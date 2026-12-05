@@ -437,6 +437,32 @@ fn a_list_that_grows_needs_no_line_and_an_assertion_reading_another_name_does() 
 }
 
 #[test]
+fn an_assertion_that_gains_a_literal_through_a_new_name_needs_a_line() {
+    let repository = Repository::new("rust-assertion-gains-a-name");
+    repository.write(
+        "crates/model/tests/main.rs",
+        "assert_eq!(width, 3);\nassert_eq!(height, 3);\n",
+    );
+    repository.commit(&[
+        "-m",
+        "Assert the size\n\nExpected value: the size is 3 by 3 now",
+    ]);
+
+    let weakened = repository
+        .write(
+            "crates/model/tests/main.rs",
+            "assert_eq!(width.min(3), 3);\nassert_eq!(height.unwrap_or(3), 3);\n",
+        )
+        .commit(&["-m", "Clamp the size"]);
+
+    let refused = expected_values_refused(
+        "  crates/model/tests/main.rs: assert_eq!(width, 3)\n  crates/model/tests/main.rs: assert_eq!(height, 3)\n",
+    );
+    assert_eq!(outcome(&weakened), (false, refused.as_str()));
+    repository.remove();
+}
+
+#[test]
 fn a_moved_or_reformatted_assertion_or_one_outside_a_test_or_in_a_string_needs_no_line() {
     let repository = Repository::new("rust-assertion-moved");
     repository
