@@ -4,10 +4,10 @@ use sync_protocol::{
     ServerFailure, SessionRequest, SignedIn, auth_message,
 };
 
-use crate::contract::run::{Run, at, claim, device, ok, proof, registration, scenario_library};
+use crate::contract::run::{
+    Run, SEVEN_DAYS_MS, at, claim, device, ok, proof, registration, scenario_library,
+};
 use crate::contract::scenario;
-
-const SEVEN_DAYS_MS: u64 = 604_800_000;
 
 const fn refused(error: ErrorReply) -> ServerFailure {
     ServerFailure::Refused(error)

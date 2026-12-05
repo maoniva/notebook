@@ -12,6 +12,8 @@ use crate::contract::ContractServer;
 
 pub const START_MS: u64 = 1_800_000_000_000;
 
+pub const SEVEN_DAYS_MS: u64 = 604_800_000;
+
 pub const FIRST_CURSOR: Cursor = Cursor {
     generation: Generation::SMALLEST,
     seq: Sequence::SMALLEST,

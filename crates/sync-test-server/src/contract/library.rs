@@ -6,11 +6,9 @@ use sync_protocol::{
 };
 
 use crate::contract::run::{
-    FIRST_CURSOR, block, claim, cursor, device, ok, proof, record, registration,
+    FIRST_CURSOR, SEVEN_DAYS_MS, block, claim, cursor, device, ok, proof, record, registration,
 };
 use crate::contract::scenario;
-
-const SEVEN_DAYS_MS: u64 = 604_800_000;
 
 fn refused_socket() -> Vec<SocketEvent> {
     vec![
