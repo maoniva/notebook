@@ -462,3 +462,29 @@ fn an_auto_merge_is_blocked_even_of_a_verified_head_and_turning_one_off_goes_thr
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+fn unverified_pull_request(name: &str) -> (PathBuf, String) {
+    let folder = scratch(name);
+    let unverified = "0123456789abcdef0123456789abcdef01234567";
+    fs::write(folder.join("pull-request-head"), unverified).expect("the pull request's head");
+    let refused = format!(
+        "merge-needs-verified-head: verify has not passed on {unverified}; run livetree task verify on that commit, \
+         with nothing uncommitted, and merge again\n"
+    );
+    (folder, refused)
+}
+
+fn outcome_of(folder: &Path, command: &str) -> (i32, String) {
+    let checked = hook(folder, &bash_call(command));
+    (checked.exit_code, checked.printed)
+}
+
+#[test]
+fn a_merge_inside_backticks_is_checked() {
+    let (folder, refused) = unverified_pull_request("backticks");
+
+    let backticks = outcome_of(&folder, "echo `gh pr merge 512`");
+
+    assert_eq!(backticks, (2, refused));
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

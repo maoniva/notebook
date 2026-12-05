@@ -74,8 +74,8 @@ def verified_heads(folder: str) -> set[str]:
 
 
 def simple_commands(command: str) -> list[list[str]]:
-    """The words of each simple command in the shell command, split at `&&`, `;`, `|` and the like."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    """The words of each simple command in the shell command, split at `&&`, `;`, `|`, backticks and the like."""
+    lexer = shlex.shlex(command.replace("`", " ; "), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     commands: list[list[str]] = [[]]
     for word in lexer:
