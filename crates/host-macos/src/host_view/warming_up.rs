@@ -5,6 +5,8 @@ use objc2::{DefinedClass, MainThreadOnly};
 
 use super::{HostContentView, Running};
 
+const NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN: bool = false;
+
 impl HostContentView {
     pub(super) fn warm_up_step_wake(&self) -> MainThreadWake {
         let content_view = Weak::new(self);
@@ -22,7 +24,7 @@ impl HostContentView {
         let idle = running.host.as_ref().is_some_and(|host| {
             running.warm_up.steps_now(AppActivity {
                 frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
-                wake_due: false,
+                wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
             })
         });
         if idle && let Some(warm_up_step) = self.ivars().warm_up_step.get() {
@@ -46,7 +48,7 @@ impl HostContentView {
         };
         let app = AppActivity {
             frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
-            wake_due: false,
+            wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
         };
         if !warm_up.steps_now(app) {
             return;

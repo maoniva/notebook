@@ -62,6 +62,7 @@ impl WarmUp {
 pub struct AppActivity {
     /// Whether the app wants a frame drawn, or a layout pass on a host that lays out apart from drawing.
     pub frame_or_layout_wanted: bool,
-    /// Whether the time the app asked to be woken at has come and it is not woken yet.
+    /// Whether the time the app asked to be woken at has come and it is not woken yet. A host whose timers fire on
+    /// their own between steps, as the macOS host's run loop timers do, never finds one due.
     pub wake_due: bool,
 }

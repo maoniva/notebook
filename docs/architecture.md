@@ -366,7 +366,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `LayerDrawing::warm_up`; `host-macos`'s `host_view/warming_up.rs`; and `host-driving`'s
     `linux/driven_window/warming_up.rs` with its `checks_the_warm_up` option, which the script driver sets from
     `NOTEBOOK_WARM_UP_CHECK`.
-  - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like` and `TextureLike`; the
+  - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like`
+    and `GraphicsCardRenderer::off_screen_texture_like`; the
     programs kept in memory for the session,
     `vulkan/kept_pipelines/in_memory.rs` with `KeptPipelines::keeping_in_memory`, `RendererPreparation::for_warm_up`
     and `keeping_programs_in_memory_within`, `GraphicsCardRenderer::programs_in_memory` and
