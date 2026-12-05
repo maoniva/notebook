@@ -58,22 +58,23 @@ fn a_test_dependency_on_the_same_layer_fails() {
 #[test]
 fn a_crate_below_the_top_layer_using_an_adapter_fails() {
     let outcome = small_workspace("adapter_below_top")
-        .dependency("notebook-app", "drawing-vello")
+        .dependency("notebook-app", "drawing-skia")
         .check(&["layer-order"]);
 
     assert_eq!(
         outcome.output,
-        "layer-order | notebook-app -> drawing-vello | rule 1: notebook-app depends on the adapter \
-         drawing-vello; an adapter is used only by layer 3 and by tests\n\
+        "layer-order | notebook-app -> drawing-skia | rule 1: notebook-app depends on the adapter \
+         drawing-skia; an adapter is used only by layer 3 and by tests\n\
          layer-order: 1 failure\n"
-            .to_owned() + ALLOW_HINT
+            .to_owned()
+            + ALLOW_HINT
     );
 }
 
 #[test]
 fn a_test_using_an_adapter_passes() {
     let outcome = small_workspace("adapter_in_tests")
-        .dev_dependency("notebook-view", "drawing-vello")
+        .dev_dependency("notebook-view", "drawing-skia")
         .check(&["layer-order"]);
 
     assert_eq!(outcome.output, "layer-order: ok\n");
@@ -82,16 +83,15 @@ fn a_test_using_an_adapter_passes() {
 #[test]
 fn an_adapter_using_the_top_layer_fails() {
     let outcome = small_workspace("adapter_on_top")
-        .dependency("drawing-vello", "xtask")
+        .dependency("drawing-skia", "xtask")
         .check(&["layer-order"]);
 
     assert_eq!(
         outcome.output,
-        "layer-order | drawing-vello -> xtask | rule 1: drawing-vello depends on xtask (layer 3); an \
+        "layer-order | drawing-skia -> xtask | rule 1: drawing-skia depends on xtask (layer 3); an \
          adapter or a test-only crate depends only on crates below layer 3\n\
          layer-order: 1 failure\n"
-            .to_owned()
-            + ALLOW_HINT
+            .to_owned() + ALLOW_HINT
     );
 }
 

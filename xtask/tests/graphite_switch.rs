@@ -6,7 +6,7 @@ fn skia_with_ganesh_alone_passes() {
         .library("skia-safe", &[])
         .feature("skia-safe", "ganesh")
         .feature("skia-safe", "graphite")
-        .dependency("drawing-vello", "skia-safe/ganesh")
+        .dependency("drawing-skia", "skia-safe/ganesh")
         .check(&["graphite-switch"]);
 
     assert_eq!(outcome.output, "graphite-switch: ok\n");

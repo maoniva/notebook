@@ -105,8 +105,9 @@ where `<worktree>` is the name of the checkout's folder, so that removing files 
 another's. `worktree_scratch_folder` in `notebook-test-support` names it for the tests and scripts, and
 `tools/worktree-scratch-folder.sh` for the tools. The paths below are under it, but for `speed/<worktree>/`,
 `generated-libraries/` and `runtime/`, which are under `/var/tmp/notebook-rust/` itself. The tests of `notebook-sync`,
-`host-linux`, `drawing-vello` and `stored-images`, which cannot use `notebook-test-support`, still write to
-`tests/notebook-sync/`, `host-linux-key-store/`, `drawn-images/` and `tests/stored-images/` there (`docs/not-yet.md`). `tools/trim-build-folders.py`
+`host-linux`, `drawing-skia` and `stored-images`, which cannot use `notebook-test-support`, still write to
+`tests/notebook-sync/`, `host-linux-key-store/`, `tests/drawing-skia/`, `drawn-images/` and `tests/stored-images/`
+there (`docs/not-yet.md`). `tools/trim-build-folders.py`
 removes the scratch folder of a worktree that is gone once nothing has been written in it for three days.
 
 | Task | What stays after it |

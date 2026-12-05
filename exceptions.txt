@@ -36,7 +36,6 @@ drawn-expectations | crates/notebook-test-support/src/script/run/toolbar_checks.
 drawn-expectations | crates/notebook-test-support/src/script/run/toolbar_checks.rs check_toolbar_controls NotebookApp::drawn_toolbar | `expect toolbar controls` says which controls the toolbar holds and whether each is on or can be pressed, a state rather than a drawing (docs/design/scripts.md, "What the frame drew")
 program-main | apps/script-driver/src/main.rs | predates the check: the script driver's argument parsing, its report and its modules of driving and tracing are logic of its own, to move into a crate below it
 app-identifiers | crates/sync-test-server/tests/real_worker/http.rs | the tests of the real Worker send the user agent notebook-sync-net's client sends, to be answered as the app is
-tuple-parameters | crates/drawing-vello/src/display_list_drawing.rs: fn fill_rect_fading | predates the check; changing it waits on the backlog in docs/not-yet.md
 tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs: fn DrivenWindow::mark_text | predates the check; changing it waits on the backlog in docs/not-yet.md
 tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs: fn units_in | predates the check; changing it waits on the backlog in docs/not-yet.md
 tuple-parameters | crates/host-driving/src/macos/scroll_playing.rs: fn send_scroll_event | predates the check; changing it waits on the backlog in docs/not-yet.md

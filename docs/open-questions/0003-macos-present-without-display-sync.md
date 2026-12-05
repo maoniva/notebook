@@ -5,7 +5,7 @@ reaches the glass; or the scroll bar and the notes are drawn by one party, so th
 commit with the scroll view's move.
 
 **The idea:** the macOS host's `CAMetalLayer` presents each frame through the command buffer, with
-`displaySyncEnabled` off (wgpu's `Immediate` present mode), and no longer with Core Animation's transaction.
+`displaySyncEnabled` off (an immediate present mode), and no longer with Core Animation's transaction.
 
 **Measured** (`docs/research/key-to-glass.md`, 22 November 2026): with display sync on, a key reaches the glass at
 the third or fourth refresh after it, and no variant of the commit made it sooner. With display sync off and no
