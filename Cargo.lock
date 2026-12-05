@@ -1991,6 +1991,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-graphite-comparison"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-skia",
+ "geometry",
+ "host-contract",
+ "host-test",
+ "notebook-app",
+ "notebook-store-sqlite",
+ "notebook-test-support",
+]
+
+[[package]]
 name = "notebook-info-sidebar"
 version = "0.0.0"
 dependencies = [

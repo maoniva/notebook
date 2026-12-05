@@ -1,0 +1,57 @@
+[package]
+name = "notebook-graphite-comparison"
+description = "The Graphite comparison off the screen: draws the app's real frame into a texture with the engine the build turns on, Ganesh or Graphite, and times the main thread, the graphics card and the first frame. A program of its own, and a section of the measuring build."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+autobins = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "graphite-comparison"
+path = "src/main.rs"
+test = false
+doctest = false
+required-features = ["engine"]
+
+[[test]]
+name = "notebook-graphite-comparison"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+# The build switch: one engine and one device. Without one, the crate is empty and its program is not built, so the
+# workspace's builds, `verify` and `livetree task speed` among them, build nothing of it (docs/tasks.md).
+[features]
+vulkan = ["engine", "drawing-skia/vulkan"]
+metal = ["engine", "drawing-skia/metal"]
+graphite-vulkan = ["engine", "drawing-skia/graphite-vulkan"]
+graphite-metal = ["engine", "drawing-skia/graphite-metal"]
+# Turned on by the features above.
+engine = [
+    "dep:drawing",
+    "dep:drawing-skia",
+    "dep:geometry",
+    "dep:host-contract",
+    "dep:host-test",
+    "dep:notebook-app",
+    "dep:notebook-store-sqlite",
+]
+
+[dependencies]
+drawing = { path = "../drawing", optional = true }
+drawing-skia = { path = "../drawing-skia", optional = true }
+geometry = { path = "../geometry", optional = true }
+host-contract = { path = "../host-contract", optional = true }
+host-test = { path = "../host-test", optional = true }
+notebook-app = { path = "../notebook-app", optional = true }
+notebook-store-sqlite = { path = "../notebook-store-sqlite", optional = true }
+
+[dev-dependencies]
+notebook-test-support = { path = "../notebook-test-support" }
