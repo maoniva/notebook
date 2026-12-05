@@ -39,6 +39,8 @@ pub struct ServerLog {
     pub sessions: Vec<SessionToken>,
     /// Each text frame the device sent on a socket, oldest first.
     pub socket_frames: Vec<String>,
+    /// How many sockets that opened have ended, by either side.
+    pub sockets_ended: usize,
 }
 
 #[derive(Default)]
@@ -50,6 +52,7 @@ struct Knobs {
 
 struct OpenSocket {
     number: u64,
+    token: SessionToken,
     commands: Sender<SocketCommand>,
 }
 
@@ -105,9 +108,11 @@ impl ScriptedServer {
         format!("http://127.0.0.1:{}", self.port)
     }
 
-    /// The in-memory server behind, to turn its knobs.
-    pub fn memory(&self) -> MutexGuard<'_, MemoryServer> {
-        lock(&self.shared.memory)
+    /// Sets the server's clock to `ahead` past the system's time, as the time it decides sessions by.
+    pub fn set_clock_ahead(&self, ahead: Duration) {
+        let ahead = u64::try_from(ahead.as_millis()).expect("a time in range");
+        let now = Timestamp::new(now_on_the_server().get() + ahead).expect("a timestamp");
+        lock(&self.shared.memory).set_clock(now);
     }
 
     /// What the device asked so far.
@@ -127,6 +132,14 @@ impl ScriptedServer {
     /// How many sockets are open.
     pub fn open_sockets(&self) -> usize {
         lock(&self.shared.sockets).len()
+    }
+
+    /// The session of each open socket, oldest socket first.
+    pub fn open_socket_sessions(&self) -> Vec<SessionToken> {
+        lock(&self.shared.sockets)
+            .iter()
+            .map(|socket| socket.token)
+            .collect()
     }
 
     /// Refuses every request of `action` with `refusal`, until [`Self::stop_refusing`].
@@ -402,11 +415,16 @@ fn serve_socket(
     };
     let (commands, commanded) = mpsc::channel();
     let number = shared.next_socket_number.fetch_add(1, Ordering::Relaxed);
-    lock(&shared.sockets).push(OpenSocket { number, commands });
+    lock(&shared.sockets).push(OpenSocket {
+        number,
+        token,
+        commands,
+    });
     let _read_timeout_set = connection.set_read_timeout(Some(POLL));
     keep_socket(shared, (&mut websocket, &connection), socket, &commanded);
     let _gone = connection.shutdown(Shutdown::Both);
     lock(&shared.sockets).retain(|open| open.number != number);
+    lock(&shared.log).sockets_ended += 1;
 }
 
 fn keep_socket(

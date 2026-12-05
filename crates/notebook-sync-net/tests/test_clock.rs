@@ -16,6 +16,7 @@ pub struct TestClock {
 struct Hands {
     passed: Duration,
     next_deadline: Option<Instant>,
+    times_looked: u64,
 }
 
 impl TestClock {
@@ -36,6 +37,11 @@ impl TestClock {
         self.hands().passed += time;
     }
 
+    /// How many times the sync thread has looked at its next deadline, which it does only between rounds.
+    pub fn times_looked(&self) -> u64 {
+        self.hands().times_looked
+    }
+
     /// How long from now the deadline the sync thread last waited for is, or `None` before it has waited for one.
     pub fn next_wait(&self) -> Option<Duration> {
         let hands = self.hands();
@@ -54,6 +60,7 @@ impl SyncThreadClock for TestClock {
     fn wait_before_looking_again(&self, deadline: Instant) -> Duration {
         let mut hands = self.hands();
         hands.next_deadline = Some(deadline);
+        hands.times_looked += 1;
         if deadline <= self.started + hands.passed {
             Duration::ZERO
         } else {
