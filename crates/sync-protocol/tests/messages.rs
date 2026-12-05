@@ -303,3 +303,24 @@ fn the_socket_says_hello_with_the_token_and_hears_each_frame() {
         )
     );
 }
+
+#[test]
+fn a_refusal_or_frame_with_no_fields_of_its_own_refuses_an_unknown_field() {
+    assert_eq!(
+        [
+            refusal::<ErrorReply>(r#"{"error":"notFound","message":"x"}"#),
+            refusal::<ErrorReply>(r#"{"error":"unauthorized","generation":1}"#),
+            refusal::<ServerFrame>(r#"{"type":"libraryDeleted","cursor":null}"#),
+        ]
+        .map(|refusal| refusal
+            .split(" at line")
+            .next()
+            .unwrap_or_default()
+            .to_owned()),
+        [
+            "unknown field `message`, there are no fields",
+            "unknown field `generation`, there are no fields",
+            "unknown field `cursor`, there are no fields"
+        ]
+    );
+}
