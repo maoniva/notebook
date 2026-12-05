@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use drawing::{DisplayList, FrameRenderer, FrameSize};
-use drawing_skia::{GraphicsCardRenderer, Image, MetalTexture, NotDrawn};
+use drawing_skia::{GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
 use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
@@ -209,12 +209,12 @@ impl LayerDrawing {
         size: FrameSize,
     ) -> Result<Duration, NotPresented> {
         let started = Instant::now();
-        let like_the_layer = self
-            .renderer
-            .off_screen_texture(size)
-            .ok_or(NotPresented::NotDrawn(NotDrawn::TextureNotDrawable))?;
+        let like_the_layer = TextureLike {
+            size,
+            pixel_format: self.layer.pixelFormat(),
+        };
         self.renderer
-            .warm_up(display_list, scale, &like_the_layer)
+            .warm_up_like(display_list, scale, like_the_layer)
             .map_err(NotPresented::NotDrawn)?;
         Ok(started.elapsed())
     }

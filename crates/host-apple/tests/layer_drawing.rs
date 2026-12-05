@@ -2,10 +2,11 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
-use drawing_skia::{Image, RendererPreparation};
+use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing};
 use host_contract::Frame;
+use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
@@ -210,4 +211,19 @@ fn an_off_screen_texture_larger_than_every_apple_device_draws_is_refused() {
     });
 
     assert!(refused.is_none());
+}
+
+#[test]
+fn an_off_screen_texture_made_like_a_layer_s_drawable_takes_its_size_and_pixel_format() {
+    let renderer = RendererPreparation::start()
+        .finish()
+        .expect("the Mac's graphics card draws");
+    let like = TextureLike {
+        size: SIZE,
+        pixel_format: MTLPixelFormat::RGBA16Float,
+    };
+
+    let made = renderer.off_screen_texture_like(like);
+
+    assert_eq!(made.map(|texture| texture.like()), Some(like));
 }

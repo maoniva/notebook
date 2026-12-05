@@ -45,7 +45,7 @@ pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]
 pub use metal::{
     Adapter, GraphicsCardRenderer, GraphicsCardUnavailable, LONGEST_TEXTURE_SIDE, MetalTexture,
-    NotDrawn, PreparationTimes, RendererPreparation,
+    NotDrawn, PreparationTimes, RendererPreparation, TextureLike,
 };
 #[cfg(any(
     feature = "vulkan",
