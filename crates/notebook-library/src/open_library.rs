@@ -11,9 +11,10 @@ use notebook_store::{
     StoreError,
 };
 
-use crate::saving::{Saving, ViewToSave};
+use crate::saving::{SaveRequest, Saving, ViewToSave};
 use crate::search::Searching;
 use crate::summaries::{AppliedPatch, change_summaries, follow_previews, mark_modified};
+use crate::taking_in::StoredPast;
 
 /// Why the open library stopped reading.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,6 +116,8 @@ pub struct OpenLibrary {
     pub(crate) list_numbering_before_loaded: ListNumbering,
     pub(crate) reaches_start: bool,
     pub(crate) reaches_end: bool,
+    pub(crate) stored_past_start: Option<StoredPast>,
+    pub(crate) stored_past_end: Option<StoredPast>,
     pub(crate) removed_notes: Vec<NoteSummary>,
     pub(crate) deleted_notes: Option<Vec<notebook_store::DeletedNote>>,
     pub(crate) whole_note: Option<Vec<NoteBlock>>,
@@ -144,6 +147,8 @@ impl OpenLibrary {
             list_numbering_before_loaded: ListNumbering::default(),
             reaches_start: false,
             reaches_end: false,
+            stored_past_start: None,
+            stored_past_end: None,
             removed_notes: Vec::new(),
             deleted_notes: None,
             whole_note: None,
@@ -184,7 +189,8 @@ impl OpenLibrary {
             Direction::Forward => self.loaded_blocks.last().filter(|_| !self.reaches_end),
             Direction::Backward => self.loaded_blocks.first().filter(|_| !self.reaches_start),
         };
-        let Some(from) = edge.map(|note_block| note_block.block.id()) else {
+        let Some(from) = edge.map(|note_block| self.read_from(direction, note_block.block.id()))
+        else {
             return;
         };
         if reading_there || count == 0 {
@@ -399,25 +405,43 @@ impl OpenLibrary {
         }
     }
 
-    /// When the unsaved blocks and text size are next due to be saved: a short delay after the last edit or change of
-    /// the text size, or later when storage refused the last save and it waits to be tried again. `None` when nothing
-    /// is unsaved.
+    /// When the next save is due: a short delay after the last edit or change of the text size, or later when
+    /// storage refused a save and it waits to be tried again. A refused save keeps it due until it is tried again,
+    /// whatever it held: blocks, the window's place, the sidebars, the person's choices, note heights or the viewport
+    /// anchor. `None` when nothing is unsaved and no refused save waits.
     #[must_use]
     pub fn save_due(&self) -> Option<Time> {
         self.saving.due()
     }
 
     /// Saves at `now` what is unsaved, with what `view` holds that is not saved yet, and waits for storage to answer.
-    /// Says whether a save was sent. A save storage refuses leaves the blocks unsaved, to be tried again later.
+    /// Says whether a save was sent. A save storage refuses leaves the blocks unsaved, to be tried again later. After
+    /// a failure ([`Self::failure`]) it sends nothing, leaves what is unsaved unsaved and due again when a refused
+    /// save would be tried again, and says so.
     pub fn save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
+        if !self.send_save(view, now) {
+            return false;
+        }
+        self.wait_for_replies();
+        true
+    }
+
+    pub(crate) fn send_save(&mut self, view: Option<ViewToSave>, now: Time) -> bool {
+        if self.failure.is_some() {
+            self.saving.put_off(now);
+            return false;
+        }
         let Some(notebook) = self.notebook.as_ref() else {
             return false;
         };
-        let Some(save) = self.saving.save_to_send(notebook, view, now) else {
+        let request = SaveRequest {
+            number: RequestNumber(self.next_request_number),
+            sent_at: now,
+        };
+        let Some(save) = self.saving.save_to_send(notebook, view, request) else {
             return false;
         };
         self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
-        self.wait_for_replies();
         true
     }
 
@@ -467,6 +491,7 @@ impl OpenLibrary {
     pub(crate) fn fail(&mut self, error: LibraryError) {
         self.failure.get_or_insert(error);
         self.awaited.clear();
+        self.saving.take_back_unanswered();
     }
 }
 

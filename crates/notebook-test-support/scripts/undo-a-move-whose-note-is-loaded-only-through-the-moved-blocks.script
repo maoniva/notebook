@@ -1,0 +1,158 @@
+# Undo of a move whose note is loaded only through the moved blocks reads the note first. Moving blocks 58 and 59
+# down past block 60, the last of note 1, and scrolling down into note 2 lets the rest of note 1 go, while the moved
+# blocks, unsaved, stay loaded: they are note 1's only loaded blocks, and their old place, before block 60, is not
+# loaded. Undo reads note 1 whole before it puts them back there.
+
+note
+  body "Block 1."
+  body "Block 2."
+  body "Block 3."
+  body "Block 4."
+  body "Block 5."
+  body "Block 6."
+  body "Block 7."
+  body "Block 8."
+  body "Block 9."
+  body "Block 10."
+  body "Block 11."
+  body "Block 12."
+  body "Block 13."
+  body "Block 14."
+  body "Block 15."
+  body "Block 16."
+  body "Block 17."
+  body "Block 18."
+  body "Block 19."
+  body "Block 20."
+  body "Block 21."
+  body "Block 22."
+  body "Block 23."
+  body "Block 24."
+  body "Block 25."
+  body "Block 26."
+  body "Block 27."
+  body "Block 28."
+  body "Block 29."
+  body "Block 30."
+  body "Block 31."
+  body "Block 32."
+  body "Block 33."
+  body "Block 34."
+  body "Block 35."
+  body "Block 36."
+  body "Block 37."
+  body "Block 38."
+  body "Block 39."
+  body "Block 40."
+  body "Block 41."
+  body "Block 42."
+  body "Block 43."
+  body "Block 44."
+  body "Block 45."
+  body "Block 46."
+  body "Block 47."
+  body "Block 48."
+  body "Block 49."
+  body "Block 50."
+  body "Block 51."
+  body "Block 52."
+  body "Block 53."
+  body "Block 54."
+  body "Block 55."
+  body "Block 56."
+  body "Block 57."
+  body "Block 58."
+  body "Block 59."
+  body "Block 60."
+note
+  body "Second 1."
+  body "Second 2."
+  body "Second 3."
+  body "Second 4."
+  body "Second 5."
+  body "Second 6."
+  body "Second 7."
+  body "Second 8."
+  body "Second 9."
+  body "Second 10."
+  body "Second 11."
+  body "Second 12."
+  body "Second 13."
+  body "Second 14."
+  body "Second 15."
+  body "Second 16."
+  body "Second 17."
+  body "Second 18."
+  body "Second 19."
+  body "Second 20."
+  body "Second 21."
+  body "Second 22."
+  body "Second 23."
+  body "Second 24."
+  body "Second 25."
+  body "Second 26."
+  body "Second 27."
+  body "Second 28."
+  body "Second 29."
+  body "Second 30."
+  body "Second 31."
+  body "Second 32."
+  body "Second 33."
+  body "Second 34."
+  body "Second 35."
+  body "Second 36."
+  body "Second 37."
+  body "Second 38."
+  body "Second 39."
+  body "Second 40."
+  body "Second 41."
+  body "Second 42."
+  body "Second 43."
+  body "Second 44."
+  body "Second 45."
+  body "Second 46."
+  body "Second 47."
+  body "Second 48."
+  body "Second 49."
+  body "Second 50."
+  body "Second 51."
+  body "Second 52."
+  body "Second 53."
+  body "Second 54."
+  body "Second 55."
+  body "Second 56."
+  body "Second 57."
+  body "Second 58."
+  body "Second 59."
+  body "Second 60."
+host linux desktop
+app area 480 by 2000
+launched at 2026-11-19 09:00:00
+
+refresh
+storage refuses saves
+press keys for move to notebook start
+repeat 57 times, press keys for move down
+expect caret at note 1 block 58 offset 0
+press keys for extend selection down
+press keys for extend selection to line end
+expect selection from note 1 block 58 offset 0 to note 1 block 59 offset 9
+press keys for move blocks down
+refresh
+press keys for move left
+window placed 480 by 200
+refresh
+repeat 30 times, scroll 10 lines down, refresh
+expect blocks loaded from note 1 block 59 to note 2 block 60 and no others
+expect block reads at launch, backward of 78 blocks, of a note, forward of 1 blocks, forward of 78 blocks, 7 forward of 9 blocks
+press keys for undo
+expect block reads of a note
+expect handled
+expect blocks loaded from note 1 block 1 to note 1 block 60
+expect no block loaded twice
+refresh
+expect no block loaded twice
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

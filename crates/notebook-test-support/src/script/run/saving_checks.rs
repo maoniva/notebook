@@ -18,6 +18,7 @@ impl ScriptRun {
     pub(super) fn take_storage_step(&mut self, step: &StorageStep) -> Result<(), String> {
         match *step {
             StorageStep::RefuseSaves(refusing) => self.storage.refuse_saves(refusing),
+            StorageStep::RefuseBlockReads => self.storage.refuse_block_reads(),
             StorageStep::TakesTime(time) => self.storage.take_time_over_saves(time),
             StorageStep::Replies(replies) => {
                 if replies != StorageReplies::LetThrough {

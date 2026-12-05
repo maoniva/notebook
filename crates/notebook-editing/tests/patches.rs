@@ -41,6 +41,18 @@ pub struct GeneratedBlock {
     characters: Vec<(usize, usize)>,
 }
 
+impl GeneratedBlock {
+    /// A body block at no indent holding these characters, each an index into the generated characters with its
+    /// formats, as a recorded failure names it.
+    pub const fn with_characters(characters: Vec<(usize, usize)>) -> Self {
+        Self {
+            kind: 0,
+            depth: 0,
+            characters,
+        }
+    }
+}
+
 pub fn generated_block() -> impl Strategy<Value = GeneratedBlock> {
     (
         0..KINDS.len(),
@@ -111,6 +123,24 @@ pub struct GeneratedEdit {
     text: Vec<usize>,
     formats: usize,
     kind: usize,
+}
+
+impl GeneratedEdit {
+    /// The edit `which` at `block` and `start`, with every other number 0, as a recorded failure from before the
+    /// edits reached a second block names it.
+    pub const fn at(which: usize, block: usize, start: usize) -> Self {
+        Self {
+            which,
+            block,
+            end_block: 0,
+            end: 0,
+            start,
+            length: 0,
+            text: Vec::new(),
+            formats: 0,
+            kind: 0,
+        }
+    }
 }
 
 pub fn generated_edit() -> impl Strategy<Value = GeneratedEdit> {
@@ -458,33 +488,70 @@ proptest! {
         notes in prop::collection::vec(prop::collection::vec(generated_block(), 1..5), 1..4),
         generated in generated_edit(),
     ) {
-        let blocks = notebook_blocks(&notes);
-        let (edit, selection) = edit_on(&blocks, &generated, 0);
-        let run = LoadedRun { blocks: &blocks, reaches_start: true, reaches_end: true };
-        if let Ok(planned) = plan_edit(&edit, run, selection) {
-            let mut edited = blocks.clone();
-            apply_patch(&mut edited, &planned.patch);
-            prop_assert!(changes_only_the_indents_it_names(&blocks, &edited, &edit), "{edit:#?} {edited:#?}");
-            let kept_notes: Vec<NoteId> = notes_holding_blocks(&blocks)
-                .into_iter()
-                .filter(|note| !planned.patch.remove_notes.contains(note))
-                .chain(planned.patch.put_notes.iter().map(|put_note| put_note.note))
-                .collect();
-            prop_assert_eq!(notes_holding_blocks(&edited), kept_notes);
-            let selected = planned.patch.selection.head.block;
-            let removes_the_selected_note = matches!(
-                edit,
-                Edit::RemoveNote { note } if planned.patch.remove_notes == [note]
-            ) && planned.patch.remove.contains(&selected);
-            prop_assert!(
-                edited.iter().any(|note_block| note_block.block.id() == selected)
-                    || removes_the_selected_note
-            );
-            apply_patch(&mut edited, &planned.inverse);
-            prop_assert_eq!(&edited, &blocks);
-            prop_assert_eq!(planned.inverse.selection, selection);
-        }
+        planned_edit_changes_only_the_indents_it_names_and_its_inverse_restores_the_blocks(&notes, &generated)?;
     }
+}
+
+fn planned_edit_changes_only_the_indents_it_names_and_its_inverse_restores_the_blocks(
+    notes: &[Vec<GeneratedBlock>],
+    generated: &GeneratedEdit,
+) -> Result<(), TestCaseError> {
+    let blocks = notebook_blocks(notes);
+    let (edit, selection) = edit_on(&blocks, generated, 0);
+    let run = LoadedRun {
+        blocks: &blocks,
+        reaches_start: true,
+        reaches_end: true,
+    };
+    if let Ok(planned) = plan_edit(&edit, run, selection) {
+        let mut edited = blocks.clone();
+        apply_patch(&mut edited, &planned.patch);
+        prop_assert!(
+            changes_only_the_indents_it_names(&blocks, &edited, &edit),
+            "{edit:#?} {edited:#?}"
+        );
+        let kept_notes: Vec<NoteId> = notes_holding_blocks(&blocks)
+            .into_iter()
+            .filter(|note| !planned.patch.remove_notes.contains(note))
+            .chain(planned.patch.put_notes.iter().map(|put_note| put_note.note))
+            .collect();
+        prop_assert_eq!(notes_holding_blocks(&edited), kept_notes);
+        let selected = planned.patch.selection.head.block;
+        let removes_the_selected_note = matches!(
+            edit,
+            Edit::RemoveNote { note } if planned.patch.remove_notes == [note]
+        ) && planned.patch.remove.contains(&selected);
+        prop_assert!(
+            edited
+                .iter()
+                .any(|note_block| note_block.block.id() == selected)
+                || removes_the_selected_note
+        );
+        apply_patch(&mut edited, &planned.inverse);
+        prop_assert_eq!(&edited, &blocks);
+        prop_assert_eq!(planned.inverse.selection, selection);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_split_at_the_start_of_the_only_block_and_its_inverse_restore_the_note()
+-> Result<(), TestCaseError> {
+    planned_edit_changes_only_the_indents_it_names_and_its_inverse_restores_the_blocks(
+        &[vec![GeneratedBlock::with_characters(Vec::new())]],
+        &GeneratedEdit::at(1, 0, 0),
+    )
+}
+
+#[test]
+fn a_join_of_the_first_block_of_a_note_and_its_inverse_restore_the_notes()
+-> Result<(), TestCaseError> {
+    let with_a = || GeneratedBlock::with_characters(vec![(0, 0)]);
+    let empty = || GeneratedBlock::with_characters(Vec::new());
+    planned_edit_changes_only_the_indents_it_names_and_its_inverse_restores_the_blocks(
+        &[vec![empty()], vec![with_a(), with_a(), empty(), empty()]],
+        &GeneratedEdit::at(2, 12, 0),
+    )
 }
 
 #[test]

@@ -634,8 +634,13 @@ not taken in.
 4. **The interface thread takes it in**, at the next `WokenByThread`, one remote change a turn. `notebook-app`
    hands it to `notebook-library`, which:
    - **saves first.** When the open library holds an unsaved edit in a note the change names, the note itself or
-     any block of it, or to a notebook it names, it saves those edits now, as an ordinary save, and waits for it as
-     for any save;
+     any block of it, or any unsaved notebook change, it saves now, as an ordinary save, and waits for it as for any
+     save. That save carries every unsaved edit, those in other notes too, as the save due 800 ms after the last
+     edit would; a change that meets no unsaved edit saves nothing (the script
+     `a-remote-change-to-another-note-forces-no-save`). When storage refuses that save, the change still meets an unsaved edit, so the library sends
+     storage nothing of it and answers every item refused: the engine reads and merges them again once the edit is
+     saved (the script `a-remote-change-waits-while-the-save-before-it-is-refused`). Writing the change over the
+     unsaved edit would leave the edit to be saved later over the other device's text;
    - sends storage one `ApplyRemoteChange` request and **waits for its answer**. In one transaction storage writes
      each item whose change number is still the one step 1 read, and removes the queue row that writing it made
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
@@ -669,9 +674,9 @@ against, the row in storage. `notebook-library` holds no merge rule and does not
   one not yet saved would vanish from both, and a notebook then made under the name it held would meet it in one
   save, which storage refuses whole (the generated runs of seeds 1044 and 1045). Such changes are rare, so the
   extra save costs little. The script `an-unsaved-notebook-rename-outlasts-a-remote-change` shows it.
-- **Saving a note's edits, not every edit.** Typing in one note while a large pull applies to others forces no
-  save. A change to the note being typed in forces one save for each remote change that names it, which is one
-  save of the kind the app makes 800 ms after every edit, made sooner.
+- **Saving when an edit is met, not for every change.** Typing in one note while a large pull applies to others
+  forces no save. A change to the note being typed in forces one save for each remote change that names it, which
+  is the save the app makes 800 ms after every edit, of every unsaved edit, made sooner.
 - **The cost** is that such a change reaches the screen one visit to the sync thread later, a few milliseconds, and
   that a person who types into a block without a pause of that length keeps another device's change to the same
   note waiting. Their own text is saved each time, nothing is lost, and the change lands at the first pause.
