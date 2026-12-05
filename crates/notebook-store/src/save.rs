@@ -76,13 +76,24 @@ pub const PUT_BLOCK: &str = "INSERT INTO blocks (id, note_row, order_key, kind, 
      note_row = excluded.note_row, order_key = excluded.order_key, kind = excluded.kind, \
      checkbox_checked = excluded.checkbox_checked, indent = excluded.indent, text = excluded.text, spans = excluded.spans";
 
-pub fn put_notebook(
+const PUT_NOTEBOOK_KEEPING_CREATED: &str = "INSERT INTO notebooks (id, name, created) \
+     VALUES (:id, :name, :created) ON CONFLICT (id) DO UPDATE SET name = excluded.name";
+
+pub const PUT_NOTEBOOK_WITH_CREATED: &str = "INSERT INTO notebooks (id, name, created) \
+     VALUES (:id, :name, :created) \
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, created = excluded.created";
+
+fn put_notebook(database: &mut impl Database, notebook: &NotebookToPut) -> Result<(), StoreError> {
+    put_notebook_by(database, PUT_NOTEBOOK_KEEPING_CREATED, notebook)
+}
+
+pub fn put_notebook_by(
     database: &mut impl Database,
+    statement: &str,
     notebook: &NotebookToPut,
 ) -> Result<(), StoreError> {
     database.run(
-        "INSERT INTO notebooks (id, name, created) VALUES (:id, :name, :created) \
-         ON CONFLICT (id) DO UPDATE SET name = excluded.name, created = excluded.created",
+        statement,
         &[
             (":id", id_value(notebook.id.id())),
             (":name", Value::Text(notebook.name.clone())),
