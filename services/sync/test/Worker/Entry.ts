@@ -1,14 +1,11 @@
 import ordinary, { Library as OrdinaryLibrary } from "../../src/index.ts";
 import type { Env } from "../../src/Env.ts";
-import { attachmentOf } from "../../src/Sockets.ts";
 
 import { armGate, freezeClock, gateReached, heldBody, now, releaseGate } from "./Hooks.ts";
 
 const gateHeader = "x-notebook-test-gate";
 
 const clearAlarmHeader = "x-notebook-test-clear-alarm";
-
-const socketsHeader = "x-notebook-test-sockets";
 
 const rowsWrittenHeader = "x-notebook-test-rows-written";
 
@@ -58,10 +55,6 @@ export class Library extends OrdinaryLibrary {
       return new Response(null, { status: 204 });
     }
 
-    if (request.headers.has(socketsHeader)) {
-      return new Response(String(this.ctx.getWebSockets().filter((socket) => attachmentOf(socket).deviceID !== null).length));
-    }
-
     this.#lastRequestCursors.length = 0;
 
     const id = request.headers.get(gateHeader);
@@ -83,10 +76,6 @@ async function control(env: Env, action: string, id: string, query: URLSearchPar
 
     case "clear-alarm": {
       return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [clearAlarmHeader]: "1" } }));
-    }
-
-    case "sockets": {
-      return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [socketsHeader]: "1" } }));
     }
 
     case "clock": {

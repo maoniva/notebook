@@ -48,7 +48,6 @@ export interface ServerOptions {
   readonly helloTimeoutMs?: number;
   readonly clockMs?: number;
   readonly build?: Build;
-  readonly bindings?: Readonly<Record<string, string>>;
 }
 
 interface TextBinding {
@@ -79,9 +78,7 @@ function textBindings(options: ServerOptions): Readonly<Record<string, TextBindi
     ["HELLO_TIMEOUT_MS", options.helloTimeoutMs ?? deployed("HELLO_TIMEOUT_MS")],
   ];
 
-  const extra = Object.entries(options.bindings ?? {});
-
-  return Object.fromEntries([...values, ...extra].map(([name, value]): [string, TextBinding] => [name, { type: "text", value: String(value) }]));
+  return Object.fromEntries(values.map(([name, value]): [string, TextBinding] => [name, { type: "text", value: String(value) }]));
 }
 
 export interface TestServer {

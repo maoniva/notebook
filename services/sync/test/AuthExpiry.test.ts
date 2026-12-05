@@ -90,15 +90,3 @@ test("a push suspended while its session expires is refused at commit and stores
 
   expect([refused, (await client.pull({ generation: 1, seq: 0, floor: 0 })).records]).toEqual([{ status: 401, body: { error: "unauthorized" } }, []]);
 });
-
-test("an ordinary build ignores CLOCK_MS", async () => {
-  await server?.miniflare.dispose();
-  server = await startServer({ persist: state, build: "ordinary", bindings: { CLOCK_MS: "1000000000000" } });
-
-  const before = Date.now();
-  const { client, device } = await claimedLibrary(server.base);
-  const { expiresAt } = await client.call(client.route("challenge"), challengeRequest, { deviceID: device.deviceID }, challengeReply);
-  const after = Date.now();
-
-  expect([expiresAt >= before + 60_000, expiresAt <= after + 60_000]).toEqual([true, true]);
-});

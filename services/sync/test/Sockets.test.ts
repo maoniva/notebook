@@ -1,8 +1,8 @@
-import { okReply, pingFrame, pongFrame, type SessionToken } from "../src/Protocol/index.ts";
+import { okReply, pingFrame, pongFrame, prepareReply, type SessionToken } from "../src/Protocol/index.ts";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 
 import { admitDevice, claimedLibrary } from "./Support/Client.ts";
-import { setClock } from "./Support/Paused.ts";
+import { clearAlarm, setClock } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 import { Socket } from "./Support/Socket.ts";
@@ -106,6 +106,17 @@ test("a socket that never says hello is closed after the hello timeout, even whi
 
   await setClock(server.base, 1_800_000_001_000);
   await server.miniflare.unsafeEvictDurableObject("notebook-sync", "Library", { name: linked.client.library, webSockets: "hibernate" });
+
+  expect([await socket.next(), await socket.closed]).toEqual([{ type: "unauthorized" }, { code: 4401 }]);
+});
+
+test("a request sets the alarm again when it was lost, so a silent socket is still closed at its hello deadline", async () => {
+  const linked = await claimedLibrary(server.base);
+  const socket = await Socket.open(server.base, linked.client.library);
+
+  await clearAlarm(server.base, linked.client.library);
+  await setClock(server.base, 1_800_000_001_000);
+  await linked.client.call(linked.client.route("prepare"), null, null, prepareReply);
 
   expect([await socket.next(), await socket.closed]).toEqual([{ type: "unauthorized" }, { code: 4401 }]);
 });
