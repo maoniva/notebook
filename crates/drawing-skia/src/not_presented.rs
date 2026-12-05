@@ -112,7 +112,10 @@ impl NotPresented {
                     ..before
                 }
             }
-            _ => NotPresentedInARow {
+            Self::NoSwapchainImage(SwapchainStatus::Failed(_))
+            | Self::Refused(_)
+            | Self::DeviceLost(_)
+            | Self::RefusedEveryTime(_) => NotPresentedInARow {
                 refused: before.refused.saturating_add(1),
                 ..before
             },
