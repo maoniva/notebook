@@ -67,7 +67,8 @@ Each notebook, note and block is one record, named after its kind and its id:
 
 `<id>` is the 16-byte id (`docs/design/storage.md`, "Ids and row numbers") written as a UUID in lowercase
 hexadecimal with hyphens, 8-4-4-4-12, such as `block.0190a4b2-6c00-7000-8000-000000000001`. The Worker allows names of
-up to 160 characters of `A-Za-z0-9._:-` and kinds of up to 16 of `a-z0-9`; the longest name here is 45.
+up to 160 characters of `A-Za-z0-9._:-` whose first is a letter or a digit, and kinds of up to 16 of `a-z0-9` whose
+first is a letter; the longest name here is 45.
 
 - **Glossary words, not abbreviations.** `nb.` and `blk.` save five bytes a record; the name is in every request and
   log, and a reader should not need a key to it.
