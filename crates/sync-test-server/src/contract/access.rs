@@ -258,14 +258,20 @@ scenario!(
 );
 
 scenario!(
-    "34: a proof other than the one the counter names is `notFound` and leaves the counter where it was.",
+    "34: a proof other than the one the counter names is `notFound`, admits nobody and leaves the counter where it was.",
     fn scenario_34_a_wrong_proof_leaves_the_counter(run, 34) {
         let wrong = run.admit_with(&device(2), 1);
         let after_wrong = run.admission_counter();
+        let refused_sign_in = run.sign_in(&device(2)).map(|_| ());
         let right = run.admit_with(&device(2), 0);
         assert_eq!(
-            (wrong, after_wrong, right),
-            (Err(refused(ErrorReply::NotFound)), 0, Ok(counter(1)))
+            (wrong, after_wrong, refused_sign_in, right),
+            (
+                Err(refused(ErrorReply::NotFound)),
+                0,
+                Err(refused(ErrorReply::NotLinked)),
+                Ok(counter(1))
+            )
         );
     }
 );

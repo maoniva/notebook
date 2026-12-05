@@ -1,7 +1,5 @@
 import {
   authMessage,
-  challengeReply,
-  challengeRequest,
   claimLibraryRequest,
   okReply,
   prepareReply,
@@ -12,7 +10,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { bytesOf } from "./Support/Bytes.ts";
 import { Device } from "./Support/Device.ts";
-import { Client, claimedLibrary, newLibraryID } from "./Support/Client.ts";
+import { admitDevice, answerChallenge, challenge, Client, claimedLibrary, newLibraryID, refusalOf } from "./Support/Client.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 
 let state: string;
@@ -29,12 +27,6 @@ afterAll(async () => {
   await removeState(state);
 });
 
-async function challenge(client: Client, device: Device): Promise<Uint8Array> {
-  const { nonce } = await client.call(client.route("challenge"), challengeRequest, { deviceID: device.deviceID }, challengeReply);
-
-  return new Uint8Array(nonce);
-}
-
 test("the first claim creates generation 1 and a retry by the founder answers the same", async () => {
   const client = new Client(server.base, newLibraryID());
   const device = await Device.create();
@@ -44,6 +36,13 @@ test("the first claim creates generation 1 and a retry by the founder answers th
     { libraryID: client.library, generation: 1 },
     { libraryID: client.library, generation: 1 },
   ]);
+});
+
+test("a claim by a device the library admitted after it was made answers the library", async () => {
+  const linked = await claimedLibrary(server.base);
+  const second = await admitDevice(linked);
+
+  expect(await second.client.claim(second.device, linked.verifier)).toEqual({ libraryID: linked.client.library, generation: 1 });
 });
 
 test("another device cannot claim a claimed library", async () => {
@@ -91,9 +90,8 @@ test("a challenge is single use", async () => {
 test("a challenge issued to one device cannot sign in another", async () => {
   const { client, device } = await claimedLibrary(server.base);
   const nonce = await challenge(client, await Device.create());
-  const signature = await device.sign(authMessage(client.library, nonce));
 
-  expect(await client.refused(client.route("session"), stringifyJson(sessionRequest, { deviceID: device.deviceID, nonce, signature }))).toEqual({
+  expect(refusalOf(await answerChallenge(client, device, nonce))).toEqual({
     status: 401,
     body: { error: "unauthorized" },
   });
@@ -114,9 +112,8 @@ test("a device the library has never seen is not linked", async () => {
   const { client } = await claimedLibrary(server.base);
   const stranger = await Device.create();
   const nonce = await challenge(client, stranger);
-  const signature = await stranger.sign(authMessage(client.library, nonce));
 
-  expect(await client.refused(client.route("session"), stringifyJson(sessionRequest, { deviceID: stranger.deviceID, nonce, signature }))).toEqual({
+  expect(refusalOf(await answerChallenge(client, stranger, nonce))).toEqual({
     status: 401,
     body: { error: "notLinked" },
   });

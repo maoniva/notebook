@@ -67,7 +67,8 @@ Each notebook, note and block is one record, named after its kind and its id:
 
 `<id>` is the 16-byte id (`docs/design/storage.md`, "Ids and row numbers") written as a UUID in lowercase
 hexadecimal with hyphens, 8-4-4-4-12, such as `block.0190a4b2-6c00-7000-8000-000000000001`. The Worker allows names of
-up to 160 characters of `A-Za-z0-9._:-` and kinds of up to 16 of `a-z0-9`; the longest name here is 45.
+up to 160 characters of `A-Za-z0-9._:-` whose first is a letter or a digit, and kinds of up to 16 of `a-z0-9` whose
+first is a letter; the longest name here is 45.
 
 - **Glossary words, not abbreviations.** `nb.` and `blk.` save five bytes a record; the name is in every request and
   log, and a reader should not need a key to it.
@@ -1570,7 +1571,7 @@ from a seeded source.
 | 26 a pull whose reply never arrives gives no part of a page, and the next pull gives the whole page | changed: a lost reply in place of a cancelled request, since no request is cancelled midway in Rust's blocking client |
 | 28 a save against the tombstone's version brings the record back under its name | new |
 | 29 two admissions at once both succeed, one after reading the counter again | new |
-| 30 a claim retried answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
+| 30 a claim retried answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter and admits nobody | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
 | 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
