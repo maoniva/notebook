@@ -106,4 +106,6 @@ names another (`docs/design/drawing-on-linux.md`):
 - `input-method` and `speed` run in a headless GNOME Shell on the Intel card, because they show the graphics card
   itself: `input-method` on X11 through Xwayland and on Wayland, `speed` on Wayland.
 - `graphics-card-pixels` draws off the screen on both, against the processor target.
-- `test` and `verify` use the processor target only, and need no graphics card and no driver.
+- `test` and `verify` draw with `drawing-skia`'s processor target only, on the test host and in the tests, and need
+  no graphics card and no driver. The stored images are Skia's, so until the Linux host draws with Skia, the frame
+  comparisons of `drive`, `end-to-end` and `screenshot` against them fail (`docs/not-yet.md`).

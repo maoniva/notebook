@@ -1213,6 +1213,7 @@ name = "host-ios"
 version = "0.0.0"
 dependencies = [
  "drawing",
+ "drawing-skia",
  "drawing-vello",
  "geometry",
  "host-apple",
@@ -1246,6 +1247,7 @@ version = "0.0.0"
 dependencies = [
  "clipboard-rs",
  "drawing",
+ "drawing-skia",
  "drawing-vello",
  "geometry",
  "host-contract",
@@ -1285,7 +1287,7 @@ name = "host-test"
 version = "0.0.0"
 dependencies = [
  "drawing",
- "drawing-vello",
+ "drawing-skia",
  "geometry",
  "host-contract",
  "host-shared",
@@ -2100,6 +2102,7 @@ dependencies = [
 name = "notebook-script-driver"
 version = "0.0.0"
 dependencies = [
+ "drawing-skia",
  "drawing-vello",
  "geometry",
  "host-contract",
@@ -2174,7 +2177,7 @@ name = "notebook-test-support"
 version = "0.0.0"
 dependencies = [
  "drawing",
- "drawing-vello",
+ "drawing-skia",
  "geometry",
  "host-contract",
  "host-test",

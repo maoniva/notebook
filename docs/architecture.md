@@ -405,7 +405,7 @@ before the change, and the app treats it as another app's: any folder whose name
 |---|---|---|
 | Text layout | parley | `text-layout` |
 | Renderer in the apps | vello_gpu on the graphics card, through wgpu: Metal on macOS, presented inside the scroll view's commit; Vulkan on Linux, on X11 and Wayland, presented when drawn, and on the software driver where no graphics card can present (ADR 0010, `docs/design/drawing-on-linux.md`) | `drawing-vello` |
-| Renderer in tests | vello_cpu, on the processor, from the same drawing calls (ADR 0010) | `drawing-vello` |
+| Renderer in tests | Skia's processor target, from the same drawing calls as its graphics card target, with glyphs by FreeType (ADR 0020) | `drawing-skia` |
 | Renderer the app moves to in Phase 3.1, beside vello until vello goes | Skia through skia-safe, pinned to one version with Ganesh: its processor target for tests, and Ganesh on Metal and Vulkan for the apps. Its prebuilt files are fetched once by the setup scripts and read from a folder outside the checkout (ADR 0020, `tools/skia-binaries.sh`). | `drawing-skia` |
 | Decompressing the pictures of Apple Color Emoji on iOS, which keeps them in Apple's `emjc` format compressed with LZFSE | lzfse_rust | `drawing-vello` |
 | Windows on Linux | winit | `host-linux` |
@@ -431,7 +431,7 @@ The aim is that time on the Mac finds host bugs only. Everything else fails on L
 | Unit tests and tests with generated input | Edits, undo, order keys and row conversion. For any generated edit, applying the inverse patch restores the blocks exactly. | Linux |
 | Storage tests | Every query, on real SQLite | Linux |
 | Layout tests | Line breaks, caret places and hit tests as literal values, on the bundled fonts | Linux |
-| Display list tests | What a view draws, as data. Pixels through `drawing-vello`'s processor target for the few cases where pixels matter. | Linux |
+| Display list tests | What a view draws, as data. Pixels through `drawing-skia`'s processor target, Skia's, for the few cases where pixels matter. | Linux |
 | Scripts on the test host | The whole app with no screen: keys, pointer, touch and scrolling in; display lists, requests and database rows out. Most behaviour tests live here. | Linux |
 | Checks for other platforms | The shared code compiles for Apple, Android and the web | Linux |
 | The real Linux app | Input methods, speed budgets, screenshots, and scripts run through the script driver, under a virtual screen | Linux |
@@ -458,7 +458,7 @@ their dates, machines and tickets, are in `docs/speed-measurements.md`.
 - **Heavy and stable below, edited and light above.** The graphics and windowing libraries compile once and are not
   rebuilt for a change to Notebook code (rule 3).
 - **Wide, not deep.** Crates that sit beside each other build in parallel.
-- **The daily loop needs no graphics card.** Tests of shared code run on the test host and `drawing-vello`'s
+- **The daily loop needs no graphics card.** Tests of shared code run on the test host and `drawing-skia`'s
   processor target, and no test makes a device; the one check that does is its own task, `graphics-card-pixels`.
   The graphics card target is built with the feature `vulkan` on Linux, which `host-linux` turns on, so a build of the
   workspace on Linux compiles wgpu, naga and vello_gpu once, in an adapter below every Notebook crate (rule 3), and

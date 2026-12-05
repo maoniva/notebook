@@ -1,9 +1,9 @@
 use drawing::{DisplayList, FrameRenderer};
-use drawing_vello::{Image, ImageSize, ProcessorRenderer};
+use drawing_skia::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Scale, whole_pixels_covering, whole_pixels_u16};
 use host_contract::Frame;
 
-/// Draws a frame into an image on the calling thread alone, so the same frame gives the same pixels every time.
+/// Draws a frame into an image with Skia's processor target, on the calling thread alone, so the same frame gives the same pixels every time.
 ///
 /// It draws the display list, and over it what goes over the selection, as a host with no views of its own between
 /// them shows it. The image is drawn at one image pixel per pixel, whatever the frame's scale, and is as many
@@ -43,6 +43,14 @@ fn draw_list_at(frame: &Frame, display_list: &DisplayList, scale: Scale) -> Imag
         width: whole_pixels_u16(whole_pixels_covering(frame.size.width * scale.0)),
         height: whole_pixels_u16(whole_pixels_covering(frame.size.height * scale.0)),
     });
-    let Ok(()) = ProcessorRenderer::new().draw_frame(display_list, scale, &mut image);
+    let drawn = ProcessorRenderer::new().draw_frame(display_list, scale, &mut image);
+    if let Err(not_drawable) = drawn {
+        assert!(
+            image.premultiplied_rgba().is_empty(),
+            "an image of {} by {} pixels must be drawable: {not_drawable}",
+            image.width(),
+            image.height()
+        );
+    }
     image
 }

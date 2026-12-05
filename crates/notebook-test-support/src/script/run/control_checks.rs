@@ -1,4 +1,4 @@
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::{Rect, whole_pixels_at_most};
 use interface_kit::{ControlDescription, DescribesControls};
 use notebook_toolbar::{FINGER_CONTROLS, MOUSE_CONTROLS, OPEN_EDIT_MENU};

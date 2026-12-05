@@ -3,7 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use drawing_vello::{Image, ImageSize};
+use drawing_skia::{Image, ImageSize};
 use geometry::{Point, Size, Vector};
 use host_contract::{
     EventOutcome, Frame, HostRequest, HostState, KeyEvent, Lifecycle, Modifiers, PointerId,

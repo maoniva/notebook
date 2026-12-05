@@ -35,6 +35,17 @@ impl Image {
         }
     }
 
+    /// An image of `size` holding `pixels`, row by row from the top, four bytes each: red, green, blue and alpha,
+    /// with the colours premultiplied by alpha. `None` when `pixels` holds a different number of bytes.
+    #[must_use]
+    pub fn from_premultiplied_rgba(size: ImageSize, pixels: &[u8]) -> Option<Self> {
+        let image = Self::blank(size);
+        (image.premultiplied_rgba.len() == pixels.len()).then(|| Self {
+            size,
+            premultiplied_rgba: pixels.to_vec(),
+        })
+    }
+
     /// The width, in pixels.
     #[must_use]
     pub const fn width(&self) -> u16 {
@@ -61,4 +72,54 @@ impl Image {
     pub(crate) fn premultiplied_rgba_mut(&mut self) -> &mut [u8] {
         &mut self.premultiplied_rgba
     }
+
+    /// The image as a PNG file, whose colours are not premultiplied.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the PNG encoder fails, which it does only when it cannot write, and it writes to memory.
+    #[must_use]
+    pub fn into_png(self) -> Vec<u8> {
+        let mut png_bytes = Vec::new();
+        let mut encoder = png::Encoder::new(
+            &mut png_bytes,
+            u32::from(self.size.width),
+            u32::from(self.size.height),
+        );
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder
+            .write_header()
+            .and_then(|mut writer| {
+                writer.write_image_data(&unpremultiplied(&self.premultiplied_rgba))?;
+                writer.finish()
+            })
+            .unwrap_or_else(|error| panic!("encoding a PNG in memory failed: {error}"));
+        png_bytes
+    }
+}
+
+fn unpremultiplied(premultiplied_rgba: &[u8]) -> Vec<u8> {
+    premultiplied_rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[red, green, blue, alpha]| {
+            let unpremultiply = |channel: u8| {
+                if alpha == 0 {
+                    0
+                } else {
+                    let unpremultiplied =
+                        (u16::from(channel) * 255 + u16::from(alpha) / 2) / u16::from(alpha);
+                    u8::try_from(unpremultiplied).unwrap_or(u8::MAX)
+                }
+            };
+            [
+                unpremultiply(red),
+                unpremultiply(green),
+                unpremultiply(blue),
+                alpha,
+            ]
+        })
+        .collect()
 }

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::{Point, Scale, Size};
 use host_contract::{
     EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
@@ -18,7 +18,7 @@ use notebook_test_support::{
     DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp, WatchedNotebook,
 };
 
-use crate::presented_frames::PresentedFrames;
+use crate::presented_frames::{PresentedFrames, script_image_of_presented_frame};
 
 /// The host abilities of the host this driver drives.
 pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
@@ -438,11 +438,17 @@ impl ScriptHost for DrivenHost {
                  per pixel"
             ));
         }
-        Ok(self.window.last_image().cloned())
+        Ok(self
+            .window
+            .last_image()
+            .map(script_image_of_presented_frame))
     }
 
     fn last_frame_device_image(&self) -> Result<Option<Image>, String> {
-        Ok(self.window.last_image().cloned())
+        Ok(self
+            .window
+            .last_image()
+            .map(script_image_of_presented_frame))
     }
 
     fn frames_drawn_on(&self) -> DrawnOn {

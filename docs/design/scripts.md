@@ -536,7 +536,10 @@ Every step means what it means on the test host, with these differences:
   (`docs/not-yet.md`).
 - Which renderer drew a frame: the graphics card target (vello_gpu) on both desktop hosts, on the Mac's graphics card
   and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
-  stored images and the test host are drawn by the processor target (vello_cpu). **The rule for stored images:** a
+  stored images and the test host are drawn by Skia's processor target (`drawing-skia`), with no graphics card and
+  no driver. Until the Linux host draws with Skia too, `drive`, `end-to-end` and `screenshot` on Linux compare
+  vello's frames with Skia's stored images, and their frame comparisons fail; none of them is part of `verify`
+  (`docs/not-yet.md`). **The rule for stored images:** a
   frame drawn on the graphics card may differ from the stored image by at most 4 in any channel of any pixel, and one
   drawn on the processor not at all (`stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, under "Stored images"). On 19 November 2026 every stored image a script
   compares on the Mac differed by at most 1, except the anti-aliased corners of the toolbar's rounded rectangle in
@@ -557,7 +560,7 @@ Every step means what it means on the test host, with these differences:
 `stored-images`, a kit test crate, holds the one rule for comparing a frame with its stored image, and the script
 runner and the script driver both call it; 3.1's counted pixel rule replaces it there once.
 
-- **The rule.** A stored image is drawn by the processor renderer. A frame drawn on the processor, as the test host
+- **The rule.** A stored image is drawn by Skia's processor target, as the test host draws its frames. A frame drawn on the processor, as the test host
   draws it, matches it only exactly; a frame drawn on the graphics card or its software driver, as the driven
   windows draw it, may differ by `stored_images::GRAPHICS_CARD_CHANNEL_DIFFERENCE`, 4, in any channel of any pixel.
   The sizes and colour types are the same in both. A script host says which renderer drew its frames

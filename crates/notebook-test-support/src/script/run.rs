@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use drawing_vello::Image;
+use drawing_skia::Image;
 use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, KeyEvent, KeyState, PointerShape, ScrollDelta, ScrollPhase,
