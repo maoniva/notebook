@@ -338,8 +338,8 @@ dependency on a crate above it: they test the rules as that host runs them, thro
   `tools/ios-scenarios/run-all.sh` and `env.sh` say the scenarios' bundle is made from `notebook-ios-scenarios`.
   `drive-mac.sh`, `compare-scrolling-mac.sh` and `speed-mac.sh` already build `-p notebook-script-driver` and do
   not change.
-- **`.ltconf`**: `graphics-card-pixels` runs `-p drawing-vello -p host`; no test of `host` is in that profile, so
-  `-p host` goes. Since ticket #300 it runs `-p drawing-skia`.
+- **`.ltconf`**: `graphics-card-pixels` runs the renderer's crate with `-p host`; no test of `host` is in that
+  profile, so `-p host` goes. Since ticket #300 it runs `-p drawing-skia`.
 
 ## The order of the moves
 
@@ -398,8 +398,8 @@ from the note:
   lines, and an exception that matches nothing fails. Its row in `docs/not-yet.md` went in step 6, once the crate was
   split.
 - **`platform-crates` came in step 3**, with `host-apple`, the first crate besides `host` with a platform check.
-- **`host-shared` depends on `host-contract` alone.** The frame log took `drawing-vello`'s `PreparationTimes`,
-  which exists only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
+- **`host-shared` depends on `host-contract` alone.** The frame log took the renderer crate's `PreparationTimes`,
+  which existed only with the graphics card feature that a host turns on, so `host-shared` built alone failed; it
   takes the two durations instead.
 - **`host-shared` has no platform check.** The two methods of the frame log that were built for Linux or macOS
   alone are built everywhere, so the crate is plain Rust on every platform.

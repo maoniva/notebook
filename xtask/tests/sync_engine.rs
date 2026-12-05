@@ -1,10 +1,10 @@
 use crate::fixture::{ALLOW_HINT, Fixture, small_workspace};
 
 const LAYERS_WITH_A_SYNC_ENGINE: &str = r#"
-adapters = ["drawing-vello", "notebook-sync-net"]
+adapters = ["drawing-skia", "notebook-sync-net"]
 test-only = ["notebook-test-support", "sync-test-server"]
 tools = ["xtask"]
-kit = ["geometry", "drawing", "drawing-vello", "sync-protocol", "sync-test-server"]
+kit = ["geometry", "drawing", "drawing-skia", "sync-protocol", "sync-test-server"]
 sync-engine = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test-server"]
 
 [layers]
@@ -15,8 +15,8 @@ sync-engine = ["sync-protocol", "notebook-sync", "notebook-sync-net", "sync-test
 
 [[heavy]]
 kind = "graphics"
-libraries = ["wgpu", "vello_*"]
-crates = ["drawing-vello"]
+libraries = ["winit", "skia-*"]
+crates = ["drawing-skia"]
 "#;
 
 fn workspace_with_a_sync_engine(name: &str) -> Fixture {
@@ -92,8 +92,8 @@ fn a_sync_engine_crate_that_is_not_in_the_workspace_fails_the_layers_file() {
     let outcome = workspace_with_a_sync_engine("sync_engine_unknown_crate")
         .without("notebook-sync-net")
         .layers(&LAYERS_WITH_A_SYNC_ENGINE.replace(
-            "adapters = [\"drawing-vello\", \"notebook-sync-net\"]",
-            "adapters = [\"drawing-vello\"]",
+            "adapters = [\"drawing-skia\", \"notebook-sync-net\"]",
+            "adapters = [\"drawing-skia\"]",
         ))
         .check(&["layers-file"]);
 

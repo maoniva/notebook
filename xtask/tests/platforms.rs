@@ -40,17 +40,17 @@ fn a_shared_crate_that_uses_what_the_web_lacks_fails_for_the_web_alone() {
 fn an_adapter_is_checked_for_apple_and_not_for_the_web_or_android() {
     let outcome = small_workspace("platforms_adapter")
         .file(
-            "crates/drawing-vello/src/lib.rs",
+            "crates/drawing-skia/src/lib.rs",
             "//! Pixels.\n\npub use std::os::linux::fs::MetadataExt;\n",
         )
         .check(&["platforms"]);
 
     assert_eq!(
         outcome.output,
-        "platforms | drawing-vello for aarch64-apple-darwin | rule 7: drawing-vello does not compile for macOS \
-         (aarch64-apple-darwin): error[E0433]: cannot find `linux` in `os` at crates/drawing-vello/src/lib.rs:3:18\n\
-         platforms | drawing-vello for aarch64-apple-ios | rule 7: drawing-vello does not compile for iOS \
-         (aarch64-apple-ios): error[E0433]: cannot find `linux` in `os` at crates/drawing-vello/src/lib.rs:3:18\n\
+        "platforms | drawing-skia for aarch64-apple-darwin | rule 7: drawing-skia does not compile for macOS \
+         (aarch64-apple-darwin): error[E0433]: cannot find `linux` in `os` at crates/drawing-skia/src/lib.rs:3:18\n\
+         platforms | drawing-skia for aarch64-apple-ios | rule 7: drawing-skia does not compile for iOS \
+         (aarch64-apple-ios): error[E0433]: cannot find `linux` in `os` at crates/drawing-skia/src/lib.rs:3:18\n\
          platforms: 2 failures\n"
             .to_owned()
             + NOT_CHECKED
@@ -112,17 +112,17 @@ fn a_program_is_not_checked() {
 fn a_build_script_that_fails_is_named() {
     let outcome = small_workspace("platforms_build_script")
         .file(
-            "libraries/wgpu/build.rs",
+            "libraries/winit/build.rs",
             "fn main() {\n    std::process::exit(1);\n}\n",
         )
         .check(&["platforms"]);
 
     assert_eq!(
         outcome.output,
-        "platforms | drawing-vello for aarch64-apple-darwin | rule 7: drawing-vello could not be checked for \
-         macOS (aarch64-apple-darwin), because the build script of wgpu v0.0.0, which it depends on, fails\n\
-         platforms | drawing-vello for aarch64-apple-ios | rule 7: drawing-vello could not be checked for iOS \
-         (aarch64-apple-ios), because the build script of wgpu v0.0.0, which it depends on, fails\n\
+        "platforms | drawing-skia for aarch64-apple-darwin | rule 7: drawing-skia could not be checked for \
+         macOS (aarch64-apple-darwin), because the build script of winit v0.0.0, which it depends on, fails\n\
+         platforms | drawing-skia for aarch64-apple-ios | rule 7: drawing-skia could not be checked for iOS \
+         (aarch64-apple-ios), because the build script of winit v0.0.0, which it depends on, fails\n\
          platforms: 2 failures\n"
             .to_owned()
             + NOT_CHECKED
@@ -160,7 +160,7 @@ fn a_lint_is_named_as_a_lint_and_not_as_a_failure_to_compile() {
 fn a_crate_whose_dependency_fails_names_that_dependency_and_not_a_build_script_it_does_not_reach() {
     let outcome = small_workspace("platforms_unrelated_build_script")
         .file(
-            "libraries/wgpu/build.rs",
+            "libraries/winit/build.rs",
             "fn main() {\n    std::process::exit(1);\n}\n",
         )
         .file(

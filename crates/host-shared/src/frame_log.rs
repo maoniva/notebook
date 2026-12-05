@@ -31,8 +31,8 @@ pub struct GraphicsCardPreparation {
     pub drawn_by: FramesDrawnBy,
     /// How long making the device took.
     pub device: Duration,
-    /// How long making the renderer ready on the device took: compiling vello's shaders, or making Skia's context,
-    /// which compiles no pipeline until its first use.
+    /// How long making the renderer ready on the device took: making Skia's context, which compiles no pipeline until
+    /// its first use.
     pub renderer: Duration,
 }
 

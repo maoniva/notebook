@@ -15,7 +15,7 @@ fn an_app_identifier_in_a_kit_crate_or_its_tests_fails_naming_the_file_and_line(
             "pub const STORE: &str = \"org.example.notebook.library-key\";\n",
         )
         .file(
-            "crates/drawing-vello/tests/main.rs",
+            "crates/drawing-skia/tests/main.rs",
             "const OLD: &str = \"/home/a/.local/share/net.old.notebook\";\n",
         )
         .check(&["app-identifiers"]);
@@ -23,7 +23,7 @@ fn an_app_identifier_in_a_kit_crate_or_its_tests_fails_naming_the_file_and_line(
     assert_eq!(
         outcome.output,
         format!(
-            "app-identifiers | crates/drawing-vello/tests/main.rs | rule 17: crates/drawing-vello/tests/main.rs:1 \
+            "app-identifiers | crates/drawing-skia/tests/main.rs | rule 17: crates/drawing-skia/tests/main.rs:1 \
              {APP_IDENTIFIER}\n\
              app-identifiers | crates/drawing/src/lib.rs | rule 17: crates/drawing/src/lib.rs:1 {APP_IDENTIFIER}\n\
              app-identifiers: 2 failures\n{NOT_CHECKED}{ALLOW_HINT}"

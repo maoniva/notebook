@@ -11,13 +11,13 @@ fn heavy_libraries_seen_only_by_their_adapters_pass() {
 #[test]
 fn a_heavy_library_outside_its_adapters_fails() {
     let outcome = small_workspace("heavy_outside")
-        .dependency("notebook-view", "wgpu")
+        .dependency("notebook-view", "winit")
         .check(&["heavy-libraries"]);
 
     assert_eq!(
         outcome.output,
-        "heavy-libraries | notebook-view -> wgpu | rule 3: notebook-view depends on wgpu; the \
-         graphics libraries appear only in drawing-vello\n\
+        "heavy-libraries | notebook-view -> winit | rule 3: notebook-view depends on winit; the \
+         graphics libraries appear only in drawing-skia\n\
          heavy-libraries: 1 failure\n"
             .to_owned()
             + ALLOW_HINT
@@ -28,15 +28,15 @@ fn a_heavy_library_outside_its_adapters_fails() {
 #[test]
 fn a_heavy_library_reached_through_another_library_fails() {
     let outcome = small_workspace("heavy_through_library")
-        .library("vello_cpu", &[])
-        .library("shapes", &["vello_cpu"])
+        .library("skia-bindings", &[])
+        .library("shapes", &["skia-bindings"])
         .dependency("geometry", "shapes")
         .check(&["heavy-libraries"]);
 
     assert_eq!(
         outcome.output,
-        "heavy-libraries | geometry -> vello_cpu | rule 3: geometry reaches vello_cpu through \
-         geometry -> shapes -> vello_cpu; the graphics libraries appear only in drawing-vello\n\
+        "heavy-libraries | geometry -> skia-bindings | rule 3: geometry reaches skia-bindings through \
+         geometry -> shapes -> skia-bindings; the graphics libraries appear only in drawing-skia\n\
          heavy-libraries: 1 failure\n"
             .to_owned()
             + ALLOW_HINT
@@ -46,13 +46,13 @@ fn a_heavy_library_reached_through_another_library_fails() {
 #[test]
 fn a_heavy_library_in_tests_outside_its_adapters_fails() {
     let outcome = small_workspace("heavy_in_tests")
-        .dev_dependency("notebook-app", "wgpu")
+        .dev_dependency("notebook-app", "winit")
         .check(&["heavy-libraries"]);
 
     assert!(
         outcome
             .output
-            .starts_with("heavy-libraries | notebook-app -> wgpu | rule 3:")
+            .starts_with("heavy-libraries | notebook-app -> winit | rule 3:")
     );
     assert!(!outcome.succeeded);
 }

@@ -560,7 +560,7 @@ runner, the script driver, `graphics-card-pixels` and the end-to-end check all t
   most `stored_images::GRAPHICS_CARD_PIXELS_DIFFERING`, 995, of its pixels may differ by more than
   `stored_images::COUNTED_CHANNEL_DIFFERENCE`, 4, in a channel. The sizes and colour types are the same in both. A
   script host says which renderer drew its frames (`ScriptHost::frames_drawn_on`), not how far they may differ. It
-  replaced vello's rule of at most 4 in any channel of any pixel, which Skia cannot meet: its processor and graphics
+  replaced the earlier renderer's rule (ADR 0010) of at most 4 in any channel of any pixel, which Skia cannot meet: its processor and graphics
   card targets draw the edges of shapes and glyphs a little differently, by up to tens in a channel at a few hundred
   edge pixels.
 - **Skipped on the Mac.** A stored image holds FreeType's glyphs, and on the Mac Core Text draws them, so no frame of

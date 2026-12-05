@@ -64,7 +64,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The pointer shape when the notebook view moves under a still pointer. It keeps the shape it had. | `notebook-app` |
 | The new note control under a pen. Only a mouse's moves fade it in. | `notebook-app` |
 | One theme for every design value, which `docs/architecture.md` asks for. The kit's `Theme` holds the controls' values; the notebook view's are in `notebook-drawing`'s `theme.rs`, each sidebar's and the chrome's in a `theme.rs` of its crate, and input tolerances and motion constants sit beside the code that reads them. | `interface-kit`, `notebook-drawing`, `notebook-editor`, the sidebars' crates, `notebook-app` |
-| Clips to any shape but a rectangle with rounded corners, and dashed lines, in the display list. | `drawing`, `drawing-vello` |
+| Clips to any shape but a rectangle with rounded corners, and dashed lines, in the display list. | `drawing`, `drawing-skia` |
 | A first use on the Apple hosts measured on the iPhone. The Mac and the iPhone keep the Mac's arrangement, `FirstUse::KEPT_ARRANGEMENT`, which draws no warm-up frame and keeps no pipelines; the iOS host draws the warm-up frame when `NOTEBOOK_FIRST_USE` asks for it, and only the simulator's runs of the measuring build show the kept arrangement in use there. | `host-shared` (`first_use.rs`), `host-ios` |
 | Drawing the next frame while the graphics card draws the last. The Linux host waits on the processor for each swapchain image (a fence) and for each frame to be drawn (`SyncCpu::Yes`) before presenting it, with no semaphores (`docs/design/drawing-on-linux.md`, "One frame"); whether that costs a frame's time is for the speed budgets of #301 to show. | `drawing-skia` (`vulkan`) |
 | Telling of a graphics card lost while the Linux host destroys its swapchain, its surface or its device, on closing or making the swapchain again: the wait for the card to finish is not checked there, since a lost device runs nothing more and its objects may still be destroyed. A loss while a swapchain is made again is written to the frame log as the frame not presented. | `drawing-skia` (`vulkan`) |
@@ -78,10 +78,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | A screen that shows the app's licences. The Linux build puts Skia's notice in `LICENSES.txt` beside the program, the Mac and iPhone bundles carry it as `Licences/Skia-LICENSE.txt` from `assets/licences`, two copies of one notice, and nothing in the app shows it. | `notebook-app`, each program's bundle, one file for both |
 | Telling of glyphs `drawing-skia` leaves blank: a glyph run whose font Skia cannot read, and a glyph whose id is beyond 65,535. They are left blank and not counted. | `drawing-skia` (`display_list_drawing.rs`), the frame log |
 | Hinting on Linux at scale 1. `drawing-skia` draws every glyph unhinted at parts of a pixel (ADR 0020), so text on a screen of scale 1 is softer than hinted text. | `drawing-skia` (`display_list_drawing.rs`), with the scale choosing the hinting |
-| Redrawing only the part of a frame that changed. Every frame is drawn whole. | `drawing-vello`, each host |
+| Redrawing only the part of a frame that changed. Every frame is drawn whole. | `drawing-skia`, each host |
 | Shaders kept compiled across an install on the Mac and the iPhone. Skia is given no persistent cache of the pipelines it compiles on Metal, so a first launch after an install compiles them again; Metal's own cache keeps them between later launches. The first launch with Skia is not measured. | `drawing-skia` (`metal/renderer.rs`), with Skia's persistent cache in the app's cache folder |
-| Telling of glyphs the graphics card target leaves blank. It drops the count that the processor target keeps for tests. | `drawing-vello`, the frame log |
-| The processor renderer as an option for the apps. It draws for tests only (ADR 0010); unfinished work that redraws only what changed is on the branch `ticket-76-redraw-only-changes`. | each host, `drawing-vello` |
+| The processor renderer as an option for the apps. Skia's processor target draws for tests only (ADR 0020); unfinished work that redraws only what changed is on the branch `ticket-76-redraw-only-changes`. | each host, `drawing-skia` |
 | Compiling the app icon on Linux. `tools/setup-apple-linux.sh` has `actool` compile it on the Mac, so a changed icon needs the Mac once. | `tools/` |
 
 ## Scrolling
@@ -120,7 +119,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The more menu on the kit's `Menu`. It still opens its own bar of one worded control. | `notebook-toolbar`, `notebook-app` |
 | Pictures beyond the toolbar's and the plus. The headings' segments read T1, T2 and Aa in letters. | `interface-kit`, `notebook-toolbar` |
 | Pictures and letters on whole device pixels. Only the plus is; the others are within a device pixel of their place (`docs/design/toolbar.md`). | `interface-kit`, `notebook-toolbar` |
-| A blur behind the toolbar. The bar is the paper's colour at 92 %. | `drawing`, `drawing-vello`, `interface-kit` |
+| A blur behind the toolbar. The bar is the paper's colour at 92 %. | `drawing`, `drawing-skia`, `interface-kit` |
 | Carrying a spring's speed when a finger's toolbar is turned back mid grow or shrink, and shrinking it away at its old place while it grows at a new one (`docs/research/ios-edit-menu-animation.md`). | `interface-kit` (`bar_motion.rs`), `notebook-app` (`toolbar.rs`) |
 
 ## The interface kit
@@ -255,7 +254,6 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The display list reading at its finest: a glyph's ink at the instance drawn, a stroke's at its line, a clip's rounded corners, and the caret told from other fills by more than its width. | `notebook-test-support` (`drawn_items/`, `script/drawn_fills.rs`) |
 | Reading a font's tables through `skrifa` in place of the hand parser. A new dependency goes through the architecture's review first. | `notebook-test-support` (`drawn_items/font_tables.rs`) |
 | A check of how opaque a new note's row is drawn as it fades in. | `notebook-test-support`, with `expect drawn in` |
-| The filter of `UPDATE_STORED_IMAGES` in `drawing-vello`'s own stored image tests, which write every image when it is set to anything. 3.1 replaces them with Skia's. | `drawing-vello`'s tests, through `stored-images` |
 | Literal checks for `livetree task screenshot`'s wheel, typing, reopened window and list drag, which pass on any change in the screen's bytes. | `tools/screenshot-linux.sh`, reading the frame log or the library file |
 | Gathering every real-app check into `livetree task end-to-end`. It goes through a person's steps on X11 on Linux only; `input-method`, `window-place`, `screenshot` and `drive` stay their own tasks. | `tools/end-to-end-linux.py` |
 | The graphics card under a real X.org server. X11 on the graphics card is checked only through Xwayland; Xvfb draws with the software driver. `drive` and `end-to-end`, which run under Xvfb, compare their frames on the software driver only; on the Intel card only `graphics-card-pixels` and `input-method`'s emoji script compare frames with stored images. | `tools/` |
@@ -291,4 +289,4 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | One window of the host that the real window and the driven window both open. Each puts `host_linux::parts` or `host_macos::parts` together itself (`docs/design/host-crates.md`). | `host-linux`, `host-macos`, `host-driving` |
 | Warm copies and trimming of build folders on the Mac. `tools/warm-worktree.sh` and `tools/trim-build-folders.py` run on Linux only. | `tools/` |
-| A worktree's own scratch folder for the tests of `notebook-sync`, `host-linux`, `drawing-vello` and `stored-images`, and for `pnpm run measure` in `services/sync`. They write to folders under `/var/tmp/notebook-rust/` that every worktree shares. | `worktree_scratch_folder`, moved to a crate they can depend on |
+| A worktree's own scratch folder for the tests of `notebook-sync`, `host-linux`, `drawing-skia` and `stored-images`, and for `pnpm run measure` in `services/sync`. They write to folders under `/var/tmp/notebook-rust/` that every worktree shares. | `worktree_scratch_folder`, moved to a crate they can depend on |

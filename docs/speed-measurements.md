@@ -109,12 +109,12 @@ other than the scroll.
   about 45 to 50 ms, the shaders 156 ms on a first launch after an install and 10 ms once the kept pipelines are
   found, and the first frame's drawing about 43 ms, most of it the kernel making the graphics memory ready, which
   every launch pays (`docs/research/renderer-cold-open.md`). A frame's drawing is mostly the processor's: building
-  vello_gpu's scene and preparing every glyph again, about 20 ms for a key's frame of a full screen of the large
+  the old renderer's scene (ADR 0010) and preparing every glyph again, about 20 ms for a key's frame of a full screen of the large
   library, against about 6 ms for the processor renderer with its four worker threads, until ticket #120 kept
   drawn glyphs in the glyph atlas (the next bullet). Scrolling presents about 5,400 frames where Xvfb took about 15,700, since the
   compositor paces them at 60 Hz; fewer frames each take in more, so the app's part of the longest grew from 7.4 to
   14 to 18 ms. The owner accepted slower numbers on this machine (ADR 0010), and the budgets record them.
-- With the glyph atlas (ticket #120), what changed and why. Both targets keep each drawn glyph in vello's glyph atlas
+- With the glyph atlas (ticket #120), what changed and why. Both targets keep each drawn glyph in the old renderer's glyph atlas
   and draw it from there in later frames, instead of turning its outline into strips for every frame. A key's frame
   draws in about 6 ms where it took 20, and a frame of fast scrolling in about 4 where it took 7. The cold open is
   unchanged: the first frame's glyphs are all new to the atlas, and the shaders' feature it needs was already on for
@@ -131,7 +131,7 @@ other than the scroll.
   reading, a real reboot and screens beyond 1200 × 900.
 - The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22
   November 2026): nothing waits between handling the key and drawing, the present takes 0.17 ms, and building
-  vello_gpu's scene from the display list on the processor takes 18.5 ms of the 20; the graphics card then needs 2.7
+  the old renderer's scene from the display list on the processor takes 18.5 ms of the 20; the graphics card then needs 2.7
   ms. A key's frame could not reach the refresh after the key until building the scene was several times faster.
   Since ticket #120 it draws in about 6 ms, so it can; which refresh it reaches is not measured.
 
@@ -163,8 +163,8 @@ table was measured, the budget of a key press to its frame was 16.7 ms.
   `phase-1-fixes` with the old conversion; 0.45 ms and 11.30 ms (median 5.35 ms) with the new conversion followed
   by a 44 ms busy wait. The app's own code did not slow down: the table's figures are those of a Mac kept busy.
 - The time to the frame presented is not the time to the glass (`docs/research/key-to-glass.md`, 22 November 2026,
-  from the drawable's presented time through a patched wgpu-hal, with keys sent through `keyDown:` inside the real
-  program). AppKit lays a key's frame out in the turn that handled it, 0.35 ms later, and building vello_gpu's scene
+  from the drawable's presented time through a patched graphics layer, with keys sent through `keyDown:` inside the real
+  program). AppKit lays a key's frame out in the turn that handled it, 0.35 ms later, and building the old renderer's scene
   takes 12 to 14.5 ms of the drawing. The window server then takes at least 16 to 17.5 ms from the present to the
   glass, and 29 to 33 typically, so a key reaches the glass a median of 47 to 50 ms after it, at the third refresh
   after the key for about half the keys and the fourth for most of the rest; an empty frame reaches it at the second
@@ -186,7 +186,7 @@ the Mac's own with Skia.
 | Select All in the 8,200-block note | none | 542.5 ms from the key to its frame, 534.6 ms of it handling the key and 5.8 ms drawing and presenting |
 
 - The driven window reads every frame back, and Skia's `read_pixels` waits there for the graphics card to finish the
-  frame, where wgpu's copy was read only when asked for. That wait is in the drawing time above and is not in the
+  frame, where the old renderer's copy was read only when asked for. That wait is in the drawing time above and is not in the
   app, which reads nothing back; it was not measured apart.
 
 ## In the iOS simulator
@@ -203,7 +203,7 @@ budgets; the same budgets as on the Mac are set beside them, and the table names
 |---|---|---|
 | A key press to its frame | none, beside `KEY_TO_FRAME` | 99 in 100 within 21.0 ms over 175 keys, the median 16.3 ms and 95 in 100 within 18.7 ms, each in one frame; the slowest 40.6 ms. The frame itself takes a median of 0.06 ms of the app's and 3.4 ms of drawing on the graphics card (95 in 100 within 4.0 ms): the rest is waiting for UIKit's next layout pass |
 | Cold open, a later launch: from the process starting to its first frame presented | none | 506.1 to 526.1 ms over nine launches, about 410 ms of it UIKit launching the app before the scene exists, 15 to 20 ms from the scene's window to the first frame |
-| Cold open, a first launch after installing: the same, while the graphics card compiles its shaders | none | 1.75, 1.98 and 1.75 s over three installs, of which the shaders 1.66 to 1.87 s (ADR 0010); the simulator's Metal device runs vello_gpu with no patch |
+| Cold open, a first launch after installing: the same, while the graphics card compiles its shaders | none | 1.75, 1.98 and 1.75 s over three installs, of which the shaders 1.66 to 1.87 s (ADR 0010); the simulator's Metal device runs the old renderer with no patch |
 
 - Since 22 November 2026 a turn in which the person typed runs the layout pass before Core Animation commits
   (`host_ios::TypingTurn`), rather than at UIKit's next update, which came a median of 16.2 ms after the key. The key

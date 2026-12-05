@@ -5,10 +5,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 pub const SMALL_LAYERS: &str = r#"
-adapters = ["drawing-vello"]
+adapters = ["drawing-skia"]
 test-only = ["notebook-test-support"]
 tools = ["xtask"]
-kit = ["geometry", "drawing", "drawing-vello"]
+kit = ["geometry", "drawing", "drawing-skia"]
 
 [layers]
 0 = ["geometry", "notebook-model"]
@@ -18,8 +18,8 @@ kit = ["geometry", "drawing", "drawing-vello"]
 
 [[heavy]]
 kind = "graphics"
-libraries = ["wgpu", "vello_*"]
-crates = ["drawing-vello"]
+libraries = ["winit", "skia-*"]
+crates = ["drawing-skia"]
 "#;
 
 pub const SMALL_PICTURE: &str = "# Architecture
@@ -33,7 +33,7 @@ pub const SMALL_PICTURE: &str = "# Architecture
 0  geometry          notebook-model
 
 adapters, used only by layer 3 and by tests:
-   drawing-vello
+   drawing-skia
 
 used only by tests and tools:
    notebook-test-support
@@ -58,10 +58,10 @@ pub fn small_workspace(name: &str) -> Fixture {
         .member("drawing", &["geometry"])
         .member("notebook-view", &["notebook-model", "geometry"])
         .member("notebook-app", &["notebook-view", "drawing"])
-        .member("drawing-vello", &["drawing", "wgpu"])
-        .library("wgpu", &[])
+        .member("drawing-skia", &["drawing", "winit"])
+        .library("winit", &[])
         .member("notebook-test-support", &["notebook-app"])
-        .member("notebook-desktop", &["notebook-app", "drawing-vello"])
+        .member("notebook-desktop", &["notebook-app", "drawing-skia"])
         .member("xtask", &["notebook-test-support"])
 }
 
