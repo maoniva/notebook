@@ -387,3 +387,22 @@ scenario!(
         assert_eq!((pull, push, fetch), (refused.clone(), refused.clone(), refused));
     }
 );
+
+scenario!(
+    "45: a deletion with no expected version deletes the live record whatever its version, and the next pull names it among the deletions.",
+    fn scenario_45_a_deletion_with_no_expected_version_deletes_the_live_record(run, 45) {
+        let first = run.save(record(&block(1), "alpha", None));
+        run.save(record(&block(1), "changed", Some(first)));
+        let results = run.push(Vec::new(), vec![deletion(&block(1), None)]);
+        let page = run.page(FIRST_CURSOR);
+        assert_eq!(
+            (results, shown(&page.records), names(&page.deletions), page.cursor),
+            (
+                Ok(vec![PushResult::Deleted { name: block(1) }]),
+                Vec::new(),
+                vec![FIRST.to_owned()],
+                cursor(3, 0)
+            )
+        );
+    }
+);
