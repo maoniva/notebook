@@ -14,6 +14,13 @@ mod image_pixels;
 mod ink;
 #[cfg(feature = "vulkan")]
 mod kept_pipelines;
+#[cfg(any(
+    feature = "vulkan",
+    feature = "metal",
+    feature = "graphite-vulkan",
+    feature = "graphite-metal"
+))]
+mod off_screen_drawing;
 mod rounded_rect_shadow;
 mod shapes;
 mod stored_image;
