@@ -63,6 +63,10 @@ pub fn merge_block(base: Option<&NoteBlock>, local: &NoteBlock, remote: &NoteBlo
 
 /// The block that keeps this device's version beside the block, a [`BlockMerge::KeptBoth`]'s `local`, under the new
 /// id `id`, right after the order key `after` and before `next`, the next key in the note.
+///
+/// # Panics
+///
+/// If `next` is not greater than `after`.
 #[must_use]
 pub fn block_kept_beside(
     local: &NoteBlock,
