@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+unset $(git rev-parse --local-env-vars)
+
 zero_commit=0000000000000000000000000000000000000000
 push_location=$2
 
