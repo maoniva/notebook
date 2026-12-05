@@ -3,10 +3,13 @@ mod library;
 mod limits;
 mod records;
 mod run;
+mod worker_test_build;
 
 use sync_protocol::{LibraryId, SyncServer, Timestamp};
 
 use crate::MemoryServer;
+
+pub use self::worker_test_build::WorkerTestBuild;
 
 /// A server the contract scenarios run against: the requests of [`SyncServer`], and the knobs that both the
 /// in-memory server and the Worker's test build turn.
