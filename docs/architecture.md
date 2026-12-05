@@ -279,6 +279,11 @@ the sync engine.
     line in `exceptions.txt`, since a dependency between crates is a decision and one nothing uses still costs every
     build that links it. Any identifier of the crate's name counts, under `tests/` too, and a crate renamed in
     `Cargo.toml` or given another library name is not read (`docs/not-yet.md`).
+26. An exception that puts something off names its row of `docs/not-yet.md`, so that what is put off is listed
+    where the next change looks for it. A reason in `exceptions.txt` that says `until`, `for now`, `later`, `yet`,
+    `waits on` or `put off`, outside the words `docs/not-yet.md`, holds `(docs/not-yet.md, "<words>")`, and
+    the words, in any case and spacing, are in a row of that file's tables; a reason that names words no row holds
+    fails too. Other words for putting something off are left to review (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
