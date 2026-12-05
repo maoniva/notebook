@@ -2,7 +2,7 @@ import { okReply, pingFrame, pongFrame, prepareReply, type SessionToken } from "
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 
 import { admitDevice, claimedLibrary } from "./Support/Client.ts";
-import { clearAlarm, setClock } from "./Support/Paused.ts";
+import { clearAlarm, setClock, takeWakes } from "./Support/Paused.ts";
 import { save } from "./Support/Records.ts";
 import { removeState, startServer, stateDirectory, type TestServer } from "./Support/Server.ts";
 import { Socket } from "./Support/Socket.ts";
@@ -53,14 +53,23 @@ test("a socket with a bad first frame is told unauthorized and closed", async ()
   expect([await socket.next(), await socket.closed]).toEqual([{ type: "unauthorized" }, { code: 4401 }]);
 });
 
-test("pings get pongs without a session", async () => {
+test("pings get pongs without a session and without waking the library", async () => {
   const linked = await claimedLibrary(server.base);
   const socket = await Socket.open(server.base, linked.client.library);
+
+  await server.miniflare.unsafeEvictDurableObject("notebook-sync", "Library", { name: linked.client.library, webSockets: "hibernate" });
+  await takeWakes(server.base, linked.client.library);
+
   const pong = await socket.pong(pingFrame);
+  const wakesAfterPing = await takeWakes(server.base, linked.client.library);
+
+  await linked.client.call(linked.client.route("prepare"), null, null, prepareReply);
+
+  const wakesAfterPrepare = await takeWakes(server.base, linked.client.library);
 
   socket.close();
 
-  expect(pong).toEqual(pongFrame);
+  expect([pong, wakesAfterPing, wakesAfterPrepare]).toEqual([pongFrame, 0, 1]);
 });
 
 test("a push notifies the other devices' sockets and not the pusher's", async () => {

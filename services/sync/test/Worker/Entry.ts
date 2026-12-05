@@ -1,7 +1,7 @@
 import ordinary, { Library as OrdinaryLibrary } from "../../src/index.ts";
 import type { Env } from "../../src/Env.ts";
 
-import { armGate, freezeClock, gateReached, heldBody, now, releaseGate } from "./Hooks.ts";
+import { armGate, countWake, freezeClock, gateReached, heldBody, now, releaseGate, takeWakes } from "./Hooks.ts";
 
 const gateHeader = "x-notebook-test-gate";
 
@@ -34,6 +34,12 @@ export class Library extends OrdinaryLibrary {
 
     super(ctx, env, now);
     this.#lastRequestCursors = cursors;
+    countWake(ctx.id.name ?? "");
+  }
+
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    countWake(this.ctx.id.name ?? "");
+    await super.webSocketMessage(socket, message);
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -76,6 +82,10 @@ async function control(env: Env, action: string, id: string, query: URLSearchPar
 
     case "clear-alarm": {
       return env.LIBRARIES.getByName(id).fetch(new Request("https://library/", { headers: { [clearAlarmHeader]: "1" } }));
+    }
+
+    case "wakes": {
+      return new Response(String(takeWakes(id)));
     }
 
     case "clock": {

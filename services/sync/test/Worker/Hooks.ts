@@ -7,6 +7,20 @@ const gates = new Map<string, Gate>();
 
 let frozen: number | null = null;
 
+const wakes = new Map<string, number>();
+
+export function countWake(library: string): void {
+  wakes.set(library, (wakes.get(library) ?? 0) + 1);
+}
+
+export function takeWakes(library: string): number {
+  const count = wakes.get(library) ?? 0;
+
+  wakes.delete(library);
+
+  return count;
+}
+
 export function now(): number {
   return frozen ?? Date.now();
 }
