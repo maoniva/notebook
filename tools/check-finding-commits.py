@@ -4,8 +4,9 @@
     tools/check-finding-commits.py <ticket number> <base ref> [--skip <finding> ...] [--body-file <file>]
 
 A ticket of a spec that fixes review findings, such as #482's, lists its findings as a numbered list, each item
-ending with the finding's issue, `(#385)`, and asks for one commit for each finding, in that order, whose message
-names its number. The tool reads the ticket's body with `gh issue view <ticket> -R maoniva/notebook --json body`, or
+ending with the finding's issue, `(#385)`, or its issues, `(#386, #387)`, a full stop after it or not, and asks for
+one commit for each finding, in that order, whose message names its number. A commit that names two findings is
+reported once, not again as missing either. The tool reads the ticket's body with `gh issue view <ticket> -R maoniva/notebook --json body`, or
 from `--body-file`, and the commits of `git log <base>..HEAD --no-merges`, oldest first. It fails for:
 
 - a `fixup!`, `squash!` or `amend!` commit, which is left unsquashed;
@@ -24,7 +25,7 @@ import subprocess
 import sys
 
 REPOSITORY = "maoniva/notebook"
-LISTED_FINDING = re.compile(r"^\s*\d+\.\s.*\(#(\d+)\)\s*$")
+LISTED_FINDING = re.compile(r"^\s*\d+\.\s.*\((#\d+(?:\s*,\s*#\d+)*)\)[.;,]?\s*$")
 NAMED_NUMBER = re.compile(r"#(\d+)\b")
 UNSQUASHED = re.compile(r"^(fixup|squash|amend)! ")
 
@@ -45,7 +46,12 @@ def ticket_body(ticket: str, body_file: str | None) -> str:
 
 def listed_findings(body: str) -> list[str]:
     """The findings the body's numbered list names, in its order."""
-    return [found.group(1) for line in body.splitlines() if (found := LISTED_FINDING.match(line))]
+    return [
+        number
+        for line in body.splitlines()
+        if (found := LISTED_FINDING.match(line))
+        for number in NAMED_NUMBER.findall(found.group(1))
+    ]
 
 
 def commits_since(base: str) -> list[tuple[str, str]]:
@@ -74,6 +80,7 @@ def problems(findings: list[str], skipped: list[str], commits: list[tuple[str, s
     found = []
     named_by: dict[str, list[str]] = {finding: [] for finding in findings}
     named_order: list[str] = []
+    in_shared_commits: set[str] = set()
     for subject, message in commits:
         if UNSQUASHED.match(subject):
             found.append(f"{subject} is a fixup commit; squash it with git rebase --autosquash {base}")
@@ -82,6 +89,7 @@ def problems(findings: list[str], skipped: list[str], commits: list[tuple[str, s
         if len(named) > 1:
             names = " and ".join(f"#{number}" for number in named)
             found.append(f"{subject} names {names}; each finding has a commit of its own")
+            in_shared_commits.update(named)
             continue
         for number in named:
             named_by[number].append(subject)
@@ -89,7 +97,7 @@ def problems(findings: list[str], skipped: list[str], commits: list[tuple[str, s
                 named_order.append(number)
     for finding in findings:
         subjects = named_by[finding]
-        if finding in skipped:
+        if finding in skipped or (finding in in_shared_commits and not subjects):
             continue
         if len(subjects) > 1:
             found.append(f"#{finding} is named by {len(subjects)} commits ({'; '.join(subjects)}); make them one")

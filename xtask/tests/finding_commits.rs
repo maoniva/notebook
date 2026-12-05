@@ -150,3 +150,29 @@ fn a_finding_skipped_as_no_longer_holding_needs_no_commit() {
     );
     ticket.remove();
 }
+
+#[test]
+fn findings_listed_with_a_full_stop_or_two_to_an_item_are_read_and_a_shared_commit_is_reported_once()
+ {
+    let ticket = Ticket::new("listed-otherwise");
+    fs::write(
+        ticket.root.join("ticket-body.md"),
+        "## What to build\n\n1. [Stored numbers](https://github.com/maoniva/notebook/issues/385) (#385).\n\
+         2. [Two rules on text](https://github.com/maoniva/notebook/issues/386) (#386, #387)\n",
+    )
+    .expect("the ticket's body");
+    ticket.commit("Name the numbers and the rules together (#385, #386)");
+    ticket.commit("Write the second rule once (#387)");
+
+    let checked = ticket.check(&[]);
+
+    assert_eq!(
+        (checked.succeeded, checked.printed.as_str()),
+        (
+            false,
+            "finding-commits: Name the numbers and the rules together (#385, #386) names #385 and #386; each \
+             finding has a commit of its own\n"
+        )
+    );
+    ticket.remove();
+}
