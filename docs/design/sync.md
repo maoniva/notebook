@@ -341,7 +341,11 @@ the client sends exactly these fields (after the changes in "The server"):
 - **The admission counter is at most 4,294,967,295**, since a proof's info holds it in four bytes; a reply with a
   larger counter is refused as a body that breaks the protocol.
 - **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`
-  creates; with a version it updates and conflicts with any other live version.
+  creates; with a version it updates and conflicts with any other live version. A deletion with a version conflicts
+  with any other live version; with `expectedVersion: null` it deletes the live record whatever its version, and of
+  a record that is missing or already deleted it answers `deleted`. The client sends a deletion with null when it
+  holds no version for the record, as after `generationMismatch`, when the pull from the start forgets every
+  version and keeps every base.
 - **Limits the client keeps**: at most 400 records and 2,000,000 bytes of sealed payloads in one push, below the
   Worker's 400 and 2,097,152, as Solid kept them; a sealed payload of at most 1,048,576 bytes.
 - **Every request** carries `User-Agent: NotebookRust/<version> (sync)`. `workers.dev` refuses some libraries'
@@ -1636,6 +1640,9 @@ from a seeded source.
 | 30 a claim retried by an admitted device, the one that made the library or one admitted by its proof, answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter and admits nobody | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
 | 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
 | 37 a device keeps its eight newest challenges: of nine a millisecond apart, the first no longer opens a session | new: the cap of the Worker's `Devices`, which the in-memory server keeps too |
+| 38 a socket opened with a token that is no session is told `unauthorized` and closed with 4401; 39 once a ready socket's session has expired, the next push by another device closes it the same way, in place of `changesAvailable` | new: the two places the Worker's `Sockets` refuses a socket |
+| 40 a cursor ahead of the library's last change is `cursorExpired`; 41 a pull from 0 whose first page ends below the tombstone floor keeps going while its cursor carries the current floor, and is `cursorExpired` once the floor moves again; 42 three records of 700,000 bytes come in two pages; 43 a fetch of three such records answers the first two; 44 once a tombstone is pruned, a save against its version is `notFound` and a create is `saved` | new: the Worker's rules on cursors, pages and fetches that the in-memory server keeps too |
+| 45 a deletion with no expected version deletes the live record whatever its version | new: the rule of a deletion with null under "Talking to the server" |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
 How the contract runs (#152):

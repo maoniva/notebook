@@ -1,6 +1,7 @@
 mod access;
 mod library;
 mod limits;
+mod paging;
 mod records;
 mod run;
 mod worker_test_build;
@@ -110,6 +111,14 @@ macro_rules! for_every_scenario {
             records::scenario_35_records_by_name_answer_current_deleted_and_not_found,
             records::scenario_36_a_request_of_another_generation_is_refused_with_the_generation,
             access::scenario_37_a_device_keeps_its_eight_newest_challenges,
+            library::scenario_38_a_socket_with_a_token_that_is_no_session_is_refused,
+            library::scenario_39_a_ready_socket_whose_session_expired_is_refused_at_the_next_push,
+            paging::scenario_40_a_cursor_ahead_of_the_library_is_expired,
+            paging::scenario_41_a_paged_pull_below_the_floor_keeps_going_until_the_floor_moves,
+            paging::scenario_42_a_page_is_cut_by_its_bytes,
+            paging::scenario_43_a_fetch_is_cut_by_its_bytes,
+            paging::scenario_44_a_save_against_a_pruned_tombstone_is_not_found_and_a_create_is_saved,
+            records::scenario_45_a_deletion_with_no_expected_version_deletes_the_live_record,
         }
     };
 }

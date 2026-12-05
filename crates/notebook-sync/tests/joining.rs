@@ -11,11 +11,9 @@ use crate::answered_by::AnsweredBy;
 use crate::notes::library_of_notes;
 use crate::stepped_device::{Asked, FakeKeyStore, SteppedDevice};
 
-/// When the sessions the harness's server gives at its start expire: 7 days after it.
 const SESSION_EXPIRES: u64 = HARNESS_START + 604_800_000;
 
-/// A library id older than any the harness's devices make.
-fn library_older_than_any() -> LibraryId {
+const fn library_older_than_any() -> LibraryId {
     LibraryId::new([0, 0, 0, 0, 0, 1, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 1])
 }
 
@@ -79,8 +77,7 @@ fn a_library_key_of_another_form_is_skipped_and_the_device_starts_a_library() {
     let mut other_form = vec![2];
     other_form.extend_from_slice(&[7; 16]);
     key_store.library_keys.insert(older.to_text(), other_form);
-    let mut device =
-        SteppedDevice::launch(&empty_library_file(&folder, "a.sqlite"), key_store, 1);
+    let mut device = SteppedDevice::launch(&empty_library_file(&folder, "a.sqlite"), key_store, 1);
 
     device.round(server.contract());
 
@@ -104,7 +101,7 @@ fn device_started_alone(
 
 #[test]
 fn a_device_relaunched_more_than_a_day_before_its_session_expires_asks_the_server_nothing_to_sign_in()
-{
+ {
     let mut server = HarnessServer::default();
     let folder = ScratchFolder::new("tests/joining-fresh-session").expect("a folder");
     let library_file = empty_library_file(&folder, "a.sqlite");
@@ -143,7 +140,11 @@ fn a_device_relaunched_a_day_before_its_session_expires_signs_in_again() {
         relaunched.account_requests(),
         [Asked::Challenge(library), Asked::Session(library)]
     );
-    assert!(relaunched.asked.contains(&Asked::PartWork("WriteSession".to_owned())));
+    assert!(
+        relaunched
+            .asked
+            .contains(&Asked::PartWork("WriteSession".to_owned()))
+    );
 }
 
 #[test]
@@ -172,7 +173,9 @@ fn an_admission_refused_as_another_device_is_admitted_reads_the_counter_again_on
             let mut third = request.clone();
             third.device.device_id = third_device.device_id();
             third.device.sign_pub = third_device.sign_pub();
-            server.admit(library, &third).expect("the third device is admitted");
+            server
+                .admit(library, &third)
+                .expect("the third device is admitted");
             Err(ServerFailure::Refused(ErrorReply::NotFound))
         },
     );
@@ -216,7 +219,9 @@ fn a_key_whose_library_refuses_the_admission_is_skipped_for_the_next_oldest_and_
     let mut b_keys = a_keys.another_device();
     let mut wrong_key = vec![KEY_ITEM_FORM];
     wrong_key.extend_from_slice(&[3; 16]);
-    b_keys.library_keys.insert(older.to_text(), wrong_key.clone());
+    b_keys
+        .library_keys
+        .insert(older.to_text(), wrong_key.clone());
     let mut b = SteppedDevice::launch(&empty_library_file(&folder, "b.sqlite"), b_keys, 3);
 
     let ending = b.round(server.contract());
@@ -240,7 +245,10 @@ fn a_key_whose_library_refuses_the_admission_is_skipped_for_the_next_oldest_and_
             Asked::Prepare(library),
         ]
     );
-    assert_eq!(b.key_store.library_keys.get(&older.to_text()), Some(&wrong_key));
+    assert_eq!(
+        b.key_store.library_keys.get(&older.to_text()),
+        Some(&wrong_key)
+    );
 }
 
 #[test]
@@ -300,10 +308,7 @@ fn a_library_key_another_device_wrote_first_is_claimed_with_and_kept() {
 
     b.round(server.contract());
 
-    assert_eq!(
-        a_keys.library_keys,
-        [(library.to_text(), theirs)].into()
-    );
+    assert_eq!(a_keys.library_keys, [(library.to_text(), theirs)].into());
     assert_eq!(b.library(), Some(library));
     assert_eq!(
         b.account_requests()
@@ -329,7 +334,9 @@ fn a_device_that_crashed_after_joining_leaves_its_younger_library_at_the_next_la
         device_started_alone(&mut server, &b_library, FakeKeyStore::default(), 2);
     b_keys.library_keys.extend(a_keys.library_keys);
     let mut b = SteppedDevice::launch(&b_library, b_keys, 2);
-    let stopped = b.round_until(server.contract(), |asked| *asked == Asked::Challenge(younger));
+    let stopped = b.round_until(server.contract(), |asked| {
+        *asked == Asked::Challenge(younger)
+    });
     assert!(stopped);
     assert_eq!(b.library(), Some(older));
     let b_keys = b.crash();
@@ -358,7 +365,10 @@ fn a_device_that_crashed_after_joining_leaves_its_younger_library_at_the_next_la
         ]
     );
     assert_eq!(
-        server.memory().expect("the in-memory server").active_libraries(),
+        server
+            .memory()
+            .expect("the in-memory server")
+            .active_libraries(),
         [older]
     );
 }

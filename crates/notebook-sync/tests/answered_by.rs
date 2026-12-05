@@ -16,7 +16,11 @@ type PushAnswer<'a> =
 type ClaimAnswer<'a> =
     Box<dyn FnMut(&mut MemoryServer, LibraryId, &ClaimRequest) -> ServerAnswer<LibraryReply> + 'a>;
 type AdmitAnswer<'a> = Box<
-    dyn FnMut(&mut MemoryServer, LibraryId, &AdmissionRequest) -> ServerAnswer<AdmissionCounterReply>
+    dyn FnMut(
+            &mut MemoryServer,
+            LibraryId,
+            &AdmissionRequest,
+        ) -> ServerAnswer<AdmissionCounterReply>
         + 'a,
 >;
 

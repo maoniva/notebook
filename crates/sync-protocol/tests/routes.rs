@@ -83,10 +83,11 @@ fn unknown_paths_wrong_methods_malformed_ids_and_cut_routes_do_not_route() {
             "/lib/AAECAwQFBgcICQoLDA0ODw/blob/ICEiIyQlJicoKSorLC0uLw",
         ),
         ("POST", "/link/claim"),
+        ("DELETE", "/lib/AAECAwQFBgcICQoLDA0ODw/"),
     ];
 
     assert_eq!(
         requests.map(|(method, path)| Route::parse(method, path)),
-        [None; 9]
+        [None; 10]
     );
 }

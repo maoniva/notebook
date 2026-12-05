@@ -160,3 +160,16 @@ test("a ready socket outlives the hello timeout", async () => {
 
   expect(frame).toEqual({ type: "changesAvailable", cursor: { generation: 1, seq: 1, floor: 0 } });
 });
+
+test("a ready socket whose session has expired is told unauthorized at the next push, in place of changesAvailable", async () => {
+  const linked = await claimedLibrary(server.base);
+  const second = await admitDevice(linked);
+  const mine = await Socket.open(server.base, linked.client.library);
+
+  await mine.hello(tokenOf(linked.client.token));
+  await setClock(server.base, 1_800_000_000_000 + 604_800_000);
+  await second.client.signIn(second.device);
+  await second.client.push({ generation: 1, saves: [save()], deletions: [] });
+
+  expect([await mine.next(), await mine.closed]).toEqual([{ type: "unauthorized" }, { code: 4401 }]);
+});
