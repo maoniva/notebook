@@ -3,7 +3,8 @@ use sync_protocol::{
 };
 
 use crate::contract::run::{
-    FIRST_CURSOR, block, cursor, deletion, device, names, ok, record, server_record, shown, version,
+    FIRST_CURSOR, block, cursor, deletion, device, names, ok, record, record_by, server_record,
+    shown, version,
 };
 use crate::contract::scenario;
 
@@ -217,12 +218,13 @@ scenario!(
 );
 
 scenario!(
-    "16: the writer a save names comes back on the record.",
+    "16: the writer a save names comes back on the record, and an update by another writer names that writer.",
     fn scenario_16_the_writer_round_trips(run, 16) {
-        run.save(record(&block(1), "alpha", None));
+        let first = run.save(record(&block(1), "alpha", None));
+        run.save(record_by("device-two", &block(1), "beta", Some(first)));
         let page = run.page(FIRST_CURSOR);
         let writers: Vec<&str> = page.records.iter().map(|record| record.writer.as_str()).collect();
-        assert_eq!(writers, ["device-one"]);
+        assert_eq!(writers, ["device-two"]);
     }
 );
 
@@ -248,44 +250,74 @@ scenario!(
 );
 
 scenario!(
-    "19: once a tombstone older than 90 days is pruned, a cursor from before it is expired, and a pull from 0 recovers.",
+    "19: a tombstone is kept 90 days to the millisecond and then pruned; a cursor from before a pruned tombstone is expired, and a pull from 0 recovers.",
     fn scenario_19_an_expired_cursor_fails_and_a_pull_from_0_recovers(run, 19) {
         run.save(record(&block(1), "alpha", None));
         let doomed = run.save(record(&block(2), "beta", None));
         let before = run.page(FIRST_CURSOR);
         run.delete(&block(2), doomed);
-        run.set_clock(NINETY_DAYS_MS + 1);
+        run.set_clock(NINETY_DAYS_MS);
         run.founder = ok(run.sign_in(&device(1)), "signing in again");
         run.save(record(&block(3), "gamma", None));
+        let kept = run.page(before.cursor);
+        run.set_clock(NINETY_DAYS_MS + 1);
+        run.save(record(&block(4), "delta", None));
         let expired = run.pull(before.cursor);
         let recovered = run.page(FIRST_CURSOR);
         assert_eq!(
             (
+                (shown(&kept.records), names(&kept.deletions), kept.cursor),
                 expired,
                 shown(&recovered.records),
                 names(&recovered.deletions),
                 recovered.cursor
             ),
             (
+                (pairs(&[(THIRD, "gamma")]), vec![SECOND.to_owned()], cursor(4, 0)),
                 Err(ServerFailure::Refused(ErrorReply::CursorExpired)),
-                pairs(&[(FIRST, "alpha"), (THIRD, "gamma")]),
+                pairs(&[
+                    (FIRST, "alpha"),
+                    (THIRD, "gamma"),
+                    ("block.0190a4b2-6c00-7000-8000-000000000004", "delta")
+                ]),
                 Vec::new(),
-                cursor(4, 3)
+                cursor(5, 3)
             )
         );
     }
 );
 
 scenario!(
-    "26: a pull whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole page.",
+    "26: a pull of 401 records whose reply never arrives gives no part of a page, and the next pull from the same cursor gives the whole first page of 400, then the last page.",
     fn scenario_26_a_pull_whose_reply_is_lost_gives_no_part_of_a_page(run, 26) {
-        run.save(record(&block(1), "alpha", None));
+        let first_push = (1..=400).map(|number| record(&block(number), "page", None)).collect();
+        ok(run.push(first_push, Vec::new()), "the first push");
+        run.save(record(&block(401), "last", None));
         run.server.lose_next_reply();
-        let lost = run.pull(FIRST_CURSOR);
+        let lost = run.pull(FIRST_CURSOR).map(|page| page.cursor);
         let whole = run.page(FIRST_CURSOR);
+        let final_page = run.page(whole.cursor);
         assert_eq!(
-            (lost.map(|page| shown(&page.records)), shown(&whole.records)),
-            (Err(ServerFailure::NoReply), pairs(&[(FIRST, "alpha")]))
+            (
+                lost,
+                whole.records.len(),
+                whole.records.last().map(|record| record.name.as_str().to_owned()),
+                whole.cursor,
+                whole.more_coming,
+                shown(&final_page.records),
+                final_page.cursor,
+                final_page.more_coming
+            ),
+            (
+                Err(ServerFailure::NoReply),
+                400,
+                Some("block.0190a4b2-6c00-7000-8000-000000000400".to_owned()),
+                cursor(400, 0),
+                true,
+                pairs(&[("block.0190a4b2-6c00-7000-8000-000000000401", "last")]),
+                cursor(401, 0),
+                false
+            )
         );
     }
 );
