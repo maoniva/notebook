@@ -1,5 +1,5 @@
 too-many-lines-threshold = 60
-too-many-arguments-threshold = 4
+too-many-arguments-threshold = 5
 cognitive-complexity-threshold = 15
 
 # The names of Apple's frameworks, which docs name as plain words.

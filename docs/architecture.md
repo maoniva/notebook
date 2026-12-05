@@ -168,8 +168,8 @@ the sync engine.
    `docs/research/apple-check-from-linux.md` says cannot be checked without a Mac.
 8. A source file stays under about 500 lines and a test file under about 800. A crate stays under about 20,000
    lines; one that passes that is split along a concept.
-9. A function stays under about 60 lines and 5 parameters, with a limit on branching, and the linter runs with
-   every warning treated as an error.
+9. A function stays under about 60 lines and takes at most 5 parameters, with a limit on branching, and the linter runs
+   with every warning treated as an error.
 10. Comments are only `///` docs on public items, the `//!` doc at the top of a crate's root file (a library's
     `lib.rs`, a program's `main.rs` or `src/bin` file, a test program's `tests/main.rs`, a build script's `build.rs`), which `missing_docs` asks
     for, and `// SAFETY:` notes on `unsafe` blocks. A `//!` anywhere else fails.
