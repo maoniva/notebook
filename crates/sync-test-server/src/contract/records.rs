@@ -248,29 +248,38 @@ scenario!(
 );
 
 scenario!(
-    "19: once a tombstone older than 90 days is pruned, a cursor from before it is expired, and a pull from 0 recovers.",
+    "19: a tombstone is kept 90 days to the millisecond and then pruned; a cursor from before a pruned tombstone is expired, and a pull from 0 recovers.",
     fn scenario_19_an_expired_cursor_fails_and_a_pull_from_0_recovers(run, 19) {
         run.save(record(&block(1), "alpha", None));
         let doomed = run.save(record(&block(2), "beta", None));
         let before = run.page(FIRST_CURSOR);
         run.delete(&block(2), doomed);
-        run.set_clock(NINETY_DAYS_MS + 1);
+        run.set_clock(NINETY_DAYS_MS);
         run.founder = ok(run.sign_in(&device(1)), "signing in again");
         run.save(record(&block(3), "gamma", None));
+        let kept = run.page(before.cursor);
+        run.set_clock(NINETY_DAYS_MS + 1);
+        run.save(record(&block(4), "delta", None));
         let expired = run.pull(before.cursor);
         let recovered = run.page(FIRST_CURSOR);
         assert_eq!(
             (
+                (shown(&kept.records), names(&kept.deletions), kept.cursor),
                 expired,
                 shown(&recovered.records),
                 names(&recovered.deletions),
                 recovered.cursor
             ),
             (
+                (pairs(&[(THIRD, "gamma")]), vec![SECOND.to_owned()], cursor(4, 0)),
                 Err(ServerFailure::Refused(ErrorReply::CursorExpired)),
-                pairs(&[(FIRST, "alpha"), (THIRD, "gamma")]),
+                pairs(&[
+                    (FIRST, "alpha"),
+                    (THIRD, "gamma"),
+                    ("block.0190a4b2-6c00-7000-8000-000000000004", "delta")
+                ]),
                 Vec::new(),
-                cursor(4, 3)
+                cursor(5, 3)
             )
         );
     }
