@@ -140,6 +140,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Search that ranks its hits, chooses the best block of a note, shows words from the blocks beside a hit, takes more than 8 words, and splits Chinese, Japanese and Thai into words (`docs/design/storage.md`, "Searching"). | `notebook-store` |
 | Notebook names compared without regard to case beyond A to Z. `Élan` and `élan` are two notebooks. | `notebook-model`, `notebook-store` |
 | The written order's day in the person's own time zone. A note with no written day is placed by its created day in UTC (`docs/design/storage.md`, "The note order"). | `notebook-store`, with sync |
+| A note preview worked out again after an edit, Undo or Redo of a note whose first loaded block is the first of the loaded blocks. Its row in the note list keeps the preview it was read with until the notebook is read again (`notebook-library`, `follow_previews`; the generated undo run reads the note list after a launch). | `notebook-library` |
 | A note preview cut between whole letters. The cut at 60 characters can fall inside a flag or an accented letter. | `notebook-store` |
 | Removing the copies of a library file kept before an upgrade, and keeping a copy before a file part's step (`docs/design/storage.md`, "Upgrading a file"). | `notebook-store` |
 

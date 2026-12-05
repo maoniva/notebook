@@ -576,6 +576,17 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   or to the folder `NOTEBOOK_DRAWN_IMAGES_FOLDER` names, such as the run's own `drawn-images/` under `drive`, and the
   failure names both and the variable's value that would store it.
 
+## Generated undo runs
+
+`GeneratedUndoRun` makes a script from a seed and runs it (`tests/generated_undo_runs.rs`, a fixed list of seeds,
+part of `livetree task test`): a library written in the script of six notes of nine blocks, in an app area 360 high
+so that scrolling lets blocks go, then typing, splits, joins, moves, indents, formats, deletions across notes,
+scrolls and saves, then Undo until nothing is left and Redo until nothing is left. The app is run once without the
+edits and once with them first, so that what each note holds and when it was created are written in the script as
+literals: after undoing everything they are the library's at the start, after redoing everything those the edits
+made, and the note list, read once the app is launched again, the one the edits left. A failure prints the script,
+which is kept in `scripts/` once the fault it shows is fixed.
+
 ## Extending the format
 
 A ticket that needs a new step or expectation adds it here and to the runner in the same change, with what it

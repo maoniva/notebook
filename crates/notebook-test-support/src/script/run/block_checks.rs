@@ -32,21 +32,7 @@ impl ScriptRun {
         note: usize,
         expected: &[BlockLine],
     ) -> Result<(), String> {
-        let blocks = self.note_blocks(note)?;
-        let held: Vec<BlockLine> = blocks
-            .iter()
-            .map(|note_block| BlockLine {
-                kind: note_block.block.kind(),
-                indent: note_block.block.indent(),
-                text: note_block.block.text().to_owned(),
-                spans: note_block
-                    .block
-                    .spans()
-                    .iter()
-                    .map(SpanLine::from)
-                    .collect(),
-            })
-            .collect();
+        let held = self.note_block_lines(note)?;
         if held == expected {
             return Ok(());
         }
@@ -99,6 +85,28 @@ impl ScriptRun {
                 "expected the notebook to hold {expected} notes, but it holds {count}"
             ))
         }
+    }
+
+    /// The blocks of the note numbered `note`, from 1, as block lines, when they are all loaded.
+    pub(in crate::script) fn note_block_lines(
+        &self,
+        note: usize,
+    ) -> Result<Vec<BlockLine>, String> {
+        Ok(self
+            .note_blocks(note)?
+            .iter()
+            .map(|note_block| BlockLine {
+                kind: note_block.block.kind(),
+                indent: note_block.block.indent(),
+                text: note_block.block.text().to_owned(),
+                spans: note_block
+                    .block
+                    .spans()
+                    .iter()
+                    .map(SpanLine::from)
+                    .collect(),
+            })
+            .collect())
     }
 
     fn note_blocks(&self, note: usize) -> Result<Vec<&NoteBlock>, String> {
