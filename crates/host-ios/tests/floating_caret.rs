@@ -222,7 +222,7 @@ fn the_ghost_fades_in_as_the_floating_caret_leaves_the_caret_in_the_text() {
 }
 
 #[test]
-fn the_ghost_does_not_fade_in_again_while_it_shows_nor_the_faded_caret_ever() {
+fn the_ghost_does_not_fade_in_again_while_it_shows_nor_the_faint_caret_ever() {
     assert!(!TextCaretLook::Ghost.fades_in_after(TextCaretLook::Ghost));
     assert!(!TextCaretLook::Faint.fades_in_after(TextCaretLook::Ghost));
     assert!(!TextCaretLook::Usual.fades_in_after(TextCaretLook::Ghost));

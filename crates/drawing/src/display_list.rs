@@ -177,8 +177,8 @@ impl Group {
 pub struct Layer {
     /// A number the same on every frame for the same layer group, and unique within a frame.
     pub key: u64,
-    /// A number that changes whenever the layer group's content changes: the same key with the same content number
-    /// promises the same items.
+    /// A number that changes only when the layer group's content changes: the same key with the same content number
+    /// promises the same content, of which the items may draw another part as the covered rectangle moves.
     pub content_number: u64,
     /// The rectangle the group's items cover, in the group's own coordinates, which may be larger than what shows.
     pub covered: Rect,

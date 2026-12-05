@@ -172,7 +172,7 @@ struct Placing {
     turned: bool,
     turn_cos: f32,
     turn_sin: f32,
-    offset_after_factor: Point,
+    offset_after_turn_and_factor: Point,
     clip: Rect,
     opacity: u8,
 }
@@ -184,30 +184,32 @@ impl Placing {
             turned: false,
             turn_cos: 1.0,
             turn_sin: 0.0,
-            offset_after_factor: Point::new(0.0, 0.0),
+            offset_after_turn_and_factor: Point::new(0.0, 0.0),
             clip: area,
             opacity: u8::MAX,
         }
     }
 
     fn turned_scaled(&self, point: Point) -> Point {
-        Point::new(
-            point.x.mul_add(self.turn_cos, -(point.y * self.turn_sin)) * self.factor,
-            point.x.mul_add(self.turn_sin, point.y * self.turn_cos) * self.factor,
-        )
+        let turned = turned_about_origin(point, self.turn_cos, self.turn_sin);
+        Point::new(turned.x * self.factor, turned.y * self.factor)
     }
 
     fn point(&self, point: Point) -> Point {
         if !self.turned {
             return Point::new(
-                point.x.mul_add(self.factor, self.offset_after_factor.x),
-                point.y.mul_add(self.factor, self.offset_after_factor.y),
+                point
+                    .x
+                    .mul_add(self.factor, self.offset_after_turn_and_factor.x),
+                point
+                    .y
+                    .mul_add(self.factor, self.offset_after_turn_and_factor.y),
             );
         }
         let turned = self.turned_scaled(point);
         Point::new(
-            turned.x + self.offset_after_factor.x,
-            turned.y + self.offset_after_factor.y,
+            turned.x + self.offset_after_turn_and_factor.x,
+            turned.y + self.offset_after_turn_and_factor.y,
         )
     }
 
@@ -242,7 +244,7 @@ impl Placing {
 
     fn moved(self, offset: Vector) -> Self {
         Self {
-            offset_after_factor: self.point(Point::new(offset.x, offset.y)),
+            offset_after_turn_and_factor: self.point(Point::new(offset.x, offset.y)),
             ..self
         }
     }
@@ -254,14 +256,7 @@ impl Placing {
         } else {
             turn.degrees.to_radians().sin_cos()
         };
-        let turn_alone = Self {
-            factor: 1.0,
-            turned: true,
-            turn_cos,
-            turn_sin,
-            ..self
-        };
-        let turned_about = turn_alone.turned_scaled(turn.about);
+        let turned_about = turned_about_origin(turn.about, turn_cos, turn_sin);
         let about = scaling.about;
         let in_group = Point::new(
             scaling.factor.mul_add(
@@ -278,7 +273,7 @@ impl Placing {
             turned: self.turned || !turn.is_none(),
             turn_cos: self.turn_cos.mul_add(turn_cos, -(self.turn_sin * turn_sin)),
             turn_sin: self.turn_sin.mul_add(turn_cos, self.turn_cos * turn_sin),
-            offset_after_factor: self.point(in_group),
+            offset_after_turn_and_factor: self.point(in_group),
             opacity: faded_alpha(self.opacity, group.opacity),
             ..self
         }
@@ -300,6 +295,13 @@ impl Placing {
             bounds: self.clip.overlap(bounds)?,
         })
     }
+}
+
+fn turned_about_origin(point: Point, turn_cos: f32, turn_sin: f32) -> Point {
+    Point::new(
+        point.x.mul_add(turn_cos, -(point.y * turn_sin)),
+        point.x.mul_add(turn_sin, point.y * turn_cos),
+    )
 }
 
 fn faded_alpha(alpha: u8, opacity: u8) -> u8 {
@@ -419,14 +421,18 @@ fn read_glyph_run(run: &GlyphRun, placing: &Placing) -> Option<(DrawnShape, Colo
             ),
         ))
     }))?;
-    let first_baseline = run.origin.y + run.glyphs.first().map_or(0.0, |glyph| glyph.place.y);
+    let first_place = run
+        .glyphs
+        .first()
+        .map_or(Point::new(0.0, 0.0), |glyph| glyph.place);
+    let first_baseline = Point::new(run.origin.x + first_place.x, run.origin.y + first_place.y);
     let text = DrawnText {
         font: DrawnFont {
             name: tables.full_name(),
             axes: tables.axes_at(&run.normalized_coords),
         },
         font_size: placing.length(run.font_size),
-        baseline: placing.point(Point::new(0.0, first_baseline)).y,
+        baseline: placing.point(first_baseline).y,
     };
     Some((DrawnShape::Text(text), run.colour, placing.rect(ink)))
 }

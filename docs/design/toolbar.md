@@ -179,9 +179,9 @@ Either way:
 
 - All of it comes and goes as one picture: its shadow, fill and edge, its controls, its open menu, and on a host whose
   paste control is the platform's, that control, at the opacity and the scaling each frame names
-  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is one `DisplayItem::Group` with the toolbar's
-  opacity and its scaling about a point, which scales what it holds, shadows and clips included, on the processor
-  and on the graphics card alike: the renderer draws its items with the scaling added to its transform, so no other
+  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is one `DisplayItem::Group` with
+  the toolbar's opacity and its scaling about a point, which scales what it holds, shadows and clips included, on the
+  processor and on the graphics card alike: the renderer draws its items with the scaling added to its transform, so no other
   display item changes. The iOS host gives the platform's paste control the same scaling as its view's transform.
 - A motion starts with the first frame after the toolbar shows or hides.
 - While it goes it stays where it was, showing what it showed, and **takes no press**: the pointer and a finger reach

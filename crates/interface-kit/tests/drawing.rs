@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList, Group, PathStep, RoundedRectShadow};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 use host_contract::{HostTime, PointerPhase};
 use interface_kit::{Button, Picture, PictureStep, Row, RowItem, Theme};
 use text_layout::Fonts;
@@ -86,14 +86,10 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 items,
             } => Drawn::Clip(*rect, *corner_radius, drawn_items(items.items(), controls)),
             DisplayItem::Group(group) => {
-                assert_eq!(
-                    Group::new(DisplayList::new()).faded(group.opacity),
-                    Group {
-                        items: DisplayList::new(),
-                        ..group.clone()
-                    },
-                    "a row of controls draws a group only to fade it"
-                );
+                assert_eq!(group.offset, Vector::new(0.0, 0.0));
+                assert_eq!(group.scaling, Scaling::NONE);
+                assert_eq!(group.turn, Turn::NONE);
+                assert_eq!(group.layer, None);
                 Drawn::Group(group.opacity, drawn_items(group.items.items(), controls))
             }
             DisplayItem::FillRectFadingDown { .. } | DisplayItem::FillRectFadingUp { .. } => {

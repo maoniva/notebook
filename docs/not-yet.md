@@ -269,7 +269,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
-| Reading a turned group exactly on the test host. An item or a clip inside a group that turns is read as the upright rectangle around its turned corners, and a clip's rounded corners are left out as they are unturned; nothing turns a group yet. | `notebook-test-support` (`drawn_items.rs`) |
+| A turned group in the warm-up frame. It holds moved, scaled and faded groups but none that turns, so a graphics card program a turned shape needs is compiled at its first use; it waits until something turns a group. | `drawing-skia` (`warm_up_frame.rs`) |
+| Reading a turned group exactly on the test host. An item or a clip inside a group that turns is read as the upright rectangle around its turned corners, a clip's rounded corners are left out as they are unturned, and a glyph run's baseline, font size and lengths are read as if unturned; nothing turns a group yet. | `notebook-test-support` (`drawn_items.rs`) |
 | Images of frames at their scale. The test host draws one image pixel per pixel, so the script driver fails `expect frame like` at any scale but 1. | `host-test`, with stored images at each scale |
 | The touch under a finger's pan on the test host. `finger pans` moves the scrollers and sends the app no touch for a pan some scroller begins. | `host-test`, `notebook-test-support` |
 | Trackpad gestures on the test host's scrollers. Only a wheel's turn is played, at 10 pixels a line whatever the platform. | `host-test`, `notebook-test-support` |
