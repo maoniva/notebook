@@ -41,7 +41,10 @@ the same machine, card and shell as ticket #79. The column "With Skia" holds the
 set again by the rule, a fifth to a half above the slowest run, tightening only: a key press to its frame, scrolling
 fast and the cold open after an install tightened, and the app's part of a frame and the other three cold opens kept
 their budgets, which already sit within that range. Saving 3 unsaved blocks, which draws nothing, was over its budget
-in all three runs, and is reported to the owner on #295 with its budget unchanged.
+in all three runs, and is reported to the owner on #295 with its budget unchanged. Measured again at one sitting on 5
+December 2026, alternating `main` before Skia and the phase branch three times each, under the quiet lease at a load
+average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the phase branch within 1.04, 3.24 and
+3.31 ms: both are slow, so the machine changed, not the code, and the budget stays.
 
 | What | Entry in `xtask/src/speed_budgets.rs` | Measured on the processor, under Xvfb | At 13 px, on the processor | On the graphics card, at 13 px (ticket #79) | With the glyph atlas, at 13 px (ticket #120) | With Skia, at 13 px (ticket #301) |
 |---|---|---|---|---|---|---|
