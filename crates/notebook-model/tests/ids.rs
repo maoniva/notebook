@@ -55,3 +55,19 @@ fn an_id_is_written_as_a_uuid() {
 fn an_id_says_the_time_it_was_made() {
     assert_eq!(Id::new(TIME, RANDOM).time(), TIME);
 }
+
+#[test]
+fn of_two_ids_of_one_millisecond_the_one_with_smaller_random_bytes_sorts_first() {
+    let smaller = Id::new(TIME, [0; 10]);
+    let larger = Id::new(TIME, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    assert!(smaller < larger);
+    assert!(BlockId::new(smaller) < BlockId::new(larger));
+}
+
+#[test]
+fn an_id_made_at_a_time_before_the_epoch_is_made_at_the_epoch() {
+    assert_eq!(
+        Id::new(Time::from_unix_millis(-1), [0; 10]).to_bytes(),
+        [0, 0, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 0]
+    );
+}
