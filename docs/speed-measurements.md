@@ -183,10 +183,11 @@ until #497.
 
 Measured on 5 December 2026 by #497, three runs of `livetree task speed -- first-use-arrangements` at one sitting,
 on the same machine, monitor, library and launches as above. The warm-up is now the app's own views: once the first
-frame is presented, the host draws, one a step while the app is idle, 14 display lists the app draws with its own code
+frame is presented, the host draws, one a step while the app is idle, display lists the app draws with its own code
 (`App::warm_up_display_list`): each sidebar at three points of its slide open, wholly open and at 60, 200 and 350 ms
 into its slide shut, the notes sidebar first, with a few sample notes in the note list while the notebook's notes are not read
-yet. Each is drawn off the screen into a texture of the swapchain's format, at the window's size and scale.
+yet. Each is drawn off the screen into a texture of the swapchain's format, at the window's size and scale. These runs
+took 14 of them; the slivers below made 20, and the note order menu, a note dialog and the new note control 23.
 
 | Run | Arrangement | Cold open after an install | Slowest frame after the first, after an install | Cold open, later launch | Slowest frame after the first, later launch |
 |---|---|---|---|---|---|

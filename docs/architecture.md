@@ -333,7 +333,22 @@ Time and randomness are passed in from outside, so a test can run the whole path
   views, one by number, which a host draws off the screen after its first frame so that the graphics card's
   pipelines are compiled before a frame needs them (#497). It is the contract's one part that serves the renderer
   alone; the app's list is in one module of `notebook-app`, the scheduling in `host-shared`'s `warm_up`, and the
-  drawing behind `FrameRenderer::warm_up`, so that removing the warm-up removes those and the two methods.
+  drawing behind `FrameRenderer::warm_up`. Removing the warm-up removes the two methods and every place that serves
+  them:
+  - `notebook-app`: `sidebars/warm_up.rs`, the forwarders to it in `notebook_app.rs` and `drift_log.rs`, and
+    `keep_note_list_in_place_showing`'s sample notes in `note_list.rs`; `notebook-test-support`'s forwarder in
+    `watched_app.rs`; and `TestHost::warm_up` in `host-test`.
+  - `host-shared`: `warm_up.rs` (`WarmUp`) and `FrameLog::warm_up_drawn`.
+  - The hosts: `host-linux`'s `event_loop/warming_up.rs`, `WindowHost::warm_up_display_list` and
+    `WindowDrawing::warm_up`; `host-apple`'s `warm_up_steps.rs` and `LayerDrawing::warm_up`; `host-macos`'s
+    `host_view/warming_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with its
+    `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.
+  - `drawing-skia`: the `warm_up` module, `GraphicsCardRenderer::warm_up_like` and `TextureLike` on Metal, and the
+    naming of compiled programs for the check: `KeptPipelines::naming_only` and the descriptions it captures,
+    `RendererPreparation::naming_compiled_programs` and `GraphicsCardRenderer::take_compiled_programs`, with
+    `WindowDrawing::log_compiled_programs` in `host-linux`.
+  - The checks: `tools/warm-up-check-linux.sh` and its `livetree task warm-up-check`, and `speed first-use`'s lines on
+    programs compiled after the warm-up in `xtask`.
 
 ## The interface kit
 
