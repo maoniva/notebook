@@ -13,6 +13,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| A bounded typeface cache in drawing with Skia. `Typefaces` keeps every font file's typeface and every place its variation axes were set at for as long as the renderer lives, and finds one by searching its lists from the start. | `drawing-skia` (`typefaces.rs`) |
 | Composing text that holds a line break. Applying `Compose` leaves line breaks out. | `notebook-editor` (`interface_model/composing.rs`) |
 | Keeping a composition while an input method replaces text in another block. The composition ends first. | `notebook-app` |
 | Hiding the caret while composing, which winit's `Preedit` with no selection asks for. The Linux host puts the caret at the end of the composing text. | `host-linux`, `notebook-app` |
@@ -225,6 +226,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| Clippy on the Graphite comparison's code. `verify`'s clippy runs on the workspace as it builds, so the code behind `drawing-skia`'s `graphite-vulkan` and `graphite-metal` features and all of `notebook-graphite-comparison`, which is empty without an engine's feature, is never linted, and is built only by `tools/graphite-comparison.sh` and the tests `docs/tasks.md` names under "Its build switch", which nothing runs on its own. | `tools/verify.sh`, `.ltconf` |
 | A check for duplicated code. | `xtask` |
 | A check that keeps a file part's statements to its own tables. Only review sees a statement in `notebook-sync`'s `sync_tables.rs` that names a table of storage's (ADR 0019). | `xtask`, `database-queries` |
 | Queries built from pieces at run time, or written in a macro. | `xtask`, `database-queries` |
@@ -278,6 +280,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 
 | Missing | Where it plugs in |
 |---|---|
+| The Graphite comparison on the Mac with every launch's shader cache empty. Metal's shader caches are the system's, which the tool leaves alone, so only each engine's first launch met them empty; the later runs' first frames were drawn on a filled cache (`docs/open-questions/0013-graphite.md`). | `tools/graphite-comparison.sh` |
+| The Graphite comparison on the iPhone. It ran on Linux, on the Mac and in the simulator; no run of the measuring build's section has been made on the paired iPhone. | `tools/graphite-comparison.sh`, `notebook-measuring-build` |
 | Speed on X11 on the graphics card, on a real screen with its own refresh, after a real reboot, on screens larger than 1200 × 900, in the iOS simulator beyond the measuring build's two frame budgets, and on the Mac beyond typing, saving, the cold open after an install and later, and a frame's drawing and the refreshes left without a frame in a scroll of the notebook view, a scroll of the note list and typing. | `xtask` (`cargo xtask speed`), `tools/speed-mac.sh` |
 | The phone's speed checked against budgets. The measuring build runs on the iPhone (`docs/installing.md`, "The measuring build") but no run of it is held to a budget, and every budget for a frame on iOS is the simulator's. The run already made is the proof that the phone keeps up: Skia drew a full-screen frame of the real display list in 3.5 ms on the iPhone 13 mini and missed no refresh of 300. | `tools/iphone-measuring.sh`, `xtask/src/speed_budgets.rs`, a check by hand |
 | When a frame reached the screen. A scroll trace counts a frame at the first refresh after the platform's commit; the Metal drawable's `presentedTime`, which `host-apple` holds, is not read (`docs/research/key-to-glass.md`). | `host-apple` (`layer_drawing.rs`), `host-macos`, `cargo xtask speed` |
