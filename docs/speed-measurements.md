@@ -286,7 +286,7 @@ changing the window, to read it otherwise.
   6.28 ms, the median 2.75 ms.
 - Each run ends with "cannot measure: Select All has no key pressed", as the runs of #303 did: the line that starts
   Select All is stamped by the system's clock and the key's by the frame log's, which runs about 0.5 ms behind it, so
-  the key appears to come before Select All started.
+  the key appears to come before Select All started. #502 puts both on the wall clock ("Select All timed", below).
 - **Why some wheel clicks reach the app 12 to 13 ms after their refresh.** The owner's main display runs at 75 Hz
   and the display marked for agents at 60 Hz. The trace's display link reports the 60 Hz display's refreshes, 16.67
   ms apart, but its callbacks come on the 75 Hz display's beat, 13.33 ms apart: in the traces of 5 December the
@@ -307,6 +307,33 @@ changing the window, to read it otherwise.
   sitting cannot set this budget, and it is set from the slowest run over both sittings: the runs of 5 December, with
   the same trace and the same drawing, reached 15.5 in 100, and 19 is a fifth above that. On a Mac whose window is on
   the main display the beat is the refresh and the budget could go back towards 1 in 100.
+
+### Select All timed
+
+Measured on 5 December 2026 by `tools/speed-mac.sh` (#502), three runs at one sitting, on the same M1 Mac, display and
+library, at a load average of about 3 to 4.5 (1, 5 and 15 minutes) at its start. The frame log now times each moment
+on the wall clock read as its line is written, less how long ago the moment was, where it counted on from the
+program's start with the monotonic clock, which fell behind the wall clock. The line that starts Select All and the
+key's are on one clock, so Select All finds its key, and each run exits 0 with every budget holding.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 1.62, 1.59 and 1.58 ms, the median 1.37 to 1.44 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 12.43, 8.41 and 6.79 ms, the median 3.58 to 3.85 ms, every key in one frame; drawing and presenting a median of 2.13 to 2.34 ms | 99 in 100 within 20 ms |
+| Select All in the 8,200-block note, from the key to its frame | none | 538.0, 541.0 and 543.8 ms, of which handling the key 534.5 to 539.7 ms | none |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.84, 1.80 and 1.74 ms | 3 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 6.63 to 7.08 ms scrolling the notebook view, 6.88 to 7.08 ms scrolling the note list, 3.03 to 3.20 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 45, 48, 24, 28, 48, 39, 25, 47 and 40 of 323 to 347 scrolling the notebook view, at most 13.9 in 100; 1 or 2 of 240 or 241 scrolling the note list; 1 to 3 of 201 to 203 typing | At most 19 in 100 |
+| Cold open, the first launch after an install, the median of 5 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 636.3, 650.1 and 631.2 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 194.2, 195.7 and 196.4 ms | 300 ms |
+
+- Select All's 534.5 to 539.7 ms is handling the key in the 8,200-block note; the frame after it took 3 to 4 ms.
+  It has no budget.
+- More refreshes went without a frame scrolling the notebook view than at #501's sitting, 24 to 48 of 323 to 347
+  against at most 25: the wheel clicks that fall on the 75 Hz display's late beat change from trace to trace (#501,
+  above).
+- The second run's after-install cold open counted 5 launches, not 6: its fourth launch's window opened off the
+  leased display and was not counted.
 
 ### A first use with Skia on Metal
 
