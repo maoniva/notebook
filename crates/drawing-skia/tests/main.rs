@@ -10,8 +10,6 @@ mod graphics_card_engine;
 mod groups;
 mod image_pixels;
 mod ink;
-#[cfg(feature = "metal")]
-mod metal_drawing;
 mod rounded_rect_shadow;
 mod shapes;
 mod stored_image;

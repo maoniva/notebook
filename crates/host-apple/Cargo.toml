@@ -94,3 +94,4 @@ objc2-security = { version = "=0.3.2", default-features = false, features = ["Se
 
 [dev-dependencies]
 host-test-apps = { path = "../host-test-apps" }
+text-layout = { path = "../text-layout" }

@@ -204,8 +204,8 @@ none of which is on an `ssh` command's `PATH`.
   comes out 480 by 870, and line 20 finds the viewport offset 5339 where 5505 is expected (`docs/not-yet.md`).
 - 8 of `drawing-skia`'s processor tests fail on the Mac, on the commit before #302 and after it alike: the stored
   image tests of glyphs, the variable font tests, a scaled group's shadow and two Noto Color Emoji tests, which
-  hold pixels drawn on Linux. Run `drawing-skia`'s tests there with `--features metal` for the Metal tests, and read
-  those 8 failures as known.
+  hold pixels drawn on Linux. Read those 8 failures as known; the tests of drawing on Metal are
+  `host-apple`'s, in `tests/layer_drawing.rs`.
 - `tools/sync-mac.sh` copies the vendored crates with `rsync --checksum`: compared by size and time alone, as plain
   `rsync -a` does, a vendored file differed on the Mac on 4 December 2026 although the copy on Linux was right, and
   every build there failed with "the listed checksum ... has changed".
