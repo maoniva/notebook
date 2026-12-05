@@ -1,6 +1,6 @@
 //! Tests of `cargo xtask check`, `cargo xtask speed` and `cargo xtask touches-sync`, each run on a small fixture
-//! workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `.githooks/pre-push` and
-//! `.githooks/commit-msg`, run on folders under `/var/tmp`.
+//! workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`, `.githooks/pre-push`
+//! and `.githooks/commit-msg`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
 mod comments;
@@ -23,6 +23,7 @@ mod named_dependencies;
 mod platform_checks;
 mod platforms;
 mod pre_push;
+mod precheck;
 mod program_main;
 mod protected_data_folder_guards;
 mod protected_data_folders;
