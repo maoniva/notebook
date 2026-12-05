@@ -40,7 +40,7 @@ pub const PUSHED_RECORDS_WRITTEN: usize = 64;
 pub const PUSH_PASSES: u32 = 8;
 
 /// How long a round moves records before the engine tells `Syncing`, so that a short round, such as the push after a
-/// save, leaves the status line as it was (`docs/design/sync.md`, "The sync status").
+/// save, leaves the sync status as it was (`docs/design/sync.md`, "The sync status").
 pub const SYNCING_TOLD_AFTER_MILLISECONDS: u64 = 1_000;
 
 /// How many times the records of a slice storage refused are read and merged again within a round.

@@ -1,6 +1,6 @@
 [package]
 name = "reactive-values"
-description = "The pull-only graph of the interface thread: an arena of reactive and derived values in scopes, named by copyable handles."
+description = "The pull-only graph of the interface thread: an arena of reactive, derived and worker values in scopes, named by copyable handles."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

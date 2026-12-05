@@ -21,14 +21,14 @@ expect libraries on the server 0
 sync A
 expect libraries on the server 1
 on A: expect library keys 1
-on A: expect sync status "Up to date"
+on A: expect sync status up to date
 sync all
 expect libraries on the server 1
 expect every device on the oldest library
 on A: expect note count 2
 on A: expect note 2 blocks body "Shopping"
 on B: expect note count 2
-on B: expect sync status "Up to date"
+on B: expect sync status up to date
 
 on A: refresh
 on B: refresh

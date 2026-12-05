@@ -355,7 +355,7 @@ the client sends exactly these fields (after the changes in "The server"):
   not close a quiet socket.
 - **The server's address** is built into the program, from `config/sync-server` that the setup script writes, and a
   developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the local Worker. A program
-  built with no address syncs nothing and shows no sync status. `notebook-sync-net`'s `SyncServerAddress::for_program`
+  built with no address syncs nothing and holds no sync status. `notebook-sync-net`'s `SyncServerAddress::for_program`
   reads both: the address built in is `NOTEBOOK_BUILT_IN_SYNC_SERVER` as the build found it, which a build asked for
   the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build,
   where a blank one leaves the address built in. `SyncServerAddress::for_build` makes the choice from the two
@@ -1216,7 +1216,7 @@ and a check keeps every crate but them, the programs and the test-only crates fr
 
 | To the app | What the app does |
 |---|---|
-| `Status(SyncStatus)` | Shows the sync status |
+| `Status(SyncStatus)` | Keeps it as the newest sync status |
 | `RemoteChange { change, remote_change }` | Takes it in ("Applying a slice") |
 | `AskKeyStore(KeyStoreRequest)` | Sends the host service, and passes its reply back |
 
@@ -1224,15 +1224,14 @@ and a check keeps every crate but them, the programs and the test-only crates fr
   never waits, messages are taken when the interface thread is woken, and the app hands the link a function that
   wakes it, which calls the host's `ThreadWaker` (`docs/design/host-contract.md`, "Wakes from another thread").
 - **The program makes the engine and hands the app its end**, as it starts the storage thread and hands the app
-  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status
-  is shown. The app sends `Close` in place of the first `Foreground` when the host's `secrets` ability is
-  `Unavailable`.
+  `Storage`. A program built with no server address makes none, the app holds no `SyncEngine`, and no sync status.
+  The app sends `Close` in place of the first `Foreground` when the host's `secrets` ability is `Unavailable`.
 - **The rules of the contract**, which every engine keeps:
   - it starts nothing before the first `Foreground`, and sends nothing after `Close`;
   - it never writes a notebook, note or block. Content from another device enters only as a remote change;
   - it sends one remote change at a time, the next after `ChangeApplied` for the one before;
   - the app answers each `AskKeyStore` once, in the order asked;
-  - the newest `Status` is the one shown.
+  - the newest `Status` is the one the app keeps.
 - **It depends on `notebook-model` and `notebook-store`** and nothing else: a remote change is storage's type, and
   its items are model values. The key store requests are the contract's own three, read every key of a store,
   write one and delete one, for the library keys or the device key, with bytes that print as their count alone.
@@ -1437,7 +1436,7 @@ The host ability `secrets: Secrets` says which: `Shared` (the iPhone, and the Ma
 (Linux) or `Unavailable` (the Mac signed ad hoc, and the test host unless a test gives it a store). Shared code runs
 the same way for `Shared` and `DeviceOnly`; on Linux only a test or a developer tool puts another device's key in
 place (`tools/sync-library-key.py`), and joining from the app on Linux is a row in `docs/not-yet.md`. With
-`Unavailable` the app starts no sync and shows no sync status: a Mac app signed ad hoc cannot sync.
+`Unavailable` the app starts no sync and holds no sync status: a Mac app signed ad hoc cannot sync.
 
 On Linux the service names the folder: the service's last part after a `.`, followed by `s`, so `library-keys` for
 `…library-key`, `device-keys` for `…device-key` and `test-library-keys` for `…test-library-key`. One rule for every
@@ -1486,9 +1485,9 @@ test library key between them and no further (`tools/bundle-mac-linux.sh` and `t
 
 ## The sync status
 
-A short line at the foot of the notes sidebar, in the secondary text colour, never a dialog. The engine reports the
-state as the sync contract's `SyncStatus`, and the notes sidebar holds the words. When more than one state holds, the
-first in this table is shown:
+The engine reports the state as the sync contract's `SyncStatus`, and the app keeps the newest. Nothing shows it for
+now (#511, `docs/not-yet.md`); the words below are what a way of showing it would say, as the notes sidebar's line
+did, never a dialog. When more than one state holds, the first in this table is the one told:
 
 | State | Shown when | Words |
 |---|---|---|
@@ -1499,18 +1498,18 @@ first in this table is shown:
 | Not read, newer | `sync_held` holds a record in a newer format | Some changes couldn’t be read. Update the app to see them. |
 | Up to date | Nothing above: the change queue is empty, and the last pull reached the end of the library | Up to date |
 
-- **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the line flicker.
-  While it waits, the line keeps what it showed.
+- **A second before "Syncing…"**, so the push after each save, a fraction of a second, does not make the status flicker.
+  While it waits, the status stays what it was.
 - **How the engine tells it.** A round tells nothing as it starts. It tells `Syncing` at its first step once it has
   pulled a page that holds records or deletions, or sent a push, and `SYNCING_TOLD_AFTER_MILLISECONDS` (1,000) have
   passed on the engine's clock since it started; at once when it points the file at a library it joins or starts
   (`JoinLibrary`); and the state it ends in when it ends. So "Offline" and "Sync unavailable" stay until a round has
   had a request answered and either ended or synced for a second. The step comes after a request is answered, so a
-  single request that takes longer shows "Syncing…" only once it is answered (`docs/not-yet.md`).
+  single request that takes longer tells `Syncing` only once it is answered (`docs/not-yet.md`).
 - **The punctuation is typographic**: the dash is U+2013 with a space each side, the ellipsis U+2026, the
   apostrophe U+2019.
-- The status is part of what a script reads: `expect sync status "Up to date"`.
-- A device with no key store or no server address shows no line.
+- The status is part of what a script reads: `expect sync status up to date`.
+- A device with no key store or no server address holds no status.
 
 ## The server
 

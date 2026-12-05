@@ -5,7 +5,7 @@ use std::panic::Location;
 use std::rc::Rc;
 
 use crate::arena::{self, ArenaValue, DROPPED, ValueId};
-use crate::graph::{self, Sources, record_read, run_recording};
+use crate::graph::{self, Sources, record_read, run_again_for_check, run_recording};
 use crate::reactive::ValueData;
 use crate::read::{Mapped, Readable};
 use crate::set_up::file_and_line;
@@ -68,7 +68,7 @@ impl<T: PartialEq + 'static> DerivedNode<T> {
                 self.changed_at.set(now);
             }
         }
-        self.up_to_date_at.set(now);
+        self.up_to_date_at.set(graph::revision());
         self.changed_at.get()
     }
 }
@@ -86,7 +86,7 @@ impl<T: PartialEq + 'static> ArenaValue for DerivedNode<T> {
         if self.dropped.get() || self.up_to_date_at.get() != graph::revision() {
             return None;
         }
-        let (again, _sources) = run_recording(self.name, &self.compute);
+        let (again, _sources) = run_again_for_check(self.name, &self.compute);
         (self.value.borrow().as_ref() != Some(&again)).then_some(self.name)
     }
 

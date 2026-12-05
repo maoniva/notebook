@@ -42,7 +42,7 @@ pub enum JoinOutcome {
     Connected(Connected),
     /// The younger library is deleted and its key gone.
     Left,
-    /// Joining stopped, with the status to show; it starts again at the next round.
+    /// Joining stopped, with the status to tell; it starts again at the next round.
     Failed(SyncStatus),
 }
 
