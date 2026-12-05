@@ -392,6 +392,9 @@ impl SceneWatcher for MeasuringScene {
 
 fn show_screen(mtm: MainThreadMarker, scene: AppScene, state: State) {
     let Some(window) = scene.scroll_view().and_then(|view| view.window()) else {
+        eprintln!(
+            "notebook-ios-measuring: the app was shown in no window, so no measuring screen was laid over it"
+        );
         return;
     };
     let root: &UIView = &window;

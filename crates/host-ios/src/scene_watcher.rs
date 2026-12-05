@@ -32,7 +32,7 @@ pub trait SceneWatcher {
         mtm: MainThreadMarker,
         frame: CGRect,
     ) -> Option<Retained<UIView>>;
-    /// The scene shows the app in `scene`.
+    /// The scene shows the app in `scene`, in its window, which is the key window and visible.
     #[cfg(target_os = "ios")]
     fn app_shown(&mut self, scene: AppScene);
 }

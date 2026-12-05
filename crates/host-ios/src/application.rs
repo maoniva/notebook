@@ -158,6 +158,7 @@ impl SceneDelegate {
         let _ = ivars.window.set(window);
         if let Some(scroll_view) = scroll_view {
             scroll_view.note_window_opened();
+            tell_app_shown(&scroll_view);
             let _ = ivars.scroll_view.set(scroll_view);
         }
     }
@@ -178,7 +179,6 @@ fn scene_root(
         return (root, None);
     }
     let (root, scroll_view) = HostScrollView::new_root(mtm, frame, launch);
-    tell_app_shown(&scroll_view);
     (root, Some(scroll_view))
 }
 

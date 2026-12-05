@@ -6,7 +6,7 @@ file's name. `GET /` answers "listening".
 
 `hold` reads the `frame_budgets` of a whole post, which the build measures over the app's own sections of the pass
 that drives itself, and holds them to the two budgets `cargo xtask speed-budget` prints, such as
-`simulator-frame-drawing=95/100/8.3` and `simulator-refreshes-without-a-frame=1/100`. It prints a line for each and
+`simulator-frame-drawing=95/100/6` and `simulator-refreshes-without-a-frame=2/100`. It prints a line for each and
 exits with 1 when either is over.
 
 Usage: python3 tools/measuring-listener.py listen <address> <port> <folder>

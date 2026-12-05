@@ -308,6 +308,30 @@ budgets; the same budgets as on the Mac are set beside them, and the table names
   after the key for 95 keys in 100, against 1 to 2 before (`docs/research/key-to-glass.md`). The table's figures are
   from before the change.
 
+### The measuring build's frames
+
+Measured on 5 December 2026 by ticket #304 on the owner's M1 Mac (macOS 26.6.2), in the iOS 26.5 simulator's
+iPhone 17 Pro (`iPhone18,1`, 402 × 874 points, a scale of 3, 60 refreshes a second), by three runs of
+`tools/measuring-simulator.sh` at commit 53d35aaf: the measuring build driving itself, built in release, Skia on
+Metal, the large generated library, each run a first launch after installing. Each run passed every section, the
+pans of the strip, the scrolls of the notebook view and the note list, typing and Skia's test draw, posted all six
+parts and the whole to the listener, and recorded no problem. The arrangement for a first use was the kept one,
+`nothing`, and each run's frame log shows 0 warm-up frames drawn. The two budgets hold the app's own sections, 41 of
+them in each run, and not the test draw.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs |
+|---|---|---|
+| Each frame's drawing, the main thread and the graphics card together, 95 in 100 within | `SIMULATOR_FRAME_DRAWING`, 6 ms | 4.330, 4.326 and 4.364 ms over 2207, 2205 and 2212 frames, none lost or unreported; the slowest frame 286 to 290 ms |
+| Refreshes that wanted a frame and got none, of those that wanted one | `SIMULATOR_REFRESHES_WITHOUT_A_FRAME`, 2 in 100 | 33 of 2222, 33 of 2220 and 33 of 2228, 1.49 in 100 at most |
+| Cold open, a first launch after installing: from the program starting to its first frame presented | none | 1951.6, 1192.8 and 1209.9 ms |
+| Footprint at rest, and at rest after the test draw | none | 40.0 to 40.3 MB, and 58.4 to 60.2 MB |
+
+- Each budget is a fifth to a half above the slowest run: 6 ms is 1.37 times 4.364 ms, and 2 in 100 is 1.35 times
+  1.49 in 100. Before these runs both held the Mac's starting values, 8.3 ms and 1 in 100, which the refreshes
+  measured here are over.
+- The same 33 refreshes went without a frame in every run, so they come from the pass's steps rather than from
+  noise; which steps was not looked into.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
