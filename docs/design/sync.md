@@ -1283,16 +1283,23 @@ It never writes a notebook, note or block: those go through the interface thread
 `notebook-sync`'s rounds give each piece of part work as plain data, and its module of statements runs it against a
 `PartTransaction`, so the thread and the harness run the same ones:
 
-| Part work | Answer |
+| Part work (`SyncPartWork`) | Answer |
 |---|---|
-| `ReadSyncLibrary` | The row of `sync_library` |
-| `WriteSyncLibrary { … }` | Done |
-| `ReadForMerge { names }` | Each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
-| `ReadChangeQueue { after, count }` | Up to `count` queue rows, oldest first, with what each names, its base and version |
-| `RecordsPushed { results }` | Bases and versions written, queue rows settled |
-| `QueueEverything` | Every notebook, note and block queued; versions forgotten |
-| `MarkUnconfirmed`, `RecordsGone { names }` | For a pull from 0 |
-| `Hold { … }`, `ReadHeld`, `Release { names }` | `sync_held` |
+| `ReadSyncLibrary` | `SyncLibrary`: the row of `sync_library`, the library, device, session and library left |
+| `JoinLibrary(JoinedLibrary)` | `Joined { starter }`: the file pointed at the library with a cursor at its start, every version forgotten, every base kept and every notebook, note and block queued; the device's untouched starter notebook, if it had one |
+| `WriteSession(StoredSession)` | `Done`: the session kept |
+| `ForgetLeftLibrary` | `Done`: the younger library left forgotten |
+| `ReadStarterToDrop(NotebookId)` | `StarterToDrop`: what dropping the starter notebook removes, blocks first, each with its change number |
+| `ReadCursor` | `Cursor`: the pull cursor, or none before the first page |
+| `WriteCursor(Cursor)` | `Done` |
+| `ReadForMerge(Vec<RecordToRead>)` | `ForMerge`: each record's notebook, note or block, its base and version, its change number, and any block holding its order key |
+| `ReadChangeQueue { after, count }` | `ChangeQueue`: up to `count` queue rows after `after`, oldest first, each with what it names, its base and version, and whether its deletion is held back behind its parent's |
+| `RecordsPushed(Vec<PushedRecord>)` | `Done`: per record, a base and version written and the queue row settled, the queue row settled and what was agreed forgotten if asked, a version moved, or a tombstone's version with an empty base |
+| `QueueBesideTombstone { record, version, after }` | `QueuedBeside`: the records queued beside a record answered `tombstone`, a piece at a time, and the tombstone's version once every one is |
+| `StartPullFromStart { generation, forget_versions }` | `Done`: the cursor at the start of `generation`, every record agreed unconfirmed, and every version forgotten if asked |
+| `ConfirmRecords(Vec<ContentId>)` | `Done`: the records seen by a pull from the start confirmed |
+| `ReadUnconfirmed { after, count }` | `Unconfirmed`: up to `count` records still unconfirmed, notes first, then blocks, then notebooks |
+| `Hold { … }`, `ReadHeld`, `Release { names }` | Not built: `sync_held` is in `docs/not-yet.md` (#276) |
 
 The key store is reached through the host, which answers on the interface thread, so its requests pass through the
 app, as every host service does.
