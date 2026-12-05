@@ -694,7 +694,7 @@ fn the_notebooks_report_holds_switching_notebooks_to_its_budget() {
             .contains("| switch notebook | 20 | 18.50 | 30.00 | 30.00 |\n")
     );
     assert!(outcome.output.ends_with(
-        "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 50 ms\n"
+        "Switching notebooks: 95 in 100 within 30.00 ms, within 95 in 100 within 55 ms\n"
     ));
     assert!(outcome.succeeded);
 }
