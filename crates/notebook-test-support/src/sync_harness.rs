@@ -270,15 +270,7 @@ impl DeviceEngine {
             .part_work_times
             .as_ref()
             .map(|times| (times, TimedPartWork::of(&work), Instant::now()));
-        let (answer, answered) = mpsc::channel();
-        self.part_work
-            .send(Box::new(SyncPartWorkJob::new(work, move |result| {
-                let _taken_or_ended = answer.send(result);
-            })))
-            .map_err(|ended| ended.to_string())?;
-        let answer = answered
-            .recv()
-            .map_err(|_ended| "the storage thread ended".to_owned());
+        let answer = run_sync_part_work(&self.part_work, work);
         if let Some((times, piece, started)) = timed {
             times.record(piece, started.elapsed());
         }
@@ -376,18 +368,50 @@ pub fn library_key(key_store: &mut TestKeyStore, library: LibraryId) -> Option<L
 ///
 /// Says why when the storage thread cannot start or the file does not open.
 pub fn open_library_file(library_file: &Path) -> Result<(Storage, PartWorkSender), String> {
+    open_with(StorageRequest::Open(library_file.to_path_buf()))
+}
+
+/// A storage thread with the library file at `library_file` open only to read it
+/// ([`StorageRequest::OpenToRead`]), and the sync engine's file part, and its part work.
+///
+/// # Errors
+///
+/// Says why when the storage thread cannot start or the file is refused.
+pub fn open_library_file_to_read(library_file: &Path) -> Result<(Storage, PartWorkSender), String> {
+    open_with(StorageRequest::OpenToRead(library_file.to_path_buf()))
+}
+
+fn open_with(opening: StorageRequest) -> Result<(Storage, PartWorkSender), String> {
     let (storage, part_work) = start_storage_thread_with_file_parts(vec![SYNC_FILE_PART])
         .map_err(|error| format!("the storage thread cannot start: {error}"))?;
     storage
-        .send(
-            RequestNumber(0),
-            StorageRequest::Open(library_file.to_path_buf()),
-        )
+        .send(RequestNumber(0), opening)
         .map_err(|ended| ended.to_string())?;
     match storage.wait_for_reply().map(|reply| reply.answer) {
         Some(Ok(StorageAnswer::Opened)) => Ok((storage, part_work)),
+        Some(Err(error)) => Err(error.to_string()),
         other => Err(format!("the library file does not open: {other:?}")),
     }
+}
+
+/// Runs `work` on the storage thread that `part_work` sends to, and waits for what it gives.
+///
+/// # Errors
+///
+/// Says so when the storage thread has ended; the work's own failure is the inner result.
+pub fn run_sync_part_work(
+    part_work: &PartWorkSender,
+    work: SyncPartWork,
+) -> Result<Result<notebook_sync::PartWorkAnswer, notebook_store::StoreError>, String> {
+    let (answer, answered) = mpsc::channel();
+    part_work
+        .send(Box::new(SyncPartWorkJob::new(work, move |result| {
+            let _taken_or_ended = answer.send(result);
+        })))
+        .map_err(|ended| ended.to_string())?;
+    answered
+        .recv()
+        .map_err(|_ended| "the storage thread ended".to_owned())
 }
 
 /// Brings the library file at `library_file` in step with the server before any app opens it, with the key store

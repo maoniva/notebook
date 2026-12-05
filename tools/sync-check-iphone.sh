@@ -14,8 +14,8 @@
 #
 # It fails with a line of its own when the Mac's program does not start or ends early, and when the scenarios app is
 # not installed on the phone. The folder needs sync-check-mac.sh, mac-agent-display.sh, in-login-session.sh,
-# protected-data-folders.sh, protected-data-folders.txt and mac-env.sh, which finds livetree, beside it, so it runs as
-# it is from an ssh shell.
+# protected-data-folders.sh, protected-data-folders.txt, read-sync-library built for the Mac, and mac-env.sh, which
+# finds livetree, beside it, so it runs as it is from an ssh shell.
 #
 # Both programs sync through the test key stores, which iCloud Keychain carries between them in the keychain access
 # group of com.maoniva.notebook.test, never the app's; the libraries are under /var/tmp/notebook-rust/ on the Mac and
@@ -45,6 +45,8 @@ for tool in sync-check-mac.sh mac-agent-display.sh in-login-session.sh mac-env.s
     protected-data-folders.txt; do
     [ -r "$here/$tool" ] || { echo "sync check: $here lacks $tool, which this script needs beside it"; exit 1; }
 done
+[ -x "$here/read-sync-library" ] ||
+    { echo "sync check: $here lacks read-sync-library, built for the Mac, which this script needs beside it"; exit 1; }
 
 launch() {
     xcrun devicectl device process launch --device "$device" --terminate-existing --console \
@@ -121,6 +123,8 @@ for suffix in "" -wal -shm; do
 done
 phone_holds=$(sqlite3 "file:$folder/iphone-after.sqlite?mode=ro" \
     "SELECT count(*) FROM notebooks WHERE name = 'Small generated notebook'" 2>/dev/null || echo 0)
-echo "phone: joined $(sqlite3 "file:$folder/iphone-after.sqlite?mode=ro" \
-    "SELECT count(*) FROM sync_library WHERE library_id IS NOT NULL" 2>/dev/null || echo 0), holds the Mac's notebook: $phone_holds"
+phone_report=$("$here/read-sync-library" "$folder/iphone-after.sqlite") ||
+    { echo "sync check: read-sync-library could not read the phone's library file"; exit 1; }
+phone_joined=$(echo "$phone_report" | sed -n 's/^joined: //p')
+echo "phone: joined $phone_joined, holds the Mac's notebook: $phone_holds"
 echo "sync check: the phone's notebooks reached the Mac ${reached:-never} s after the phone's launch; the phone holds the Mac's notebook: $phone_holds"

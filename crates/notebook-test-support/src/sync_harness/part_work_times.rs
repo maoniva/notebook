@@ -41,6 +41,7 @@ impl TimedPartWork {
             ),
             SyncPartWork::RecordsPushed(pushed) => ("RecordsPushed", pushed.len()),
             SyncPartWork::ReadSyncLibrary => ("ReadSyncLibrary", 0),
+            SyncPartWork::CountAgreed => ("CountAgreed", 0),
             SyncPartWork::JoinLibrary(_) => ("JoinLibrary", 0),
             SyncPartWork::WriteSession(_) => ("WriteSession", 0),
             SyncPartWork::ForgetLeftLibrary => ("ForgetLeftLibrary", 0),

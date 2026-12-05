@@ -5,6 +5,10 @@ use sync_protocol::{
 
 use crate::payloads::content_from_payload;
 
+mod stored_values;
+
+use stored_values::{bad_row, integer, kind_and_id, number, stored_number};
+
 /// The engine's file part, `sync`: its library, what it and the server agreed on, and what it could not read.
 ///
 /// This module holds every statement on the engine's own tables, and none that names a table of storage's: the engine
@@ -205,8 +209,8 @@ pub fn read_cursor(transaction: &mut PartTransaction<'_>) -> Result<Option<Curso
     };
     Ok(Some(Cursor {
         generation: number(generation, Generation::new)?,
-        seq: number(integer(&row[1])?, Sequence::new)?,
-        floor: number(integer(&row[2])?, Sequence::new)?,
+        seq: number(integer(&row[1], "sync_library")?, Sequence::new)?,
+        floor: number(integer(&row[2], "sync_library")?, Sequence::new)?,
     }))
 }
 
@@ -465,32 +469,18 @@ pub fn forget_agreed(
     Ok(())
 }
 
-fn kind_and_id(content: ContentId) -> (i64, Value) {
-    match content {
-        ContentId::Notebook(notebook) => (0, Value::Bytes(notebook.id().to_bytes().to_vec())),
-        ContentId::Note(note) => (1, Value::Bytes(note.id().to_bytes().to_vec())),
-        ContentId::Block(block) => (2, Value::Bytes(block.id().to_bytes().to_vec())),
-    }
-}
-
-fn integer(value: &Value) -> Result<i64, StoreError> {
-    match value {
-        Value::Integer(number) => Ok(*number),
-        _ => Err(bad_row("a number of sync_library is not an integer")),
-    }
-}
-
-fn number<T>(stored: i64, new: impl Fn(u64) -> Option<T>) -> Result<T, StoreError> {
-    u64::try_from(stored)
-        .ok()
-        .and_then(new)
-        .ok_or_else(|| bad_row(format!("the number {stored} is out of its range")))
-}
-
-fn stored_number(number: u64) -> Value {
-    Value::Integer(i64::try_from(number).unwrap_or(i64::MAX))
-}
-
-fn bad_row(reason: impl Into<String>) -> StoreError {
-    StoreError::BadRow(reason.into())
+/// How many records this device and the server agreed on.
+pub fn count_agreed(transaction: &mut PartTransaction<'_>) -> Result<u64, StoreError> {
+    let rows = transaction
+        .database()
+        .run("SELECT count(*) FROM sync_records", &[])?;
+    number(
+        integer(
+            rows.first()
+                .and_then(|row| row.first())
+                .unwrap_or(&Value::Null),
+            "sync_records",
+        )?,
+        Some,
+    )
 }

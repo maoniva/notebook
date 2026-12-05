@@ -20,10 +20,10 @@ use reading_beside::read_beside;
 
 use crate::starter::{starter_notebook_to_drop, untouched_starter_notebook};
 use crate::sync_tables::{
-    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, forget_agreed,
-    forget_left_library, point_at_library, read_agreed, read_cursor, read_sync_library,
-    read_unconfirmed, start_pull_from_start, write_agreed, write_cursor, write_session,
-    write_tombstone_version, write_version,
+    Agreed, JoinedLibrary, StoredSession, SyncLibraryRow, confirm_records, count_agreed,
+    forget_agreed, forget_left_library, point_at_library, read_agreed, read_cursor,
+    read_sync_library, read_unconfirmed, start_pull_from_start, write_agreed, write_cursor,
+    write_session, write_tombstone_version, write_version,
 };
 
 /// One read or write of the engine's on the storage thread, as plain data.
@@ -50,6 +50,8 @@ pub enum SyncPartWork {
     RecordsPushed(Vec<PushedRecord>),
     /// Read the row of `sync_library`.
     ReadSyncLibrary,
+    /// Count the records this device and the server agreed on.
+    CountAgreed,
     /// Point the file at a library the device joins: forget every version, keep every base, and queue every
     /// notebook, note and block; first finding the device's untouched starter notebook, if it has one.
     JoinLibrary(JoinedLibrary),
@@ -212,6 +214,8 @@ pub enum PartWorkAnswer {
     Done,
     /// The row of `sync_library`.
     SyncLibrary(SyncLibraryRow),
+    /// How many records this device and the server agreed on.
+    AgreedCount(u64),
     /// The file is pointed at the library joined; the device's untouched starter notebook, if it had one.
     Joined {
         /// The starter notebook.
@@ -262,6 +266,7 @@ impl SyncPartWork {
             Self::ReadSyncLibrary => {
                 Ok(PartWorkAnswer::SyncLibrary(read_sync_library(transaction)?))
             }
+            Self::CountAgreed => Ok(PartWorkAnswer::AgreedCount(count_agreed(transaction)?)),
             Self::JoinLibrary(joined) => {
                 let starter = untouched_starter_notebook(transaction)?;
                 point_at_library(transaction, joined)?;

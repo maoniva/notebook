@@ -8,6 +8,7 @@ mod generated_undo_runs;
 mod measuring_refusals;
 mod other_hosts;
 mod pushing_more_than_one_push_holds;
+mod reading_the_sync_library;
 mod reading_while_scrolling;
 mod recipes;
 mod records_against_frame;

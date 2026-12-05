@@ -228,6 +228,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Tuples in the tuple check as a closure's parameters, behind a type alias, and in a function a macro writes. | `xtask`, `tuple-parameters` |
 | The 56 functions that took a tuple before the tuple check. Each takes a struct or separate parameters when its file is next changed, and its `exceptions.txt` line goes. | the functions `exceptions.txt` names under `tuple-parameters` |
 | The script driver's logic in a crate below it. `exceptions.txt` excuses `apps/script-driver/src/main.rs` from `program-main`. | `apps/script-driver`, `notebook-test-support` |
+| `notebook-test-support` split along a concept, such as its script runner, now that it holds over 20,000 lines of Rust. `exceptions.txt` excuses it from `source-size`. | `notebook-test-support`, a new test-only crate |
 | App identifiers and names starting `Notebook` put together at run time or by a macro, such as `concat!("com.maoniva", ".notebook")`. | `xtask`, `app-identifiers` |
 | Knowing that a script passes each path it handles to the guard of the protected data folders. The check sees only that the script calls the guard, and a folder name built from pieces passes. The Mac's own runs keep the real `HOME`, which the keychain needs, and name a library file. | `xtask`, `protected-data-folders` |
 | A drawing record of `notebook-app` whose name lacks the word `drawn`, which `drawn-expectations` does not catch. | `xtask/src/checks/drawn_expectations.rs` |
@@ -236,6 +237,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The sync Worker's migration tags in the shared-numbers check, until a second migration is planned. | `xtask/src/number_claims.rs` |
 | In `sync-exports`: what a `pub use` of a glob or a `pub mod` exports, a name another crate reaches through a glob import or inside a macro's body, a crate imported under another name, and public methods, fields and variants. A name counts only through the crate's own path, such as `sync_protocol::Route` or `use sync_protocol::{Route}`. | `xtask/src/checks/sync_exports.rs` |
 | In `glossary-names`: of the functions that give a `TextOffset`, only those named exactly `offset` or `offsets` fail; a name such as `start_offset` or a variable `offset` is left to review. | `xtask/src/checks/glossary_names.rs` |
+| In `database-queries`: under `tools/`, only the names `sync_library`, `sync_records` and `sync_held` are read, written into the check, so a table the engine adds is not caught until the check names it. | `xtask/src/checks/database_queries.rs`, from `SYNC_FILE_PART`'s steps |
 
 ## Tests and scripts
 

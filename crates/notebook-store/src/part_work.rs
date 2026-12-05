@@ -6,9 +6,9 @@ use notebook_model::{Block, BlockId, NoteId, NotebookId, OrderKey};
 use crate::change_queue::{
     self, ChangeNumber, ContentId, QueuedChange, StoredContent, read_content,
 };
-use crate::database::Database;
+use crate::database::{Database, FileAccess};
 use crate::error::StoreError;
-use crate::library_file::in_write_transaction;
+use crate::library_file::{in_read_transaction, in_write_transaction};
 use crate::requests::NotebookToPut;
 use crate::requests::StorageRequest;
 use crate::storage::{RequestNumber, StorageEnded};
@@ -232,14 +232,22 @@ impl PartWorkSender {
     }
 }
 
-/// Runs `work` in one write transaction on the open library, or finishes it with [`StoreError::NotOpen`] when none
-/// is open.
-pub fn run_part_work<D: Database>(library: Option<&mut D>, mut work: Box<dyn PartWork>) {
+/// Runs `work` in one transaction on the open library, a write transaction unless the library was opened only to
+/// read, or finishes it with [`StoreError::NotOpen`] when none is open.
+pub fn run_part_work<D: Database>(
+    library: Option<&mut D>,
+    file_access: FileAccess,
+    mut work: Box<dyn PartWork>,
+) {
     let outcome = library.map_or(Err(StoreError::NotOpen), |database| {
-        in_write_transaction(database, |database| {
+        let run = |database: &mut D| {
             let mut transaction = PartTransaction { database };
             work.run(&mut transaction)
-        })
+        };
+        match file_access {
+            FileAccess::ReadAndWrite => in_write_transaction(database, run),
+            FileAccess::ReadOnly => in_read_transaction(database, run),
+        }
     });
     work.finish(outcome);
 }

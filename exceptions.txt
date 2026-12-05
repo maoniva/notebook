@@ -125,3 +125,5 @@ sync-exports | notebook-sync::record_name | the tests check record names both wa
 sync-exports | sync-protocol::decode_base64url | the tests in tests/base64url.rs check the encoding against the protocol's vectors through it, which the crate uses only inside itself
 sync-exports | sync-protocol::encode_base64url | the tests in tests/base64url.rs check the encoding against the protocol's vectors through it, which the crate uses only inside itself
 sync-exports | sync-protocol::RegistrationProblem | the tests in tests/device.rs check each registration refused through it, which the server answers only as a refusal
+source-size | crates/notebook-test-support | the read-sync-library program (#436) took it past 20,000 lines; splitting it along a concept, such as its script runner, waits on its row in docs/not-yet.md
+database-queries | crates/notebook-store-sqlite/tests/opening_to_read.rs | the tests read and try to write a file part's table with SQL in a file opened only to read; the crate's own code has no query

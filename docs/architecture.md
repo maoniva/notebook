@@ -90,7 +90,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `notebook-merge` | The merge rules of sync: a notebook, a note and a block merged three ways against the copy last agreed, both versions of overlapping text kept as two blocks, formats for each character, the deleted state, numbered notebook names and the order key kept by the smaller id. Pure values, used by `notebook-sync` alone (`docs/design/sync.md`, "Merge rules"). | Storage, the network, payloads |
 | `notebook-sync` | The sync engine: records and their payloads in their canonical encoding; the rounds that pull, apply and push, as a state machine with no input or output (`SyncRounds`); its part work and the receipt of a remote change; and its file part `sync`, with the three `sync_` tables and every statement on them in one module (`docs/design/sync.md`, "Crates"). | Input or output, threads, a statement that names a table of storage's |
 | `notebook-sync-net` | The sync engine's end of the sync contract in the programs: the sync thread, which runs `notebook-sync`'s rounds against the server, with their backoff and the lifecycle, and reaches the library file by part work; the socket thread, which keeps the WebSocket and its ping; the network client behind `SyncServer`, over HTTPS through ureq and the socket through tungstenite, with TLS through rustls and ring; and where a program finds the server's address (`docs/design/sync.md`, "The sync thread") | Merge rules, queries |
-| `notebook-test-support` | Generated libraries, fixtures, the script runner, and the multi-device harness, which steps each device's sync engine with no thread on one in-memory server | Shipped code |
+| `notebook-test-support` | Generated libraries, fixtures, the script runner, the multi-device harness, which steps each device's sync engine with no thread on one in-memory server, and `read-sync-library`, which the tools run to read what a library file holds of sync | Shipped code |
 | `sync-test-server` | The sync server in memory, behind `sync-protocol`'s `SyncServer`: the Worker's rules on records, versions, tombstones, pages, cursors, quota, throttling, admission and sessions, with knobs a test turns; and the contract scenarios, which it and the real Worker pass alike (`docs/design/sync.md`, "Testing") | Shipped code |
 
 The programs in `apps/` hold a `main` that hands `notebook-app` to a host, and no logic.
@@ -156,7 +156,8 @@ the sync engine.
    are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
 4. Database queries appear only in `notebook-store`, and in `notebook-sync`'s module of statements for its own
    tables, `src/sync_tables.rs` (ADR 0019). No check keeps a part's statements to its own tables
-   (`docs/not-yet.md`).
+   (`docs/not-yet.md`). No file under `tools/` names the engine's tables, `sync_library`, `sync_records` or
+   `sync_held`: a tool reads them through the `read-sync-library` program of `notebook-test-support`.
 5. A check for the platform (`cfg(target_os)` and the like) appears only in the hosts' own crates, which
    `layers.toml` lists under `platform-crates`. Everything else asks about a host ability (ADR 0006).
 6. `unsafe` appears only in the folders that talk to code outside Rust, each listed by name in `layers.toml`.

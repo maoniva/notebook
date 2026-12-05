@@ -1,6 +1,6 @@
 [package]
 name = "notebook-test-support"
-description = "Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, and the script runner."
+description = "Generated libraries, the programs that make one, place its viewport anchor and time reading and saving it, the program that reads what a library file holds of sync, and the script runner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -39,6 +39,12 @@ doctest = false
 [[bin]]
 name = "save-note-order"
 path = "src/bin/save_note_order.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "read-sync-library"
+path = "src/bin/read_sync_library.rs"
 test = false
 doctest = false
 
