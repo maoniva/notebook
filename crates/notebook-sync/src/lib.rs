@@ -35,5 +35,4 @@ pub use rounds::{
     SYNCING_TOLD_AFTER_MILLISECONDS, SyncRounds,
 };
 pub use sources::EngineSources;
-pub use starter::STARTER_NOTEBOOK_NAME;
 pub use sync_tables::{Agreed, JoinedLibrary, SYNC_FILE_PART, StoredSession, SyncLibraryRow};

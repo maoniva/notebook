@@ -1,3 +1,6 @@
+/// The name the app gives the first notebook of a library that holds none.
+pub const FIRST_NOTEBOOK_NAME: &str = "Notebook";
+
 /// Why a name typed for a notebook is not allowed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotebookNameProblem {
