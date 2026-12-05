@@ -25,5 +25,4 @@ host-contract = { path = "../host-contract" }
 interface-kit = { path = "../interface-kit" }
 notebook-editor = { path = "../notebook-editor" }
 notebook-model = { path = "../notebook-model" }
-notebook-sync-contract = { path = "../notebook-sync-contract" }
 text-layout = { path = "../text-layout" }

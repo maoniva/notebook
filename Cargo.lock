@@ -1599,7 +1599,6 @@ dependencies = [
  "interface-kit",
  "notebook-editor",
  "notebook-model",
- "notebook-sync-contract",
  "text-layout",
 ]
 
@@ -1653,6 +1652,7 @@ dependencies = [
 name = "notebook-sync-contract"
 version = "0.0.0"
 dependencies = [
+ "notebook-model",
  "notebook-store",
 ]
 

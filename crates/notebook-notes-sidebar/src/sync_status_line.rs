@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_at_most};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, Role, Theme,
 };
-use notebook_sync_contract::SyncStatus;
+use notebook_model::SyncStatus;
 use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
 
 use crate::theme::{SYNC_STATUS_LEFT_ROOM, SYNC_STATUS_ROOM_BELOW};

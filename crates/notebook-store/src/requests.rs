@@ -1,9 +1,6 @@
-use std::ops::Range;
 use std::path::PathBuf;
 
-use notebook_model::{
-    BlockId, ListNumbering, NoteDates, NoteId, NoteOrder, NotebookId, TextOffset, Time,
-};
+use notebook_model::{BlockId, ListNumbering, NoteId, NoteOrder, NotebookId, Time};
 
 use crate::remote_change::{RemoteChange, RemoteChangeWritten};
 
