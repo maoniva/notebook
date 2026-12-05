@@ -88,12 +88,11 @@ fn a_long_reply_that_is_no_refusal_is_a_broken_protocol_that_keeps_only_its_star
     let Err(ServerFailure::BrokeProtocol(reason)) = server.pull(SIGNED, &request) else {
         panic!("a reply that is no refusal breaks the protocol");
     };
-    assert!(reason.starts_with("status 500: "), "{reason}");
-    assert!(reason.ends_with("xxxxxxxx…"), "{reason}");
-    assert!(
-        reason.chars().count() <= 400,
-        "{} characters",
-        reason.chars().count()
+    assert_eq!(
+        reason,
+        "status 500: expected value at line 1 column 1: \
+         xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+         xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
     );
 }
 

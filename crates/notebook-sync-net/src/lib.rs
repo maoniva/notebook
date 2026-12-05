@@ -75,24 +75,6 @@ impl ProgramSync {
     }
 }
 
-/// Starts a sync engine with the server [`SERVER_ADDRESS_VARIABLE`] names, in any build, as a test program does, or
-/// returns `None` when it names none.
-///
-/// # Errors
-///
-/// Says why a program with an address syncs nothing.
-pub fn start_test_program_sync(
-    part_work: PartWorkSender,
-) -> Result<Option<SyncEngine>, ProgramSyncRefused> {
-    let Ok(address) = std::env::var(SERVER_ADDRESS_VARIABLE) else {
-        return Ok(None);
-    };
-    let address = SyncServerAddress::parse(&address).map_err(ProgramSyncRefused::Address)?;
-    start_sync_thread(address, part_work, SystemClock)
-        .map(Some)
-        .map_err(ProgramSyncRefused::Thread)
-}
-
 /// Starts the program's sync engine, or returns `None` when the program has no server address and syncs nothing.
 ///
 /// The engine syncs the library file reached through `part_work` with the server address

@@ -1,0 +1,38 @@
+# B types in a block while storage refuses saves, and takes A's change to the same block. The save before the remote
+# change is refused, so B writes none of A's change and answers every item refused: B's library file never holds
+# A's block while B's own edit to it is unsaved, and the retry cannot write B's older block over A's text. Once
+# storage takes saves again, the engine reads and merges again, and both devices keep both texts, each in a block of
+# its own.
+
+devices A B
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " from A"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+
+on B: storage refuses saves
+on B: type " from B"
+sync B
+on B: expect saves refused, refused, refused
+on B: expect library writes none
+on B: expect note 1 blocks body "Milk from B"
+
+on B: storage accepts saves
+on B: wait 5000 ms
+on B: expect saves saved
+sync all
+on A: expect note 1 blocks body "Milk from A", body "Milk from B"
+on B: expect note 1 blocks body "Milk from A", body "Milk from B"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

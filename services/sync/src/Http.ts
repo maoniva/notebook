@@ -1,4 +1,4 @@
-import { type Codec, type ErrorReply, errorReply, errorStatus, parseJson, stringifyJson } from "./Protocol/index.ts";
+import { type Codec, type ErrorReply, errorReply, errorStatus, fittedMessage, parseJson, stringifyJson } from "./Protocol/index.ts";
 
 export class Refusal extends Error {
   readonly body: ErrorReply;
@@ -16,7 +16,7 @@ export const unauthorized = new Refusal({ error: "unauthorized" });
 export const quotaExceeded = new Refusal({ error: "quotaExceeded" });
 
 export function badRequest(message: string): Refusal {
-  return new Refusal({ error: "badRequest", message });
+  return new Refusal({ error: "badRequest", message: fittedMessage(message) });
 }
 
 export function jsonReply<T>(codec: Codec<T>, value: NoInfer<T>, status = 200): Response {

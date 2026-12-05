@@ -1,13 +1,25 @@
 use sync_protocol::{
     AdmissionRequest, ChallengeNonce, ChallengeRequest, ErrorReply, FetchRequest, Generation,
     LIBRARY_DELETED_CLOSE_CODE, OkReply, PullRequest, PushRequest, ServerFailure, ServerFrame,
-    SessionRequest, SessionSignature, SocketEvent, Yes,
+    SessionRequest, SessionSignature, SessionToken, SignedIn, SocketEvent, UNAUTHORIZED_CLOSE_CODE,
+    Yes,
 };
 
 use crate::contract::run::{
     FIRST_CURSOR, block, claim, cursor, device, ok, proof, record, registration,
 };
 use crate::contract::scenario;
+
+const SEVEN_DAYS_MS: u64 = 604_800_000;
+
+fn refused_socket() -> Vec<SocketEvent> {
+    vec![
+        SocketEvent::Frame(ServerFrame::Unauthorized),
+        SocketEvent::Closed {
+            code: Some(UNAUTHORIZED_CLOSE_CODE),
+        },
+    ]
+}
 
 scenario!(
     "20: once a library is deleted, its sockets are told and closed, and every route of it answers `notFound`.",
@@ -81,6 +93,36 @@ scenario!(
         assert_eq!(
             (greeted, after_other, after_founder),
             ((ready(1), ready(2)), (changes(1), Vec::new()), (Vec::new(), changes(2)))
+        );
+    }
+);
+
+scenario!(
+    "38: a socket opened with a token that is no session is told `unauthorized` and closed.",
+    fn scenario_38_a_socket_with_a_token_that_is_no_session_is_refused(run, 38) {
+        let stranger = SignedIn { library: run.library, token: SessionToken::new([0; 32]) };
+        let socket = run.socket(stranger);
+        assert_eq!(run.events(socket, 2), refused_socket());
+    }
+);
+
+scenario!(
+    "39: once a ready socket's session has expired, the next push by another device closes it with `unauthorized` in place of `changesAvailable`.",
+    fn scenario_39_a_ready_socket_whose_session_expired_is_refused_at_the_next_push(run, 39) {
+        let founder = run.founder;
+        let founder_socket = run.socket(founder);
+        let greeted = run.events(founder_socket, 1);
+        run.admit(&device(2));
+        run.set_clock(SEVEN_DAYS_MS);
+        let other = ok(run.sign_in(&device(2)), "signing in again");
+        ok(run.push_as(other, vec![record(&block(1), "alpha", None)], Vec::new()), "the push");
+        let after_push = run.events(founder_socket, 2);
+        assert_eq!(
+            (greeted, after_push),
+            (
+                vec![SocketEvent::Frame(ServerFrame::Ready { device_id: device(1).device_id() })],
+                refused_socket()
+            )
         );
     }
 );

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use notebook_editing::{NotePlace, Patch, PlannedEdit, StepJoining, UndoStep};
-use notebook_model::{BlockId, NoteId, Time};
+use notebook_model::{BlockId, NoteBlock, NoteId, Time};
 use notebook_store::{Direction, NotePart};
 
 use crate::OpenLibrary;
@@ -148,8 +148,61 @@ impl OpenLibrary {
                 })
         };
         let ready = present.put.iter().all(|put| is_loaded(put.block.id()))
-            && applied.put.iter().all(|put| note_has_place(put.note));
+            && applied.put.iter().all(|put| note_has_place(put.note))
+            && applied
+                .put
+                .iter()
+                .all(|put| self.lands_among_loaded(put, applied));
         ready.then_some(applied)
+    }
+
+    fn lands_among_loaded(&self, put: &NoteBlock, applied: &Patch) -> bool {
+        let loaded = self.loaded_blocks();
+        let in_place = loaded.iter().any(|loaded| {
+            loaded.block.id() == put.block.id()
+                && loaded.note == put.note
+                && loaded.block.order_key() == put.block.order_key()
+        });
+        if in_place {
+            return true;
+        }
+        let moves = |block: BlockId| {
+            applied.remove.contains(&block)
+                || applied.put.iter().any(|other| other.block.id() == block)
+        };
+        let loaded_of_note = loaded
+            .iter()
+            .filter(|note_block| note_block.note == put.note)
+            .count();
+        if loaded_of_note == 0 || self.note_is_loaded_whole(put.note, loaded_of_note) {
+            return true;
+        }
+        let staying: Vec<usize> = (0..loaded.len())
+            .filter(|&place| loaded[place].note == put.note && !moves(loaded[place].block.id()))
+            .collect();
+        let (Some(&first), Some(&last)) = (staying.first(), staying.last()) else {
+            return false;
+        };
+        let key = put.block.order_key();
+        let has_before = staying
+            .iter()
+            .any(|&place| loaded[place].block.order_key() < key);
+        let has_after = staying
+            .iter()
+            .any(|&place| loaded[place].block.order_key() > key);
+        let of_another_note = |other: &NoteBlock| other.note != put.note;
+        let note_starts_loaded =
+            loaded[..first].iter().any(of_another_note) || self.reaches_start();
+        let note_ends_loaded = loaded[last + 1..].iter().any(of_another_note) || self.reaches_end();
+        (has_before || note_starts_loaded) && (has_after || note_ends_loaded)
+    }
+
+    fn note_is_loaded_whole(&self, note: NoteId, loaded_of_note: usize) -> bool {
+        self.notebook()
+            .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
+            .is_some_and(|summary| {
+                u64::try_from(loaded_of_note).is_ok_and(|loaded| loaded == summary.block_count)
+            })
     }
 
     fn read_for(&mut self, way: Way) -> bool {

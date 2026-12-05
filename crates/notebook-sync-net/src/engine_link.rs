@@ -21,7 +21,7 @@ pub enum Arrival {
 #[derive(Debug)]
 pub enum SocketNews {
     /// The socket opened, and this closes it.
-    Opened(Option<SocketStopper>),
+    Opened(SocketStopper),
     /// The socket could not open.
     NotOpened(ServerFailure),
     /// The server sent a frame.

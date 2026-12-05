@@ -341,7 +341,11 @@ the client sends exactly these fields (after the changes in "The server"):
 - **The admission counter is at most 4,294,967,295**, since a proof's info holds it in four bytes; a reply with a
   larger counter is refused as a body that breaks the protocol.
 - **A version is the server's sequence number** of the write that made it. A save with `expectedVersion: null`
-  creates; with a version it updates and conflicts with any other live version.
+  creates; with a version it updates and conflicts with any other live version. A deletion with a version conflicts
+  with any other live version; with `expectedVersion: null` it deletes the live record whatever its version, and of
+  a record that is missing or already deleted it answers `deleted`. The client sends a deletion with null when it
+  holds no version for the record, as after `generationMismatch`, when the pull from the start forgets every
+  version and keeps every base.
 - **Limits the client keeps**: at most 400 records and 2,000,000 bytes of sealed payloads in one push, below the
   Worker's 400 and 2,097,152, as Solid kept them; a sealed payload of at most 1,048,576 bytes.
 - **Every request** carries `User-Agent: NotebookRust/<version> (sync)`. `workers.dev` refuses some libraries'
@@ -353,8 +357,10 @@ the client sends exactly these fields (after the changes in "The server"):
   developer build reads `NOTEBOOK_SYNC_SERVER` first, such as `http://127.0.0.1:8787` for the local Worker. A program
   built with no address syncs nothing and shows no sync status. `notebook-sync-net`'s `SyncServerAddress::for_program`
   reads both: the address built in is `NOTEBOOK_BUILT_IN_SYNC_SERVER` as the build found it, which a build asked for
-  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build. The bundle and install scripts build with no address
-  unless they are asked for one, so the owner's real library on the Mac is first synced only when the owner says so.
+  the address sets from `config/sync-server`, and `NOTEBOOK_SYNC_SERVER` is read at launch only in a debug build,
+  where a blank one leaves the address built in. `SyncServerAddress::for_build` makes the choice from the two
+  addresses and the kind of build. The bundle and install scripts build with no address unless they are asked for
+  one, so the owner's real library on the Mac is first synced only when the owner says so.
 
 ## The tables sync adds
 
@@ -636,8 +642,13 @@ not taken in.
 4. **The interface thread takes it in**, at the next `WokenByThread`, one remote change a turn. `notebook-app`
    hands it to `notebook-library`, which:
    - **saves first.** When the open library holds an unsaved edit in a note the change names, the note itself or
-     any block of it, or to a notebook it names, it saves those edits now, as an ordinary save, and waits for it as
-     for any save;
+     any block of it, or any unsaved notebook change, it saves now, as an ordinary save, and waits for it as for any
+     save. That save carries every unsaved edit, those in other notes too, as the save due 800 ms after the last
+     edit would; a change that meets no unsaved edit saves nothing (the script
+     `a-remote-change-to-another-note-forces-no-save`). When storage refuses that save, the change still meets an unsaved edit, so the library sends
+     storage nothing of it and answers every item refused: the engine reads and merges them again once the edit is
+     saved (the script `a-remote-change-waits-while-the-save-before-it-is-refused`). Writing the change over the
+     unsaved edit would leave the edit to be saved later over the other device's text;
    - sends storage one `ApplyRemoteChange` request and **waits for its answer**. In one transaction storage writes
      each item whose change number is still the one step 1 read, and removes the queue row that writing it made
      unless the item stays queued. It refuses an item whose number moved, and one whose write would break a rule of
@@ -671,9 +682,9 @@ against, the row in storage. `notebook-library` holds no merge rule and does not
   one not yet saved would vanish from both, and a notebook then made under the name it held would meet it in one
   save, which storage refuses whole (the generated runs of seeds 1044 and 1045). Such changes are rare, so the
   extra save costs little. The script `an-unsaved-notebook-rename-outlasts-a-remote-change` shows it.
-- **Saving a note's edits, not every edit.** Typing in one note while a large pull applies to others forces no
-  save. A change to the note being typed in forces one save for each remote change that names it, which is one
-  save of the kind the app makes 800 ms after every edit, made sooner.
+- **Saving when an edit is met, not for every change.** Typing in one note while a large pull applies to others
+  forces no save. A change to the note being typed in forces one save for each remote change that names it, which
+  is the save the app makes 800 ms after every edit, of every unsaved edit, made sooner.
 - **The cost** is that such a change reaches the screen one visit to the sync thread later, a few milliseconds, and
   that a person who types into a block without a pause of that length keeps another device's change to the same
   note waiting. Their own text is saved each time, nothing is lost, and the change lands at the first pause.
@@ -1455,9 +1466,9 @@ real library key.
 **A developer's address syncs through the test key stores (#164).** A program syncs through the app's own key
 stores only with the address built in. With an address from `NOTEBOOK_SYNC_SERVER`, which only a developer build
 reads, `notebook-desktop` and `notebook-ios` pass the test key stores' names, and `notebook-ios-scenarios`, which
-reads the variable in any build, always passes them: `start_program_sync` says where its address came from
-(`AddressSource`), and the program chooses the names by it. So a developer's run against a local or deployed Worker
-never reads or writes the person's real library key, on any host; on Linux its keys are in `test-library-keys` in
+reads the variable in any build in its own `start_sync_with_the_environment_s_address`, always passes them:
+`start_program_sync` says where its address came from (`AddressSource`), and the program chooses the names by it.
+So a developer's run against a local or deployed Worker never reads or writes the person's real library key, on any host; on Linux its keys are in `test-library-keys` in
 the data folder. The test programs on the Mac and the iPhone, bundled as `com.maoniva.notebook.scenarios` beside the
 app, claim the keychain access group of `com.maoniva.notebook.test`, never the app's, so iCloud Keychain carries a
 test library key between them and no further (`tools/bundle-mac-linux.sh` and `tools/bundle-ios-linux.sh`,
@@ -1640,6 +1651,9 @@ from a seeded source.
 | 30 a claim retried by an admitted device, the one that made the library or one admitted by its proof, answers the same, another device's is `libraryExists`; 31 a challenge is used once and only by its device; 32 a signature over another library's message, and a device id that is not its key's hash, are refused; 33 a challenge lives 60 s and a session 7 days, to the millisecond; 34 a wrong proof leaves the counter and admits nobody | new: what the server keeps between requests, from the Worker's `Auth`, `AuthExpiry` and `Recovery` tests ("Test vectors") |
 | 35 records by name answer the live copy, `deleted` or `notFound`; 36 a request of another generation is refused with the library's generation | new |
 | 37 a device keeps its eight newest challenges: of nine a millisecond apart, the first no longer opens a session | new: the cap of the Worker's `Devices`, which the in-memory server keeps too |
+| 38 a socket opened with a token that is no session is told `unauthorized` and closed with 4401; 39 once a ready socket's session has expired, the next push by another device closes it the same way, in place of `changesAvailable` | new: the two places the Worker's `Sockets` refuses a socket |
+| 40 a cursor ahead of the library's last change is `cursorExpired`; 41 a pull from 0 whose first page ends below the tombstone floor keeps going while its cursor carries the current floor, and is `cursorExpired` once the floor moves again; 42 three records of 700,000 bytes come in two pages; 43 a fetch of three such records answers the first two; 44 once a tombstone is pruned, a save against its version is `notFound` and a create is `saved` | new: the Worker's rules on cursors, pages and fetches that the in-memory server keeps too |
+| 45 a deletion with no expected version deletes the live record whatever its version | new: the rule of a deletion with null under "Talking to the server" |
 | 15 and 27 (attachments), 22 (a revoked device), 23 (a missing blob) | dropped with what they test |
 
 How the contract runs (#152):

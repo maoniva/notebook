@@ -1,9 +1,17 @@
-use notebook_model::NoteBlock;
+use notebook_model::{BlockId, NoteBlock};
 use notebook_store::{
     BlocksRead, BlocksRequest, Direction, LaunchedNotebook, StorageAnswer, StorageReply,
 };
 
 use crate::open_library::{AwaitedAnswer, LibraryError, OpenLibrary, OpenNotebook, count_as_usize};
+
+/// The last block storage gave a read at one end of the loaded blocks, which may be past that end when the read's
+/// blocks were left out, each removed and not saved yet or loaded already: a read on from `edge` starts at `stored`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredPast {
+    pub edge: BlockId,
+    pub stored: BlockId,
+}
 
 impl OpenLibrary {
     pub(crate) fn take_in_reply(&mut self, reply: StorageReply) -> bool {
@@ -17,7 +25,9 @@ impl OpenLibrary {
         let (_, awaited) = self.awaited.remove(place);
         let brings_blocks = awaited.brings_blocks();
         match (awaited, reply.answer) {
-            (AwaitedAnswer::Saved, answer) => self.saving.take_in_answer(&answer),
+            (AwaitedAnswer::Saved, answer) => {
+                self.saving.take_in_answer(reply.request_number, &answer);
+            }
             (AwaitedAnswer::RemoteChange, answer) => self.take_in_remote_written(answer),
             (awaited, Ok(answer)) => self.take_in(awaited, answer),
             (_, Err(error)) => self.fail(LibraryError::Store(error)),
@@ -109,28 +119,53 @@ impl OpenLibrary {
         });
     }
 
+    pub(crate) fn read_from(&self, direction: Direction, edge: BlockId) -> BlockId {
+        let past = match direction {
+            Direction::Forward => self.stored_past_end,
+            Direction::Backward => self.stored_past_start,
+        };
+        past.filter(|past| past.edge == edge)
+            .map_or(edge, |past| past.stored)
+    }
+
     fn take_in_blocks(&mut self, request: BlocksRequest, read: BlocksRead) {
         let BlocksRead {
             mut blocks,
             list_numbering,
         } = read;
-        self.saving.put_over_stored(&mut blocks);
         let reaches = blocks.len() < count_as_usize(request.count);
-        let from = Some(request.from);
+        let stored_last = match request.direction {
+            Direction::Forward => blocks.last(),
+            Direction::Backward => blocks.first(),
+        }
+        .map(|note_block| note_block.block.id());
+        self.saving.put_over_stored(&mut blocks);
+        blocks.retain(|note_block| self.place_of(note_block.block.id()).is_none());
+        let past = |edge: Option<&NoteBlock>| {
+            edge.zip(stored_last).map(|(edge, stored)| StoredPast {
+                edge: edge.block.id(),
+                stored,
+            })
+        };
         match request.direction {
             Direction::Forward => {
-                if self.loaded_blocks.last().map(|edge| edge.block.id()) == from {
+                let edge = self.loaded_blocks.last().map(|edge| edge.block.id());
+                if edge.map(|edge| self.read_from(Direction::Forward, edge)) == Some(request.from) {
                     self.loaded_blocks.extend(blocks);
                     self.reaches_end = reaches;
+                    self.stored_past_end = past(self.loaded_blocks.last());
                 }
             }
             Direction::Backward => {
-                if self.loaded_blocks.first().map(|edge| edge.block.id()) == from {
+                let edge = self.loaded_blocks.first().map(|edge| edge.block.id());
+                if edge.map(|edge| self.read_from(Direction::Backward, edge)) == Some(request.from)
+                {
                     self.loaded_blocks.splice(..0, blocks);
                     if let Some(list_numbering) = list_numbering {
                         self.list_numbering_before_loaded = list_numbering;
                     }
                     self.reaches_start = reaches;
+                    self.stored_past_start = past(self.loaded_blocks.first());
                 }
             }
         }

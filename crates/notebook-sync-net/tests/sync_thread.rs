@@ -233,3 +233,46 @@ fn a_device_signed_in_again_opens_its_socket_with_the_new_session() {
     assert_eq!(server.hello_sessions(), [Some(0), Some(1)]);
     assert_eq!(server.log().sessions.len(), 2);
 }
+
+#[test]
+fn the_library_keys_are_read_again_every_10_minutes_in_front_and_not_in_the_background() {
+    let server = ScriptedServer::start();
+    let clock = TestClock::new();
+    let mut device = device_up_to_date(&server, &clock);
+    assert_eq!(device.library_key_reads, 1);
+
+    wait_for_next_wait(&mut device, &clock, 600 * SECOND);
+    clock.advance(600 * SECOND);
+    device.wait_until("a second read of the library keys", |device| {
+        device.library_key_reads == 2
+    });
+    wait_for_next_wait(&mut device, &clock, 600 * SECOND);
+
+    device.tell(ToEngine::Background);
+    device.wait_until("the socket shut", |_| server.open_sockets() == 0);
+    clock.advance(600 * SECOND);
+    let_a_moment_pass(&mut device);
+    assert_eq!(device.library_key_reads, 2);
+}
+
+#[test]
+fn a_round_that_succeeds_forgets_the_retry_a_failed_round_scheduled() {
+    let server = ScriptedServer::start();
+    let clock = TestClock::new();
+    let mut device = device_up_to_date(&server, &clock);
+    assert_eq!(server.requests_of("pull"), 2);
+
+    server.refuse(LibraryAction::Pull, ErrorReply::Internal);
+    device.save_block(1, "Saved while the server fails");
+    wait_for_next_wait(&mut device, &clock, 30 * SECOND);
+    assert_eq!(server.requests_of("pull"), 3);
+
+    server.stop_refusing();
+    device.save_block(2, "Saved once the server answers");
+    device.wait_until("the save's push", |_| server.requests_of("push") == 1);
+    let looked = clock.times_looked();
+    device.wait_until("the round to end", |_| clock.times_looked() > looked + 1);
+    clock.advance(30 * SECOND);
+    let_a_moment_pass(&mut device);
+    assert_eq!(server.requests_of("pull"), 4);
+}

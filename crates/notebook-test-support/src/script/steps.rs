@@ -331,6 +331,9 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect selection from", read_expect_selection),
     ("expect blocks loaded from", read_expect_blocks_loaded),
+    ("expect no block loaded twice", |_| {
+        Ok(Step::Expect(Expectation::NoBlockLoadedTwice))
+    }),
     ("expect caret drawn at", |values| {
         Ok(Step::Expect(Expectation::CaretDrawn(Some(point(values)?))))
     }),

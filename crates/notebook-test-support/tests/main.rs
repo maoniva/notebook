@@ -4,6 +4,7 @@ mod display_list_reading;
 mod focus_ring_drawn;
 mod generate_library;
 mod generated_runs;
+mod generated_undo_runs;
 mod measuring_refusals;
 mod other_hosts;
 mod pushing_more_than_one_push_holds;
