@@ -169,6 +169,7 @@ fn an_emoji_missing_from_the_nearest_picture_size_draws_from_another_size() {
     assert!(!is_blank(&drawn_alone("😀", 34, 1)));
 }
 
+#[cfg(feature = "vulkan")]
 pub fn sbix_line(top: f32) -> DisplayList {
     let mut fonts = Fonts::bundled();
     fonts.add_emoji_font(Path::new(SBIX_TEST_FONT), EmojiSizing::CoreText);
