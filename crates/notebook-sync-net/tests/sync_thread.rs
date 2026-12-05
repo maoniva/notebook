@@ -90,3 +90,53 @@ fn dropping_the_engine_shuts_the_socket() {
     device.drop_engine();
     server.wait_until("the socket shut", |server| server.open_sockets() == 0);
 }
+
+/// Takes in what the engine sends for a while, in which nothing the test waits for should come.
+fn let_a_moment_pass(device: &mut TestDevice) {
+    for _ in 0..30 {
+        device.take_in();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn background_shuts_the_socket_forgets_the_retry_and_finishes_the_round_under_way() {
+    let server = ScriptedServer::start();
+    let clock = TestClock::new();
+    let mut device = device_up_to_date(&server, &clock);
+    let pushes = server.requests_of("push");
+
+    server.refuse(LibraryAction::Push, ErrorReply::Internal);
+    device.save_block(1, "Saved while pushes fail");
+    wait_for_next_wait(&mut device, &clock, 30 * SECOND);
+    assert_eq!(server.requests_of("push"), pushes + 1);
+    server.stop_refusing();
+
+    device.tell(ToEngine::Background);
+    device.wait_until("the socket shut", |_| server.open_sockets() == 0);
+    clock.advance(15 * 60 * SECOND);
+    let_a_moment_pass(&mut device);
+    assert_eq!(server.requests_of("push"), pushes + 1);
+
+    server.hold(LibraryAction::Pull);
+    server.hold(LibraryAction::Socket);
+    let pulls = server.requests_of("pull");
+    device.tell(ToEngine::Foreground);
+    device.wait_until("the round's pull", |_| {
+        server.requests_of("pull") == pulls + 1
+    });
+    device.tell(ToEngine::Background);
+    server.release();
+    device.wait_until("the round's push", |_| {
+        server.requests_of("push") == pushes + 2
+    });
+    device.wait_until("the socket shut", |_| server.open_sockets() == 0);
+    clock.advance(15 * 60 * SECOND);
+    let_a_moment_pass(&mut device);
+    assert_eq!(server.requests_of("pull"), pulls + 1);
+
+    device.save_block(2, "Saved in the background");
+    device.wait_until("the save's push", |_| {
+        server.requests_of("push") == pushes + 3
+    });
+}

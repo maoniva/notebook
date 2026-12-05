@@ -186,6 +186,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Telling the person that the device joined another library, or that its library was gone. The status reads "Syncing…". | `notebook-app`, with the settings sheet |
 | Telling the server's limits and failures apart. Over the quota, over a daily limit and the server down all show "Sync unavailable". | the Worker, `notebook-sync` |
 | "Syncing…" during one request that takes more than a second. The line changes once the request is answered. | `notebook-sync-net` (`sync_thread.rs`), with requests off the sync thread |
+| A push at `Background` of the rows a failed round left in the change queue. They wait for the next `Saved` or `Foreground` (`docs/design/sync.md`, "Rounds"). | `notebook-sync-net` (`sync_thread.rs`), asking for a round at `Background` when the queue holds rows |
 | Reconnecting the moment the network returns. Retries back off to at most 60 s. | a host ability for reachability, `notebook-sync` |
 | A library larger than a day's rows written on Cloudflare's free plan, about 33,000 records (`docs/research/cloudflare-free-plan.md`). | `notebook-sync`, or a paid plan |
 | A frame on the socket that the device does not know, such as one a newer Worker sends. The socket reads past it. | `notebook-sync-net` (`server_socket.rs`) |

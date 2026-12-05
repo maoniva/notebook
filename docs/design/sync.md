@@ -572,8 +572,9 @@ its backoff. One round runs at a time; a reason that comes during a round starts
   round that ends without a failure starts the doublings again, and a request answered in a round that then fails
   does not, so a device that pulls and is refused its push waits longer each time. Coming to the front retries at
   once.
-- **At `Background`** the round under way finishes its request, a push starts if the change queue holds rows, and the
-  socket closes. A device syncs only while the app is open.
+- **At `Background`** the round under way finishes, the socket closes, and any wait for a retry is forgotten. Rows
+  that a failed round left in the change queue wait for the next `Saved` or `Foreground`. A device syncs only while
+  the app is open.
 
 ### Pulling
 
