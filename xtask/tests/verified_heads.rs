@@ -522,3 +522,30 @@ fn help_or_turning_auto_off_counts_only_as_a_flag_not_as_a_flag_s_value() {
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn auto_given_a_value_other_than_false_is_an_auto_merge() {
+    let folder = scratch("auto-value");
+    let verified = head(&folder);
+    fs::write(folder.join("pull-request-head"), &verified).expect("the pull request's head");
+    fs::write(
+        folder.join("work/.git/notebook-verified-heads"),
+        format!("{verified}\n"),
+    )
+    .expect("the verified heads");
+    let refused = "merge-needs-verified-head: an auto-merge merges whatever is pushed later, which verify has not \
+                   passed on; merge the verified head without auto\n"
+        .to_owned();
+
+    let outcomes = [
+        outcome_of(&folder, "gh pr merge 512 --auto=true"),
+        outcome_of(&folder, "gh pr merge 512 --auto=1"),
+        outcome_of(&folder, "gh pr merge 512 --auto=false"),
+    ];
+
+    assert_eq!(
+        outcomes,
+        [(2, refused.clone()), (2, refused), (0, String::new())]
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

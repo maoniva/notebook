@@ -162,7 +162,7 @@ def pull_request_head(arguments: list[str], folder: str) -> str | None:
             named = word
     if any(flag in ("--help", "-h", "--disable-auto") for flag in flags):
         return None
-    if "--auto" in flags:
+    if any(flag == "--auto" or (flag.startswith("--auto=") and flag != "--auto=false") for flag in flags):
         raise Refusal(AUTO_MERGE_REFUSED)
     view = ["gh", "pr", "view", named, "-R", repository] if named else ["gh", "pr", "view"]
     shown = subprocess.run([*view, "--json", "headRefOid"], capture_output=True, text=True, cwd=folder)
