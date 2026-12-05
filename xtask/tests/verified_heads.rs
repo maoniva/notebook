@@ -660,3 +660,40 @@ fn a_backslash_before_a_new_line_joins_the_lines() {
     );
     fs::remove_dir_all(&folder).expect("the scratch folder goes");
 }
+
+#[test]
+fn a_merge_spelled_with_quotes_or_a_backslash_is_checked() {
+    let (folder, refused) = unverified_pull_request("merge-spelled-apart");
+
+    let outcomes = [
+        outcome_of(&folder, "gh pr me\"\"rge 512"),
+        outcome_of(&folder, "gh pr mer\\ge 512"),
+    ];
+
+    assert_eq!(outcomes, [(2, refused.clone()), (2, refused)]);
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}
+
+#[test]
+fn a_command_the_check_cannot_read_is_blocked_only_when_it_holds_merge() {
+    let (folder, _) = unverified_pull_request("unreadable-command");
+
+    let outcomes = [
+        outcome_of(&folder, "cat <<EOF\nit's\nEOF"),
+        outcome_of(&folder, "gh pr merge 512 'open"),
+    ];
+
+    assert_eq!(
+        outcomes,
+        [
+            (0, String::new()),
+            (
+                2,
+                "merge-needs-verified-head: cannot read the command (a single quote is not closed), so whether it \
+                 merges is unknown\n"
+                    .to_owned()
+            )
+        ]
+    );
+    fs::remove_dir_all(&folder).expect("the scratch folder goes");
+}

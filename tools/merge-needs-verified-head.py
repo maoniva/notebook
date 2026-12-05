@@ -167,12 +167,14 @@ def simple_commands(command: str) -> list[list[str]]:
 
 
 def gh_merge_arguments(command: str) -> list[list[str]]:
-    """The arguments of each `gh pr merge` the command runs, with the flags given between `pr` and `merge`."""
-    if "merge" not in command.lower():
-        return []
+    """The arguments of each `gh pr merge` the command runs, with the flags given between `pr` and `merge`. A command
+    the shell reading cannot follow, such as a here-document holding an apostrophe, is refused only when it holds
+    "merge"."""
     try:
         commands = simple_commands(command)
     except ValueError as error:
+        if "merge" not in command.lower():
+            return []
         raise Refusal(f"cannot read the command ({error}), so whether it merges is unknown") from error
     merges = []
     for words in commands:
