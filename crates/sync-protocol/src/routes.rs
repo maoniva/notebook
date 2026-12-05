@@ -136,7 +136,11 @@ impl Route {
             return Some(Self::Health);
         }
         let after_lib = path.strip_prefix("/lib/")?;
-        let (library, rest) = after_lib.split_once('/').unwrap_or((after_lib, ""));
+        let (library, rest) = match after_lib.split_once('/') {
+            Some((_, "")) => return None,
+            Some(split) => split,
+            None => (after_lib, ""),
+        };
         let library = LibraryId::parse(library)?;
         LIBRARY_ACTIONS
             .into_iter()
