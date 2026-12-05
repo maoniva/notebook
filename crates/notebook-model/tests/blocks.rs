@@ -251,3 +251,55 @@ fn a_text_problem_names_what_a_block_text_cannot_hold() {
         Some(BlockError::TextHoldsLineBreak)
     );
 }
+
+#[test]
+fn a_block_text_cannot_hold_any_character_at_which_a_line_must_break() {
+    for text in [
+        "one\u{b}two",
+        "one\u{c}two",
+        "one\u{85}two",
+        "one\u{2028}two",
+        "one\u{2029}two",
+    ] {
+        assert_eq!(
+            Block::new(parts(text, vec![])),
+            Err(BlockError::TextHoldsLineBreak),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_break_an_older_build_kept_in_a_block_text_reads_as_a_space_and_the_spans_move_with_it() {
+    let text = "one\u{2028}two";
+    let kept = parts(
+        text,
+        vec![
+            span(text, 0, 6, Formats::ITALIC),
+            span(text, 6, 9, Formats::BOLD),
+        ],
+    );
+    let read = Block::new(kept.with_older_line_breaks_as_spaces()).expect("a valid block");
+    assert_eq!(read.text(), "one two");
+    let spaced = "one two";
+    assert_eq!(
+        read.spans(),
+        [
+            span(spaced, 0, 4, Formats::ITALIC),
+            span(spaced, 4, 7, Formats::BOLD),
+        ]
+    );
+    for text in ["a\u{b}b", "a\u{c}b", "a\u{85}b", "a\u{2028}b", "a\u{2029}b"] {
+        assert_eq!(
+            parts(text, vec![]).with_older_line_breaks_as_spaces().text,
+            "a b",
+            "{text:?}"
+        );
+    }
+    assert_eq!(
+        parts("a\nb\rc", vec![])
+            .with_older_line_breaks_as_spaces()
+            .text,
+        "a\nb\rc"
+    );
+}

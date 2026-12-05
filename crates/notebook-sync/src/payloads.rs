@@ -196,14 +196,17 @@ fn read_block(reader: &mut Reader<'_>, id: BlockId) -> Result<Content, PayloadPr
         .iter()
         .map(|record| span_from_record(&text, record))
         .collect::<Result<Vec<_>, _>>()?;
-    let block = Block::new(BlockParts {
-        id,
-        order_key,
-        kind,
-        indent,
-        text,
-        spans,
-    })
+    let block = Block::new(
+        BlockParts {
+            id,
+            order_key,
+            kind,
+            indent,
+            text,
+            spans,
+        }
+        .with_older_line_breaks_as_spaces(),
+    )
     .map_err(|error| unreadable(error.to_string()))?;
     Ok(Content::Block(NoteBlock { note, block }))
 }

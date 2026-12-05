@@ -108,7 +108,7 @@ pub fn block_from_row(row: &Row, first: usize) -> Result<Block, StoreError> {
         text,
         spans,
     };
-    Block::new(parts).map_err(|error| bad_row(error.to_string()))
+    Block::new(parts.with_older_line_breaks_as_spaces()).map_err(|error| bad_row(error.to_string()))
 }
 
 /// The values a block's row is written with, bound by the names of [`BLOCK_COLUMNS`], and `:note_id`.

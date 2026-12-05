@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::{BlockId, Indent, NoteId, OrderKey, Span};
+use crate::{BlockId, Indent, NoteId, OrderKey, Span, TextOffset};
 
 /// What sort of block a block is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -109,6 +109,51 @@ pub struct BlockParts {
     pub spans: Vec<Span>,
 }
 
+const LINE_BREAKS_OLDER_BUILDS_KEPT: [char; 5] =
+    ['\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'];
+
+impl BlockParts {
+    /// The same values with a space in place of each line break that a build before the text rule refused every one
+    /// of [`Block::LINE_BREAKS`] kept in a block's text: a vertical tab, a form feed, a next line, a line separator
+    /// and a paragraph separator. The spans move with the text. A `"\n"` or `"\r"`, which no build kept, stays.
+    #[must_use]
+    pub fn with_older_line_breaks_as_spaces(self) -> Self {
+        if !self.text.contains(LINE_BREAKS_OLDER_BUILDS_KEPT) {
+            return self;
+        }
+        let mut text = String::with_capacity(self.text.len());
+        let mut new_offsets = Vec::with_capacity(self.text.len() + 1);
+        for (byte, character) in self.text.char_indices() {
+            new_offsets.push((byte, TextOffset::end_of(&text)));
+            if LINE_BREAKS_OLDER_BUILDS_KEPT.contains(&character) {
+                text.push(' ');
+            } else {
+                text.push(character);
+            }
+        }
+        new_offsets.push((self.text.len(), TextOffset::end_of(&text)));
+        let moved = |offset: TextOffset| {
+            new_offsets
+                .binary_search_by_key(&offset.get(), |(byte, _)| *byte)
+                .map_or(offset, |place| new_offsets[place].1)
+        };
+        let spans = self
+            .spans
+            .iter()
+            .map(|span| Span {
+                start: moved(span.start),
+                end: moved(span.end),
+                formats: span.formats,
+            })
+            .collect();
+        Self {
+            text,
+            spans,
+            ..self
+        }
+    }
+}
+
 /// One paragraph-sized piece of a note: text with a kind, an indent and formats.
 ///
 /// Its text holds no NUL character and no line break.
@@ -123,7 +168,7 @@ pub struct Block(BlockParts);
 pub enum BlockError {
     /// The text holds a NUL character.
     TextHoldsNul,
-    /// The text holds a line break, `"\n"` or `"\r"`. A line break in typed text splits a block instead.
+    /// The text holds a line break, one of [`Block::LINE_BREAKS`]. A line break in typed text splits a block instead.
     TextHoldsLineBreak,
     /// A span starts before the span ahead of it ends.
     SpansOutOfOrder,
@@ -154,6 +199,13 @@ impl fmt::Display for BlockError {
 impl Error for BlockError {}
 
 impl Block {
+    /// The characters at which a line must break, as Unicode line breaking says: a line feed, a carriage return, a
+    /// vertical tab, a form feed, a next line, a line separator and a paragraph separator. A block's text holds none
+    /// of them.
+    pub const LINE_BREAKS: [char; 7] = [
+        '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+    ];
+
     /// Checks `parts` and builds a block from them.
     ///
     /// # Errors
@@ -174,7 +226,7 @@ impl Block {
     pub fn text_problem(text: &str) -> Option<BlockError> {
         if text.contains('\0') {
             Some(BlockError::TextHoldsNul)
-        } else if text.contains(['\n', '\r']) {
+        } else if text.contains(Self::LINE_BREAKS) {
             Some(BlockError::TextHoldsLineBreak)
         } else {
             None

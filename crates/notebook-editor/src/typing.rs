@@ -14,13 +14,13 @@ pub enum TypedPiece {
     LineBreak,
 }
 
-/// The pieces `text` makes when it is typed: `"\r\n"`, `"\r"` and `"\n"` are each one line break, and the control
-/// characters other than a tab, which have nothing to show, are left out.
+/// The pieces `text` makes when it is typed: `"\r\n"` and each of [`Block::LINE_BREAKS`] are one line break, and the
+/// control characters other than a tab, which have nothing to show, are left out.
 #[must_use]
 pub fn typed_pieces(text: &str) -> Vec<TypedPiece> {
-    let joined_line_breaks = text.replace("\r\n", "\n").replace('\r', "\n");
+    let joined_line_breaks = text.replace("\r\n", "\n");
     let mut pieces = Vec::new();
-    for (place, line) in joined_line_breaks.split('\n').enumerate() {
+    for (place, line) in joined_line_breaks.split(Block::LINE_BREAKS).enumerate() {
         if place > 0 {
             pieces.push(TypedPiece::LineBreak);
         }
