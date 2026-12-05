@@ -75,19 +75,26 @@ def cold_open(release: Path, library: Path, environment: dict, log: Path) -> flo
             break
     placed = False
     for _ in range(PLACEMENT_CHECKS):
+        if process.poll() is not None:
+            break
         placed = on_the_leased_display(process.pid)
         if placed:
             break
         time.sleep(0.1)
     log.write_text("".join(lines))
-    if not placed:
+    if not placed and process.poll() is None:
         stop_off_the_leased_display(process, log)
-    time.sleep(WAIT_AFTER_THE_FIRST_FRAME_S)
-    process.send_signal(signal.SIGTERM)
+    if placed:
+        time.sleep(WAIT_AFTER_THE_FIRST_FRAME_S)
+        process.send_signal(signal.SIGTERM)
     process.wait()
     first = next((FRAME.match(line) for line in lines if FRAME.match(line)), None)
     if not first:
-        print(f"{log.name}: not counted: no frame presented")
+        print(f"{log.name}: not counted: no frame presented, exit {process.returncode}")
+        return None
+    if not placed:
+        print(f"{log.name}: not counted: it exited ({process.returncode}) before its window was found on the leased "
+              "display")
         return None
     return float(first.group(2)) - started_ms
 

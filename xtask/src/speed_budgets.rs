@@ -44,10 +44,11 @@ pub struct NotHeld {
 }
 
 /// One speed budget. A measurement of `cargo xtask speed` reports through its budget, so that it cannot report without
-/// one, and a budget nothing reads does not build. The Mac's and the simulator's budgets for a scroll and for a frame are the exception:
-/// their measurement is outside `xtask`, which prints them by name for `tools/compare-scrolling-mac.sh` and
-/// `tools/speed-mac.sh`, and `tools/measuring-simulator.sh`, and the script driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how a budget is set,
-/// and `docs/speed-measurements.md` holds the runs each was set from.
+/// one, and a budget nothing reads does not build. The Mac's and the simulator's budgets for a scroll and for a frame,
+/// and the Mac's for a cold open, are the exception: their measurement is outside `xtask`, which prints them by name
+/// for `tools/compare-scrolling-mac.sh`, `tools/speed-mac.sh` and `tools/measuring-simulator.sh`, and the script
+/// driver checks those names only when it runs (`docs/not-yet.md`). `docs/architecture.md`, "Speed budgets", says how
+/// a budget is set, and `docs/speed-measurements.md` holds the runs each was set from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpeedBudget<Limit> {
     /// The name its report gives it.
