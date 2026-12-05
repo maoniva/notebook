@@ -40,7 +40,12 @@ impl BlockWritingStatements {
 }
 
 fn database_error(error: &rusqlite::Error) -> DatabaseError {
-    DatabaseError::new(error.to_string())
+    match error.sqlite_error_code() {
+        Some(rusqlite::ErrorCode::ConstraintViolation) => {
+            DatabaseError::table_rule_broken(error.to_string())
+        }
+        _ => DatabaseError::new(error.to_string()),
+    }
 }
 
 fn to_sqlite(value: &Value) -> SqliteValue {

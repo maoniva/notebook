@@ -1285,7 +1285,8 @@ in about 10 ms. The storage thread does nothing else meanwhile (`docs/not-yet.md
 240 notes and 20,152 blocks, took 0.37 s; the app can remove the notes over several saves and the notebook in the
 last, with no change to a table.
 
-A save that fails rolls back whole and is answered as failed with SQLite's message. `notebook-library` keeps the
+A save that fails rolls back whole and is answered as failed with SQLite's message, even when the `ROLLBACK` after it
+fails too, as it does when SQLite has already rolled the transaction back by itself (`docs/not-yet.md`). `notebook-library` keeps the
 blocks unsaved and decides when to try again. The store never retries by itself.
 
 ## Talking to the database
@@ -1757,8 +1758,10 @@ written inside a savepoint: a note by the save's own put, a notebook by a put th
 the time it was made, the merged one the change brings, a block by the save's upsert without freeing its place, a
 removal by deleting its row. A write that breaks a rule of the tables, as a block whose place another
 block of its note holds, a block whose note is gone or a note whose notebook is, rolls back to the savepoint, and
-the item is refused with those whose number moved. A written item's queue row, which its own trigger raised, is
-removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
+the item is refused with those whose number moved. Any other failure of the database, such as a full disk, is
+answered with its message and rolls the whole change back, as is a broken rule whose rollback to the savepoint
+fails. A written item's queue row, which its own trigger raised,
+is removed unless it stays queued. Then the receipt runs; when it fails, everything rolls back and the request fails.
 
 **A run of block puts is written by one statement** (#215). Consecutive items that put a block are gathered: each
 whose change number moved is refused at once, and the rest go, in their order, into `temp.remote_blocks`, a table of
