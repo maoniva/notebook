@@ -255,7 +255,9 @@ the sync engine.
     only the avoided words that have no right sense in code; the rest of `_Avoid_` is left to review. Comments,
     string literals and Markdown are not read, and `cargo xtask check --docs` runs it, since a glossary edit alone can
     break it. A field that wraps onto the lines after it is read up to a blank line or the next field, and in a git
-    repository a `GLOSSARY.md` that cannot be read means the check cannot run.
+    repository a `GLOSSARY.md` that cannot be read means the check cannot run. "Offset" on its own is left out of
+    the field, since a scroll view's `offset()` is right, so the check also fails a function named exactly `offset`
+    or `offsets` whose return type names `TextOffset`, the sense the Text offset entry avoids.
 23. A script expectation of what a frame drew reads the frame's display list, never the app's record of what it
     meant to draw, which would only report the app's own belief back to it (`docs/design/scripts.md`, "What the frame
     drew"). So in the script runner, `notebook-test-support`'s `src/script/`, no function calls a record of a drawing:

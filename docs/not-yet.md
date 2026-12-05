@@ -233,6 +233,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | In the platforms check: the targets `x86_64-apple-darwin` and `aarch64-apple-ios-sim`, at about 40 seconds each cold, and the programs `notebook-ios` and `notebook-desktop` for their own platforms. | `xtask/src/checks/platforms.rs`, `rust-toolchain.toml` |
 | `notebook-store-sqlite` in the platforms check for macOS and iOS. Its C cannot be compiled for Apple on Linux; the built-in SQLite stays on purpose. | a way to compile C for Apple on Linux, then its two lines in `exceptions.txt` go |
 | The sync Worker's migration tags in the shared-numbers check, until a second migration is planned. | `xtask/src/number_claims.rs` |
+| In `glossary-names`: of the functions that give a `TextOffset`, only those named exactly `offset` or `offsets` fail; a name such as `start_offset` or a variable `offset` is left to review. | `xtask/src/checks/glossary_names.rs` |
 
 ## Tests and scripts
 

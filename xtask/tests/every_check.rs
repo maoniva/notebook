@@ -35,8 +35,7 @@ fn check_with_no_names_runs_every_check_in_order() {
          app identifier's start written with no / beside it (an argument to Path::join), a # inside a string of a \
          shell or Python file, which is taken for a comment, whether a script passes each path it handles to the \
          guard, and scripts outside tools/ or not ending in .sh or .py\n\
-         glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
-         string literals and Markdown\n\
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n\
          drawn-expectations: ok\n  not checked: a \
          record of what the app drew whose accessor on NotebookApp has no \"drawn\" in its name, other than \
          block_text_offset\n"
@@ -74,8 +73,7 @@ fn check_docs_runs_only_the_checks_that_read_docs() {
          shared-numbers: ok\n  not checked: branches other than origin/main and origin/phase-*, commits not \
          fetched since the last fetch, a rule's text in docs/architecture.md, which is compared through its \
          checks' names, and the sync Worker's migration tags (docs/not-yet.md)\n\
-         glossary-names: ok\n  not checked: names a macro puts together from pieces, and words in comments, \
-         string literals and Markdown\n"
+         glossary-names: ok\n  not checked: names a macro puts together from pieces, words in comments, string literals and Markdown, and a function giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }

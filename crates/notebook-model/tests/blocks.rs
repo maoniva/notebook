@@ -14,14 +14,14 @@ fn parts(text: &str, spans: Vec<Span>) -> BlockParts {
     }
 }
 
-fn offset(text: &str, byte: usize) -> TextOffset {
+fn text_offset(text: &str, byte: usize) -> TextOffset {
     TextOffset::new(text, byte).expect("a character boundary")
 }
 
 fn span(text: &str, start: usize, end: usize, formats: Formats) -> Span {
     Span {
-        start: offset(text, start),
-        end: offset(text, end),
+        start: text_offset(text, start),
+        end: text_offset(text, end),
         formats,
     }
 }

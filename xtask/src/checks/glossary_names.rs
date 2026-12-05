@@ -1,6 +1,7 @@
 use ra_ap_rustc_lexer::TokenKind;
 
 use crate::checks::{Check, Violation, line_violation};
+use crate::source_files::{SourceFile, SourceToken};
 use crate::tracked_files::is_repository_top;
 use crate::workspace::Workspace;
 
@@ -9,7 +10,8 @@ pub const CHECK: Check = Check {
     rule: 22,
     summary: "no identifier holds the words a GLOSSARY.md entry keeps out of code",
     limits: Some(
-        "names a macro puts together from pieces, and words in comments, string literals and Markdown",
+        "names a macro puts together from pieces, words in comments, string literals and Markdown, and a function \
+         giving a TextOffset unless it is named exactly offset or offsets (docs/not-yet.md)",
     ),
     reads_docs: true,
     run,
@@ -23,6 +25,8 @@ const TERM_START: &str = "**";
 const TERM_END: &str = "**:";
 const RAW_IDENTIFIER_START: &str = "r#";
 const PLURAL_ENDINGS: [&str; 2] = ["s", "es"];
+const BARE_OFFSET_NAMES: [&str; 2] = ["offset", "offsets"];
+const TEXT_OFFSET_TYPE: &str = "TextOffset";
 
 struct KeptOutFragment {
     words: Vec<String>,
@@ -30,20 +34,27 @@ struct KeptOutFragment {
 }
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
-    let glossary = match std::fs::read_to_string(workspace.root().join(GLOSSARY_FILE)) {
-        Ok(glossary) => glossary,
+    let fragments = match std::fs::read_to_string(workspace.root().join(GLOSSARY_FILE)) {
+        Ok(glossary) => read_fragments(&glossary)?,
         Err(error) if is_repository_top(workspace.root()) => {
             return Err(format!(
                 "{GLOSSARY_FILE} cannot be read in a git repository, which holds one: {error}"
             ));
         }
-        Err(_) => return Ok(Vec::new()),
+        Err(_) => Vec::new(),
     };
-    let fragments = read_fragments(&glossary)?;
     let mut violations = Vec::new();
     for file in &workspace.source_files()?.rust {
+        let tokens = file.code_tokens();
+        for (line, name) in functions_giving_a_text_offset(file, &tokens) {
+            let problem = format!(
+                "names the function {name}, which gives a {TEXT_OFFSET_TYPE}; \"offset\" on its own is a word \
+                 {GLOSSARY_FILE} avoids for a text offset, so the name is text_{name}"
+            );
+            violations.push(line_violation(RULE, &file.path, line, &problem));
+        }
         let mut reported: Vec<(usize, &str)> = Vec::new();
-        for token in file.code_tokens() {
+        for token in tokens {
             if !matches!(token.kind, TokenKind::Ident | TokenKind::RawIdent) {
                 continue;
             }
@@ -58,6 +69,30 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
         }
     }
     Ok(violations)
+}
+
+fn functions_giving_a_text_offset<'a>(
+    file: &'a SourceFile,
+    tokens: &[SourceToken],
+) -> Vec<(usize, &'a str)> {
+    let text = |at: usize| tokens.get(at).map_or("", |token| file.token_text(token));
+    let mut found = Vec::new();
+    for at in 0..tokens.len() {
+        let name = text(at + 1);
+        if text(at) != "fn" || !BARE_OFFSET_NAMES.contains(&name) {
+            continue;
+        }
+        let signature_end = (at..tokens.len())
+            .find(|&end| matches!(text(end), "{" | ";" | "where"))
+            .unwrap_or(tokens.len());
+        let return_type_start = (at..signature_end)
+            .find(|&arrow| text(arrow) == "-" && text(arrow + 1) == ">")
+            .unwrap_or(signature_end);
+        if (return_type_start..signature_end).any(|place| text(place) == TEXT_OFFSET_TYPE) {
+            found.push((tokens[at + 1].line, file.token_text(&tokens[at + 1])));
+        }
+    }
+    found
 }
 
 fn identifier_problem(identifier: &str, fragments: &[KeptOutFragment]) -> Option<String> {
