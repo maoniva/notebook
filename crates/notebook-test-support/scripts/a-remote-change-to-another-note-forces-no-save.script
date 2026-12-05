@@ -1,0 +1,38 @@
+# B types in note 1 and, before its save is due, takes A's change to note 2. The change meets no unsaved edit, so B
+# writes it with no save before it, and B's typing stays unsaved until its own save is due 800 ms after it.
+
+devices A B
+note
+  body "Eggs"
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+on A: refresh
+on B: refresh
+on A: type " from A"
+on A: wait 800 ms
+on A: expect saves saved
+sync A
+
+on B: press keys for move to notebook start
+on B: press keys for move to line end
+on B: type " from B"
+sync B
+on B: expect library writes remote change writing 2 refusing 0
+on B: expect saves none
+on B: expect note 1 blocks body "Eggs from B"
+on B: expect note 2 blocks body "Milk from A"
+on B: wait 800 ms
+on B: expect saves saved
+
+sync all
+on A: expect note 1 blocks body "Eggs from B"
+on B: expect note 2 blocks body "Milk from A"
+
+# Each device draws the change it took in, so that the script ends with both at rest.
+on A: refresh
+on A: expect frame
+on B: refresh

@@ -44,11 +44,11 @@ pub enum RemoteChangeAnswer {
 }
 
 impl OpenLibrary {
-    /// Takes in a change from another device: saves first, as an ordinary save with what `view` holds, any unsaved
-    /// edit to a note or block the change names, and any unsaved notebook change, since storage answers a change it
-    /// writes with every notebook as stored and names are unique across notebooks, so that the two never meet;
-    /// sends storage the change and
-    /// waits for its answer; and gives what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`]
+    /// Takes in a change from another device: when it meets an unsaved edit, to a note or block the change names, or
+    /// any unsaved notebook change, since storage answers a change it writes with every notebook as stored and names
+    /// are unique across notebooks, it first saves every unsaved edit, as an ordinary save with what `view` holds, so
+    /// that the two never meet; a change that meets none saves nothing. It then sends storage the change and waits
+    /// for its answer; and gives what storage wrote and refused, with the patch [`OpenLibrary::apply_remote`]
     /// applies.
     ///
     /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
