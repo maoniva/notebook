@@ -98,13 +98,8 @@ impl OpenLibrary {
     }
 
     pub(crate) fn send_unsaved_save(&mut self) {
-        let unsaved_save = self
-            .notebook
-            .as_ref()
-            .zip(self.saving.last_edit())
-            .and_then(|(notebook, last_edit)| self.saving.save_to_send(notebook, None, last_edit));
-        if let Some(save) = unsaved_save {
-            self.send(StorageRequest::Save(Box::new(save)), AwaitedAnswer::Saved);
+        if let Some(last_edit) = self.saving.last_edit() {
+            self.send_save(None, last_edit);
         }
     }
 

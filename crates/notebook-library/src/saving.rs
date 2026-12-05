@@ -5,8 +5,8 @@ use notebook_editing::Patch;
 use notebook_model::{BlockId, NoteBlock, NoteId, NotebookId, Time};
 use notebook_store::{
     FingerprintedTextLayoutEnvironment, MeasuredEnvironment, NoteHeight, NoteSummary, NoteToPut,
-    NotebookToPut, Save, SavedChoices, SavedSidebars, SavedWindowPlace, StorageAnswer, StoreError,
-    ViewportAnchorToSave,
+    NotebookToPut, RequestNumber, Save, SavedChoices, SavedSidebars, SavedWindowPlace,
+    StorageAnswer, StoreError, ViewportAnchorToSave,
 };
 
 use crate::open_library::OpenNotebook;
@@ -46,11 +46,11 @@ struct SentSave {
     sent_at: Time,
 }
 
-/// What is unsaved, what a save sent is waiting on, and when the next save is due.
+/// What is unsaved, what each save sent and not answered yet carries, and when the next save is due.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Saving {
     unsaved: Changes,
-    sent: Option<SentSave>,
+    sent: Vec<(RequestNumber, SentSave)>,
     last_edit: Option<Time>,
     retry_at: Option<Time>,
     heights_environment: Option<FingerprintedTextLayoutEnvironment>,
@@ -206,7 +206,7 @@ impl Saving {
     pub fn text_size(&self) -> Option<u32> {
         self.unsaved_text_size
             .map(|(text_size, _)| text_size)
-            .or_else(|| self.sent.as_ref().and_then(|sent| sent.text_size))
+            .or_else(|| self.sent.iter().rev().find_map(|(_, sent)| sent.text_size))
             .or(self.saved_text_size)
     }
 
@@ -223,11 +223,7 @@ impl Saving {
 
     /// Whether a block, note or notebook is unsaved, or sent and not answered yet.
     pub fn holds_unsaved_content(&self) -> bool {
-        !self.unsaved.is_empty()
-            || self
-                .sent
-                .as_ref()
-                .is_some_and(|sent| !sent.changes.is_empty())
+        !self.unsaved.is_empty() || self.sent.iter().any(|(_, sent)| !sent.changes.is_empty())
     }
 
     /// Whether a note is unsaved, or sent and not answered yet: its blocks, its dates or the note itself.
@@ -244,11 +240,7 @@ impl Saving {
                     .iter()
                     .any(|(_, put)| put.as_ref().is_some_and(|put| put.note == note))
         };
-        holds_in(&self.unsaved)
-            || self
-                .sent
-                .as_ref()
-                .is_some_and(|sent| holds_in(&sent.changes))
+        holds_in(&self.unsaved) || self.sent.iter().any(|(_, sent)| holds_in(&sent.changes))
     }
 
     /// Whether any notebook is put or removed unsaved, or sent and not answered yet, as a rename, a new notebook or
@@ -257,30 +249,25 @@ impl Saving {
         let holds_in = |changes: &Changes| {
             !changes.notebooks.is_empty() || !changes.notebooks_to_remove.is_empty()
         };
-        holds_in(&self.unsaved)
-            || self
-                .sent
-                .as_ref()
-                .is_some_and(|sent| holds_in(&sent.changes))
+        holds_in(&self.unsaved) || self.sent.iter().any(|(_, sent)| holds_in(&sent.changes))
     }
 
     pub fn holds(&self, block: BlockId) -> bool {
-        self.unsaved.change_of(block).is_some()
-            || self
-                .sent
-                .as_ref()
-                .is_some_and(|sent| sent.changes.change_of(block).is_some())
+        self.change_of(block).is_some()
+    }
+
+    /// The latest change of `block` not saved yet: unsaved, or in the latest save sent that changes it.
+    fn change_of(&self, block: BlockId) -> Option<&Option<NoteBlock>> {
+        self.unsaved.change_of(block).or_else(|| {
+            self.sent
+                .iter()
+                .rev()
+                .find_map(|(_, sent)| sent.changes.change_of(block))
+        })
     }
 
     pub fn put_over_stored(&self, blocks: &mut Vec<NoteBlock>) {
-        let change_of = |block| {
-            self.unsaved.change_of(block).or_else(|| {
-                self.sent
-                    .as_ref()
-                    .and_then(|sent| sent.changes.change_of(block))
-            })
-        };
-        blocks.retain_mut(|note_block| match change_of(note_block.block.id()) {
+        blocks.retain_mut(|note_block| match self.change_of(note_block.block.id()) {
             Some(Some(put)) => {
                 note_block.clone_from(put);
                 true
@@ -290,11 +277,13 @@ impl Saving {
         });
     }
 
+    /// The save of what is unsaved, to be sent as the request `number`, kept as sent until its answer is taken in.
     pub fn save_to_send(
         &mut self,
         notebook: &OpenNotebook,
         view: Option<ViewToSave>,
         now: Time,
+        number: RequestNumber,
     ) -> Option<Save> {
         let changes = std::mem::take(&mut self.unsaved);
         let environment = view.as_ref().map(|view| view.environment);
@@ -333,17 +322,20 @@ impl Saving {
             choices,
             ..content_to_put(&changes, notebook)
         };
-        self.sent = Some(SentSave {
-            changes,
-            environment,
-            note_heights,
-            viewport_anchor,
-            window_place,
-            text_size,
-            sidebars,
-            choices,
-            sent_at: now,
-        });
+        self.sent.push((
+            number,
+            SentSave {
+                changes,
+                environment,
+                note_heights,
+                viewport_anchor,
+                window_place,
+                text_size,
+                sidebars,
+                choices,
+                sent_at: now,
+            },
+        ));
         Some(save)
     }
 
@@ -373,19 +365,19 @@ impl Saving {
             .filter(|place| self.saved_window_place != Some(*place))
     }
 
-    pub fn take_in_answer(&mut self, answer: &Result<StorageAnswer, StoreError>) {
-        let Some(sent) = self.sent.take() else {
+    /// Takes in storage's answer to the save sent as the request `number`. A refused save's changes are unsaved
+    /// again, under every change made or sent since, which are newer.
+    pub fn take_in_answer(
+        &mut self,
+        number: RequestNumber,
+        answer: &Result<StorageAnswer, StoreError>,
+    ) {
+        let Some(place) = self.sent.iter().position(|(sent, _)| *sent == number) else {
             return;
         };
+        let (_, sent) = self.sent.remove(place);
         if answer.is_err() {
-            let mut unsaved = sent.changes;
-            unsaved.put_under(std::mem::take(&mut self.unsaved));
-            self.unsaved = unsaved;
-            if let Some(text_size) = sent.text_size {
-                self.unsaved_text_size
-                    .get_or_insert((text_size, sent.sent_at));
-            }
-            self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
+            self.keep_unsaved_again(number, sent);
             return;
         }
         self.retry_at = None;
@@ -411,6 +403,20 @@ impl Saving {
         if sent.choices.is_some() {
             self.saved_choices = sent.choices;
         }
+    }
+
+    fn keep_unsaved_again(&mut self, number: RequestNumber, sent: SentSave) {
+        let mut unsaved = sent.changes;
+        for (_, newer) in self.sent.iter().filter(|(other, _)| other.0 > number.0) {
+            unsaved.forget_what_is_in(&newer.changes);
+        }
+        unsaved.put_under(std::mem::take(&mut self.unsaved));
+        self.unsaved = unsaved;
+        if let Some(text_size) = sent.text_size {
+            self.unsaved_text_size
+                .get_or_insert((text_size, sent.sent_at));
+        }
+        self.retry_at = Some(sent.sent_at.after(SAVE_RETRY_DELAY));
     }
 }
 

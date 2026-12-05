@@ -17,7 +17,9 @@ impl OpenLibrary {
         let (_, awaited) = self.awaited.remove(place);
         let brings_blocks = awaited.brings_blocks();
         match (awaited, reply.answer) {
-            (AwaitedAnswer::Saved, answer) => self.saving.take_in_answer(&answer),
+            (AwaitedAnswer::Saved, answer) => {
+                self.saving.take_in_answer(reply.request_number, &answer);
+            }
             (AwaitedAnswer::RemoteChange, answer) => self.take_in_remote_written(answer),
             (awaited, Ok(answer)) => self.take_in(awaited, answer),
             (_, Err(error)) => self.fail(LibraryError::Store(error)),
