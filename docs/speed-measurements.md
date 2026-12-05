@@ -181,8 +181,8 @@ until #497.
 Measured on 5 December 2026 by #497, three runs of `livetree task speed -- first-use-arrangements` at one sitting,
 on the same machine, monitor, library and launches as above. The warm-up is now the app's own views: once the first
 frame is presented, the host draws, one a step while the app is idle, 14 display lists the app draws with its own code
-(`App::warm_up_display_list`): each sidebar at three points of its slide open, wholly open and at three points of its
-slide shut, the notes sidebar first, with a few sample notes in the note list while the notebook's notes are not read
+(`App::warm_up_display_list`): each sidebar at three points of its slide open, wholly open and at 60, 200 and 350 ms
+into its slide shut, the notes sidebar first, with a few sample notes in the note list while the notebook's notes are not read
 yet. Each is drawn off the screen into a texture of the swapchain's format, at the window's size and scale.
 
 | Run | Arrangement | Cold open after an install | Slowest frame after the first, after an install | Cold open, later launch | Slowest frame after the first, later launch |
@@ -209,6 +209,14 @@ clip (`docs/not-yet.md`).
 and nothing and the kept pipelines miss it in all three; the kept pipelines add nothing to the warm-up. So the
 program keeps the warm-up alone (`FirstUse::KEPT_ARRANGEMENT`), `FIRST_USE_SLOWEST_FRAME_MILLISECONDS` is held, and
 `FIRST_USE_LATER_LAUNCH_SLOWEST_FRAME_MILLISECONDS` holds in every arrangement.
+
+After these runs the warm-up's slide shut gained slivers of 4.7, 1.5 and 0.4 px at 215, 235 and 245 ms, beside
+8.3 px at 200 ms and the sidebar gone at 350 ms, 20 views in all, for the frame on the Mac in which the notes sidebar
+vanishes (below); a build of 18 views without the point at 350 ms was measured first. One
+`first-use` run with the kept arrangement set to both, for the names of the programs, and 30 more views of the notes
+sidebar sliding shut every 2 ms from 200 to 258 ms: in each of its 5 launches after an install the 0.4 px sliver
+compiled the two programs the third run had compiled after the warm-up, and nothing compiled after the 18 views, nor
+after the warm-up ended. Its slowest frame after the first was 25.5 ms after an install and 22.4 ms later. `first-use` runs of the warm-up alone, as the program keeps it, held both budgets with 18 views, the slowest frame after the first 19.2 ms (18.8 to 24.6) after an install and 20.0 ms (18.6 to 22.5) later, and with the 20 views, 21.0 ms (19.4 to 22.9) after an install and 20.2 ms (19.5 to 21.1) later.
 
 ## On the Mac
 
@@ -319,6 +327,37 @@ frame there. The cold open is the median, from the fastest to the slowest.
   each).
 - An earlier run on 5 December 2026 lost the warm-up frame's launches after the first two to windows that opened off
   the agent display (`docs/machines.md`); the table is from the run after, which counted all ten.
+
+### A first use on the Mac with the app's views warmed up
+
+Measured on 5 December 2026 by #497 with `tools/first-use-mac.sh nothing warm-up`, three runs at one sitting, on the
+same Mac, display, library and launches as above, at a load average of 4.6 to 6.1. The macOS host warms up as the
+Linux host does, once its first frame is presented, one of the app's 20 views a step from a run loop source while the
+app wants no layout and no frame, each drawn off the screen into a texture like the layer's (`BGRA8Unorm`) at the
+window's size and scale. Each cell lists each launch's slowest frame after the first, the app's part and the drawing
+on the main thread, in milliseconds; the cold opens' medians were 716 to 729 ms after an install and 216 to 224 ms
+later, alike in both arrangements.
+
+| Run | Arrangement | After an install | Later |
+|---|---|---|---|
+| 1 | Nothing | 126.1, 114.0, 136.1, 112.5, 114.8 | 115.3, 115.6, 7.3, 10.0, 9.7 |
+| 1 | The warm-up | 6.8, 34.7, 6.4, 8.8, 6.9 | 6.3, 7.8, 8.2, 37.1, 36.4 |
+| 2 | Nothing | 117.2, 116.1, 114.3, 114.0, 113.7 | 173.5, 9.9, 8.3, 6.9, 40.1 |
+| 2 | The warm-up | 6.7, 8.4, 6.8, 6.5, 21.2 | 13.5, 10.1, 8.7, 10.7, 8.5 |
+| 3 | Nothing | 130.1, 112.4, 135.7, 119.3, 118.5 | 6.6, 7.0, 11.8, 11.0, 12.9 |
+| 3 | The warm-up | 13.9, 26.7, 6.5, 12.8, 7.5 | 6.2, 10.2, 8.8, 79.4, 6.8 |
+
+- After an install the warm-up takes away the notes sidebar's first opening's stutter: no frame's drawing is over two
+  refreshes in its 15 launches, against every launch with nothing. The one frame over, 34.7 ms, was 32.8 ms of the
+  app's own part late in the trace. The warm-up's steps took 117 to 124 ms for the first view and up to 65 ms for
+  others while Metal compiled, on the main thread, between frames of the idle app.
+- Later, four launches with nothing and one with the warm-up drew one frame of 40 to 174 ms, each the frame in which the
+  notes sidebar vanishes as it slides shut, the main thread drawing it while the graphics card took about 4 ms of it.
+  In the launch with the warm-up every warm-up step took 0.6 to 4.5 ms, so Metal held all 20 views' pipelines, and yet
+  that frame took 79.4 ms; why is not found (`docs/not-yet.md`). The other two later frames over were 35.9 ms of the
+  app's own part, and 36.0 ms of drawing late in the trace.
+- Before the point at 350 ms joined the slivers, a build of 18 views drew that vanishing frame in 41 to 58 ms in all 15
+  launches after an install of three runs; the build of 14 views, without the slivers, in 1 of 5 (78.0 ms).
 
 ## In the iOS simulator
 
