@@ -109,12 +109,25 @@ fn row_with_pixels_changed(changed: usize) -> Vec<u8> {
 }
 
 #[test]
-fn a_frame_drawn_on_the_graphics_card_may_have_as_many_as_the_counted_pixels_differ_by_any_amount() {
+fn a_frame_drawn_on_the_graphics_card_may_have_as_many_as_the_counted_pixels_differ_by_any_amount()
+{
     let stored = row_with_pixels_changed(0);
 
-    assert!(alike(&stored, &row_with_pixels_changed(995), DrawnOn::GraphicsCard));
-    assert!(!alike(&stored, &row_with_pixels_changed(996), DrawnOn::GraphicsCard));
-    assert!(!alike(&stored, &row_with_pixels_changed(1), DrawnOn::Processor));
+    assert!(alike(
+        &stored,
+        &row_with_pixels_changed(995),
+        DrawnOn::GraphicsCard
+    ));
+    assert!(!alike(
+        &stored,
+        &row_with_pixels_changed(996),
+        DrawnOn::GraphicsCard
+    ));
+    assert!(!alike(
+        &stored,
+        &row_with_pixels_changed(1),
+        DrawnOn::Processor
+    ));
 }
 
 #[test]

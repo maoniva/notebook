@@ -259,8 +259,12 @@ impl GraphicsCardRenderer {
         if surface.readable {
             surface.last_frame = Some(read_back(&mut skia_surface, frame_size)?);
         }
-        flush_for_presenting(&mut self.context, &mut skia_surface, self.device.queue_family())
-            .map_err(NotPresented::Refused)?;
+        flush_for_presenting(
+            &mut self.context,
+            &mut skia_surface,
+            self.device.queue_family(),
+        )
+        .map_err(NotPresented::Refused)?;
         drop(skia_surface);
         match swapchain.present(acquired) {
             Ok(make_again) => {
@@ -389,7 +393,12 @@ fn rgba_info(size: FrameSize) -> ImageInfo {
 fn read_back(skia_surface: &mut Surface, size: FrameSize) -> Result<Image, NotPresented> {
     let mut image = Image::blank(ImageSize::from(size));
     let row_bytes = usize::from(size.width) * 4;
-    if skia_surface.read_pixels(&rgba_info(size), image.premultiplied_rgba_mut(), row_bytes, (0, 0)) {
+    if skia_surface.read_pixels(
+        &rgba_info(size),
+        image.premultiplied_rgba_mut(),
+        row_bytes,
+        (0, 0),
+    ) {
         Ok(image)
     } else {
         Err(NotPresented::Refused(

@@ -3,7 +3,7 @@ use drawing::{
 };
 use drawing_skia::{CardChoice, Image, ImageSize, ProcessorRenderer, RendererPreparation};
 use geometry::{Point, Rect, Scale, Scaling, Size};
-use stored_images::{DrawnOn, pixels_differing, pixels_alike};
+use stored_images::{DrawnOn, pixels_alike, pixels_differing};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
 use crate::emoji::{emoji_in_both_appearances, emoji_lines, fonts_with_emoji};

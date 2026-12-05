@@ -6,8 +6,7 @@ use super::device::VulkanDevice;
 use super::window_surface::{WindowHandles, make_window_surface};
 
 const FORMATS_DRAWN: [vk::Format; 2] = [vk::Format::B8G8R8A8_UNORM, vk::Format::R8G8B8A8_UNORM];
-// Skia wraps an image as a surface only when it can also copy into it, and reads a frame back by copying from it.
-const IMAGE_USAGE: vk::ImageUsageFlags = vk::ImageUsageFlags::from_raw(
+const USAGE_SKIA_WRAPS_AND_READS_BACK: vk::ImageUsageFlags = vk::ImageUsageFlags::from_raw(
     vk::ImageUsageFlags::COLOR_ATTACHMENT.as_raw()
         | vk::ImageUsageFlags::TRANSFER_SRC.as_raw()
         | vk::ImageUsageFlags::TRANSFER_DST.as_raw(),
@@ -194,7 +193,7 @@ impl Swapchain {
             .image_color_space(chosen.format.color_space)
             .image_extent(chosen.extent)
             .image_array_layers(1)
-            .image_usage(IMAGE_USAGE)
+            .image_usage(USAGE_SKIA_WRAPS_AND_READS_BACK)
             .image_sharing_mode(vk::SharingMode::EXCLUSIVE)
             .pre_transform(chosen.transform)
             .composite_alpha(chosen.composite_alpha)
@@ -212,7 +211,7 @@ impl Swapchain {
         self.images = unsafe { self.device_functions.get_swapchain_images(self.handle) }
             .map_err(|error| format!("the swapchain has no images: {error}"))?;
         self.format = chosen.format.format;
-        self.usage = IMAGE_USAGE;
+        self.usage = USAGE_SKIA_WRAPS_AND_READS_BACK;
         self.extent = chosen.extent;
         Ok(())
     }
@@ -233,9 +232,12 @@ impl Swapchain {
         let capabilities =
             capabilities.map_err(|error| format!("the surface has no capabilities: {error}"))?;
         let formats = formats.map_err(|error| format!("the surface lists no formats: {error}"))?;
-        if !capabilities.supported_usage_flags.contains(IMAGE_USAGE) {
+        if !capabilities
+            .supported_usage_flags
+            .contains(USAGE_SKIA_WRAPS_AND_READS_BACK)
+        {
             return Err(format!(
-                "the window's images cannot be made for {IMAGE_USAGE:?}, only {:?}",
+                "the window's images cannot be made for {USAGE_SKIA_WRAPS_AND_READS_BACK:?}, only {:?}",
                 capabilities.supported_usage_flags
             ));
         }
@@ -308,7 +310,10 @@ impl Swapchain {
         // SAFETY: the surface is alive and on the device's instance, and the call only reads about it.
         let capabilities = unsafe {
             self.surface_functions
-                .get_physical_device_surface_capabilities(self.device.physical_device(), self.surface)
+                .get_physical_device_surface_capabilities(
+                    self.device.physical_device(),
+                    self.surface,
+                )
         }
         .map_err(SwapchainFailure::of)?;
         let window_extent = capabilities.current_extent;
@@ -367,11 +372,19 @@ struct Chosen {
 fn format_drawn(formats: &[vk::SurfaceFormatKHR]) -> Result<vk::SurfaceFormatKHR, String> {
     FORMATS_DRAWN
         .into_iter()
-        .find_map(|drawn| formats.iter().find(|offered| offered.format == drawn).copied())
+        .find_map(|drawn| {
+            formats
+                .iter()
+                .find(|offered| offered.format == drawn)
+                .copied()
+        })
         .ok_or_else(|| {
             format!(
                 "this window takes none of the formats drawn, {FORMATS_DRAWN:?}, only {:?}",
-                formats.iter().map(|offered| offered.format).collect::<Vec<_>>()
+                formats
+                    .iter()
+                    .map(|offered| offered.format)
+                    .collect::<Vec<_>>()
             )
         })
 }

@@ -61,7 +61,8 @@ impl VulkanDevice {
     /// Returns what failed when Vulkan cannot be loaded, or no device of the choice can draw.
     pub fn new(choice: CardChoice) -> Result<Self, String> {
         // SAFETY: loading the Vulkan loader runs its library's initialisers, which only set up its own state.
-        let entry = unsafe { Entry::load() }.map_err(|error| format!("no Vulkan loader: {error}"))?;
+        let entry =
+            unsafe { Entry::load() }.map_err(|error| format!("no Vulkan loader: {error}"))?;
         let (instance, window_surface_extensions) = make_instance(&entry)?;
         match open_device(&instance, choice) {
             Ok(opened) => Ok(Self {

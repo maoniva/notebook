@@ -71,13 +71,14 @@ fn the_program_refuses_an_unknown_option_and_makes_nothing() {
     assert!(!home.join(".local").exists());
 }
 
-#[cfg(target_os = "linux")]
 #[test]
-fn skia_s_licence_notice_lies_beside_the_program_on_linux() {
+fn skia_s_licence_notice_lies_beside_the_program() {
     let program = Path::new(env!("CARGO_BIN_EXE_notebook-desktop"));
     let licences = std::fs::read_to_string(program.with_file_name("LICENSES.txt"))
         .expect("a licences file lies beside the program");
 
-    assert!(licences.starts_with("Notebook draws with Skia, under this licence:\n\nCopyright (c) 2011 Google Inc."));
+    assert!(licences.starts_with(
+        "Notebook draws with Skia, under this licence:\n\nCopyright (c) 2011 Google Inc."
+    ));
     assert!(licences.contains("Neither the name of the copyright holder nor the names of its"));
 }

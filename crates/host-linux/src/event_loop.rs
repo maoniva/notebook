@@ -28,7 +28,6 @@ use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
 use host_shared::FrameLog;
 
-
 /// Opens one window and runs `app` in it until the app closes it.
 ///
 /// The graphics card is made ready on a thread of its own while the window opens, and the app is started once the
