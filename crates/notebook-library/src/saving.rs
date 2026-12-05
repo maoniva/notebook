@@ -420,9 +420,10 @@ impl Saving {
     }
 
     /// Puts the next save off until a refused save made at `now` would be tried again, for a save that cannot be
-    /// sent.
+    /// sent, while an edit or a text size is unsaved; with nothing unsaved, no save waits.
     pub fn put_off(&mut self, now: Time) {
-        self.retry_at = Some(now.after(SAVE_RETRY_DELAY));
+        let holds_unsaved = !self.unsaved.is_empty() || self.unsaved_text_size.is_some();
+        self.retry_at = holds_unsaved.then(|| now.after(SAVE_RETRY_DELAY));
     }
 
     /// Makes what every save sent and not answered yet holds unsaved again, as if storage refused each, for when no
