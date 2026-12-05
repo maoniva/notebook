@@ -23,7 +23,7 @@ pub enum TextCaretLook {
     /// As always: nothing floats.
     Usual,
     /// Nearly transparent, as the floating caret is close enough to stand for it.
-    Faded,
+    Faint,
     /// Grey and opaque, as a ghost of where the text will take the floating caret.
     Ghost,
 }
@@ -135,7 +135,7 @@ impl FloatingCaret {
         if distance > GHOST_CARET_DISTANCE {
             TextCaretLook::Ghost
         } else {
-            TextCaretLook::Faded
+            TextCaretLook::Faint
         }
     }
 

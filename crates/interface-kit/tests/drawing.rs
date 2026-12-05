@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use drawing::{Colour, DisplayItem, DisplayList, PathStep, RoundedRectShadow};
+use drawing::{Colour, DisplayItem, DisplayList, Group, PathStep, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, PointerPhase};
 use interface_kit::{Button, Picture, PictureStep, Row, RowItem, Theme};
@@ -19,7 +19,7 @@ enum Drawn {
         inside: Option<usize>,
     },
     Clip(Rect, f32, Vec<Self>),
-    Faded(u8, Vec<Self>),
+    Group(u8, Vec<Self>),
 }
 
 const fn ink(alpha: u8) -> Colour {
@@ -85,13 +85,20 @@ fn drawn_items(items: &[DisplayItem], controls: &[Rect]) -> Vec<Drawn> {
                 corner_radius,
                 items,
             } => Drawn::Clip(*rect, *corner_radius, drawn_items(items.items(), controls)),
-            DisplayItem::Faded { opacity, items } => {
-                Drawn::Faded(*opacity, drawn_items(items.items(), controls))
+            DisplayItem::Group(group) => {
+                assert_eq!(
+                    Group::new(DisplayList::new()).faded(group.opacity),
+                    Group {
+                        items: DisplayList::new(),
+                        ..group.clone()
+                    },
+                    "a row of controls draws a group only to fade it"
+                );
+                Drawn::Group(group.opacity, drawn_items(group.items.items(), controls))
             }
             DisplayItem::FillRectFadingDown { .. } | DisplayItem::FillRectFadingUp { .. } => {
                 panic!("a row of controls draws no fade into the paper")
             }
-            DisplayItem::Scaled { .. } => panic!("a row of controls draws nothing scaled"),
         })
         .collect()
 }
@@ -345,7 +352,7 @@ fn a_faded_row_is_the_whole_row_laid_over_what_is_behind_at_part_of_its_opacity(
     let mut faded = DisplayList::new();
     row.draw_faded(128, &mut faded);
     assert_eq!(faded.items().len(), 1);
-    let DisplayItem::Faded { opacity, items } = &faded.items()[0] else {
+    let DisplayItem::Group(Group { opacity, items, .. }) = &faded.items()[0] else {
         panic!(
             "expected the row in one faded item, not {:?}",
             faded.items()[0]

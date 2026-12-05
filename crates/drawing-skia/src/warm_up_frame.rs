@@ -1,5 +1,5 @@
 use drawing::{
-    Colour, DisplayItem, DisplayList, FontData, FrameSize, Glyph, GlyphRun, Path, PathStep,
+    Colour, DisplayItem, DisplayList, FontData, FrameSize, Glyph, GlyphRun, Group, Path, PathStep,
     RoundedRectShadow,
 };
 use geometry::{Point, Rect, Scaling, Size};
@@ -87,14 +87,8 @@ fn nested_groups() -> DisplayItem {
         items: clipped,
     });
     let mut scaled = DisplayList::new();
-    scaled.push(DisplayItem::Faded {
-        opacity: 128,
-        items: faded,
-    });
-    DisplayItem::Scaled {
-        scaling: Scaling::new(Point::new(24.0, 24.0), 0.75),
-        items: scaled,
-    }
+    scaled.push(DisplayItem::Group(Group::new(faded).faded(128)));
+    DisplayItem::Group(Group::new(scaled).scaled(Scaling::new(Point::new(24.0, 24.0), 0.75)))
 }
 
 fn glyph_run(font: &FontData, index: usize) -> GlyphRun {

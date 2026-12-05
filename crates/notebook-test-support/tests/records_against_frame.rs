@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use drawing::{Colour, DisplayItem, DisplayList, GlyphRun};
+use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Group};
 use geometry::{Point, Rect};
 use host_contract::Frame;
 use host_test::TestHost;
@@ -62,14 +62,10 @@ fn items_changed(
                 corner_radius: *corner_radius,
                 items: items_changed(items, change),
             }),
-            DisplayItem::Faded { opacity, items } => Some(DisplayItem::Faded {
-                opacity: *opacity,
-                items: items_changed(items, change),
-            }),
-            DisplayItem::Scaled { scaling, items } => Some(DisplayItem::Scaled {
-                scaling: *scaling,
-                items: items_changed(items, change),
-            }),
+            DisplayItem::Group(group) => Some(DisplayItem::Group(Group {
+                items: items_changed(&group.items, change),
+                ..group.clone()
+            })),
             other => change(other),
         };
         if let Some(kept) = kept {

@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Scaling};
 use interface_kit::BarLook;
 
@@ -34,18 +34,9 @@ impl Toolbar {
         }
         let mut items = DisplayList::new();
         self.draw_whole(&mut items);
-        if scaling.is_none() {
-            display_list.push(DisplayItem::Faded { opacity, items });
-            return;
-        }
-        let scaled = DisplayItem::Scaled { scaling, items };
-        if opacity == u8::MAX {
-            display_list.push(scaled);
-            return;
-        }
-        let mut items = DisplayList::new();
-        items.push(scaled);
-        display_list.push(DisplayItem::Faded { opacity, items });
+        display_list.push(DisplayItem::Group(
+            Group::new(items).scaled(scaling).faded(opacity),
+        ));
     }
 
     fn draw_whole(&self, display_list: &mut DisplayList) {

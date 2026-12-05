@@ -33,8 +33,7 @@ struct KindsOfItem {
     glyph_run: Held,
     stroke_path: Held,
     clip: Held,
-    faded: Held,
-    scaled: Held,
+    group: Held,
 }
 
 impl KindsOfItem {
@@ -52,13 +51,9 @@ impl KindsOfItem {
                     self.clip = Held::Yes;
                     self.note(items);
                 }
-                DisplayItem::Faded { items, .. } => {
-                    self.faded = Held::Yes;
-                    self.note(items);
-                }
-                DisplayItem::Scaled { items, .. } => {
-                    self.scaled = Held::Yes;
-                    self.note(items);
+                DisplayItem::Group(group) => {
+                    self.group = Held::Yes;
+                    self.note(&group.items);
                 }
             }
         }
@@ -80,8 +75,7 @@ fn the_warm_up_frame_holds_every_kind_of_display_item() {
             glyph_run: Held::Yes,
             stroke_path: Held::Yes,
             clip: Held::Yes,
-            faded: Held::Yes,
-            scaled: Held::Yes,
+            group: Held::Yes,
         }
     );
 }

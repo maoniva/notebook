@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
+use drawing::{Colour, DisplayItem, DisplayList, Group, RoundedRectShadow};
 use geometry::Point;
 use host_contract::HostTime;
 use text_layout::TextColours;
@@ -60,7 +60,7 @@ impl Dialog {
                 display_list.push(item.clone());
             }
         } else {
-            display_list.push(DisplayItem::Faded { opacity, items });
+            display_list.push(DisplayItem::Group(Group::new(items).faded(opacity)));
         }
     }
 
@@ -117,10 +117,9 @@ impl Dialog {
                 items.push(item.clone());
             }
         } else {
-            items.push(DisplayItem::Faded {
-                opacity: DISABLED_OPACITY,
-                items: button_items,
-            });
+            items.push(DisplayItem::Group(
+                Group::new(button_items).faded(DISABLED_OPACITY),
+            ));
         }
         if self.focused == DialogPart::Button(index) {
             let width = f32::from(sizes.focus_ring_width);

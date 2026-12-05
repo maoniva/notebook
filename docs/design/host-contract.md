@@ -349,6 +349,16 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   rather than stretch it.
 - The display list covers the whole app area and starts by filling it with the background. Nothing outside the
   display list reaches the screen.
+- **Display items.** A display list holds fills, a fill that fades to clear, rounded rectangles and their shadows,
+  glyph runs, strokes, clips and groups, from back to front. A `Clip` draws its items only inside a rounded
+  rectangle. A `Group` holds its items in coordinates of its own and draws them turned about a point, scaled about a
+  point, both in its own coordinates, and moved by its offset into the coordinates of what holds it, as one picture
+  laid over what is behind it at its opacity. Groups nest, and clips and groups nest in each other.
+- **Layer groups.** A group with a `Layer` is a layer group: it carries a key, the same on every frame and unique
+  within one, a content number, which changes whenever its content does, and the rectangle its items cover in its own
+  coordinates. A renderer may keep a layer group as one image, and draws it otherwise exactly as the plain group with
+  the same items. Every renderer today draws every group straight through, and nothing makes a key yet
+  (`docs/design/components.md`).
 
 ### Who turns a display list into pixels
 
