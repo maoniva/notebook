@@ -13,7 +13,7 @@ use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::server_address::SyncServerAddress;
-use crate::server_socket::{ServerSocket, SocketStopper};
+use crate::server_socket::{PING_INTERVAL, ServerSocket, SocketStopper};
 use crate::tls::crypto_provider;
 
 /// What every request says it comes from. `workers.dev` refuses some libraries' own agents before the Worker runs.
@@ -38,13 +38,20 @@ const REPLY_CHARACTERS_KEPT_IN_A_FAILURE: usize = 200;
 pub struct NetworkServer {
     address: SyncServerAddress,
     agent: Agent,
+    ping_interval: Duration,
     sockets: Vec<Option<ServerSocket>>,
 }
 
 impl NetworkServer {
-    /// The server at `address`.
+    /// The server at `address`, whose sockets send the ping each time [`PING_INTERVAL`] passes with nothing sent.
     #[must_use]
     pub fn new(address: SyncServerAddress) -> Self {
+        Self::with_ping_interval(address, PING_INTERVAL)
+    }
+
+    /// The server at `address`, whose sockets send the ping each time `ping_interval` passes with nothing sent.
+    #[must_use]
+    pub fn with_ping_interval(address: SyncServerAddress, ping_interval: Duration) -> Self {
         let tls = TlsConfig::builder()
             .provider(TlsProvider::Rustls)
             .root_certs(RootCerts::PlatformVerifier)
@@ -61,6 +68,7 @@ impl NetworkServer {
         Self {
             address,
             agent,
+            ping_interval,
             sockets: Vec::new(),
         }
     }
@@ -255,7 +263,7 @@ impl SyncServer for NetworkServer {
     }
 
     fn open_socket(&mut self, signed: SignedIn) -> ServerAnswer<SocketId> {
-        let socket = ServerSocket::open(&self.address, signed)?;
+        let socket = ServerSocket::open(&self.address, signed, self.ping_interval)?;
         self.sockets.push(Some(socket));
         Ok(SocketId(self.sockets.len() as u64 - 1))
     }

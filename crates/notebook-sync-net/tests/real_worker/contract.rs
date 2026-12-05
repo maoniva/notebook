@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use notebook_sync_net::{NetworkServer, SyncServerAddress};
+use notebook_sync_net::{NetworkServer, PING_INTERVAL, SyncServerAddress};
 use sync_protocol::{
     AdmissionCounterReply, AdmissionRequest, ChallengeReply, ChallengeRequest, ClaimRequest,
     FetchReply, FetchRequest, LibraryId, LibraryReply, OkReply, PrepareReply, PullReply,
-    PullRequest, PushReply, PushRequest, ServerAnswer, ServerFailure, SessionReply, SessionRequest,
-    SignedIn, SocketEvent, SocketId, SyncServer, Timestamp,
+    PullRequest, PushReply, PushRequest, ServerAnswer, ServerFailure, ServerFrame, SessionReply,
+    SessionRequest, SignedIn, SocketEvent, SocketId, SyncServer, Timestamp,
 };
-use sync_test_server::contract::{ContractServer, EVERY_SCENARIO};
+use sync_test_server::contract::{ContractServer, EVERY_SCENARIO, founded_library};
 
 use crate::real_worker::worker_address;
 
@@ -19,10 +19,16 @@ pub struct WorkerOverNetwork {
 
 impl WorkerOverNetwork {
     pub fn new() -> Self {
+        Self::with_ping_interval(PING_INTERVAL)
+    }
+
+    /// The Worker over the network, whose sockets ping each time `ping_interval` passes.
+    pub fn with_ping_interval(ping_interval: Duration) -> Self {
         let address = worker_address();
         Self {
-            server: NetworkServer::new(
+            server: NetworkServer::with_ping_interval(
                 SyncServerAddress::parse(&address).expect("the Worker's address"),
+                ping_interval,
             ),
             address: address.trim_end_matches('/').to_owned(),
             lose_next_reply: false,
@@ -149,4 +155,24 @@ fn the_network_client_keeps_every_contract_scenario_with_the_worker() {
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scenario(&mut server)));
         assert!(ran.is_ok(), "{name} failed through the network client");
     }
+}
+
+/// No scenario uses this library, so the test of the ping meets none of theirs.
+const PING_LIBRARY: u8 = 200;
+
+#[test]
+fn a_socket_that_pings_every_200_ms_stays_open_across_several_pings() {
+    let mut server = WorkerOverNetwork::with_ping_interval(Duration::from_millis(200));
+    let signed = founded_library(&mut server, PING_LIBRARY);
+    let socket = server.open_socket(signed).expect("the socket opens");
+    let mut events = Vec::new();
+    for _ in 0..10 {
+        events.extend(server.socket_events(socket, Duration::from_millis(100)));
+    }
+    assert!(
+        events
+            .iter()
+            .all(|event| matches!(event, SocketEvent::Frame(ServerFrame::Ready { .. }))),
+        "{events:?}"
+    );
 }

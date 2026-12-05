@@ -9,5 +9,6 @@ mod real_worker;
 mod replies_of_a_bad_server;
 mod scripted_server;
 mod server_address;
+mod server_socket;
 mod sync_thread;
 mod test_clock;
