@@ -20,10 +20,10 @@ mod starter;
 mod sync_tables;
 
 pub use access::SyncAccess;
-pub use account::AccountRequest;
+pub use account::{AccountReply, AccountRequest};
 pub use key_items::library_key_of;
 pub use part_work::{
-    PartWorkAnswer, PushedRecord, ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork,
+    MergeReading, NoteLosingBlocks, PartWorkAnswer, PlaceRead, PushedRecord, QueuedRecord, ReadRecord, ReceiptRecord, RecordToRead, SyncPartWork,
     SyncPartWorkJob, SyncReceipt,
 };
 pub use payloads::{PayloadProblem, content_from_payload, payload};

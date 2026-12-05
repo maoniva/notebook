@@ -20,8 +20,9 @@ mod tls;
 use std::fmt;
 
 pub use backoff::Backoff;
-pub use engine_link::{AppOutbox, Arrival, ThreadLink};
+pub use engine_link::{AppOutbox, Arrival, SocketNews, ThreadLink};
 pub use network_server::NetworkServer;
+pub use server_socket::SocketStopper;
 pub use notebook_sync::SYNC_FILE_PART;
 pub use server_address::{AddressSource, NotAnAddress, SERVER_ADDRESS_VARIABLE, SyncServerAddress};
 pub use sync_thread::start_sync_thread;

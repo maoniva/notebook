@@ -25,8 +25,8 @@ pub use account::{
 };
 pub use base64url::{decode_base64url, encode_base64url};
 pub use device::{
-    ChallengeNonce, DeviceKey, DeviceRegistration, RegistrationProblem, SessionSignature, SignPub,
-    auth_message,
+    ChallengeNonce, DeviceKey, DeviceLabel, DevicePublicKey, DeviceRegistration, RegistrationProblem,
+    SessionSignature, SignPub, auth_message,
 };
 pub use envelope::Subkey;
 pub use frames::{
@@ -34,19 +34,19 @@ pub use frames::{
     UNAUTHORIZED_CLOSE_CODE,
 };
 pub use identifiers::{
-    DeviceId, LibraryId, RecordKind, RecordName, RefusalMessage, SessionToken, Writer,
+    DeviceId, LibraryId, NotAllowed, RecordKind, RecordName, RefusalMessage, SessionToken, Writer,
 };
-pub use json::{parse_json, to_json};
+pub use json::{ProtocolError, parse_json, to_json};
 pub use keys::{AdmissionProof, AdmissionVerifier, LibraryKey, SealingRoot};
 pub use limits::{CLIENT_PUSH_PAYLOAD_BYTES, PULL_PAGE_BYTES, PULL_PAGE_RECORDS, PUSH_RECORDS};
 pub use numbers::{
-    AdmissionCounter, CHALLENGE_LIFETIME, Generation, RetryAfter, SESSION_LIFETIME, Sequence,
-    Timestamp, Version,
+    AdmissionCounter, CHALLENGE_LIFETIME, Generation, Lifetime, OutOfRange, RetryAfter,
+    SESSION_LIFETIME, Sequence, Timestamp, Version,
 };
 pub use records::{
-    Cursor, FetchReply, FetchRequest, FetchResult, PullReply, PullRequest, PushReply, PushRequest,
+    BatchProblem, Cursor, FetchProblem, FetchReply, FetchRequest, FetchResult, PullReply, PullRequest, PushReply, PushRequest,
     PushResult, RecordDeletion, RecordPayload, RecordSave, SealedParent, ServerRecord,
 };
 pub use refusals::ErrorReply;
-pub use routes::{LibraryAction, Route};
+pub use routes::{Endpoint, LibraryAction, Method, Route};
 pub use server::{ServerAnswer, ServerFailure, SignedIn, SocketEvent, SocketId, SyncServer};
