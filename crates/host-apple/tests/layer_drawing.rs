@@ -65,6 +65,37 @@ fn a_frame_presented_on_the_layer_fills_its_rectangles_at_the_scale_and_leaves_t
     assert_eq!(pixel(&image, 0, 10), [0, 0, 0, 0]);
 }
 
+fn filled(colour: Colour) -> DisplayList {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(20.0, 10.0)),
+        colour,
+    });
+    display_list
+}
+
+#[test]
+fn the_last_frame_is_read_back_when_asked_for_and_is_the_last_one_presented() {
+    let mut drawing = layer_drawing();
+    drawing.keep_frames_readable();
+
+    for colour in [Colour::opaque(200, 0, 0), Colour::opaque(0, 0, 200)] {
+        drawing
+            .draw(&frame(filled(colour)), SIZE)
+            .expect("the frame is presented");
+    }
+    let first_read = drawing.last_frame().expect("the frame is read back");
+    let second_read = drawing.last_frame().expect("the frame is kept");
+    drawing
+        .draw(&frame(filled(Colour::opaque(0, 200, 0))), SIZE)
+        .expect("the frame is presented");
+    let after_another_frame = drawing.last_frame().expect("the frame is read back");
+
+    assert_eq!(pixel(&first_read, 39, 19), [0, 0, 200, 255]);
+    assert_eq!(pixel(&second_read, 39, 19), [0, 0, 200, 255]);
+    assert_eq!(pixel(&after_another_frame, 39, 19), [0, 200, 0, 255]);
+}
+
 #[test]
 fn a_layer_whose_frames_are_not_kept_readable_keeps_no_last_frame() {
     let mut drawing = layer_drawing();
