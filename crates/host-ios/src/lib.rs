@@ -59,7 +59,7 @@ pub use floating_caret::{
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
 pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
-pub use host_shared::FirstUse;
+pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use layout_pass_work::LayoutPassWork;
 pub use one_present_per_commit::{AfterCommit, OnePresentPerCommit, PresentChoice};

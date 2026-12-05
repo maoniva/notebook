@@ -1,5 +1,5 @@
-/// How many frames in a row the swapchain or Skia may refuse, two seconds at 60 Hz, before drawing again at once
-/// stops: the frame after is [`NotPresented::RefusedEveryTime`].
+/// How many frames in a row the swapchain or Skia refuse, two seconds at 60 Hz, before drawing again at once stops:
+/// the refusal that reaches this count is itself [`NotPresented::RefusedEveryTime`].
 pub const FRAMES_REFUSED_BEFORE_GIVING_UP: u32 = 120;
 
 /// Why a frame did not reach the window, which keeps the last frame presented there.

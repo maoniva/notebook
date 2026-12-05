@@ -276,7 +276,7 @@ frame there. The cold open is the median, from the fastest to the slowest.
 | The warm-up frame | First after an install | 750.4 ms, from 745.3 to 1178.3 | 110.9, 107.4, 122.5, 106.8, 108.5 ms |
 | The warm-up frame | Later | 266.6 ms, from 261.9 to 272.4 | 9.8, 10.0, 39.4, 88.4, 116.3 ms |
 
-- Kept: nothing, the Mac app's arrangement (`FirstUse::KEPT_ARRANGEMENT`, which `apps/desktop` uses). Neither arrangement holds a first use without a stutter:
+- Kept: nothing, the Mac app's arrangement (`FirstUseArrangement::KEPT`, which `apps/desktop` uses). Neither arrangement holds a first use without a stutter:
   after an install the slowest frame, 105 to 123 ms, is the first opening of the notes sidebar in both, while Metal
   compiles on the main thread what Skia asks of it. The warm-up frame draws for 328 to 337 ms before the window opens
   and does not take that frame away, and it adds about 50 ms to every later launch's cold open. The stutter is held

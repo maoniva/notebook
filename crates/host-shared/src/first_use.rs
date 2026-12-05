@@ -59,9 +59,6 @@ impl FirstUseArrangement {
 }
 
 impl FirstUse {
-    /// The name of [`FirstUseArrangement::KEPT`].
-    pub const KEPT_ARRANGEMENT: &str = FirstUseArrangement::KEPT.name();
-
     /// What `arrangement` does, with a warm-up frame drawn with `fonts`.
     #[must_use]
     pub fn arranged(arrangement: FirstUseArrangement, fonts: Vec<FontData>) -> Self {
@@ -80,12 +77,5 @@ impl FirstUse {
                 keep_pipelines: true,
             },
         }
-    }
-
-    /// The arrangement named `name`, for measuring each, with a warm-up frame drawn with `fonts`. Any other name is
-    /// none.
-    #[must_use]
-    pub fn arrangement_named(name: &str, fonts: Vec<FontData>) -> Option<Self> {
-        FirstUseArrangement::named(name).map(|arrangement| Self::arranged(arrangement, fonts))
     }
 }

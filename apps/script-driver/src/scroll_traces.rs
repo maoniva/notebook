@@ -7,9 +7,9 @@ use std::time::Instant;
 use geometry::Size;
 use host_contract::Frame;
 use host_driving::scroll_trace::{
-    FirstUse, FrameContents, MacScrollingBudgets, RunError, ScrollTrace, ScrollTraceError,
-    ScrollTraceOptions, WindowOptions, compare, named_scroll, note_frame_contents,
-    trace_native_scrolling, trace_scrolling,
+    FirstUse, FirstUseArrangement, FrameContents, MacScrollingBudgets, RunError, ScrollTrace,
+    ScrollTraceError, ScrollTraceOptions, WindowOptions, compare, named_scroll,
+    note_frame_contents, trace_native_scrolling, trace_scrolling,
 };
 use notebook_app::{DriftLog, NotebookApp, prepare_library_file, random_seed, wall_clock};
 use notebook_store_sqlite::start_storage_thread;
@@ -174,13 +174,13 @@ fn trace_app(library_file: &Path, options: ScrollTraceOptions) -> Result<(), Unt
     let app = NotebookApp::new(storage, library_file, wall_clock(), random_seed());
     let mut window = window_options("Notebook, scroll trace");
     window.frame_log = std::env::var_os(FRAME_LOG_VARIABLE).map(|_| program_started);
-    if let Ok(arrangement) = std::env::var(FIRST_USE_VARIABLE) {
-        window.first_use =
-            FirstUse::arrangement_named(&arrangement, app.font_data()).ok_or_else(|| {
-                Untraced::Setup(format!(
-                    "{FIRST_USE_VARIABLE} names no arrangement for a first use"
-                ))
-            })?;
+    if let Ok(name) = std::env::var(FIRST_USE_VARIABLE) {
+        let arrangement = FirstUseArrangement::named(&name).ok_or_else(|| {
+            Untraced::Setup(format!(
+                "{FIRST_USE_VARIABLE} names no arrangement for a first use"
+            ))
+        })?;
+        window.first_use = FirstUse::arranged(arrangement, app.font_data());
     }
     let traced = if window.frame_log.is_some() {
         WatchedNotebook::Logged(DriftLog::new(app, Box::new(std::io::stderr())))

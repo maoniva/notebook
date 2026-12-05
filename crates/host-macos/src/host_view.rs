@@ -484,6 +484,8 @@ impl HostContentView {
         if let Ok(mut running) = self.ivars().running.try_borrow_mut() {
             let Running { views, timing, .. } = &mut *running;
             views.report_frames_left(timing.frame_log.as_ref());
+        } else {
+            eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
         }
         if let Some(window) = self.window() {
             window.close();
