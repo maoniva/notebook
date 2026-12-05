@@ -154,7 +154,7 @@ fn note_ready(frame_log: Option<&FrameLog>, renderer: &GraphicsCardRenderer) {
         GraphicsCardPreparation {
             drawn_by: FramesDrawnBy::adapter(adapter.is_software_driver),
             device: times.device,
-            shaders: times.shaders,
+            renderer: times.shaders,
         },
         &format!(
             "adapter=\"{}\" driver=\"{}\" kept_pipelines={}",

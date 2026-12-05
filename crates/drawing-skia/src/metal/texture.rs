@@ -1,14 +1,11 @@
 use drawing::FrameSize;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_metal::{
-    MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTexture, MTLTextureDescriptor, MTLTextureUsage,
-};
+use objc2_metal::MTLTexture;
 
-use super::renderer::{GraphicsCardUnavailable, unavailable};
 use crate::Image;
 
-/// A Metal texture a frame is drawn onto: the texture of a layer's next drawable, or one off the screen.
+/// A Metal texture a frame is drawn onto, such as the texture of a layer's next drawable.
 ///
 /// When it is kept readable, the frame drawn onto it is read back to memory, for a driven window that saves the
 /// frames it presents.
@@ -38,29 +35,6 @@ impl MetalTexture {
             readable: false,
             drawn_image: None,
         }
-    }
-
-    pub(super) fn off_screen(
-        device: &ProtocolObject<dyn MTLDevice>,
-        size: FrameSize,
-    ) -> Result<Self, GraphicsCardUnavailable> {
-        // SAFETY: the width and height are at least 1 and within a u16, which every Metal device takes.
-        let descriptor = unsafe {
-            MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(
-                MTLPixelFormat::BGRA8Unorm,
-                usize::from(size.width.max(1)),
-                usize::from(size.height.max(1)),
-                false,
-            )
-        };
-        descriptor.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
-        descriptor.setStorageMode(MTLStorageMode::Private);
-        let texture = device
-            .newTextureWithDescriptor(&descriptor)
-            .ok_or_else(|| unavailable("the device made no texture off the screen"))?;
-        let mut off_screen = Self::new(texture);
-        off_screen.keep_readable(true);
-        Ok(off_screen)
     }
 
     /// Reads each frame drawn from now on back to memory, for [`Self::drawn_image`], or stops.

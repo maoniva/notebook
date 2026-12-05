@@ -534,8 +534,9 @@ Every step means what it means on the test host, with these differences:
 - `app area` cannot be taller or wider than the display the driven window opens on: the agent display on the Mac is
   1440 × 900 points, and `AppKit` keeps a window inside it, so a script that asks for more fails there
   (`docs/not-yet.md`).
-- Which renderer drew a frame: the graphics card target (vello_gpu) on both desktop hosts, on the Mac's graphics card
-  and, under Xvfb on Linux, on the software driver; the driven window reads each frame back after presenting it. The
+- Which renderer drew a frame: on the Mac, Skia's Ganesh on Metal (`drawing-skia`), on its graphics card; on Linux,
+  under Xvfb, the graphics card target of `drawing-vello` (vello_gpu) on the software driver. The driven window reads
+  each frame back after presenting it. The
   stored images and the test host are drawn by Skia's processor target (`drawing-skia`), with no graphics card and
   no driver. Until the Linux host draws with Skia too, `drive`, `end-to-end` and `screenshot` on Linux compare
   vello's frames with Skia's stored images, and their frame comparisons fail; none of them is part of `verify`
@@ -566,8 +567,9 @@ runner and the script driver both call it; 3.1's counted pixel rule replaces it 
   The sizes and colour types are the same in both. A script host says which renderer drew its frames
   (`ScriptHost::frames_drawn_on`), not how far they may differ.
 - **Skipped on the Mac.** A stored image holds FreeType's glyphs, and on the Mac Core Text draws them, so no frame of
-  the macOS host's driven window can match one. There `drive` skips every `expect frame like` and `expect over the
-  selection like` and passes the step (`ScriptHost::skip_stored_image`), keeps every other expectation, writes each
+  the macOS host's driven window can match one. There `drive` skips the comparison of every `expect frame like` and
+  `expect over the selection like` (`ScriptHost::skip_stored_image`), which still fails when no frame has been drawn,
+  keeps every other expectation, writes each
   skip in the script's report, and counts the skips in its last line: `stored images skipped, since Core Text draws
   the glyphs: <n>`.
 - **The number outside Rust.** `cargo run -p stored-images --bin graphics-card-channel-difference` prints it, for a

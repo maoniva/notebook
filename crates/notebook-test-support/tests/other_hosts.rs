@@ -425,6 +425,27 @@ fn a_host_that_skips_stored_images_passes_a_frame_unlike_its_stored_image_and_is
 }
 
 #[test]
+fn a_host_that_skips_stored_images_still_fails_a_frame_like_one_before_any_frame_is_drawn() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/watched.script");
+    let drawn = DrawnImage {
+        nudge: 0,
+        drawn_on: DrawnOn::GraphicsCard,
+        skips_stored_images: true,
+    };
+    let text = FIRST_FRAME_SCRIPT.replace("refresh\n", "");
+
+    let (result, _, _) = run_on_watched_host_drawing(&script, &text, None, Some(drawn));
+
+    assert_eq!(
+        result,
+        Err(format!(
+            "{}:6: expected a frame like small-library-first-frame, but no frame has been drawn",
+            script.display()
+        ))
+    );
+}
+
+#[test]
 fn another_host_passes_over_a_page_of_controls_and_says_so() {
     let text = "controls menu\nhost linux desktop\napp area 400 by 300\n\nrefresh\n";
     let mut opened = 0;

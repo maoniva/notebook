@@ -23,16 +23,17 @@ impl FramesDrawnBy {
     }
 }
 
-/// What preparing the graphics card gave: what draws the frames, and how long making its `device` and compiling its
-/// `shaders` took.
+/// What preparing the graphics card gave: what draws the frames, and how long making its `device` and then its
+/// `renderer` took.
 #[derive(Clone, Copy, Debug)]
 pub struct GraphicsCardPreparation {
     /// What draws the frames.
     pub drawn_by: FramesDrawnBy,
     /// How long making the device took.
     pub device: Duration,
-    /// How long compiling the shaders took.
-    pub shaders: Duration,
+    /// How long making the renderer took once the device was made: compiling vello's shaders on Linux, making Skia's
+    /// context on the Mac and the iPhone.
+    pub renderer: Duration,
 }
 
 /// The log a host writes for measuring: a line for each step of opening and each frame presented, with the time
@@ -146,16 +147,16 @@ impl FrameLog {
         let GraphicsCardPreparation {
             drawn_by,
             device,
-            shaders,
+            renderer,
         } = preparation;
         let separator = if details.is_empty() { "" } else { " " };
         let software_driver = drawn_by == FramesDrawnBy::SoftwareDriver;
         self.happening(
             "graphics card ready",
             &format!(
-                "software_driver={software_driver} {details}{separator}device_ms={:.3} shaders_ms={:.3}",
+                "software_driver={software_driver} {details}{separator}device_ms={:.3} renderer_ms={:.3}",
                 milliseconds(device),
-                milliseconds(shaders)
+                milliseconds(renderer)
             ),
         );
     }

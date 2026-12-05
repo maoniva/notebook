@@ -45,7 +45,7 @@ fn graphics_card_ready_lines(drawn_by: FramesDrawnBy, details: &str) -> Vec<Stri
         GraphicsCardPreparation {
             drawn_by,
             device: Duration::from_millis(12),
-            shaders: Duration::from_micros(3_500),
+            renderer: Duration::from_micros(3_500),
         },
         details,
     );
@@ -58,7 +58,7 @@ fn graphics_card_ready_says_frames_are_drawn_on_the_graphics_card_right_after_it
         graphics_card_ready_lines(FramesDrawnBy::GraphicsCard, "adapter=\"Intel(R) Graphics\""),
         [
             "graphics card ready: software_driver=false adapter=\"Intel(R) Graphics\" device_ms=12.000 \
-             shaders_ms=3.500"
+             renderer_ms=3.500"
         ]
     );
 }
@@ -67,6 +67,6 @@ fn graphics_card_ready_says_frames_are_drawn_on_the_graphics_card_right_after_it
 fn graphics_card_ready_says_frames_are_drawn_on_the_software_driver_with_no_details() {
     assert_eq!(
         graphics_card_ready_lines(FramesDrawnBy::SoftwareDriver, ""),
-        ["graphics card ready: software_driver=true device_ms=12.000 shaders_ms=3.500"]
+        ["graphics card ready: software_driver=true device_ms=12.000 renderer_ms=3.500"]
     );
 }

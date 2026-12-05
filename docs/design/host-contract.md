@@ -1102,8 +1102,8 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 - **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose `CAMetalLayer` is
   a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit,
   as the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while
-  UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs vello_gpu as it
-  is, with no patch. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
+  UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs Skia's Ganesh as
+  it does the Mac's. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
   `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the
   first layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with

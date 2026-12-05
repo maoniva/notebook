@@ -31,7 +31,7 @@ impl std::fmt::Display for GraphicsCardUnavailable {
 
 impl std::error::Error for GraphicsCardUnavailable {}
 
-pub(super) fn unavailable(reason: impl std::fmt::Display) -> GraphicsCardUnavailable {
+fn unavailable(reason: impl std::fmt::Display) -> GraphicsCardUnavailable {
     GraphicsCardUnavailable {
         reason: reason.to_string(),
     }
@@ -125,19 +125,6 @@ impl GraphicsCardRenderer {
             name: self.device.name().to_string(),
             is_software_driver: false,
         }
-    }
-
-    /// A texture off the screen of `size` device pixels, kept readable, for a check of the pixels the graphics card
-    /// draws.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`GraphicsCardUnavailable`] when the device makes no texture.
-    pub fn off_screen_texture(
-        &self,
-        size: FrameSize,
-    ) -> Result<MetalTexture, GraphicsCardUnavailable> {
-        MetalTexture::off_screen(&self.device, size)
     }
 }
 

@@ -365,7 +365,7 @@ fn note_graphics_card_ready(frame_log: &FrameLog, renderer: &GraphicsCardRendere
         GraphicsCardPreparation {
             drawn_by: FramesDrawnBy::adapter(renderer.adapter().is_software_driver),
             device: times.device,
-            shaders: times.context,
+            renderer: times.context,
         },
         "",
     );

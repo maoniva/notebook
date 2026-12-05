@@ -411,6 +411,11 @@ impl ScriptRun {
     }
 
     fn check_frame_like(&mut self, name: &str) -> Result<(), String> {
+        if !self.host.has_drawn_frame() {
+            return Err(format!(
+                "expected a frame like {name}, but no frame has been drawn"
+            ));
+        }
         if self.host.skip_stored_image(name) {
             return Ok(());
         }

@@ -40,7 +40,7 @@ display list into pixels", holds the seam.
   driver. It is slow, and it is what the app runs on in a virtual X screen: Xvfb has no DRI3, and Mesa's Intel driver
   needs it to present ("No DRI3 support detected").
 - **The frame log says so.** `graphics card ready: <times> software_driver=true|false adapter="..." driver="..."
-  kept_pipelines=... device_ms= shaders_ms=`, with the field `software_driver` written by `FrameLog` right after the
+  kept_pipelines=... device_ms= renderer_ms=`, with the field `software_driver` written by `FrameLog` right after the
   times, which `input-method` reads, for each renderer made, and `drawing with the software driver: <why>`
   before the second one.
 - **No software driver either.** The program stops with "the graphics card cannot draw". Drawing on the processor
@@ -58,7 +58,8 @@ display list into pixels", holds the seam.
   device before it compiles its shaders, and writes the cache back after, only when it changed, through a file it
   renames into place. wgpu checks the file's header against the adapter and driver and ignores a file that does not
   match, so a driver update compiles everything once more. Losing the folder costs one slower launch.
-- **On the Mac** wgpu 30 keeps no pipelines on Metal; the field is passed and not read (`docs/not-yet.md`).
+- **On the Mac** the host draws with Skia on Metal (ADR 0020), which is given no cache of its compiled pipelines;
+  the field is passed and not read (`docs/not-yet.md`).
 
 ## How each task runs
 

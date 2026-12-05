@@ -45,3 +45,13 @@ skia-safe = "=0.157.0"
 skia-safe = "=0.157.0"
 stored-images = { path = "../stored-images" }
 text-layout = { path = "../text-layout" }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+objc2-metal = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "MTLAllocation",
+    "MTLDevice",
+    "MTLPixelFormat",
+    "MTLResource",
+    "MTLTexture",
+] }

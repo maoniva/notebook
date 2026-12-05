@@ -117,20 +117,23 @@ impl LayerDrawing {
         texture.keep_readable(self.frames_readable);
         self.draw_onto(&frame.display_list, frame.scale, &mut texture)?;
         drawables.push(drawable);
+        let nothing_over = frame.over_selection.items().is_empty();
+        if let Some(over) = self.over_selection.clone()
+            && !nothing_over
+        {
+            fit_layer(&over, frame.scale, size);
+            let (drawable, mut texture) = next_texture(&over)?;
+            self.draw_onto(&frame.over_selection, frame.scale, &mut texture)?;
+            drawables.push(drawable);
+        }
+        self.present(&drawables)?;
+        if let Some(over) = &self.over_selection {
+            over.setHidden(nothing_over);
+        }
         if self.frames_readable {
             self.last_frame = texture.drawn_image().cloned();
         }
-        if let Some(over) = self.over_selection.clone() {
-            let nothing_over = frame.over_selection.items().is_empty();
-            over.setHidden(nothing_over);
-            if !nothing_over {
-                fit_layer(&over, frame.scale, size);
-                let (drawable, mut texture) = next_texture(&over)?;
-                self.draw_onto(&frame.over_selection, frame.scale, &mut texture)?;
-                drawables.push(drawable);
-            }
-        }
-        self.present(&drawables)
+        Ok(())
     }
 
     fn draw_onto(

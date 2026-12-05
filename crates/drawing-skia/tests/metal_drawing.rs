@@ -3,6 +3,9 @@ use std::path::Path;
 use drawing::{Colour, DisplayItem, DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{GraphicsCardRenderer, Image, MetalTexture, RendererPreparation};
 use geometry::{Point, Rect, Scale, Size};
+use objc2_metal::{
+    MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor, MTLTextureUsage,
+};
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 const APPLE_COLOR_EMOJI: &str = "/System/Library/Fonts/Apple Color Emoji.ttc";
@@ -17,10 +20,30 @@ fn renderer() -> GraphicsCardRenderer {
         .expect("the Mac's graphics card draws")
 }
 
-fn drawn(renderer: &mut GraphicsCardRenderer, display_list: &DisplayList, scale: f32) -> Image {
-    let mut texture = renderer
-        .off_screen_texture(SIZE)
+fn off_screen_texture(renderer: &GraphicsCardRenderer) -> MetalTexture {
+    // SAFETY: the texture is 40 by 20 pixels, far within the largest 2D texture of every Metal device, 8192 pixels
+    // on the oldest, in a pixel format every device can draw onto.
+    let descriptor = unsafe {
+        MTLTextureDescriptor::texture2DDescriptorWithPixelFormat_width_height_mipmapped(
+            MTLPixelFormat::BGRA8Unorm,
+            usize::from(SIZE.width),
+            usize::from(SIZE.height),
+            false,
+        )
+    };
+    descriptor.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
+    descriptor.setStorageMode(MTLStorageMode::Private);
+    let texture = renderer
+        .device()
+        .newTextureWithDescriptor(&descriptor)
         .expect("the graphics card makes a texture");
+    let mut texture = MetalTexture::new(texture);
+    texture.keep_readable(true);
+    texture
+}
+
+fn drawn(renderer: &mut GraphicsCardRenderer, display_list: &DisplayList, scale: f32) -> Image {
+    let mut texture = off_screen_texture(renderer);
     renderer
         .draw_frame(display_list, Scale(scale), &mut texture)
         .expect("the frame is drawn");
@@ -57,7 +80,7 @@ fn a_frame_on_metal_fills_its_rectangles_at_the_scale_and_leaves_the_rest_clear(
 #[test]
 fn a_frame_drawn_onto_a_texture_not_kept_readable_gives_no_image() {
     let mut renderer = renderer();
-    let mut texture: MetalTexture = renderer.off_screen_texture(SIZE).unwrap();
+    let mut texture = off_screen_texture(&renderer);
     texture.keep_readable(false);
 
     renderer
