@@ -161,14 +161,24 @@ impl Block {
     /// Returns an error when the text holds a NUL character or a line break, or the spans are not in canonical
     /// form.
     pub fn new(parts: BlockParts) -> Result<Self, BlockError> {
-        if parts.text.contains('\0') {
-            return Err(BlockError::TextHoldsNul);
-        }
-        if parts.text.contains(['\n', '\r']) {
-            return Err(BlockError::TextHoldsLineBreak);
+        if let Some(problem) = Self::text_problem(&parts.text) {
+            return Err(problem);
         }
         check_spans(&parts.text, &parts.spans)?;
         Ok(Self(parts))
+    }
+
+    /// Why a block's text cannot hold `text`, or `None` when it can: a block's text holds no NUL character and no
+    /// line break.
+    #[must_use]
+    pub fn text_problem(text: &str) -> Option<BlockError> {
+        if text.contains('\0') {
+            Some(BlockError::TextHoldsNul)
+        } else if text.contains(['\n', '\r']) {
+            Some(BlockError::TextHoldsLineBreak)
+        } else {
+            None
+        }
     }
 
     /// The block's id.

@@ -235,3 +235,19 @@ fn a_kind_has_one_pair_of_stored_numbers_and_refuses_any_other() {
         assert_eq!(Kind::from_stored_numbers(kind, checked), None);
     }
 }
+
+#[test]
+fn a_text_problem_names_what_a_block_text_cannot_hold() {
+    assert_eq!(Block::text_problem("one two"), None);
+    assert_eq!(Block::text_problem(""), None);
+    assert_eq!(Block::text_problem("one\ttwo"), None);
+    assert_eq!(Block::text_problem("a\0b"), Some(BlockError::TextHoldsNul));
+    assert_eq!(
+        Block::text_problem("one\ntwo"),
+        Some(BlockError::TextHoldsLineBreak)
+    );
+    assert_eq!(
+        Block::text_problem("one\rtwo"),
+        Some(BlockError::TextHoldsLineBreak)
+    );
+}

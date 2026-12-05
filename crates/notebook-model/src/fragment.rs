@@ -28,11 +28,8 @@ impl FragmentBlock {
         text: String,
         spans: Vec<Span>,
     ) -> Result<Self, BlockError> {
-        if text.contains('\0') {
-            return Err(BlockError::TextHoldsNul);
-        }
-        if text.contains(['\n', '\r']) {
-            return Err(BlockError::TextHoldsLineBreak);
+        if let Some(problem) = Block::text_problem(&text) {
+            return Err(problem);
         }
         check_spans(&text, &spans)?;
         Ok(Self {
