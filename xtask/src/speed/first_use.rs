@@ -3,7 +3,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::Measurement;
-use super::logs::{LAUNCH_STARTED, Log, logs_starting};
+use super::logs::{LAUNCH_STARTED, Log, PresentedFrame, logs_starting};
 use super::measuring::{self, RunningProgram, VirtualScreen};
 use super::saving::{BLOCK_IN_LONG_NOTE, LONG_NOTE};
 use super::statistics::Sorted;
@@ -44,6 +44,14 @@ const CLICKS_PER_TURN: u32 = 40;
 const MILLISECONDS_BETWEEN_CLICKS: u32 = 4;
 const WAIT_AFTER_THE_FIRST_FRAME: Duration = Duration::from_secs(1);
 const WAIT_AFTER_A_STEP: Duration = Duration::from_millis(500);
+const STEP_STARTED: &str = "first use step started";
+const USE_ENDED: &str = "first use ended";
+const STEPS: [&str; 4] = [
+    "turning the wheel",
+    "typing",
+    "opening and closing the notes sidebar",
+    "opening and closing the info sidebar",
+];
 
 fn take_kept(root: &Path, folder: &Path, _note_order: Option<&str>) -> Result<(), String> {
     take(root, folder, &[KEPT])
@@ -100,24 +108,37 @@ fn use_for_the_first_time(
 
 fn use_each_part(screen: &mut VirtualScreen, program: &RunningProgram) -> Result<(), String> {
     screen.point_at_the_window()?;
+    let [wheel, typing, notes_sidebar, info_sidebar] = STEPS;
+    start_step(program, wheel)?;
     for _ in 0..WHEEL_TURNS {
         screen.send_input(&format!(
             "wheel down {CLICKS_PER_TURN} {MILLISECONDS_BETWEEN_CLICKS}"
         ))?;
     }
     thread::sleep(WAIT_AFTER_A_STEP);
+    start_step(program, typing)?;
     screen.send_input(&format!("type {MILLISECONDS_BETWEEN_KEYS} {TYPED}"))?;
     thread::sleep(WAIT_AFTER_A_STEP);
-    for sidebar in [OPEN_NOTES_SIDEBAR, OPEN_INFO_SIDEBAR] {
-        screen.send_input(&format!("keys {sidebar}"))?;
-        thread::sleep(WAIT_AFTER_A_STEP);
-        screen.send_input(&format!("keys {sidebar}"))?;
-        thread::sleep(WAIT_AFTER_A_STEP);
+    for (step, keys) in [
+        (notes_sidebar, OPEN_NOTES_SIDEBAR),
+        (info_sidebar, OPEN_INFO_SIDEBAR),
+    ] {
+        start_step(program, step)?;
+        for _ in 0..2 {
+            screen.send_input(&format!("keys {keys}"))?;
+            thread::sleep(WAIT_AFTER_A_STEP);
+        }
     }
     program.write_to_log(&format!(
-        "used: unix_ms={:.3} frames={}",
-        measuring::unix_milliseconds(),
-        program.presented_frames()
+        "{USE_ENDED}: unix_ms={:.3}",
+        measuring::unix_milliseconds()
+    ))
+}
+
+fn start_step(program: &RunningProgram, step: &str) -> Result<(), String> {
+    program.write_to_log(&format!(
+        "{STEP_STARTED}: unix_ms={:.3} step=\"{step}\"",
+        measuring::unix_milliseconds()
     ))
 }
 
@@ -125,51 +146,70 @@ fn use_each_part(screen: &mut VirtualScreen, program: &RunningProgram) -> Result
 struct Launch {
     cold_open: f64,
     slowest_frame: f64,
-    frames: usize,
 }
 
+/// Reads a launch, which must have drawn a frame in each step of its use, so that a step whose input never reached
+/// the window does not pass for one drawn without a stutter.
 fn read_launch(log: &Log) -> Result<Launch, String> {
     let launch_started = log.value(LAUNCH_STARTED, "unix_ms")?;
     let frames = log.presented_frames()?;
     let first = frames
         .first()
         .ok_or_else(|| format!("{LAUNCH_STARTED} is followed by no frame presented"))?;
+    let mut bounds: Vec<f64> = log
+        .values_of_every(STEP_STARTED, &["unix_ms"])?
+        .into_iter()
+        .flatten()
+        .collect();
+    if bounds.len() != STEPS.len() {
+        return Err(format!(
+            "{}: {} steps of a first use started, not {}",
+            log.path().display(),
+            bounds.len(),
+            STEPS.len()
+        ));
+    }
+    bounds.push(log.value(USE_ENDED, "unix_ms")?);
+    for (step, window) in STEPS.iter().zip(bounds.windows(2)) {
+        let drew = frames
+            .iter()
+            .any(|frame| frame.presented_at > window[0] && frame.presented_at <= window[1]);
+        if !drew {
+            return Err(format!("{}: {step} drew no frame", log.path().display()));
+        }
+    }
     let slowest_frame = frames
         .iter()
         .skip(1)
-        .map(super::logs::PresentedFrame::whole_frame)
+        .map(PresentedFrame::whole_frame)
         .fold(0.0, f64::max);
     Ok(Launch {
         cold_open: first.presented_at - launch_started,
         slowest_frame,
-        frames: frames.len(),
     })
 }
 
 struct Cell {
     cold_open: Sorted,
     slowest_frame: Sorted,
-    fewest_frames: usize,
 }
 
-fn read_cell(folder: &Path, arrangement: &str, kind: &str) -> Result<Option<Cell>, String> {
-    let logs = logs_starting(folder, &format!("{arrangement}-{kind}"))?;
+fn read_cell(folder: &Path, arrangement: &str, kind: &str) -> Result<Cell, String> {
+    let logs = logs_starting(folder, &format!("{arrangement}-{kind}-"))?;
     if logs.is_empty() {
-        return Ok(None);
+        return Err(format!(
+            "{} holds no {arrangement}-{kind}-*.log",
+            folder.display()
+        ));
     }
     let launches = logs
         .iter()
         .map(read_launch)
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(Cell {
+    Ok(Cell {
         cold_open: Sorted::new(launches.iter().map(|launch| launch.cold_open).collect()),
         slowest_frame: Sorted::new(launches.iter().map(|launch| launch.slowest_frame).collect()),
-        fewest_frames: launches
-            .iter()
-            .map(|launch| launch.frames)
-            .min()
-            .unwrap_or(0),
-    }))
+    })
 }
 
 fn spread(values: &Sorted) -> String {
@@ -181,38 +221,46 @@ fn spread(values: &Sorted) -> String {
     )
 }
 
-/// Prints one arrangement's row, and returns its cell after an install.
-fn print_row(folder: &Path, arrangement: &str) -> Result<Cell, String> {
-    let mut cells = Vec::new();
-    for kind in [AFTER_AN_INSTALL, LATER_LAUNCH] {
-        cells.push(
-            read_cell(folder, arrangement, kind)?.ok_or_else(|| {
-                format!("{} holds no {arrangement}-{kind}-*.log", folder.display())
-            })?,
+/// One arrangement's launches after an install and later.
+struct Row {
+    arrangement: &'static str,
+    after_an_install: Cell,
+    later_launch: Cell,
+}
+
+fn read_row(folder: &Path, arrangement: &'static str) -> Result<Row, String> {
+    Ok(Row {
+        arrangement,
+        after_an_install: read_cell(folder, arrangement, AFTER_AN_INSTALL)?,
+        later_launch: read_cell(folder, arrangement, LATER_LAUNCH)?,
+    })
+}
+
+/// Prints the table of `rows` and holds each to the budgets after an install.
+fn print_rows(rows: &[Row]) -> Vec<measuring::Verdict> {
+    print_header();
+    for row in rows {
+        println!(
+            "| {} | {} | {} | {} | {} |",
+            row.arrangement,
+            spread(&row.after_an_install.cold_open),
+            spread(&row.after_an_install.slowest_frame),
+            spread(&row.later_launch.cold_open),
+            spread(&row.later_launch.slowest_frame)
         );
     }
-    let words: Vec<String> = cells
-        .iter()
-        .flat_map(|cell| [spread(&cell.cold_open), spread(&cell.slowest_frame)])
-        .collect();
-    println!(
-        "| {arrangement} | {} | {} |",
-        words.join(" | "),
-        cells
-            .iter()
-            .map(|cell| cell.fewest_frames)
-            .min()
-            .unwrap_or(0)
-    );
-    Ok(cells.swap_remove(0))
+    println!();
+    rows.iter()
+        .map(|row| verdict_of(row.arrangement, &row.after_an_install))
+        .collect()
 }
 
 fn print_header() {
     println!(
-        "First use: the median of {LAUNCHES} launches in milliseconds, with the fastest and the slowest\n\n\
+        "First use: the median of the launches in milliseconds, with the fastest and the slowest\n\n\
          | Arrangement | Cold open after an install | Slowest frame after the first, after an install | Cold open, \
-         later launch | Slowest frame after the first, later launch | Fewest frames in a launch |\n\
-         |---|---|---|---|---|---|"
+         later launch | Slowest frame after the first, later launch |\n\
+         |---|---|---|---|---|"
     );
 }
 
@@ -234,24 +282,15 @@ fn verdict_of(arrangement: &str, after_an_install: &Cell) -> measuring::Verdict 
 }
 
 fn report_kept(folder: &Path) -> Result<measuring::Verdict, String> {
-    print_header();
-    let after_an_install = print_row(folder, KEPT)?;
-    println!();
-    Ok(verdict_of(KEPT, &after_an_install))
+    let rows = [read_row(folder, KEPT)?];
+    Ok(measuring::Verdict::all(print_rows(&rows)))
 }
 
 /// Passes when some arrangement holds both budgets, so that one can be kept.
 fn report_every_arrangement(folder: &Path) -> Result<measuring::Verdict, String> {
-    print_header();
-    let cells = ARRANGEMENTS
+    let rows = ARRANGEMENTS
         .iter()
-        .map(|arrangement| print_row(folder, arrangement))
+        .map(|arrangement| read_row(folder, arrangement))
         .collect::<Result<Vec<_>, _>>()?;
-    println!();
-    let verdicts: Vec<measuring::Verdict> = ARRANGEMENTS
-        .iter()
-        .zip(&cells)
-        .map(|(arrangement, cell)| verdict_of(arrangement, cell))
-        .collect();
-    Ok(measuring::Verdict::any(verdicts))
+    Ok(measuring::Verdict::any(print_rows(&rows)))
 }

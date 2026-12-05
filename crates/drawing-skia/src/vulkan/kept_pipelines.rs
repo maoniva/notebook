@@ -91,8 +91,9 @@ impl KeptPipelines {
         let file = std::fs::read(self.file_of(key)).ok()?;
         let key_length =
             usize::try_from(u64::from_le_bytes(file.get(..8)?.try_into().ok()?)).ok()?;
-        let kept_key = file.get(8..8 + key_length)?;
-        (kept_key == key).then(|| file[8 + key_length..].to_vec())
+        let key_end = key_length.checked_add(8)?;
+        let kept_key = file.get(8..key_end)?;
+        (kept_key == key).then(|| file[key_end..].to_vec())
     }
 
     fn keep(&self, key: &[u8], pipeline: &[u8]) {

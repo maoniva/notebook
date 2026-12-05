@@ -366,7 +366,6 @@ fn present_frame<A: App>(
             }
         }
     }
-    open.drawing.keep_pipelines();
 }
 
 const fn is_key_press(event: &WindowEvent) -> bool {

@@ -118,19 +118,9 @@ impl WindowDrawing {
         }
     }
 
-    /// Writes the pipelines the graphics card has compiled since they were last written to the folder they are kept
-    /// in, when they are kept, and does nothing otherwise.
-    pub fn keep_pipelines(&mut self) {
-        self.renderer.keep_pipelines();
-    }
-
-    /// How many pipelines kept from an earlier launch have been read, in place of compiling them.
-    #[must_use]
-    pub fn kept_pipelines_read(&self) -> usize {
-        self.renderer.kept_pipelines_read()
-    }
-
-    /// Draws `frame` onto the window at `size` device pixels, and presents it.
+    /// Draws `frame` onto the window at `size` device pixels, and presents it, and then writes the pipelines the
+    /// graphics card compiled for it to the folder they are kept in, when they are kept, so that the time it takes
+    /// counts in the frame's.
     ///
     /// # Errors
     ///
@@ -139,7 +129,9 @@ impl WindowDrawing {
         self.surface.set_size(size);
         self.window.pre_present_notify();
         self.renderer
-            .draw_frame(&frame.display_list, frame.scale, &mut self.surface)
+            .draw_frame(&frame.display_list, frame.scale, &mut self.surface)?;
+        self.renderer.keep_pipelines();
+        Ok(())
     }
 
     /// Draws `frame`, just presented, again on the processor and writes it, once [`Self::write_processor_frames_to`]

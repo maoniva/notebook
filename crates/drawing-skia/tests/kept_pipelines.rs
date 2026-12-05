@@ -63,3 +63,22 @@ fn pipelines_kept_on_one_launch_are_read_on_the_next_on_the_graphics_card_and_it
     check_pipelines_are_kept(CardChoice::GraphicsCard, "graphics-card");
     check_pipelines_are_kept(CardChoice::SoftwareDriver, "software-driver");
 }
+
+#[test]
+fn kept_pipelines_whose_files_are_damaged_are_compiled_again() {
+    let folder = emptied_folder("damaged");
+    let mut first_launch = launch(CardChoice::SoftwareDriver, &folder);
+    first_launch.keep_pipelines();
+    drop(first_launch);
+    for entry in std::fs::read_dir(&folder).unwrap() {
+        let mut damaged = vec![0xff_u8; 8];
+        damaged.extend_from_slice(b"not a pipeline");
+        std::fs::write(entry.unwrap().path(), damaged).unwrap();
+    }
+
+    let next_launch = launch(CardChoice::SoftwareDriver, &folder);
+
+    assert_eq!(next_launch.kept_pipelines_read(), 0);
+    drop(next_launch);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
