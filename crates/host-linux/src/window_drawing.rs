@@ -214,6 +214,10 @@ impl WindowDrawing {
                 not_presented.reason()
             )));
         }
+        eprintln!(
+            "notebook: drawing with the software driver from now on: {}",
+            not_presented.reason()
+        );
         if let Some(frame_log) = frame_log {
             frame_log.happening("drawing with the software driver", &not_presented.reason());
         }
