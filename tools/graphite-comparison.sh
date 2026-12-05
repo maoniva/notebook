@@ -8,7 +8,13 @@
 #
 # Nothing else runs it: not a pull request, `verify` nor `livetree task speed` (docs/tasks.md says when to).
 #
-# Run it from a checkout's root: `tools/graphite-comparison.sh [runs]`, on the Mac after `. tools/mac-env.sh`.
+# With --simulator, on the Mac, it runs the measuring build's section of the comparison in the iOS simulator in place
+# of the program: it builds notebook-ios-measuring for the simulator with each engine and no default features, so
+# that it runs the section alone, bundles each as com.maoniva.notebook.measuring carrying the large generated library,
+# and in a simulator livetree leases installs each, launches it with its output shown, and uninstalls it.
+#
+# Run it from a checkout's root: `tools/graphite-comparison.sh [--simulator] [runs]`, on the Mac after
+# `. tools/mac-env.sh`.
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,6 +29,50 @@ case "$(uname -s)" in
     *) device=vulkan; build_class=--heavy; build_jobs= ;;
 esac
 engines="$device graphite-$device"
+
+measuring_identifier=com.maoniva.notebook.measuring
+
+if [ "${1:-}" = --in-simulator ]; then
+    runs=$2
+    udid=${LIVETREE_SIMULATOR_UDID:-booted}
+    trap 'xcrun simctl uninstall "$udid" "$measuring_identifier" 2>/dev/null || true' EXIT
+    run=1
+    while [ "$run" -le "$runs" ]; do
+        for engine in ganesh graphite; do
+            xcrun simctl install "$udid" "$results_folder/Measuring-$engine.app"
+            report=$results_folder/simulator-$engine-run-$run.txt
+            xcrun simctl launch --console "$udid" "$measuring_identifier" >"$report" 2>&1
+            xcrun simctl uninstall "$udid" "$measuring_identifier"
+            echo "== $engine in the simulator, run $run"
+            cat "$report"
+        done
+        run=$((run + 1))
+    done
+    exit 0
+fi
+
+if [ "${1:-}" = --simulator ]; then
+    shift
+    runs=${1:-1}
+    for engine in ganesh graphite; do
+        IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- cargo build --locked --release -j 2 \
+            -p notebook-ios-measuring --no-default-features --features "$engine-comparison" \
+            --target aarch64-apple-ios-sim --target-dir "target/graphite-comparison-ios-$engine"
+    done
+    livetree task --medium -- cargo build --locked --release -j 2 -p notebook-test-support --bin generate-library
+    large_library=$(target/release/generate-library large --if-missing | tail -n 1)
+    rm -rf "$results_folder"
+    mkdir -p "$results_folder"
+    for engine in ganesh graphite; do
+        tools/bundle-ios.sh --identifier "$measuring_identifier" --starter-library "$large_library" \
+            "target/graphite-comparison-ios-$engine/aarch64-apple-ios-sim/release/notebook-ios-measuring" \
+            "$results_folder/Measuring-$engine.app"
+    done
+    status=0
+    livetree simulator run --platform ios --wait --light -- "$0" --in-simulator "$runs" || status=$?
+    rm -rf "$results_folder"/Measuring-*.app
+    exit "$status"
+fi
 
 if [ "${1:-}" = --measure ]; then
     runs=$2

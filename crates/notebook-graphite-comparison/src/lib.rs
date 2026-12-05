@@ -12,4 +12,4 @@ mod comparison;
 mod real_frame;
 
 #[cfg(feature = "engine")]
-pub use comparison::compare_engine;
+pub use comparison::{compare_engine, compare_engine_on_starter_library};

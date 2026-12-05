@@ -2,8 +2,7 @@ use crate::checks::Check;
 use crate::checks::Violation;
 use crate::workspace::Workspace;
 
-/// The Skia packages whose feature `graphite` builds Skia with Graphite in place of Ganesh.
-const SKIA_PACKAGES: [&str; 2] = ["skia-safe", "skia-bindings"];
+const SKIA_PACKAGES_WITH_GRAPHITE_FEATURE: [&str; 2] = ["skia-safe", "skia-bindings"];
 const GRAPHITE_FEATURE: &str = "graphite";
 
 pub const CHECK: Check = Check {
@@ -17,7 +16,7 @@ pub const CHECK: Check = Check {
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let graph = workspace.dependency_graph()?;
-    Ok(SKIA_PACKAGES
+    Ok(SKIA_PACKAGES_WITH_GRAPHITE_FEATURE
         .into_iter()
         .filter(|package| {
             graph

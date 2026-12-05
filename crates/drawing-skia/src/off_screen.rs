@@ -1,7 +1,3 @@
-//! Drawing a display list into a texture off the screen with the engine the build turns on, Ganesh or Graphite,
-//! timing the main thread and the graphics card apart: the drawing of the Graphite comparison
-//! (`docs/open-questions/0013-graphite.md`).
-
 #[cfg(any(feature = "vulkan", feature = "metal"))]
 mod ganesh;
 #[cfg(any(feature = "graphite-vulkan", feature = "graphite-metal"))]

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 #[cfg(any(feature = "vulkan", feature = "graphite-vulkan"))]
 use drawing_skia::CardChoice;
 use drawing_skia::{OffScreenDrawing, OffScreenFrameTimes};
+use notebook_app::STARTER_LIBRARY_FILE_NAME;
 
 use crate::real_frame::{ComparedView, RealFrame, real_frame};
 
@@ -49,6 +50,31 @@ pub fn compare_engine(
         write_view(report, view, &frame, &times).map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+const STARTER_LIBRARY_COPY_FILE_NAME: &str = "graphite-comparison.sqlite";
+
+/// Runs [`compare_engine`] on a copy, in the temporary folder, of the starter library beside the running program,
+/// as an app bundle carries it: the measuring build's section of the comparison.
+///
+/// # Errors
+///
+/// Returns what failed when the starter library cannot be copied, or what [`compare_engine`] returns.
+pub fn compare_engine_on_starter_library(
+    frames: usize,
+    report: &mut dyn Write,
+) -> Result<(), String> {
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    let starter_library = program
+        .parent()
+        .ok_or("the program is in no folder")?
+        .join(STARTER_LIBRARY_FILE_NAME);
+    let copy = std::env::temp_dir().join(STARTER_LIBRARY_COPY_FILE_NAME);
+    std::fs::copy(&starter_library, &copy)
+        .map_err(|error| format!("cannot copy {}: {error}", starter_library.display()))?;
+    let compared = compare_engine(&copy, frames, report);
+    let _copy_already_gone_is_no_failure = std::fs::remove_file(&copy);
+    compared
 }
 
 #[cfg(any(feature = "vulkan", feature = "graphite-vulkan"))]
