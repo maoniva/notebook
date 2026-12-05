@@ -6,8 +6,9 @@
 A ticket of a spec that fixes review findings, such as #482's, lists its findings as a numbered list, each item
 ending with the finding's issue, `(#385)`, or its issues, `(#386, #387)`, a full stop after it or not, and asks for
 one commit for each finding, in that order, whose message names its number. A commit that names two findings is
-reported once, not again as missing either. The tool reads the ticket's body with `gh issue view <ticket> -R maoniva/notebook --json body`, or
-from `--body-file`, and the commits of `git log <base>..HEAD --no-merges`, oldest first. It fails for:
+reported once, not again as missing either. The tool reads the ticket's body with
+`gh issue view <ticket> -R maoniva/notebook --json body`, or from `--body-file`, and the commits of
+`git log <base>..HEAD --no-merges`, oldest first. It fails for:
 
 - a `fixup!`, `squash!` or `amend!` commit, which is left unsquashed;
 - a commit that names two of the ticket's findings;
