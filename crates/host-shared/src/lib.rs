@@ -35,4 +35,4 @@ pub use platform_clipboard::{
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};
 pub use thread_wakes::ThreadWakes;
-pub use warm_up::WarmUp;
+pub use warm_up::{AppActivity, WarmUp};

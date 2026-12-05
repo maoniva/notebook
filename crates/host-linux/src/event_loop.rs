@@ -26,7 +26,7 @@ use super::window_placing::WindowReport;
 use super::winit_input_method::{input_method_event, tell_input_method};
 use super::x11_clipboard::X11Clipboard;
 use super::{RunError, WindowOptions};
-use host_shared::{FrameLog, WarmUp};
+use host_shared::{AppActivity, FrameLog, WarmUp};
 
 mod warming_up;
 
@@ -290,7 +290,11 @@ impl<A: App> ApplicationHandler for DesktopLoop<A> {
         let now = self.now();
         if let Some(open) = self.open_window.as_mut() {
             open.host.end_turn(now);
-            if !open.host.wants_frame() && !open.host.wake_is_due(now) {
+            let app = AppActivity {
+                frame_or_layout_wanted: open.host.wants_frame(),
+                wake_due: open.host.wake_is_due(now),
+            };
+            if self.warm_up.steps_now(app) {
                 warm_up_step(open, &mut self.warm_up, self.frame_log.as_ref());
             }
         }

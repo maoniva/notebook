@@ -1,4 +1,5 @@
 use host_apple::MainThreadWake;
+use host_shared::AppActivity;
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
 
@@ -18,14 +19,13 @@ impl HostContentView {
         if presented {
             running.warm_up.frame_presented();
         }
-        let idle = running
-            .host
-            .as_ref()
-            .is_some_and(|host| !host.wants_layout() && !host.wants_frame());
-        if idle
-            && running.warm_up.has_step_waiting()
-            && let Some(warm_up_step) = self.ivars().warm_up_step.get()
-        {
+        let idle = running.host.as_ref().is_some_and(|host| {
+            running.warm_up.steps_now(AppActivity {
+                frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
+                wake_due: false,
+            })
+        });
+        if idle && let Some(warm_up_step) = self.ivars().warm_up_step.get() {
             warm_up_step.wake();
         }
     }
@@ -44,7 +44,11 @@ impl HostContentView {
         else {
             return;
         };
-        if host.wants_layout() || host.wants_frame() {
+        let app = AppActivity {
+            frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
+            wake_due: false,
+        };
+        if !warm_up.steps_now(app) {
             return;
         }
         let frame_log = timing.frame_log.as_ref();

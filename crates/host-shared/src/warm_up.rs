@@ -48,4 +48,20 @@ impl WarmUp {
     pub const fn has_step_waiting(&self) -> bool {
         self.first_frame_presented && self.next.is_some()
     }
+
+    /// Whether the host takes a step now, which it does only while the app is idle: a step waits, the app wants no
+    /// frame or layout pass, and no wake the app asked for is due, each of which comes before the warm-up.
+    #[must_use]
+    pub const fn steps_now(&self, app: AppActivity) -> bool {
+        self.has_step_waiting() && !app.frame_or_layout_wanted && !app.wake_due
+    }
+}
+
+/// What the app waits for, as far as a host's warm-up goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppActivity {
+    /// Whether the app wants a frame drawn, or a layout pass on a host that lays out apart from drawing.
+    pub frame_or_layout_wanted: bool,
+    /// Whether the time the app asked to be woken at has come and it is not woken yet.
+    pub wake_due: bool,
 }

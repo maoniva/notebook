@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, TextInputDocument,
 };
-use host_shared::{FirstUse, WarmUp};
+use host_shared::{AppActivity, FirstUse, WarmUp};
 
 struct ViewsApp {
     views: usize,
@@ -91,4 +91,40 @@ fn a_first_use_without_a_warm_up_asks_the_app_for_nothing() {
     assert_eq!(warm_up.next_display_list(&mut app), None);
     assert!(!warm_up.has_step_waiting());
     assert_eq!(app.asked, Vec::<usize>::new());
+}
+
+const fn steps_now(warm_up: &WarmUp, frame_or_layout_wanted: bool, wake_due: bool) -> bool {
+    warm_up.steps_now(AppActivity {
+        frame_or_layout_wanted,
+        wake_due,
+    })
+}
+
+#[test]
+fn a_host_takes_a_step_only_once_a_frame_is_presented_while_the_app_wants_no_frame_and_no_wake_is_due()
+ {
+    let mut app = ViewsApp {
+        views: 1,
+        asked: Vec::new(),
+    };
+    let mut warm_up = WarmUp::new(&warming_up());
+    let before_the_first_frame = steps_now(&warm_up, false, false);
+    warm_up.frame_presented();
+
+    let after_it = [
+        steps_now(&warm_up, false, false),
+        steps_now(&warm_up, true, false),
+        steps_now(&warm_up, false, true),
+        steps_now(&warm_up, true, true),
+    ];
+    while warm_up.next_display_list(&mut app).is_some() {}
+
+    assert_eq!(
+        (
+            before_the_first_frame,
+            after_it,
+            steps_now(&warm_up, false, false)
+        ),
+        (false, [true, false, false, false], false)
+    );
 }
