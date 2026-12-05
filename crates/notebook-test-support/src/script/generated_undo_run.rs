@@ -39,7 +39,9 @@ fn library_and_host() -> String {
     for note in 1..=NOTES {
         text.push_str("note\n");
         for line in BLOCK_LINES {
-            text.push_str(&format!("  {}\n", line.replace("{n}", &note.to_string())));
+            text.push_str("  ");
+            text.push_str(&line.replace("{n}", &note.to_string()));
+            text.push('\n');
         }
     }
     text.push_str(HOST);
