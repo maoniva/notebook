@@ -4,6 +4,7 @@
 //! `tools/merge-needs-verified-head.py` and `.githooks/commit-msg`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
+mod blocking_work;
 mod comments;
 mod commit_message;
 mod conflict_markers;
@@ -15,6 +16,7 @@ mod finding_commits;
 mod fixture;
 mod glossary_names;
 mod graphite_switch;
+mod handle_escapes;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
