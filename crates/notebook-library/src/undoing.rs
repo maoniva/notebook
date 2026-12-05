@@ -170,11 +170,18 @@ impl OpenLibrary {
             applied.remove.contains(&block)
                 || applied.put.iter().any(|other| other.block.id() == block)
         };
+        let loaded_of_note = loaded
+            .iter()
+            .filter(|note_block| note_block.note == put.note)
+            .count();
+        if loaded_of_note == 0 || self.note_is_loaded_whole(put.note, loaded_of_note) {
+            return true;
+        }
         let staying: Vec<usize> = (0..loaded.len())
             .filter(|&place| loaded[place].note == put.note && !moves(loaded[place].block.id()))
             .collect();
         let (Some(&first), Some(&last)) = (staying.first(), staying.last()) else {
-            return true;
+            return false;
         };
         let key = put.block.order_key();
         let has_before = staying
@@ -188,6 +195,14 @@ impl OpenLibrary {
             loaded[..first].iter().any(of_another_note) || self.reaches_start();
         let note_ends_loaded = loaded[last + 1..].iter().any(of_another_note) || self.reaches_end();
         (has_before || note_starts_loaded) && (has_after || note_ends_loaded)
+    }
+
+    fn note_is_loaded_whole(&self, note: NoteId, loaded_of_note: usize) -> bool {
+        self.notebook()
+            .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
+            .is_some_and(|summary| {
+                u64::try_from(loaded_of_note).is_ok_and(|loaded| loaded == summary.block_count)
+            })
     }
 
     fn read_for(&mut self, way: Way) -> bool {
