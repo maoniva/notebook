@@ -5,15 +5,26 @@ use notebook_test_support::{DrawnShape, drawn_items};
 
 use crate::support::{WINDOW, open_small_library};
 
-fn text_starts(display_list: &DisplayList) -> Vec<f32> {
-    let frame = Frame {
+fn frame_of(display_list: &DisplayList) -> Frame {
+    Frame {
         size: WINDOW,
         scale: Scale(1.0),
         display_list: display_list.clone(),
         paste_control: None,
         over_selection: DisplayList::new(),
-    };
-    drawn_items(&frame)
+    }
+}
+
+fn narrowest_fill_at_the_left_edge(display_list: &DisplayList) -> Option<f32> {
+    drawn_items(&frame_of(display_list))
+        .iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Fill) && item.bounds.origin.x <= 0.0)
+        .map(|item| item.bounds.origin.x + item.bounds.size.width)
+        .min_by(f32::total_cmp)
+}
+
+fn text_starts(display_list: &DisplayList) -> Vec<f32> {
+    drawn_items(&frame_of(display_list))
         .iter()
         .filter(|item| matches!(item.shape, DrawnShape::Text(_)))
         .map(|item| item.bounds.origin.x)
@@ -21,7 +32,7 @@ fn text_starts(display_list: &DisplayList) -> Vec<f32> {
 }
 
 #[test]
-fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_the_notes_sidebar_first()
+fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_to_a_sliver_the_notes_sidebar_first()
  {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
@@ -36,9 +47,9 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 14);
+    assert_eq!(views.len(), 18);
     let [notes_opening, notes_open, notes_closing, info_open] =
-        [0, 3, 4, 10].map(|number| text_starts(&views[number]));
+        [0, 3, 4, 12].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
     assert_eq!(
         notes_open[8..],
@@ -48,6 +59,15 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         ]
     );
     assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.0479]);
+    assert_eq!(
+        [5, 6, 7, 8].map(|number| narrowest_fill_at_the_left_edge(&views[number])),
+        [
+            Some(8.345_92),
+            Some(4.658_181),
+            Some(1.460_796),
+            Some(0.418_563_84)
+        ]
+    );
     assert_eq!(info_open[..9], notebook_view);
     assert_eq!(info_open[9..], [266.5957, 320.5371, 266.8789, 320.5371]);
 }
