@@ -5,11 +5,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::super::MeasuringOptions;
 use super::super::device::{device_json, footprint_megabytes, low_power_and_heat};
-use super::super::frame_records::FrameRecords;
+use super::super::frame_records::{FrameRecords, PostFacts, PostScope};
 use super::super::plan::{HandStep, LinkRates, Step, self_driving_steps};
 use super::super::posting::post_json;
-use super::super::records::{Section, SectionKind};
-use super::super::summary::{COLD_OPEN_NUMBER, json_of_post, json_string, text_of_summaries};
+use super::super::records::SectionKind;
+use super::super::summary::json_string;
 use super::steps::Active;
 use host_contract::Frame;
 use host_ios::AppScene;
@@ -54,8 +54,6 @@ pub(super) struct State {
     pub(super) steps: VecDeque<Step>,
     pub(super) active: Option<Active>,
     pub(super) rates: LinkRates,
-    pub(super) sections: Vec<Section>,
-    sections_posted: usize,
     parts_posted: usize,
     pub(super) numbers: Vec<(String, f64)>,
     pub(super) problems: Vec<String>,
@@ -96,8 +94,6 @@ impl State {
             steps: VecDeque::new(),
             active: None,
             rates: LinkRates::Plain,
-            sections: Vec::new(),
-            sections_posted: 0,
             parts_posted: 0,
             numbers: Vec::new(),
             problems: Vec::new(),
@@ -126,8 +122,7 @@ impl State {
             .map_or(0, |since| since.as_secs());
         self.run = format!("run-{since_epoch}");
         self.pass = Some(pass);
-        self.sections.clear();
-        self.sections_posted = 0;
+        self.records.forget_sections();
         self.parts_posted = 0;
         self.numbers.clear();
         self.problems.clear();
@@ -206,7 +201,7 @@ impl State {
         self.banner = banner;
     }
 
-    fn json_of(&self, post: &str, sections: &[Section]) -> String {
+    fn json_of(&self, post: &str, scope: PostScope) -> String {
         let problems: Vec<String> = self
             .problems
             .iter()
@@ -214,25 +209,22 @@ impl State {
             .collect();
         let pass = self.pass.map_or("none", Pass::words);
         let simulator = std::env::var("SIMULATOR_MODEL_IDENTIFIER").unwrap_or_default();
-        let cold_open = self
-            .records
-            .with_recorder(|recorder| recorder.cold_open_ms())
-            .map(|cold_open| (COLD_OPEN_NUMBER.to_owned(), cold_open));
-        let numbers: Vec<(String, f64)> = self.numbers.iter().cloned().chain(cold_open).collect();
-        json_of_post(
-            &[
-                ("build", json_string(&self.options.build)),
-                ("run", json_string(&self.run)),
-                ("pass", json_string(pass)),
-                ("post", json_string(post)),
-                ("first_use", json_string(&self.options.first_use)),
-                ("simulator", json_string(&simulator)),
-                ("device", self.device.clone()),
-                ("problems", format!("[{}]", problems.join(","))),
-            ],
-            &numbers,
-            sections,
-            self.shortest_refresh_ms,
+        self.records.post(
+            scope,
+            PostFacts {
+                facts: &[
+                    ("build", json_string(&self.options.build)),
+                    ("run", json_string(&self.run)),
+                    ("pass", json_string(pass)),
+                    ("post", json_string(post)),
+                    ("first_use", json_string(&self.options.first_use)),
+                    ("simulator", json_string(&simulator)),
+                    ("device", self.device.clone()),
+                    ("problems", format!("[{}]", problems.join(","))),
+                ],
+                numbers: &self.numbers,
+                shortest_refresh_ms: self.shortest_refresh_ms,
+            },
         )
     }
 
@@ -254,25 +246,18 @@ impl State {
         }
     }
 
-    fn take_drawing_times(&mut self, scene: &AppScene) {
-        scene.tell_watcher_of_finished_frames();
-        self.records
-            .with_recorder(|recorder| recorder.fill_drawing_times(&mut self.sections));
-    }
-
     pub(super) fn post_so_far(&mut self, scene: &AppScene) {
-        self.take_drawing_times(scene);
+        scene.tell_watcher_of_finished_frames();
         self.parts_posted += 1;
         let post = format!("part-{:02}", self.parts_posted);
-        let json = self.json_of(&post, &self.sections[self.sections_posted..]);
-        self.sections_posted = self.sections.len();
+        let json = self.json_of(&post, PostScope::SinceLastPost);
         let pass = self.pass.map_or("none", Pass::words);
         self.send(format!("{}-{pass}-{post}", self.run), json);
     }
 
     pub(super) fn post_whole(&mut self, scene: &AppScene) {
-        self.take_drawing_times(scene);
-        let json = self.json_of("whole", &self.sections);
+        scene.tell_watcher_of_finished_frames();
+        let json = self.json_of("whole", PostScope::Whole);
         let name = whole_post_name(&self.run, self.pass);
         self.send(name.clone(), json.clone());
         self.whole = Some(json);
@@ -287,10 +272,8 @@ impl State {
         }
     }
 
-    pub(super) fn keep_section(&mut self) {
-        if let Some(section) = self.records.end_section() {
-            self.sections.push(section);
-        }
+    pub(super) fn keep_section(&self) {
+        self.records.keep_section();
     }
 
     pub(super) fn note_footprint(&mut self, label: &str) {
@@ -308,7 +291,7 @@ impl State {
         let mut any = false;
         while let Ok((name, result)) = self.results.try_recv() {
             any = true;
-            if name.ends_with("-whole") {
+            if self.whole_name.as_ref() == Some(&name) {
                 self.whole_sent = Some(result);
             }
         }
@@ -342,11 +325,11 @@ impl State {
             words.push_str(problem);
             words.push('\n');
         }
-        words.push_str(&text_of_summaries(
-            &self.numbers,
-            &self.sections,
-            self.shortest_refresh_ms,
-        ));
+        words.push_str(
+            &self
+                .records
+                .summaries(&self.numbers, self.shortest_refresh_ms),
+        );
         words.chars().take(LONGEST_WORDS).collect()
     }
 }

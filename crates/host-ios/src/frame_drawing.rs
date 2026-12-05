@@ -209,15 +209,17 @@ impl FrameDrawing {
 impl FrameDrawing {
     /// Draws and presents the frame the watcher gave in place of the app's, at `size` device pixels, if it gave one,
     /// and says whether it did. The app's frame is then owed, so that the next frame the app wants is drawn whole.
+    /// With no renderer, the watcher is told the frame was drawn and not presented.
     pub fn draw_in_place_of_app(&mut self, size: FrameSize) -> bool {
         let Some(frame) = self.in_place_of_app.take() else {
             return false;
         };
+        tell_frame_watcher(|watcher| watcher.frame_asked(FrameCause::InPlaceOfApp));
         let bounds = self.drawing_view.bounds();
         let Some(layer_drawing) = self.layer_drawing.as_mut() else {
-            return false;
+            tell_frame_watcher(|watcher| watcher.frame_drawn(FrameTimes::default(), false));
+            return true;
         };
-        tell_frame_watcher(|watcher| watcher.frame_asked(FrameCause::InPlaceOfApp));
         fit_layer(layer_drawing, bounds);
         let started = Instant::now();
         let presented = layer_drawing.draw(&frame, size).is_ok();

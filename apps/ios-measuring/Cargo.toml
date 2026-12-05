@@ -17,6 +17,6 @@ workspace = true
 
 [dependencies]
 host-ios = { path = "../../crates/host-ios" }
-ios-measuring = { path = "../../crates/ios-measuring" }
+notebook-measuring-build = { path = "../../crates/notebook-measuring-build" }
 notebook-app = { path = "../../crates/notebook-app" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }

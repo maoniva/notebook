@@ -14,8 +14,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use host_ios::{FirstUse, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run};
-use ios_measuring::{MeasuringOptions, measuring_scene_watcher};
 use notebook_app::{APP_IDENTIFIER, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME};
+use notebook_measuring_build::{MeasuringOptions, measuring_scene_watcher};
 use notebook_store_sqlite::start_storage_thread;
 
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";

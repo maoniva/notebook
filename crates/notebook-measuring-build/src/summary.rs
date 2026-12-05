@@ -30,8 +30,11 @@ pub struct FrameBudgetMeasurements {
     pub sections: usize,
     /// Their frames the graphics card reported finished.
     pub frames_finished: usize,
-    /// Their frames whose finishing it never reported, each counted as slower than any finished.
+    /// Their frames whose finishing it will never report, each counted as slower than any finished.
     pub frames_lost: usize,
+    /// Their frames whose finishing it had not reported when the post was built, each counted as slower than any
+    /// finished.
+    pub frames_unreported: usize,
     /// The drawing time the share asked for is within, by the nearest rank, or 0 with no frame.
     pub drawing_ms_at_share: f64,
     /// The slowest frame's drawing, or 0 with no frame.
@@ -57,13 +60,19 @@ pub fn frame_budget_measurements(sections: &[Section], share: f64) -> FrameBudge
         .iter()
         .filter(|section| section.kind == SectionKind::App)
         .collect();
-    let mut drawing: Vec<f64> = app_sections
+    let frames: Vec<Option<f64>> = app_sections
         .iter()
         .flat_map(|section| &section.frames)
-        .filter_map(|frame| frame.drawing_ms)
+        .map(|frame| frame.drawing_ms)
+        .collect();
+    let frames_unreported = frames.iter().filter(|drawn| drawn.is_none()).count();
+    let mut drawing: Vec<f64> = frames
+        .iter()
+        .map(|drawn| drawn.unwrap_or(f64::INFINITY))
         .collect();
     drawing.sort_by(f64::total_cmp);
-    let frames_lost = drawing.iter().filter(|drawn| drawn.is_infinite()).count();
+    let frames_lost =
+        drawing.iter().filter(|drawn| drawn.is_infinite()).count() - frames_unreported;
     let (refreshes_wanting_a_frame, refreshes_without_a_frame) = app_sections
         .iter()
         .map(|section| refreshes_wanting_and_without_a_frame(section))
@@ -79,8 +88,9 @@ pub fn frame_budget_measurements(sections: &[Section], share: f64) -> FrameBudge
         .unwrap_or(ranks);
     FrameBudgetMeasurements {
         sections: app_sections.len(),
-        frames_finished: ranks - frames_lost,
+        frames_finished: ranks - frames_lost - frames_unreported,
         frames_lost,
+        frames_unreported,
         drawing_ms_at_share: rank
             .checked_sub(1)
             .and_then(|index| drawing.get(index))
@@ -366,11 +376,13 @@ fn json_of_section(section: &Section, shortest_refresh_ms: f64) -> String {
 
 fn json_of_frame_budgets(measured: &FrameBudgetMeasurements) -> String {
     format!(
-        "{{\"sections\":{},\"frames_finished\":{},\"frames_lost\":{},\"drawing_ms_95_in_100\":{},\
+        "{{\"sections\":{},\"frames_finished\":{},\"frames_lost\":{},\"frames_unreported\":{},\
+         \"drawing_ms_95_in_100\":{},\
          \"slowest_drawing_ms\":{},\"refreshes_wanting_a_frame\":{},\"refreshes_without_a_frame\":{}}}",
         measured.sections,
         measured.frames_finished,
         measured.frames_lost,
+        measured.frames_unreported,
         json_number(measured.drawing_ms_at_share),
         json_number(measured.slowest_drawing_ms),
         measured.refreshes_wanting_a_frame,

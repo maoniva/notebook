@@ -272,7 +272,7 @@ impl State {
         Some(Active::Typing(run))
     }
 
-    fn go_on_scrolling(&mut self, mut run: ScrollRun) -> Option<Active> {
+    fn go_on_scrolling(&self, mut run: ScrollRun) -> Option<Active> {
         run.refreshes += 1;
         let ends = run.refreshes >= SCROLL_REFRESHES;
         let travelled = run.points_per_second * run.started.elapsed().as_secs_f64();
@@ -352,9 +352,7 @@ impl State {
             }
             return Some(Active::Pan(run));
         };
-        let frames = self
-            .records
-            .with_recorder(|recorder| recorder.frames_in_section());
+        let frames = self.records.frames_in_section();
         if frames != run.frames_seen {
             run.frames_seen = frames;
             run.last_frame = now;
@@ -369,7 +367,7 @@ impl State {
             format!(
                 "child scroll views after settling on {} (section {})",
                 run.to.words(),
-                self.sections.len()
+                self.records.sections_kept()
             ),
             count_as_number(scene.child_offsets().len()),
         ));

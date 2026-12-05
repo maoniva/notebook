@@ -81,7 +81,12 @@ while [ "$run" -le "$runs" ]; do
     env $environment xcrun simctl launch --terminate-running-process --stderr="$stderr_folder/run-$run.txt" \
         "$udid" "$measuring_identifier" >/dev/null
     waited=0
-    while [ "$(ls "$results_folder/posts" 2>/dev/null | grep -c -- '-itself-whole\.json$' || true)" -le "$posts_before" ]; do
+    whole_came=0
+    while :; do
+        if [ "$(ls "$results_folder/posts" 2>/dev/null | grep -c -- '-itself-whole\.json$' || true)" -gt "$posts_before" ]; then
+            whole_came=1
+            break
+        fi
         if [ "$waited" -ge "$longest_run_seconds" ]; then
             echo "run $run: no post of the whole pass came within $longest_run_seconds seconds" >&2
             over=1
@@ -94,7 +99,7 @@ while [ "$run" -le "$runs" ]; do
     xcrun simctl uninstall "$udid" "$measuring_identifier"
     cp "$stderr_folder/run-$run.txt" "$run_folder/frame-log.txt" 2>/dev/null || true
     whole=$(ls "$results_folder"/posts/*-itself-whole.json 2>/dev/null | tail -n 1)
-    if [ -n "$whole" ] && [ "$waited" -lt "$longest_run_seconds" ]; then
+    if [ "$whole_came" = 1 ]; then
         cp "$whole" "$run_folder/whole.json"
         echo "run $run: warm-up frames drawn: $(grep -c 'warm-up frame drawn' "$run_folder/frame-log.txt" || true)"
         python3 -I "$tools_folder/measuring-listener.py" hold "$run_folder/whole.json" "$drawing_budget" \

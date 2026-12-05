@@ -75,11 +75,11 @@ def hold(post, drawing_budget, refreshes_budget):
     refreshes_name, (most, refreshes_out_of) = budget(refreshes_budget)
     if (float(count), float(out_of)) != DRAWING_SHARE:
         sys.exit(f"{drawing_name}: the build measures 95 in 100, not {count} in {out_of}")
-    frames = measured["frames_finished"] + measured["frames_lost"]
+    frames = measured["frames_finished"] + measured["frames_lost"] + measured["frames_unreported"]
     drawing_ms = measured["drawing_ms_95_in_100"]
     if drawing_ms is None:
         drawing_held = False
-        at_share = "lost to the graphics card's report"
+        at_share = "lost or never reported by the graphics card"
     else:
         drawing_held = frames > 0 and drawing_ms <= float(within_ms)
         at_share = f"within {drawing_ms:.3f} ms"

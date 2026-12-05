@@ -91,6 +91,7 @@ impl TextInputView {
     /// the text or the paper, or on a control that did not take it, goes to the platform and is watched by the app as
     /// well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
+        tell_watcher_of_touch(event);
         let mut passed_on = Vec::new();
         for touch in touches {
             let place = self.app_point_of(touch.locationInView(Some(self.as_ref())));

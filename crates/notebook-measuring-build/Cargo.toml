@@ -1,5 +1,5 @@
 [package]
-name = "ios-measuring"
+name = "notebook-measuring-build"
 description = "The measuring build of the iPhone app: a pass that drives the app itself and one by hand, the records of each frame the host draws, told through its frame watcher, and the posts of them to a listener."
 version.workspace = true
 edition.workspace = true
@@ -12,7 +12,7 @@ test = false
 doctest = false
 
 [[test]]
-name = "ios-measuring"
+name = "notebook-measuring-build"
 path = "tests/main.rs"
 
 [lints]

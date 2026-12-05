@@ -20,7 +20,7 @@ pub enum FrameCause {
 }
 
 /// How long the host's two parts of a frame took on the main thread.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FrameTimes {
     /// The app's part: building the frame's display list.
     pub app_part: Duration,

@@ -2,16 +2,18 @@
 //!
 //! It lays a screen over the app with a pass that drives the app itself and one by hand, records each frame the host
 //! draws through the host's frame watcher, and posts what it recorded to a listener. Only the program
-//! `notebook-ios-measuring` uses it, so the app that ships neither compiles nor holds it (ADR 0016). The records, the
-//! plan and the posts are built on every platform, so that they are tested on Linux; the screen and the passes are
-//! built for iOS alone.
+//! `notebook-ios-measuring` uses it, so the app that ships neither compiles nor holds it (ADR 0016). Its seam is
+//! [`FrameRecords`], the frame watcher and the posts it builds, which is built on every platform so that it is tested
+//! on Linux; the screen and the passes are built for iOS alone.
 
 #[cfg(target_os = "ios")]
 mod controller;
 #[cfg(target_os = "ios")]
 mod device;
 mod frame_records;
+#[cfg(target_os = "ios")]
 mod plan;
+#[cfg(target_os = "ios")]
 mod posting;
 mod records;
 mod summary;
@@ -19,17 +21,8 @@ mod summary;
 use std::rc::Rc;
 use std::time::Instant;
 
-pub use frame_records::{FrameRecords, cause_words};
-pub use plan::{
-    FRAMES_OF_EACH_PART, HandStep, LinkRates, Part, REDRAW_WORDS, Step, TYPED_LINE, TypedKey,
-    back_and_forth, kept_frame_shown, self_driving_steps, typed_keys,
-};
-pub use posting::post_json;
-pub use records::{FrameParts, FrameTimes, Recorder, Section, SectionKind, Tick};
-pub use summary::{
-    COLD_OPEN_NUMBER, FrameBudgetMeasurements, frame_budget_measurements, json_of_post,
-    json_string, text_of_summaries,
-};
+pub use frame_records::{FrameRecords, PostFacts, PostScope};
+pub use records::SectionKind;
 
 /// What the measuring build is told when the program starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,7 +43,10 @@ pub struct MeasuringOptions {
 /// screen over the app when its scene shows, for [`host_ios::IosOptions`].
 #[must_use]
 pub fn measuring_scene_watcher(options: MeasuringOptions) -> Box<dyn host_ios::SceneWatcher> {
-    let records = Rc::new(FrameRecords::new(options.program_started));
+    let records = Rc::new(FrameRecords::new(
+        options.program_started,
+        Box::new(Instant::now),
+    ));
     let watcher: Rc<dyn host_ios::FrameWatcher> = Rc::<FrameRecords>::clone(&records);
     host_ios::watch_frames(watcher);
     controller_scene_watcher(options, records)

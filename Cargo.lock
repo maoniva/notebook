@@ -1456,22 +1456,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ios-measuring"
-version = "0.0.0"
-dependencies = [
- "drawing",
- "geometry",
- "host-apple",
- "host-contract",
- "host-ios",
- "objc2",
- "objc2-core-foundation",
- "objc2-foundation",
- "objc2-quartz-core",
- "objc2-ui-kit",
-]
-
-[[package]]
 name = "itertools"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2034,8 +2018,8 @@ name = "notebook-ios-measuring"
 version = "0.0.0"
 dependencies = [
  "host-ios",
- "ios-measuring",
  "notebook-app",
+ "notebook-measuring-build",
  "notebook-store-sqlite",
 ]
 
@@ -2058,6 +2042,22 @@ dependencies = [
  "notebook-editing",
  "notebook-model",
  "notebook-store",
+]
+
+[[package]]
+name = "notebook-measuring-build"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "geometry",
+ "host-apple",
+ "host-contract",
+ "host-ios",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
 ]
 
 [[package]]

@@ -17,6 +17,7 @@ use objc2_ui_kit::{
 
 mod pass;
 mod steps;
+mod theme;
 
 use super::MeasuringOptions;
 use super::device::low_power_and_heat;
@@ -24,8 +25,10 @@ use super::frame_records::FrameRecords;
 use super::plan::LinkRates;
 use host_ios::{AppScene, SceneWatcher, moving_display_link};
 use pass::{Pass, State};
+use theme::SCREEN_THEME;
 
 const POLL_SECONDS: f64 = 0.25;
+const BUTTONS: f64 = 4.0;
 const STARTS_ITSELF_AFTER: Duration = Duration::from_secs(4);
 
 thread_local! {
@@ -99,9 +102,11 @@ define_class!(
 
         #[unsafe(method(tick:))]
         fn tick(&self, link: &CADisplayLink) {
-            self.ivars().state.borrow().records.with_recorder(|recorder| {
-                recorder.note_tick(link.timestamp(), link.targetTimestamp());
-            });
+            self.ivars()
+                .state
+                .borrow()
+                .records
+                .note_tick(link.timestamp(), link.targetTimestamp());
             self.refresh();
         }
 
@@ -273,20 +278,32 @@ fn screen_views(mtm: MainThreadMarker, bounds: CGRect) -> (Views, f64) {
     screen.setAutoresizingMask(
         UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
     );
-    let words_height = 4.0f64.mul_add(-54.0, bounds.size.height - 100.0).max(120.0);
+    let theme = &SCREEN_THEME;
+    let words_height = BUTTONS
+        .mul_add(
+            -theme.button_pitch,
+            bounds.size.height - theme.space_above_home_indicator,
+        )
+        .max(theme.least_words_height);
     let words = label(
         mtm,
         CGRect::new(
-            CGPoint::new(16.0, 60.0),
-            CGSize::new(width - 32.0, words_height),
+            CGPoint::new(theme.side_margin, theme.words_top),
+            CGSize::new(theme.side_margin.mul_add(-2.0, width), words_height),
         ),
-        12.0,
+        theme.words_font_size,
     );
     screen.addSubview(&words);
     let banner = label(
         mtm,
-        CGRect::new(CGPoint::new(8.0, 50.0), CGSize::new(width - 100.0, 60.0)),
-        11.0,
+        CGRect::new(
+            CGPoint::new(theme.banner_left, theme.banner_top),
+            CGSize::new(
+                width - theme.banner_width_given_to_next,
+                theme.banner_height,
+            ),
+        ),
+        theme.banner_font_size,
     );
     banner.setBackgroundColor(Some(&UIColor::systemGray5Color()));
     banner.setHidden(true);
@@ -298,15 +315,22 @@ fn screen_views(mtm: MainThreadMarker, bounds: CGRect) -> (Views, f64) {
         banner,
         next,
     };
-    (views, 60.0 + words_height + 8.0)
+    (
+        views,
+        theme.words_top + words_height + theme.words_to_buttons,
+    )
 }
 
 fn place_controls(mtm: MainThreadMarker, controller: &MeasuringController, buttons_top: f64) {
     let views = &controller.ivars().views;
     let width = views.screen.bounds().size.width;
+    let theme = &SCREEN_THEME;
     let next = ButtonLook {
         title: "Next",
-        frame: CGRect::new(CGPoint::new(width - 84.0, 52.0), CGSize::new(76.0, 44.0)),
+        frame: CGRect::new(
+            CGPoint::new(width - theme.next_left_from_right_edge, theme.next_top),
+            CGSize::new(theme.next_width, theme.next_height),
+        ),
         action: sel!(next:),
     };
     aim(&views.next, &next, controller);
@@ -320,13 +344,16 @@ fn place_controls(mtm: MainThreadMarker, controller: &MeasuringController, butto
     for (title, action) in actions {
         let look = ButtonLook {
             title,
-            frame: CGRect::new(CGPoint::new(16.0, top), CGSize::new(width - 32.0, 46.0)),
+            frame: CGRect::new(
+                CGPoint::new(theme.side_margin, top),
+                CGSize::new(theme.side_margin.mul_add(-2.0, width), theme.button_height),
+            ),
             action,
         };
         let button = UIButton::buttonWithType(UIButtonType::System, mtm);
         aim(&button, &look, controller);
         views.screen.addSubview(&button);
-        top += 54.0;
+        top += theme.button_pitch;
     }
 }
 

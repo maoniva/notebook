@@ -225,7 +225,7 @@ refused is not built (`docs/not-yet.md`).
 ## The measuring build
 
 The measuring build is a tool that is kept: the program `notebook-ios-measuring`, the app with the measuring screen
-of the test-only crate `ios-measuring` over it, which measures its own frames on the phone or in the simulator,
+of the test-only crate `notebook-measuring-build` over it, which measures its own frames on the phone or in the simulator,
 through the iOS host's frame watcher, and posts the numbers to a listener. The app that ships holds none of it
 (ADR 0016). It installs as
 `com.maoniva.notebook.measuring`, beside the app and never over it, named "Measuring" on the Home Screen, and it

@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
-pub use host_ios::FrameTimes;
+use host_ios::FrameTimes;
 
 const NO_CAUSE: &str = "other";
 
