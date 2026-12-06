@@ -21,8 +21,6 @@ pub struct RowHold {
 }
 
 impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
-    /// Holds a press of the primary button at `point` when it lies on a list's row that a press, a swipe or a menu
-    /// reaches, and says whether it did.
     pub(super) fn hold_row(
         &mut self,
         pointer: &PointerEvent,
@@ -64,7 +62,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         true
     }
 
-    /// Follows the pointer of a press held on a row, and says whether the event was the hold's.
     pub(super) fn follow_row_hold(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
         let Some(mut hold) = self.row_hold.filter(|hold| hold.pointer == pointer.pointer) else {
             return false;
@@ -123,7 +120,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// Asks for the menu of the row a finger has held still on for 500 ms by `time`, where it went down.
     pub(super) fn take_finger_held(&mut self, time: HostTime) {
         let Some(hold) = self.row_hold else {
             return;

@@ -24,6 +24,7 @@ mod focus_and_keys;
 mod layering;
 mod laying_out;
 mod leaf_input;
+mod row_gestures;
 mod rows;
 mod scrolling;
 mod wrapped_controls;

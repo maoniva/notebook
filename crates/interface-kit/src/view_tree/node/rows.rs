@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use geometry::{Point, Rect, Size, pixels_from_f64};
-use host_contract::{Haptic, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey};
+use host_contract::{HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey};
 use reactive_values::set_up_in_scope_for_kit;
 
 use crate::describing::{ControlDescriptions, ControlState, PlaceInSet};
@@ -55,7 +55,7 @@ impl<A> NodeRows<A> {
 /// What a list's scroll view keeps: its rows, the app's marked and revealed rows, the row the keys are on, and a
 /// reveal under way.
 pub struct NodeList<A> {
-    parts: ListParts<A>,
+    pub(super) parts: ListParts<A>,
     keys_on: Cell<Option<u64>>,
     reveal: Cell<Option<Eased>>,
     last_revealed: Cell<Option<RowReveal>>,
@@ -122,75 +122,6 @@ impl<A> NodeList<A> {
 
     pub fn is_still(&self) -> bool {
         self.reveal.get().is_none() && self.parts.swiping.is_still()
-    }
-
-    /// The list's swipe of a row by a finger.
-    pub fn swiping(&self) -> &RowSwiping {
-        &self.parts.swiping
-    }
-
-    /// Starts following the finger of `pointer`, down on the row of `key`, as a swipe once it leans into one, when the
-    /// list's rows can be swiped now.
-    pub fn begin_swipe(&self, key: u64, pointer: &host_contract::PointerEvent) {
-        self.parts.swiping.forget_unstarted();
-        let Some(swipe) = &self.parts.swipe else {
-            return;
-        };
-        let Some(index) = self.parts.source.index_of(key).filter(|_| (swipe.swipes)()) else {
-            return;
-        };
-        let sizes = self.parts.sizes;
-        let row = Rect::new(
-            Point::new(sizes.side_inset, pixels_from_f64(sizes.row_top(index))),
-            Size::new(0.0, sizes.row_height),
-        );
-        self.parts.swiping.begin(key, row, pointer);
-    }
-
-    /// The action a swipe of the row of `key` sends.
-    pub fn swipe_action(&self, key: u64) -> Option<A> {
-        self.parts
-            .swipe
-            .as_ref()
-            .map(|swipe| (swipe.swipe.action)(key))
-    }
-
-    /// Adds the description of the picture a swipe uncovers, as text, a part of its row, in the app area, for a list
-    /// whose content lies at `content_origin` there, clipped to `region`.
-    pub fn describe_swipe(
-        &self,
-        content_origin: Point,
-        region: Rect,
-        descriptions: &mut ControlDescriptions,
-    ) {
-        let Some(shown) = self.parts.swiping.shown().get_untracked_for_kit() else {
-            return;
-        };
-        let Some(place) = shown.picture_place() else {
-            return;
-        };
-        let rect = Rect::new(
-            Point::new(
-                content_origin.x + place.origin.x,
-                content_origin.y + place.origin.y,
-            ),
-            place.size,
-        );
-        descriptions.push(crate::describing::ControlDescription {
-            id: crate::describing::ControlId::new("list swipe", shown.key),
-            parent: Some(crate::describing::ControlId::new(
-                self.parts.source.list_name(),
-                shown.key,
-            )),
-            role: crate::describing::Role::Text,
-            label: shown.label.to_owned(),
-            value: None,
-            rect: super::focus_and_keys::clipped_to(rect, region),
-            states: crate::describing::ControlStates::NONE
-                .with_if(ControlState::Destructive, shown.armed),
-            place_in_set: None,
-            problem: None,
-        });
     }
 
     pub fn end_reveal(&self) {
@@ -363,14 +294,6 @@ impl<A> NodeList<A> {
     }
 }
 
-/// The view a press at a point goes to.
-pub struct PressTarget<'tree, A> {
-    pub path: u64,
-    pub action: &'tree A,
-    pub haptic: Option<Haptic>,
-    pub is_row: bool,
-}
-
 fn check_row_key<A>(list_name: &str, key: u64, placed: &[(usize, Node<A>)]) {
     assert_ne!(
         key, 0,
@@ -475,7 +398,7 @@ impl<A: Clone + 'static> Node<A> {
         compute_layout(layouts, id, size);
     }
 
-    fn row_at(&self, point: Point) -> Option<u64> {
+    pub(super) fn row_at(&self, point: Point) -> Option<u64> {
         if !self.rect.contains(point) {
             return None;
         }
@@ -502,53 +425,6 @@ impl<A: Clone + 'static> Node<A> {
         let list = self.list.as_ref()?;
         let key = self.row_at(point)?;
         list.menu(key, point)
-    }
-
-    /// The list under `point`, by its path, and its row there: the topmost list's, the innermost first.
-    pub fn list_row_at(&self, point: Point) -> Option<(u64, u64)> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        if let Some(hit) = self
-            .children
-            .iter()
-            .rev()
-            .find_map(|child| child.list_row_at(point))
-        {
-            return Some(hit);
-        }
-        self.list.as_ref()?;
-        Some((self.path, self.row_at(point)?))
-    }
-
-    /// The list of the path `path`.
-    pub fn list_of_path(&self, path: u64) -> Option<&NodeList<A>> {
-        if self.path == path {
-            return self.list.as_ref();
-        }
-        self.children
-            .iter()
-            .find_map(|child| child.list_of_path(path))
-    }
-
-    /// The topmost view under `point` that takes a press: its path, its action, the haptic it plays with it, and
-    /// whether it is a list's row itself.
-    pub fn press_target_at(&self, point: Point) -> Option<PressTarget<'_, A>> {
-        if self.is_hidden() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.press_target_at(point))
-            .or_else(|| {
-                self.press.as_ref().map(|action| PressTarget {
-                    path: self.path,
-                    action,
-                    haptic: self.haptic_on_press,
-                    is_row: self.row_key.is_some(),
-                })
-            })
     }
 
     /// Lets each list take the reveal its app asked for since it last took one, at `time`, and says whether any

@@ -57,13 +57,13 @@ impl SwipeShown {
     }
 }
 
+/// The row a swipe moves, or none.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RowMoved(pub Option<SwipeShown>);
+
 /// Draws the picture of the row a swipe moves, in the room it uncovers, destructive once letting go acts.
-pub fn draw_swipe_picture(
-    shown: &Option<SwipeShown>,
-    _: &DrawContext,
-    display_list: &mut DisplayList,
-) {
-    let Some(shown) = shown else {
+pub fn draw_swipe_picture(shown: &RowMoved, _: &DrawContext, display_list: &mut DisplayList) {
+    let RowMoved(Some(shown)) = shown else {
         return;
     };
     let Some(place) = shown.picture_place() else {
@@ -99,7 +99,7 @@ struct RowReturn {
 /// it has gone 12 to the right, further sideways than up or down, and past 92 follows only 0.35 of the finger's
 /// further distance.
 pub struct RowSwiping {
-    shown: Reactive<Option<SwipeShown>>,
+    shown: Reactive<RowMoved>,
     look: Cell<Option<(&'static str, Picture)>>,
     swiping: Cell<Option<Swiping>>,
     row_return: Cell<Option<RowReturn>>,
@@ -109,14 +109,14 @@ impl RowSwiping {
     /// Made while the list is set up, in its scope.
     pub fn new() -> Self {
         Self {
-            shown: Reactive::new_for_kit("row swipe", None),
+            shown: Reactive::new_for_kit("row swipe", RowMoved(None)),
             look: Cell::new(None),
             swiping: Cell::new(None),
             row_return: Cell::new(None),
         }
     }
 
-    pub const fn shown(&self) -> Reactive<Option<SwipeShown>> {
+    pub const fn shown(&self) -> Reactive<RowMoved> {
         self.shown
     }
 
@@ -128,6 +128,7 @@ impl RowSwiping {
     pub fn travel_of(&self, key: u64) -> f32 {
         self.shown
             .get_untracked_for_kit()
+            .0
             .filter(|shown| shown.key == key)
             .map_or(0.0, |shown| shown.travel)
     }
@@ -242,7 +243,7 @@ impl RowSwiping {
             .is_still(time, spring, RETURN_STILL_DISTANCE)
         {
             self.row_return.set(None);
-            self.shown.set(None);
+            self.shown.set(RowMoved(None));
             return;
         }
         let travel = geometry::pixels_from_f64(row_return.travel.value(time, spring));
@@ -250,7 +251,7 @@ impl RowSwiping {
     }
 
     /// Whether no row springs back.
-    pub fn is_still(&self) -> bool {
+    pub const fn is_still(&self) -> bool {
         self.row_return.get().is_none()
     }
 
@@ -258,14 +259,14 @@ impl RowSwiping {
         let Some((label, picture)) = self.look.get() else {
             return;
         };
-        self.shown.set(Some(SwipeShown {
+        self.shown.set(RowMoved(Some(SwipeShown {
             key,
             row,
             travel,
             armed,
             label,
             picture,
-        }));
+        })));
     }
 }
 
