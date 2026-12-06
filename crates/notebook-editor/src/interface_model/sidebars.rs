@@ -130,12 +130,15 @@ impl InterfaceModel {
 
     pub(super) const fn set_open_sidebars(&mut self, open: OpenSidebars) -> bool {
         self.open_sidebars = open;
-        if matches!(self.sidebar_arrangement, SidebarArrangement::Strip)
-            && (open.notes || open.info)
-        {
+        if self.sidebar_covers_notes_on_the_strip() {
             self.toolbar = super::ToolbarShowing::Hidden;
         }
         true
+    }
+
+    pub(super) const fn sidebar_covers_notes_on_the_strip(&self) -> bool {
+        matches!(self.sidebar_arrangement, SidebarArrangement::Strip)
+            && (self.open_sidebars.notes || self.open_sidebars.info)
     }
 
     pub(super) const fn close_sidebars_on_the_strip(&mut self) {

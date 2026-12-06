@@ -390,6 +390,7 @@ impl NotebookApp {
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
             Ask::EndPlatformComposing => self.end_platform_composing(),
             Ask::RaiseKeyboard => self.raise_keyboard(),
+            Ask::FocusNotebookView => self.focus_notebook_view(time),
             Ask::FocusSearchField => {
                 self.keep_note_list_in_place(time);
                 self.focus_search_field(interface_kit::FocusCause::App, time);

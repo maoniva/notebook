@@ -1,0 +1,46 @@
+# A launch whose saved viewport anchor puts the caret in a blank note whose first block is above the viewport puts the
+# caret at the note's start and moves the viewport as little as it must to show it, so the caret is in view.
+
+note
+  body "Monday"
+note
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+  body ""
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+
+launch again with the viewport anchor saved at note 2 block 1, -20 pixels below the viewport top
+window gains focus
+refresh
+expect caret at note 2 block 1 offset 0
+expect viewport offset 1001
+expect caret drawn at 279 0

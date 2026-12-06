@@ -19,10 +19,9 @@ impl InterfaceModel {
         if !holds_start_of(applying.run(), note) {
             applying.read(ReadFirst::NoteStart(note))?;
         }
-        let Some(first) = applying.run().blocks_of(note).next() else {
+        let Some(caret) = start_of_note(applying.run(), note) else {
             return Ok(false);
         };
-        let caret = TextPosition::start_of(first.block.id());
         self.set_selection(Selection::caret(caret));
         self.toolbar = ToolbarShowing::Hidden;
         applying.ask(Ask::JumpToNoteView(note));
@@ -36,13 +35,41 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    pub(super) const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
+    pub(super) fn place_caret_at_launch(
+        &mut self,
+        caret: TextPosition,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
         if self.selection.is_some() {
             return false;
         }
-        self.set_selection(Selection::caret(caret));
+        let blank_note_start = applying
+            .run()
+            .note_of(caret.block)
+            .filter(|&note| is_blank(applying.run(), applying.notes(), note))
+            .and_then(|note| start_of_note(applying.run(), note));
+        self.set_selection(Selection::caret(blank_note_start.unwrap_or(caret)));
+        let Some(blank_note_start) = blank_note_start else {
+            return true;
+        };
+        if blank_note_start != caret {
+            applying.ask(Ask::Reveal(blank_note_start));
+        }
+        if self.sidebar_covers_notes_on_the_strip() {
+            return true;
+        }
+        if !self.notebook_view_focused {
+            applying.ask(Ask::FocusNotebookView);
+        }
+        applying.ask(Ask::RaiseKeyboard);
         true
     }
+}
+
+fn start_of_note(run: LoadedRun<'_>, note: NoteId) -> Option<TextPosition> {
+    run.blocks_of(note)
+        .next()
+        .map(|first| TextPosition::start_of(first.block.id()))
 }
 
 fn holds_start_of(run: LoadedRun<'_>, note: NoteId) -> bool {
@@ -64,5 +91,5 @@ fn is_blank(run: LoadedRun<'_>, notes: &[NoteBlockCount], note: NoteId) -> bool 
         .any(|held| held.note == note && held.block_count == loaded)
         && run
             .blocks_of(note)
-            .all(|note_block| note_block.block.text().chars().all(char::is_whitespace))
+            .all(|note_block| note_block.block.is_blank())
 }

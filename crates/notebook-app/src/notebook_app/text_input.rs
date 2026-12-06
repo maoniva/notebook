@@ -42,6 +42,21 @@ impl NotebookApp {
         }
     }
 
+    pub(super) fn stop_text_input(&mut self) {
+        if std::mem::take(&mut self.text_input_started) {
+            self.requests
+                .push(HostRequest::TextInput(TextInputRequest::Stop));
+        }
+    }
+
+    pub(super) fn end_composition_and_stop_text_input(&mut self) {
+        if !self.text_input_started {
+            return;
+        }
+        self.end_composition_for_own_change();
+        self.stop_text_input();
+    }
+
     pub(super) fn raise_keyboard(&mut self) {
         if self.text_input_started {
             self.requests

@@ -2,8 +2,8 @@
 # notes sidebar closes. A blank note also gets the keyboard, so the person can type in it at once; a note with text
 # gets only the caret.
 #
-# A pan stops text input as it starts, which lowers the keyboard, and the action that settles the strip starts it
-# again without raising it.
+# The launch opens to the blank note, so it raises the keyboard. A pan stops text input as it starts, which lowers
+# the keyboard, and the action that settles the strip starts it again without raising it.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -19,7 +19,7 @@ wait 1000 ms
 refresh
 expect strip offset 400
 expect list "Note List" counts 2 rows
-expect text input requests start, changed geometry, stop, start, changed geometry
+expect text input requests start, raise keyboard, changed geometry, stop, start, changed geometry
 
 tap list row 2
 expect handled
