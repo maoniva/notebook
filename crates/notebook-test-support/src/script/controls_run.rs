@@ -11,17 +11,17 @@ use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 
+use crate::drawn_items::layer_groups_covering;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
-use crate::drawn_items::layer_groups_covering;
 use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
 use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
-use crate::script::run::MOST_REPEATS;
 use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
+use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::touch_steps::{Finger, TouchStep};
@@ -58,8 +58,8 @@ impl ControlsRun {
     /// Takes one step, saying what differed if it is not met.
     pub fn take(&mut self, step: &Step) -> Result<(), String> {
         let taken = match step {
-            Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
-            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
+            Step::RepeatUntilNoFrame(steps) => return repeat_until_no_frame(self, steps),
+            Step::RepeatRounds(rounds, steps) => return repeat_rounds(self, *rounds, steps),
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
@@ -74,32 +74,6 @@ impl ControlsRun {
         };
         self.answer_clipboard();
         taken.and_then(|()| self.check_every_control_labelled())
-    }
-
-    fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {
-        for round in 1..=MOST_REPEATS {
-            for step in steps {
-                self.take(step)
-                    .map_err(|message| format!("in round {round}, {message}"))?;
-                if *step == Step::Input(InputStep::Refresh) && self.last_refresh_drew == Some(false)
-                {
-                    return Ok(());
-                }
-            }
-        }
-        Err(format!(
-            "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
-        ))
-    }
-
-    fn repeat_rounds(&mut self, rounds: u32, steps: &[Step]) -> Result<(), String> {
-        for round in 1..=rounds {
-            for step in steps {
-                self.take(step)
-                    .map_err(|message| format!("in round {round}, {message}"))?;
-            }
-        }
-        Ok(())
     }
 
     /// Ends the run once every step has passed, failing when the app asks for a frame unlike the last.
@@ -444,4 +418,14 @@ fn not_on_a_page() -> String {
 
 const fn stopped_clock() -> Duration {
     Duration::ZERO
+}
+
+impl RepeatedSteps for ControlsRun {
+    fn take_repeated(&mut self, step: &Step) -> Result<(), String> {
+        self.take(step)
+    }
+
+    fn last_refresh_drew(&self) -> Option<bool> {
+        self.last_refresh_drew
+    }
 }

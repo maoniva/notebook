@@ -27,7 +27,6 @@ use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
-pub use repeating::MOST_REPEATS;
 pub use sync_checks::DeviceStart;
 use sync_checks::prepared_library;
 
@@ -46,7 +45,7 @@ mod list_drag_checks;
 mod loading_checks;
 mod menu_bar_checks;
 mod pointer_steps;
-mod repeating;
+pub(in crate::script) mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
@@ -187,12 +186,16 @@ impl ScriptRun {
             Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
             Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
-            Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
+            Step::RepeatUntilNoFrame(steps) => {
+                return repeating::repeat_until_no_frame(self, steps);
+            }
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())
             }
-            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
+            Step::RepeatRounds(rounds, steps) => {
+                return repeating::repeat_rounds(self, *rounds, steps);
+            }
         };
         self.take_requests();
         let app = self.host.app();
