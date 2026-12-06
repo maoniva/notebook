@@ -349,13 +349,15 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         self.follow_text_input();
         self.apply_sent_actions();
         self.show_focus();
-        if revision() != revision_before {
+        if revision() != revision_before || is_about_the_host(&event) {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out(state.area.size, state.area.scale.0);
             }
         }
-        self.tree.take_reveals(event.time);
+        if self.tree.take_reveals(event.time) {
+            self.want_frame();
+        }
         outcome
     }
 
@@ -436,6 +438,13 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
 
 const fn is_scroll(event: &HostEvent) -> bool {
     matches!(event.kind, HostEventKind::Scroll(_))
+}
+
+const fn is_about_the_host(event: &HostEvent) -> bool {
+    matches!(
+        event.kind,
+        HostEventKind::Started(_) | HostEventKind::StateChanged(_)
+    )
 }
 
 const fn is_about_the_app(event: &HostEvent) -> bool {

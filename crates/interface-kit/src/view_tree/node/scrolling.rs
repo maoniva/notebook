@@ -136,7 +136,7 @@ impl<A: Clone + 'static> Node<A> {
         requests: &mut Vec<HostRequest>,
         wake: &mut Option<HostTime>,
     ) {
-        requests.append(&mut self.requests_of_the_gone);
+        requests.append(&mut self.removed_scroller_requests);
         if let Some(scroller) = &self.scroller {
             let view = scroller.view.borrow();
             if let Some(at) = view.wake_at() {

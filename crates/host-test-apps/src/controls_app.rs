@@ -86,7 +86,7 @@ impl ControlsPage {
     }
 }
 
-/// What the pages of views do.
+/// What the pages made of views do: the page of views, the layer page, the field page and the list page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.

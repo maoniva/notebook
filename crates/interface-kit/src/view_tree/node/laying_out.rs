@@ -49,12 +49,13 @@ impl<A: Clone + 'static> Node<A> {
             }
             self.children.push(child);
         } else if !shown && let Some(child) = self.children.pop() {
-            child.forget_layout(layouts, &mut self.requests_of_the_gone);
+            child.forget_layout(layouts, &mut self.removed_scroller_requests);
         }
     }
 
-    pub(super) fn forget_layout(&self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
-        for child in &self.children {
+    pub(super) fn forget_layout(mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
+        requests.append(&mut self.removed_scroller_requests);
+        for child in std::mem::take(&mut self.children) {
             child.forget_layout(layouts, requests);
         }
         if let Some(scroller) = &self.scroller {

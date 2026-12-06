@@ -152,7 +152,9 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A>;
   trackpad's and a finger's scrolling that start over it, under the gesture rule below; with `HostScroller` it sends
   `SetScroller` whenever its place changes and follows `ScrollerMoved` for its own name. A scroll a scroll view took
   goes to no view. A scroll view mounted after the host started learns who makes the momentum when it is first
-  placed, and one that leaves the tree, with its `shown_when` or its list's row, sends `RemoveScroller`.
+  placed, and one that leaves the tree, with its `shown_when` or its list's row, sends `RemoveScroller`. A
+  scroller's name belongs to one scroll view at a time: the kit sends the requests of the scroll views in tree order,
+  so one that leaves and another of the same name that arrives in the same event may reach the host out of order.
 - **Frames and wakes.** Before each frame the kit moves every scroll view's momentum on to the frame's time. Their
   requests go out with the app's, and the kit asks the host for the earliest of their wakes, since a `WakeAt`
   replaces the one before.

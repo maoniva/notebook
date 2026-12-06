@@ -13,8 +13,8 @@ use crate::dialog_page::DialogPage;
 use crate::list_page::PAPER;
 use crate::menu_page::MenuPage;
 
-/// A page of today's controls, wrapped as one control of the view tree while the kit's controls move onto it. The list
-/// page and the pages of views are views, not wrapped.
+/// A page of today's controls, wrapped as one control of the view tree while the kit's controls move onto it. The page
+/// of views, the layer page, the field page and the list page are views, not wrapped.
 #[derive(Debug)]
 pub struct WrappedPage {
     page: ControlsPage,

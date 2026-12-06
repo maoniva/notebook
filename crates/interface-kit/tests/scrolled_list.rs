@@ -464,10 +464,6 @@ fn a_row_asked_to_be_revealed_when_the_app_starts_is_revealed() {
         reveal: Some(ROW_20),
     });
     app.draw_frame(frame_at(0));
-    app.handle_event(at(
-        10,
-        HostEventKind::Pointer(mouse(PointerPhase::Move, 250.0, 290.0)),
-    ));
     app.draw_frame(frame_at(20));
     let frame = app.draw_frame(frame_at(1_000));
 
@@ -498,6 +494,34 @@ fn a_list_whose_rows_in_view_repeat_a_key_panics_naming_the_list_and_the_key() {
 
     assert!(
         message.contains("the list `rows` has two rows of the key 7"),
+        "{message}"
+    );
+}
+
+fn list_of_key_0(values: Values) -> View<Action> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |_| 0,
+            props: NoProps,
+            set_up: plain_row,
+            on_press: None,
+            on_menu: None,
+        },
+        LOOK,
+    )
+}
+
+#[test]
+fn a_list_with_a_row_of_the_key_0_in_view_panics_naming_the_list() {
+    let message = panic_message(|| {
+        let mut app = started(240, list_of_key_0);
+        app.draw_frame(frame_at(0));
+    });
+
+    assert!(
+        message.contains("the list `rows` has a row of the key 0, which is the list's own part"),
         "{message}"
     );
 }

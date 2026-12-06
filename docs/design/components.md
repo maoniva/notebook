@@ -407,7 +407,8 @@ by the ticket that builds it.
   - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked }`: each change of the value
     scrolls the row whole into view, as little as it must, over the theme's reveal ease, once the row is among the
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
-    ends a reveal where it is.
+    ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
+    for, so it opens eased to that row.
   - **A press** on a row sends `on_press(key)` unless a view inside the row takes it, such as one of its actions; a
     secondary press sends `on_menu(key, point)`. A view in a row built with `.shown_while_row_hovered()` is drawn,
     described and pressed only while the pointer is over its row, and keeps its room either way.

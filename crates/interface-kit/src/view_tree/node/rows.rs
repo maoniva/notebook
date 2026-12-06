@@ -133,27 +133,27 @@ impl<A> NodeList<A> {
         }
     }
 
-    pub fn take_reveal(&self, time: HostTime, scroller: &NodeScroller, region: Size) {
+    pub fn take_reveal(&self, time: HostTime, scroller: &NodeScroller, region: Size) -> bool {
         let Some(revealed) = &self.parts.revealed else {
-            return;
+            return false;
         };
         let revealed = revealed();
         if revealed == self.last_revealed.get() {
-            return;
+            return false;
         }
         let Some(asked) = revealed else {
             self.last_revealed.set(None);
-            return;
+            return false;
         };
         let Some(index) = self.parts.source.index_of(asked.key) else {
-            return;
+            return false;
         };
         if scroller.region_length(region) <= 0.0 {
-            return;
+            return false;
         }
         self.last_revealed.set(revealed);
         let Some(target) = self.offset_revealing(index, scroller, region) else {
-            return;
+            return false;
         };
         let from = self
             .reveal
@@ -165,6 +165,7 @@ impl<A> NodeList<A> {
         };
         self.reveal
             .set(Some(Eased::start(from, target, time, ease)));
+        true
     }
 
     fn offset_revealing(&self, index: usize, scroller: &NodeScroller, region: Size) -> Option<f64> {
@@ -328,7 +329,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         for (key, gone) in kept {
             source.forget_row(key);
-            gone.forget_layout(layouts, &mut self.requests_of_the_gone);
+            gone.forget_layout(layouts, &mut self.removed_scroller_requests);
         }
         let size = Size::new(
             f32::mul_add(sizes.side_inset, -2.0, self.rect.size.width).max(0.0),
@@ -416,14 +417,17 @@ impl<A: Clone + 'static> Node<A> {
         list.menu(key, point)
     }
 
-    /// Lets each list take the reveal its app asked for since the last event, at `time`.
-    pub fn take_reveals(&self, time: HostTime) {
-        if let (Some(list), Some(scroller)) = (&self.list, &self.scroller) {
-            list.take_reveal(time, scroller, self.rect.size);
-        }
+    /// Lets each list take the reveal its app asked for since it last took one, at `time`, and says whether any
+    /// started.
+    pub fn take_reveals(&self, time: HostTime) -> bool {
+        let mut started = match (&self.list, &self.scroller) {
+            (Some(list), Some(scroller)) => list.take_reveal(time, scroller, self.rect.size),
+            _ => false,
+        };
         for child in &self.children {
-            child.take_reveals(time);
+            started |= child.take_reveals(time);
         }
+        started
     }
 
     pub(super) fn take_list_key(&self, key: &KeyEvent, requests: &mut KitRequests<A>) -> bool {
