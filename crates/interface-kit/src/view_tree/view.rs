@@ -45,6 +45,7 @@ pub struct View<A> {
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
+    pub(crate) focused_at_start: bool,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scope: ScopeId,
@@ -77,6 +78,7 @@ impl<A> View<A> {
             description: None,
             hit_kind: None,
             shown_when: None,
+            focused_at_start: false,
             layer: None,
             group_numbers: None,
             scope: current_scope_id(),
@@ -189,6 +191,14 @@ impl<A> View<A> {
             role,
             label: Box::new(move || label.read_with(Clone::clone)),
         });
+        self
+    }
+
+    /// The view having the keyboard's focus when the app starts: the view itself if it is described, or the first
+    /// control its leaf describes.
+    #[must_use]
+    pub const fn focused_at_start(mut self) -> Self {
+        self.focused_at_start = true;
         self
     }
 

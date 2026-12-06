@@ -133,7 +133,8 @@ impl ControlsRun {
                 self.host.state().preferences.appearance,
             ),
             DescribedStep::ExpectFieldSelection { anchor, head } => {
-                check_field_selection(self.host.app().field_selection(), *anchor, *head)
+                let selection = self.host.text_input().map(|document| document.selection());
+                check_field_selection(selection, *anchor, *head)
             }
             DescribedStep::Tap(_) | DescribedStep::FingerDown(_) => Err(not_on_a_page()),
         }
