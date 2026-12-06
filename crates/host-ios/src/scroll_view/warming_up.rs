@@ -1,5 +1,4 @@
 use host_apple::MainThreadWake;
-use host_contract::ScrollerMotion;
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
 
@@ -7,18 +6,17 @@ use super::{HostScrollView, Running};
 use crate::scroll_view_activity::ScrollViewActivity;
 
 impl HostScrollView {
-    pub(super) fn warm_up_step_wake(&self) -> MainThreadWake {
+    pub(super) fn take_warm_up_steps_when_idle(&self) {
         let scroll_view = Weak::new(self);
-        MainThreadWake::new(self.mtm(), move || {
+        let wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(scroll_view) = scroll_view.load() {
                 scroll_view.take_warm_up_step();
             }
-        })
+        });
+        let _ = self.ivars().warm_up_step.set(wake);
     }
 
-    /// Notes a frame presented in the layout pass that just ended, and wakes the main thread for a warm-up step
-    /// when the scroll view is idle, so that the step runs in a pass of the run loop of its own, after the commit.
-    pub(super) fn after_lay_out_pass(&self) {
+    pub(super) fn note_frame_and_wake_for_warm_up_step(&self) {
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
             return;
         };
@@ -35,11 +33,10 @@ impl HostScrollView {
     fn steps_now(&self, running: &Running) -> bool {
         running.host.as_ref().is_some_and(|host| {
             let activity = ScrollViewActivity {
-                host_wants_layout: host.wants_layout(),
-                host_wants_frame: host.wants_frame(),
+                frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
                 frame_owed: running.drawing.frame_owed(),
                 frames_held_back: running.drawing.holds_frames_back(),
-                scroll_view_moving: self.motion() != ScrollerMotion::Settled,
+                motion: self.motion(),
             };
             running.warm_up.steps_now(activity.app_activity())
         })

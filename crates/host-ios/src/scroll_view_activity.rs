@@ -1,3 +1,4 @@
+use host_contract::ScrollerMotion;
 use host_shared::AppActivity;
 
 /// What the iOS host's scroll view is busy with, as far as its warm-up goes (`host_shared::WarmUp`).
@@ -8,16 +9,14 @@ use host_shared::AppActivity;
 /// the scene is in the background, where iOS lets no app use the graphics card, and before the renderer is ready.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScrollViewActivity {
-    /// Whether the app wants a layout pass.
-    pub host_wants_layout: bool,
-    /// Whether the app wants a frame drawn.
-    pub host_wants_frame: bool,
+    /// Whether the app wants a frame drawn or a layout pass.
+    pub frame_or_layout_wanted: bool,
     /// Whether a frame is owed, so that what the app last laid out is not yet shown.
     pub frame_owed: bool,
     /// Whether frames are held back, because the scene cannot be seen or the graphics card is not ready.
     pub frames_held_back: bool,
-    /// Whether the scroll view is dragged or decelerates.
-    pub scroll_view_moving: bool,
+    /// How the scroll view moves.
+    pub motion: ScrollerMotion,
 }
 
 const NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN: bool = false;
@@ -28,11 +27,10 @@ impl ScrollViewActivity {
     #[must_use]
     pub const fn app_activity(self) -> AppActivity {
         AppActivity {
-            frame_or_layout_wanted: self.host_wants_layout
-                || self.host_wants_frame
+            frame_or_layout_wanted: self.frame_or_layout_wanted
                 || self.frame_owed
                 || self.frames_held_back
-                || self.scroll_view_moving,
+                || !matches!(self.motion, ScrollerMotion::Settled),
             wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
         }
     }

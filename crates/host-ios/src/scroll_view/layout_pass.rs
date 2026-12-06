@@ -48,7 +48,7 @@ impl HostScrollView {
         let pass_started = std::time::Instant::now();
         let after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
-        self.after_lay_out_pass();
+        self.note_frame_and_wake_for_warm_up_step();
         let Some(after) = after else {
             return;
         };

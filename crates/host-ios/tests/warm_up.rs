@@ -1,7 +1,8 @@
+use host_contract::ScrollerMotion;
 use host_ios::{FirstUse, ScrollViewActivity};
 use host_shared::WarmUp;
 
-fn warm_up_after_its_first_frame() -> WarmUp {
+const fn warm_up_after_its_first_frame() -> WarmUp {
     let mut warm_up = WarmUp::new(&FirstUse {
         warm_up: true,
         keep_pipelines: false,
@@ -11,11 +12,10 @@ fn warm_up_after_its_first_frame() -> WarmUp {
 }
 
 const SETTLED_AND_SEEN: ScrollViewActivity = ScrollViewActivity {
-    host_wants_layout: false,
-    host_wants_frame: false,
+    frame_or_layout_wanted: false,
     frame_owed: false,
     frames_held_back: false,
-    scroll_view_moving: false,
+    motion: ScrollerMotion::Settled,
 };
 
 #[test]
@@ -41,18 +41,21 @@ fn the_ios_host_takes_no_warm_up_step_while_frames_are_held_back_as_in_the_backg
 }
 
 #[test]
-fn the_ios_host_takes_no_warm_up_step_while_the_scroll_view_moves() {
+fn the_ios_host_takes_no_warm_up_step_while_the_scroll_view_is_dragged_or_decelerates() {
     let warm_up = warm_up_after_its_first_frame();
 
-    assert!(
-        !warm_up.steps_now(
-            ScrollViewActivity {
-                scroll_view_moving: true,
-                ..SETTLED_AND_SEEN
-            }
-            .app_activity()
-        )
-    );
+    for motion in [ScrollerMotion::Dragging, ScrollerMotion::Decelerating] {
+        assert!(
+            !warm_up.steps_now(
+                ScrollViewActivity {
+                    motion,
+                    ..SETTLED_AND_SEEN
+                }
+                .app_activity()
+            ),
+            "{motion:?}"
+        );
+    }
 }
 
 #[test]
@@ -65,11 +68,7 @@ fn the_ios_host_takes_no_warm_up_step_while_a_frame_is_owed_or_wanted() {
             ..SETTLED_AND_SEEN
         },
         ScrollViewActivity {
-            host_wants_frame: true,
-            ..SETTLED_AND_SEEN
-        },
-        ScrollViewActivity {
-            host_wants_layout: true,
+            frame_or_layout_wanted: true,
             ..SETTLED_AND_SEEN
         },
     ] {
