@@ -221,12 +221,7 @@ impl<A: Clone + 'static> Node<A> {
         Self {
             name,
             style: view.style,
-            children: view
-                .children
-                .into_iter()
-                .enumerate()
-                .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
-                .collect(),
+            children: Self::mount_children(view.children, frame_time, path),
             measured: values.measured,
             measured_size: None,
             leaf,
@@ -264,6 +259,18 @@ impl<A: Clone + 'static> Node<A> {
             drawn_place: Point::new(0.0, 0.0),
             _scope_owners: view.scope_owners,
         }
+    }
+
+    fn mount_children(
+        children: Vec<View<A>>,
+        frame_time: Reactive<HostTime>,
+        path: u64,
+    ) -> Vec<Self> {
+        children
+            .into_iter()
+            .enumerate()
+            .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
+            .collect()
     }
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
