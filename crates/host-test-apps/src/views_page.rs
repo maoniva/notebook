@@ -1,5 +1,5 @@
 use geometry::Insets;
-use interface_kit::{Alignment, Length, Style, TextLook, View, button, column, row, text};
+use interface_kit::{Alignment, Length, Role, Style, TextLook, View, button, column, row, text};
 use reactive_values::{Reactive, Readable, derived};
 
 /// A button of the page of views.
@@ -34,17 +34,19 @@ fn pressed_words(pressed: Option<ViewsButton>) -> String {
     }
 }
 
-/// The page of views: two buttons in a row and the words that say which was pressed last.
+/// The page of views: two buttons in a row, described as buttons, and the words that say which was pressed last.
 pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
     let shown_words = derived("pressed words", move || pressed_words(pressed.get()));
     column((
         row((
             button("First")
                 .named("first button")
+                .describe(Role::Button, "First")
                 .style(BUTTON_STYLE)
                 .on_press(ViewsAction::Pressed(ViewsButton::First)),
             button("Second")
                 .named("second button")
+                .describe(Role::Button, "Second")
                 .style(BUTTON_STYLE)
                 .on_press(ViewsAction::Pressed(ViewsButton::Second)),
         ))

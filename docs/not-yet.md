@@ -154,6 +154,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Pressing a view placed outside its parent. A press, a hover and a hit kind look only inside each view's parent, so a child moved past its parent's edge is never under the pointer. | `interface-kit` (`view_tree/node.rs`) |
 | A wrapped control's text input document in the app area. Its rectangles and points stay in its own coordinates, so a wrapped control that takes text sits at the app area's origin, as each wrapped page does. | `interface-kit` (`view_tree/node.rs`), with a document that moves them by the view's place |
 | The host's state for a wrapped control set up after the app started, as inside `shown_when`. It is given the state at the next state event only. | `interface-kit` (`view_tree/node.rs`, `update_shown`) |
+| A leaf's pointer and text input document. The leaf trait takes keys, scrolls and replies, and a press gives a leaf the focus; a pointer goes to views' presses and the wrapped controls, and text input to the wrapped controls (`docs/design/components.md`, "Leaves"). | `interface-kit` (`view_tree/leaf.rs`, `view_tree/node.rs`), with the first leaf that takes them |
+| A view's description beyond its role, its label and the focus. `describe` gives no value, no other state such as disabled, and no place in a set; a leaf that needs them describes itself through its trait. | `interface-kit` (`view_tree/view.rs`), with a property for each |
 | The host's fonts in the kit's text view. It lays its words out with the bundled fonts alone, never a font only the host gives, such as its emoji font. | `interface-kit` (`view_tree/leaf.rs`), with the fonts given through the kit's app |
 
 ## Storage

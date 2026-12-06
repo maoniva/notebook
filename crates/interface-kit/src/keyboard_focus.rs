@@ -69,7 +69,8 @@ impl KeyboardFocus {
         self.shows
     }
 
-    /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key.
+    /// Moves the focus if `key` is one that moves it between `controls`, and says whether it took the key; Tab with no
+    /// stop to move to is not taken.
     pub fn handle_key(&mut self, key: &KeyEvent, controls: &ControlDescriptions) -> bool {
         if key.state == KeyState::Released {
             return false;
@@ -78,8 +79,7 @@ impl KeyboardFocus {
         let backward = key.modifiers.contains(ModifierKey::Shift);
         match &key.key {
             Key::Named(NamedKey::Tab) if control || !self.is_on_text_area(controls) => {
-                self.move_among(controls, backward);
-                true
+                self.move_among(controls, backward)
             }
             Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight)
                 if key.modifiers == Modifiers::NONE =>
@@ -184,23 +184,7 @@ impl KeyboardFocus {
         else {
             return;
         };
-        let width = f32::from(theme.sizes.focus_ring_width);
-        let rect = Rect::new(
-            Point::new(
-                focused.rect.origin.x - width / 2.0,
-                focused.rect.origin.y - width / 2.0,
-            ),
-            Size::new(
-                focused.rect.size.width + width,
-                focused.rect.size.height + width,
-            ),
-        );
-        let radius = f32::from(theme.sizes.focus_ring_corner_radius).min(rect.size.height / 2.0);
-        display_list.push(DisplayItem::StrokePath {
-            path: rounded_path(rect, radius),
-            width,
-            colour: theme.focus_ring,
-        });
+        draw_focus_ring(focused.rect, theme, display_list);
     }
 
     fn is_on_text_area(&self, controls: &ControlDescriptions) -> bool {
@@ -208,13 +192,13 @@ impl KeyboardFocus {
             .as_slice()
             .iter()
             .find(|description| description.id == self.focused)
-            .is_none_or(|description| description.role == Role::TextArea)
+            .is_some_and(|description| description.role == Role::TextArea)
     }
 
-    fn move_among(&mut self, controls: &ControlDescriptions, backward: bool) {
+    fn move_among(&mut self, controls: &ControlDescriptions, backward: bool) -> bool {
         let stops = self.stops(controls);
         if stops.is_empty() {
-            return;
+            return false;
         }
         let count = stops.len();
         let at = self.group_holding_focus(controls).unwrap_or(self.focused);
@@ -226,6 +210,7 @@ impl KeyboardFocus {
         };
         self.focused = stops[to];
         self.shows = true;
+        true
     }
 
     fn group_holding_focus(&self, controls: &ControlDescriptions) -> Option<ControlId> {
@@ -311,6 +296,21 @@ impl KeyboardFocus {
             .map(|description| description.id)
             .collect()
     }
+}
+
+/// Adds the focus ring around `rect`, outside it by half the ring's width.
+pub(crate) fn draw_focus_ring(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
+    let width = f32::from(theme.sizes.focus_ring_width);
+    let ring = Rect::new(
+        Point::new(rect.origin.x - width / 2.0, rect.origin.y - width / 2.0),
+        Size::new(rect.size.width + width, rect.size.height + width),
+    );
+    let radius = f32::from(theme.sizes.focus_ring_corner_radius).min(ring.size.height / 2.0);
+    display_list.push(DisplayItem::StrokePath {
+        path: rounded_path(ring, radius),
+        width,
+        colour: theme.focus_ring,
+    });
 }
 
 /// Whether `key` presses the button that has the keyboard's focus: Return or Space, pressed and not repeated.

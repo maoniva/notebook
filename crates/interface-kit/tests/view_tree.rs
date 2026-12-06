@@ -455,7 +455,7 @@ struct UntrackedWidth {
     width: Reactive<f32>,
 }
 
-impl Leaf for UntrackedWidth {
+impl Leaf<Action> for UntrackedWidth {
     fn measure(&self) -> Size {
         Size::new(self.width.get_untracked_for_kit(), 10.0)
     }
@@ -494,7 +494,7 @@ fn the_check_for_missed_reads_measures_every_leaf_again_and_fails_the_frame_on_a
 
 struct Moving;
 
-impl Leaf for Moving {
+impl Leaf<Action> for Moving {
     fn measure(&self) -> Size {
         Size::new(10.0, 10.0)
     }

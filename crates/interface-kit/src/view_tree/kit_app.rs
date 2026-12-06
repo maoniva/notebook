@@ -1,8 +1,9 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, PointerButton, PointerEvent, PointerPhase, TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostState, HostTime, KeyEvent, PointerButton, PointerEvent, PointerPhase,
+    ServiceRequest, TextInputDocument,
 };
 use reactive_values::{
     Reactive, ScopeOwner, check_derived_values, revision, scope, take_in_answers,
@@ -10,8 +11,10 @@ use reactive_values::{
 use taffy::prelude::length;
 use taffy::{AvailableSpace, TaffyTree};
 
-use crate::describing::{ControlDescriptions, DescribesControls};
-use crate::view_tree::node::{Layouts, Node};
+use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
+use crate::keyboard_focus::{FocusCause, KeyboardFocus};
+use crate::view_tree::leaf_context::{KitRequests, LeafContext};
+use crate::view_tree::node::{KeyTaken, Layouts, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -34,6 +37,10 @@ pub struct KitParts<M, V, A> {
 
 /// An app run as a view tree: it implements the host contract for a root set-up and the app's model, lays the tree
 /// out, routes events through it and draws it (`docs/design/components.md`).
+///
+/// It holds the keyboard's focus, whose main control is the root view, by its name with part 0, and whose stops are
+/// the views described in tree order. A key goes to an open wrapped control first, then to the focus's own keys, then
+/// to the focused view and up through the views around it, then to the app's `other_events`.
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,
@@ -45,7 +52,8 @@ pub struct KitApp<M, V, A> {
     laid_out_area: Option<Size>,
     frame_time: Reactive<HostTime>,
     state: Option<HostState>,
-    requests: Vec<HostRequest>,
+    focus: KeyboardFocus,
+    requests: KitRequests<A>,
     drawn_again: Vec<&'static str>,
     root_scope: ScopeOwner,
 }
@@ -80,6 +88,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         });
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
+        let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
         Self {
             model: Some(model),
             values,
@@ -91,7 +100,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             laid_out_area: None,
             frame_time,
             state: None,
-            requests: Vec::new(),
+            focus,
+            requests: KitRequests::new(),
             drawn_again: Vec::new(),
             root_scope,
         }
@@ -128,7 +138,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         self.model = Some(model);
     }
 
-    fn route_pointer(&self, pointer: &PointerEvent) -> Option<A> {
+    fn route_pointer(&mut self, pointer: &PointerEvent, taken_by_wrapped: bool) -> bool {
         let point = match pointer.phase {
             PointerPhase::Leave | PointerPhase::Cancel => None,
             PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down | PointerPhase::Up => {
@@ -138,9 +148,89 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         self.tree.set_hovered(point);
         let pressed =
             pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary);
-        point
-            .filter(|_| pressed)
-            .and_then(|point| self.tree.press_at(point).cloned())
+        let Some(point) = point.filter(|_| pressed) else {
+            return false;
+        };
+        self.focus.pointer_pressed();
+        if let Some(control) = self.tree.focus_taker_at(point) {
+            self.focus.move_to(control, FocusCause::Pointer);
+        }
+        if taken_by_wrapped {
+            return false;
+        }
+        let Some((action, haptic)) = self.tree.press_at(point) else {
+            return false;
+        };
+        self.requests.actions.push(action.clone());
+        let plays_haptics = self
+            .state
+            .is_some_and(|state| state.abilities.haptics == Haptics::Played);
+        if let Some(haptic) = haptic.filter(|_| plays_haptics) {
+            self.requests.ask(ServiceRequest::PlayHaptic(haptic));
+        }
+        true
+    }
+
+    fn focus_stops(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        self.tree
+            .describe(None, self.focus.focused(), false, &mut descriptions);
+        descriptions
+    }
+
+    fn route_key(&mut self, key: &KeyEvent) -> bool {
+        if self.focus.may_move_on(key) {
+            let stops = self.focus_stops();
+            self.focus.keep_among(&stops);
+            if self.focus.handle_key(key, &stops) {
+                return true;
+            }
+        }
+        match self
+            .tree
+            .offer_key(self.focus.focused(), key, &mut self.requests)
+        {
+            KeyTaken::ByFocused => {
+                self.focus.key_used();
+                true
+            }
+            KeyTaken::ByParent => true,
+            KeyTaken::NotHere | KeyTaken::Ignored => false,
+        }
+    }
+
+    fn take_kit_reply(&mut self, event: &HostEvent) -> bool {
+        let HostEventKind::ServiceReply { id, result } = &event.kind else {
+            return false;
+        };
+        if !KitRequests::<A>::is_kit_request(*id) {
+            return false;
+        }
+        if let Some(leaf) = self.requests.take_asker(*id) {
+            leaf.reply(
+                *id,
+                result,
+                &mut LeafContext::new(&mut self.requests, &leaf),
+            );
+        }
+        true
+    }
+
+    fn route_to_views(&mut self, event: &HostEvent, taken_by_wrapped: bool) -> bool {
+        match &event.kind {
+            HostEventKind::Pointer(pointer) => self.route_pointer(pointer, taken_by_wrapped),
+            HostEventKind::Key(key) if !taken_by_wrapped => self.route_key(key),
+            HostEventKind::Scroll(scroll) if !taken_by_wrapped => {
+                self.tree.scroll_at(scroll, &mut self.requests)
+            }
+            _ => false,
+        }
+    }
+
+    fn show_focus(&self) {
+        let focused = self.focus.focused();
+        self.tree
+            .show_focus(focused, self.focus.shows() && focused != self.focus.main());
     }
 
     fn lay_out(&mut self, area: Size) {
@@ -183,8 +273,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     }
 
     fn want_frame(&mut self) {
-        if !self.requests.contains(&HostRequest::Frame) {
-            self.requests.push(HostRequest::Frame);
+        if !self.requests.requests.contains(&HostRequest::Frame) {
+            self.requests.requests.push(HostRequest::Frame);
         }
     }
 }
@@ -199,21 +289,25 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let mut outcome = self.tree.offer_to_wrapped(&event);
-        let mut action = None;
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            let pressed = self.route_pointer(pointer);
-            if outcome == EventOutcome::Ignored {
-                action = pressed;
-            }
-        }
-        if outcome == EventOutcome::Ignored && action.is_none() {
-            action = (self.other_events)(self.model(), &event);
-        }
-        if let Some(action) = action {
-            self.apply_action(action);
+        let mut outcome = if self.take_kit_reply(&event) {
+            EventOutcome::Handled
+        } else {
+            self.tree.offer_to_wrapped(&event)
+        };
+        let taken_by_wrapped = outcome == EventOutcome::Handled;
+        if self.route_to_views(&event, taken_by_wrapped) {
             outcome = EventOutcome::Handled;
         }
+        if outcome == EventOutcome::Ignored
+            && let Some(action) = (self.other_events)(self.model(), &event)
+        {
+            self.requests.actions.push(action);
+            outcome = EventOutcome::Handled;
+        }
+        for action in std::mem::take(&mut self.requests.actions) {
+            self.apply_action(action);
+        }
+        self.show_focus();
         if revision() != revision_before {
             self.want_frame();
         }
@@ -227,6 +321,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             .state
             .expect("the host starts the app before asking for a frame");
         self.lay_out(state.area.size);
+        self.show_focus();
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(
             self.tree.group(state.area.scale.0, Point::new(0.0, 0.0)),
@@ -263,17 +358,18 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             if request == HostRequest::Frame {
                 self.want_frame();
             } else {
-                self.requests.push(request);
+                self.requests.requests.push(request);
             }
         }
-        requests.append(&mut self.requests);
+        requests.append(&mut self.requests.requests);
     }
 }
 
 impl<M, V: Copy, A: Clone + Send + 'static> DescribesControls for KitApp<M, V, A> {
     fn control_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.tree.describe_wrapped(&mut descriptions);
+        self.tree
+            .describe(None, self.focus.focused(), true, &mut descriptions);
         descriptions
     }
 }
