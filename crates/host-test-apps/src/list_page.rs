@@ -302,6 +302,7 @@ pub fn list_page(
             scroller: ScrollerName("rows"),
             room_above: LIST_PAGE_ROOM,
             room_below: LIST_PAGE_ROOM,
+            sizes: interface_kit::ControlSizes::MOUSE,
         },
     )
     .style(Style {

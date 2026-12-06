@@ -143,6 +143,7 @@ fn list_over_wrapped(values: &Values) -> View<&'static str> {
                 scroller: ScrollerName("rows"),
                 room_above: 0.0,
                 room_below: 0.0,
+                sizes: interface_kit::ControlSizes::MOUSE,
             },
         )
         .style(placed(0.0, 0.0, 150.0, 200.0))

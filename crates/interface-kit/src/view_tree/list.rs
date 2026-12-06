@@ -6,7 +6,7 @@ use geometry::Point;
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Reactive, ValueData, scope};
 
-use crate::theme::Theme;
+use crate::theme::ControlSizes;
 use crate::view_tree::property::Property;
 use crate::view_tree::row_swipe::{RowSwipe, RowSwiping, draw_swipe_picture};
 use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
@@ -34,7 +34,8 @@ pub struct ListRows<A, D, P> {
     pub on_menu: Option<fn(u64, Point) -> A>,
 }
 
-/// Where the scroller of a list is named and the room it keeps clear above its first row and below its last.
+/// Where the scroller of a list is named, the room it keeps clear above its first row and below its last, and the
+/// sizes its rows are laid out at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ListLook {
     /// The name of the host's scroller the list scrolls on.
@@ -43,6 +44,8 @@ pub struct ListLook {
     pub room_above: f32,
     /// The room kept clear below the last row.
     pub room_below: f32,
+    /// The sizes of the app's theme, whose row height, row gap and side inset the rows are laid out at.
+    pub sizes: ControlSizes,
 }
 
 /// A row the app asks a list to reveal: a change of the value scrolls the row whole into view over a short ease.
@@ -65,11 +68,11 @@ pub struct ListSizes {
 }
 
 impl ListSizes {
-    fn of(theme: &Theme, look: ListLook) -> Self {
+    fn of(look: &ListLook) -> Self {
         Self {
-            row_height: f32::from(theme.sizes.list_row_height),
-            row_gap: f32::from(theme.sizes.list_row_gap),
-            side_inset: f32::from(theme.sizes.list_side_inset),
+            row_height: f32::from(look.sizes.list_row_height),
+            row_gap: f32::from(look.sizes.list_row_gap),
+            side_inset: f32::from(look.sizes.list_side_inset),
             room_above: look.room_above,
             room_below: look.room_below,
         }
@@ -229,7 +232,7 @@ where
         row,
         data: RefCell::new(HashMap::new()),
     });
-    let sizes = ListSizes::of(&Theme::LIGHT, look);
+    let sizes = ListSizes::of(&look);
     let swiping = Rc::new(RowSwiping::new());
     let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
         .draw_from(swiping.shown(), draw_swipe_picture);

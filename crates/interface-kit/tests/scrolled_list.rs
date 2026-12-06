@@ -4,8 +4,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase, ScrollerName};
 use interface_kit::{
-    ControlId, DescribesControls, DrawContext, KitApp, KitParts, ListLook, ListRows, Role,
-    RowReveal, View, column, list, shown_when,
+    ControlId, ControlSizes, DescribesControls, DrawContext, KitApp, KitParts, ListLook, ListRows,
+    Role, RowReveal, View, column, list, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
@@ -65,6 +65,7 @@ const LOOK: ListLook = ListLook {
     scroller: ScrollerName("rows"),
     room_above: 8.0,
     room_below: 8.0,
+    sizes: ControlSizes::MOUSE,
 };
 
 fn rows_list(values: &Values) -> View<Action> {
@@ -168,6 +169,45 @@ fn a_list_sets_up_and_draws_only_the_rows_any_part_of_which_shows() {
             "rows row 4",
             "rows row 5",
             "rows row 6"
+        ]
+    );
+}
+
+fn finger_rows_list(values: &Values) -> View<Action> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |row| row.key,
+            props: NoProps,
+            set_up: plain_row,
+            on_press: None,
+            on_menu: None,
+        },
+        ListLook {
+            sizes: ControlSizes::FINGER,
+            ..LOOK
+        },
+    )
+}
+
+#[test]
+fn a_list_lays_its_rows_out_at_the_row_height_gap_and_sides_of_the_sizes_it_is_given() {
+    let mut app = started(240, finger_rows_list);
+
+    let frame = app.draw_frame(frame_at(0));
+
+    let mut fills = Vec::new();
+    row_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
+    let finger_row = |y| Rect::new(Point::new(12.0, y), Size::new(236.0, 64.0));
+    assert_eq!(
+        fills,
+        vec![
+            finger_row(8.0),
+            finger_row(78.0),
+            finger_row(148.0),
+            finger_row(218.0),
+            finger_row(288.0)
         ]
     );
 }
