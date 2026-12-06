@@ -13,7 +13,9 @@ use interface_kit::{
     WrappedShared, column, component, wrapped,
 };
 use notebook_model::Time;
+use notebook_notes_sidebar::{NotesSidebarLook, NotesSidebarProps, notes_sidebar};
 use notebook_store::Storage;
+use reactive_values::Reactive;
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
 use crate::shell::{NotebookShell, Screen, WrappedScreen, is_app_event};
@@ -25,23 +27,29 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 #[derive(Clone, Copy, Debug)]
 struct RootValues {
     interface: InterfaceValues,
+    notes_sidebar: Reactive<NotesSidebarLook>,
     shell: WrappedShared<NotebookShell>,
 }
 
 #[derive(Clone, Debug)]
 enum AppNews {
     Event(HostEvent),
+    NewNoteInHeader,
+    NoteOrderInHeader,
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
     RootValues {
         interface: make_interface_values(shell.borrow().interface_model()),
+        notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
-    stamp_interface_values(shell.borrow().interface_model(), &values.interface);
+    let shell = shell.borrow();
+    stamp_interface_values(shell.interface_model(), &values.interface);
+    values.notes_sidebar.set(shell.notes_sidebar_look());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -49,6 +57,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::Event(event) => {
             let _ = shell.borrow_mut().take_app_event(&event);
         }
+        AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
+        AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
     }
     shell
 }
@@ -88,6 +98,16 @@ fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         screen(Screen::NotebookView, values.shell),
         screen(Screen::Sidebars, values.shell).draws_over_selection(),
+        component(
+            "notes sidebar",
+            NotesSidebarProps {
+                look: values.notes_sidebar,
+                new_note: || AppNews::NewNoteInHeader,
+                note_order: || AppNews::NoteOrderInHeader,
+            },
+            notes_sidebar,
+        )
+        .named("notes sidebar views"),
         screen(Screen::Toolbar, values.shell),
         screen(Screen::KeyboardFocus, values.shell),
         screen(Screen::Menus, values.shell),

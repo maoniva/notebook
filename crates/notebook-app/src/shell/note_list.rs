@@ -5,8 +5,9 @@ use interface_kit::{ControlDescriptions, ControlId, Eased, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
-    HeaderAsk, NoteList, NoteListBands, NoteListPlace, NoteListRows, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarOnStrip, SearchField, SearchRow, strip_trailing_gutter,
+    NoteList, NoteListBands, NoteListPlace, NoteListRows, NotesSidebarHeader,
+    NotesSidebarHeaderPlace, NotesSidebarLook, NotesSidebarOnStrip, SearchField, SearchRow,
+    strip_trailing_gutter,
 };
 
 use super::NotebookShell;
@@ -138,25 +139,38 @@ impl NotebookShell {
         response.taken.then_some(EventOutcome::Handled)
     }
 
-    pub(super) fn notes_header_takes_pointer(
-        &mut self,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) -> Option<EventOutcome> {
-        let response = self.sidebars.notes_header.as_mut()?.handle_pointer(pointer);
-        if response.redraw {
-            self.requests.push(HostRequest::Frame);
-        }
-        if let Some(action) = response.action {
-            self.end_composition_for_own_change();
-            let outcome = self.run_action(action, time);
-            self.keep_note_list_in_place(time);
-            return Some(outcome);
-        }
-        if response.ask == Some(HeaderAsk::OpenNoteOrderMenu) {
-            self.open_note_order_menu(false, time);
-        }
-        response.taken.then_some(EventOutcome::Handled)
+    /// Runs the press of New Note in the notes sidebar's header, which its views sent.
+    pub fn press_new_note_in_header(&mut self) {
+        let time = self.last_event_time;
+        self.end_composition_for_own_change();
+        let _ = self.run_action(notebook_editor::NamedAction::NewNote, time);
+        self.keep_note_list_in_place(time);
+    }
+
+    /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
+    pub fn press_note_order_in_header(&mut self) {
+        self.open_note_order_menu(false, self.last_event_time);
+    }
+
+    /// How the notes sidebar shows, for its views.
+    #[must_use]
+    pub fn notes_sidebar_look(&self) -> NotesSidebarLook {
+        let opacity = if self.sidebars.sidebars.is_some() {
+            geometry::opacity_nearest(
+                self.sidebars
+                    .chrome
+                    .opacity(notebook_editor::ChromeRegion::Sidebar(
+                        notebook_editor::Sidebar::Notes,
+                    ))
+                    * 255.0,
+            )
+        } else {
+            u8::MAX
+        };
+        self.sidebars
+            .notes_header
+            .as_ref()
+            .map_or(NotesSidebarLook::HIDDEN, |header| header.look(opacity))
     }
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
@@ -206,9 +220,6 @@ impl NotebookShell {
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.draw(paper, display_list);
-        }
-        if let Some(header) = self.sidebars.notes_header.as_ref() {
-            header.draw(display_list);
         }
         if let Some(field) = self.sidebars.search_field.as_ref() {
             field.draw(display_list);

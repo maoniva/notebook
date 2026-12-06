@@ -13,7 +13,7 @@ use notebook_editor::{NamedAction, NoteListShows};
 use notebook_model::NoteOrder;
 use text_layout::Fonts;
 
-use crate::NotesSidebarOnStrip;
+use crate::{NotesSidebarLook, NotesSidebarOnStrip};
 
 const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
 const NOTE_ORDER_MENU: ControlId = ControlId::new("note order menu", 0);
@@ -329,16 +329,17 @@ impl NotesSidebarHeader {
         self.menu.as_ref().is_some_and(|menu| menu.contains(point))
     }
 
-    /// Adds its buttons to a display list, clipped to what shows of the sidebar.
-    pub fn draw(&self, display_list: &mut DisplayList) {
-        self.note_order.draw(display_list);
-        if let Some(circle) = self
-            .new_note_circle
-            .filter(|_| self.new_note.shown_rect().is_some())
-        {
-            draw_round_control(circle, &self.theme, display_list);
+    /// How its buttons show, for the sidebar's views, faded to `opacity`.
+    #[must_use]
+    pub fn look(&self, opacity: u8) -> NotesSidebarLook {
+        NotesSidebarLook {
+            note_order: self.note_order.shown(),
+            new_note: self.new_note.shown(),
+            new_note_circle: self
+                .new_note_circle
+                .filter(|_| self.new_note.shown_rect().is_some()),
+            opacity,
         }
-        self.new_note.draw(display_list);
     }
 
     /// Adds its open menu to a display list as it looks at `time`, over everything else.

@@ -25,4 +25,5 @@ host-contract = { path = "../host-contract" }
 interface-kit = { path = "../interface-kit" }
 notebook-editor = { path = "../notebook-editor" }
 notebook-model = { path = "../notebook-model" }
+reactive-values = { path = "../reactive-values" }
 text-layout = { path = "../text-layout" }

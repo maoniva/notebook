@@ -10,19 +10,19 @@ use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_cl
 
 #[derive(Debug)]
 struct Model {
-    box_left: f32,
+    box_place: Rect,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct Values {
-    box_left: Reactive<f32>,
+    box_place: Reactive<Rect>,
 }
 
-fn box_style(left: &f32) -> Style {
+const fn box_style(place: &Rect) -> Style {
     Style {
-        placing: Placing::At(Point::new(*left, 40.0)),
-        width: Length::Fixed(*left / 2.0),
-        height: Length::Fixed(10.0),
+        placing: Placing::At(place.origin),
+        width: Length::Fixed(place.size.width),
+        height: Length::Fixed(place.size.height),
         ..Style::COLUMN
     }
 }
@@ -36,13 +36,15 @@ fn moved_box(values: &Values) -> View<&'static str> {
         column(())
             .named("box")
             .describe(Role::Group, "Box")
-            .style_from(values.box_left, box_style),
+            .style_from(values.box_place, box_style),
     ))
     .named("root")
 }
 
-fn apply(_: Model, _: &'static str) -> Model {
-    Model { box_left: 100.0 }
+const fn apply(_: Model, _: &'static str) -> Model {
+    Model {
+        box_place: Rect::new(Point::new(100.0, 40.0), Size::new(50.0, 10.0)),
+    }
 }
 
 const fn no_other_events(_: &Model, _: &HostEvent) -> Option<&'static str> {
@@ -62,11 +64,13 @@ fn box_rect(app: &KitApp<Model, Values, &'static str>) -> Rect {
 fn a_view_styled_from_a_value_is_laid_out_again_when_the_value_changes() {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
-        model: Model { box_left: 20.0 },
-        make_values: |model: &Model| Values {
-            box_left: Reactive::new("box left", model.box_left),
+        model: Model {
+            box_place: Rect::new(Point::new(20.0, 40.0), Size::new(10.0, 10.0)),
         },
-        stamp_values: |model: &Model, values: &Values| values.box_left.set(model.box_left),
+        make_values: |model: &Model| Values {
+            box_place: Reactive::new("box place", model.box_place),
+        },
+        stamp_values: |model: &Model, values: &Values| values.box_place.set(model.box_place),
         root: moved_box,
         apply,
         other_events: no_other_events,

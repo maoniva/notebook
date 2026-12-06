@@ -236,9 +236,6 @@ impl NotebookShell {
         if let Some(outcome) = self.notebook_switcher_takes_press(&event) {
             return Some(outcome);
         }
-        if let Some(outcome) = self.notes_header_takes_pointer(pointer, time) {
-            return Some(outcome);
-        }
         if let Some(outcome) = self.note_list_takes_event(&event) {
             return Some(outcome);
         }

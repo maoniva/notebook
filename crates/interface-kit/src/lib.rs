@@ -64,7 +64,10 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
+pub use header_button::{
+    DrawnHeaderButton, HeaderButton, HeaderButtonLook, HeaderButtonPlace, HeaderButtonResponse,
+    ShownHeaderButton,
+};
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::{
     List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
