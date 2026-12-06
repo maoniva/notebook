@@ -23,7 +23,7 @@ fn current_frame_time() -> Reactive<HostTime> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum AnimatedState {
+pub enum AnimatedState {
     Still,
     Held,
     Moving,

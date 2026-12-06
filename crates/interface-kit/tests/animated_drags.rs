@@ -19,7 +19,7 @@ enum Action {
     Released,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Model {
     shown: bool,
     releases: u8,
@@ -86,9 +86,9 @@ fn dragged_box(_: ()) -> View<Action> {
     .drag(place, DragAxis::X, |_| Action::Released)
 }
 
-fn draw_releases(releases: &u8, _: &DrawContext, display_list: &mut DisplayList) {
+fn draw_releases(releases: u8, _: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(300.0, 0.0), Size::new(f32::from(*releases), 1.0)),
+        rect: Rect::new(Point::new(300.0, 0.0), Size::new(f32::from(releases), 1.0)),
         colour: Colour::opaque(200, 0, 0),
     });
 }
@@ -98,7 +98,9 @@ fn hide_button_and_box(values: Values) -> View<Action> {
         column(())
             .style(sized(20.0, 20.0))
             .on_press(Action::Hide)
-            .draw_from(values.releases, draw_releases),
+            .draw_from(values.releases, |releases, context, display_list| {
+                draw_releases(*releases, context, display_list);
+            }),
         shown_when(values.shown, "dragged box", (), dragged_box),
     ))
 }

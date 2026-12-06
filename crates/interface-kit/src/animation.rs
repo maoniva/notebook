@@ -2,7 +2,7 @@ mod animated;
 mod glide;
 mod motion;
 
-pub(crate) use animated::AnimatedState;
+pub use animated::AnimatedState;
 pub use animated::{Animated, animated, set_current_frame_time};
 pub use glide::Glide;
 pub use motion::{CoastTimes, Goal, Motion};
