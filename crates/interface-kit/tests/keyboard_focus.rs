@@ -107,6 +107,22 @@ fn tab_in_the_text_area_is_left_to_it_and_control_tab_leaves_it_for_the_next_sto
 }
 
 #[test]
+fn tab_moves_the_focus_from_a_main_control_that_is_not_described_as_from_any_control_but_the_text_area()
+ {
+    let mut controls = ControlDescriptions::default();
+    controls.push(control(NEW_NOTE, None, Role::Button, ControlStates::NONE));
+    let mut focus = KeyboardFocus::new(ControlId::new("root", 0));
+    assert!(focus.handle_key(&tab(), &controls));
+    assert_eq!(focus.focused(), NEW_NOTE);
+}
+
+#[test]
+fn tab_with_no_stop_to_move_to_is_not_taken() {
+    let mut focus = KeyboardFocus::new(ControlId::new("root", 0));
+    assert!(!focus.handle_key(&tab(), &ControlDescriptions::default()));
+}
+
+#[test]
 fn tab_goes_through_the_stops_in_order_a_group_of_buttons_as_one_and_round_to_the_first() {
     let controls = app_controls(ControlStates::NONE);
     let mut focus = KeyboardFocus::new(NOTEBOOK);

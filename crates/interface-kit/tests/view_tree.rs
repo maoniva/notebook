@@ -12,7 +12,7 @@ use interface_kit::{
     Alignment, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Style, View, button, column,
     component, leaf, row, shown_when,
 };
-use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
+use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
 use crate::support::mouse;
 
@@ -112,11 +112,16 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
     None
 }
 
+pub const fn stopped_clock() -> Duration {
+    Duration::ZERO
+}
+
 pub fn started_app(
     root: fn(Values) -> View<Action>,
     size: Size,
     scale: f32,
 ) -> KitApp<Model, Values, Action> {
+    set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Model {
             pressed: Vec::new(),
@@ -455,7 +460,7 @@ struct UntrackedWidth {
     width: Reactive<f32>,
 }
 
-impl Leaf for UntrackedWidth {
+impl Leaf<Action> for UntrackedWidth {
     fn measure(&self) -> Size {
         Size::new(self.width.get_untracked_for_kit(), 10.0)
     }
@@ -494,7 +499,7 @@ fn the_check_for_missed_reads_measures_every_leaf_again_and_fails_the_frame_on_a
 
 struct Moving;
 
-impl Leaf for Moving {
+impl Leaf<Action> for Moving {
     fn measure(&self) -> Size {
         Size::new(10.0, 10.0)
     }
