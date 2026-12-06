@@ -1,5 +1,7 @@
 use reactive_values::{Derived, Mapped, Reactive, Readable};
 
+use crate::animation::Animated;
+
 /// What a view's property takes: a value, a handle, or a handle with a plain function of its value.
 ///
 /// A read inside a view's drawing or measuring is tracked, so the view draws or measures again when a handle's value
@@ -7,6 +9,12 @@ use reactive_values::{Derived, Mapped, Reactive, Readable};
 pub trait Property<T>: 'static {
     /// Reads the property's value with `read`.
     fn read_with<R>(&self, read: impl FnOnce(&T) -> R) -> R;
+
+    /// The animated value it reads, if it is one, which the view that reads it keeps, so that the kit asks for frames
+    /// while it moves.
+    fn animated_value(&self) -> Option<Animated> {
+        None
+    }
 }
 
 impl<T: PartialEq + 'static> Property<T> for Reactive<T> {

@@ -1,0 +1,31 @@
+# On the animation page, an eased move of the box changes only its group's offset: no view is drawn again in any of
+# its frames, the box's animation view declares a layer only while it runs, and once the box rests the kit asks for no
+# frame.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+expect layers animation page
+move pointer to 52 34
+refresh
+expect drawn again ease button
+click at 52 34
+expect handled
+refresh
+expect frame
+expect nothing drawn again
+expect layers animation page, box animation
+wait 150 ms
+refresh
+expect frame
+expect nothing drawn again
+expect layers animation page, box animation
+wait 150 ms
+refresh
+expect frame
+expect nothing drawn again
+expect layers animation page
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+refresh
+expect no frame

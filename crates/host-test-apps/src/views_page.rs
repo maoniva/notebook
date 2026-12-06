@@ -15,13 +15,15 @@ pub enum ViewsButton {
     Second,
 }
 
-/// What the page of views does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the pages of views do.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ViewsAction {
     /// A button was pressed.
     Pressed(ViewsButton),
     /// The pane of the layer page moves right by [`PANE_MOVE`].
     MovePane,
+    /// Something on the animation page.
+    Animation(crate::animation_page::AnimationAction),
 }
 
 /// How far right a press of the layer page's button moves its pane.

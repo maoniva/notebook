@@ -20,6 +20,7 @@ use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
+use crate::script::run::MOST_REPEATS;
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 
@@ -55,6 +56,8 @@ impl ControlsRun {
     /// Takes one step, saying what differed if it is not met.
     pub fn take(&mut self, step: &Step) -> Result<(), String> {
         let taken = match step {
+            Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
+            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
@@ -65,6 +68,32 @@ impl ControlsRun {
         };
         self.answer_clipboard();
         taken.and_then(|()| self.check_every_control_labelled())
+    }
+
+    fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {
+        for round in 1..=MOST_REPEATS {
+            for step in steps {
+                self.take(step)
+                    .map_err(|message| format!("in round {round}, {message}"))?;
+                if *step == Step::Input(InputStep::Refresh) && self.last_refresh_drew == Some(false)
+                {
+                    return Ok(());
+                }
+            }
+        }
+        Err(format!(
+            "expected a refresh to draw no frame within {MOST_REPEATS} rounds, but each drew one"
+        ))
+    }
+
+    fn repeat_rounds(&mut self, rounds: u32, steps: &[Step]) -> Result<(), String> {
+        for round in 1..=rounds {
+            for step in steps {
+                self.take(step)
+                    .map_err(|message| format!("in round {round}, {message}"))?;
+            }
+        }
+        Ok(())
     }
 
     /// Ends the run once every step has passed, failing when the app asks for a frame unlike the last.
@@ -194,6 +223,17 @@ impl ControlsRun {
                     "expected {}, but the last frame drew {}",
                     said_drawn_again(expected),
                     said_drawn_again(&drawn)
+                ))
+            }
+            Expectation::Layers(expected) => {
+                let layers: Vec<&str> = self.host.app().layers().to_vec();
+                if layers == *expected {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected the layers {}, but the last frame's layers are {}",
+                    expected.join(", "),
+                    layers.join(", ")
                 ))
             }
             _ => Err(not_on_a_page()),

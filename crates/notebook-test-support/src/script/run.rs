@@ -27,6 +27,7 @@ use crate::script::written_library::written_library;
 use crate::script::{Failure, OpenScriptHost};
 use launching::{AppSettings, LaunchedSync, launched_app};
 pub use launching::{DeviceSync, RunPlace};
+pub use repeating::MOST_REPEATS;
 pub use sync_checks::DeviceStart;
 use sync_checks::prepared_library;
 
@@ -358,8 +359,9 @@ impl ScriptRun {
             }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
-            Expectation::DrawnAgain(_) => Err(
-                "the notebook is not drawn by views yet: `expect drawn again` is a step for a page of controls"
+            Expectation::DrawnAgain(_) | Expectation::Layers(_) => Err(
+                "the notebook is not drawn by views yet: `expect drawn again` and `expect layers` are steps for a \
+                 page of controls"
                     .to_owned(),
             ),
             Expectation::Saving(saving) => self.check_saving(saving),

@@ -5,6 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
+use crate::animation::{Animated, AnimatedState, Axis, Glide, Motion, Release};
 use crate::describing::Role;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -19,6 +20,14 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 pub struct ViewDescription {
     pub role: Role,
     pub label: Box<dyn Fn() -> String>,
+}
+
+/// What a view that is a handle for a drag keeps: the value it holds, along which line, and the action its release
+/// sends.
+pub struct Drag<A> {
+    pub value: Animated,
+    pub axis: Axis,
+    pub release: fn(Release) -> A,
 }
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
@@ -46,6 +55,10 @@ pub struct View<A> {
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
+    pub(crate) layer_while: Option<Derived<bool>>,
+    pub(crate) kept_animated: Vec<Animated>,
+    pub(crate) drag: Option<Drag<A>>,
+    pub(crate) glide: Option<Glide>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
@@ -78,6 +91,10 @@ impl<A> View<A> {
             hit_kind: None,
             shown_when: None,
             layer: None,
+            layer_while: None,
+            kept_animated: Vec::new(),
+            drag: None,
+            glide: None,
             group_numbers: None,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
@@ -113,6 +130,7 @@ impl<A> View<A> {
         source: impl Property<T>,
         draw: fn(&T, &DrawContext, &mut DisplayList),
     ) -> Self {
+        self.keep_animated(&source);
         self.looks.push(Box::new(move |context, display_list| {
             source.read_with(|value| draw(value, context, display_list));
         }));
@@ -126,6 +144,7 @@ impl<A> View<A> {
         source: impl Property<T>,
         fill: fn(&T, &DrawContext) -> Option<Colour>,
     ) -> Self {
+        self.keep_animated(&source);
         self.looks.push(Box::new(move |context, display_list| {
             if let Some(colour) = source.read_with(|value| fill(value, context)) {
                 display_list.push(DisplayItem::FillRect {
@@ -141,9 +160,51 @@ impl<A> View<A> {
     /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
     /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared.
     #[must_use]
-    pub const fn layer(mut self, kind: LayerKind) -> Self {
+    pub fn layer(self, kind: LayerKind) -> Self {
+        self.declare_layer(kind, None)
+    }
+
+    /// The view declared a layer of `kind`, while `running` is true if given: the one place a layer is declared, which
+    /// [`View::layer`], the animation view and a glide go through.
+    fn declare_layer(mut self, kind: LayerKind, running: Option<Derived<bool>>) -> Self {
         self.layer = Some(kind);
+        self.layer_while = running;
         self
+    }
+
+    fn keep_animated<T>(&mut self, source: &impl Property<T>) {
+        if let Some(value) = source.animated_value() {
+            self.kept_animated.push(value);
+        }
+    }
+
+    /// The view a handle for a drag along `axis`: a press of the pointer on it holds `value` where it shows, each move
+    /// while the pointer is down sets the value to where it was held plus how far the pointer moved along the axis, and
+    /// the release sends the action `release` gives of where it let the value go and how fast the pointer moved, for
+    /// the app to set the value's goal, toward which it carries on at that speed.
+    #[must_use]
+    pub fn drag(mut self, value: Animated, axis: Axis, release: fn(Release) -> A) -> Self {
+        self.kept_animated.push(value);
+        self.drag = Some(Drag {
+            value,
+            axis,
+            release,
+        });
+        self
+    }
+
+    /// The view gliding by `motion` to where layout puts it: when layout moves it, it is drawn where it was and its
+    /// group's offset takes it to its new place, drawing nothing again, with a layer of the kind
+    /// [`LayerKind::Animation`] declared while it glides.
+    #[must_use]
+    pub fn glides(mut self, motion: Motion) -> Self {
+        let glide = Glide::new(motion);
+        self.kept_animated.extend(glide.values());
+        self.glide = Some(glide);
+        self.declare_layer(
+            LayerKind::Animation,
+            Some(derived_for_kit("glide runs", move || glide.is_gliding())),
+        )
     }
 
     /// The view's group moved, scaled, turned and faded by the numbers a plain function gives of a property's value,
@@ -154,6 +215,7 @@ impl<A> View<A> {
         source: impl Property<T>,
         numbers: fn(&T) -> GroupNumbers,
     ) -> Self {
+        self.keep_animated(&source);
         self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
         self
     }
@@ -339,6 +401,25 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
         set_up: Box::new(move || component(name, props, set_up)),
     });
     view
+}
+
+/// The animation view: a view around `content` whose group is moved, scaled, turned and faded by the numbers a plain
+/// function gives of an animated value, and which declares a layer of the kind [`LayerKind::Animation`] while the value
+/// is held or moving.
+#[must_use]
+pub fn animation<A>(
+    value: Animated,
+    numbers: fn(&f64) -> GroupNumbers,
+    content: View<A>,
+) -> View<A> {
+    View::new("animation", Style::COLUMN, vec![content])
+        .group_numbers_from(value, numbers)
+        .declare_layer(
+            LayerKind::Animation,
+            Some(derived_for_kit("animation runs", move || {
+                value.state() != AnimatedState::Still
+            })),
+        )
 }
 
 /// A view that holds one of today's controls while the interface moves onto the tree, and fills the room its parent

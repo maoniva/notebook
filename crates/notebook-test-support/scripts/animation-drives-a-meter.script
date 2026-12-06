@@ -1,0 +1,30 @@
+# On the animation page, a press of "Level" moves the meter's level from a quarter to three quarters over 200 ms at one
+# speed. The level is an animated value its drawing reads, so the meter alone is drawn again in each frame, the first too, as
+# its level starts moving, it
+# declares no layer, and the kit asks for no frame once the level rests.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+expect drawn in 20 190 200 by 12 fill segment track 20 190 200 by 12, fill ink 20 190 50 by 12 and no others
+move pointer to 268 34
+refresh
+click at 268 34
+expect handled
+refresh
+expect frame
+expect drawn again meter
+wait 100 ms
+refresh
+expect frame
+expect drawn again meter
+expect layers animation page
+expect drawn in 20 190 200 by 12 fill segment track 20 190 200 by 12, fill ink 20 190 100 by 12 and no others
+wait 100 ms
+refresh
+expect frame
+expect drawn again meter
+expect drawn in 20 190 200 by 12 fill segment track 20 190 200 by 12, fill ink 20 190 150 by 12 and no others
+refresh
+expect no frame

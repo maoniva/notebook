@@ -2,7 +2,7 @@ use crate::script::steps::{InputStep, Step};
 
 use super::ScriptRun;
 
-const MOST_REPEATS: u32 = 100_000;
+pub const MOST_REPEATS: u32 = 100_000;
 
 impl ScriptRun {
     pub(super) fn repeat_until_no_frame(&mut self, steps: &[Step]) -> Result<(), String> {

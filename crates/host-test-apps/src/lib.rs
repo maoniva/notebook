@@ -4,6 +4,7 @@
 //! [`DocumentApp`] holds one line of text as its text input document, for the hosts' text input; [`ControlsApp`] shows
 //! one page of the interface kit's controls, for each control's own scripts.
 
+mod animation_page;
 mod calendar_page;
 mod controls_app;
 mod dialog_page;
@@ -14,6 +15,7 @@ mod recording_app;
 mod views_page;
 mod wrapped_page;
 
+pub use animation_page::{AnimationAction, BOX_TRAVEL, EASED_MOVE_MILLIS, MoveKind};
 pub use calendar_page::CALENDAR_BUTTON;
 pub use controls_app::{
     ControlsApp, ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,

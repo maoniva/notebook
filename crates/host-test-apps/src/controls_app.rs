@@ -5,6 +5,7 @@ use host_contract::{
 use interface_kit::{ControlDescriptions, DescribesControls, KitApp, KitParts, View, wrapped};
 use reactive_values::Reactive;
 
+use crate::animation_page::{AnimationGoals, AnimationValues, animation_page};
 use crate::views_page::{PANE_MOVE, ViewsAction, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
@@ -60,6 +61,18 @@ pub enum ControlsPage {
     /// `pane words`. Each press of the button moves the pane right by [`crate::PANE_MOVE`] through its group's
     /// offset alone.
     Layer,
+    /// The kit's animation: buttons 64 by 28 at 20 20, 92 20, 164 20, 236 20 and 308 20, labelled "Ease", "Spring",
+    /// "Coast", "Level" and "Grow" and named `ease button`, `spring button`, `coast button`, `level button` and `grow
+    /// button`. The first three move a box 60 by 40 at 20 70, named `box`, inside a view named `box animation`, to its
+    /// other end, [`crate::BOX_TRAVEL`] right or back, by an eased move of [`crate::EASED_MOVE_MILLIS`] slow at both
+    /// ends, the theme's spring or the theme's coast. A drag moves the box across, and its release springs it to
+    /// whichever end is nearer where a coast from there would rest. A coasting box 60 by 40 at 20 130, named `coasting
+    /// box` inside `coasting box animation`, moves across with a drag and coasts on when let go. A meter 200 by 12 at
+    /// 20 190, named `meter`, fills from its left by its level, from a quarter to three quarters and back over 200 ms
+    /// at each press of "Level". A panel 200 wide at 20 220, named `panel`, holds the words "Panel" and, after a press of
+    /// "Grow", "Grown" below them; a box 60 by 20 below it, named `glider`, glides on the theme's spring to where the
+    /// panel's growing puts it.
+    Animation,
 }
 
 impl ControlsPage {
@@ -74,16 +87,18 @@ impl ControlsPage {
             "calendar" => Some(Self::Calendar),
             "views" => Some(Self::Views),
             "layer" => Some(Self::Layer),
+            "animation" => Some(Self::Animation),
             _ => None,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
     pane_moves: u16,
+    animation: AnimationGoals,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +106,7 @@ struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
     pane_offset: Reactive<f32>,
+    animation: AnimationValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -102,18 +118,21 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
+        animation: AnimationValues::new(&model.animation),
     }
 }
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
     values.pane_offset.set(pane_offset(model));
+    values.animation.stamp(&model.animation);
 }
 
-const fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
+fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
     match action {
         ViewsAction::Pressed(button) => model.pressed = Some(button),
         ViewsAction::MovePane => model.pane_moves += 1,
+        ViewsAction::Animation(action) => model.animation = model.animation.apply(action),
     }
     model
 }
@@ -126,6 +145,7 @@ fn root(values: ControlsValues) -> View<ViewsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Layer => layer_page(values.pane_offset),
+        ControlsPage::Animation => animation_page(values.animation),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
@@ -150,6 +170,7 @@ impl ControlsApp {
                     page,
                     pressed: None,
                     pane_moves: 0,
+                    animation: AnimationGoals::START,
                 },
                 make_values,
                 stamp_values,
@@ -181,6 +202,12 @@ impl ControlsApp {
     #[must_use]
     pub fn drawn_again(&self) -> &[&'static str] {
         self.kit.drawn_again()
+    }
+
+    /// The names of the views that declared a layer in the last frame, in tree order.
+    #[must_use]
+    pub fn layers(&self) -> &[&'static str] {
+        self.kit.layers()
     }
 }
 

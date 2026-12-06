@@ -1,0 +1,50 @@
+# On the animation page, a drag holds the box where it shows and moves it with the pointer, asking for no frame while
+# the pointer is still; let go at 1,875 pixels a second, a coast from there would rest past the far end, so the box
+# springs to its far end, carrying the pointer's speed past it before it settles there. The coasting box, let go at
+# 625 pixels a second, coasts on to where that speed takes it, 203 further.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+press at 50 90
+expect handled
+refresh
+expect layers animation page, box animation
+refresh
+expect no frame
+wait 16 ms
+move pointer to 80 90
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+expect nothing drawn again
+wait 16 ms
+move pointer to 110 90
+wait 16 ms
+release at 140 90
+expect handled
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 110 70 60 by 40 and no others
+wait 50 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 179 70 60 by 40 and no others
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+expect layers animation page
+press at 50 150
+wait 16 ms
+move pointer to 60 150
+wait 16 ms
+move pointer to 70 150
+wait 16 ms
+release at 80 150
+refresh
+expect drawn in 0 130 400 by 40 fill row fill 50 130 60 by 40 and no others
+wait 325 ms
+refresh
+expect drawn in 0 130 400 by 40 fill row fill 178 130 60 by 40 and no others
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 130 400 by 40 fill row fill 253 130 60 by 40 and no others

@@ -78,6 +78,7 @@ pub enum Expectation {
     BlocksDrawn,
     Haptics(Vec<PlayedHaptic>),
     DrawnAgain(Vec<String>),
+    Layers(Vec<String>),
 
     Saving(SavingExpectation),
     Window(WindowExpectation),

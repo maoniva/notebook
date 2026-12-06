@@ -92,7 +92,8 @@ impl WrappedPage {
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
-            | ControlsPage::Layer => None,
+            | ControlsPage::Layer
+            | ControlsPage::Animation => None,
         }
     }
 
@@ -110,7 +111,8 @@ impl WrappedPage {
                 Rect::new(Point::new(0.0, 0.0), state.area.size),
                 &self.theme,
             ),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer => {
+            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer
+            | ControlsPage::Animation => {
             }
         }
         if self.page != ControlsPage::List {
@@ -213,7 +215,8 @@ impl WrappedControl for WrappedPage {
                 ControlsPage::List
                 | ControlsPage::Menu
                 | ControlsPage::Views
-                | ControlsPage::Layer => self.menu_page.handle_event(event, &mut self.fonts),
+                | ControlsPage::Layer
+            | ControlsPage::Animation => self.menu_page.handle_event(event, &mut self.fonts),
             };
             if redraw {
                 self.requests.push(HostRequest::Frame);
@@ -286,7 +289,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
-            | ControlsPage::Layer => false,
+            | ControlsPage::Layer
+            | ControlsPage::Animation => false,
         };
         if on_text {
             return HitKind::Text;
@@ -298,7 +302,8 @@ impl WrappedControl for WrappedPage {
             ControlsPage::Field => self.field_page.contains(point),
             ControlsPage::Dialog => self.dialog_page.contains(point),
             ControlsPage::Calendar => self.calendar_page.contains(point),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer => {
+            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer
+            | ControlsPage::Animation => {
                 false
             }
         };
@@ -317,7 +322,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
-            | ControlsPage::Layer => None,
+            | ControlsPage::Layer
+            | ControlsPage::Animation => None,
         }
     }
 

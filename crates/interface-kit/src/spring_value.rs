@@ -75,23 +75,37 @@ impl SpringValue {
     }
 
     fn motion(&self, time: HostTime, times: SpringTimes) -> (f64, f64) {
-        let away = self.start - self.goal;
         let seconds = time.0.saturating_sub(self.changed_at.0).as_secs_f64();
-        if seconds <= 0.0 {
-            return (away, self.start_speed);
-        }
-        let natural = std::f64::consts::TAU / (f64::from(times.response_millis) / 1000.0);
-        let damping = f64::from(times.damping_percent) / 100.0;
-        let decay = damping * natural;
-        let swing = natural * damping.mul_add(-damping, 1.0).sqrt();
-        let sine_part = decay.mul_add(away, self.start_speed) / swing;
-        let fading = (-decay * seconds).exp();
-        let (sine, cosine) = (swing * seconds).sin_cos();
-        let now_away = fading * away.mul_add(cosine, sine_part * sine);
-        let now_speed = decay.mul_add(
-            -now_away,
-            fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
-        );
-        (now_away, now_speed)
+        spring_motion(self.start - self.goal, self.start_speed, seconds, times)
     }
+}
+
+/// How far from its goal, and how fast, a spring is `seconds` after it was `away` from its goal at `speed`: worked out
+/// in closed form for a damped spring of mass 1 below critical damping.
+pub fn spring_motion(away: f64, speed: f64, seconds: f64, times: SpringTimes) -> (f64, f64) {
+    if seconds <= 0.0 {
+        return (away, speed);
+    }
+    let (decay, swing) = spring_decay_and_swing(times);
+    let sine_part = decay.mul_add(away, speed) / swing;
+    let fading = (-decay * seconds).exp();
+    let (sine, cosine) = (swing * seconds).sin_cos();
+    let now_away = fading * away.mul_add(cosine, sine_part * sine);
+    let now_speed = decay.mul_add(
+        -now_away,
+        fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
+    );
+    (now_away, now_speed)
+}
+
+/// How fast a spring's swings shrink, a second, and how fast it swings, in radians a second.
+pub fn spring_decay_and_swing(times: SpringTimes) -> (f64, f64) {
+    let natural = spring_natural_speed(times);
+    let damping = f64::from(times.damping_percent) / 100.0;
+    (damping * natural, natural * damping.mul_add(-damping, 1.0).sqrt())
+}
+
+/// How fast the spring would swing undamped, in radians a second.
+pub fn spring_natural_speed(times: SpringTimes) -> f64 {
+    std::f64::consts::TAU / (f64::from(times.response_millis) / 1000.0)
 }

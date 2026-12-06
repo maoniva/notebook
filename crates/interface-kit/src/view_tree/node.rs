@@ -8,12 +8,13 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
+use crate::animation::{Animated, AnimatedState, Glide};
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
-use crate::view_tree::view::{Look, ShownWhen, View, ViewDescription};
+use crate::view_tree::view::{Drag, Look, ShownWhen, View, ViewDescription};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
@@ -50,6 +51,9 @@ pub struct Node<A> {
     description: Option<ViewDescription>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
+    kept_animated: Vec<Animated>,
+    drag: Option<Drag<A>>,
+    glide: Option<Glide>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
@@ -98,6 +102,7 @@ impl NodeValues {
         drawn_looks: Option<Rc<Vec<Look>>>,
         frame_time: Reactive<HostTime>,
         group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+        glide: Option<Glide>,
     ) -> Self {
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
@@ -125,9 +130,31 @@ impl NodeValues {
             focus_ring_shown,
             measured,
             drawing,
-            group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
+            group_numbers: with_glide(group_numbers, glide)
+                .map(|numbers| derived_for_kit("group numbers", numbers)),
         }
     }
+}
+
+/// A view's group numbers with its glide's offset added, if it glides.
+fn with_glide(
+    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    glide: Option<Glide>,
+) -> Option<Box<dyn Fn() -> GroupNumbers>> {
+    let Some(glide) = glide else {
+        return group_numbers;
+    };
+    Some(Box::new(move || {
+        let mut numbers = group_numbers
+            .as_ref()
+            .map_or(GroupNumbers::NONE, |numbers| numbers());
+        let offset = glide.offset();
+        numbers.offset = geometry::Vector::new(
+            numbers.offset.x + offset.x,
+            numbers.offset.y + offset.y,
+        );
+        numbers
+    }))
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -147,6 +174,10 @@ impl<A: Clone + 'static> Node<A> {
             hit_kind,
             shown_when,
             layer,
+            layer_while,
+            kept_animated,
+            drag,
+            glide,
             group_numbers,
             scope,
             scope_owners,
@@ -160,7 +191,14 @@ impl<A: Clone + 'static> Node<A> {
         let looks = Rc::new(looks);
         let drawn_looks = wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(scope, || {
-            NodeValues::new(name, leaf.as_ref(), drawn_looks, frame_time, group_numbers)
+            NodeValues::new(
+                name,
+                leaf.as_ref(),
+                drawn_looks,
+                frame_time,
+                group_numbers,
+                glide,
+            )
         });
         Self {
             name,
@@ -179,13 +217,16 @@ impl<A: Clone + 'static> Node<A> {
             focus_ring_shown: values.focus_ring_shown,
             frame_time,
             path,
-            layering: NodeLayering::new(layer, values.group_numbers),
+            layering: NodeLayering::new(layer, layer_while, values.group_numbers),
             press,
             haptic_on_press,
             on_key,
             description,
             hit_kind,
             shown_when,
+            kept_animated,
+            drag,
+            glide,
             scope,
             layout_id: None,
             layout_children: Vec::new(),
@@ -273,6 +314,9 @@ impl<A: Clone + 'static> Node<A> {
             .layout(id)
             .expect("a mounted view's layout node is in the layout tree");
         let size = Size::new(layout.size.width, layout.size.height);
+        if let Some(glide) = self.glide {
+            glide.lay_out_at(Point::new(layout.location.x, layout.location.y));
+        }
         let numbers = self.layering.read_group_numbers();
         let location = Point::new(
             layout.location.x + numbers.offset.x,
@@ -305,6 +349,16 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
+        }
+    }
+
+    /// Adds the names of the views that declare a layer in this frame, in tree order.
+    pub fn gather_layers(&self, layers: &mut Vec<&'static str>) {
+        if self.layering.is_declared() {
+            layers.push(self.name);
+        }
+        for child in &self.children {
+            child.gather_layers(layers);
         }
     }
 
@@ -383,9 +437,26 @@ impl<A: Clone + 'static> Node<A> {
         Point::new(point.x - self.drawn_place.x, point.y - self.drawn_place.y)
     }
 
-    /// Whether every leaf is at rest.
+    /// Whether every leaf is at rest and no animated value a view keeps is moving.
     pub fn is_still(&self) -> bool {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
+            && self
+                .kept_animated
+                .iter()
+                .all(|value| value.state() != AnimatedState::Moving)
             && self.children.iter().all(Self::is_still)
+    }
+
+    /// The drag of the topmost view under `point` that is a handle for one: the children from the last, then this
+    /// view.
+    pub fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
+        if !self.rect.contains(point) {
+            return None;
+        }
+        self.children
+            .iter()
+            .rev()
+            .find_map(|child| child.drag_at(point))
+            .or(self.drag.as_ref())
     }
 }
