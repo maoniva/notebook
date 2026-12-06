@@ -1,5 +1,4 @@
-use notebook_model::{NoteOrder, Time};
-use notebook_store::NoteSummary;
+use notebook_model::{NoteOrder, NoteSummary, Time};
 
 const MILLIS_A_DAY: i64 = 86_400_000;
 const MILLIS_A_MINUTE: i64 = 60_000;

@@ -5,9 +5,8 @@ use host_contract::{
     HostEvent, HostEventKind, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey,
 };
 use interface_kit::Theme;
-use notebook_model::{Id, NoteId, NotebookId};
+use notebook_model::{Id, NoteId, NotebookId, NotebookSummary};
 use notebook_notes_sidebar::{NoteListAsk, NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening};
-use notebook_store::NotebookSummary;
 use text_layout::Fonts;
 
 const NOTE: NoteId = NoteId::new(Id::from_bytes([1; 16]));

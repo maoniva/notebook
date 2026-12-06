@@ -1,4 +1,4 @@
-use notebook_store::SearchHit;
+use notebook_model::SearchHit;
 
 const WORDS_BEFORE: usize = 4;
 const WORDS_IN_ALL: usize = 10;

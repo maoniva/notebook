@@ -1,5 +1,5 @@
 use notebook_editor::SearchHitPlace;
-use notebook_store::{DeletedNote, NoteSummary};
+use notebook_model::{DeletedNote, NoteSummary};
 
 /// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
 /// preview.

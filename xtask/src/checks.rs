@@ -1,10 +1,12 @@
 mod app_identifiers;
+mod blocking_work;
 mod comments;
 mod conflict_markers;
 mod database_queries;
 mod drawn_expectations;
 mod glossary_names;
 mod graphite_switch;
+mod handle_escapes;
 mod heavy_libraries;
 mod kit_crates;
 mod layer_order;
@@ -88,6 +90,8 @@ pub const ALL: &[Check] = &[
     sync_exports::CHECK,
     named_dependencies::CHECK,
     not_yet_rows::CHECK,
+    handle_escapes::CHECK,
+    blocking_work::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.
