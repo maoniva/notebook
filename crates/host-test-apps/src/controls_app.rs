@@ -203,12 +203,6 @@ impl ControlsApp {
     pub fn drawn_again(&self) -> &[&'static str] {
         self.kit.drawn_again()
     }
-
-    /// The names of the views that declared a layer in the last frame, in tree order.
-    #[must_use]
-    pub fn layers(&self) -> &[&'static str] {
-        self.kit.layers()
-    }
 }
 
 impl App for ControlsApp {

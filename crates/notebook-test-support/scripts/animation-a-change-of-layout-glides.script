@@ -14,14 +14,14 @@ expect handled
 refresh
 expect frame
 expect drawn again panel and glider, panel, shown when, grown words
-expect layers animation page, glider
+expect layer groups covering 20 20 352 by 248, 20 258 60 by 20
 expect drawn in 0 270 400 by 60 fill row fill 20 258 60 by 20 and no others
 wait 100 ms
 refresh
 expect nothing drawn again
-expect layers animation page, glider
+expect layer groups covering 20 20 352 by 248, 20 270 60 by 20
 expect drawn in 0 270 400 by 60 fill row fill 20 270 60 by 20 and no others
 repeat until no frame, wait 16 ms, refresh
 expect nothing drawn again
-expect layers animation page
+expect layer groups covering 20 20 352 by 276
 expect drawn in 0 270 400 by 60 fill row fill 20 276 60 by 20 and no others

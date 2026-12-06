@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
     ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
@@ -13,7 +13,8 @@ use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
-use crate::script::drawn_in_steps::check_drawn_in;
+use crate::drawn_items::layer_groups_covering;
+use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
 use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
@@ -230,20 +231,24 @@ impl ControlsRun {
                     said_drawn_again(&drawn)
                 ))
             }
-            Expectation::Layers(expected) => self.check_layers(expected),
+            Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             _ => Err(not_on_a_page()),
         }
     }
 
-    fn check_layers(&self, expected: &[String]) -> Result<(), String> {
-        let layers = self.host.app().layers();
-        if layers == expected {
+    fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
+        let covering = self
+            .host
+            .last_frame()
+            .map(layer_groups_covering)
+            .unwrap_or_default();
+        if covering == expected {
             return Ok(());
         }
+        let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
         Err(format!(
-            "expected the layers {}, but the last frame's layers are {}",
-            expected.join(", "),
-            layers.join(", ")
+            "expected other layer groups, but the last frame's say: expect layer groups covering {}",
+            written.join(", ")
         ))
     }
 

@@ -85,11 +85,6 @@ impl NodeLayering {
         }
     }
 
-    /// Whether the view declares a layer in this frame.
-    pub const fn is_declared(&self) -> bool {
-        self.declared
-    }
-
     fn content_number_unchanged(&self) -> bool {
         self.content_number_before.is_some() && self.content_number_before == self.content_number
     }

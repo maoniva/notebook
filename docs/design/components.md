@@ -434,8 +434,8 @@ a running animation declares a layer.
 
 As built (#345): `interface-kit` has `Motion`, `Goal`, `CoastTimes`, `Animated`, `AnimatedState`, `Axis` and
 `Release`, the function `animated`, the builder `animation` and the properties `drag` and `glides`, and `Property`
-gains the animated value it reads, if any, through which a view keeps it. `KitApp::layers` names the views that
-declared a layer in the last frame, which a script reads with `expect layers`. `ControlsApp`'s page `animation` has a
+gains the animated value it reads, if any, through which a view keeps it. A script reads the layer groups of the
+frame's display list with `expect layer groups covering`. `ControlsApp`'s page `animation` has a
 box for each kind of move, pressed or dragged, a meter driven by an animated value, and a panel that grows over a box
 that glides.
 
@@ -445,7 +445,7 @@ that glides.
   again, since a leaf's measured size is a derived value, and for each layer group whose content number did not
   change, each view inside it compared with the last frame's. A frame with two layer groups of one key fails.
 - Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
-  `expect nothing drawn again`, and which views declared a layer in it: `expect layers <view>, <view> ...`.
+  `expect nothing drawn again`, and what the layer groups of its display list cover: `expect layer groups covering`.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
   value again after each frame, panicking with the missed read, which fails the script. The scripts of the notebook run
   with it on once `NotebookApp` runs on the kit's app (#331). A script's time limit on a derived value reads a stopped

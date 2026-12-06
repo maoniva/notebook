@@ -61,7 +61,6 @@ pub struct KitApp<M, V, A> {
     focus: KeyboardFocus,
     requests: KitRequests<A>,
     drawn_again: Vec<&'static str>,
-    layers: Vec<&'static str>,
     dragging: Option<Dragging<A>>,
     root_scope: ScopeOwner,
 }
@@ -114,7 +113,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             focus,
             requests: KitRequests::new(),
             drawn_again: Vec::new(),
-            layers: Vec::new(),
             dragging: None,
             root_scope,
         }
@@ -130,12 +128,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     #[must_use]
     pub fn drawn_again(&self) -> &[&'static str] {
         &self.drawn_again
-    }
-
-    /// The views that declared a layer in the last frame, in tree order.
-    #[must_use]
-    pub fn layers(&self) -> &[&'static str] {
-        &self.layers
     }
 
     /// Every wrapped control in the tree, in tree order, for an app that reads a control's own state, such as a test
@@ -424,8 +416,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         )));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
-        self.layers.clear();
-        self.tree.gather_layers(&mut self.layers);
         if check_switch() == CheckSwitch::On
             && let Err(failure) =
                 check_layer_keys(&display_list).and_then(|()| self.tree.check_layer_items(None))

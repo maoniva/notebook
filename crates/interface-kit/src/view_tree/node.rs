@@ -320,16 +320,6 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// Adds the names of the views that declare a layer in this frame, in tree order.
-    pub fn gather_layers(&self, layers: &mut Vec<&'static str>) {
-        if self.layering.is_declared() {
-            layers.push(self.name);
-        }
-        for child in &self.children {
-            child.gather_layers(layers);
-        }
-    }
-
     /// Marks hovered the views under `point`, at each level the topmost child that takes the pointer there, or the
     /// topmost child under it where none does, and every other view not hovered. A wrapped control follows the
     /// pointer itself.

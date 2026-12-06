@@ -20,4 +20,4 @@ refresh
 expect drawn in 0 70 400 by 40 fill row fill 221 70 60 by 40 and no others
 repeat until no frame, wait 16 ms, refresh
 expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
-expect layers animation page
+expect layer groups covering 20 20 352 by 258

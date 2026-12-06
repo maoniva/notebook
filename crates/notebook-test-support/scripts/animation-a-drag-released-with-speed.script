@@ -10,7 +10,7 @@ refresh
 press at 50 90
 expect handled
 refresh
-expect layers animation page, box animation
+expect layer groups covering 20 20 352 by 258, 20 70 60 by 40
 refresh
 expect no frame
 wait 16 ms
@@ -33,7 +33,7 @@ refresh
 expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
 repeat until no frame, wait 16 ms, refresh
 expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
-expect layers animation page
+expect layer groups covering 20 20 352 by 258
 press at 50 150
 wait 16 ms
 move pointer to 60 150

@@ -19,7 +19,7 @@ wait 100 ms
 refresh
 expect frame
 expect drawn again meter
-expect layers animation page
+expect layer groups covering 20 20 352 by 258
 expect drawn in 20 190 200 by 12 fill segment track 20 190 200 by 12, fill ink 20 190 100 by 12 and no others
 wait 100 ms
 refresh
