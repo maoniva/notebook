@@ -232,6 +232,8 @@ point down and back every 0.1 s, and starts both from the middle of `long-note.t
 | s20 bottom: scrolled; the caret after the lift | 70 points, then stopped once the floating caret was back inside; 472 points from the top | 57 points, the same; 508 points from the top |
 | s20 top: scrolled; the caret after the lift | 74 points, the same; 88 points from the top | 71 points, the same; 64 points from the top |
 
+The app's s20 figures were measured with `UITextView`'s speeds, before the app took a selection handle's (below).
+
 Both floating carets moved 2.3 points a refresh while the finger moved, 60 times in `UITextView` and 58 in the
 app; the app's one step of 4.6 is a refresh that passed without a move. Why that refresh was missed was not looked
 into.

@@ -25,8 +25,7 @@ pub const HANDLE_EDGE_SCROLL_SPEEDS: [(f64, f64); 4] =
 pub const HANDLE_EDGE_RULES: EdgeScrollRules = EdgeScrollRules {
     top_band: HANDLE_TOP_BAND,
     bottom_band: -HANDLE_BOTTOM_REACH,
-    top_speeds: &HANDLE_EDGE_SCROLL_SPEEDS,
-    bottom_speeds: &HANDLE_EDGE_SCROLL_SPEEDS,
+    speeds: &HANDLE_EDGE_SCROLL_SPEEDS,
 };
 
 /// How far below the top of what the scroll view shows the middle of the floating caret scrolls it up, in points.
@@ -43,21 +42,18 @@ pub const FLOATING_CARET_BOTTOM_BAND: f64 = 14.0;
 
 /// How fast the scroll view moves while the floating caret is held at its top or its bottom, the same both ways.
 ///
-/// Each is a speed in points a second against how long it has been held there, in seconds: linear between two, and
-/// the last kept after it. It starts at a speed whose lines can be read as they pass, grows gently and stops at one
-/// where a paragraph can still be stopped on, the curve the owner approved on the phone for a selection handle.
-/// `UITextView` in the simulator scrolls down at 25 points a second for a second and a half and then races to
+/// It is the curve the owner approved on the phone for a selection handle, and follows it when that is tuned: it
+/// starts at a speed whose lines can be read as they pass, grows gently and stops at one where a paragraph can still
+/// be stopped on. `UITextView` in the simulator scrolls down at 25 points a second for a second and a half and then races to
 /// 10,000, and up at 250 growing to 1,100 (`docs/research/ios-space-bar-caret.md`), which the owner found too slow
 /// going up and much too fast going down.
-pub const FLOATING_CARET_EDGE_SCROLL_SPEEDS: [(f64, f64); 4] =
-    [(0.0, 120.0), (1.0, 240.0), (2.0, 480.0), (2.5, 600.0)];
+pub const FLOATING_CARET_EDGE_SCROLL_SPEEDS: [(f64, f64); 4] = HANDLE_EDGE_SCROLL_SPEEDS;
 
-/// Where the floating caret held at an edge scrolls, as `UITextView` does, and how fast, as a person can follow.
+/// The floating caret's edge scrolling: `UITextView`'s bands, and speeds a person can follow.
 pub const FLOATING_CARET_EDGE_RULES: EdgeScrollRules = EdgeScrollRules {
     top_band: FLOATING_CARET_TOP_BAND,
     bottom_band: FLOATING_CARET_BOTTOM_BAND,
-    top_speeds: &FLOATING_CARET_EDGE_SCROLL_SPEEDS,
-    bottom_speeds: &FLOATING_CARET_EDGE_SCROLL_SPEEDS,
+    speeds: &FLOATING_CARET_EDGE_SCROLL_SPEEDS,
 };
 
 /// Where a point held at an edge of what the scroll view shows scrolls it, and how fast.
@@ -67,11 +63,9 @@ pub struct EdgeScrollRules {
     pub top_band: f64,
     /// How far above the bottom of what is seen a point scrolls down, in points; negative when it must be past it.
     pub bottom_band: f64,
-    /// The speed while held at the top, in points a second against the seconds held: linear between two, and the
-    /// last kept after it.
-    pub top_speeds: &'static [(f64, f64)],
-    /// The speed while held at the bottom, in the same way.
-    pub bottom_speeds: &'static [(f64, f64)],
+    /// The speed while held at either edge, in points a second against the seconds held: linear between two, and
+    /// the last kept after it.
+    pub speeds: &'static [(f64, f64)],
 }
 
 /// The part of the scroll view `UITextView` would show the text in, in points from the scroll view's top.
@@ -160,10 +154,7 @@ impl EdgeScrolling {
         let from_s = hold.advanced_s - hold.since_s;
         let to_s = (at_s - hold.since_s).max(from_s);
         hold.advanced_s = hold.since_s + to_s;
-        let speeds = match hold.edge {
-            ScrollEdge::Top => self.rules.top_speeds,
-            ScrollEdge::Bottom => self.rules.bottom_speeds,
-        };
+        let speeds = self.rules.speeds;
         let distance = distance_held(speeds, to_s) - distance_held(speeds, from_s);
         match hold.edge {
             ScrollEdge::Top => -distance,
