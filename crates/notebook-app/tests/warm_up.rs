@@ -236,14 +236,13 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 27);
+    assert_eq!(views.len(), 26);
     assert_eq!(
         bars_and_control_fills(&views[22..]),
         [
             (Some(36.0), vec![]),
             (Some(36.0), vec![(26.0, 26.0, ON)]),
             (Some(448.0), vec![(38.0, 38.0, ON)]),
-            (Some(224.0), vec![(38.0, 38.0, ON)]),
             (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
         ]
     );

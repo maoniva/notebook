@@ -7,6 +7,7 @@ use host_contract::{
     PointerKind, PointerPhase,
 };
 use interface_kit::BarLook;
+use notebook_drawing::NEW_NOTE_PULL;
 use notebook_editor::{OpenSidebars, Sidebar};
 use notebook_model::{Formats, Id, NoteId, Time};
 use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
@@ -45,34 +46,27 @@ enum Pointed {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PointedControl {
-    how: Pointed,
-    control: usize,
+enum ToolbarControl {
+    FirstShownOn,
+    SecondShownOffOrTheFirstWhenTheBarShowsOne,
 }
 
-const HOVERED_FIRST: Option<PointedControl> = Some(PointedControl {
-    how: Pointed::Hovered,
-    control: 0,
-});
-const HELD_FIRST: Option<PointedControl> = Some(PointedControl {
-    how: Pointed::Held,
-    control: 0,
-});
-const HELD_ON_A_CONTROL_NOT_HOVERED: Option<PointedControl> = Some(PointedControl {
-    how: Pointed::Held,
-    control: 1,
-});
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PointedToolbarControl {
+    how: Pointed,
+    control: ToolbarControl,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ControlLook {
     NewNoteControl {
         opacity: u8,
         switched: Switched,
-        pointed: Option<PointedControl>,
+        pointed: Option<Pointed>,
     },
     Toolbar {
-        room: ToolbarRoom,
-        pointed: Option<PointedControl>,
+        width: ToolbarWidth,
+        pointed: Option<PointedToolbarControl>,
     },
 }
 
@@ -100,17 +94,27 @@ enum Switched {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ToolbarRoom {
+enum ToolbarWidth {
     Whole,
     Half,
 }
 
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
 
+const NEW_NOTE_ROW_PULLED_ARMED: ControlLook = ControlLook::NewNoteControl {
+    opacity: NEW_NOTE_PULL.opacity_when_armed,
+    switched: if NEW_NOTE_PULL.on_when_armed {
+        Switched::On
+    } else {
+        Switched::Off
+    },
+    pointed: None,
+};
+
 const fn new_note_control(
     opacity: u8,
     switched: Switched,
-    pointed: Option<PointedControl>,
+    pointed: Option<Pointed>,
 ) -> ControlLook {
     ControlLook::NewNoteControl {
         opacity,
@@ -119,8 +123,12 @@ const fn new_note_control(
     }
 }
 
-const fn toolbar(room: ToolbarRoom, pointed: Option<PointedControl>) -> ControlLook {
-    ControlLook::Toolbar { room, pointed }
+const fn toolbar(width: ToolbarWidth, pointed: Option<PointedToolbarControl>) -> ControlLook {
+    ControlLook::Toolbar { width, pointed }
+}
+
+const fn pointed_toolbar_control(how: Pointed, control: ToolbarControl) -> PointedToolbarControl {
+    PointedToolbarControl { how, control }
 }
 
 const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 9] = [
@@ -133,25 +141,37 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 9] = [
         ShownWith::AnyPointer,
     ),
     (
-        new_note_control(u8::MAX, Switched::Off, HOVERED_FIRST),
+        new_note_control(u8::MAX, Switched::Off, Some(Pointed::Hovered)),
         ShownWith::APointerNotAFinger,
     ),
     (
-        new_note_control(u8::MAX, Switched::Off, HELD_FIRST),
+        new_note_control(u8::MAX, Switched::Off, Some(Pointed::Held)),
+        ShownWith::APointerNotAFinger,
+    ),
+    (NEW_NOTE_ROW_PULLED_ARMED, ShownWith::AFinger),
+    (toolbar(ToolbarWidth::Whole, None), ShownWith::AnyPointer),
+    (
+        toolbar(ToolbarWidth::Half, None),
         ShownWith::APointerNotAFinger,
     ),
     (
-        new_note_control(u8::MAX, Switched::On, None),
-        ShownWith::AFinger,
-    ),
-    (toolbar(ToolbarRoom::Whole, None), ShownWith::AnyPointer),
-    (toolbar(ToolbarRoom::Half, None), ShownWith::AnyPointer),
-    (
-        toolbar(ToolbarRoom::Whole, HOVERED_FIRST),
+        toolbar(
+            ToolbarWidth::Whole,
+            Some(pointed_toolbar_control(
+                Pointed::Hovered,
+                ToolbarControl::FirstShownOn,
+            )),
+        ),
         ShownWith::APointerNotAFinger,
     ),
     (
-        toolbar(ToolbarRoom::Whole, HELD_ON_A_CONTROL_NOT_HOVERED),
+        toolbar(
+            ToolbarWidth::Whole,
+            Some(pointed_toolbar_control(
+                Pointed::Held,
+                ToolbarControl::SecondShownOffOrTheFirstWhenTheBarShowsOne,
+            )),
+        ),
         ShownWith::AnyPointer,
     ),
 ];
@@ -319,30 +339,29 @@ impl NotebookApp {
                 let mut row = Self::new_note_row(state);
                 row.place_at(Point::new(0.0, 0.0));
                 row.set_on(0, switched == Switched::On);
-                if let Some(pointed) = pointed
-                    && let Some(control) = row.control_rect(pointed.control)
+                if let Some(how) = pointed
+                    && let Some(control) = row.control_rect(0)
                 {
-                    row.handle_pointer(&pointed_at_middle_of(control, pointed, primary_pointer));
+                    row.handle_pointer(&pointed_at_middle_of(control, how, primary_pointer));
                 }
                 row.draw_faded(opacity, display_list);
             }
-            ControlLook::Toolbar { room, pointed } => {
+            ControlLook::Toolbar { width, pointed } => {
                 let mut toolbar = self.toolbar_on_for_warm_up(state);
-                let width = toolbar_width(state);
-                let room_width = match room {
-                    ToolbarRoom::Whole => width,
-                    ToolbarRoom::Half => width / 2.0,
-                };
-                toolbar.arrange_within(room_width);
+                let whole_width = toolbar_width(state);
+                toolbar.arrange_within(match width {
+                    ToolbarWidth::Whole => whole_width,
+                    ToolbarWidth::Half => whole_width / 2.0,
+                });
                 toolbar.place_at(
                     Point::new(0.0, 0.0),
                     Rect::new(Point::new(0.0, 0.0), state.area.size),
                 );
                 if let Some(pointed) = pointed
-                    && let Some(&(_, control)) = toolbar.control_rects().get(pointed.control)
+                    && let Some(control) = toolbar_control_rect(&toolbar, pointed.control)
                 {
                     toolbar.handle_pointer(
-                        &pointed_at_middle_of(control, pointed, primary_pointer),
+                        &pointed_at_middle_of(control, pointed.how, primary_pointer),
                         time,
                     );
                 }
@@ -366,12 +385,19 @@ impl NotebookApp {
     }
 }
 
-fn pointed_at_middle_of(
-    control: Rect,
-    pointed: PointedControl,
-    primary_pointer: PointerKind,
-) -> PointerEvent {
-    let (kind, phase) = match pointed.how {
+fn toolbar_control_rect(toolbar: &Toolbar, control: ToolbarControl) -> Option<Rect> {
+    let in_the_bar = toolbar.control_rects();
+    let first = in_the_bar.first().map(|&(_, rect)| rect);
+    match control {
+        ToolbarControl::FirstShownOn => first,
+        ToolbarControl::SecondShownOffOrTheFirstWhenTheBarShowsOne => {
+            in_the_bar.get(1).map(|&(_, rect)| rect).or(first)
+        }
+    }
+}
+
+fn pointed_at_middle_of(control: Rect, how: Pointed, primary_pointer: PointerKind) -> PointerEvent {
+    let (kind, phase) = match how {
         Pointed::Hovered => (PointerKind::Mouse, PointerPhase::Move),
         Pointed::Held => (primary_pointer, PointerPhase::Down),
     };
