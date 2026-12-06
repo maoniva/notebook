@@ -61,8 +61,7 @@ const LIBRARIES_AREA: &str = "scripts";
 
 const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
-/// A script being run: the app on a script host, and what the steps so far saw of it. Derived values are timed by a
-/// stopped clock, so a slow machine does not fail a script.
+/// A script being run: the app on a script host, and what the steps so far saw of it.
 pub struct ScriptRun {
     host: Box<dyn ScriptHost>,
     stored_images: StoredImages,

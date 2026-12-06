@@ -28,7 +28,10 @@ use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
 mod drag_events;
+mod event_kinds;
 mod leaf_events;
+
+use event_kinds::{is_about_the_app, is_about_the_host, is_scroll};
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -470,24 +473,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         }
         self.requests.drain_host_requests(requests);
     }
-}
-
-const fn is_scroll(event: &HostEvent) -> bool {
-    matches!(event.kind, HostEventKind::Scroll(_))
-}
-
-const fn is_about_the_host(event: &HostEvent) -> bool {
-    matches!(
-        event.kind,
-        HostEventKind::Started(_) | HostEventKind::StateChanged(_)
-    )
-}
-
-const fn is_about_the_app(event: &HostEvent) -> bool {
-    matches!(
-        event.kind,
-        HostEventKind::Started(_) | HostEventKind::StateChanged(_) | HostEventKind::Wake
-    )
 }
 
 impl<M, V: Copy, A: Clone + Send + 'static> DescribesControls for KitApp<M, V, A> {
