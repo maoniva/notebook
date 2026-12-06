@@ -155,10 +155,13 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   December 2026, three runs each at one sitting, while another worktree built: scrolling the note list 0.93 to 1.16
   ms against its 2, going to a note 11.10 to 11.67 ms against its 12, switching notebooks 22.14 to 39.86 ms against
   its 55, and searching 36.17 to 37.30 ms against its 50. Every budget holds. Searching took 22.65 to 23.76 ms before
-  the search was a worker value; the answer now waits for the stamp after storage's reply to reach the note list, and
-  the runs were taken beside another build, so the rise is not yet told apart from the load.
+  the search was a worker value. The rise was not the load: the kit's app took in a worker's answer sent while an
+  action ran only at the next wake, so the found notes reached the note list a wake late. With the answer taken in
+  after the actions and before the stamp, three runs at one sitting under the quiet lease, at a load average of 3 to
+  15 from work outside `livetree`, searched in 23.36 to 23.78 ms, the median 10.32 to 10.98 ms, as before.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
-  script on the test host, timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
+  script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
+  libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
   the slowest 1.29 ms, laying out text in the kit, then 0.57 ms for the name field, the 99th in 100 0.57 ms; on the
   notes sidebar the slowest was 0.13 ms, its note order's view, and each note row's values under 0.09 ms. The limit
   stays at 4 ms, about three times the slowest.
