@@ -102,7 +102,10 @@ pub fn spring_motion(away: f64, speed: f64, seconds: f64, times: SpringTimes) ->
 pub fn spring_decay_and_swing(times: SpringTimes) -> (f64, f64) {
     let natural = spring_natural_speed(times);
     let damping = f64::from(times.damping_percent) / 100.0;
-    (damping * natural, natural * damping.mul_add(-damping, 1.0).sqrt())
+    (
+        damping * natural,
+        natural * damping.mul_add(-damping, 1.0).sqrt(),
+    )
 }
 
 /// How fast the spring would swing undamped, in radians a second.

@@ -31,6 +31,9 @@ pub use repeating::MOST_REPEATS;
 pub use sync_checks::DeviceStart;
 use sync_checks::prepared_library;
 
+const NOT_DRAWN_BY_VIEWS: &str = "the notebook is not drawn by views yet: `expect drawn again` and `expect layers` are \
+     steps for a page of controls";
+
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
@@ -359,11 +362,9 @@ impl ScriptRun {
             }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
-            Expectation::DrawnAgain(_) | Expectation::Layers(_) => Err(
-                "the notebook is not drawn by views yet: `expect drawn again` and `expect layers` are steps for a \
-                 page of controls"
-                    .to_owned(),
-            ),
+            Expectation::DrawnAgain(_) | Expectation::Layers(_) => {
+                Err(NOT_DRAWN_BY_VIEWS.to_owned())
+            }
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

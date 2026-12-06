@@ -40,7 +40,6 @@ pub struct AnimatedNow {
     state: AnimatedState,
 }
 
-/// Whether a gesture holds an animated value, or last let it go.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Hold {
     Free,
@@ -136,10 +135,11 @@ const fn still_at(place: f64) -> AnimatedNow {
     }
 }
 
-/// Makes an animated value named `name`, in the current scope, that follows a property's goal: at rest at the goal's
-/// place at first, and moving by the goal's motion from where it is, at the speed it has, whenever the goal changes. It
-/// rests once it is within `rests_within` of its goal and slower than `rests_within` a second. Panics outside a kit
-/// app's set-up.
+/// Makes an animated value named `name`, in the current scope, that follows a property's goal.
+///
+/// It is at rest at the goal's place at first, and moves by the goal's motion from where it is, at the speed it has,
+/// whenever the goal changes. It rests once it is within `rests_within` of its goal and slower than `rests_within` a
+/// second. Panics outside a kit app's set-up.
 #[track_caller]
 #[must_use]
 pub fn animated(name: &'static str, goal: impl Property<Goal>, rests_within: f64) -> Animated {
@@ -178,12 +178,10 @@ impl Animated {
         self.now.get().state
     }
 
-    /// Holds it at `place`, as a gesture that has it does.
     pub(crate) fn hold_at(self, place: f64) {
         self.hold.set(Hold::Holding { place });
     }
 
-    /// Lets it go at `place`, moving at `speed` a second, to carry on toward its goal from there.
     pub(crate) fn let_go(self, place: f64, speed: f64) {
         let count = match self.hold.get_untracked_for_kit() {
             Hold::LetGo { count, .. } => count + 1,

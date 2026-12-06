@@ -28,6 +28,7 @@
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
 
+mod animation_times;
 mod content;
 mod drawn_items;
 mod generate_command;
@@ -44,7 +45,6 @@ mod saving_times;
 mod scratch_folder;
 mod script;
 mod search_times;
-mod animation_times;
 mod sidebar_times;
 mod slice_writing_times;
 /// The multi-device harness, which steps several devices' sync engines with no thread.
@@ -57,6 +57,7 @@ mod text;
 mod timing_host;
 mod watched_app;
 
+pub use animation_times::time_animation;
 pub use content::notes_of_lines;
 pub use drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
 pub use generate_command::generate_library;
@@ -80,7 +81,6 @@ pub use script::{
     start_storage_that_answers_at_once,
 };
 pub use search_times::{SEARCHES, time_search};
-pub use animation_times::time_animation;
 pub use sidebar_times::time_sidebars;
 pub use slice_writing_times::{report_slice_writes, time_slice_writes};
 pub use stored_images::{DrawnOn, StoredImageUpdate};

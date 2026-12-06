@@ -4,7 +4,6 @@ use reactive_values::{Reactive, Readable, derived_for_kit};
 use crate::animation::animated::{Animated, AnimatedState, animated};
 use crate::animation::motion::{Goal, Motion};
 
-/// How near its laid-out place a gliding view rests, in pixels.
 const GLIDE_RESTS_WITHIN: f64 = 0.01;
 
 /// What a view that glides to where layout puts it keeps: that place, as a value of its own, and an animated value for

@@ -17,10 +17,10 @@ use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
+use crate::script::run::MOST_REPEATS;
 use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
-use crate::script::run::MOST_REPEATS;
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
 
@@ -225,19 +225,21 @@ impl ControlsRun {
                     said_drawn_again(&drawn)
                 ))
             }
-            Expectation::Layers(expected) => {
-                let layers: Vec<&str> = self.host.app().layers().to_vec();
-                if layers == *expected {
-                    return Ok(());
-                }
-                Err(format!(
-                    "expected the layers {}, but the last frame's layers are {}",
-                    expected.join(", "),
-                    layers.join(", ")
-                ))
-            }
+            Expectation::Layers(expected) => self.check_layers(expected),
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn check_layers(&self, expected: &[String]) -> Result<(), String> {
+        let layers = self.host.app().layers();
+        if layers == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected the layers {}, but the last frame's layers are {}",
+            expected.join(", "),
+            layers.join(", ")
+        ))
     }
 
     fn with_text_input(&mut self) -> Result<(), String> {

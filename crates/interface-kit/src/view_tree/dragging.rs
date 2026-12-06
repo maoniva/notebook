@@ -6,8 +6,7 @@ use host_contract::HostTime;
 use crate::animation::{Animated, Axis, Release};
 use crate::view_tree::view::Drag;
 
-/// How far back the pointer's moves count toward its speed at a release.
-const SPEED_WINDOW: Duration = Duration::from_millis(100);
+const RELEASE_SPEED_WINDOW: Duration = Duration::from_millis(100);
 
 /// A drag in progress: the value it holds, where the pointer and the value were when it began, and the value's places
 /// over the last moves, for its speed at the release.
@@ -39,7 +38,7 @@ impl<A> Dragging<A> {
     pub fn move_to(&mut self, point: Point, time: HostTime) {
         let place = self.place_from + along(self.axis, point) - self.pointer_from;
         self.places
-            .retain(|(at, _)| time.0.saturating_sub(at.0) <= SPEED_WINDOW);
+            .retain(|(at, _)| time.0.saturating_sub(at.0) <= RELEASE_SPEED_WINDOW);
         self.places.push((time, place));
         self.value.hold_at(place);
     }

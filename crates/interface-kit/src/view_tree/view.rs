@@ -30,6 +30,14 @@ pub struct Drag<A> {
     pub release: fn(Release) -> A,
 }
 
+/// What a view keeps of what moves it: the animated values it reads, whose moving asks for frames, the drag it is a
+/// handle for, and its glide.
+pub struct ViewMotion<A> {
+    pub kept_animated: Vec<Animated>,
+    pub drag: Option<Drag<A>>,
+    pub glide: Option<Glide>,
+}
+
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
 pub struct ShownWhen<A> {
     pub shown: Derived<bool>,
@@ -56,9 +64,7 @@ pub struct View<A> {
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
-    pub(crate) kept_animated: Vec<Animated>,
-    pub(crate) drag: Option<Drag<A>>,
-    pub(crate) glide: Option<Glide>,
+    pub(crate) motion: ViewMotion<A>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
@@ -92,9 +98,11 @@ impl<A> View<A> {
             shown_when: None,
             layer: None,
             layer_while: None,
-            kept_animated: Vec::new(),
-            drag: None,
-            glide: None,
+            motion: ViewMotion {
+                kept_animated: Vec::new(),
+                drag: None,
+                glide: None,
+            },
             group_numbers: None,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
@@ -160,13 +168,11 @@ impl<A> View<A> {
     /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
     /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared.
     #[must_use]
-    pub fn layer(self, kind: LayerKind) -> Self {
+    pub const fn layer(self, kind: LayerKind) -> Self {
         self.declare_layer(kind, None)
     }
 
-    /// The view declared a layer of `kind`, while `running` is true if given: the one place a layer is declared, which
-    /// [`View::layer`], the animation view and a glide go through.
-    fn declare_layer(mut self, kind: LayerKind, running: Option<Derived<bool>>) -> Self {
+    const fn declare_layer(mut self, kind: LayerKind, running: Option<Derived<bool>>) -> Self {
         self.layer = Some(kind);
         self.layer_while = running;
         self
@@ -174,7 +180,7 @@ impl<A> View<A> {
 
     fn keep_animated<T>(&mut self, source: &impl Property<T>) {
         if let Some(value) = source.animated_value() {
-            self.kept_animated.push(value);
+            self.motion.kept_animated.push(value);
         }
     }
 
@@ -184,8 +190,8 @@ impl<A> View<A> {
     /// the app to set the value's goal, toward which it carries on at that speed.
     #[must_use]
     pub fn drag(mut self, value: Animated, axis: Axis, release: fn(Release) -> A) -> Self {
-        self.kept_animated.push(value);
-        self.drag = Some(Drag {
+        self.motion.kept_animated.push(value);
+        self.motion.drag = Some(Drag {
             value,
             axis,
             release,
@@ -199,8 +205,8 @@ impl<A> View<A> {
     #[must_use]
     pub fn glides(mut self, motion: Motion) -> Self {
         let glide = Glide::new(motion);
-        self.kept_animated.extend(glide.values());
-        self.glide = Some(glide);
+        self.motion.kept_animated.extend(glide.values());
+        self.motion.glide = Some(glide);
         self.declare_layer(
             LayerKind::Animation,
             Some(derived_for_kit("glide runs", move || glide.is_gliding())),
@@ -403,9 +409,10 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
     view
 }
 
-/// The animation view: a view around `content` whose group is moved, scaled, turned and faded by the numbers a plain
-/// function gives of an animated value, and which declares a layer of the kind [`LayerKind::Animation`] while the value
-/// is held or moving.
+/// The animation view: a view around `content` that moves, scales, turns and fades it by an animated value.
+///
+/// Its group numbers are those a plain function gives of the value, and it declares a layer of the kind
+/// [`LayerKind::Animation`] while the value is held or moving.
 #[must_use]
 pub fn animation<A>(
     value: Animated,

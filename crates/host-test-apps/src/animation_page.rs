@@ -1,8 +1,9 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
 use interface_kit::{
-    Alignment, Axis, CoastTimes, DrawContext, Ease, Easing, Goal, GroupNumbers, Length, Motion, Placing,
-    Release, Style, TextLook, Theme, View, animated, animation, button, column, shown_when, text,
+    Alignment, Axis, CoastTimes, DrawContext, Ease, Easing, Goal, GroupNumbers, Length, Motion,
+    Placing, Release, Style, TextLook, Theme, View, animated, animation, button, column,
+    shown_when, text,
 };
 use reactive_values::Reactive;
 
@@ -40,7 +41,6 @@ pub const EASED_MOVE_MILLIS: u16 = 300;
 /// How far the animation page's box moves between its two ends.
 pub const BOX_TRAVEL: f64 = 200.0;
 
-/// How long the meter takes to go between its levels, in milliseconds.
 const LEVEL_MILLIS: u16 = 200;
 
 const BOX_RESTS_WITHIN: f64 = 0.1;
@@ -190,7 +190,7 @@ const BOX_STYLE: Style = Style {
     ..Style::COLUMN
 };
 
-fn placed_at(x: f32, y: f32, style: Style) -> Style {
+const fn placed_at(x: f32, y: f32, style: Style) -> Style {
     Style {
         placing: Placing::At(Point::new(x, y)),
         ..style
@@ -204,14 +204,14 @@ fn fill_with_row_fill(context: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-fn offset_across(place: &f64) -> GroupNumbers {
+fn offset_across(place: f64) -> GroupNumbers {
     GroupNumbers {
-        offset: Vector::new(pixels_from_f64(*place), 0.0),
+        offset: Vector::new(pixels_from_f64(place), 0.0),
         ..GroupNumbers::NONE
     }
 }
 
-fn draw_meter(level: &f64, context: &DrawContext, display_list: &mut DisplayList) {
+fn draw_meter(level: f64, context: &DrawContext, display_list: &mut DisplayList) {
     let size = context.size();
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, 0.0), size),
@@ -220,13 +220,18 @@ fn draw_meter(level: &f64, context: &DrawContext, display_list: &mut DisplayList
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(
             Point::new(0.0, 0.0),
-            Size::new(pixels_from_f64(*level) * size.width, size.height),
+            Size::new(pixels_from_f64(level) * size.width, size.height),
         ),
         colour: Theme::LIGHT.ink,
     });
 }
 
-fn move_button(label: &'static str, name: &'static str, action: AnimationAction, x: f32) -> View<ViewsAction> {
+fn move_button(
+    label: &'static str,
+    name: &'static str,
+    action: AnimationAction,
+    x: f32,
+) -> View<ViewsAction> {
     button(label)
         .named(name)
         .style(placed_at(x, 20.0, BUTTON_STYLE))
@@ -287,23 +292,42 @@ pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
     );
     let level = animated("meter level", values.level_goal, LEVEL_RESTS_WITHIN);
     column(vec![
-        move_button("Ease", "ease button", AnimationAction::MoveBox(MoveKind::Eased), 20.0),
-        move_button("Spring", "spring button", AnimationAction::MoveBox(MoveKind::Spring), 92.0),
-        move_button("Coast", "coast button", AnimationAction::MoveBox(MoveKind::Coast), 164.0),
+        move_button(
+            "Ease",
+            "ease button",
+            AnimationAction::MoveBox(MoveKind::Eased),
+            20.0,
+        ),
+        move_button(
+            "Spring",
+            "spring button",
+            AnimationAction::MoveBox(MoveKind::Spring),
+            92.0,
+        ),
+        move_button(
+            "Coast",
+            "coast button",
+            AnimationAction::MoveBox(MoveKind::Coast),
+            164.0,
+        ),
         move_button("Level", "level button", AnimationAction::MoveLevel, 236.0),
         move_button("Grow", "grow button", AnimationAction::Grow, 308.0),
-        animation(box_place, offset_across, moving_box("box"))
+        animation(box_place, |place| offset_across(*place), moving_box("box"))
             .named("box animation")
             .style(placed_at(20.0, 70.0, Style::COLUMN))
             .drag(box_place, Axis::X, |release| {
                 ViewsAction::Animation(AnimationAction::BoxReleased(release))
             }),
-        animation(coasting_place, offset_across, moving_box("coasting box"))
-            .named("coasting box animation")
-            .style(placed_at(20.0, 130.0, Style::COLUMN))
-            .drag(coasting_place, Axis::X, |release| {
-                ViewsAction::Animation(AnimationAction::CoastingBoxReleased(release))
-            }),
+        animation(
+            coasting_place,
+            |place| offset_across(*place),
+            moving_box("coasting box"),
+        )
+        .named("coasting box animation")
+        .style(placed_at(20.0, 130.0, Style::COLUMN))
+        .drag(coasting_place, Axis::X, |release| {
+            ViewsAction::Animation(AnimationAction::CoastingBoxReleased(release))
+        }),
         column(())
             .named("meter")
             .style(placed_at(
@@ -315,7 +339,9 @@ pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
                     ..Style::COLUMN
                 },
             ))
-            .draw_from(level, draw_meter),
+            .draw_from(level, |level, context, display_list| {
+                draw_meter(*level, context, display_list);
+            }),
         growing_panel(values.grown),
     ])
     .named("animation page")

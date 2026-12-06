@@ -3,7 +3,9 @@ use std::time::Duration;
 use host_contract::HostTime;
 
 use crate::eased::Ease;
-use crate::spring_value::{SpringTimes, spring_decay_and_swing, spring_motion, spring_natural_speed};
+use crate::spring_value::{
+    SpringTimes, spring_decay_and_swing, spring_motion, spring_natural_speed,
+};
 
 /// How a coast slows down: its distance left shrinks to a share 1/e of itself in each time constant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -25,7 +27,7 @@ impl CoastTimes {
 }
 
 /// How an animated value moves to its goal.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     /// Over a set time, by an easing.
     Eased(Ease),
@@ -122,9 +124,10 @@ impl Segment {
         let distance = self.goal - self.from;
         let carried = self.carried_speed_term(ease, length);
         let left_share = 1.0 - share;
-        let place = (distance * ease.easing.at(share))
-            + (carried * share * left_share * left_share)
-            + self.from;
+        let place = distance.mul_add(
+            ease.easing.at(share),
+            (carried * share * left_share).mul_add(left_share, self.from),
+        );
         let speed = carried.mul_add(
             left_share * 3.0f64.mul_add(-share, 1.0),
             distance * ease.easing.slope_at(share),
@@ -136,10 +139,8 @@ impl Segment {
         if self.speed == 0.0 {
             return 0.0;
         }
-        self.speed.mul_add(
-            length,
-            -(self.goal - self.from) * ease.easing.slope_at(0.0),
-        )
+        self.speed
+            .mul_add(length, -(self.goal - self.from) * ease.easing.slope_at(0.0))
     }
 
     fn time_to_rest(&self, rests_within: f64) -> Duration {

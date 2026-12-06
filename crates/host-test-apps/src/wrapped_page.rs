@@ -111,9 +111,11 @@ impl WrappedPage {
                 Rect::new(Point::new(0.0, 0.0), state.area.size),
                 &self.theme,
             ),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer
-            | ControlsPage::Animation => {
-            }
+            ControlsPage::List
+            | ControlsPage::Menu
+            | ControlsPage::Views
+            | ControlsPage::Layer
+            | ControlsPage::Animation => {}
         }
         if self.page != ControlsPage::List {
             self.requests.push(HostRequest::Frame);
@@ -216,7 +218,7 @@ impl WrappedControl for WrappedPage {
                 | ControlsPage::Menu
                 | ControlsPage::Views
                 | ControlsPage::Layer
-            | ControlsPage::Animation => self.menu_page.handle_event(event, &mut self.fonts),
+                | ControlsPage::Animation => self.menu_page.handle_event(event, &mut self.fonts),
             };
             if redraw {
                 self.requests.push(HostRequest::Frame);
@@ -302,10 +304,11 @@ impl WrappedControl for WrappedPage {
             ControlsPage::Field => self.field_page.contains(point),
             ControlsPage::Dialog => self.dialog_page.contains(point),
             ControlsPage::Calendar => self.calendar_page.contains(point),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer
-            | ControlsPage::Animation => {
-                false
-            }
+            ControlsPage::List
+            | ControlsPage::Menu
+            | ControlsPage::Views
+            | ControlsPage::Layer
+            | ControlsPage::Animation => false,
         };
         if on_page || self.list.contains(point) || self.menu_page.contains(point) {
             HitKind::Control
