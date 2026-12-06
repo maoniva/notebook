@@ -283,6 +283,13 @@ pub const SIDEBARS: SpeedBudget<ShareWithin> = on_linux(
     within(99.0, 2.0),
 );
 
+/// 99 in 100 within 0.05 ms.
+pub const ANIMATION_FRAME: SpeedBudget<ShareWithin> = on_linux(
+    "A frame with one animation running",
+    "each frame while the kit's animation page moves its box on a spring, the app's part on the test host",
+    within(99.0, 0.05),
+);
+
 /// 1 frame more than `NSTextView`'s, for every scroll.
 pub const MAC_SCROLLING_LATE_FRAMES: SpeedBudget<u64> = SpeedBudget {
     name: "mac-scrolling-late-frames-beyond-the-native-view",

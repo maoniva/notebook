@@ -36,6 +36,8 @@ pub const SAVING_WHILE_PULLING_PROGRAM: &str = "target/release/measure-saving-wh
 pub const SEARCH_PROGRAM: &str = "target/release/measure-search";
 /// The program that times opening and closing the sidebars on the test host.
 pub const SIDEBARS_PROGRAM: &str = "target/release/measure-sidebars";
+/// The program that times the frames of one animation on the test host.
+pub const ANIMATION_PROGRAM: &str = "target/release/measure-animation";
 /// The program that saves a viewport anchor into a generated library.
 pub const ANCHOR_PROGRAM: &str = "target/release/save-viewport-anchor";
 const NOTE_ORDER_PROGRAM: &str = "target/release/save-note-order";
@@ -79,6 +81,8 @@ pub fn build_programs(root: &Path) -> Result<(), String> {
                 "measure-saving-while-pulling",
                 "--bin",
                 "measure-sidebars",
+                "--bin",
+                "measure-animation",
                 "--bin",
                 "save-viewport-anchor",
                 "--bin",

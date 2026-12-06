@@ -67,6 +67,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "measure-animation"
+path = "src/bin/measure_animation.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "measure-sidebars"
 path = "src/bin/measure_sidebars.rs"
 test = false
