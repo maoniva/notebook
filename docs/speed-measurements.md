@@ -151,6 +151,12 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   sidebar 0.97 to 1.47 ms, scrolling the note list 0.94 to 1.33 ms and going to a note 10.47 to 11.78 ms, the median
   5.07 ms against the base's 4.34. Going to a note is within a twelfth of its budget, and the sidebars still take three
   times the base, which work through the views each frame costs; neither is raised.
+- With the notes sidebar's search a worker value and its search field the kit's text field (ticket #334), on 6
+  December 2026, three runs each at one sitting, while another worktree built: scrolling the note list 0.93 to 1.16
+  ms against its 2, going to a note 11.10 to 11.67 ms against its 12, switching notebooks 22.14 to 39.86 ms against
+  its 55, and searching 36.17 to 37.30 ms against its 50. Every budget holds. Searching took 22.65 to 23.76 ms before
+  the search was a worker value; the answer now waits for the stamp after storage's reply to reach the note list, and
+  the runs were taken beside another build, so the rise is not yet told apart from the load.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
   the slowest 1.29 ms, laying out text in the kit, then 0.57 ms for the name field, the 99th in 100 0.57 ms; on the
