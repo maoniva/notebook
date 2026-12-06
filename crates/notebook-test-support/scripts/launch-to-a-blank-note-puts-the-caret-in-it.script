@@ -1,13 +1,16 @@
-# A launch whose open note is a blank note opens it ready to type in: the caret is at the note's start, even when its
-# first block holds a space, and the notebook view holds the keyboard's focus, so what the person types goes into the
-# note at once, with no click first. The launch opens to the notebook's last note when that note is blank and shows in
-# the viewport, also on a later launch, whose saved viewport anchor otherwise puts the caret at the start of the first
-# block whose top is in the viewport. Switching to a notebook whose newest note is blank does the same. A launch to a
-# note with text places the caret where it did before, as caret-at-launch shows, and not at the start of a note.
+# A launch that opens to a blank note opens it ready to type in: the caret is at the note's start, even when its first
+# block holds a space, and the notebook view holds the keyboard's focus, so what the person types goes into the note at
+# once, with no click first. The launch opens to the notebook's last note when that note is blank and the whole of its
+# first block shows in the viewport, also on a later launch, whose saved viewport anchor otherwise puts the caret at the
+# start of the first block whose top is in the viewport. Switching to a notebook whose last note is blank does the same.
+# A launch to a note with text places the caret where it did before, as caret-at-launch shows, and not at the start of a
+# note.
 
 notebook "Journal"
 note
   body "Monday"
+  body "Tuesday"
+  body "Wednesday"
 note
   body " "
   body ""
@@ -27,12 +30,34 @@ expect notebook named "Journal"
 expect caret at note 2 block 1 offset 0
 expect focus on text area "Notebook"
 
-launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
+# On a later launch the saved viewport anchor puts the caret at the start of the first block whose top is in the
+# viewport, here "Wednesday", but the whole of the blank note's first block shows below it, so the launch opens to the
+# blank note.
+launch again with the viewport anchor saved at note 1 block 1, -60 pixels below the viewport top
 window gains focus
 refresh
 expect notebook named "Journal"
+expect block tops 353 387 1133 1167
 expect caret at note 2 block 1 offset 0
 expect focus on text area "Notebook"
+
+# Only the top of the blank note's first block shows here, so the launch keeps to the note with text, and with note 1
+# at the viewport's top the blank note is below the viewport.
+launch again with the viewport anchor saved at note 1 block 1, -44 pixels below the viewport top
+window gains focus
+refresh
+expect block tops 353 387 1133
+expect caret at note 1 block 3 offset 0
+launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
+window gains focus
+refresh
+expect block tops 319 353 387
+expect caret at note 1 block 1 offset 0
+
+launch again with the viewport anchor saved at note 1 block 1, -60 pixels below the viewport top
+window gains focus
+refresh
+expect caret at note 2 block 1 offset 0
 type "Eggs"
 expect note 2 blocks body "Eggs ", body ""
 wait 1000 ms

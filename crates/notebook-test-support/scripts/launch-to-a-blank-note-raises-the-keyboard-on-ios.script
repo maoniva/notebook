@@ -1,7 +1,7 @@
-# On the iPhone a launch whose open note is a blank note opens it ready to type in: the caret is at the note's start,
-# even when its first block holds a space, and the app asks the host to raise the keyboard as text input starts, so the
+# On the iPhone a launch that opens to a blank note opens it ready to type in: the caret is at the note's start, even
+# when its first block holds a space, and the app asks the host to raise the keyboard as text input starts, so the
 # keyboard is up as the app shows, without a tap. A launch that opens to a note with text raises no keyboard and places
-# the caret as before, at the start of the first block whose top is in the viewport. Switching to a notebook whose newest
+# the caret as before, at the start of the first block whose top is in the viewport. Switching to a notebook whose last
 # note is blank raises none either, since on the strip the switch leaves the notes sidebar open over the note.
 
 notebook "Journal"
@@ -48,4 +48,4 @@ expect strip offset 400
 expect caret at note 2 block 1 offset 0
 expect text input requests changed geometry, changed text and selection, changed geometry
 wait 1000 ms
-refresh
+expect saves saved

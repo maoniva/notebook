@@ -77,7 +77,7 @@ use new_note_pull::PulledNewNoteControl;
 use notebook_view_scrolling::NotebookViewScrolling;
 use selection_reading::SelectionHeadNote;
 use sidebars::ShownSidebars;
-use text_input::{InputStretch, NotebookViewTextInput};
+use text_input::InputStretch;
 use text_size::text_size_steps;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
@@ -184,7 +184,7 @@ pub struct NotebookApp {
     scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
     pointer_shape: Option<PointerShape>,
-    text_input: NotebookViewTextInput,
+    text_input_started: bool,
     input_stretch: Option<InputStretch>,
     toolbar: ShownToolbar,
     list_drag: ListDrag,
@@ -244,7 +244,7 @@ impl NotebookApp {
             scroller_move: None,
             caret_blink: CaretBlink::new(None),
             pointer_shape: None,
-            text_input: NotebookViewTextInput::default(),
+            text_input_started: false,
             input_stretch: None,
             toolbar: ShownToolbar::default(),
             list_drag: ListDrag::default(),
@@ -469,7 +469,8 @@ impl App for NotebookApp {
         if self.search_field_has_focus() {
             return self.search_field_document();
         }
-        self.notebook_view_document()
+        self.text_input_started
+            .then_some(self as &mut dyn TextInputDocument)
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {

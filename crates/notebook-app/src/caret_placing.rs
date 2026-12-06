@@ -92,14 +92,12 @@ impl PlacingCaret<'_> {
             .position(|note_block| note_block.note == last_note)?;
         let blank = loaded[first..]
             .iter()
-            .all(|note_block| note_block.block.text().chars().all(char::is_whitespace));
+            .all(|note_block| note_block.block.is_blank());
         let viewport = self.view.viewport_offset()..self.view.viewport_bottom();
-        let shown = loaded[first..].iter().any(|note_block| {
-            self.placed(note_block.block.id()).is_some_and(|placed| {
-                placed.block_top < viewport.end && placed.bottom() > viewport.start
-            })
+        let first_block_shown = self.placed(loaded[first].block.id()).is_some_and(|placed| {
+            placed.block_top >= viewport.start && placed.bottom() <= viewport.end
         });
-        (blank && shown && self.starts_note(first, last_note))
+        (blank && first_block_shown && self.starts_note(first, last_note))
             .then(|| TextPosition::start_of(loaded[first].block.id()))
     }
 

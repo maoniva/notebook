@@ -84,5 +84,5 @@ fn is_blank(run: LoadedRun<'_>, notes: &[NoteBlockCount], note: NoteId) -> bool 
         .any(|held| held.note == note && held.block_count == loaded)
         && run
             .blocks_of(note)
-            .all(|note_block| note_block.block.text().chars().all(char::is_whitespace))
+            .all(|note_block| note_block.block.is_blank())
 }

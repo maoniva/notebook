@@ -2,7 +2,7 @@
 # A launch that opens to a blank note is ready to type in: the keyboard is up as the app shows, with no tap on the
 # text, and letters typed on it go into the blank note, at its start. Only the app runs it, with the keyboard down at
 # launch, on a library made by `generate-library --text short-note.txt --text <a file holding one space>`, whose
-# newest note is blank. The screenshots show the keyboard up at launch and the text where it was before it rose. The
+# last note is blank. The screenshots show the keyboard up at launch and the text where it was before it rose. The
 # last line says whether the keys were there to type on and the typed text is in the blank note, at the caret.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,11 +18,9 @@ out = sys.argv[1]
 def state(name):
     return json.load(open(os.path.join(out, f"app-{name}.json")))
 launched, typed = state("launched"), state("typed")
-head = typed["selection"][1]
 checks = [
-    ("the launch leaves a caret", launched["selection"][0] == launched["selection"][1], launched),
-    ("the typed letters are at the caret", typed["text"][:head].endswith("Eggs"), typed),
-    ("the typed letters start the blank note", typed["text"][:head].split("\n")[-1] == "Eggs" and "Eggs" not in launched["text"], typed),
+    ("the launch leaves a caret at the blank note's start", launched == {"selection": [0, 0], "text": " "}, launched),
+    ("the typed letters start the blank note, at the caret", typed == {"selection": [4, 4], "text": "Eggs "}, typed),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")

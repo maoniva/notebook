@@ -29,63 +29,37 @@ pub struct InputStretch {
     last: BlockId,
 }
 
-/// Whether the notebook view's text input is started, and whether the keyboard was asked for before it was, to be
-/// raised as it starts.
-#[derive(Debug, Default)]
-pub struct NotebookViewTextInput {
-    started: bool,
-    keyboard_wanted_at_start: bool,
-}
-
-impl NotebookViewTextInput {
-    pub(super) const fn is_started(&self) -> bool {
-        self.started
-    }
-}
-
 impl NotebookApp {
     pub(super) fn start_text_input(&mut self) {
-        if self.model.selection().is_some() && !self.text_input.started {
-            self.text_input.started = true;
+        if self.model.selection().is_some() && !self.text_input_started {
+            self.text_input_started = true;
             self.follow_selection_with_input_text();
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Start {
                     content_type: NOTE_TEXT,
                     scroller: Some(super::notebook_view_scrolling::NOTEBOOK_SCROLLER),
                 }));
-            if std::mem::take(&mut self.text_input.keyboard_wanted_at_start) {
-                self.raise_keyboard();
-            }
         }
     }
 
     pub(super) fn stop_text_input(&mut self) {
-        self.text_input.keyboard_wanted_at_start = false;
-        if std::mem::take(&mut self.text_input.started) {
+        if std::mem::take(&mut self.text_input_started) {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Stop));
         }
     }
 
     pub(super) fn end_composition_and_stop_text_input(&mut self) {
-        if self.text_input.started {
+        if self.text_input_started {
             self.end_composition_for_own_change();
         }
         self.stop_text_input();
     }
 
-    pub(super) fn notebook_view_document(&mut self) -> Option<&mut dyn TextInputDocument> {
-        self.text_input
-            .started
-            .then_some(self as &mut dyn TextInputDocument)
-    }
-
     pub(super) fn raise_keyboard(&mut self) {
-        if self.text_input.started {
+        if self.text_input_started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
-        } else {
-            self.text_input.keyboard_wanted_at_start = true;
         }
     }
 
@@ -96,7 +70,7 @@ impl NotebookApp {
             .map(|view| (view.viewport_offset(), shift));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
-        if !self.text_input.started {
+        if !self.text_input_started {
             return;
         }
         let shown = self
@@ -122,7 +96,7 @@ impl NotebookApp {
     }
 
     pub(super) fn place_input_again_after_a_move_within_a_device_pixel(&mut self) {
-        if self.text_input.started {
+        if self.text_input_started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
                     InputChanges {
