@@ -456,8 +456,8 @@ by the ticket that builds it.
 - Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
   `expect nothing drawn again`.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
-  value again after each frame, panicking with the missed read, which fails the script. The scripts of the notebook run
-  with it on once `NotebookApp` runs on the kit's app (#331). A script's time limit on a derived value reads a stopped
+  value again after each frame, panicking with the missed read, which fails the script. Since #331 the scripts of the
+  notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value reads a stopped
   clock, so a slow machine fails no script; the limit is tested in `reactive-values`.
 - As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame
   whose display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer

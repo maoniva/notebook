@@ -8,7 +8,7 @@ use host_contract::{
 use notebook_editor::ActionRow;
 use notebook_model::NoteId;
 use notebook_store::Save;
-use reactive_values::set_time_limit_clock;
+use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
@@ -112,6 +112,7 @@ impl ScriptRun {
             host,
             stored_images,
         } = place;
+        set_check_switch(CheckSwitch::On);
         set_time_limit_clock(stopped_clock);
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
