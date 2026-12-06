@@ -1,0 +1,41 @@
+# A launch whose open note is a blank note opens it ready to type in: the caret is at the note's start, even when its
+# first block holds a space, and the notebook view holds the keyboard's focus, so what the person types goes into the
+# note at once, with no click first. Switching to a notebook whose newest note is blank does the same.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body " "
+  body ""
+notebook "Work"
+note
+  body "Plan the launch"
+note
+  body ""
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+window gains focus
+refresh
+expect notebook named "Journal"
+expect caret at note 2 block 1 offset 0
+expect focus on text area "Notebook"
+type "Eggs"
+expect note 2 blocks body "Eggs ", body ""
+
+click menu button "Journal"
+refresh
+click menu item "Work"
+refresh
+expect notebook named "Work"
+expect caret at note 2 block 1 offset 0
+expect focus on text area "Notebook"
+type "Ship it"
+expect note 2 blocks body "Ship it"
+wait 1000 ms
+refresh
+wait 400 ms
+refresh

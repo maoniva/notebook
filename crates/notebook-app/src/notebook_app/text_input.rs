@@ -29,23 +29,36 @@ pub struct InputStretch {
     last: BlockId,
 }
 
+/// Whether the notebook view's text input is started, and whether the keyboard was asked for before it was, to be
+/// raised as it starts.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TextInputState {
+    pub(super) started: bool,
+    pub(super) keyboard_wanted_at_start: bool,
+}
+
 impl NotebookApp {
     pub(super) fn start_text_input(&mut self) {
-        if self.model.selection().is_some() && !self.text_input_started {
-            self.text_input_started = true;
+        if self.model.selection().is_some() && !self.text_input.started {
+            self.text_input.started = true;
             self.follow_selection_with_input_text();
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Start {
                     content_type: NOTE_TEXT,
                     scroller: Some(super::notebook_view_scrolling::NOTEBOOK_SCROLLER),
                 }));
+            if std::mem::take(&mut self.text_input.keyboard_wanted_at_start) {
+                self.raise_keyboard();
+            }
         }
     }
 
     pub(super) fn raise_keyboard(&mut self) {
-        if self.text_input_started {
+        if self.text_input.started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
+        } else {
+            self.text_input.keyboard_wanted_at_start = true;
         }
     }
 
@@ -56,7 +69,7 @@ impl NotebookApp {
             .map(|view| (view.viewport_offset(), shift));
         let moved_on_screen = viewport_place != self.input_viewport_place;
         self.input_viewport_place = viewport_place;
-        if !self.text_input_started {
+        if !self.text_input.started {
             return;
         }
         let shown = self
@@ -82,7 +95,7 @@ impl NotebookApp {
     }
 
     pub(super) fn place_input_again_after_a_move_within_a_device_pixel(&mut self) {
-        if self.text_input_started {
+        if self.text_input.started {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Changed(
                     InputChanges {

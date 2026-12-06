@@ -102,7 +102,8 @@ pub enum Action {
     /// An action from the action table, named by a key or a text command. It is applied as [`Action::Named`] is,
     /// and one that moves the caret hides the toolbar first, whether or not the caret can move.
     NamedByKey(NamedAction),
-    /// Puts the caret at the text position, once the notebook view opens with no selection.
+    /// Puts the caret at the text position, once the notebook view opens with no selection, or at the start of its
+    /// note when the note is blank, and then asks to raise the keyboard unless a sidebar covers the note on the strip.
     PlaceCaretAtLaunch(TextPosition),
     /// Notes whether the window has the keyboard's focus.
     FocusWindow(WindowFocus),
@@ -432,7 +433,9 @@ impl InterfaceModel {
         let taken = match action {
             Action::Named(named) => changed.apply_named_by_control(named, &mut applying)?,
             Action::NamedByKey(named) => changed.apply_named_by_key(named, &mut applying)?,
-            Action::PlaceCaretAtLaunch(caret) => changed.place_caret_at_launch(caret),
+            Action::PlaceCaretAtLaunch(caret) => {
+                changed.place_caret_at_launch(caret, &mut applying)
+            }
             Action::FocusWindow(focused) => changed.focus_window(focused),
             Action::ShowToolbar => changed.set_toolbar(ToolbarShowing::Shown),
             Action::HideToolbar => changed.set_toolbar(ToolbarShowing::Hidden),

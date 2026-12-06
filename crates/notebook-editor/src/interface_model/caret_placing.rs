@@ -36,11 +36,26 @@ impl InterfaceModel {
         Ok(true)
     }
 
-    pub(super) const fn place_caret_at_launch(&mut self, caret: TextPosition) -> bool {
+    pub(super) fn place_caret_at_launch(
+        &mut self,
+        caret: TextPosition,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> bool {
         if self.selection.is_some() {
             return false;
         }
-        self.set_selection(Selection::caret(caret));
+        let blank_note_start = applying
+            .run()
+            .note_of(caret.block)
+            .filter(|&note| is_blank(applying.run(), applying.notes(), note))
+            .and_then(|note| applying.run().blocks_of(note).next())
+            .map(|first| TextPosition::start_of(first.block.id()));
+        self.set_selection(Selection::caret(blank_note_start.unwrap_or(caret)));
+        let note_hidden_by_strip = self.sidebar_arrangement == SidebarArrangement::Strip
+            && (self.open_sidebars.notes || self.open_sidebars.info);
+        if blank_note_start.is_some() && !note_hidden_by_strip {
+            applying.ask(Ask::RaiseKeyboard);
+        }
         true
     }
 }
