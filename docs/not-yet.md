@@ -105,6 +105,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Edge scrolling 1 and 2 points above the Mac's top edge at `NSTextView`'s speed, which is 11 to 19 % faster there (`docs/research/edge-scrolling.md`). | `host-macos`, `notebook-editor` (`SELECTION_DRAG_SCROLL_SPEED`) |
 | Edge scrolling on a real iPhone compared with `UITextView`. Every comparison ran in the simulator (`docs/research/edge-scrolling.md`). | a check by hand, `host-ios` (`handle_edge_scrolling.rs`) |
 | The selection a handle held at the edge leaves on the iPhone, as `UITextView` leaves it. The app's runs to the text under the finger; `UITextView`'s stops sooner. | `host-ios` (`handle_edge_scrolling.rs`) |
+| The app's s20 figures in the simulator at the floating caret's new speeds. `docs/research/ios-space-bar-caret.md` gives the app's as measured at `UITextView`'s speeds, before the floating caret took a selection handle's, and no run has measured them again. | `tools/ios-scenarios/s20-space-bar-edges.sh`, `host-ios` (`edge_scrolling.rs`) |
 | The bounce as `NSTextView` makes it, 6 points further past the start and 11 past the end than `NSScrollView`'s. The cause is not known. | `host-macos`, if the owner feels the difference |
 
 ## The toolbar

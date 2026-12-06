@@ -1,4 +1,6 @@
-use host_ios::{EdgeScrolling, FLOATING_CARET_EDGE_RULES, HANDLE_EDGE_RULES, SeenSpan};
+use host_ios::{
+    EdgeScrollRules, EdgeScrolling, FLOATING_CARET_EDGE_RULES, HANDLE_EDGE_RULES, SeenSpan,
+};
 
 const SEEN: SeenSpan = SeenSpan {
     top: 62.0,
@@ -12,6 +14,19 @@ const SEEN_ABOVE_KEYBOARD: SeenSpan = SeenSpan {
 
 fn to_hundredths(points: f64) -> f64 {
     (points * 100.0).round() / 100.0
+}
+
+fn distances_by_half_second(
+    rules: EdgeScrollRules,
+    point_y: f64,
+    seen: SeenSpan,
+    half_seconds: u32,
+) -> Vec<f64> {
+    let mut scrolling = EdgeScrolling::new(rules);
+    scrolling.finger_at(point_y, seen, 0.0);
+    (1..=half_seconds)
+        .map(|half| to_hundredths(scrolling.advance(f64::from(half) / 2.0)))
+        .collect()
 }
 
 #[test]
@@ -47,15 +62,11 @@ fn a_finger_6_points_below_the_status_bar_scrolls_nothing() {
 }
 
 #[test]
-fn a_finger_held_still_at_the_top_for_two_seconds_scrolls_up_on_the_bottom_curve() {
-    let mut scrolling = EdgeScrolling::new(HANDLE_EDGE_RULES);
-    scrolling.finger_at(62.0, SEEN, 0.0);
-
-    let by_half_seconds: Vec<f64> = (1..=4)
-        .map(|half| to_hundredths(scrolling.advance(f64::from(half) / 2.0)))
-        .collect();
-
-    assert_eq!(by_half_seconds, [-75.0, -105.0, -150.0, -210.0]);
+fn a_finger_held_still_at_the_top_for_two_seconds_scrolls_up_as_fast_as_at_the_bottom() {
+    assert_eq!(
+        distances_by_half_second(HANDLE_EDGE_RULES, 62.0, SEEN, 4),
+        [-75.0, -105.0, -150.0, -210.0]
+    );
 }
 
 #[test]
@@ -97,14 +108,10 @@ fn above_the_keyboard_a_finger_15_points_over_it_scrolls_nothing() {
 
 #[test]
 fn the_speed_grows_with_the_time_held_in_steps_of_each_refresh() {
-    let mut scrolling = EdgeScrolling::new(HANDLE_EDGE_RULES);
-    scrolling.finger_at(873.0, SEEN, 0.0);
-
-    let by_half_seconds: Vec<f64> = (1..=6)
-        .map(|half| to_hundredths(scrolling.advance(f64::from(half) / 2.0)))
-        .collect();
-
-    assert_eq!(by_half_seconds, [75.0, 105.0, 150.0, 210.0, 270.0, 300.0]);
+    assert_eq!(
+        distances_by_half_second(HANDLE_EDGE_RULES, 873.0, SEEN, 6),
+        [75.0, 105.0, 150.0, 210.0, 270.0, 300.0]
+    );
 }
 
 #[test]
@@ -182,28 +189,19 @@ fn a_floating_caret_in_the_middle_of_the_text_shown_scrolls_nothing() {
 }
 
 #[test]
-fn a_floating_caret_held_at_the_bottom_creeps_for_a_second_and_a_half_and_then_races() {
-    let mut scrolling = EdgeScrolling::new(FLOATING_CARET_EDGE_RULES);
-    scrolling.finger_at(560.0, SEEN_ABOVE_KEYBOARD, 0.0);
-
-    let by_half_seconds: Vec<f64> = (1..=6)
-        .map(|half| to_hundredths(scrolling.advance(f64::from(half) / 2.0)))
-        .collect();
-
+fn a_floating_caret_held_at_the_bottom_scrolls_down_at_a_speed_a_person_can_follow() {
     assert_eq!(
-        by_half_seconds,
-        [16.88, 25.63, 90.0, 2915.0, 3875.0, 4625.0]
+        distances_by_half_second(FLOATING_CARET_EDGE_RULES, 560.0, SEEN_ABOVE_KEYBOARD, 8),
+        [75.0, 105.0, 150.0, 210.0, 270.0, 300.0, 300.0, 300.0]
     );
 }
 
 #[test]
-fn a_floating_caret_held_at_the_top_scrolls_up_at_a_few_hundred_points_a_second() {
-    let mut scrolling = EdgeScrolling::new(FLOATING_CARET_EDGE_RULES);
-    scrolling.finger_at(40.0, SEEN, 0.0);
-
-    let by_half_seconds: Vec<f64> = (1..=4)
-        .map(|half| to_hundredths(scrolling.advance(f64::from(half) / 2.0)))
-        .collect();
-
-    assert_eq!(by_half_seconds, [-156.25, -218.75, -300.0, -450.0]);
+fn a_floating_caret_held_at_the_top_scrolls_up_as_fast_as_at_the_bottom() {
+    assert_eq!(
+        distances_by_half_second(FLOATING_CARET_EDGE_RULES, 40.0, SEEN, 8),
+        [
+            -75.0, -105.0, -150.0, -210.0, -270.0, -300.0, -300.0, -300.0
+        ]
+    );
 }
