@@ -270,10 +270,28 @@ model's reactive values in the root's scope, `stamp_values`, which writes the mo
 `root`, the root's set-up given the values, `apply`, and `other_events`, which turns a host event no view takes into
 an action. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
 
-The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and after
-a frame while any leaf is not still, or when a worker value took in an answer on the host's wake. The frame's time is a
-reactive value, written before each frame, that a view's drawing reads through its context. `drain_requests` gives the
-views' requests and the wrapped controls', and `text_input` still comes from the wrapped controls alone.
+The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
+drawing, group numbers or shown-when value read, and after a frame while any leaf is not still, or when a worker value
+took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
+wrapped control uses, asks for no frame; the wrapped control asks for its own. The frame's time is a reactive value,
+written before each frame, that a view's drawing reads through its context. `drain_requests` gives the views' requests
+and the wrapped controls', and `text_input` still comes from the wrapped controls alone.
+
+**Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
+state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
+`WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. So:
+
+- A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
+  settled event reaches no wrapped control under it, no view, and not `other_events`. The kit offers an event to the
+  wrapped controls the topmost first.
+- The values are stamped after every event and after the wrapped controls move on before a frame, since a wrapped
+  control changes the shared state outside `apply`.
+- `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
+  while a far place is read (ADR 0013); `KitApp::last_frame_kept` tells whether the last frame asked for was one.
+- `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
+  that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
+  groups of it and those after it.
+- `Frame::paste_control` is the first that a wrapped control gives through `WrappedControl::paste_control`.
 
 ## Text input
 

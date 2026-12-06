@@ -159,6 +159,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Putting the focus right when the tree changes. `keep_among` runs only before a key, so a focused view that goes and comes back before the next key is focused again, and the descriptions in between show no focused control. | `interface-kit` (`view_tree/kit_app.rs`, `show_focus`), with the first view that hides a focused view |
 | A view's description beyond its role, its label and the focus. `describe` gives no value, no other state such as disabled, and no place in a set; a leaf that needs them describes itself through its trait. | `interface-kit` (`view_tree/view.rs`), with a property for each |
 | The host's fonts in the kit's text view. It lays its words out with the bundled fonts alone, never a font only the host gives, such as its emoji font. | `interface-kit` (`view_tree/leaf.rs`), with the fonts given through the kit's app |
+| Each of the notebook's screens moving on and draining on its own. The screens share one shell, so the notebook view screen advances the whole shell before a frame and drains every screen's requests, and the others advance and drain nothing (`docs/design/components.md`, "The kit's app"). | `notebook-app` (`shell/screens.rs`), as each screen becomes views |
+| The order of the screens for a pointer as it was. The kit offers input the topmost screen first, so the toolbar is offered a pointer before the search field, the strip and the sidebars, where the shell asked them first; they do not overlap today, and every script passes. | `notebook-app` (`shell/screen_events.rs`) |
+| Frames that compare equal when they draw the same. The kit's root is a layer that holds wrapped controls, so it takes a new content number every frame, and the test host and the tests compare frames by what they draw (`frames_show_the_same`, `drawn_items`). | `interface-kit` (`view_tree/node/layering.rs`), once no wrapped control is left in a layer |
 
 ## Storage
 

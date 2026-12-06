@@ -438,6 +438,25 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 Saving is a separate matter from the model: the text size is saved when the model's changes, the viewport anchor
 from the notebook view, and the window's place from what the host reports.
 
+## The model's reactive values
+
+Since #331 `NotebookApp` is the kit's app (`docs/design/components.md`, "The kit's app"), and the interface model
+reaches the views as reactive values: one `Reactive` per field, made in the root's scope and named after its field,
+and written again after every event and before every frame. That writing is the stamping. `notebook-app`'s
+`interface_values.rs` holds both the making and the stamping, written by hand:
+
+- `InterfaceModel::fields` gives an `InterfaceFields`, a struct of a shared reference to every field, which both
+  functions destructure without `..`. A field added to the model is added to `InterfaceFields`, and the compiler then
+  refuses both functions until they name it.
+- The file builds on its own, against `notebook-editor`, `notebook-model` and `reactive-values`, so a test builds it
+  with a field left out and sees the build fail.
+- Every field and `NotebookAction` are `Send`, as a value's data and an action must be.
+- A value only changes when its field does, since a `Reactive` compares before it takes a new value; a value nothing
+  in the tree reads asks for no frame. Today no view reads them: the screens are wrapped controls that read the shell.
+  The views that replace the screens read them.
+
+A derive of our own could write the stamping; `docs/open-questions/0016-a-derive-for-the-stamping.md` weighs it.
+
 ## The step before drawing
 
 `NotebookApp::draw_frame` becomes two steps. `advance_to(time)` advances what moves with time, in this order, and is
