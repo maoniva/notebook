@@ -35,7 +35,7 @@ fn stamp_values(model: &Model, values: Values) {
     values.goal.set(model.goal);
 }
 
-fn apply(mut model: Model, _: Move) -> Model {
+const fn apply(mut model: Model, _: Move) -> Model {
     model.goal.place = 100.0;
     model
 }
@@ -44,10 +44,10 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Move> {
     None
 }
 
-fn draw_at_place(place: &f64, _: &DrawContext, display_list: &mut DisplayList) {
+fn draw_at_place(place: f64, _: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(
-            Point::new(geometry::pixels_from_f64(*place), 20.0),
+            Point::new(geometry::pixels_from_f64(place), 20.0),
             Size::new(1.0, 1.0),
         ),
         colour: Colour::opaque(10, 20, 30),
@@ -60,7 +60,9 @@ fn moving_mark(values: Values) -> View<Move> {
         column(()).style(sized(10.0, 10.0)).on_press(Move),
         column(())
             .style(sized(200.0, 30.0))
-            .draw_from(place, draw_at_place),
+            .draw_from(place, |place, context, display_list| {
+                draw_at_place(*place, context, display_list);
+            }),
     ))
 }
 

@@ -132,9 +132,10 @@ pub fn spring_bound_and_rate(away: f64, speed: f64, times: SpringTimes) -> (f64,
             let away_bound = growing
                 .abs()
                 .mul_add(most_of_seconds_times_fading, away.abs());
-            let speed_bound = (decay * growing)
-                .abs()
-                .mul_add(most_of_seconds_times_fading, (growing - decay * away).abs());
+            let speed_bound = (decay * growing).abs().mul_add(
+                most_of_seconds_times_fading,
+                decay.mul_add(-away, growing).abs(),
+            );
             (away_bound.max(speed_bound), decay / 2.0)
         }
         SpringKind::Creeping { slow, fast } => {
