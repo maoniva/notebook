@@ -8,9 +8,10 @@ use host_contract::{
     InputSelection, PlatformPasteControl, RangeRect, TextDirection, TextInputDocument, TextUnit,
     WritingDirection,
 };
-use interface_kit::{ControlDescriptions, WrappedControl};
+use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
 
 use super::NotebookShell;
+use super::describing::Described;
 use super::screen_events::is_app_event;
 
 /// One of today's screens, each wrapped as one control of the view tree while the interface moves onto it, in the
@@ -137,7 +138,17 @@ impl WrappedControl for WrappedScreen {
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         self.shell
             .borrow()
-            .describe_screen(self.screen, descriptions);
+            .describe_screen(self.screen, Described::OwnOnly, descriptions);
+    }
+
+    fn follow_views(&mut self, views: &ViewsSeen) {
+        if self.screen == Screen::KeyboardFocus {
+            self.shell.borrow_mut().views_described = views.descriptions.clone();
+        }
+    }
+
+    fn keyboard_focus(&self) -> Option<ControlId> {
+        (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().keyboard_focus.focused())
     }
 
     fn paste_control(&self) -> Option<PlatformPasteControl> {

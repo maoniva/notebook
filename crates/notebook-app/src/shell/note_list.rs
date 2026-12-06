@@ -11,6 +11,7 @@ use notebook_notes_sidebar::{
 };
 
 use super::NotebookShell;
+use super::describing::Described;
 use super::toolbar::theme_for;
 use crate::theme::{
     FOOT_FOLLOWS_KEYBOARD, STRIP_FADE_ABOVE_COVERED_BOTTOM, STRIP_FADE_BELOW_COVERED_TOP,
@@ -296,7 +297,19 @@ impl NotebookShell {
             menu.describe(sidebar, descriptions);
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-            switcher.describe(sidebar, descriptions);
+            switcher.describe_menu(descriptions);
+        }
+    }
+
+    pub(super) fn splice_views_described(
+        &self,
+        described: Described,
+        descriptions: &mut ControlDescriptions,
+    ) {
+        if described == Described::WithViews {
+            for description in self.views_described.as_slice() {
+                descriptions.push(description.clone());
+            }
         }
     }
 

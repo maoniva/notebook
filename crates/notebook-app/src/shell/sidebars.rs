@@ -17,6 +17,7 @@ use notebook_store::{SavedSidebar, SavedSidebars};
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
+use super::describing::Described;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
@@ -304,13 +305,18 @@ impl NotebookShell {
         response.taken
     }
 
-    pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
+    pub(super) fn describe_sidebars(
+        &self,
+        described: Described,
+        descriptions: &mut interface_kit::ControlDescriptions,
+    ) {
         self.describe_strip(descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             self.describe_note_list(
                 interface_kit::ControlId::new("notes sidebar", 0),
                 descriptions,
             );
+            self.splice_views_described(described, descriptions);
             self.describe_info_sidebar(descriptions);
             return;
         };
@@ -339,6 +345,7 @@ impl NotebookShell {
             interface_kit::ControlId::new("notes sidebar", 0),
             descriptions,
         );
+        self.splice_views_described(described, descriptions);
         self.describe_info_sidebar(descriptions);
     }
 

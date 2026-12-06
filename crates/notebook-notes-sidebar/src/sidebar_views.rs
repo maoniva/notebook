@@ -2,13 +2,15 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    DrawContext, DrawnHeaderButton, GroupNumbers, HeaderButtonLook, Length, Placing, Property,
-    ShownHeaderButton, Style, View, column,
+    ControlId, DrawContext, DrawnHeaderButton, GroupNumbers, HeaderButtonLook, Length, Placing,
+    Property, Role, ShownHeaderButton, Style, View, column, shown_when,
 };
 use reactive_values::Reactive;
 
 use crate::SwitcherLook;
 use crate::header::draw_round_control;
+
+const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
 
 const WHOLE_AREA: Style = Style {
     width: Length::Fill,
@@ -77,11 +79,13 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
             .draw_from(switcher, |switcher, _, display_list| {
                 switcher.draw(display_list);
             }),
-        column(())
-            .named("notebook switcher view")
-            .style_from(switcher, |switcher| placed_at(switcher.pressed_at()))
-            .hit_kind(HitKind::Control)
-            .on_press((props.switcher_pressed)()),
+        shown_when(
+            switcher.map(SwitcherLook::is_shown),
+            "notebook switcher shown",
+            props,
+            notebook_switcher,
+        )
+        .style(WHOLE_AREA),
         header_button(look.map(|look| PlacedButton(look.note_order)))
             .named("notes sidebar note order view")
             .on_press((props.note_order)()),
@@ -99,6 +103,19 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         opacity: look.opacity,
         ..GroupNumbers::NONE
     })
+}
+
+fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    let switcher = props.switcher;
+    column(())
+        .named("notebook switcher")
+        .style_from(switcher, |switcher| placed_at(switcher.described_at()))
+        .hit_kind(HitKind::Control)
+        .on_press((props.switcher_pressed)())
+        .describe(Role::MenuButton, switcher.map(SwitcherLook::name))
+        .describe_value(switcher.map(SwitcherLook::counted))
+        .describe_states_from(switcher, SwitcherLook::states)
+        .describe_in(NOTES_SIDEBAR)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

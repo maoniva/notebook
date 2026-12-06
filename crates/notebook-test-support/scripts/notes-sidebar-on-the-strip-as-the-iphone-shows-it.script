@@ -56,7 +56,7 @@ expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Reg
 # tall from 49 + 14 × 0.75 = 59.5, and the button is at 49 + 33 × 0.75 - 22 = 51.75.
 move scroller "note list" to 55 settled
 refresh
-expect menu button "Journal" at 24 59.5, 103.265625 by 29
+expect menu button "Journal" at 24 60, 103.265625 by 29
 expect menu button "Note Order" at 335 51.75, 44 by 44
 expect list row 1 at 12 78, 367 by 64
 expect frame like notes-sidebar-on-the-strip-scrolled

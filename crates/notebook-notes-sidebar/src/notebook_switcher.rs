@@ -6,8 +6,8 @@ use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use host_contract::{HostEvent, HostRequest, HostTime};
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
+    ControlDescriptions, ControlId, ControlState, ControlStates, Menu, MenuContent, MenuFrom,
+    MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Theme,
 };
 use notebook_editor::Action;
 use notebook_model::{NotebookId, NotebookSummary};
@@ -319,27 +319,8 @@ impl NotebookSwitcher {
         }
     }
 
-    /// Adds itself inside `parent`, the notes sidebar, as a menu button labelled with the notebook's name, with the
-    /// note count as its value, expanded while its menu is open, and the menu inside it.
-    pub fn describe(&self, parent: ControlId, descriptions: &mut ControlDescriptions) {
-        let Some(shown) = self.shown.as_ref() else {
-            return;
-        };
-        let rect = shown
-            .rect
-            .overlap(shown.visible)
-            .unwrap_or_else(|| Rect::new(shown.rect.origin, Size::new(0.0, 0.0)));
-        descriptions.push(ControlDescription {
-            id: NOTEBOOK_SWITCHER,
-            parent: Some(parent),
-            role: Role::MenuButton,
-            label: shown.words.0.clone(),
-            value: Some(shown.words.1.clone()),
-            rect,
-            states: ControlStates::NONE.with_if(ControlState::Expanded, self.menu_is_open()),
-            place_in_set: None,
-            problem: None,
-        });
+    /// Adds its open menu inside itself, the menu button its views describe.
+    pub fn describe_menu(&self, descriptions: &mut ControlDescriptions) {
         if let Some(menu) = self.menu.as_ref() {
             menu.describe(Some(NOTEBOOK_SWITCHER), descriptions);
         }
@@ -361,6 +342,48 @@ impl SwitcherLook {
     pub fn pressed_at(&self) -> Option<Rect> {
         let shown = self.shown.as_ref()?;
         shown.rect.overlap(shown.visible)
+    }
+
+    /// Where it is described: what shows of it, or nothing at its corner while none of it shows.
+    #[must_use]
+    pub fn described_at(&self) -> Option<Rect> {
+        let shown = self.shown.as_ref()?;
+        Some(
+            shown
+                .rect
+                .overlap(shown.visible)
+                .unwrap_or_else(|| Rect::new(shown.rect.origin, Size::new(0.0, 0.0))),
+        )
+    }
+
+    /// Whether it is placed.
+    #[must_use]
+    pub const fn is_shown(&self) -> bool {
+        self.shown.is_some()
+    }
+
+    /// The notebook's name, its label.
+    #[must_use]
+    pub fn name(&self) -> String {
+        self.shown
+            .as_ref()
+            .map(|shown| shown.words.0.clone())
+            .unwrap_or_default()
+    }
+
+    /// How many notes the notebook holds, in words, its value.
+    #[must_use]
+    pub fn counted(&self) -> String {
+        self.shown
+            .as_ref()
+            .map(|shown| shown.words.1.clone())
+            .unwrap_or_default()
+    }
+
+    /// The states it is described in: expanded while its menu is open.
+    #[must_use]
+    pub const fn states(&self) -> ControlStates {
+        ControlStates::NONE.with_if(ControlState::Expanded, self.menu_open)
     }
 
     /// Adds the capsule to a display list, clipped to what shows of the sidebar: the toolbar's look, the name, the
