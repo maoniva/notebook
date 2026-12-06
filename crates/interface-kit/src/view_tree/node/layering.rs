@@ -17,6 +17,8 @@ pub struct CheckedLayer {
 /// What a view keeps of the layer it declares, if any, and of its group numbers and the item check.
 pub struct NodeLayering {
     kind: Option<LayerKind>,
+    layer_while: Option<Derived<bool>>,
+    declared: bool,
     group_numbers: Option<Derived<GroupNumbers>>,
     group_numbers_now: GroupNumbers,
     laid_out_in_layer: Point,
@@ -36,10 +38,13 @@ struct CheckedItems {
 impl NodeLayering {
     pub const fn new(
         kind: Option<LayerKind>,
+        layer_while: Option<Derived<bool>>,
         group_numbers: Option<Derived<GroupNumbers>>,
     ) -> Self {
         Self {
             kind,
+            layer_while,
+            declared: false,
             group_numbers,
             group_numbers_now: GroupNumbers::NONE,
             laid_out_in_layer: Point::new(0.0, 0.0),
@@ -60,10 +65,18 @@ impl NodeLayering {
     }
 
     /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in
-    /// theirs: the view's own place, or the origin of the layer it declares.
-    pub const fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
+    /// theirs: the view's own place, or the origin of the layer it declares. A layer declared only while a value is
+    /// true starts or stops here, and one that starts or stops starts its content numbers again.
+    pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
-        if self.kind.is_some() {
+        let declared =
+            self.kind.is_some() && self.layer_while.is_none_or(|layer_while| layer_while.get());
+        if declared != self.declared {
+            self.declared = declared;
+            self.content_number = None;
+            self.checked = None;
+        }
+        if self.declared {
             Point::new(0.0, 0.0)
         } else {
             laid_out_in_layer
@@ -105,7 +118,10 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(shown_when) = &self.shown_when {
             content.note_stamp(shown_when.shown.changed_at());
         }
-        if self.layering.kind.is_none() {
+        if let Some(layer_while) = self.layering.layer_while {
+            content.note_stamp(layer_while.changed_at());
+        }
+        if !self.layering.declared {
             if let Some(numbers) = self.layering.group_numbers {
                 content.note_stamp(numbers.changed_at());
             }
@@ -198,7 +214,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The first view, in tree order, whose items or place differ, named with its layer.
     pub fn check_layer_items(&mut self, layer: Option<&CheckedLayer>) -> Result<(), String> {
         let own;
-        let layer = if self.layering.kind.is_some() {
+        let layer = if self.layering.declared {
             own = CheckedLayer {
                 name: self.name,
                 unchanged: self.layering.content_number_unchanged(),

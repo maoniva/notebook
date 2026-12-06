@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
     ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,
@@ -11,17 +11,20 @@ use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
 use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 
+use crate::drawn_items::layer_groups_covering;
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
-use crate::script::drawn_in_steps::check_drawn_in;
+use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
 use crate::script::focus_ring_checks::check_focus_drawn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
     check_described, check_field_selection, middle_of, one_control,
 };
+use crate::script::run::repeating::{RepeatedSteps, repeat_rounds, repeat_until_no_frame};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
@@ -55,9 +58,15 @@ impl ControlsRun {
     /// Takes one step, saying what differed if it is not met.
     pub fn take(&mut self, step: &Step) -> Result<(), String> {
         let taken = match step {
+            Step::RepeatUntilNoFrame(steps) => return repeat_until_no_frame(self, steps),
+            Step::RepeatRounds(rounds, steps) => return repeat_rounds(self, *rounds, steps),
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
+            Step::Touch(TouchStep::Finger { finger, phase, at }) => {
+                self.use_finger(*finger, *phase, *at);
+                Ok(())
+            }
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
                 self.check_clipboard(expected)
             }
@@ -187,8 +196,25 @@ impl ControlsRun {
                 ))
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
+            Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn check_layer_groups(&self, expected: &[Rect]) -> Result<(), String> {
+        let covering = self
+            .host
+            .last_frame()
+            .map(layer_groups_covering)
+            .unwrap_or_default();
+        if covering == expected {
+            return Ok(());
+        }
+        let written: Vec<String> = covering.iter().map(|rect| written_rect(*rect)).collect();
+        Err(format!(
+            "expected other layer groups, but the last frame's say: expect layer groups covering {}",
+            written.join(", ")
+        ))
     }
 
     fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
@@ -351,6 +377,19 @@ impl ControlsRun {
         }
     }
 
+    fn use_finger(&mut self, finger: Finger, phase: PointerPhase, at: Point) {
+        let outcome = self.host.send_pointer(PointerEvent {
+            pointer: finger.pointer(),
+            kind: PointerKind::Finger,
+            phase,
+            position: at,
+            button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+                .then_some(PointerButton::Primary),
+            modifiers: Modifiers::NONE,
+        });
+        self.last_outcome = Some(outcome);
+    }
+
     fn press_key(&mut self, key: &KeyEvent) -> EventOutcome {
         let outcome = self
             .host
@@ -378,4 +417,14 @@ fn not_on_a_page() -> String {
 
 const fn stopped_clock() -> Duration {
     Duration::ZERO
+}
+
+impl RepeatedSteps for ControlsRun {
+    fn take_repeated(&mut self, step: &Step) -> Result<(), String> {
+        self.take(step)
+    }
+
+    fn last_refresh_drew(&self) -> Option<bool> {
+        self.last_refresh_drew
+    }
 }

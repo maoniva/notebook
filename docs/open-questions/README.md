@@ -15,3 +15,4 @@ This is not the list of things not built yet (`docs/not-yet.md`) and not the lis
 | [0007 Running a transcription on the sync server](0007-running-a-transcription-on-the-sync-server.md) | Runs on the iPhone are often paused by the system, the owner wants to start a run and close the Mac, or the sync server is rewritten |
 | [0013 Graphite in place of Ganesh](0013-graphite.md) | A new kind of display item or a view much heavier than today's, a raised Skia version, or a frame or first use budget that fails with Ganesh |
 | [0015 Handles checked by the compiler through lifetimes](0015-handles-checked-by-lifetimes.md) | A dead read is found by a person rather than a script, or the language gains a way to tie a value to a scope without lifetimes on every signature |
+| [0016 Less motion when the platform asks for it](0016-reduced-motion.md) | The owner turns on reduced motion and minds a spring, a screen animates something large, or another app uses the kit's animation |

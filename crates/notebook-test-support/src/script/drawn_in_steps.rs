@@ -325,7 +325,7 @@ pub fn number(value: f32) -> String {
     trimmed.to_owned()
 }
 
-fn read_rect(values: &mut Values) -> Result<Rect, String> {
+pub fn read_rect(values: &mut Values) -> Result<Rect, String> {
     let x = values.number("an x in pixels")?;
     let y = values.number("a y in pixels")?;
     let width = values.number("a width in pixels")?;

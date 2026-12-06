@@ -6,6 +6,7 @@ use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
+use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
@@ -17,6 +18,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         time: HostTime,
         taken_by_wrapped: bool,
     ) -> bool {
+        if self.route_drag(pointer, time) {
+            return true;
+        }
         let point = match pointer.phase {
             PointerPhase::Leave | PointerPhase::Cancel => None,
             PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down | PointerPhase::Up => {
@@ -45,6 +49,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         if let Some(control) = self.tree.focus_taker_at(point) {
             self.focus.move_to(control, FocusCause::Pointer);
             self.follow_text_input();
+        }
+        if self.dragging.is_none()
+            && let Some(drag) = self.tree.drag_at(point)
+        {
+            self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
+            return true;
         }
         if let Some((leaf, place)) = self.tree.leaf_at(point) {
             self.pointer_holder = Some((leaf, place));

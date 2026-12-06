@@ -28,6 +28,7 @@
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
 
+mod animation_times;
 mod content;
 mod drawn_items;
 mod generate_command;
@@ -56,6 +57,7 @@ mod text;
 mod timing_host;
 mod watched_app;
 
+pub use animation_times::time_animation;
 pub use content::notes_of_lines;
 pub use drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
 pub use generate_command::generate_library;

@@ -4,7 +4,7 @@ use text_layout::{ParagraphStyle, TextColours};
 
 mod control_sizes;
 
-use crate::{BarMotion, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
+use crate::{BarMotion, CoastTimes, Easing, FadeTimes, GrowTimes, Spring, SpringTimes};
 
 /// The design values controls are laid out and drawn with: their sizes, corners and colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -51,8 +51,10 @@ pub struct Theme {
     pub disabled_ink: Colour,
     /// The fill behind a label's highlighted text.
     pub label_highlight: Colour,
-    /// The spring a sidebar opens and closes on.
+    /// The spring a sidebar opens and closes on, and the kit's spring for any value that moves on one.
     pub panel_spring: SpringTimes,
+    /// How a value let go with a speed slows down to rest, as a fling on a platform's scroller does.
+    pub coast: CoastTimes,
     /// The hairline along a sidebar's inner edge.
     pub pane_border: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
@@ -368,6 +370,9 @@ impl Theme {
         panel_spring: SpringTimes {
             response_millis: 320,
             damping_percent: 85,
+        },
+        coast: CoastTimes {
+            time_constant_millis: 325,
         },
         pane_border: Colour {
             red: 0,

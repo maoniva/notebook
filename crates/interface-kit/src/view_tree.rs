@@ -1,3 +1,4 @@
+mod dragging;
 mod kit_app;
 mod layer;
 mod leaf;
@@ -20,5 +21,7 @@ pub use list::{ListLook, ListRows, RowReveal, list, rows_as_f64};
 pub use property::Property;
 pub use scrolled::{ScrollViewOptions, scroll_view};
 pub use style::{Alignment, Direction, Length, Placing, Style};
-pub use view::{Children, View, button, column, component, leaf, row, shown_when, text, wrapped};
+pub use view::{
+    Children, View, animation, button, column, component, leaf, row, shown_when, text, wrapped,
+};
 pub use wrapped::WrappedControl;

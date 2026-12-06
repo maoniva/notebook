@@ -13,8 +13,10 @@ use reactive_values::{
 use taffy::TaffyTree;
 use taffy::prelude::length;
 
+use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
+use crate::view_tree::dragging::Dragging;
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
@@ -25,6 +27,7 @@ use crate::view_tree::node::{
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
+mod drag_events;
 mod leaf_events;
 
 /// What an app gives the kit's app: its model and the plain functions around it.
@@ -73,6 +76,7 @@ pub struct KitApp<M, V, A> {
     text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
+    dragging: Option<Dragging<A>>,
     root_scope: ScopeOwner,
 }
 
@@ -99,8 +103,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             other_events,
         } = parts;
         let ((values, frame_time, scale, tree), root_scope) = scope("root", || {
-            let values = make_values(&model);
             let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
+            set_current_frame_time(frame_time, HostTime::default());
+            let values = make_values(&model);
             let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
             let tree = Node::mount(root(values).layer(LayerKind::Root), frame_time, ROOT_PATH);
             (values, frame_time, scale, tree)
@@ -129,6 +134,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             text_input_control: None,
             lent_document: None,
             drawn_again: Vec::new(),
+            dragging: None,
             root_scope,
         }
     }
@@ -313,6 +319,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 
 impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+        set_current_frame_time(self.frame_time, event.time);
         let revision_before = revision();
         self.take_written_text_input();
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
@@ -362,6 +369,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
+        set_current_frame_time(self.frame_time, request.time);
         self.frame_time.set(request.time);
         self.tree.advance_wrapped(request.time);
         self.tree.advance_scrollers(request.time);

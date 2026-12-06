@@ -122,6 +122,9 @@ impl<A: Clone + 'static> Node<A> {
             .layout(id)
             .expect("a mounted view's layout node is in the layout tree");
         let size = Size::new(layout.size.width, layout.size.height);
+        if let Some(glide) = self.motion.glide {
+            glide.lay_out_at(Point::new(layout.location.x, layout.location.y));
+        }
         let numbers = self.layering.read_group_numbers();
         let location = Point::new(
             layout.location.x + numbers.offset.x,

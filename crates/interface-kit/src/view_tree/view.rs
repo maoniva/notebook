@@ -15,6 +15,10 @@ use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
+mod motion_views;
+
+pub use motion_views::{Drag, ViewMotion, animation};
+
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
 /// What a described view says it is: its role, and its label read when the kit describes it.
@@ -50,6 +54,8 @@ pub struct View<A> {
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
+    pub(crate) layer_while: Option<Derived<bool>>,
+    pub(crate) motion: ViewMotion<A>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scroller: Option<ScrollerParts>,
     pub(crate) list: Option<ListParts<A>>,
@@ -87,6 +93,12 @@ impl<A> View<A> {
             hit_kind: None,
             shown_when: None,
             layer: None,
+            layer_while: None,
+            motion: ViewMotion {
+                kept_animated: Vec::new(),
+                drag: None,
+                glide: None,
+            },
             group_numbers: None,
             scroller: None,
             list: None,
@@ -127,6 +139,7 @@ impl<A> View<A> {
         source: impl Property<T>,
         draw: fn(&T, &DrawContext, &mut DisplayList),
     ) -> Self {
+        self.keep_animated(&source);
         self.looks.push(Box::new(move |context, display_list| {
             source.read_with(|value| draw(value, context, display_list));
         }));
@@ -140,6 +153,7 @@ impl<A> View<A> {
         source: impl Property<T>,
         fill: fn(&T, &DrawContext) -> Option<Colour>,
     ) -> Self {
+        self.keep_animated(&source);
         self.looks.push(Box::new(move |context, display_list| {
             if let Some(colour) = source.read_with(|value| fill(value, context)) {
                 display_list.push(DisplayItem::FillRect {
@@ -153,11 +167,27 @@ impl<A> View<A> {
 
     /// The view declared a layer of `kind`: its group becomes a layer group, with a key from its place in the tree and
     /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
-    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared.
+    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared. Panics on a view
+    /// that also glides or is an animation view, whose layer comes and goes with its motion.
     #[must_use]
-    pub const fn layer(mut self, kind: LayerKind) -> Self {
+    pub const fn layer(self, kind: LayerKind) -> Self {
+        self.declare_layer(kind, None)
+    }
+
+    const fn declare_layer(mut self, kind: LayerKind, layer_while: Option<Derived<bool>>) -> Self {
+        assert!(
+            self.layer_while.is_none() && (layer_while.is_none() || self.layer.is_none()),
+            "a view declares one layer, and one that comes and goes with its motion declares no other"
+        );
         self.layer = Some(kind);
+        self.layer_while = layer_while;
         self
+    }
+
+    fn keep_animated<T>(&mut self, source: &impl Property<T>) {
+        if let Some(value) = source.animated_value() {
+            self.motion.kept_animated.push(value);
+        }
     }
 
     /// The view's group moved, scaled, turned and faded by the numbers a plain function gives of a property's value,
@@ -168,6 +198,7 @@ impl<A> View<A> {
         source: impl Property<T>,
         numbers: fn(&T) -> GroupNumbers,
     ) -> Self {
+        self.keep_animated(&source);
         self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
         self
     }

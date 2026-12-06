@@ -1,3 +1,4 @@
+mod animation;
 mod cold_open;
 mod first_use;
 mod logs;
@@ -51,6 +52,7 @@ pub const ALL: &[Measurement] = &[
     notebook_switching::MEASUREMENT,
     search::MEASUREMENT,
     sidebars::MEASUREMENT,
+    animation::MEASUREMENT,
     first_use::MEASUREMENT,
 ];
 

@@ -62,6 +62,8 @@ These are words for how the code is built. They are defined here and kept out of
 - **Reactive value**: a value written by its one writer, whose readers are tracked.
 - **Derived value**: a value worked out from others and kept until a source changes.
 - **Worker value**: a value worked out off the interface thread, ready or pending with its last value.
+- **Animated value**: a derived value that moves toward a goal over the frame's time, by an eased move, a spring or a
+  coast, or follows a drag while one holds it.
 - **Layer group**: a group of display items with a key, which a renderer may keep as one image.
 - **Content number**: what a layer group carries to say its content is unchanged since the frame that had the same
   number.

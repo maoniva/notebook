@@ -61,7 +61,8 @@ impl WrappedPage {
             | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Views
-            | ControlsPage::Layer => {}
+            | ControlsPage::Layer
+            | ControlsPage::Animation => {}
         }
         self.requests.push(HostRequest::Frame);
     }
@@ -79,7 +80,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Views
-            | ControlsPage::Layer => self.menu_page.handle_event(event, &mut self.fonts),
+            | ControlsPage::Layer
+            | ControlsPage::Animation => self.menu_page.handle_event(event, &mut self.fonts),
         };
         if redraw {
             self.requests.push(HostRequest::Frame);
@@ -123,7 +125,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
-            | ControlsPage::Layer => false,
+            | ControlsPage::Layer
+            | ControlsPage::Animation => false,
         };
         if on_text {
             return HitKind::Text;
@@ -138,7 +141,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Views
-            | ControlsPage::Layer => false,
+            | ControlsPage::Layer
+            | ControlsPage::Animation => false,
         };
         if on_page || self.menu_page.contains(point) {
             HitKind::Control
@@ -155,7 +159,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
-            | ControlsPage::Layer => None,
+            | ControlsPage::Layer
+            | ControlsPage::Animation => None,
         }
     }
 
