@@ -241,7 +241,6 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
     fn mount_children(
         children: Vec<View<A>>,
         frame_time: Reactive<HostTime>,
@@ -254,6 +253,7 @@ impl<A: Clone + 'static> Node<A> {
             .collect()
     }
 
+    /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
     pub fn gather_drawn_again(&mut self, drawn_again: &mut Vec<String>) {
         if let Some(drawing) = self.drawing {
             let runs = drawing.runs();
