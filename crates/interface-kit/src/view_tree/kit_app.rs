@@ -12,7 +12,7 @@ use taffy::prelude::length;
 use taffy::{AvailableSpace, TaffyTree};
 
 use crate::describing::{ControlDescriptions, DescribesControls};
-use crate::view_tree::layer::{LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::node::{Layouts, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
@@ -46,6 +46,7 @@ pub struct KitApp<M, V, A> {
     layouts: Layouts,
     laid_out_area: Option<Size>,
     frame_time: Reactive<HostTime>,
+    scale: Reactive<f32>,
     state: Option<HostState>,
     requests: Vec<HostRequest>,
     drawn_again: Vec<&'static str>,
@@ -74,11 +75,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             apply,
             other_events,
         } = parts;
-        let ((values, frame_time, tree), root_scope) = scope("root", || {
+        let ((values, frame_time, scale, tree), root_scope) = scope("root", || {
             let values = make_values(&model);
             let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
+            let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
             let tree = Node::mount(root(values).layer(LayerKind::Root), frame_time, ROOT_PATH);
-            (values, frame_time, tree)
+            (values, frame_time, scale, tree)
         });
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
@@ -92,6 +94,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             layouts,
             laid_out_area: None,
             frame_time,
+            scale,
             state: None,
             requests: Vec::new(),
             drawn_again: Vec::new(),
@@ -181,7 +184,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 )
             })
             .expect("the layout tree lays out");
-        self.tree.read_layout(&self.layouts, Point::new(0.0, 0.0));
+        let origin = Point::new(0.0, 0.0);
+        self.tree.read_layout(&self.layouts, origin, origin);
     }
 
     fn want_frame(&mut self) {
@@ -229,13 +233,18 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             .state
             .expect("the host starts the app before asking for a frame");
         self.lay_out(state.area.size);
+        self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
+        let frame = FrameDrawing {
+            scale: state.area.scale.0,
+            scale_stamp: self.scale.changed_at(),
+            shown_area: Rect::new(origin, state.area.size),
+        };
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(self.tree.group(
-            state.area.scale.0,
+            &frame,
             origin,
-            Rect::new(origin, state.area.size),
-            &mut LayerContent::new(origin, origin),
+            &mut LayerContent::new(origin),
         )));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);

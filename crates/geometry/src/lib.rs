@@ -26,6 +26,15 @@ impl Point {
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
+
+    /// The point rounded to the nearest whole device pixel, of which a pixel holds `scale`, halves away from zero.
+    #[must_use]
+    pub fn rounded_to_device_pixels(self, scale: f32) -> Self {
+        Self::new(
+            (self.x * scale).round() / scale,
+            (self.y * scale).round() / scale,
+        )
+    }
 }
 
 /// A width and a height.

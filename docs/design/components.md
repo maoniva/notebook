@@ -279,12 +279,20 @@ labels and `ControlId` stay as `docs/design/controls.md` gives them, so no scrip
   children and where it takes the pointer, so a move changes the group and not its layer's content number.
 - **What shows.** A view draws only while its rectangle meets the app area, or, for a view of no width or height,
   while its corner lies in it; its children are still visited, since they may lie outside it.
-- **Rounding in a layer.** A layer's place is rounded to whole device pixels in the app area, and each view inside it
-  is rounded by its place in the layer, so moving a layer by a part of a pixel moves no view against the others.
+- **Rounding in a layer.** Each view's place in the layer it is in is worked out from the laid-out locations down
+  from that layer, never through the layer's own offset, and rounded to whole device pixels by
+  `Point::rounded_to_device_pixels`; its group's offset is that place less its parent's. So moving a layer by any
+  amount, at any scale, moves no view against the others, and the item check compares that rounded place itself.
+  A layer's place in the layer around it is rounded the same way. Hit testing reads the unrounded laid-out
+  rectangle, so a press and the drawn edge can be up to a device pixel apart.
+- **The scale.** The device pixels' scale is a value of the kit's app, and every layer notes its stamp, since a view's
+  rounded place depends on it: a change of scale raises every layer's content number.
+- **Out of sight.** A view that does not show still adds its size and the stamp of what its drawing last read, so a
+  view scrolling out of sight does not lower its layer's content number.
 - **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
   that goes raises its layer's content number.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
-  layer's views, size and group numbers. That is right only for a renderer that keeps the inner layer as its own
+  layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it. A view whose subtree
   holds a slot gets no layer group; the root is the one layer group that may hold slots.

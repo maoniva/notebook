@@ -67,7 +67,7 @@ These are words for how the code is built. They are defined here and kept out of
   number.
 - **Group numbers**: a view's offset, scaling, turn and opacity, worked out apart from its drawing, so that moving or
   fading a view changes its group and not its layer's content number.
-- **Item check**: the check, on the test host, that each view in a layer group whose content number did not change
+- **Item check**: the check, run while the check switch is on, as on the test host, that each view in a layer group whose content number did not change
   draws the items it drew in the last frame at the same place in the layer.
 - **Platform view slot**: a display item that says where a platform view, the system's own view, goes among our
   drawing.

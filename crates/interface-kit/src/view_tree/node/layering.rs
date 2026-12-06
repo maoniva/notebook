@@ -4,15 +4,13 @@ use reactive_values::Readable;
 
 use reactive_values::Derived;
 
-use crate::view_tree::layer::{GroupNumbers, LayerContent, LayerKind};
+use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LayerContent, LayerKind};
 use crate::view_tree::leaf::DrawContext;
-use crate::view_tree::node::{Node, draw_sized, rounded_to_device_pixels};
+use crate::view_tree::node::{Node, draw_view};
 
-/// The layer a view is checked in: its name, its place in the app area, and whether its content number is the last
-/// frame's.
+/// The layer a view is checked in: its name, and whether its content number is the last frame's.
 pub struct CheckedLayer {
     name: &'static str,
-    place: Point,
     unchanged: bool,
 }
 
@@ -21,6 +19,8 @@ pub struct NodeLayering {
     kind: Option<LayerKind>,
     group_numbers: Option<Derived<GroupNumbers>>,
     group_numbers_now: GroupNumbers,
+    laid_out_in_layer: Point,
+    place_in_content: Point,
     in_shown_area: bool,
     content_number_before: Option<u64>,
     content_number: Option<u64>,
@@ -42,6 +42,8 @@ impl NodeLayering {
             kind,
             group_numbers,
             group_numbers_now: GroupNumbers::NONE,
+            laid_out_in_layer: Point::new(0.0, 0.0),
+            place_in_content: Point::new(0.0, 0.0),
             in_shown_area: false,
             content_number_before: None,
             content_number: None,
@@ -56,30 +58,60 @@ impl NodeLayering {
             .map_or(GroupNumbers::NONE, |numbers| numbers.get());
         self.group_numbers_now
     }
+
+    /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in
+    /// theirs: the view's own place, or the origin of the layer it declares.
+    pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
+        self.laid_out_in_layer = laid_out_in_layer;
+        if self.kind.is_some() {
+            Point::new(0.0, 0.0)
+        } else {
+            laid_out_in_layer
+        }
+    }
+
+    fn content_number_unchanged(&self) -> bool {
+        self.content_number_before.is_some() && self.content_number_before == self.content_number
+    }
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// The view's group, with its own drawing if it shows in `shown_area` and its children's groups, adding to the
-    /// content of the layer it is in, or of its own if it declares one. Its place in the app area is rounded to whole
-    /// device pixels, and the group's offset is what moves it there from its parent's rounded place.
+    /// The view's group, with its own drawing if it shows and its children's groups, adding to the content of the
+    /// layer it is in, or of its own if it declares one. Its place in that layer is its laid-out place there rounded
+    /// to whole device pixels, and the group's offset moves it there from its parent's, `parent_in_layer`.
     pub fn group(
         &mut self,
-        scale: f32,
-        parent_place: Point,
-        shown_area: Rect,
+        frame: &FrameDrawing,
+        parent_in_layer: Point,
         content: &mut LayerContent,
     ) -> Group {
+        let place_in_layer = self
+            .layering
+            .laid_out_in_layer
+            .rounded_to_device_pixels(frame.scale);
+        self.drawn_place = Point::new(
+            content.place.x + place_in_layer.x,
+            content.place.y + place_in_layer.y,
+        );
+        let offset = Vector::new(
+            place_in_layer.x - parent_in_layer.x,
+            place_in_layer.y - parent_in_layer.y,
+        );
+        content.note_stamp(self.size.changed_at());
+        if let Some(shown_when) = &self.shown_when {
+            content.note_stamp(shown_when.shown.changed_at());
+        }
         if self.layering.kind.is_none() {
-            self.drawn_place = content.rounded_place(self.rect.origin, scale);
             if let Some(numbers) = self.layering.group_numbers {
                 content.note_stamp(numbers.changed_at());
             }
-            return self.group_in_layer(scale, parent_place, shown_area, content);
+            self.layering.place_in_content = place_in_layer;
+            return self.group_in_content(frame, content).moved(offset);
         }
-        let place = rounded_to_device_pixels(self.rect.origin, scale);
-        self.drawn_place = place;
-        let mut own = LayerContent::new(place, self.rect.origin);
-        let group = self.group_in_layer(scale, parent_place, shown_area, &mut own);
+        self.layering.place_in_content = Point::new(0.0, 0.0);
+        let mut own = LayerContent::new(self.drawn_place);
+        own.note_stamp(frame.scale_stamp);
+        let group = self.group_in_content(frame, &mut own).moved(offset);
         let content_number = own.content_number(self.layering.content_number);
         self.layering.content_number_before = self.layering.content_number;
         self.layering.content_number = Some(content_number);
@@ -90,20 +122,17 @@ impl<A: Clone + 'static> Node<A> {
         })
     }
 
-    fn group_in_layer(
-        &mut self,
-        scale: f32,
-        parent_place: Point,
-        shown_area: Rect,
-        content: &mut LayerContent,
-    ) -> Group {
-        let place = self.drawn_place;
+    fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
+        let place_in_content = self.layering.place_in_content;
+        let shown_area = frame.shown_area;
         content.note_stamp(self.size.changed_at());
-        if let Some(shown_when) = &self.shown_when {
-            content.note_stamp(shown_when.shown.changed_at());
-        }
         self.layering.in_shown_area =
             self.rect.overlap(shown_area).is_some() || shown_area.contains(self.rect.origin);
+        if let Some(drawing) = self.drawing
+            && !self.layering.in_shown_area
+        {
+            content.note_stamp(drawing.newest_read_stamp());
+        }
         let mut items = if !self.layering.in_shown_area {
             DisplayList::new()
         } else if let Some(drawing) = self.drawing {
@@ -119,26 +148,24 @@ impl<A: Clone + 'static> Node<A> {
             DisplayList::new()
         };
         if !items.items().is_empty() {
-            content.cover(place, self.rect.size);
+            content.cover(Rect::new(place_in_content, self.rect.size));
         }
         for child in &mut self.children {
-            items.push(DisplayItem::Group(
-                child.group(scale, place, shown_area, content),
-            ));
+            items.push(DisplayItem::Group(child.group(
+                frame,
+                place_in_content,
+                content,
+            )));
         }
         Group::new(items)
-            .moved(Vector::new(
-                place.x - parent_place.x,
-                place.y - parent_place.y,
-            ))
             .scaled(self.layering.group_numbers_now.scaling)
             .turned(self.layering.group_numbers_now.turn)
             .faded(self.layering.group_numbers_now.opacity)
     }
 
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
-    /// drawn again, and its place in the layer must equal the last frame's. A view that came into sight or left it is
-    /// not compared, and a wrapped control's layer takes a new number in every frame.
+    /// drawn again, and its place in the layer, as rounded for its group, must equal the last frame's. A view that
+    /// came into sight or left it is not compared, and a wrapped control's layer takes a new number in every frame.
     ///
     /// # Errors
     ///
@@ -148,9 +175,7 @@ impl<A: Clone + 'static> Node<A> {
         let layer = if self.layering.kind.is_some() {
             own = CheckedLayer {
                 name: self.name,
-                place: self.drawn_place,
-                unchanged: self.layering.content_number_before.is_some()
-                    && self.layering.content_number_before == self.layering.content_number,
+                unchanged: self.layering.content_number_unchanged(),
             };
             Some(&own)
         } else {
@@ -164,11 +189,8 @@ impl<A: Clone + 'static> Node<A> {
                     frame_time: self.frame_time,
                 };
                 let drawn = CheckedItems {
-                    place_in_layer: Point::new(
-                        self.drawn_place.x - layer.place.x,
-                        self.drawn_place.y - layer.place.y,
-                    ),
-                    items: draw_sized(&self.looks, self.leaf.as_ref(), context.size, context),
+                    place_in_layer: self.layering.place_in_content,
+                    items: draw_view(&self.looks, self.leaf.as_ref(), &context),
                 };
                 if layer.unchanged
                     && let Some(last) = &self.layering.checked

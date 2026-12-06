@@ -9,7 +9,7 @@ use interface_kit::{
     DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf, Placing, Style, View, column,
     leaf, shown_when, wrapped,
 };
-use reactive_values::{CheckSwitch, Reactive, set_check_switch};
+use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
 use crate::view_tree::{at, frame_at, rect, sized, state};
@@ -65,6 +65,14 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
 }
 
 fn started_app(root: fn(Values) -> View<Action>, size: Size) -> KitApp<Model, Values, Action> {
+    started_app_at_scale(root, size, 1.0)
+}
+
+fn started_app_at_scale(
+    root: fn(Values) -> View<Action>,
+    size: Size,
+    scale: f32,
+) -> KitApp<Model, Values, Action> {
     set_check_switch(CheckSwitch::On);
     let mut app = KitApp::new(KitParts {
         model: Model {
@@ -78,7 +86,7 @@ fn started_app(root: fn(Values) -> View<Action>, size: Size) -> KitApp<Model, Va
         apply,
         other_events: no_other_events,
     });
-    app.handle_event(at(0, HostEventKind::Started(state(size, 1.0))));
+    app.handle_event(at(0, HostEventKind::Started(state(size, scale))));
     app
 }
 
@@ -421,15 +429,20 @@ fn a_view_that_goes_when_its_value_turns_false_raises_its_layer_s_content_number
     let shaded = content_numbers(&app.draw_frame(frame_at(20)));
     press_at(&mut app, 30, TOGGLE_AT);
     let gone = content_numbers(&app.draw_frame(frame_at(40)));
+    press_at(&mut app, 50, TOGGLE_AT);
+    let back = content_numbers(&app.draw_frame(frame_at(60)));
 
-    assert_eq!((mounted, shaded, gone), (vec![11], vec![15], vec![20]));
+    assert_eq!(
+        (mounted, shaded, gone, back),
+        (vec![11], vec![15], vec![20], vec![24])
+    );
 }
 
 fn nudged_layer(values: Values) -> View<Action> {
     column((
         presses(),
         column((column(())
-            .style(placed_at(12.4, 0.0, sized(10.0, 10.0)))
+            .style(placed_at(12.5, 0.0, sized(10.0, 10.0)))
             .draw(fill_box),))
         .style(placed_at(20.0, 20.0, sized(40.0, 40.0)))
         .layer(LayerKind::Pane)
@@ -448,14 +461,109 @@ fn drawn_boxes(frame: &Frame) -> Vec<Rect> {
 }
 
 #[test]
-fn a_layer_moved_by_part_of_a_pixel_keeps_each_view_s_place_in_it_and_its_content_number() {
+fn a_layer_moved_by_parts_of_a_pixel_keeps_each_view_s_place_in_it_and_its_content_number() {
     let mut app = started_app(nudged_layer, Size::new(100.0, 100.0));
+    let at_rest = app.draw_frame(frame_at(0));
+    press_at(&mut app, 10, NUDGE_AT);
+    let nudged_once = app.draw_frame(frame_at(20));
+    press_at(&mut app, 30, NUDGE_AT);
+    let nudged_twice = app.draw_frame(frame_at(40));
+
+    assert_eq!(
+        [&at_rest, &nudged_once, &nudged_twice].map(drawn_boxes),
+        [
+            vec![rect(33.0, 20.0, 10.0, 10.0)],
+            vec![rect(33.0, 20.0, 10.0, 10.0)],
+            vec![rect(34.0, 20.0, 10.0, 10.0)],
+        ]
+    );
+    assert_eq!(
+        [&at_rest, &nudged_once, &nudged_twice]
+            .map(|frame| the_declared_layer(frame).1.content_number),
+        [9, 9, 9]
+    );
+}
+
+#[test]
+fn a_layer_moved_at_a_scale_of_one_and_a_half_keeps_its_content_number() {
+    let mut app = started_app_at_scale(nudged_layer, Size::new(100.0, 100.0), 1.5);
+    let before = app.draw_frame(frame_at(0));
+    press_at(&mut app, 10, MOVE_AT);
+    let after = app.draw_frame(frame_at(20));
+
+    assert_eq!(
+        [&before, &after].map(|frame| the_declared_layer(frame).1.content_number),
+        [10, 10]
+    );
+}
+
+#[test]
+fn a_layer_moved_by_part_of_a_pixel_at_a_scale_of_three_keeps_its_content_number() {
+    let mut app = started_app_at_scale(nudged_layer, Size::new(100.0, 100.0), 3.0);
     let before = app.draw_frame(frame_at(0));
     press_at(&mut app, 10, NUDGE_AT);
     let after = app.draw_frame(frame_at(20));
 
-    assert_eq!(drawn_boxes(&before), vec![rect(32.0, 20.0, 10.0, 10.0)]);
-    assert_eq!(drawn_boxes(&after), vec![rect(32.0, 20.0, 10.0, 10.0)]);
-    assert_eq!(the_declared_layer(&before).1.content_number, 9);
-    assert_eq!(the_declared_layer(&after).1.content_number, 9);
+    assert_eq!(
+        [&before, &after].map(|frame| the_declared_layer(frame).1.content_number),
+        [10, 10]
+    );
+}
+
+#[test]
+fn a_change_of_scale_raises_every_layer_s_content_number() {
+    let mut app = started_app(nudged_layer, Size::new(100.0, 100.0));
+    let before = content_numbers(&app.draw_frame(frame_at(0)));
+    app.handle_event(at(
+        10,
+        HostEventKind::StateChanged(state(Size::new(100.0, 100.0), 2.0)),
+    ));
+    let after = content_numbers(&app.draw_frame(frame_at(20)));
+
+    assert_eq!((before, after), (vec![8, 9], vec![11, 11]));
+}
+
+struct HeightFromShade {
+    shade: Reactive<u8>,
+}
+
+impl Leaf for HeightFromShade {
+    fn measure(&self) -> Size {
+        Size::new(10.0, f32::from(self.shade.get()) / 10.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+}
+
+fn growing_inner_layer(values: Values) -> View<Action> {
+    column((
+        presses(),
+        column((
+            column((leaf(
+                "growing",
+                HeightFromShade {
+                    shade: values.shade,
+                },
+            ),))
+            .named("inner layer")
+            .layer(LayerKind::ScrolledContent),
+            column(())
+                .style(sized(10.0, 10.0))
+                .draw(fill_box)
+                .named("below"),
+        ))
+        .named("outer layer")
+        .style(placed_at(0.0, 20.0, sized(40.0, 60.0)))
+        .layer(LayerKind::Pane),
+    ))
+}
+
+#[test]
+fn a_layer_inside_a_layer_that_grows_raises_the_outer_layer_s_content_number() {
+    let mut app = started_app(growing_inner_layer, Size::new(100.0, 100.0));
+    let before = content_numbers(&app.draw_frame(frame_at(0)));
+    press_at(&mut app, 10, SHADE_AT);
+    let after = content_numbers(&app.draw_frame(frame_at(20)));
+
+    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 17, 18]));
 }

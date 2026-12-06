@@ -51,15 +51,6 @@ pub struct Node<A> {
     _scope_owners: Vec<ScopeOwner>,
 }
 
-fn draw_sized(
-    looks: &[Look],
-    leaf: Option<&Rc<dyn Leaf>>,
-    size: Size,
-    context: DrawContext,
-) -> DisplayList {
-    draw_view(looks, leaf, &DrawContext { size, ..context })
-}
-
 fn draw_view(looks: &[Look], leaf: Option<&Rc<dyn Leaf>>, context: &DrawContext) -> DisplayList {
     let mut display_list = DisplayList::new();
     for look in looks {
@@ -118,15 +109,12 @@ fn drawing_of(
     context: DrawContext,
 ) -> Derived<DisplayList> {
     derived_for_kit(name, move || {
-        draw_sized(&looks, leaf.as_ref(), size.get(), context)
+        let context = DrawContext {
+            size: size.get(),
+            ..context
+        };
+        draw_view(&looks, leaf.as_ref(), &context)
     })
-}
-
-fn rounded_to_device_pixels(place: Point, scale: f32) -> Point {
-    Point::new(
-        (place.x * scale).round() / scale,
-        (place.y * scale).round() / scale,
-    )
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -254,8 +242,9 @@ impl<A: Clone + 'static> Node<A> {
         id
     }
 
-    /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area.
-    pub fn read_layout(&mut self, layouts: &Layouts, parent_origin: Point) {
+    /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area and
+    /// at `parent_in_layer` in the layer the view is in, worked out from the layer's laid-out locations alone.
+    pub fn read_layout(&mut self, layouts: &Layouts, parent_origin: Point, parent_in_layer: Point) {
         let id = self
             .layout_id
             .expect("a view is synced before it is laid out");
@@ -264,17 +253,23 @@ impl<A: Clone + 'static> Node<A> {
             .expect("a mounted view's layout node is in the layout tree");
         let size = Size::new(layout.size.width, layout.size.height);
         let numbers = self.layering.read_group_numbers();
+        let location = Point::new(
+            layout.location.x + numbers.offset.x,
+            layout.location.y + numbers.offset.y,
+        );
         self.rect = Rect::new(
-            Point::new(
-                parent_origin.x + layout.location.x + numbers.offset.x,
-                parent_origin.y + layout.location.y + numbers.offset.y,
-            ),
+            Point::new(parent_origin.x + location.x, parent_origin.y + location.y),
             size,
         );
+        let in_layer = Point::new(
+            parent_in_layer.x + location.x,
+            parent_in_layer.y + location.y,
+        );
+        let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         self.size.set(size);
         let origin = self.rect.origin;
         for child in &mut self.children {
-            child.read_layout(layouts, origin);
+            child.read_layout(layouts, origin, children_in_layer);
         }
     }
 

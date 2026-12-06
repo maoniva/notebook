@@ -3,10 +3,11 @@ use std::collections::BTreeSet;
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
-/// Which kind of part a view's layer is, named on the layer as the view declares it.
+/// Which kind of part a view's layer is. The kit keeps it on the view that declares it; nothing reads which kind it
+/// is yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayerKind {
-    /// The whole tree, declared by the kit's app: the one layer group that may hold slots.
+    /// The whole tree, declared by the kit's app.
     Root,
     /// The content of a scrolled list or of a scroll view.
     ScrolledContent,
@@ -45,57 +46,53 @@ impl GroupNumbers {
 const PATH_START: u64 = 0xcbf2_9ce4_8422_2325;
 const PATH_PRIME: u64 = 0x0100_0000_01b3;
 
-/// The path of the child at `place` among the children of the view at `parent_path`, as an FNV-1a hash of every
+/// The path of the child at `child_index` among the children of the view at `parent_path`, as an FNV-1a hash of every
 /// step from the root, so that a view made again in the same place has the same path.
-pub fn child_path(parent_path: u64, place: usize) -> u64 {
-    let place = u64::try_from(place).expect("a view has fewer children than u64 counts");
-    place.to_le_bytes().iter().fold(parent_path, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(PATH_PRIME)
-    })
+pub fn child_path(parent_path: u64, child_index: usize) -> u64 {
+    let child_index =
+        u64::try_from(child_index).expect("a view has fewer children than u64 counts");
+    child_index
+        .to_le_bytes()
+        .iter()
+        .fold(parent_path, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(PATH_PRIME)
+        })
 }
 
 pub const ROOT_PATH: u64 = PATH_START;
+
+/// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, and
+/// the part of the app area that shows.
+pub struct FrameDrawing {
+    pub scale: f32,
+    pub scale_stamp: u64,
+    pub shown_area: Rect,
+}
 
 /// What one layer's views add up to while the frame is drawn: the newest stamp they read and what their items cover,
 /// in the layer's own coordinates.
 pub struct LayerContent {
     pub place: Point,
-    pub laid_out_origin: Point,
     pub newest_stamp: u64,
     pub covered: Option<Rect>,
     pub holds_wrapped: bool,
 }
 
 impl LayerContent {
-    pub const fn new(place: Point, laid_out_origin: Point) -> Self {
+    pub const fn new(place: Point) -> Self {
         Self {
             place,
-            laid_out_origin,
             newest_stamp: 0,
             covered: None,
             holds_wrapped: false,
         }
     }
 
-    /// Where a view laid out at `origin` is drawn in the app area: its place in the layer rounded to whole device
-    /// pixels, so that moving the layer by a part of a pixel moves no view inside it against the others.
-    pub fn rounded_place(&self, origin: Point, scale: f32) -> Point {
-        let round = |length: f32| (length * scale).round() / scale;
-        Point::new(
-            self.place.x + round(origin.x - self.laid_out_origin.x),
-            self.place.y + round(origin.y - self.laid_out_origin.y),
-        )
-    }
-
     pub fn note_stamp(&mut self, stamp: u64) {
         self.newest_stamp = self.newest_stamp.max(stamp);
     }
 
-    pub fn cover(&mut self, place: Point, size: Size) {
-        let rect = Rect::new(
-            Point::new(place.x - self.place.x, place.y - self.place.y),
-            size,
-        );
+    pub fn cover(&mut self, rect: Rect) {
         self.covered = Some(self.covered.map_or(rect, |covered| covered.union(rect)));
     }
 
