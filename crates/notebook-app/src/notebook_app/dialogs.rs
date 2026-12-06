@@ -127,13 +127,7 @@ impl NotebookApp {
     }
 
     pub(super) fn show_dialog(&mut self, dialog: OpenDialog) {
-        if self.text_input.started {
-            self.end_composition_for_own_change();
-            self.text_input.started = false;
-            self.text_input.keyboard_wanted_at_start = false;
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Stop));
-        }
+        self.end_composition_and_stop_text_input();
         if let Some(content_type) = dialog.dialog().content_type() {
             self.requests
                 .push(HostRequest::TextInput(TextInputRequest::Start {

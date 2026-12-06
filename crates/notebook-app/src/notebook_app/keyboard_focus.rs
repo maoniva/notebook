@@ -1,6 +1,5 @@
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostTime, KeyEvent, PointerEvent, PointerPhase,
-    TextInputRequest,
 };
 use interface_kit::{ControlId, DescribesControls, FocusCause, opens_menu, presses_button};
 use notebook_editor::{Action, NamedAction, Sidebar};
@@ -111,12 +110,8 @@ impl NotebookApp {
             self.apply_action(Action::FocusNotebookView(on_notebook_view), time);
             if on_notebook_view {
                 self.start_text_input();
-            } else if self.text_input.started {
-                self.end_composition_for_own_change();
-                self.text_input.started = false;
-                self.text_input.keyboard_wanted_at_start = false;
-                self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::Stop));
+            } else {
+                self.end_composition_and_stop_text_input();
             }
         }
         self.follow_search_field_focus(before);

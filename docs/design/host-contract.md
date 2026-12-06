@@ -703,8 +703,8 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
 - **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
-  note just made, the first note an empty library gets, or the start or end of a note the person tapped the paper
-  above or below. It comes only while text input is started. A host whose
+  note just made, the first note an empty library gets, a blank note a launch opens to, or the start or end of a
+  note the person tapped the paper above or below. It comes only while text input is started. A host whose
   platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
   already takes the keys once text input is started, and does nothing.
 - **`Start` names the scroller the input text scrolls with**, or none for a field of the kit that does not scroll. A
@@ -1055,7 +1055,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   type, but does not make it first responder: the keyboard rises when the person taps the text and
   `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,
   which makes it first responder unless it is already. The app may start text input at launch without the keyboard
-  covering the notebook. `Stop` resigns first responder, which lowers the keyboard.
+  covering the notebook, and raises it at launch only when the launch opens to a blank note. `Stop` resigns first
+  responder, which lowers the keyboard.
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
   deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
   see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every

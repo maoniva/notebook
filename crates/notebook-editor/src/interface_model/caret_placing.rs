@@ -19,10 +19,9 @@ impl InterfaceModel {
         if !holds_start_of(applying.run(), note) {
             applying.read(ReadFirst::NoteStart(note))?;
         }
-        let Some(first) = applying.run().blocks_of(note).next() else {
+        let Some(caret) = start_of_note(applying.run(), note) else {
             return Ok(false);
         };
-        let caret = TextPosition::start_of(first.block.id());
         self.set_selection(Selection::caret(caret));
         self.toolbar = ToolbarShowing::Hidden;
         applying.ask(Ask::JumpToNoteView(note));
@@ -48,16 +47,22 @@ impl InterfaceModel {
             .run()
             .note_of(caret.block)
             .filter(|&note| is_blank(applying.run(), applying.notes(), note))
-            .and_then(|note| applying.run().blocks_of(note).next())
-            .map(|first| TextPosition::start_of(first.block.id()));
+            .and_then(|note| start_of_note(applying.run(), note));
         self.set_selection(Selection::caret(blank_note_start.unwrap_or(caret)));
-        let note_hidden_by_strip = self.sidebar_arrangement == SidebarArrangement::Strip
-            && (self.open_sidebars.notes || self.open_sidebars.info);
-        if blank_note_start.is_some() && !note_hidden_by_strip {
+        if blank_note_start.is_some()
+            && self.notebook_view_focused
+            && !self.sidebar_covers_notes_on_the_strip()
+        {
             applying.ask(Ask::RaiseKeyboard);
         }
         true
     }
+}
+
+fn start_of_note(run: LoadedRun<'_>, note: NoteId) -> Option<TextPosition> {
+    run.blocks_of(note)
+        .next()
+        .map(|first| TextPosition::start_of(first.block.id()))
 }
 
 fn holds_start_of(run: LoadedRun<'_>, note: NoteId) -> bool {

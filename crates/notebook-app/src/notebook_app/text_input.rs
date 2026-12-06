@@ -31,10 +31,16 @@ pub struct InputStretch {
 
 /// Whether the notebook view's text input is started, and whether the keyboard was asked for before it was, to be
 /// raised as it starts.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct TextInputState {
-    pub(super) started: bool,
-    pub(super) keyboard_wanted_at_start: bool,
+#[derive(Debug, Default)]
+pub struct NotebookViewTextInput {
+    started: bool,
+    keyboard_wanted_at_start: bool,
+}
+
+impl NotebookViewTextInput {
+    pub(super) const fn is_started(&self) -> bool {
+        self.started
+    }
 }
 
 impl NotebookApp {
@@ -51,6 +57,22 @@ impl NotebookApp {
                 self.raise_keyboard();
             }
         }
+    }
+
+    /// Stops the notebook view's text input, and forgets a keyboard asked for before it started.
+    pub(super) fn stop_text_input(&mut self) {
+        self.text_input.keyboard_wanted_at_start = false;
+        if std::mem::take(&mut self.text_input.started) {
+            self.requests
+                .push(HostRequest::TextInput(TextInputRequest::Stop));
+        }
+    }
+
+    pub(super) fn end_composition_and_stop_text_input(&mut self) {
+        if self.text_input.started {
+            self.end_composition_for_own_change();
+        }
+        self.stop_text_input();
     }
 
     pub(super) fn notebook_view_document(&mut self) -> Option<&mut dyn TextInputDocument> {

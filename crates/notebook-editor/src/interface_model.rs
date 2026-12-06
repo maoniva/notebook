@@ -102,8 +102,9 @@ pub enum Action {
     /// An action from the action table, named by a key or a text command. It is applied as [`Action::Named`] is,
     /// and one that moves the caret hides the toolbar first, whether or not the caret can move.
     NamedByKey(NamedAction),
-    /// Puts the caret at the text position, once the notebook view opens with no selection, or at the start of its
-    /// note when the note is blank, and then asks to raise the keyboard unless a sidebar covers the note on the strip.
+    /// Puts the caret at the text position once the notebook view opens with no selection, or at the start of that
+    /// position's note when the note is blank. At a blank note it also asks to raise the keyboard, while the notebook
+    /// view has the keyboard's focus and no sidebar covers the notes on the strip.
     PlaceCaretAtLaunch(TextPosition),
     /// Notes whether the window has the keyboard's focus.
     FocusWindow(WindowFocus),

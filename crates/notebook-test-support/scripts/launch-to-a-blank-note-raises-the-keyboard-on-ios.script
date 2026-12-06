@@ -1,8 +1,8 @@
 # On the iPhone a launch whose open note is a blank note opens it ready to type in: the caret is at the note's start,
-# even when its first block holds a space, and the app asks the host to raise the keyboard as text input starts, so
-# the keyboard is up as the app shows, without a tap. A launch that opens to a note with text raises no keyboard, and
-# nor does switching to a notebook whose newest note is blank, since on the strip the switch leaves the notes sidebar
-# open over the note.
+# even when its first block holds a space, and the app asks the host to raise the keyboard as text input starts, so the
+# keyboard is up as the app shows, without a tap. A launch that opens to a note with text raises no keyboard and places
+# the caret as before, at the start of the first block whose top is in the viewport. Switching to a notebook whose newest
+# note is blank raises none either, since on the strip the switch leaves the notes sidebar open over the note.
 
 notebook "Journal"
 note
@@ -26,12 +26,13 @@ expect text input requests start, raise keyboard, changed text and selection and
 input method commits "Eggs"
 expect note 2 blocks body "Eggs ", body ""
 wait 1000 ms
-refresh
+expect saves saved
 
-launch again
+launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
 refresh
 expect notebook named "Journal"
 expect note 2 blocks body "Eggs ", body ""
+expect caret at note 1 block 1 offset 0
 expect text input requests start, changed text and selection and geometry
 
 press keys for "show or hide notes sidebar"
@@ -45,6 +46,6 @@ refresh
 expect notebook named "Work"
 expect strip offset 400
 expect caret at note 2 block 1 offset 0
-expect text input requests changed geometry, changed text and selection
+expect text input requests changed geometry, changed text and selection, changed geometry
 wait 1000 ms
 refresh

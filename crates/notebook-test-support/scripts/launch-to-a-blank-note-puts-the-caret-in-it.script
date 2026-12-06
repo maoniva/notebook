@@ -1,6 +1,9 @@
 # A launch whose open note is a blank note opens it ready to type in: the caret is at the note's start, even when its
 # first block holds a space, and the notebook view holds the keyboard's focus, so what the person types goes into the
-# note at once, with no click first. Switching to a notebook whose newest note is blank does the same.
+# note at once, with no click first. The launch opens to the notebook's last note when that note is blank and shows in
+# the viewport, also on a later launch, whose saved viewport anchor otherwise puts the caret at the start of the first
+# block whose top is in the viewport. Switching to a notebook whose newest note is blank does the same. A launch to a
+# note with text places the caret where it did before, as caret-at-launch shows, and not at the start of a note.
 
 notebook "Journal"
 note
@@ -23,8 +26,23 @@ refresh
 expect notebook named "Journal"
 expect caret at note 2 block 1 offset 0
 expect focus on text area "Notebook"
+
+launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
+window gains focus
+refresh
+expect notebook named "Journal"
+expect caret at note 2 block 1 offset 0
+expect focus on text area "Notebook"
 type "Eggs"
 expect note 2 blocks body "Eggs ", body ""
+wait 1000 ms
+expect saves saved
+
+launch again with the viewport anchor saved at note 1 block 1, 0 pixels below the viewport top
+window gains focus
+refresh
+expect notebook named "Journal"
+expect caret at note 1 block 1 offset 0
 
 click menu button "Journal"
 refresh
@@ -36,6 +54,8 @@ expect focus on text area "Notebook"
 type "Ship it"
 expect note 2 blocks body "Ship it"
 wait 1000 ms
-refresh
+expect saves saved, saved
+
+# The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh

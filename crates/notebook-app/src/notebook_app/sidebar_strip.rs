@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostState, HostTime, PointerEvent, PointerKind,
-    PointerPhase, TextInputRequest,
+    PointerPhase,
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, OpenSidebars, Role,
@@ -180,12 +180,7 @@ impl NotebookApp {
         let _ = self.handle_pointer_beside_the_strip(cancel, time);
         self.apply_action(Action::HideToolbar, time);
         self.stop_toolbar_scrolling();
-        if self.text_input.started {
-            self.text_input.started = false;
-            self.text_input.keyboard_wanted_at_start = false;
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Stop));
-        }
+        self.stop_text_input();
     }
 }
 
