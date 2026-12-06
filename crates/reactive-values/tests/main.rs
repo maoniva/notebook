@@ -6,6 +6,7 @@ mod dead_read;
 mod derived;
 mod scopes;
 mod set_up;
+mod set_up_later;
 mod stamps;
 mod time_limit;
 mod unwinding;

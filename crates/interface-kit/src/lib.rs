@@ -38,6 +38,7 @@ mod sidebars;
 mod spring_value;
 mod text_field;
 mod theme;
+mod view_tree;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
@@ -79,3 +80,8 @@ pub use text_field::{
     TextFieldShape,
 };
 pub use theme::{ControlSizes, Theme};
+pub use view_tree::{
+    Alignment, Children, Direction, DrawContext, KitApp, KitParts, Leaf, Length, PlacedView,
+    Placing, Property, Style, TextLook, View, WrappedControl, button, column, component, leaf, row,
+    shown_when, text, wrapped,
+};

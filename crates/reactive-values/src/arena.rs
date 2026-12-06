@@ -234,6 +234,62 @@ pub fn scope<R>(name: impl Into<String>, set_up: impl FnOnce() -> R) -> (R, Scop
     (made, owner)
 }
 
+/// A copyable name for a scope, which keeps nothing alive, for the interface kit to run a set-up in that scope later.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScopeId {
+    index: u32,
+    generation: u32,
+    not_send: PhantomData<*const ()>,
+}
+
+/// The scope that is current now: the thread's own outside every set-up.
+#[must_use]
+pub fn current_scope_id() -> ScopeId {
+    ARENA.with(|arena| {
+        let index = arena.current_scope.get();
+        ScopeId {
+            index,
+            generation: arena.scopes.borrow()[index as usize].generation,
+            not_send: PhantomData,
+        }
+    })
+}
+
+/// Runs `set_up` as a set-up with `scope` current, so that the values and scopes it makes belong to `scope`. The
+/// interface kit sets up a view this way when it mounts it after the set-up that built it.
+///
+/// # Panics
+///
+/// When `scope` was dropped, naming it; and while a derived value runs, as [`scope`] does.
+#[track_caller]
+pub fn set_up_in_scope_for_kit<R>(scope: ScopeId, set_up: impl FnOnce() -> R) -> R {
+    if let Some(running) = graph::running_derived_value() {
+        panic!(
+            "a set-up was run at {} while the derived value `{running}` ran: values are made only during a set-up",
+            file_and_line(Location::caller())
+        );
+    }
+    ARENA.with(|arena| {
+        let scopes = arena.scopes.borrow();
+        let data = &scopes[scope.index as usize];
+        assert!(
+            data.generation == scope.generation,
+            "a set-up was run in a scope after it was dropped, and its place was used again"
+        );
+        assert!(
+            data.alive,
+            "a set-up was run in the scope `{}` after it was dropped",
+            data.name
+        );
+    });
+    let current = CurrentScopeRestored {
+        outer: ARENA.with(|arena| arena.current_scope.replace(scope.index)),
+    };
+    let made = set_up::as_set_up(set_up);
+    drop(current);
+    made
+}
+
 fn new_scope(name: Rc<str>) -> ScopeOwner {
     ARENA.with(|arena| {
         let parent = arena.current_scope.get();
