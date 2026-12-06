@@ -3,6 +3,7 @@ use host_contract::{Appearance, Frame, HostTime, Preferences};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, sel};
+use objc2_foundation::NSNotification;
 
 use objc2_ui_kit::{
     UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
@@ -81,6 +82,23 @@ impl HostScrollView {
     pub(super) fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));
+    }
+
+    pub(super) fn follow_announced_keyboard_move(&self, notification: &NSNotification) {
+        let keyboard = &self.ivars().keyboard;
+        if let Some(announced) = keyboard.announced_move(notification) {
+            self.note_happening(
+                "keyboard move announced",
+                &format!(
+                    "from={:.1} end={:.1} seconds={:.3} curve={}",
+                    keyboard.top_on_screen(),
+                    announced.end_top,
+                    announced.seconds,
+                    announced.curve
+                ),
+            );
+            keyboard.animate_announced_move(&announced);
+        }
     }
 
     pub(super) fn report_keyboard(&self) {

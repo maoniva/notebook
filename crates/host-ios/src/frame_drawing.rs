@@ -152,6 +152,7 @@ impl FrameDrawing {
             if let Some(frame_log) = frame_log {
                 frame_log.happening("frame already presented", "");
             }
+            self.presents.note_already_on_screen();
             tell_frame_watcher(|watcher| watcher.frame_unchanged());
             return true;
         }

@@ -3,6 +3,7 @@
 mod caret_tap;
 mod edge_scrolling;
 mod floating_caret;
+mod keyboard_tops;
 mod layout_pass_work;
 mod one_present_per_commit;
 mod refresh_rates;

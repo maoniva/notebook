@@ -1,13 +1,20 @@
 use std::cell::{Cell, RefCell};
 
+use block2::RcBlock;
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{MainThreadOnly, Message};
-use objc2_foundation::NSArray;
-use objc2_quartz_core::CADisplayLink;
-use objc2_ui_kit::UIView;
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_foundation::{NSArray, NSNotification, NSNumber, NSString, NSValue};
+use objc2_quartz_core::{CADisplayLink, CALayer};
+use objc2_ui_kit::{
+    NSValueUIGeometryExtensions, UIKeyboardAnimationCurveUserInfoKey,
+    UIKeyboardAnimationDurationUserInfoKey, UIKeyboardFrameEndUserInfoKey, UIView,
+    UIViewAnimationOptions,
+};
 
+use super::keyboard_tops::KeyboardTops;
 use super::refresh_rate::moving_display_link;
 
 const STILL_REFRESHES_TO_STOP: u8 = 2;
@@ -17,15 +24,26 @@ pub struct KeyboardMove {
     pub covered: Option<Rect>,
 }
 
+/// A move of the keyboard as UIKit announces it before it starts: where the keyboard's top ends, in the root view's
+/// points, and how long the move lasts with which of UIKit's animation curves.
+pub struct AnnouncedMove {
+    pub end_top: f64,
+    pub seconds: f64,
+    pub curve: usize,
+}
+
 /// Where the on-screen keyboard is, read at each screen refresh while it moves.
 ///
 /// A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide` to the root's bottom, so
 /// its layer's presentation follows the keyboard frame by frame as UIKit animates it, and as an interactive dismissal
-/// drags it. A display link reads it at each refresh from the moment the keyboard is about to move, or a drag of the
-/// scroll view begins, until it has stayed still for two refreshes.
+/// drags it. A second hidden view animates to the end of each move UIKit announces, for the move after an
+/// interactive dismissal is let go, which the guide jumps over ([`KeyboardTops`]). A display link reads them at each
+/// refresh from the moment the keyboard is about to move, or a drag of the scroll view begins, until the keyboard has
+/// stayed still for two refreshes.
 pub struct KeyboardFollowing {
     root: Retained<UIView>,
     spacer: Retained<UIView>,
+    announced: Retained<UIView>,
     display_link: RefCell<Option<Retained<CADisplayLink>>>,
     still_refreshes: Cell<u8>,
     last_top: Cell<Option<f64>>,
@@ -60,13 +78,68 @@ impl KeyboardFollowing {
             &NSArray::from_retained_slice(&constraints),
             mtm,
         );
+        let announced = UIView::new(mtm);
+        announced.setHidden(true);
+        announced.setUserInteractionEnabled(false);
+        root.addSubview(&announced);
         Self {
             root: root.retain(),
             spacer,
+            announced,
             display_link: RefCell::new(None),
             still_refreshes: Cell::new(0),
             last_top: Cell::new(None),
         }
+    }
+
+    /// Animates the announced move's view from where the keyboard is now to the end of `announced`, with its duration
+    /// and curve, in place of any move it was animating: UIKit adds a view's animations together, so the one before
+    /// would otherwise go on moving it.
+    pub fn animate_announced_move(&self, announced: &AnnouncedMove) {
+        let width = self.root.bounds().size.width;
+        let at_top = |top: f64| CGRect::new(CGPoint::new(0.0, top), CGSize::new(width, 0.0));
+        let from = at_top(self.top_on_screen());
+        self.announced.layer().removeAllAnimations();
+        let view = self.announced.clone();
+        let place_at_start = RcBlock::new(move || view.setFrame(from));
+        UIView::performWithoutAnimation(&place_at_start, self.root.mtm());
+        let view = self.announced.clone();
+        let end = at_top(announced.end_top);
+        let move_to_end = RcBlock::new(move || view.setFrame(end));
+        UIView::animateWithDuration_delay_options_animations_completion(
+            announced.seconds,
+            0.0,
+            UIViewAnimationOptions(announced.curve << 16),
+            &move_to_end,
+            None,
+            self.root.mtm(),
+        );
+    }
+
+    /// The move of the keyboard `notification` announces, from `UIKeyboardWillChangeFrameNotification`, if it
+    /// gives where the keyboard ends and takes some time.
+    pub fn announced_move(&self, notification: &NSNotification) -> Option<AnnouncedMove> {
+        let info = notification.userInfo()?;
+        // SAFETY: the keys are UIKit's constants, which live as long as the program.
+        let (end_key, seconds_key, curve_key) = unsafe {
+            (
+                UIKeyboardFrameEndUserInfoKey,
+                UIKeyboardAnimationDurationUserInfoKey,
+                UIKeyboardAnimationCurveUserInfoKey,
+            )
+        };
+        let end_on_screen = info.objectForKey(end_key)?.downcast::<NSValue>().ok()?;
+        // SAFETY: UIKit gives the keyboard's end as an `NSValue` holding a `CGRect`, in the screen's coordinates.
+        let end_on_screen = unsafe { end_on_screen.CGRectValue() };
+        let end = self.root.convertRect_fromView(end_on_screen, None);
+        let number = |key: &NSString| info.objectForKey(key)?.downcast::<NSNumber>().ok();
+        let seconds = number(seconds_key).map_or(0.0, |seconds| seconds.doubleValue());
+        let curve = number(curve_key).map_or(0, |curve| curve.unsignedIntegerValue());
+        (seconds > 0.0).then(|| AnnouncedMove {
+            end_top: end.origin.y.min(self.root.bounds().size.height),
+            seconds,
+            curve,
+        })
     }
 
     /// Reads the keyboard at each screen refresh from now until it stays still, calling `tick` on `target` at each.
@@ -119,14 +192,17 @@ impl KeyboardFollowing {
     /// How far from the top of the app area the keyboard's top is on screen now: the app area's height when no
     /// keyboard is up.
     pub fn top_on_screen(&self) -> f64 {
-        let layer = self.spacer.layer();
-        // SAFETY: the presentation layer is read on the main thread, where the spacer lives, and only its frame is
-        // read from it, at once; it is a copy Core Animation makes for this call and is not changed.
-        let presented = unsafe { layer.presentationLayer() };
-        presented
-            .map_or_else(|| layer.frame(), |presented| presented.frame())
-            .origin
-            .y
+        let guide = self.spacer.layer();
+        let announced = self.announced.layer();
+        let announced_runs = announced
+            .animationKeys()
+            .is_some_and(|keys| keys.count() > 0);
+        KeyboardTops {
+            guide_shown: shown_top(&guide),
+            guide_laid_out: guide.frame().origin.y,
+            announced_shown: announced_runs.then(|| shown_top(&announced)),
+        }
+        .on_screen()
     }
 
     fn covered(&self, top: f64) -> Option<Rect> {
@@ -139,4 +215,14 @@ impl KeyboardFollowing {
             )
         })
     }
+}
+
+fn shown_top(layer: &CALayer) -> f64 {
+    // SAFETY: the presentation layer is read on the main thread, where the view lives, and only its frame is read
+    // from it, at once; it is a copy Core Animation makes for this call and is not changed.
+    let presented = unsafe { layer.presentationLayer() };
+    presented
+        .map_or_else(|| layer.frame(), |presented| presented.frame())
+        .origin
+        .y
 }

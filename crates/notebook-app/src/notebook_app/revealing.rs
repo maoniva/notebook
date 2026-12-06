@@ -44,6 +44,9 @@ impl NotebookApp {
         };
         view.set_margins_held(state.area.keyboard.is_some());
         view.set_room_below_last_note(keyboard_room);
+        if !keyboard_rose(before, state) {
+            return;
+        }
         let viewport = view.viewport_offset()..view.viewport_bottom();
         let Some(head) = self.model.selection().map(|selection| selection.head) else {
             return;
@@ -77,4 +80,14 @@ impl NotebookApp {
             caret_top + whole_pixels_at_most_from_zero(caret.size.height),
         ))
     }
+}
+
+fn keyboard_rose(before: Option<HostState>, state: HostState) -> bool {
+    let keyboard_top = |state: HostState| {
+        state
+            .area
+            .keyboard
+            .map_or(state.area.size.height, |keyboard| keyboard.origin.y)
+    };
+    before.is_none_or(|before| keyboard_top(state) < keyboard_top(before))
 }

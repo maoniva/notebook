@@ -95,7 +95,8 @@ define_class!(
         }
 
         #[unsafe(method(keyboardWillChangeFrame:))]
-        fn keyboard_will_change_frame(&self, _notification: &NSNotification) {
+        fn keyboard_will_change_frame(&self, notification: &NSNotification) {
+            self.follow_announced_keyboard_move(notification);
             self.start_following_keyboard();
         }
 
