@@ -10,6 +10,7 @@ mod easing_numbers;
 mod fading;
 mod keyboard_focus;
 mod layers;
+mod list_rooms;
 mod menu;
 mod pressing;
 mod row_layout;

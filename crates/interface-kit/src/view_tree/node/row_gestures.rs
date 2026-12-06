@@ -33,7 +33,7 @@ impl<A> NodeList<A> {
         let Some(index) = self.parts.source.index_of(key).filter(|_| (swipe.swipes)()) else {
             return;
         };
-        let sizes = self.parts.sizes;
+        let sizes = self.parts.sizes.sizes();
         let row = Rect::new(
             Point::new(sizes.side_inset, pixels_from_f64(sizes.row_top(index))),
             Size::new(0.0, sizes.row_height),

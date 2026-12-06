@@ -13,7 +13,7 @@ use crate::easing::Easing;
 use crate::theme::Theme;
 use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
-use crate::view_tree::list::{ListParts, ListSizes, RowReveal, RowSource, RowsParts};
+use crate::view_tree::list::{ListParts, ListSizes, ListSizing, RowReveal, RowSource, RowsParts};
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
 use crate::view_tree::row_swipe::RowSwiping;
@@ -21,7 +21,7 @@ use crate::view_tree::row_swipe::RowSwiping;
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
     source: Rc<dyn RowSource<A>>,
-    sizes: ListSizes,
+    sizes: Rc<ListSizing>,
     swiping: Rc<RowSwiping>,
 }
 
@@ -29,7 +29,7 @@ impl<A> Clone for NodeRows<A> {
     fn clone(&self) -> Self {
         Self {
             source: Rc::clone(&self.source),
-            sizes: self.sizes,
+            sizes: Rc::clone(&self.sizes),
             swiping: Rc::clone(&self.swiping),
         }
     }
@@ -47,7 +47,7 @@ impl<A> NodeRows<A> {
     pub fn content_size(&self) -> Size {
         Size::new(
             0.0,
-            pixels_from_f64(self.sizes.content_length(self.source.count())),
+            pixels_from_f64(self.sizes.sizes().content_length(self.source.count())),
         )
     }
 }
@@ -174,7 +174,7 @@ impl<A> NodeList<A> {
     }
 
     fn offset_revealing(&self, index: usize, scroller: &NodeScroller, region: Size) -> Option<f64> {
-        let sizes = self.parts.sizes;
+        let sizes = self.parts.sizes.sizes();
         let top = sizes.row_top(index);
         let bottom = top + f64::from(sizes.row_height);
         let offset = self
@@ -200,14 +200,14 @@ impl<A> NodeList<A> {
         self.marked()
             .and_then(|marked| source.index_of(marked))
             .unwrap_or_else(|| {
-                let sizes = self.parts.sizes;
+                let sizes = self.parts.sizes.sizes();
                 let below_room = scroller.offset() - f64::from(sizes.room_above);
                 rows_from((below_room / f64::from(sizes.row_pitch())).ceil().max(0.0))
             })
     }
 
     fn rows_in_a_page(&self, region: Size) -> usize {
-        let sizes = self.parts.sizes;
+        let sizes = self.parts.sizes.sizes();
         let room = f64::from(region.height - sizes.room_above - sizes.room_below + sizes.row_gap);
         rows_from((room / f64::from(sizes.row_pitch())).floor())
             .saturating_sub(1)
@@ -311,7 +311,7 @@ impl<A: Clone + 'static> Node<A> {
             return;
         };
         let source = Rc::clone(&rows.source);
-        let sizes = rows.sizes;
+        let sizes = rows.sizes.sizes();
         let swiping = Rc::clone(&rows.swiping);
         let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
         let mounting = Mounting {

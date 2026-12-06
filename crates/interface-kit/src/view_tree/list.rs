@@ -95,6 +95,34 @@ impl ListSizes {
     }
 }
 
+/// The room a list keeps clear above its first row and below its last.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ListRooms {
+    /// The room above the first row.
+    pub above: f32,
+    /// The room below the last row.
+    pub below: f32,
+}
+
+/// A list's sizes as its look gave them, and the property its rooms follow, if any.
+pub struct ListSizing {
+    look: ListSizes,
+    rooms: RefCell<Option<Box<dyn Fn() -> ListRooms>>>,
+}
+
+impl ListSizing {
+    pub fn sizes(&self) -> ListSizes {
+        self.rooms.borrow().as_ref().map_or(self.look, |rooms| {
+            let rooms = rooms();
+            ListSizes {
+                room_above: rooms.above,
+                room_below: rooms.below,
+                ..self.look
+            }
+        })
+    }
+}
+
 pub fn rows_as_f64(rows: usize) -> f64 {
     f64::from(u32::try_from(rows).unwrap_or(u32::MAX))
 }
@@ -187,7 +215,7 @@ where
 /// What the kit keeps of a list for the view that places its rows.
 pub struct RowsParts<A> {
     pub source: Rc<dyn RowSource<A>>,
-    pub sizes: ListSizes,
+    pub sizes: Rc<ListSizing>,
     pub swiping: Rc<RowSwiping>,
 }
 
@@ -200,7 +228,7 @@ pub struct RowSwipeParts<A> {
 /// What the kit keeps of a list for its scroll view: its rows, their sizes, and the app's marked and revealed rows.
 pub struct ListParts<A> {
     pub source: Rc<dyn RowSource<A>>,
-    pub sizes: ListSizes,
+    pub sizes: Rc<ListSizing>,
     pub marked: Option<Box<dyn Fn() -> Option<u64>>>,
     pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
     pub swiping: Rc<RowSwiping>,
@@ -233,12 +261,16 @@ where
         data: RefCell::new(HashMap::new()),
     });
     let sizes = ListSizes::of(&look);
+    let sizing = Rc::new(ListSizing {
+        look: sizes,
+        rooms: RefCell::new(None),
+    });
     let swiping = Rc::new(RowSwiping::new());
     let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
         .draw_from(swiping.shown(), draw_swipe_picture);
     content.rows = Some(RowsParts {
         source: Rc::clone(&source),
-        sizes,
+        sizes: Rc::clone(&sizing),
         swiping: Rc::clone(&swiping),
     });
     let options = ScrollViewOptions {
@@ -250,7 +282,7 @@ where
     let mut view = scroll_view(options, content).named(name);
     view.list = Some(ListParts {
         source,
-        sizes,
+        sizes: sizing,
         marked: None,
         revealed: None,
         swiping,
@@ -269,6 +301,24 @@ impl<A> View<A> {
     pub fn marked_row(mut self, marked: impl Property<Option<u64>>) -> Self {
         self.list.as_mut().expect("only a list marks a row").marked =
             Some(Box::new(move || marked.read_with(|marked| *marked)));
+        self
+    }
+
+    /// The list keeps the room a property gives clear above its first row and below its last, in place of its look's,
+    /// as the room under a phone's on-screen keyboard changes.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn rooms_from(self, rooms: impl Property<ListRooms>) -> Self {
+        *self
+            .list
+            .as_ref()
+            .expect("only a list keeps rooms")
+            .sizes
+            .rooms
+            .borrow_mut() = Some(Box::new(move || rooms.read_with(|rooms| *rooms)));
         self
     }
 
