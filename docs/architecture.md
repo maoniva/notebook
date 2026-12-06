@@ -100,7 +100,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
 | `reactive-values` | The pull-only graph of the interface thread: the arena of values with its scopes and `Copy` handles, reactive values stamped by the graph's revision, derived values, worker values with the kit's one worker thread and their answering path through the host's wake, the dead read, the set-up rule, the bound that a value holds data, the check switch and the time limit on derived values (`docs/design/components.md`, "Reactive values") | Dependencies, threads but its worker thread, drawing |
 | `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
-| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
+| `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, the list numbering worked out from kinds and indents, and the plain values the sidebars show: the summaries of a note, a notebook, a note in Recently Deleted and a search hit. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query but the sync engine's on its own tables. Turning rows into blocks and back. It talks to the database through a small interface of its own. The change queue, file parts and part work, by which another crate owns tables in the library file and reaches them on the storage thread (`docs/design/storage.md`). | A database driver, a statement that names a sync engine's table |
 | `notebook-store-sqlite` | SQLite, on the storage thread | Queries of its own |
@@ -318,6 +318,29 @@ the sync engine.
     `waits on` or `put off`, outside the words `docs/not-yet.md`, holds `(docs/not-yet.md, "<words>")`, and
     the words, at least 3 of them, in any case and spacing, are inside one cell of a row of that file's tables; a reason that names words no row holds
     fails too. Other words for putting something off are left to review (`docs/not-yet.md`).
+27. Screen code keeps a handle only in its own scope's closures, its props and its children, and screen code is
+    functions (ADR 0021). Screen code is the crates `layers.toml` lists under `screen-crates`: the three screen
+    crates, `notebook-app` and `host-test-apps`. The check `handle-escapes` reads the written types of their `src/`
+    and fails on a handle (`Reactive`, `Derived`, `Worker` or `Mapped`) inside `RefCell`, `Cell`, `OnceCell`,
+    `OnceLock`, `LazyLock`, `Rc`, `Arc`, `Weak`, `Mutex`, `RwLock`, a collection, an array, a slice or another handle,
+    written as a type or a turbofish; in a field of a type whose name ends in `Model` or
+    `Action`; in a `static` or a `thread_local!`; on a type that implements the kit's leaf trait, `Leaf`; and on a
+    call of the kit's own `new_for_kit`, `derived_for_kit` or `get_untracked_for_kit`, which make and read values
+    that need not be `Send`. A `Mapped` handle is a handle with a plain function and holds its source, so it passes
+    where a handle does. A return type and the arguments of a callback type such as `dyn Fn(Reactive<u32>)` are not
+    read, so a helper that makes values in its caller's scope and returns their handles is allowed, as long as it
+    writes no holder of handles in its body, such as a `let rows: Vec<Reactive<u32>>`, which fails there as anywhere.
+    The notebook view's leaf, the one leaf outside the kit, is to be in `notebook-app`, and the ticket that makes it a
+    leaf adds one line to `exceptions.txt` for it. A handle whose type is inferred, behind a type alias or a renamed
+    import, a handle inside a type of the crate's own held in a holder, and a holder in a return type are not seen
+    (`docs/not-yet.md`).
+28. The crates on the interface thread do no blocking work. A crate `layers.toml` lists under `no-blocking-work`,
+    `reactive-values`, `interface-kit` and the three screen crates, depends on no crate under `blocking-work`,
+    `notebook-store`, `notebook-store-sqlite`, `notebook-library` and `notebook-sync-net`, directly or through
+    another crate, in its tests too; and its `src/` names no `std::fs`, `std::net`, `unix::fs`, `unix::net` or `thread::sleep`,
+    following a renamed or glob import of `std` or `std::thread`. Such work goes
+    to a worker value or to the storage thread. `notebook-app`, which owns the storage thread, is not covered, and
+    the waits it makes on the interface thread are listed in `docs/not-yet.md`, as is what the check does not read.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.
@@ -389,7 +412,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
   was dropped panics, naming the value, where it was made, where it was read and the scope.
 - **Handles stay in their scope.** A value holds only `Send` data, and the app's action type is `Send`, so no handle
   is kept in a value or an action. A component is set up by a plain `fn` given `Copy` props, values are made only
-  during a set-up, and a view mounted away from its opener belongs to the opener's scope.
+  during a set-up, and a view mounted away from its opener belongs to the opener's scope. Rule 27 keeps screen code
+  from keeping a handle anywhere else, and rule 28 keeps blocking work off the interface thread.
 - **Every view draws into a group with its offset**, and only a view that declares a layer gives its group a key and
   a content number.
 - **Design values are data.** Colours, spacing, corner sizes, type sizes and timings live in one theme. A view

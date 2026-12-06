@@ -4,8 +4,7 @@ use host_contract::{HostEvent, HostRequest, HostTime};
 use interface_kit::{
     ControlDescriptions, ControlId, Menu, MenuContent, MenuFrom, MenuItem, MenuOpening, Theme,
 };
-use notebook_model::{NoteId, NotebookId};
-use notebook_store::NotebookSummary;
+use notebook_model::{NoteId, NotebookId, NotebookSummary};
 use text_layout::Fonts;
 
 use crate::note_list::NoteListAsk;

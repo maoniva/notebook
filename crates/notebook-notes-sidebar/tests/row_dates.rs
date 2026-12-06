@@ -1,6 +1,5 @@
-use notebook_model::{Id, NoteId, NoteOrder, Time};
+use notebook_model::{Id, NoteId, NoteOrder, NoteSummary, Time};
 use notebook_notes_sidebar::{row_date, row_date_in_order};
-use notebook_store::NoteSummary;
 
 const NOON_22_NOVEMBER_2026: Time = Time::from_unix_millis(1_795_348_800_000);
 

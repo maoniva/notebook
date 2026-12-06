@@ -185,6 +185,9 @@ pub struct Scaling {
 }
 
 impl Scaling {
+    /// A scaling that leaves everything as it is, about the origin.
+    pub const NONE: Self = Self::new(Point::new(0.0, 0.0), 1.0);
+
     /// A scaling about `about` by `factor`.
     #[must_use]
     pub const fn new(about: Point, factor: f32) -> Self {
@@ -195,5 +198,31 @@ impl Scaling {
     #[must_use]
     pub fn is_none(&self) -> bool {
         (self.factor - 1.0).abs() < f32::EPSILON
+    }
+}
+
+/// A turn about a point, which stays where it is while everything else turns around it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turn {
+    /// The point that stays where it is.
+    pub about: Point,
+    /// How far everything turns, in degrees, clockwise on the screen: 0 leaves everything as it is.
+    pub degrees: f32,
+}
+
+impl Turn {
+    /// A turn that leaves everything as it is, about the origin.
+    pub const NONE: Self = Self::new(Point::new(0.0, 0.0), 0.0);
+
+    /// A turn about `about` by `degrees`, clockwise on the screen.
+    #[must_use]
+    pub const fn new(about: Point, degrees: f32) -> Self {
+        Self { about, degrees }
+    }
+
+    /// Whether it leaves everything as it is.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        (self.degrees % 360.0).abs() < f32::EPSILON
     }
 }

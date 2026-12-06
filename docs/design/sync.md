@@ -1204,8 +1204,8 @@ The app does not know what syncs it. Between `notebook-app` and the sync engine 
 crate `notebook-sync-contract`: the messages below, and the two ends they pass between. `notebook-app` depends on
 it and on no crate of the engine; the engine's crates are everything listed under `sync-engine` in `layers.toml`,
 and a check keeps every crate but them, the programs and the test-only crates from depending on one (rule 12, ADR
-0019). The library, the editor and the sidebars see the same and less: the notes sidebar takes `SyncStatus`,
-`notebook-library` takes storage's remote change, and `notebook-editor` sees nothing of sync.
+0019). The library, the editor and the sidebars see the same and less: `notebook-library` takes storage's remote
+change, and the sidebars and `notebook-editor` see nothing of sync.
 
 | To the engine | When |
 |---|---|

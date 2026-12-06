@@ -55,6 +55,12 @@ struct LayersFileText {
     platform_crates: Vec<String>,
     #[serde(default)]
     sync_engine: Vec<String>,
+    #[serde(default)]
+    no_blocking_work: Vec<String>,
+    #[serde(default)]
+    blocking_work: Vec<String>,
+    #[serde(default)]
+    screen_crates: Vec<String>,
 }
 
 /// The contents of `layers.toml`: each crate's layer, the kit crates, and who may see which heavy libraries.
@@ -76,6 +82,12 @@ pub struct Layers {
     pub platform_crates: Vec<String>,
     /// The crates of the sync engine, which the rest of the app sees only through the sync contract.
     pub sync_engine: Vec<String>,
+    /// The crates on the interface thread, which do no blocking work.
+    pub no_blocking_work: Vec<String>,
+    /// The crates that do blocking work: storage, files and the network.
+    pub blocking_work: Vec<String>,
+    /// The crates of screen code, which keep a handle only in their own scope.
+    pub screen_crates: Vec<String>,
     numbered: Vec<(u32, Vec<String>)>,
 }
 
@@ -108,6 +120,9 @@ impl Layers {
             unsafe_folders: file.unsafe_folders,
             platform_crates: file.platform_crates,
             sync_engine: file.sync_engine,
+            no_blocking_work: file.no_blocking_work,
+            blocking_work: file.blocking_work,
+            screen_crates: file.screen_crates,
             numbered,
         })
     }

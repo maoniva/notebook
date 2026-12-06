@@ -81,9 +81,9 @@ becomes an `Arc`.
 
 The kit makes its own values, which hold drawings and layouts that are not `Send`, through constructors named for the
 kit: `Reactive::new_for_kit` and `derived_for_kit`. They are public, since Rust cannot keep a function to one other
-crate; `cargo xtask check handle-escapes` is to fail screen code that calls them (#330, `docs/not-yet.md`). The kit's
-untracked read, `Reactive::get_untracked_for_kit`, is named for the kit the same way: inside a derived value it is a
-missed read.
+crate; `cargo xtask check handle-escapes` fails screen code that calls them (rule 27). The kit's untracked read,
+`Reactive::get_untracked_for_kit`, is named for the kit the same way, since inside a derived value it is a missed
+read, and the check fails screen code that calls it too.
 
 ### The checks
 
@@ -155,11 +155,13 @@ own result. It holds exactly what its view shows.
 - **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
   opener's, though the kit lays it out on top of everything, so it closes when its opener goes.
 
-**The handle rule**, which #330 adds to the rules of `docs/architecture.md`: screen code keeps a handle only in its own
-scope's closures, its props and its children, and screen code is functions. `cargo xtask check handle-escapes` is to read
-the written types of the screen crates and fail on a handle inside `RefCell`, `Cell`, `OnceCell`, `Rc`, `Arc`, `Mutex`, a collection or another handle; in a
-field of a type whose name ends in `Model` or starts with `Action`; in a `static` or a `thread_local!`; and on a type
-that implements the leaf trait (#330).
+**The handle rule**, rule 27 of `docs/architecture.md`: screen code keeps a handle only in its own scope's closures,
+its props and its children, and screen code is functions. `cargo xtask check handle-escapes` reads the written types of
+the screen crates and fails on a handle inside a cell, a shared pointer, a lock, a collection or another handle, as rule
+27 lists them; in a field of a type whose name ends in `Model` or `Action`; in a `static` or a
+`thread_local!`; on a type that implements the leaf trait, `Leaf`; and on a call of the kit's own constructors and
+untracked read. Rule 28 keeps the crates on the interface thread from reaching storage, files, the network or
+`thread::sleep`.
 
 ## Leaves
 
@@ -168,7 +170,9 @@ coordinates, the children it places (for a list), what it does with a pointer, a
 the focus, its text input document and its description. Its trait is given a way to send an action and a way to ask
 the host for something, such as a haptic, the clipboard or a scroller; the kit drains every request and gives a reply
 back to the leaf that asked. The kit's text, text field, list and the rest are leaves, and so is the notebook view, in
-`notebook-app`. No screen implements the trait.
+`notebook-app`. No screen implements the trait: rule 27 fails a type in a screen crate that does, and since
+`notebook-app` is a screen crate, the ticket that makes the notebook view a leaf adds one line to `exceptions.txt`
+for it.
 
 ## The node
 

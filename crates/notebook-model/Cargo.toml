@@ -1,6 +1,6 @@
 [package]
 name = "notebook-model"
-description = "The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions, selections and fragments."
+description = "The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions, selections and fragments; and the summaries the sidebars show."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

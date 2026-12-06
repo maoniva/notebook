@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect};
 use host_contract::{HostRequest, HostTime, PointerEvent, PointerKind, PointerPhase};
 use interface_kit::{Eased, SidebarSide};
@@ -150,7 +150,7 @@ impl NotebookApp {
                     display_list.push(item.clone());
                 }
             }
-            _ => display_list.push(DisplayItem::Faded { opacity, items }),
+            _ => display_list.push(DisplayItem::Group(Group::new(items).faded(opacity))),
         }
     }
 

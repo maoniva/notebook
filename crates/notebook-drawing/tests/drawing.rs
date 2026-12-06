@@ -114,8 +114,7 @@ fn drawn_block_with(
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
             | DisplayItem::FillRectFadingUp { .. }
-            | DisplayItem::Faded { .. }
-            | DisplayItem::Scaled { .. } => {
+            | DisplayItem::Group(_) => {
                 panic!("a block draws no rounded shape, line, clip or fade")
             }
         })

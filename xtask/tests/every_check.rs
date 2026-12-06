@@ -43,7 +43,13 @@ fn check_with_no_names_runs_every_check_in_order() {
          sync-exports: ok\n  not checked: public methods, fields and variants, which are not exported by name, what a pub use of a glob or a pub mod exports, a name a glob import or a macro's body reaches, and the crate named through another name (docs/not-yet.md)\n\
          named-dependencies: ok\n  not checked: a crate named by any identifier of its name, such as a local variable, a name under tests/ for an entry of [dependencies], and a crate renamed in Cargo.toml or given another library name (docs/not-yet.md)\n\
          not-yet-rows: ok\n  not checked: a reason that puts something off in words other than until, for now, \
-         later, yet, waits on and put off (docs/not-yet.md)\n"
+         later, yet, waits on and put off (docs/not-yet.md)\n\
+         handle-escapes: ok\n  not checked: a handle whose type is inferred or behind a type alias or a renamed \
+         import, a handle inside a type of the crate's own held in a holder, a holder in a return type, and code \
+         inside a macro's body other than thread_local! (docs/not-yet.md)\n\
+         blocking-work: ok\n  not checked: calls written inside a macro's arguments, the file system reached \
+         through a method of Path or PathBuf, and the file system or the network reached through another library \
+         (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }
@@ -59,7 +65,7 @@ fn a_check_name_that_does_not_exist_fails_listing_the_checks() {
          source-size, lint-markers, comments, scroller-requests, sync-engine, conflict-markers, task-rows, \
          queued-builds, program-main, app-identifiers, tuple-parameters, library-versions, \
          shared-numbers, protected-data-folders, glossary-names, drawn-expectations, sync-exports, named-dependencies, \
-         not-yet-rows\n"
+         not-yet-rows, handle-escapes, blocking-work\n"
     );
     assert!(!outcome.succeeded);
 }

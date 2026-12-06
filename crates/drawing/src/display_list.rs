@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Scaling};
+use geometry::{Point, Rect, Scaling, Turn, Vector};
 
 use crate::{Colour, FontData};
 
@@ -91,22 +91,97 @@ pub enum DisplayItem {
         /// What is drawn inside it, from back to front.
         items: DisplayList,
     },
-    /// Items drawn together as one picture, which is then laid over what is behind it at part of its opacity, as a
-    /// control part way through a fade is: where the items overlap, they cover one another as they do unfaded.
-    Faded {
-        /// How much of the picture shows: from 0 for none of it to 255 for all of it.
-        opacity: u8,
-        /// What is drawn, from back to front.
-        items: DisplayList,
-    },
-    /// Items drawn smaller or larger about a point, as a bar of controls growing in or shrinking away is: every
-    /// shape, glyph, clip and shadow among them, its blur included, is drawn as it would be at the scaled size.
-    Scaled {
-        /// The point the items are scaled about, and by how much.
-        scaling: Scaling,
-        /// What is drawn, from back to front.
-        items: DisplayList,
-    },
+    /// Items in coordinates of their own, drawn moved, scaled, turned and faded together, and kept as one image
+    /// by a renderer that keeps layers when the group is a layer group.
+    Group(Group),
+}
+
+/// Items in coordinates of their own, drawn moved, scaled, turned and faded together. Groups nest.
+///
+/// A point of the group's own coordinates is turned about the turn's point, then scaled about the scaling's point,
+/// both points in the group's own coordinates, then moved by the offset into the coordinates of what holds the group.
+/// The items are drawn together as one picture, which is laid over what is behind it at the group's opacity: where
+/// they overlap, they cover one another as they do unfaded. Every shape, glyph, clip and shadow among them, its blur
+/// included, is drawn as it would be at the scaled size.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    /// Where the group's own origin sits in the coordinates of what holds it.
+    pub offset: Vector,
+    /// The point the items are scaled about, and by how much.
+    pub scaling: Scaling,
+    /// The point the items are turned about, and how far.
+    pub turn: Turn,
+    /// How much of the picture shows: from 0 for none of it to 255 for all of it.
+    pub opacity: u8,
+    /// What makes the group a layer group, which a renderer may keep as one image: `None` for a group that is only
+    /// drawn moved, scaled, turned or faded.
+    pub layer: Option<Layer>,
+    /// What is drawn, from back to front, in the group's own coordinates.
+    pub items: DisplayList,
+}
+
+impl Group {
+    /// A group that draws `items` where they are, at their size, unturned and unfaded, and is no layer group.
+    #[must_use]
+    pub const fn new(items: DisplayList) -> Self {
+        Self {
+            offset: Vector::new(0.0, 0.0),
+            scaling: Scaling::NONE,
+            turn: Turn::NONE,
+            opacity: u8::MAX,
+            layer: None,
+            items,
+        }
+    }
+
+    /// The group with its own origin at `offset` in the coordinates of what holds it.
+    #[must_use]
+    pub const fn moved(mut self, offset: Vector) -> Self {
+        self.offset = offset;
+        self
+    }
+
+    /// The group with its items scaled by `scaling`.
+    #[must_use]
+    pub const fn scaled(mut self, scaling: Scaling) -> Self {
+        self.scaling = scaling;
+        self
+    }
+
+    /// The group with its items turned by `turn`.
+    #[must_use]
+    pub const fn turned(mut self, turn: Turn) -> Self {
+        self.turn = turn;
+        self
+    }
+
+    /// The group laid over what is behind it at `opacity`, from 0 for none of it to 255 for all of it.
+    #[must_use]
+    pub const fn faded(mut self, opacity: u8) -> Self {
+        self.opacity = opacity;
+        self
+    }
+
+    /// The group as a layer group, with `layer`'s key, content number and covered rectangle.
+    #[must_use]
+    pub const fn layered(mut self, layer: Layer) -> Self {
+        self.layer = Some(layer);
+        self
+    }
+}
+
+/// What makes a group a layer group, which a renderer may keep as one image and draw again from it.
+///
+/// A renderer that keeps no layers draws a layer group exactly as the plain group with the same items.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layer {
+    /// A number the same on every frame for the same layer group, and unique within a frame.
+    pub key: u64,
+    /// A number that changes only when the layer group's content changes: the same key with the same content number
+    /// promises the same content, of which the items may draw another part as the covered rectangle moves.
+    pub content_number: u64,
+    /// The rectangle the group's items cover, in the group's own coordinates, which may be larger than what shows.
+    pub covered: Rect,
 }
 
 /// A line made of straight and curved pieces, each starting where the one before ends.

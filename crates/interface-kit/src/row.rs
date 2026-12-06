@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase};
 
@@ -360,7 +360,7 @@ impl Row {
         }
         let mut items = DisplayList::new();
         self.draw_in(&self.theme, &mut items);
-        display_list.push(DisplayItem::Faded { opacity, items });
+        display_list.push(DisplayItem::Group(Group::new(items).faded(opacity)));
     }
 
     fn follow_press(&mut self, position: Point, kind: PointerKind) -> bool {
