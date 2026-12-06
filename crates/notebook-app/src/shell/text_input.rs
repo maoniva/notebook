@@ -320,6 +320,9 @@ impl TextInputDocument for NotebookShell {
     }
 
     fn set_composing(&mut self, composition: Composition) {
+        if composition.text.is_empty() && self.model.composition().is_none() {
+            return;
+        }
         self.close_open_menu();
         let Some(range) = self.input_range_after_reading_selection(composition.range) else {
             return;
