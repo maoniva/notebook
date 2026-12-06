@@ -88,7 +88,8 @@ impl WrappedPage {
             | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Calendar
-            | ControlsPage::Views => None,
+            | ControlsPage::Views
+            | ControlsPage::Layer => None,
         }
     }
 
@@ -105,8 +106,11 @@ impl WrappedPage {
                 Rect::new(Point::new(0.0, 0.0), state.area.size),
                 &self.theme,
             ),
-            ControlsPage::List | ControlsPage::Field | ControlsPage::Menu | ControlsPage::Views => {
-            }
+            ControlsPage::List
+            | ControlsPage::Field
+            | ControlsPage::Menu
+            | ControlsPage::Views
+            | ControlsPage::Layer => {}
         }
         if self.page != ControlsPage::List {
             self.requests.push(HostRequest::Frame);
@@ -207,7 +211,8 @@ impl WrappedControl for WrappedPage {
                 ControlsPage::List
                 | ControlsPage::Field
                 | ControlsPage::Menu
-                | ControlsPage::Views => self.menu_page.handle_event(event, &mut self.fonts),
+                | ControlsPage::Views
+                | ControlsPage::Layer => self.menu_page.handle_event(event, &mut self.fonts),
             };
             if redraw {
                 self.requests.push(HostRequest::Frame);
@@ -276,7 +281,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Calendar
-            | ControlsPage::Views => false,
+            | ControlsPage::Views
+            | ControlsPage::Layer => false,
         };
         if on_text {
             return HitKind::Text;
@@ -287,9 +293,11 @@ impl WrappedControl for WrappedPage {
         let on_page = match self.page {
             ControlsPage::Dialog => self.dialog_page.contains(point),
             ControlsPage::Calendar => self.calendar_page.contains(point),
-            ControlsPage::List | ControlsPage::Field | ControlsPage::Menu | ControlsPage::Views => {
-                false
-            }
+            ControlsPage::List
+            | ControlsPage::Field
+            | ControlsPage::Menu
+            | ControlsPage::Views
+            | ControlsPage::Layer => false,
         };
         if on_page || self.list.contains(point) || self.menu_page.contains(point) {
             HitKind::Control
@@ -305,7 +313,8 @@ impl WrappedControl for WrappedPage {
             | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Calendar
-            | ControlsPage::Views => None,
+            | ControlsPage::Views
+            | ControlsPage::Layer => None,
         }
     }
 

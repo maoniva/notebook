@@ -8,7 +8,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::field_page::{field_page, said_for};
-use crate::views_page::{ViewsButton, views_page};
+use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
@@ -58,6 +58,11 @@ pub enum ControlsPage {
     /// between, and below them the words "Nothing Pressed", or "Pressed" and the
     /// button pressed last, named `pressed words`.
     Views,
+    /// The kit's views, with a layer that moves: a button labelled "Move", 100 by 28 at 20 20, named `move button`,
+    /// and a pane 160 by 80 at 20 60, named `pane`, which declares a layer and holds the words "Pane", named
+    /// `pane words`. Each press of the button moves the pane right by [`crate::PANE_MOVE`] through its group's
+    /// offset alone.
+    Layer,
 }
 
 impl ControlsPage {
@@ -71,6 +76,7 @@ impl ControlsPage {
             "dialog" => Some(Self::Dialog),
             "calendar" => Some(Self::Calendar),
             "views" => Some(Self::Views),
+            "layer" => Some(Self::Layer),
             _ => None,
         }
     }
@@ -85,6 +91,8 @@ pub enum ControlsAction {
     FieldEdited(String),
     /// Return or Escape asked the field page's text field to finish.
     FieldFinished(FieldEnd),
+    /// The pane of the layer page moves right by [`PANE_MOVE`].
+    MovePane,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +101,7 @@ struct ControlsModel {
     pressed: Option<ViewsButton>,
     field_text: String,
     said: String,
+    pane_moves: u16,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -100,6 +109,11 @@ struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
     said: Reactive<String>,
+    pane_offset: Reactive<f32>,
+}
+
+fn pane_offset(model: &ControlsModel) -> f32 {
+    f32::from(model.pane_moves) * PANE_MOVE
 }
 
 fn make_values(model: &ControlsModel) -> ControlsValues {
@@ -107,12 +121,14 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
         said: Reactive::new("field said", model.said.clone()),
+        pane_offset: Reactive::new("pane offset", pane_offset(model)),
     }
 }
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
     values.said.set(model.said.clone());
+    values.pane_offset.set(pane_offset(model));
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
@@ -120,6 +136,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::Pressed(button) => model.pressed = Some(button),
         ControlsAction::FieldEdited(text) => model.field_text = text,
         ControlsAction::FieldFinished(end) => model.said = said_for(end, &model.field_text),
+        ControlsAction::MovePane => model.pane_moves += 1,
     }
     model
 }
@@ -132,6 +149,7 @@ fn root(values: ControlsValues) -> View<ControlsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Field => field_page(values.said),
+        ControlsPage::Layer => layer_page(values.pane_offset),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
@@ -158,6 +176,7 @@ impl ControlsApp {
                     pressed: None,
                     field_text: String::new(),
                     said: "Nothing Submitted".to_owned(),
+                    pane_moves: 0,
                 },
                 make_values,
                 stamp_values,

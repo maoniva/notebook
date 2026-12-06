@@ -23,4 +23,4 @@ pub use document_app::DocumentApp;
 pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
 pub use menu_page::{LOW_MENU_BUTTON_ABOVE_BOTTOM, MENU_BUTTON};
 pub use recording_app::RecordingApp;
-pub use views_page::ViewsButton;
+pub use views_page::{PANE_MOVE, ViewsButton};

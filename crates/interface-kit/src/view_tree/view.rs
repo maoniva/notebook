@@ -3,10 +3,11 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
-use reactive_values::{ScopeId, ScopeOwner, current_scope_id, scope};
+use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
 use crate::describing::Role;
 use crate::theme::Theme;
+use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::property::Property;
 use crate::view_tree::style::{Alignment, Style};
@@ -22,7 +23,7 @@ pub struct ViewDescription {
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
 pub struct ShownWhen<A> {
-    pub shown: Box<dyn Fn() -> bool>,
+    pub shown: Derived<bool>,
     pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
@@ -45,6 +46,8 @@ pub struct View<A> {
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) focused_at_start: bool,
+    pub(crate) layer: Option<LayerKind>,
+    pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -76,6 +79,8 @@ impl<A> View<A> {
             hit_kind: None,
             shown_when: None,
             focused_at_start: false,
+            layer: None,
+            group_numbers: None,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -131,6 +136,27 @@ impl<A> View<A> {
                 });
             }
         }));
+        self
+    }
+
+    /// The view declared a layer of `kind`: its group becomes a layer group, with a key from its place in the tree and
+    /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
+    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared.
+    #[must_use]
+    pub const fn layer(mut self, kind: LayerKind) -> Self {
+        self.layer = Some(kind);
+        self
+    }
+
+    /// The view's group moved, scaled, turned and faded by the numbers a plain function gives of a property's value,
+    /// worked out apart from its drawing: a change moves the group and draws nothing again.
+    #[must_use]
+    pub fn group_numbers_from<T: 'static>(
+        mut self,
+        source: impl Property<T>,
+        numbers: fn(&T) -> GroupNumbers,
+    ) -> Self {
+        self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
         self
     }
 
@@ -319,7 +345,7 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
 ) -> View<A> {
     let mut view = View::new("shown when", Style::COLUMN, Vec::new());
     view.shown_when = Some(ShownWhen {
-        shown: Box::new(move || shown.read_with(|shown| *shown)),
+        shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
         set_up: Box::new(move || component(name, props, set_up)),
     });
     view

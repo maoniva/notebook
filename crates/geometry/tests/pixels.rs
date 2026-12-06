@@ -50,3 +50,15 @@ fn whole_pixels_count_from_zero_and_round_to_the_nearest() {
     assert_eq!(whole_pixels_nearest(-2.5), -3);
     assert_eq!(whole_pixels_nearest(f64::NAN), 0);
 }
+
+#[test]
+fn a_point_rounds_to_the_nearest_device_pixel_halves_away_from_zero() {
+    assert_eq!(
+        geometry::Point::new(12.5, -0.25).rounded_to_device_pixels(1.0),
+        geometry::Point::new(13.0, -0.0)
+    );
+    assert_eq!(
+        geometry::Point::new(12.4, 7.3).rounded_to_device_pixels(2.0),
+        geometry::Point::new(12.5, 7.5)
+    );
+}
