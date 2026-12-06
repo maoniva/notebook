@@ -20,7 +20,8 @@ pub use device::{CardChoice, VulkanDevice};
 pub use graphite_context::graphite_context;
 #[cfg(feature = "vulkan")]
 pub use kept_pipelines::{
-    ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound, StoredProgram,
+    ProgramsBuiltFromMemory, ProgramsInMemory, ProgramsInMemoryBound, ProgramsKeptInMemory,
+    StoredProgram,
 };
 #[cfg(feature = "vulkan")]
 pub use skia_context::{

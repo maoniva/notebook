@@ -11,6 +11,11 @@ use skia_safe::{
 use crate::typefaces::Typefaces;
 
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
+///
+/// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
+/// way. So Ganesh cuts with the graphics card's scissor wherever its edges fall and compiles no program for them,
+/// which a sidebar sliding shut would otherwise ask for at a new place on most frames, and Metal compiled on the main
+/// thread on the Mac (#497).
 pub fn draw_display_list(
     canvas: &Canvas,
     typefaces: &mut Typefaces,
@@ -55,7 +60,7 @@ fn draw_items(canvas: &Canvas, typefaces: &mut Typefaces, display_list: &Display
                 items,
             } => {
                 canvas.save();
-                canvas.clip_rrect(rounded_rect(*rect, *corner_radius), ClipOp::Intersect, true);
+                clip_to(canvas, *rect, *corner_radius);
                 draw_items(canvas, typefaces, items);
                 canvas.restore();
             }
@@ -140,6 +145,15 @@ fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
     );
     canvas.draw_rrect(rounded_rect(dropped, shadow.corner_radius), &paint);
     canvas.restore();
+}
+
+fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+    let edges_cover_part_of_a_pixel = corner_radius > 0.0;
+    canvas.clip_rrect(
+        rounded_rect(rect, corner_radius),
+        ClipOp::Intersect,
+        edges_cover_part_of_a_pixel,
+    );
 }
 
 fn rounded_rect(rect: Rect, corner_radius: f32) -> RRect {

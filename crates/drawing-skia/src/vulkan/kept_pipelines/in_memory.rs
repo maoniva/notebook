@@ -23,8 +23,8 @@ pub struct ProgramsInMemoryBound {
 }
 
 impl ProgramsInMemoryBound {
-    /// The bound a warm-up keeps its programs within: about ten times the most programs and bytes one of the scripts
-    /// on Linux kept, 35 programs of 156,688 bytes.
+    /// The bound a warm-up keeps its programs within: about 15 times the most programs and 27 times the most bytes one
+    /// of the scripts on Linux kept, 35 programs of 156,688 bytes.
     pub const FOR_WARM_UP: Self = Self {
         programs: 512,
         bytes: 4 * 1024 * 1024,
@@ -58,8 +58,10 @@ impl std::fmt::Display for ProgramsBuiltFromMemory {
     }
 }
 
+/// The programs Ganesh compiled this session, kept in memory within a bound, oldest dropped first, each under the
+/// key Ganesh stores it with, for Ganesh to read when it builds one again.
 #[derive(Debug)]
-pub(super) struct KeptInMemory {
+pub struct ProgramsKeptInMemory {
     bound: ProgramsInMemoryBound,
     programs: HashMap<Vec<u8>, Vec<u8>>,
     oldest_first: VecDeque<Vec<u8>>,
@@ -69,8 +71,10 @@ pub(super) struct KeptInMemory {
     changed_since_taken: bool,
 }
 
-impl KeptInMemory {
-    pub(super) fn within(bound: ProgramsInMemoryBound) -> Self {
+impl ProgramsKeptInMemory {
+    /// None kept yet, to be kept within `bound`.
+    #[must_use]
+    pub fn within(bound: ProgramsInMemoryBound) -> Self {
         Self {
             bound,
             programs: HashMap::new(),
@@ -82,7 +86,8 @@ impl KeptInMemory {
         }
     }
 
-    pub(super) fn read(&mut self, key: &[u8]) -> Option<Vec<u8>> {
+    /// The program kept under `key`, counted as read, or `None` when none is.
+    pub fn read(&mut self, key: &[u8]) -> Option<Vec<u8>> {
         let program = self.programs.get(key)?.clone();
         self.read += 1;
         self.read_not_taken += 1;
@@ -90,7 +95,13 @@ impl KeptInMemory {
         Some(program)
     }
 
-    pub(super) fn keep(&mut self, key: &[u8], program: &[u8]) {
+    /// Keeps `program` under `key`, in place of one kept under it already, dropping the oldest kept while more are
+    /// kept than the bound allows. A program whose key and bytes alone are over the bound's bytes is not kept, and
+    /// leaves what is kept as it was.
+    pub fn keep(&mut self, key: &[u8], program: &[u8]) {
+        if key.len() + program.len() > self.bound.bytes {
+            return;
+        }
         self.changed_since_taken = true;
         if let Some(replaced) = self.programs.insert(key.to_vec(), program.to_vec()) {
             self.bytes -= key.len() + replaced.len();
@@ -108,7 +119,9 @@ impl KeptInMemory {
         }
     }
 
-    pub(super) fn programs_in_memory(&self) -> ProgramsInMemory {
+    /// How many programs are kept, their bytes, and how many times one was read.
+    #[must_use]
+    pub fn programs_in_memory(&self) -> ProgramsInMemory {
         ProgramsInMemory {
             kept: self.programs.len(),
             bytes: self.bytes,
@@ -116,7 +129,9 @@ impl KeptInMemory {
         }
     }
 
-    pub(super) fn take_built(&mut self) -> Option<ProgramsBuiltFromMemory> {
+    /// The programs read since this was last asked, with how many are kept and their bytes, when one was read or
+    /// kept since, and `None` otherwise.
+    pub fn take_built(&mut self) -> Option<ProgramsBuiltFromMemory> {
         if !std::mem::take(&mut self.changed_since_taken) {
             return None;
         }
