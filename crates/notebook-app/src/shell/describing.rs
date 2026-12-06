@@ -45,9 +45,15 @@ impl NotebookShell {
             Screen::Dialogs => self.describe_dialog(&mut own),
             Screen::KeyboardFocus | Screen::Menus | Screen::CoveredTop => {}
         }
-        for description in self.mark_focused(own).as_slice() {
-            descriptions.push(description.clone());
+        let focused = self.keyboard_focus.focused();
+        if focused != self.keyboard_focus.main() {
+            own.edit(|description| {
+                if description.id == focused {
+                    description.states = description.states.with(ControlState::Focused);
+                }
+            });
         }
+        descriptions.append(own);
     }
 
     fn describe_notebook_view(&self, descriptions: &mut ControlDescriptions) {
@@ -67,23 +73,5 @@ impl NotebookShell {
                 problem: None,
             });
         }
-    }
-}
-
-impl NotebookShell {
-    fn mark_focused(&self, descriptions: ControlDescriptions) -> ControlDescriptions {
-        let focused = self.keyboard_focus.focused();
-        if focused == self.keyboard_focus.main() {
-            return descriptions;
-        }
-        let mut marked = ControlDescriptions::default();
-        for description in descriptions.as_slice() {
-            let mut description = description.clone();
-            if description.id == focused {
-                description.states = description.states.with(ControlState::Focused);
-            }
-            marked.push(description);
-        }
-        marked
     }
 }
