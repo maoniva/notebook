@@ -7,6 +7,7 @@ mod leaf_document;
 mod list;
 mod node;
 mod property;
+mod row_swipe;
 mod scrolled;
 mod style;
 mod view;
@@ -19,6 +20,7 @@ pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf_context::LeafContext;
 pub use list::{ListLook, ListRows, RowReveal, list, rows_as_f64};
 pub use property::Property;
+pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{

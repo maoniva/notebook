@@ -16,6 +16,7 @@ use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::drawn_in_steps::{check_drawn_in, written_rect};
 use crate::script::focus_ring_checks::check_focus_drawn;
+use crate::script::haptic_steps::ScriptHaptics;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::pointer_place::{PointerPlace, PointerStep};
 use crate::script::run::described_checks::{
@@ -29,13 +30,14 @@ use crate::script::touch_steps::{Finger, TouchStep};
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
 /// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, and what the app describes. The steps about notes fail. The reactive values' time limit reads a
+/// the wheel, keys, fingers, the haptics asked for, and what the app describes. The steps about notes fail. The reactive values' time limit reads a
 /// stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     last_refresh_drew: Option<bool>,
     last_outcome: Option<EventOutcome>,
     clipboard: Option<ClipboardContent>,
+    haptics: ScriptHaptics,
 }
 
 impl ControlsRun {
@@ -49,6 +51,7 @@ impl ControlsRun {
             last_refresh_drew: None,
             last_outcome: None,
             clipboard: None,
+            haptics: ScriptHaptics::default(),
         };
         run.host.take_requests();
         run
@@ -98,6 +101,7 @@ impl ControlsRun {
             }
             InputStep::Wait(duration) => {
                 self.host.advance_time(*duration);
+                self.haptics.wait(*duration);
                 return Ok(());
             }
             InputStep::AppArea(size) => {
@@ -195,6 +199,7 @@ impl ControlsRun {
                 ))
             }
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
+            Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             _ => Err(not_on_a_page()),
         }
@@ -277,9 +282,9 @@ impl ControlsRun {
 
     fn answer_clipboard(&mut self) {
         loop {
-            let services: Vec<_> = self
-                .host
-                .take_requests()
+            let requests = self.host.take_requests();
+            self.haptics.take_requests(&requests);
+            let services: Vec<_> = requests
                 .into_iter()
                 .filter_map(|request| match request {
                     HostRequest::Service { id, service } => Some((id, service)),

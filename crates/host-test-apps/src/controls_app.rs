@@ -34,7 +34,8 @@ pub const LIST_PAGE_ROOM: f32 = 8.0;
 pub enum ControlsPage {
     /// A list labelled "Rows" of [`LIST_PAGE_ROWS`] rows down the app area's left side, [`LIST_PAGE_WIDTH`] wide,
     /// with the keyboard's focus. Row `n`, from 1, reads "Row n" over "Second line n". A press or Return on a row
-    /// marks it and reveals it.
+    /// marks it and reveals it, and a finger's swipe to the right past its threshold writes "Swipe pressed" into its
+    /// second line.
     List,
     /// A menu button labelled "Fruit" at the app area's top left, [`crate::MENU_BUTTON`], whose menu, labelled
     /// "Fruit" too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
@@ -190,6 +191,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
             let label = match action {
                 ListPageRowAction::Pin => "Pin",
                 ListPageRowAction::Remove => "Remove",
+                ListPageRowAction::Swipe => "Swipe",
             };
             model
                 .row_second_lines

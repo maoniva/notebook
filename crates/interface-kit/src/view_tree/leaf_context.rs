@@ -49,6 +49,12 @@ impl<A> KitRequests<A> {
         }
     }
 
+    pub(crate) fn play_haptic(&mut self, haptic: Haptic) {
+        if self.plays_haptics {
+            self.ask(ServiceRequest::PlayHaptic(haptic));
+        }
+    }
+
     pub(crate) fn request(&mut self, request: HostRequest) {
         self.host_requests.push(request);
     }

@@ -29,6 +29,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         };
         self.tree.set_hovered(point, false);
         let down = pointer.phase == PointerPhase::Down;
+        if !down && self.follow_row_hold(pointer, time) {
+            return true;
+        }
         if down
             && pointer.button == Some(PointerButton::Secondary)
             && !taken_by_wrapped
@@ -62,6 +65,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 return true;
             }
             self.pointer_holder = None;
+        }
+        if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
+            return true;
         }
         let Some((action, haptic)) = self.tree.press_at(point) else {
             return false;

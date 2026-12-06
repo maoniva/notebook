@@ -30,6 +30,7 @@ use crate::view_tree::wrapped::WrappedControl;
 mod drag_events;
 mod event_kinds;
 mod leaf_events;
+mod row_holds;
 
 use event_kinds::{is_about_the_app, is_about_the_host, is_scroll};
 
@@ -91,6 +92,7 @@ pub struct KitApp<M, V, A> {
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
     dragging: Option<Dragging<A>>,
+    row_hold: Option<row_holds::RowHold>,
     root_scope: ScopeOwner,
 }
 
@@ -152,6 +154,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             lent_document: None,
             drawn_again: Vec::new(),
             dragging: None,
+            row_hold: None,
             root_scope,
         }
     }
@@ -343,6 +346,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         set_current_frame_time(self.frame_time, event.time);
         let revision_before = revision();
         self.take_written_text_input();
+        self.take_finger_held(event.time);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
             self.requests

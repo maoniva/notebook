@@ -261,12 +261,19 @@ impl<A: Clone + 'static> Node<A> {
         inside.edit(|description| description.rect = clipped_to(description.rect, region));
         if let Some(list) = &self.list {
             list.describe_rows(own_id == Some(focused), &mut inside);
+            if let Some(scroller) = &self.scroller {
+                let content_origin = Point::new(
+                    place.x,
+                    place.y - geometry::pixels_from_f64(scroller.offset()),
+                );
+                list.describe_swipe(content_origin, region, &mut inside);
+            }
         }
         descriptions.append(inside);
     }
 }
 
-fn clipped_to(rect: Rect, region: Rect) -> Rect {
+pub(super) fn clipped_to(rect: Rect, region: Rect) -> Rect {
     let left = region.origin.x;
     let right = left + region.size.width;
     let top = region.origin.y;

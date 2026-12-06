@@ -8,6 +8,7 @@ use reactive_values::{Reactive, ValueData, scope};
 
 use crate::theme::Theme;
 use crate::view_tree::property::Property;
+use crate::view_tree::row_swipe::{RowSwipe, RowSwiping, draw_swipe_picture};
 use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;
@@ -184,6 +185,13 @@ where
 pub struct RowsParts<A> {
     pub source: Rc<dyn RowSource<A>>,
     pub sizes: ListSizes,
+    pub swiping: Rc<RowSwiping>,
+}
+
+/// A list's swipe of a row, and whether its rows can be swiped now.
+pub struct RowSwipeParts<A> {
+    pub swipe: RowSwipe<A>,
+    pub swipes: Box<dyn Fn() -> bool>,
 }
 
 /// What the kit keeps of a list for its scroll view: its rows, their sizes, and the app's marked and revealed rows.
@@ -192,6 +200,8 @@ pub struct ListParts<A> {
     pub sizes: ListSizes,
     pub marked: Option<Box<dyn Fn() -> Option<u64>>>,
     pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
+    pub swiping: Rc<RowSwiping>,
+    pub swipe: Option<RowSwipeParts<A>>,
 }
 
 /// A list of rows of one height, by key, in a scroll view, of which only the rows in view are set up.
@@ -220,10 +230,13 @@ where
         data: RefCell::new(HashMap::new()),
     });
     let sizes = ListSizes::of(&Theme::LIGHT, look);
-    let mut content = View::new("placed rows", Style::COLUMN, Vec::new());
+    let swiping = Rc::new(RowSwiping::new());
+    let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
+        .draw_from(swiping.shown(), draw_swipe_picture);
     content.rows = Some(RowsParts {
         source: Rc::clone(&source),
         sizes,
+        swiping: Rc::clone(&swiping),
     });
     let options = ScrollViewOptions {
         scroller: look.scroller,
@@ -237,6 +250,8 @@ where
         sizes,
         marked: None,
         revealed: None,
+        swiping,
+        swipe: None,
     });
     view
 }
@@ -266,6 +281,26 @@ impl<A> View<A> {
             .as_mut()
             .expect("only a list reveals a row")
             .revealed = Some(Box::new(move || revealed.read_with(|revealed| *revealed)));
+        self
+    }
+
+    /// A finger's swipe to the right on a row, while a property says the rows can be swiped, uncovers `swipe`'s
+    /// picture, and letting go past its threshold sends its action. The row follows the finger once it has gone 12 to
+    /// the right, further sideways than up or down; once it has moved 36 the picture shows in the middle of the room it
+    /// uncovers, and past 92 the picture turns destructive, a haptic says that letting go now acts, and the row follows
+    /// only 0.35 of the finger's further distance. Either way the row springs back on the theme's row return spring.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn row_swipe(mut self, swipe: RowSwipe<A>, swipes: impl Property<bool>) -> Self {
+        let list = self.list.as_mut().expect("only a list's rows are swiped");
+        list.swiping.set_look(swipe.label, swipe.picture);
+        list.swipe = Some(RowSwipeParts {
+            swipe,
+            swipes: Box::new(move || swipes.read_with(|swipes| *swipes)),
+        });
         self
     }
 

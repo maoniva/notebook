@@ -90,7 +90,7 @@ pub use text_field::{
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
-    LeafContext, Length, ListLook, ListRows, Placing, Property, RowReveal, ScrollViewOptions,
-    Style, TextLook, View, WrappedControl, WrappedShared, animation, button, column, component,
-    leaf, list, row, scroll_view, shown_when, text, wrapped,
+    LeafContext, Length, ListLook, ListRows, Placing, Property, RowReveal, RowSwipe,
+    ScrollViewOptions, Style, TextLook, View, WrappedControl, WrappedShared, animation, button,
+    column, component, leaf, list, row, scroll_view, shown_when, text, wrapped,
 };

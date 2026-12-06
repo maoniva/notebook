@@ -435,7 +435,18 @@ by the ticket that builds it.
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row.
   - **A press** on a row sends `on_press(key)` unless a view inside the row takes it, such as one of its actions; a
-    secondary press sends `on_menu(key, point)`. A view in a row built with `.shown_while_row_hovered()` is drawn,
+    secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
+    let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
+    (#334). A finger held still on a row, within 10 of where it went down, for 500 ms sends `on_menu(key, point)` where
+    it went down, and lifting it then presses nothing.
+  - **A swipe** (#334), through `.row_swipe(RowSwipe { label, picture, action }, swipes)`, while the property `swipes`
+    is true: a finger down on a row, not on an action in it, that moves 12 to the right, further sideways than up or
+    down, moves the row by its place in the list, so the list draws again and the row does not. Once the row has moved
+    36 the swipe's picture shows in the middle of the room it uncovers, in the secondary ink, described as text labelled
+    `label`, the control `list swipe` with the row's key as its part; past 92 it turns destructive, a host that plays
+    haptics is asked for `Armed`, and `Disarmed` when it comes back, and the row follows only 0.35 of the finger's
+    further distance. Lifted past 92 it sends `action(key)`; either way the row springs back on the theme's row return
+    spring. A row moved by a swipe is placed at a whole device pixel, as every view is. A view in a row built with `.shown_while_row_hovered()` is drawn,
     described and pressed only while the pointer is over its row, and keeps its room either way.
   - **Keys**, while the list has the focus: the keys move a row of the list's own, starting at the marked row or the
     first row in view, scrolled whole into view at once and ringed; Down and Up, Home and End, and Page Down and

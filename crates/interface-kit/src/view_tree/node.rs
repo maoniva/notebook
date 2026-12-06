@@ -31,7 +31,8 @@ mod wrapped_controls;
 pub use focus_and_keys::{Described, KeyTaken};
 use layering::NodeLayering;
 pub use laying_out::{ParentPlace, compute_layout};
-use rows::{NodeList, NodeRows};
+pub use rows::NodeList;
+use rows::NodeRows;
 use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
