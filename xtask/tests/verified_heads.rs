@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -57,7 +58,7 @@ fn command_in(folder: &Path, program: &str) -> Command {
         std::env::var("PATH").unwrap_or_default()
     );
     let mut command = Command::new(program);
-    command
+    in_folder_repository(&mut command)
         .current_dir(folder.join("work"))
         .env("PATH", path)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -72,7 +73,7 @@ fn command_in(folder: &Path, program: &str) -> Command {
 }
 
 fn git(work: &Path, arguments: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = in_folder_repository(&mut Command::new("git"))
         .args(arguments)
         .current_dir(work)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
