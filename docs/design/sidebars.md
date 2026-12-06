@@ -32,7 +32,7 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 | Crate | Owns |
 |---|---|
 | `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the pan, the drag of an edge, and what it asks of the host's window. It holds no Notebook type, so it says left and right, never notes and info. |
-| `notebook-notes-sidebar`, new, layer 4 | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the kit's controls, each naming an action. |
+| `notebook-notes-sidebar`, new, layer 4 | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the kit's controls, each naming an action, and since #334 a function returning the kit's views ("The notes sidebar as views"). |
 | `notebook-info-sidebar`, new, layer 4 | What the info sidebar shows: where each note's header sits beside its note, and the header's lines. |
 | `notebook-editor` | The fields this note adds to the interface model and the actions that change them. |
 | `notebook-app` | Keeps one `Sidebars`, hands each part its rectangle, routes input, and saves what a device keeps. |
@@ -188,10 +188,56 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
   `PointerShape::ResizeSideways`.
 - A sidebar that is closed and settled builds nothing: no rows, no headers, no reads from storage.
 
+### The notes sidebar as views
+
+Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar(props)` is a function
+that returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope,
+between the wrapped screens of the notebook view and the sidebars under it and the toolbar, the keyboard's focus,
+the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
+
+- **What it holds**, in the order it draws: the note list, which is the kit's list of rows by key with four lists
+  of which one shows, the notebook's notes or the notes found, each for a mouse or a finger; the notebook switcher;
+  the header's Note Order button; New Note's circle on the strip; New Note; and the search field. The whole fades
+  with the chrome through its group numbers.
+- **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and
+  frame's advance, which are the looks (`NotesSidebarLook`, with the header's buttons, New Note's circle, whether the
+  note order menu is open, the search field's place and the opacity; `SwitcherLook`; `NoteListLook`), the note
+  list's rows, its marked, revealed and gliding rows, its scrolled place and the search text; the search's worker
+  value; and plain functions that make the actions its presses, row actions and edits send.
+- **The search field** is the kit's text field following the interface model's search text
+  (`text_field_following`), with the magnifying glass, the placeholder "Search" and a clear button while it holds
+  text, clipped to what shows of the sidebar. Each edit sends the field's text, which the shell applies as `Search`.
+  Escape empties the search, or gives the focus back to the notebook view while it is empty. When an action empties
+  the search text, as New Note does, the field follows the value and the focus leaves it for the notebook view.
+- **The search** is a worker value, made by `notebook-app` in the root's scope with `worker_on`, whose inputs are the
+  search text, the current notebook, the note order, and a count the shell raises when the notes may have changed
+  under the search, such as after a save. Its request waits until the shell, after the next stamp, sends the
+  library's search to the storage thread (ADR 0008); when the reply comes the shell answers the request with the
+  notes found in the note order, each with its note preview, its snippet and the place of its hit. The note list
+  shows exactly the rows the worker value holds: its answer once ready, and while a newer request is pending the
+  rows it held, so typing never waits for the search and the list keeps its last rows until the answer comes. An
+  answer to a request a newer one overtook is dropped. An empty search text is answered at once with no search, and
+  the list shows the notebook's notes.
+- **Described** inside the group "Notes Sidebar", which the shell describes with the sidebar. The header's buttons
+  and the search field are described before the note list, though they draw over its rows on the strip, so the focus
+  goes from the header's buttons to the search field, the note list and the notebook switcher, as before. The shell
+  keeps the keyboard's focus and its order, which the kit's focus follows, and follows the focus a view takes, such
+  as by a press on the search field.
+- **Text input.** The search field holds its own text input document, which the kit lends the host while the field
+  has the focus. The shell starts the notebook view's text input only while the notebook view has the focus. As the
+  focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
+  first, replaces the session. While a dialog shows, the shell tells the views that it has the focus, so the field's
+  text input stops and the dialog's starts.
+- **What stays the shell's.** Where each part lies, the note list's rows and the keys of the header's buttons, which
+  it stamps as looks, and the menus the header's button, a row and the notebook switcher open, and the dialogs,
+  which stay wrapped controls until #339 (`docs/not-yet.md`). The views lay out at whole pixels, so each part lies at
+  the whole pixel nearest the place the shell gives it.
+
 ### The header
 
 Built by #135 in `notebook-notes-sidebar` as `NotesSidebarHeader`, in the header band at the top of the notes
-sidebar:
+sidebar. Since #334 `NotesSidebarHeader` places the buttons and holds the note order menu, and each button is a view
+that draws the kit's header button, takes its press and describes it:
 
 - **A New Note button** at its trailing end, 8 in from the sidebar's inner edge, at the same height as the button
   that opens the sidebar, so 12 from the top, or level with the window's own buttons where the platform draws
@@ -208,7 +254,8 @@ sidebar:
 
 ### The note list
 
-Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/controls.md`, "The list"):
+Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/controls.md`, "The list"). Since
+#334 `NoteList` works out the rows and the places, and the views of `note_list` draw them and take their presses:
 
 - **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to 30 above its foot, at the
   sidebar's whole width, with 4 kept clear above the first row and 8 below the last. The count line sits in the
@@ -556,9 +603,9 @@ person presses one.
 | Each sidebar's progress and spring, `column_left`, a swipe or pan under way, a drag of an edge | `Sidebars` | Motion and gestures; what they mean reaches the model as `SettleSidebars` |
 | The sidebars' widths | `Sidebars`, saved by the shell | No rule reads them but the layout, as with the window's place |
 | The note list's scrolled place, its row under the pointer, the row the keyboard is on, a row being swiped, a reveal of the marked row not yet made | The note list | Private to a control |
-| The search field's caret, selection and composing text | The kit's text field, which sends `Search` as its text changes | The field is a text input document of its own (ADR 0007); the model holds only what is searched for |
+| The search field's caret, selection and composing text | The kit's text field, whose edits the shell applies as `Search` | The field is a text input document of its own (ADR 0007); the model holds only what is searched for |
 | An open menu, an open dialog and the name typed in it, the calendar and the month it shows | The kit's controls | They end in an action or in nothing |
-| The search hits, the rows read for the note list | The shell | Caches of what storage answered |
+| The notes found, the rows read for the note list | The search's worker value, made by `notebook-app` ("The notes sidebar as views"), and the shell | Caches of what storage answered |
 | The found word of the search hit opened last, marked in the notebook view | The shell | A mark drawn over the content, let go of when the search text changes ("Opening a search hit") |
 | Which note is being read, whose row is marked | Worked out from the notebook view each frame | It follows the viewport, which is outside the model |
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
