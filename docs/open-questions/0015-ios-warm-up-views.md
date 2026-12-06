@@ -11,12 +11,13 @@ refreshes. Two steps, the new note control and the controls hovered, held and on
 20 of them are the sidebars' slides of Linux and the Mac, which may not show what a pan of the strip shows on iOS.
 
 **What #517 settled** (6 December 2026, `docs/speed-measurements.md`, "The warm-up's looks a step each in the
-simulator"): a host whose pointer is a finger leaves the hovered looks out, and the two costly views are a step for
-each look, the cheap views first. The steps after an install still take about 0.62 s in all, since the time is
-Metal compiling programs, and the slowest step, the toolbar with its controls on, 399 to 419 ms, is almost all the
-toolbar's shadow, one draw of 370 to 383 ms that no split can shorten. The notes sidebar's first opening stays about
-48 ms. What is left open is the slides of the strip that a pan shows on iOS, and whether a shadow drawn another way
-would compile faster.
+simulator"): where the pointer is a finger, the warm-up draws only the looks a finger shows, the new note row fading
+and pulled on, and none hovered or held; the two costly views are a step for each look, the cheap views first. The
+steps after an install still take about 0.6 s in all, since the time is Metal compiling programs. Each step still over
+a refresh is made of draws that each take over a refresh alone, so no split of the views brings it under one; the
+floor is the toolbar's shadow, one draw of 284 to 337 ms, in a step of 356 to 421 ms. The notes sidebar's first
+opening stays about 48 ms. What is left open is the slides of the strip that a pan shows on iOS, and whether a shadow
+drawn another way would compile faster.
 
 **The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through, and draw the
 shadows of the toolbar and the new note control in a way that compiles faster.
@@ -24,11 +25,11 @@ shadows of the toolbar and the new note control in a way that compiles faster.
 **For it:**
 
 - Views that show what a pan shows could take the rest of the first opening's stutter away.
-- The toolbar's shadow alone blocks the main thread for about 0.38 s after an install.
+- The toolbar's shadow alone blocks the main thread for about 0.3 s after an install.
 
 **Against it:**
 
-- The app's warm-up list would branch on the host, where today it branches only on whether the pointer hovers.
+- The app's warm-up list would branch on the host, where today it branches only on whether the pointer is a finger.
 - A shadow drawn another way must still look the same, on every host.
 - The simulator is not a phone: on the iPhone the steps and the stutter may be smaller or larger, and nothing is
   measured there yet.
