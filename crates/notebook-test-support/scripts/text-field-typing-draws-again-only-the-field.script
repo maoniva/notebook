@@ -1,0 +1,21 @@
+# On the field page, the kit's text field draws again only itself when a letter is typed into it: the words below it,
+# which say what Return or Escape last did, read nothing that typing changes. Return draws those words again, and the
+# field too, since a key now shows the keyboard's focus around it.
+controls field
+host linux desktop
+app area 400 by 300
+
+refresh
+expect frame
+force frame
+expect nothing drawn again
+type "f"
+refresh
+expect frame
+expect drawn again name field
+type "ig"
+refresh
+expect drawn again name field
+press key return
+refresh
+expect drawn again name field, said

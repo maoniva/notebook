@@ -1,0 +1,154 @@
+use geometry::Point;
+use host_contract::{
+    EventOutcome, HostRequest, HostTime, InputSelection, PointerButton, PointerEvent, PointerPhase,
+    TextCommand, TextInputDocument, TextInputRequest,
+};
+use reactive_values::revision;
+
+use crate::keyboard_focus::FocusCause;
+use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::leaf_context::LeafContext;
+use crate::view_tree::leaf_document::LeafDocument;
+
+impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+    /// The selection of the focused leaf's text input document, in UTF-8 bytes of its text, for an app that reads a
+    /// field's own state, such as a test app's.
+    #[must_use]
+    pub fn focused_text_selection(&self) -> Option<InputSelection> {
+        let (leaf, _) = self.tree.focused_leaf(self.focus.focused())?;
+        leaf.text_input().map(|document| document.selection())
+    }
+
+    pub(super) fn route_pointer(
+        &mut self,
+        pointer: &PointerEvent,
+        time: HostTime,
+        taken_by_wrapped: bool,
+    ) -> bool {
+        let point = match pointer.phase {
+            PointerPhase::Leave | PointerPhase::Cancel => None,
+            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down | PointerPhase::Up => {
+                Some(pointer.position)
+            }
+        };
+        self.tree.set_hovered(point);
+        let pressed =
+            pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary);
+        let Some(point) = point.filter(|_| pressed) else {
+            return self.pointer_to_holder(pointer, time);
+        };
+        self.pointer_holder = None;
+        self.focus.pointer_pressed();
+        if taken_by_wrapped {
+            return false;
+        }
+        if let Some(control) = self.tree.focus_taker_at(point) {
+            self.focus.move_to(control, FocusCause::Pointer);
+            self.follow_text_input();
+        }
+        if let Some((leaf, place)) = self.tree.leaf_at(point) {
+            self.pointer_holder = Some((leaf, place));
+            if self.pointer_to_holder(pointer, time) {
+                return true;
+            }
+            self.pointer_holder = None;
+        }
+        let Some((action, haptic)) = self.tree.press_at(point) else {
+            return false;
+        };
+        self.requests.press(action.clone(), haptic);
+        true
+    }
+
+    fn pointer_to_holder(&mut self, pointer: &PointerEvent, time: HostTime) -> bool {
+        let Some((leaf, place)) = self.pointer_holder.clone() else {
+            return false;
+        };
+        if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
+            self.pointer_holder = None;
+        }
+        let own_pointer = PointerEvent {
+            position: Point::new(pointer.position.x - place.x, pointer.position.y - place.y),
+            ..*pointer
+        };
+        leaf.pointer(
+            &own_pointer,
+            time,
+            &mut LeafContext::new(&mut self.requests, &leaf, place),
+        ) == EventOutcome::Handled
+    }
+
+    pub(super) fn route_text_command(&mut self, command: TextCommand) -> bool {
+        let Some((leaf, place)) = self.tree.focused_leaf(self.focus.focused()) else {
+            return false;
+        };
+        leaf.text_command(
+            command,
+            &mut LeafContext::new(&mut self.requests, &leaf, place),
+        ) == EventOutcome::Handled
+    }
+
+    pub(super) fn follow_text_input(&mut self) {
+        let focused = self.focus.focused();
+        let content_type = self
+            .tree
+            .focused_leaf(focused)
+            .and_then(|(leaf, _)| leaf.text_input_content_type());
+        let taking = content_type.map(|_| focused);
+        if taking == self.text_input_leaf {
+            return;
+        }
+        if self.text_input_leaf.is_some() {
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::Stop));
+        }
+        if let Some(content_type) = content_type {
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::Start {
+                    content_type,
+                    scroller: None,
+                }));
+        }
+        self.text_input_leaf = taking;
+        self.lent_document = None;
+    }
+
+    pub(super) fn take_written_text_input(&mut self) {
+        let Some(document) = self.lent_document.take() else {
+            return;
+        };
+        if !document.written {
+            return;
+        }
+        let revision_before = revision();
+        document.leaf.text_input_written(&mut LeafContext::new(
+            &mut self.requests,
+            &document.leaf,
+            document.place,
+        ));
+        self.apply_sent_actions();
+        if revision() != revision_before {
+            self.want_frame();
+        }
+    }
+
+    pub(super) fn lend_text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
+        let lent = self
+            .tree
+            .focused_leaf(self.focus.focused())
+            .filter(|(leaf, _)| leaf.text_input_content_type().is_some());
+        let Some((leaf, place)) = lent else {
+            return self.tree.text_input();
+        };
+        let written = self
+            .lent_document
+            .as_ref()
+            .is_some_and(|document| document.written);
+        let document = self.lent_document.insert(LeafDocument {
+            leaf,
+            place,
+            written,
+        });
+        Some(document)
+    }
+}

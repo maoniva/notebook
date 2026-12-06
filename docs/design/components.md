@@ -197,8 +197,16 @@ moves from the leaf's own coordinates into the app area; no other request's plac
 services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked and where it was
 then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place, and is taken
 whether or not it is; any other host event goes on to the wrapped controls, the views and the app's
-`other_events`. The pointer and the text input document come with the
-first leaf that takes them (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through
+`other_events`.
+
+With the text field (#333) the trait also takes the pointer, in its own coordinates: a press of the primary button
+when the leaf is the topmost view under it that takes the pointer, and, once it used that press, every pointer event
+until the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
+command from the platform while it has the focus, the host's state when the host starts the app or its state changes
+(`follow_host`), and may say what lies under a point (`hit_kind`), over the view's own. A leaf that holds a text input
+document says what it types (`text_input_content_type`) and lends the document through a `RefMut`
+(`text_input`), and is told through `text_input_written`, with a context, when the host wrote to it. A leaf's
+`ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through
 `text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and measures it again.
 
 ## The node
@@ -241,8 +249,11 @@ app area's size.
   not taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the
   focused control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then,
   for Return or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to
-  `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab,
-  Escape off the main control, or Left and Right in a group of buttons. A key the focused view took draws the focus.
+  `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab or
+  Left and Right in a group of buttons. Escape is the exception (#333): it goes to the views first, and gives the
+  focus back to the main control only when none took it, so a text field cancels with it and keeps the focus. A view
+  marked `focused_at_start` has the focus when the app starts. A control inside a text field, such as its clear
+  button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus.
   A press of the primary button stops drawing the focus, and when no wrapped control took it and the topmost view
   under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no
   wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds whether it
@@ -273,12 +284,23 @@ an action. An action is applied at once and the values stamped after it, so the 
 The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and after
 a frame while any leaf is not still, or when a worker value took in an answer on the host's wake. The frame's time is a
 reactive value, written before each frame, that a view's drawing reads through its context. `drain_requests` gives the
-views' requests and the wrapped controls', and `text_input` still comes from the wrapped controls alone.
+views' requests and the wrapped controls'.
 
 ## Text input
 
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
-from it (ADR 0007). A dialog's field gets the platform's text input as the notebook view does.
+from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
+does.
+
+As built (#333): after each event, and after a press moved the focus before the leaf takes the press, the kit starts
+the host's text input with the focused leaf's content type when that leaf holds a document, stops it when the focus
+leaves such a leaf, and stops and starts it again when the focus moves from one to another. `text_input` lends the
+focused leaf's document, wrapped so that its rectangles are moved from the leaf's own coordinates into the app area and
+a point the host gives is moved back; while no such leaf has the focus it answers from the wrapped controls, as before.
+The wrapper notes whether the host wrote to the document, through a replacement, composition, the end of one or the
+selection, and when the host next takes the app's requests the kit gives that leaf `text_input_written` with a
+context, applies the actions it sent, and asks for a frame if a value changed. A leaf that changes itself, such as on
+a key, tells the host through a `TextInputRequest::Changed` of its own.
 
 ## Describing
 
@@ -319,6 +341,18 @@ by the ticket that builds it.
 - **The button** (#327): a row around a text of its label, padded and rounded by the theme's sizes, filled with the
   theme's row fill, or its hovered fill while the pointer is over it, and with the control hit kind; it sends its action
   with `on_press`.
+- **The text field** (#333): `text_field(name, label, look, events)` holds today's `TextField`
+  (`docs/design/controls.md`, "The text field"), with its shapes, placeholder, clear button, keys, clipboard and
+  one-line text, as a leaf described as `name` with part 0. It is as tall as the theme's text field, and as wide as
+  its style says. It takes the focus on a press, and its text input document is the field's own, so typing, an input
+  method's composition with its surrounding text and caret, and the platform's selection reach it while it has the
+  focus. It makes its actions through `TextFieldEvents`, two plain functions: `edited`, given its text after every
+  change of it, typed, composed, pasted, cut or cleared, and `finished`, given `FieldEnd` for Return or Escape. It
+  asks the host for the clipboard through its context and takes the paste in its reply. It follows the host's pointer
+  kind for its theme, and whether the host draws the caret and the selection. Its drawing reads a reactive count of
+  its changes, its theme and whether it is focused, so typing draws again only the field; the field's text is its own,
+  and the app cannot set it (`docs/not-yet.md`). Over its text it says the text hit kind, and the control hit kind
+  elsewhere.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's

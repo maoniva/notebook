@@ -15,6 +15,7 @@ mod sidebar_strip;
 mod sidebar_swipe;
 mod sidebars;
 mod support;
+mod text_field_views;
 mod view_tree;
 mod view_tree_keys;
 mod wrapped_views;

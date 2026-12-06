@@ -2,6 +2,8 @@ use geometry::Insets;
 use interface_kit::{Alignment, Length, Role, Style, TextLook, View, button, column, row, text};
 use reactive_values::{Reactive, Readable, derived};
 
+use crate::controls_app::ControlsAction;
+
 /// A button of the page of views.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewsButton {
@@ -9,13 +11,6 @@ pub enum ViewsButton {
     First,
     /// The button "Second".
     Second,
-}
-
-/// What the page of views does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ViewsAction {
-    /// A button was pressed.
-    Pressed(ViewsButton),
 }
 
 const BUTTON_STYLE: Style = Style {
@@ -35,7 +30,7 @@ fn pressed_words(pressed: Option<ViewsButton>) -> String {
 }
 
 /// The page of views: two buttons in a row, described as buttons, and the words that say which was pressed last.
-pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
+pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ControlsAction> {
     let shown_words = derived("pressed words", move || pressed_words(pressed.get()));
     column((
         row((
@@ -43,12 +38,12 @@ pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
                 .named("first button")
                 .describe(Role::Button, "First")
                 .style(BUTTON_STYLE)
-                .on_press(ViewsAction::Pressed(ViewsButton::First)),
+                .on_press(ControlsAction::Pressed(ViewsButton::First)),
             button("Second")
                 .named("second button")
                 .describe(Role::Button, "Second")
                 .style(BUTTON_STYLE)
-                .on_press(ViewsAction::Pressed(ViewsButton::Second)),
+                .on_press(ControlsAction::Pressed(ViewsButton::Second)),
         ))
         .style(Style {
             gap: 8.0,

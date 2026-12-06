@@ -16,6 +16,7 @@ use crate::view_tree::view::{ShownWhen, View, ViewDescription};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
+mod leaf_input;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
@@ -43,6 +44,7 @@ pub struct Node<A> {
     description: Option<ViewDescription>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
+    focused_at_start: bool,
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
@@ -144,6 +146,7 @@ impl<A: Clone + 'static> Node<A> {
             description,
             hit_kind,
             shown_when,
+            focused_at_start,
             scope,
             scope_owners,
             ..
@@ -182,6 +185,7 @@ impl<A: Clone + 'static> Node<A> {
             description,
             hit_kind,
             shown_when,
+            focused_at_start,
             scope,
             layout_id: None,
             layout_children: Vec::new(),
@@ -386,6 +390,11 @@ impl<A: Clone + 'static> Node<A> {
             .iter()
             .rev()
             .find_map(|child| child.hit_kind_at(point))
+            .or_else(|| {
+                self.leaf
+                    .as_ref()
+                    .and_then(|leaf| leaf.hit_kind(self.in_own_coordinates(point)))
+            })
             .or(self.hit_kind)
     }
 

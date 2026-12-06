@@ -2,10 +2,13 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
     TextInputDocument,
 };
-use interface_kit::{ControlDescriptions, DescribesControls, KitApp, KitParts, View, wrapped};
+use interface_kit::{
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, View, wrapped,
+};
 use reactive_values::Reactive;
 
-use crate::views_page::{ViewsAction, ViewsButton, views_page};
+use crate::field_page::{field_page, said_for};
+use crate::views_page::{ViewsButton, views_page};
 use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
@@ -73,54 +76,74 @@ impl ControlsPage {
     }
 }
 
+/// What the pages of views do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ControlsAction {
+    /// A button of the page of views was pressed.
+    Pressed(ViewsButton),
+    /// The field page's text field holds this text after an edit.
+    FieldEdited(String),
+    /// Return or Escape asked the field page's text field to finish.
+    FieldFinished(FieldEnd),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
+    field_text: String,
+    said: String,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
+    said: Reactive<String>,
 }
 
 fn make_values(model: &ControlsModel) -> ControlsValues {
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
+        said: Reactive::new("field said", model.said.clone()),
     }
 }
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
+    values.said.set(model.said.clone());
 }
 
-const fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
+fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     match action {
-        ViewsAction::Pressed(button) => model.pressed = Some(button),
+        ControlsAction::Pressed(button) => model.pressed = Some(button),
+        ControlsAction::FieldEdited(text) => model.field_text = text,
+        ControlsAction::FieldFinished(end) => model.said = said_for(end, &model.field_text),
     }
     model
 }
 
-const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ViewsAction> {
+const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ControlsAction> {
     None
 }
 
-fn root(values: ControlsValues) -> View<ViewsAction> {
+fn root(values: ControlsValues) -> View<ControlsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
+        ControlsPage::Field => field_page(values.said),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
 
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
-/// It runs on the kit's app: the page of views is views, and every other page is one wrapped control.
+/// It runs on the kit's app: the page of views and the field page are views, and every other page is one wrapped
+/// control.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
-    kit: KitApp<ControlsModel, ControlsValues, ViewsAction>,
+    kit: KitApp<ControlsModel, ControlsValues, ControlsAction>,
 }
 
 impl ControlsApp {
@@ -133,6 +156,8 @@ impl ControlsApp {
                 model: ControlsModel {
                     page,
                     pressed: None,
+                    field_text: String::new(),
+                    said: "Nothing Submitted".to_owned(),
                 },
                 make_values,
                 stamp_values,
@@ -146,6 +171,9 @@ impl ControlsApp {
     /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
     #[must_use]
     pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
+        if let Some(selection) = self.kit.focused_text_selection() {
+            return Some(selection);
+        }
         self.kit.wrapped_controls().into_iter().find_map(|control| {
             let control: &dyn std::any::Any = control;
             control

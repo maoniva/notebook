@@ -1,8 +1,11 @@
-use std::cell::RefCell;
+use std::cell::{RefCell, RefMut};
 
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
-use host_contract::{EventOutcome, HostTime, KeyEvent, RequestId, ScrollEvent, ServiceResult};
+use host_contract::{
+    EventOutcome, HitKind, HostState, HostTime, InputContentType, KeyEvent, PointerEvent,
+    RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+};
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
 
@@ -77,10 +80,58 @@ pub trait Leaf<A>: 'static {
         EventOutcome::Ignored
     }
 
+    /// Takes the pointer, in its own coordinates: a press whose point lies on it, when no view over it takes the
+    /// pointer there, and, once it took the press, every move until the pointer is released or cancelled. Says
+    /// whether it used it; a press it uses is the views' presses no more.
+    fn pointer(
+        &self,
+        pointer: &PointerEvent,
+        time: HostTime,
+        context: &mut LeafContext<'_, A>,
+    ) -> EventOutcome {
+        let _ = (pointer, time, context);
+        EventOutcome::Ignored
+    }
+
+    /// Takes an editing command from the platform, such as select all or copy, while it has the keyboard's focus.
+    fn text_command(&self, command: TextCommand, context: &mut LeafContext<'_, A>) -> EventOutcome {
+        let _ = (command, context);
+        EventOutcome::Ignored
+    }
+
     /// Whether a press of the pointer on it gives it the keyboard's focus, as on a text field. The focus goes to the
     /// first control it describes.
     fn takes_focus(&self) -> bool {
         false
+    }
+
+    /// Follows the host's state when the host starts the app and whenever its state changes.
+    fn follow_host(&self, state: &HostState) {
+        let _ = state;
+    }
+
+    /// What lies under `point`, in its own coordinates, unless the view says otherwise.
+    fn hit_kind(&self, point: Point) -> Option<HitKind> {
+        let _ = point;
+        None
+    }
+
+    /// What it types, for a leaf that holds a text input document: the kit starts the host's text input with it
+    /// while the leaf has the keyboard's focus.
+    fn text_input_content_type(&self) -> Option<InputContentType> {
+        None
+    }
+
+    /// Its text input document, in its own coordinates, which the kit lends the host while the leaf has the
+    /// keyboard's focus.
+    fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
+        None
+    }
+
+    /// Takes in what the host wrote to its text input document since the kit lent it, such as by sending an edit;
+    /// the kit calls it when the host next takes the app's requests.
+    fn text_input_written(&self, context: &mut LeafContext<'_, A>) {
+        let _ = context;
     }
 
     /// Takes the host's reply to a service it asked for with [`LeafContext::ask`].
@@ -99,13 +150,13 @@ thread_local! {
     static KIT_FONTS: RefCell<Option<Fonts>> = const { RefCell::new(None) };
 }
 
+/// Runs `work` with the kit's bundled fonts, which every leaf of this thread shares.
+pub fn with_kit_fonts<R>(work: impl FnOnce(&mut Fonts) -> R) -> R {
+    KIT_FONTS.with(|fonts| work(fonts.borrow_mut().get_or_insert_with(Fonts::bundled)))
+}
+
 fn lay_out_line(text: &str, style: ParagraphStyle) -> ParagraphLayout {
-    KIT_FONTS.with(|fonts| {
-        fonts
-            .borrow_mut()
-            .get_or_insert_with(Fonts::bundled)
-            .lay_out_paragraph(Paragraph::plain(text, style), u16::MAX)
-    })
+    with_kit_fonts(|fonts| fonts.lay_out_paragraph(Paragraph::plain(text, style), u16::MAX))
 }
 
 /// How a text view's words look.

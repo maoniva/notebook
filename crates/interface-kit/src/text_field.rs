@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     Capitalize, HostEvent, HostEventKind, HostTime, InputChanges, InputContentType, InputOffset,
-    InputRange, InputSelection, KeyConventions, ReturnKey,
+    InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
@@ -16,7 +16,10 @@ mod applying;
 mod document;
 mod drawing;
 mod editing;
+mod field_view;
 mod pointer;
+
+pub use field_view::{TextFieldEvents, text_field};
 
 const CLICK_DISTANCE: f32 = 4.0;
 
@@ -286,17 +289,25 @@ impl TextField {
             HostEventKind::Pointer(pointer) => {
                 self.take_pointer(pointer, event.time, host.double_click_interval)
             }
-            HostEventKind::Key(key) if self.focused => {
-                let Some(edit) = editing::edit_for_key(key, host.key_conventions) else {
-                    return TextFieldResponse::default();
-                };
-                self.apply(edit)
-            }
+            HostEventKind::Key(key) if self.focused => self.take_key(key, host),
             HostEventKind::TextCommand(command) if self.focused => {
-                self.apply(editing::edit_for_command(*command))
+                self.take_command(*command, host)
             }
             _ => TextFieldResponse::default(),
         }
+    }
+
+    fn take_key(&mut self, key: &KeyEvent, host: FieldHost) -> TextFieldResponse {
+        self.host_draws = (host.draws_caret, host.draws_selection);
+        let Some(edit) = editing::edit_for_key(key, host.key_conventions) else {
+            return TextFieldResponse::default();
+        };
+        self.apply(edit)
+    }
+
+    fn take_command(&mut self, command: TextCommand, host: FieldHost) -> TextFieldResponse {
+        self.host_draws = (host.draws_caret, host.draws_selection);
+        self.apply(editing::edit_for_command(command))
     }
 
     /// Puts `text`, what the clipboard held for a paste the field asked for, in place of the selection.
@@ -326,6 +337,16 @@ impl TextField {
         problem: Option<&str>,
         descriptions: &mut ControlDescriptions,
     ) {
+        self.describe_focused(parent, problem, self.focused, descriptions);
+    }
+
+    fn describe_focused(
+        &self,
+        parent: Option<ControlId>,
+        problem: Option<&str>,
+        focused: bool,
+        descriptions: &mut ControlDescriptions,
+    ) {
         descriptions.push(ControlDescription {
             id: self.id,
             parent,
@@ -333,7 +354,7 @@ impl TextField {
             label: self.label.clone(),
             value: Some(self.text.clone()),
             rect: self.rect,
-            states: ControlStates::NONE.with_if(ControlState::Focused, self.focused),
+            states: ControlStates::NONE.with_if(ControlState::Focused, focused),
             place_in_set: None,
             problem: problem.map(str::to_owned),
         });
