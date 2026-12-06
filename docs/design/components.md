@@ -313,6 +313,20 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
   decides whether to keep the frame while a far place is read; that drawing changes neither the interface model nor
   the library is held by a test (`notebook-app`'s `tests/drawing.rs`), no longer by the drawing's type (ADR 0014).
 
+**Views among wrapped screens (#334).** While a screen moves onto views and the others stay wrapped, a child of the
+root that holds no wrapped control lies among the wrapped screens. So:
+
+- A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
+  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children
+  under it. A pointer pressed on the views stays theirs until it is let go, with every other event going as before.
+- A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
+  under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
+  starts, every wrapped control is offered a `Cancel` of the finger.
+- An app whose wrapped controls keep the keyboard's focus and its order tells the kit through
+  `WrappedControl::keyboard_focus`, which the kit's focus follows before and after each event, so that keys reach the
+  view it names. After each event and before each frame, every wrapped control is told through
+  `WrappedControl::follow_views` what the views describe and the control a view took the focus to, such as by a press.
+
 ## Text input
 
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
