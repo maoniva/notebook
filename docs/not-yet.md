@@ -215,6 +215,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 |---|---|
 | The Mac window's own buttons fading with the chrome. The host contract has no request for it. | `host-contract`, `host-macos` |
 | A hidden chrome region refusing presses. A pen, or a press with no move before it, would press a control it cannot see (`docs/design/sidebars.md`, "When chrome fades"). | `notebook-app` (`sidebars_take_pointer`) |
+| The notes sidebar wholly on views (#334, under way). Its header's buttons are views the shell places, describes and keys through a stamped look; the notebook switcher, the search field and the note list are still the shell's controls. A header button is pressed when the pointer goes down, as every view is, not on its release, and draws no darker look while held. | `notebook-notes-sidebar` (`sidebar_views.rs`), `notebook-app` (`shell/note_list.rs`), `interface-kit` (a press on release) |
 | One open menu held by the app. The notebook switcher, the notes sidebar's header, a note list row and Note Actions each hold their own. | `notebook-app` (`sidebar_menus.rs`), the sidebars' crates |
 | A Note Actions menu or calendar that follows its header. Each stays where it opened when the notebook view scrolls. | `notebook-app` (`note_actions.rs`), `notebook-info-sidebar` |
 | The named actions "new notebook", "rename notebook" and "delete notebook". The dialogs open only from the notebook switcher's menu, with no key or menu bar item. | `notebook-editor`'s action table, `notebook-app` |
