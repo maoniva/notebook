@@ -1090,9 +1090,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
   the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown,
   it scrolls the scroll view from where `UITextView` does, which differs from a selection handle's, and at a
   selection handle's speeds, the same up and down, in place of `UITextView`'s, which race going down
-  (`host_ios::FLOATING_CARET_EDGE_RULES`); whether it is held there is
-  decided at each point the keyboard sends, so a finger that is never still stops the scroll once the text has
-  carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
+  (`host_ios::FLOATING_CARET_EDGE_RULES`); whether it is held there is decided at each point the keyboard sends, so
+  a finger that is never still stops the scroll once the text has carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
   inside the text shown. It departs from `UITextView` in one way: after the text scrolled, a hit test the keyboard asks
   for outside the text shown leaves the caret in the text where it is, so that lifting the finger leaves the caret on
   screen where the person took it, where `UITextView` puts it back near where the hold began. Across notes nothing

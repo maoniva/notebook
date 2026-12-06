@@ -44,9 +44,9 @@ pub const FLOATING_CARET_BOTTOM_BAND: f64 = 14.0;
 ///
 /// It is the curve the owner approved on the phone for a selection handle, and follows it when that is tuned: it
 /// starts at a speed whose lines can be read as they pass, grows gently and stops at one where a paragraph can still
-/// be stopped on. `UITextView` in the simulator scrolls down at 25 points a second for a second and a half and then races to
-/// 10,000, and up at 250 growing to 1,100 (`docs/research/ios-space-bar-caret.md`), which the owner found too slow
-/// going up and much too fast going down.
+/// be stopped on. `UITextView` in the simulator creeps down at 25 to 60 points a second for a second and a half and
+/// then races, 6,000 to 10,000, and scrolls up at 250 to 700 and faster after (`docs/research/ios-space-bar-caret.md`),
+/// which the owner found too slow going up and much too fast going down.
 pub const FLOATING_CARET_EDGE_SCROLL_SPEEDS: [(f64, f64); 4] = HANDLE_EDGE_SCROLL_SPEEDS;
 
 /// The floating caret's edge scrolling: `UITextView`'s bands, and speeds a person can follow.

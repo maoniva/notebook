@@ -247,8 +247,8 @@ the floating caret brought onto the caret in the text at the end. The keyboard k
 now, and is not told of each step. The toolbar, like the edit menu, stays as it was.
 
 At the edges, the app takes from `UITextView`, after the owner tried both on the phone ("Measured again" above),
-where the scroll starts, 13 points above the keyboard's top and 15 below the status bar
-(`host_ios::FLOATING_CARET_EDGE_RULES`), and that the floating caret scrolls with the text, so that a finger that is
+where the scroll starts, 13 points above the keyboard's top and 15 below the status bar, which the host takes as 14
+and 16 (`host_ios::FLOATING_CARET_EDGE_RULES`), and that the floating caret scrolls with the text, so that a finger that is
 never still stops the scroll once the text has carried the floating caret back inside. While the text scrolls, the
 caret in the text is put on the line at the edge, inside the text shown. It departs from `UITextView` in one way:
 after the text scrolled, a hit test the keyboard asks for outside the text shown leaves the caret in the text where it
