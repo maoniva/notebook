@@ -34,17 +34,18 @@ impl NotebookApp {
         if before.map(|before| before.area.keyboard) == Some(state.area.keyboard) {
             return;
         }
-        let keyboard_room = state.area.keyboard.map_or(0, |keyboard| {
-            let covered = state.area.size.height - keyboard.origin.y;
-            whole_pixels_covering(covered) + self.toolbar_reach_below_caret(state)
+        let keyboard_room = state.area.keyboard.map_or(0, |_| {
+            whole_pixels_covering(keyboard_covered_height(state))
+                + self.toolbar_reach_below_caret(state)
         });
         self.keyboard_room = keyboard_room;
+        let notebook_is_dragged = self.notebook_is_dragged();
         let Some(view) = self.view.as_mut() else {
             return;
         };
         view.set_margins_held(state.area.keyboard.is_some());
         view.set_room_below_last_note(keyboard_room);
-        if !keyboard_rose(before, state) {
+        if !keyboard_rose(before, state) || notebook_is_dragged {
             return;
         }
         let viewport = view.viewport_offset()..view.viewport_bottom();
@@ -82,12 +83,13 @@ impl NotebookApp {
     }
 }
 
+fn keyboard_covered_height(state: HostState) -> f32 {
+    state
+        .area
+        .keyboard
+        .map_or(0.0, |keyboard| state.area.size.height - keyboard.origin.y)
+}
+
 fn keyboard_rose(before: Option<HostState>, state: HostState) -> bool {
-    let keyboard_top = |state: HostState| {
-        state
-            .area
-            .keyboard
-            .map_or(state.area.size.height, |keyboard| keyboard.origin.y)
-    };
-    before.is_none_or(|before| keyboard_top(state) < keyboard_top(before))
+    before.is_none_or(|before| keyboard_covered_height(state) > keyboard_covered_height(before))
 }
