@@ -53,6 +53,12 @@ impl NotebookApp {
         }
     }
 
+    pub(super) fn notebook_view_document(&mut self) -> Option<&mut dyn TextInputDocument> {
+        self.text_input
+            .started
+            .then_some(self as &mut dyn TextInputDocument)
+    }
+
     pub(super) fn raise_keyboard(&mut self) {
         if self.text_input.started {
             self.requests

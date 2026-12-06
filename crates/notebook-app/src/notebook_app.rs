@@ -469,9 +469,7 @@ impl App for NotebookApp {
         if self.search_field_has_focus() {
             return self.search_field_document();
         }
-        self.text_input
-            .started
-            .then_some(self as &mut dyn TextInputDocument)
+        self.notebook_view_document()
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
