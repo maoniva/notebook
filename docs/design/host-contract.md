@@ -1164,7 +1164,10 @@ The skeleton also left two scrolling points open, one since settled:
   the rule that a `SetScroller` is not reported back, and none would say `Animating`. Until an animated reveal is
   built and proven in the simulator, the iOS host applies `Reveal` as a `Jump`. The app sends a `Reveal` when a key,
   typing or composing moves the caret out of view, and in each frame in which an on-screen keyboard rising over the
-  caret moves it, so a keyboard's animation brings a `Reveal` with every frame it moves the caret in.
+  caret moves it, so a keyboard's animation brings a `Reveal` with every frame it moves the caret in. It sends none
+  while a finger drags the text, nor when the keyboard rises over a caret that was already under it before the rise,
+  the toolbar's reach above the keyboard counted as under it: the text then stays where the finger left it until a
+  key or typing reveals the caret.
 
 Nothing above affects the desktop host or the test host, so ticket #12 builds them as written.
 

@@ -21,7 +21,8 @@ impl NotebookApp {
         let viewport_offset = view.viewport_offset();
         let revealed_offset = if caret_top < viewport_offset + covered_top {
             caret_top.saturating_sub(covered_top)
-        } else if caret_bottom > viewport_offset + seen_height {
+        } else if caret_below_height_seen_above_keyboard(caret_bottom, viewport_offset, seen_height)
+        {
             caret_bottom.saturating_sub(seen_height)
         } else {
             return;
@@ -74,9 +75,13 @@ impl NotebookApp {
         let Some((_, caret_bottom)) = self.caret_extent(head) else {
             return false;
         };
-        self.view
-            .as_ref()
-            .is_some_and(|view| caret_bottom > view.viewport_offset() + seen_height)
+        self.view.as_ref().is_some_and(|view| {
+            caret_below_height_seen_above_keyboard(
+                caret_bottom,
+                view.viewport_offset(),
+                seen_height,
+            )
+        })
     }
 
     fn height_seen_above_keyboard(&mut self, state: HostState) -> u64 {
@@ -97,6 +102,14 @@ impl NotebookApp {
             caret_top + whole_pixels_at_most_from_zero(caret.size.height),
         ))
     }
+}
+
+const fn caret_below_height_seen_above_keyboard(
+    caret_bottom: u64,
+    viewport_offset: u64,
+    seen_height: u64,
+) -> bool {
+    caret_bottom > viewport_offset + seen_height
 }
 
 fn keyboard_covered_height(state: HostState) -> f32 {

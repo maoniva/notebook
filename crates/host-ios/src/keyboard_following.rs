@@ -26,20 +26,36 @@ pub struct KeyboardMove {
 }
 
 /// A move of the keyboard as UIKit announces it before it starts: where the keyboard's top ends, in the root view's
-/// points, and how long the move lasts with which of UIKit's animation curves.
+/// points, and how long the move lasts with which of UIKit's animation curves, `None` when it names none.
 pub struct AnnouncedMove {
     pub end_top: f64,
     pub seconds: f64,
-    pub curve: usize,
+    pub curve: Option<usize>,
 }
 
 impl AnnouncedMove {
     /// The options that animate a view with the move's curve, which UIKit gives as a `UIViewAnimationCurve` and
-    /// takes back in the bits of `UIViewAnimationOptions` from the sixteenth.
+    /// takes back in the bits of `UIViewAnimationOptions` from the sixteenth: with no curve named, ease in and out,
+    /// the curve numbered 0.
     #[must_use]
     pub const fn animation_options(&self) -> UIViewAnimationOptions {
-        UIViewAnimationOptions(self.curve << ANIMATION_CURVE_FIRST_OPTION_BIT)
+        let curve = match self.curve {
+            Some(curve) => curve,
+            None => 0,
+        };
+        UIViewAnimationOptions(curve << ANIMATION_CURVE_FIRST_OPTION_BIT)
     }
+}
+
+/// What the host did with a notification that the keyboard is about to move.
+pub enum AnnouncedMoveFollowing {
+    /// The announced move's view animates `announced`, from the keyboard's top on screen at `from_top`.
+    Followed {
+        announced: AnnouncedMove,
+        from_top: f64,
+    },
+    /// The notification announces no move to follow, for `reason`, and the announced move's view stops.
+    NotAnnounced { reason: &'static str },
 }
 
 /// Where the on-screen keyboard is, read at each screen refresh while it moves.
@@ -102,13 +118,10 @@ impl KeyboardFollowing {
         }
     }
 
-    /// Animates the announced move's view from where the keyboard is now to the end of `announced`, with its duration
-    /// and curve, in place of any move it was animating: UIKit adds a view's animations together, so the one before
-    /// would otherwise go on moving it.
-    pub fn animate_announced_move(&self, announced: &AnnouncedMove) {
+    fn animate_announced_move(&self, announced: &AnnouncedMove, from_top: f64) {
         let width = self.root.bounds().size.width;
         let at_top = |top: f64| CGRect::new(CGPoint::new(0.0, top), CGSize::new(width, 0.0));
-        let from = at_top(self.top_on_screen());
+        let from = at_top(from_top);
         self.end_announced_move();
         let view = self.announced_move_view.clone();
         let place_at_start = RcBlock::new(move || view.setFrame(from));
@@ -132,12 +145,7 @@ impl KeyboardFollowing {
         self.announced_move_view.layer().removeAllAnimations();
     }
 
-    /// The move of the keyboard `notification` announces, from `UIKeyboardWillChangeFrameNotification`, or why it
-    /// announces none to follow: it gives no end, or its move takes no time.
-    pub fn announced_move(
-        &self,
-        notification: &NSNotification,
-    ) -> Result<AnnouncedMove, &'static str> {
+    fn announced_move(&self, notification: &NSNotification) -> Result<AnnouncedMove, &'static str> {
         let info = notification.userInfo().ok_or("no user info")?;
         // SAFETY: the keys are UIKit's constants, which live as long as the program.
         let (end_key, seconds_key, curve_key) = unsafe {
@@ -156,7 +164,7 @@ impl KeyboardFollowing {
         let end = self.root.convertRect_fromView(end_on_screen, None);
         let number = |key: &NSString| info.objectForKey(key)?.downcast::<NSNumber>().ok();
         let seconds = number(seconds_key).map_or(0.0, |seconds| seconds.doubleValue());
-        let curve = number(curve_key).map_or(0, |curve| curve.unsignedIntegerValue());
+        let curve = number(curve_key).map(|curve| curve.unsignedIntegerValue());
         if seconds <= 0.0 {
             return Err("no duration");
         }
@@ -167,24 +175,24 @@ impl KeyboardFollowing {
         })
     }
 
-    /// Follows the move `notification` announces with the announced move's view, or ends that view's animation when
-    /// it announces none, and says what was done, for the frame log: the happening and its details.
-    pub fn follow_announced_move(&self, notification: &NSNotification) -> (&'static str, String) {
+    /// Follows the move `notification`, from `UIKeyboardWillChangeFrameNotification`, announces, animating the
+    /// announced move's view from where the keyboard is now to the move's end, with its duration and curve, in place
+    /// of any move it was animating: UIKit adds a view's animations together, so the one before would otherwise go on
+    /// moving it. A notification with no end or no duration announces no move to follow, and ends that view's
+    /// animation. Says which it did.
+    pub fn follow_announced_move(&self, notification: &NSNotification) -> AnnouncedMoveFollowing {
         match self.announced_move(notification) {
             Ok(announced) => {
-                let details = format!(
-                    "from={:.1} end={:.1} seconds={:.3} curve={}",
-                    self.top_on_screen(),
-                    announced.end_top,
-                    announced.seconds,
-                    announced.curve
-                );
-                self.animate_announced_move(&announced);
-                ("keyboard move announced", details)
+                let from_top = self.top_on_screen();
+                self.animate_announced_move(&announced, from_top);
+                AnnouncedMoveFollowing::Followed {
+                    announced,
+                    from_top,
+                }
             }
             Err(reason) => {
                 self.end_announced_move();
-                ("keyboard move not announced", reason.to_owned())
+                AnnouncedMoveFollowing::NotAnnounced { reason }
             }
         }
     }
