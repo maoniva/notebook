@@ -70,7 +70,7 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
-pub use scroll_view_activity::ScrollViewActivity;
+pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
 use std::path::PathBuf;
 use std::time::Instant;
 pub use typing_turn::TypingTurn;
@@ -108,7 +108,7 @@ pub struct IosOptions {
     /// scenario. A program that ships gives none.
     pub scene_watcher: Option<Box<dyn SceneWatcher>>,
     /// What the host does so that the first frames draw without a stutter: whether it warms up with the app's
-    /// views once the first frame is presented, one view a step while the scroll view is idle
+    /// views once the first frame is presented, one view a step while the scroll view is settled
     /// ([`ScrollViewActivity`]). Skia keeps no compiled pipelines on Metal, so `keep_pipelines` is not read
     /// (`docs/not-yet.md`).
     pub first_use: FirstUse,

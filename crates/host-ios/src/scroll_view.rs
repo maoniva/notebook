@@ -216,7 +216,7 @@ impl HostScrollView {
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
-        scroll_view.take_warm_up_steps_when_idle();
+        scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
         let center = NSNotificationCenter::defaultCenter();

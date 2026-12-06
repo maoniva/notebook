@@ -88,8 +88,9 @@ impl FrameDrawing {
         self.presents.holds_frame_for_next_refresh()
     }
 
-    /// Whether a frame of the app's was presented since the scene was last seen.
-    pub const fn frame_presented(&self) -> bool {
+    /// Whether the layer shows a frame of the app's that was presented, which it does from the first frame
+    /// presented until a present fails, a frame is drawn in place of the app's or the scene goes.
+    pub const fn has_app_frame_on_screen(&self) -> bool {
         self.last_presented.is_some()
     }
 

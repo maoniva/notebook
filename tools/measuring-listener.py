@@ -104,22 +104,27 @@ def hold(post, drawing_budget, refreshes_budget):
 
 
 FIRST_COLD_OPEN = "milliseconds from the program starting to its first frame presented"
-APP_PART, DRAWING_ON_MAIN_THREAD = 3, 4
 WARM_UP_STEP = re.compile(r"^warm-up drawn: .* ms=([0-9.]+)")
 
 
-def on_main_thread(frame):
-    return frame[APP_PART] + frame[DRAWING_ON_MAIN_THREAD]
+def slowest_on_main_thread(section):
+    columns = section["frame_columns"]
+    app_part, drawing = columns.index("app_part_ms"), columns.index("drawing_on_main_thread_ms")
+    return max(frame[app_part] + frame[drawing] for frame in section["frames"])
 
 
 def first_use(post, frame_log):
     whole = json.loads(pathlib.Path(post).read_text())
     sections = [section for section in whole["sections"] if section["kind"] == "app" and section["frames"]]
-    slowest_ms, slowest_label = max(
-        (max(on_main_thread(frame) for frame in section["frames"]), section["label"]) for section in sections
+    if not sections:
+        sys.exit(f"{post}: no section of the app's has a frame")
+    slowest_ms, slowest_label = max((slowest_on_main_thread(section), section["label"]) for section in sections)
+    first_opening = next(
+        (section for section in sections if section["label"].startswith("pan to the notes sidebar")), None
     )
-    first_opening = next(section for section in sections if section["label"].startswith("pan to the notes sidebar"))
-    opening_ms = max(on_main_thread(frame) for frame in first_opening["frames"])
+    if first_opening is None:
+        sys.exit(f"{post}: no pan to the notes sidebar, so no first opening of it")
+    opening_ms = slowest_on_main_thread(first_opening)
     steps = [float(match.group(1)) for match in map(WARM_UP_STEP.match, pathlib.Path(frame_log).read_text().splitlines())
              if match]
     slowest_step = f", the slowest {max(steps):.1f} ms" if steps else ""
