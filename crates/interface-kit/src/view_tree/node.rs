@@ -10,7 +10,7 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
-use crate::describing::ControlDescriptions;
+use crate::describing::{ControlDescriptions, moved_to_place};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{ShownWhen, View};
@@ -38,6 +38,7 @@ pub struct Node<A> {
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
     rect: Rect,
+    drawn_place: Point,
     _scope_owners: Vec<ScopeOwner>,
 }
 
@@ -122,6 +123,7 @@ impl<A: Clone + 'static> Node<A> {
             layout_id: None,
             layout_children: Vec::new(),
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
+            drawn_place: Point::new(0.0, 0.0),
             _scope_owners: scope_owners,
         }
     }
@@ -152,7 +154,11 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
     /// tracked read.
-    pub fn sync(&mut self, layouts: &mut Layouts, frame_time: Reactive<HostTime>) -> NodeId {
+    pub fn update_layout_tree(
+        &mut self,
+        layouts: &mut Layouts,
+        frame_time: Reactive<HostTime>,
+    ) -> NodeId {
         self.update_shown(layouts, frame_time);
         let id = if let Some(id) = self.layout_id {
             id
@@ -178,7 +184,7 @@ impl<A: Clone + 'static> Node<A> {
         let children: Vec<NodeId> = self
             .children
             .iter_mut()
-            .map(|child| child.sync(layouts, frame_time))
+            .map(|child| child.update_layout_tree(layouts, frame_time))
             .collect();
         if children != self.layout_children {
             layouts
@@ -216,6 +222,7 @@ impl<A: Clone + 'static> Node<A> {
     /// device pixels, and the group's offset is what moves it there from its parent's rounded place.
     pub fn group(&mut self, scale: f32, parent_place: Point) -> Group {
         let place = rounded_to_device_pixels(self.rect.origin, scale);
+        self.drawn_place = place;
         let mut items = if let Some(drawing) = self.drawing {
             drawing.get()
         } else if let Some(wrapped) = &mut self.wrapped {
@@ -248,19 +255,36 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// Marks hovered the views under `point`, the topmost child at each level, and every other view not hovered. A
-    /// wrapped control follows the pointer itself.
+    /// Marks hovered the views under `point`, at each level the topmost child that takes the pointer there, or the
+    /// topmost child under it where none does, and every other view not hovered. A wrapped control follows the
+    /// pointer itself.
     pub fn set_hovered(&self, point: Option<Point>) {
         let under = point.filter(|point| self.rect.contains(*point));
         self.hovered.set(under.is_some() && self.wrapped.is_none());
         let topmost = under.and_then(|point| {
             self.children
                 .iter()
-                .rposition(|child| child.rect.contains(point))
+                .rposition(|child| child.takes_pointer_at(point))
+                .or_else(|| {
+                    self.children
+                        .iter()
+                        .rposition(|child| child.rect.contains(point))
+                })
         });
         for (index, child) in self.children.iter().enumerate() {
             child.set_hovered(under.filter(|_| topmost == Some(index)));
         }
+    }
+
+    fn takes_pointer_at(&self, point: Point) -> bool {
+        self.rect.contains(point)
+            && (self.press.is_some()
+                || self.hit_kind.is_some()
+                || self.wrapped.is_some()
+                || self
+                    .children
+                    .iter()
+                    .any(|child| child.takes_pointer_at(point)))
     }
 
     /// The action of the topmost view under `point` that takes a press: the children from the last, then this view.
@@ -275,13 +299,19 @@ impl<A: Clone + 'static> Node<A> {
             .or(self.press.as_ref())
     }
 
-    /// What the topmost view under `point` that gives a hit kind says lies there.
+    /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
+    /// background gives none.
     pub fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
         if !self.rect.contains(point) {
             return None;
         }
-        if let Some(wrapped) = &self.wrapped {
-            return Some(wrapped.hit_kind(self.in_own_coordinates(point)));
+        let wrapped_kind = self
+            .wrapped
+            .as_ref()
+            .map(|wrapped| wrapped.hit_kind(self.in_own_coordinates(point)))
+            .filter(|kind| *kind != HitKind::Background);
+        if wrapped_kind.is_some() {
+            return wrapped_kind;
         }
         self.children
             .iter()
@@ -291,46 +321,26 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn in_own_coordinates(&self, point: Point) -> Point {
-        Point::new(point.x - self.rect.origin.x, point.y - self.rect.origin.y)
-    }
-
-    fn event_in_own_coordinates(&self, event: &HostEvent) -> HostEvent {
-        let mut moved = event.clone();
-        match &mut moved.kind {
-            HostEventKind::Pointer(pointer) => {
-                pointer.position = self.in_own_coordinates(pointer.position);
-            }
-            HostEventKind::Scroll(scroll) => {
-                scroll.position = self.in_own_coordinates(scroll.position);
-            }
-            _ => {}
-        }
-        moved
+        Point::new(point.x - self.drawn_place.x, point.y - self.drawn_place.y)
     }
 
     /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
     /// app, such as a change of the host's state or a wake, to every one, and input until one takes it.
     pub fn offer_to_wrapped(&mut self, event: &HostEvent) -> EventOutcome {
-        let to_every_one = matches!(
-            event.kind,
-            HostEventKind::Started(_)
-                | HostEventKind::StateChanged(_)
-                | HostEventKind::Lifecycle(_)
-                | HostEventKind::WindowFocus(_)
-                | HostEventKind::Wake
-                | HostEventKind::WokenByThread
-                | HostEventKind::WindowPlaced(_)
-        );
+        let reach = event_reach(event);
         let mut outcome = EventOutcome::Ignored;
         for child in self.children.iter_mut().rev() {
             if child.offer_to_wrapped(event) == EventOutcome::Handled {
                 outcome = EventOutcome::Handled;
-                if !to_every_one {
+                if reach == EventReach::FirstTaker {
                     return outcome;
                 }
             }
         }
-        let own_event = self.event_in_own_coordinates(event);
+        let mut own_event = event.clone();
+        if let Some(position) = event_position(&mut own_event) {
+            *position = self.in_own_coordinates(*position);
+        }
         if let Some(wrapped) = &mut self.wrapped
             && wrapped.handle_event(&own_event) == EventOutcome::Handled
         {
@@ -348,18 +358,28 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
+    /// Moves the wrapped controls' requests onto `requests`, a scroller's region moved into the app area.
     pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>) {
         if let Some(wrapped) = &mut self.wrapped {
+            let first_new = requests.len();
             wrapped.drain_requests(requests);
+            for request in &mut requests[first_new..] {
+                if let HostRequest::SetScroller(scroller) = request {
+                    scroller.region = moved_to_place(scroller.region, self.drawn_place);
+                }
+            }
         }
         for child in &mut self.children {
             child.drain_wrapped(requests);
         }
     }
 
+    /// Adds the wrapped controls' descriptions, each rectangle moved into the app area.
     pub fn describe_wrapped(&self, descriptions: &mut ControlDescriptions) {
         if let Some(wrapped) = &self.wrapped {
-            wrapped.describe(descriptions);
+            let mut own = ControlDescriptions::default();
+            wrapped.describe(&mut own);
+            descriptions.append_moved(own, self.drawn_place);
         }
         for child in &self.children {
             child.describe_wrapped(descriptions);
@@ -404,5 +424,61 @@ impl<A: Clone + 'static> Node<A> {
     pub fn is_still(&self) -> bool {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
             && self.children.iter().all(Self::is_still)
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum EventReach {
+    EveryWrappedControl,
+    FirstTaker,
+}
+
+const fn event_reach(event: &HostEvent) -> EventReach {
+    match event.kind {
+        HostEventKind::Started(_)
+        | HostEventKind::StateChanged(_)
+        | HostEventKind::Lifecycle(_)
+        | HostEventKind::WindowFocus(_)
+        | HostEventKind::Wake
+        | HostEventKind::WokenByThread
+        | HostEventKind::WindowPlaced(_) => EventReach::EveryWrappedControl,
+        HostEventKind::Pointer(_)
+        | HostEventKind::Key(_)
+        | HostEventKind::Scroll(_)
+        | HostEventKind::ScrollerMoved { .. }
+        | HostEventKind::TextCommand(_)
+        | HostEventKind::EditMenuWanted { .. }
+        | HostEventKind::PlatformSelectionDragStarted
+        | HostEventKind::PlatformSelectionDragEnded
+        | HostEventKind::KeyboardCaretFloatStarted
+        | HostEventKind::KeyboardCaretFloatEnded
+        | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::ServiceReply { .. }
+        | HostEventKind::MenuBarItemChosen { .. } => EventReach::FirstTaker,
+    }
+}
+
+const fn event_position(event: &mut HostEvent) -> Option<&mut Point> {
+    match &mut event.kind {
+        HostEventKind::Pointer(pointer) => Some(&mut pointer.position),
+        HostEventKind::Scroll(scroll) => Some(&mut scroll.position),
+        HostEventKind::Started(_)
+        | HostEventKind::StateChanged(_)
+        | HostEventKind::Lifecycle(_)
+        | HostEventKind::WindowFocus(_)
+        | HostEventKind::Wake
+        | HostEventKind::WokenByThread
+        | HostEventKind::WindowPlaced(_)
+        | HostEventKind::Key(_)
+        | HostEventKind::ScrollerMoved { .. }
+        | HostEventKind::TextCommand(_)
+        | HostEventKind::EditMenuWanted { .. }
+        | HostEventKind::PlatformSelectionDragStarted
+        | HostEventKind::PlatformSelectionDragEnded
+        | HostEventKind::KeyboardCaretFloatStarted
+        | HostEventKind::KeyboardCaretFloatEnded
+        | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::ServiceReply { .. }
+        | HostEventKind::MenuBarItemChosen { .. } => None,
     }
 }

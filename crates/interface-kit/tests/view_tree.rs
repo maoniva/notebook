@@ -1,4 +1,4 @@
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList};
@@ -9,14 +9,14 @@ use host_contract::{
     PasteControl, PointerKind, PointerPhase, Preferences, Scrolling,
 };
 use interface_kit::{
-    Alignment, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Style, Theme, View,
-    WrappedControl, button, column, component, leaf, row, shown_when, wrapped,
+    Alignment, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Style, View, button, column,
+    component, leaf, row, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
 
-fn state(size: Size, scale: f32) -> HostState {
+pub fn state(size: Size, scale: f32) -> HostState {
     HostState {
         area: AppArea {
             size,
@@ -49,21 +49,21 @@ fn state(size: Size, scale: f32) -> HostState {
     }
 }
 
-const fn at(millis: u64, kind: HostEventKind) -> HostEvent {
+pub const fn at(millis: u64, kind: HostEventKind) -> HostEvent {
     HostEvent {
         time: HostTime(Duration::from_millis(millis)),
         kind,
     }
 }
 
-const fn frame_at(millis: u64) -> FrameRequest {
+pub const fn frame_at(millis: u64) -> FrameRequest {
     FrameRequest {
         time: HostTime(Duration::from_millis(millis)),
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Action {
+pub enum Action {
     PressedOuter,
     PressedInner,
     HideInner,
@@ -71,14 +71,14 @@ enum Action {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Model {
+pub struct Model {
     pressed: Vec<Action>,
     inner_shown: bool,
     leaf_width: f32,
 }
 
 #[derive(Clone, Copy)]
-struct Values {
+pub struct Values {
     inner_shown: Reactive<bool>,
     pressed: Reactive<Vec<Action>>,
     leaf_width: Reactive<f32>,
@@ -112,7 +112,7 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
     None
 }
 
-fn started_app(
+pub fn started_app(
     root: fn(Values) -> View<Action>,
     size: Size,
     scale: f32,
@@ -133,7 +133,7 @@ fn started_app(
     app
 }
 
-fn pointer_at(
+pub fn pointer_at(
     app: &mut KitApp<Model, Values, Action>,
     millis: u64,
     phase: PointerPhase,
@@ -201,7 +201,7 @@ fn gather_fills(items: &DisplayList, origin: Point, fills: &mut Vec<(Colour, Rec
     }
 }
 
-fn drawn_fills(frame: &Frame) -> Vec<(Colour, Rect)> {
+pub fn drawn_fills(frame: &Frame) -> Vec<(Colour, Rect)> {
     let mut fills = Vec::new();
     gather_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
     fills
@@ -227,7 +227,7 @@ fn drawn_presses(frame: &Frame) -> Vec<Action> {
         .collect()
 }
 
-const fn sized(width: f32, height: f32) -> Style {
+pub const fn sized(width: f32, height: f32) -> Style {
     Style {
         width: Length::Fixed(width),
         height: Length::Fixed(height),
@@ -235,7 +235,7 @@ const fn sized(width: f32, height: f32) -> Style {
     }
 }
 
-const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
+pub const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
     Rect::new(Point::new(x, y), Size::new(width, height))
 }
 
@@ -339,6 +339,29 @@ fn overlapped(values: Values) -> View<Action> {
     ))
 }
 
+fn button_under_overlay(_: Values) -> View<Action> {
+    column((
+        button("Under")
+            .style(BUTTON_STYLE)
+            .on_press(Action::PressedInner),
+        column(()).style(Style {
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            ..sized(50.0, 50.0)
+        }),
+    ))
+}
+
+#[test]
+fn a_view_over_a_button_that_takes_nothing_leaves_the_hover_to_the_button() {
+    let mut app = started_app(button_under_overlay, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Move, 10.0, 10.0);
+    let frame = app.draw_frame(frame_at(20));
+
+    assert_eq!(drawn_fills(&frame)[0].0, Colour::opaque(241, 240, 237));
+}
+
 #[test]
 fn a_view_over_another_that_takes_nothing_leaves_the_press_and_the_hit_kind_to_the_one_under_it() {
     let mut app = started_app(overlapped, Size::new(200.0, 200.0), 1.0);
@@ -387,7 +410,7 @@ fn a_view_is_drawn_at_its_place_in_the_app_area_rounded_once_not_at_each_of_its_
     assert_eq!(drawn_boxes(&frame), vec![rect(0.5, 0.0, 10.0, 10.0)]);
 }
 
-const BUTTON_STYLE: Style = Style {
+pub const BUTTON_STYLE: Style = Style {
     width: Length::Fixed(60.0),
     height: Length::Fixed(20.0),
     ..Style::ROW
@@ -426,77 +449,6 @@ fn hovering_a_button_draws_it_again_and_a_frame_with_nothing_changed_draws_nothi
     assert_eq!(requests, vec![HostRequest::Frame]);
     assert_eq!(after_hover, vec!["inner button"]);
     assert_eq!(app.drawn_again(), &[] as &[&str]);
-}
-
-thread_local! {
-    static WRAPPED_POINTS: RefCell<Vec<Point>> = const { RefCell::new(Vec::new()) };
-}
-
-struct PointerTaker;
-
-impl WrappedControl for PointerTaker {
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            WRAPPED_POINTS.with_borrow_mut(|points| points.push(pointer.position));
-            return EventOutcome::Handled;
-        }
-        EventOutcome::Ignored
-    }
-
-    fn draw(&mut self, _: &mut DisplayList) {}
-
-    fn hit_kind(&self, point: Point) -> HitKind {
-        if point.x < 10.0 && point.y < 10.0 {
-            HitKind::Text
-        } else {
-            HitKind::Control
-        }
-    }
-
-    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
-}
-
-fn button_beside_wrapped(_: Values) -> View<Action> {
-    row((
-        button("Outer")
-            .named("outer button")
-            .style(BUTTON_STYLE)
-            .on_press(Action::PressedOuter),
-        wrapped("taker", PointerTaker),
-    ))
-    .style(Style {
-        padding: Insets::new(20.0, 20.0, 20.0, 20.0),
-        ..Style::ROW
-    })
-}
-
-#[test]
-fn a_wrapped_control_is_given_points_in_its_own_view_s_coordinates() {
-    let mut app = started_app(button_beside_wrapped, Size::new(300.0, 100.0), 1.0);
-    app.draw_frame(frame_at(0));
-
-    pointer_at(&mut app, 10, PointerPhase::Move, 85.0, 25.0);
-
-    assert_eq!(
-        WRAPPED_POINTS.with_borrow(Clone::clone),
-        vec![Point::new(5.0, 5.0)]
-    );
-    assert_eq!(app.hit_kind(Point::new(85.0, 25.0)), HitKind::Text);
-    assert_eq!(app.hit_kind(Point::new(95.0, 35.0)), HitKind::Control);
-}
-
-#[test]
-fn a_view_is_no_longer_hovered_once_the_pointer_moves_onto_a_wrapped_control_that_takes_it() {
-    let mut app = started_app(button_beside_wrapped, Size::new(300.0, 100.0), 1.0);
-    app.draw_frame(frame_at(0));
-    pointer_at(&mut app, 10, PointerPhase::Move, 30.0, 30.0);
-    let hovered = app.draw_frame(frame_at(20));
-
-    pointer_at(&mut app, 30, PointerPhase::Move, 150.0, 30.0);
-    let left = app.draw_frame(frame_at(40));
-
-    assert_eq!(drawn_fills(&hovered)[0].0, Theme::LIGHT.hovered_fill);
-    assert_eq!(drawn_fills(&left)[0].0, Theme::LIGHT.row_fill);
 }
 
 struct UntrackedWidth {

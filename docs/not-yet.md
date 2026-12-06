@@ -152,6 +152,9 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | Text views that wrap. The kit's text view lays its words out on one line, measured without the width its parent gives it. | `interface-kit` (`view_tree/leaf.rs`), with a measure given the available width |
 | A dark appearance and finger sizes in the kit's views. The button and the text view read `Theme::LIGHT` and its mouse sizes; the theme and pointer kind would reach a view through its draw context (`docs/design/components.md`, "The kit's views"). | `interface-kit` (`view_tree/view.rs`, `view_tree/leaf.rs`) |
 | Pressing a view placed outside its parent. A press, a hover and a hit kind look only inside each view's parent, so a child moved past its parent's edge is never under the pointer. | `interface-kit` (`view_tree/node.rs`) |
+| A wrapped control's text input document in the app area. Its rectangles and points stay in its own coordinates, so a wrapped control that takes text sits at the app area's origin, as each wrapped page does. | `interface-kit` (`view_tree/node.rs`), with a document that moves them by the view's place |
+| The host's state for a wrapped control set up after the app started, as inside `shown_when`. It is given the state at the next state event only. | `interface-kit` (`view_tree/node.rs`, `update_shown`) |
+| The host's fonts in the kit's text view. It lays its words out with the bundled fonts alone, never a font only the host gives, such as its emoji font. | `interface-kit` (`view_tree/leaf.rs`), with the fonts given through the kit's app |
 
 ## Storage
 

@@ -109,7 +109,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         &self.drawn_again
     }
 
-    /// Every wrapped control in the tree, in tree order.
+    /// Every wrapped control in the tree, in tree order, for an app that reads a control's own state, such as a test
+    /// app's field selection, while its controls are wrapped; each can be downcast through `Any`.
     #[must_use]
     pub fn wrapped_controls(&self) -> Vec<&dyn WrappedControl> {
         let mut wrapped = Vec::new();
@@ -143,7 +144,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     }
 
     fn lay_out(&mut self, area: Size) {
-        let root = self.tree.sync(&mut self.layouts, self.frame_time);
+        let root = self
+            .tree
+            .update_layout_tree(&mut self.layouts, self.frame_time);
         if self.laid_out_area != Some(area) {
             let mut style = self.tree.style.taffy_style();
             style.size = taffy::Size {

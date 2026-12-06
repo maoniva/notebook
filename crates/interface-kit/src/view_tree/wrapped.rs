@@ -8,6 +8,10 @@ use crate::describing::ControlDescriptions;
 
 /// One of today's controls, held by a view of the tree while the interface moves onto it.
 ///
+/// It is offered every pointer and scroll event before the views, wherever the point lies, so it ignores a point
+/// outside its own size. Its descriptions and its scrollers' regions are moved into the app area by the kit; its text
+/// input document's places are not, so its view must sit at the app area's origin while it has the keyboard's focus.
+///
 /// It draws again in every frame, from plain fields that no graph tracks, so the check for missed reads passes over
 /// it. It goes, with the controls, once every screen is a view (`docs/design/components.md`, "The kit's views").
 pub trait WrappedControl: Any {

@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use drawing::{Colour, DisplayList};
-use geometry::{Point, Size};
+use geometry::{Point, Size, pixels_from_whole_u32};
 use host_contract::HostTime;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -39,7 +39,7 @@ impl DrawContext {
 
 /// A view with logic of its own: how it measures and how it draws, in its own coordinates.
 ///
-/// The kit's leaves and the notebook view's implement it; no screen does (`docs/design/components.md`, "Leaves").
+/// The kit's text implements it, and its other views will; no screen does (`docs/design/components.md`, "Leaves").
 /// Measuring and drawing are tracked reads, so the kit measures and draws a leaf again when a value it read changes.
 pub trait Leaf: 'static {
     /// The size the leaf asks for.
@@ -109,8 +109,10 @@ impl TextLeaf {
 impl Leaf for TextLeaf {
     fn measure(&self) -> Size {
         self.laid_out.with(|layout| {
-            let height = f32::from(u16::try_from(layout.height()).unwrap_or(u16::MAX));
-            Size::new(layout.width().ceil(), height)
+            Size::new(
+                layout.width().ceil(),
+                pixels_from_whole_u32(layout.height()),
+            )
         })
     }
 

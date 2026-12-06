@@ -1,6 +1,6 @@
 [package]
 name = "interface-kit"
-description = "The controls: layout, hit testing, focus, animation, and the display lists that draw them."
+description = "The controls and the view tree: views, components, layout, hit testing, focus, animation, and the display lists that draw them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -227,10 +227,13 @@ app area's size.
   default.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
-  first, until one takes it, each given the event's points in its own coordinates. Every pointer event, taken or
-  not, marks hovered the views under it, the topmost child at each level, and every other view not hovered; a press
-  of the primary button that no wrapped control takes sends the action of the topmost view under it that has one. A
-  wrapped control is never marked hovered: it follows the pointer itself.
+  first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.
+  A wrapped control is offered a point wherever it lies, and ignores one outside its size. Every pointer event, taken
+  or not, marks hovered the views under it, at each level the topmost child that takes the pointer there (it or a
+  view inside it has a press, a hit kind or a wrapped control), or the topmost child under it where none does, and
+  every other view not hovered; a press of the primary button that no wrapped control takes sends the action of the
+  topmost view under it that has one, and the hit kind is the topmost one given, a wrapped control's background
+  counting as none. A wrapped control is never marked hovered: it follows the pointer itself.
 
 ## The kit's app
 
@@ -284,7 +287,9 @@ by the ticket that builds it.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's
-  controls do, with points in its view's coordinates. Its frame requests are asked for once. It fills the room its
+  controls do, with points in its view's coordinates. The kit moves its descriptions' rectangles and its scrollers'
+  regions into the app area; its text input document stays in its own coordinates (`docs/not-yet.md`). Its frame
+  requests are asked for once. It fills the room its
   parent gives it. Its drawing is not a derived value, so the check for missed
   reads passes over it and `expect drawn again` never names it.
 
