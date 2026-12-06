@@ -71,13 +71,6 @@ pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
     })
 }
 
-fn pane_numbers(offset: &f32) -> GroupNumbers {
-    GroupNumbers {
-        offset: Vector::new(*offset, 0.0),
-        ..GroupNumbers::NONE
-    }
-}
-
 fn fill_pane(context: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
@@ -106,6 +99,9 @@ pub fn layer_page(pane_offset: Reactive<f32>) -> View<ViewsAction> {
             })
             .draw(fill_pane)
             .layer(LayerKind::Pane)
-            .group_numbers_from(pane_offset, pane_numbers),
+            .group_numbers_from(pane_offset, |offset| GroupNumbers {
+                offset: Vector::new(*offset, 0.0),
+                ..GroupNumbers::NONE
+            }),
     ))
 }

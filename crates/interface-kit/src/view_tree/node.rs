@@ -62,7 +62,6 @@ fn draw_view(looks: &[Look], leaf: Option<&Rc<dyn Leaf>>, context: &DrawContext)
     display_list
 }
 
-/// The values the kit makes for a view, in the view's scope.
 struct NodeValues {
     size: Reactive<Size>,
     hovered: Reactive<bool>,
