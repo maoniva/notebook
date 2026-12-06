@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -38,7 +39,7 @@ fn git_command(folder: &Path, arguments: &[&str]) -> Command {
         std::env::var("PATH").unwrap_or_default()
     );
     let mut command = Command::new("git");
-    command
+    in_folder_repository(&mut command)
         .args(arguments)
         .current_dir(folder)
         .env("PATH", path)

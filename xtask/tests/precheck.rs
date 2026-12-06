@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -29,7 +30,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn git(work: &Path, arguments: &[&str]) {
-    let output = Command::new("git")
+    let output = in_folder_repository(&mut Command::new("git"))
         .args(arguments)
         .current_dir(work)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -106,7 +107,7 @@ fn precheck(work: &Path, arguments: &[&str]) -> Precheck {
         folder.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let output: Output = Command::new("sh")
+    let output: Output = in_folder_repository(&mut Command::new("sh"))
         .arg("tools/precheck.sh")
         .args(arguments)
         .current_dir(work)
