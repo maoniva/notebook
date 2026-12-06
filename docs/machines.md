@@ -270,6 +270,8 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
+- `simctl launch --stderr=<path>` adds to a file already at `<path>` rather than starting it again: remove it before a
+  launch whose frame log is read alone, or the lines of earlier launches come first.
 - `idb ui tap` starts a process for each tap, so two taps come too far apart for a double tap, and no word can be
   selected that way.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
