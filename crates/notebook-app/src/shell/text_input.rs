@@ -31,7 +31,10 @@ pub struct InputStretch {
 
 impl NotebookShell {
     pub(super) fn start_text_input(&mut self) {
-        if self.model.selection().is_some() && !self.text_input_started {
+        if self.model.selection().is_some()
+            && self.model.notebook_view_focused()
+            && !self.text_input_started
+        {
             self.text_input_started = true;
             self.follow_selection_with_input_text();
             self.requests
@@ -317,6 +320,9 @@ impl TextInputDocument for NotebookShell {
     }
 
     fn set_composing(&mut self, composition: Composition) {
+        if composition.text.is_empty() && self.model.composition().is_none() {
+            return;
+        }
         self.close_open_menu();
         let Some(range) = self.input_range_after_reading_selection(composition.range) else {
             return;

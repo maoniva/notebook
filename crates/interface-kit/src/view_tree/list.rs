@@ -3,11 +3,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use geometry::Point;
-use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
+use host_contract::{HostTime, ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Reactive, ValueData, scope};
 
-use crate::theme::Theme;
+use crate::eased::{Ease, Eased};
+use crate::easing::Easing;
+use crate::theme::{ControlSizes, Theme};
 use crate::view_tree::property::Property;
+use crate::view_tree::row_swipe::{RowSwipe, RowSwiping, draw_swipe_picture};
 use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;
@@ -33,7 +36,8 @@ pub struct ListRows<A, D, P> {
     pub on_menu: Option<fn(u64, Point) -> A>,
 }
 
-/// Where the scroller of a list is named and the room it keeps clear above its first row and below its last.
+/// Where the scroller of a list is named, the room it keeps clear above its first row and below its last, and the
+/// sizes its rows are laid out at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ListLook {
     /// The name of the host's scroller the list scrolls on.
@@ -42,6 +46,8 @@ pub struct ListLook {
     pub room_above: f32,
     /// The room kept clear below the last row.
     pub room_below: f32,
+    /// The sizes of the app's theme, whose row height, row gap and side inset the rows are laid out at.
+    pub sizes: ControlSizes,
 }
 
 /// A row the app asks a list to reveal: a change of the value scrolls the row whole into view over a short ease.
@@ -51,6 +57,26 @@ pub struct RowReveal {
     pub key: u64,
     /// How many times the app has asked, so that asking for the same row again is a change.
     pub asked: u32,
+}
+
+/// A row the app glides into its place, as a row just added: from one row's pitch below its place it rises into it
+/// over the theme's reveal time, easing out as a cubic, from `started`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowGlide {
+    /// The key of the row.
+    pub key: u64,
+    /// When it started.
+    pub started: HostTime,
+}
+
+impl RowGlide {
+    const fn share_of_pitch_below(self) -> Eased {
+        let ease = Ease {
+            millis: Theme::LIGHT.list_reveal_millis,
+            easing: Easing::CubicOut,
+        };
+        Eased::start(1.0, 0.0, self.started, ease)
+    }
 }
 
 /// The sizes of a list's rows, from the theme, and the room the list keeps clear.
@@ -64,11 +90,11 @@ pub struct ListSizes {
 }
 
 impl ListSizes {
-    fn of(theme: &Theme, look: ListLook) -> Self {
+    fn of(look: &ListLook) -> Self {
         Self {
-            row_height: f32::from(theme.sizes.list_row_height),
-            row_gap: f32::from(theme.sizes.list_row_gap),
-            side_inset: f32::from(theme.sizes.list_side_inset),
+            row_height: f32::from(look.sizes.list_row_height),
+            row_gap: f32::from(look.sizes.list_row_gap),
+            side_inset: f32::from(look.sizes.list_side_inset),
             room_above: look.room_above,
             room_below: look.room_below,
         }
@@ -88,6 +114,57 @@ impl ListSizes {
             f64::from(self.row_gap),
             rows_as_f64(count).mul_add(f64::from(self.row_height), f64::from(self.room_above)),
         ) + f64::from(self.room_below)
+    }
+}
+
+/// The room a list keeps clear above its first row and below its last.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ListRooms {
+    /// The room above the first row.
+    pub above: f32,
+    /// The room below the last row.
+    pub below: f32,
+}
+
+/// A list's sizes as its look gave them, the property its rooms follow, if any, and the property that gives the row
+/// it glides, if any.
+pub struct ListSizing {
+    look: ListSizes,
+    rooms: RefCell<Option<Box<dyn Fn() -> ListRooms>>>,
+    glided: RefCell<Option<GlidedRow>>,
+}
+
+type GlidedRow = Box<dyn Fn() -> Option<RowGlide>>;
+
+impl ListSizing {
+    fn glide(&self) -> Option<RowGlide> {
+        self.glided.borrow().as_ref().and_then(|glided| glided())
+    }
+
+    /// How far below its place the row of `key` lies at `time`, as it glides in.
+    pub fn glide_below(&self, key: u64, time: HostTime) -> f64 {
+        self.glide()
+            .filter(|glide| glide.key == key)
+            .map_or(0.0, |glide| {
+                glide.share_of_pitch_below().value(time) * f64::from(self.sizes().row_pitch())
+            })
+    }
+
+    /// Whether a row still glides at `time`.
+    pub fn glides_at(&self, time: HostTime) -> bool {
+        self.glide()
+            .is_some_and(|glide| !glide.share_of_pitch_below().is_still(time))
+    }
+
+    pub fn sizes(&self) -> ListSizes {
+        self.rooms.borrow().as_ref().map_or(self.look, |rooms| {
+            let rooms = rooms();
+            ListSizes {
+                room_above: rooms.above,
+                room_below: rooms.below,
+                ..self.look
+            }
+        })
     }
 }
 
@@ -183,15 +260,24 @@ where
 /// What the kit keeps of a list for the view that places its rows.
 pub struct RowsParts<A> {
     pub source: Rc<dyn RowSource<A>>,
-    pub sizes: ListSizes,
+    pub sizes: Rc<ListSizing>,
+    pub swiping: Rc<RowSwiping>,
+}
+
+/// A list's swipe of a row, and whether its rows can be swiped now.
+pub struct RowSwipeParts<A> {
+    pub swipe: RowSwipe<A>,
+    pub swipes: Box<dyn Fn() -> bool>,
 }
 
 /// What the kit keeps of a list for its scroll view: its rows, their sizes, and the app's marked and revealed rows.
 pub struct ListParts<A> {
     pub source: Rc<dyn RowSource<A>>,
-    pub sizes: ListSizes,
+    pub sizes: Rc<ListSizing>,
     pub marked: Option<Box<dyn Fn() -> Option<u64>>>,
     pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
+    pub swiping: Rc<RowSwiping>,
+    pub swipe: Option<RowSwipeParts<A>>,
 }
 
 /// A list of rows of one height, by key, in a scroll view, of which only the rows in view are set up.
@@ -219,11 +305,19 @@ where
         row,
         data: RefCell::new(HashMap::new()),
     });
-    let sizes = ListSizes::of(&Theme::LIGHT, look);
-    let mut content = View::new("placed rows", Style::COLUMN, Vec::new());
+    let sizes = ListSizes::of(&look);
+    let sizing = Rc::new(ListSizing {
+        look: sizes,
+        rooms: RefCell::new(None),
+        glided: RefCell::new(None),
+    });
+    let swiping = Rc::new(RowSwiping::new());
+    let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
+        .draw_from(swiping.shown(), draw_swipe_picture);
     content.rows = Some(RowsParts {
         source: Rc::clone(&source),
-        sizes,
+        sizes: Rc::clone(&sizing),
+        swiping: Rc::clone(&swiping),
     });
     let options = ScrollViewOptions {
         scroller: look.scroller,
@@ -234,9 +328,11 @@ where
     let mut view = scroll_view(options, content).named(name);
     view.list = Some(ListParts {
         source,
-        sizes,
+        sizes: sizing,
         marked: None,
         revealed: None,
+        swiping,
+        swipe: None,
     });
     view
 }
@@ -254,6 +350,41 @@ impl<A> View<A> {
         self
     }
 
+    /// The list keeps the room a property gives clear above its first row and below its last, in place of its look's,
+    /// as the room under a phone's on-screen keyboard changes.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn rooms_from(self, rooms: impl Property<ListRooms>) -> Self {
+        *self
+            .list
+            .as_ref()
+            .expect("only a list keeps rooms")
+            .sizes
+            .rooms
+            .borrow_mut() = Some(Box::new(move || rooms.read_with(|rooms| *rooms)));
+        self
+    }
+
+    /// The list glides the row a property gives into its place, as [`RowGlide`] says.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn glided_row(self, glided: impl Property<Option<RowGlide>>) -> Self {
+        *self
+            .list
+            .as_ref()
+            .expect("only a list glides a row")
+            .sizes
+            .glided
+            .borrow_mut() = Some(Box::new(move || glided.read_with(|glided| *glided)));
+        self
+    }
+
     /// The list scrolls the row a property asks for whole into view, as little as it must, over a short ease, each
     /// time the value changes. A scroll by the person ends a reveal where it is.
     ///
@@ -266,6 +397,26 @@ impl<A> View<A> {
             .as_mut()
             .expect("only a list reveals a row")
             .revealed = Some(Box::new(move || revealed.read_with(|revealed| *revealed)));
+        self
+    }
+
+    /// A finger's swipe to the right on a row, while a property says the rows can be swiped, uncovers `swipe`'s
+    /// picture, and letting go past its threshold sends its action. The row follows the finger once it has gone 12 to
+    /// the right, further sideways than up or down; once it has moved 36 the picture shows in the middle of the room it
+    /// uncovers, and past 92 the picture turns destructive, a haptic says that letting go now acts, and the row follows
+    /// only 0.35 of the finger's further distance. Either way the row springs back on the theme's row return spring.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn row_swipe(mut self, swipe: RowSwipe<A>, swipes: impl Property<bool>) -> Self {
+        let list = self.list.as_mut().expect("only a list's rows are swiped");
+        list.swiping.set_look(swipe.label, swipe.picture);
+        list.swipe = Some(RowSwipeParts {
+            swipe,
+            swipes: Box::new(move || swipes.read_with(|swipes| *swipes)),
+        });
         self
     }
 

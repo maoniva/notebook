@@ -15,6 +15,7 @@ use crate::view_tree::scrolled::ScrollerParts;
 pub struct NodeScroller {
     view: RefCell<ScrollView>,
     offset: Reactive<f64>,
+    kept_in: Option<Reactive<f64>>,
     axis: ScrollAxis,
     line_length: f32,
 }
@@ -29,6 +30,7 @@ impl NodeScroller {
                 options.scroll_bar,
             )),
             offset: parts.offset,
+            kept_in: parts.kept_in,
             axis: options.axis,
             line_length: options.line_length,
         }
@@ -50,7 +52,11 @@ impl NodeScroller {
     }
 
     fn write_offset(&self) {
-        self.offset.set(self.view.borrow().offset());
+        let offset = self.view.borrow().offset();
+        self.offset.set(offset);
+        if let Some(kept_in) = self.kept_in {
+            kept_in.set(offset);
+        }
     }
 
     fn take_event(&self, event: &HostEvent) -> bool {
@@ -121,12 +127,20 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    pub(super) fn place_scroller(&self, content_size: Size, scrolling: Option<Scrolling>) {
+    pub(super) fn place_scroller(
+        &self,
+        content_size: Size,
+        scrolling: Option<Scrolling>,
+        shown: Rect,
+    ) {
         if let Some(scroller) = &self.scroller {
             if let Some(scrolling) = scrolling {
                 scroller.view.borrow_mut().set_scrolling(scrolling);
             }
-            scroller.place(self.rect, content_size);
+            match self.rect.overlap(shown) {
+                Some(region) => scroller.place(region, content_size),
+                None => scroller.view.borrow_mut().hide(),
+            }
         }
     }
 

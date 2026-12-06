@@ -8,9 +8,10 @@ use host_contract::{
     InputSelection, PlatformPasteControl, RangeRect, TextDirection, TextInputDocument, TextUnit,
     WritingDirection,
 };
-use interface_kit::{ControlDescriptions, WrappedControl};
+use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
 
 use super::NotebookShell;
+use super::describing::Described;
 use super::screen_events::is_app_event;
 
 /// One of today's screens, each wrapped as one control of the view tree while the interface moves onto it, in the
@@ -72,7 +73,8 @@ impl WrappedScreen {
         let mut shell = self.shell.borrow_mut();
         shell.last_event_time = event.time;
         let settled = match self.screen {
-            Screen::NotebookView => Some(shell.notebook_view_screen_takes(event)),
+            Screen::NotebookView => Some(shell.notebook_view_screen_takes(event))
+                .filter(|outcome| *outcome == EventOutcome::Handled),
             Screen::Sidebars => shell.sidebars_screen_takes(event),
             Screen::Toolbar => shell.toolbar_screen_takes(event),
             Screen::KeyboardFocus => {
@@ -137,7 +139,28 @@ impl WrappedControl for WrappedScreen {
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         self.shell
             .borrow()
-            .describe_screen(self.screen, descriptions);
+            .describe_screen(self.screen, Described::OwnOnly, descriptions);
+    }
+
+    fn follow_views(&mut self, views: &ViewsSeen) {
+        if self.screen == Screen::KeyboardFocus {
+            let mut shell = self.shell.borrow_mut();
+            shell.views_described = views.descriptions.clone();
+            let described = |focused: &ControlId| {
+                views
+                    .descriptions
+                    .as_slice()
+                    .iter()
+                    .any(|description| description.id == *focused)
+            };
+            if let Some(focused) = views.focused_by_views.filter(described) {
+                shell.follow_focus_of_views(focused);
+            }
+        }
+    }
+
+    fn keyboard_focus(&self) -> Option<ControlId> {
+        (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().focus_given_to_views())
     }
 
     fn paste_control(&self) -> Option<PlatformPasteControl> {

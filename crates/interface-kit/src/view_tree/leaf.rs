@@ -3,8 +3,8 @@ use std::cell::{RefCell, RefMut};
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
 use host_contract::{
-    EventOutcome, HitKind, HostState, HostTime, InputContentType, KeyEvent, PointerEvent,
-    RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostState, HostTime, InputChanges, InputContentType, KeyEvent,
+    PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -128,6 +128,12 @@ pub trait Leaf<A>: 'static {
         None
     }
 
+    /// What changed in its text input document since it was last asked, other than by an event or the host, such as
+    /// its text following a value while it drew; the kit tells the host while the leaf has the text input.
+    fn text_input_changed(&self) -> Option<InputChanges> {
+        None
+    }
+
     /// Takes in what the host wrote to its text input document since the kit lent it, or the end of its composition
     /// when the focus leaves it, such as by sending an edit. The kit calls it when the host next takes the app's
     /// requests or sends an event, before the focus moves off it, and once it ended the leaf's composition.
@@ -216,5 +222,44 @@ impl<A> Leaf<A> for TextLeaf {
         };
         self.laid_out
             .with(|layout| layout.draw(Point::new(0.0, 0.0), colours, display_list));
+    }
+}
+
+/// A line of words cut to the width its view is given, ending in an ellipsis where it is cut.
+pub struct CutTextLeaf {
+    shown: Derived<String>,
+    look: TextLook,
+}
+
+impl CutTextLeaf {
+    pub fn new(look: TextLook, shown: impl Property<String>) -> Self {
+        Self {
+            shown: derived_for_kit("cut text", move || shown.read_with(Clone::clone)),
+            look,
+        }
+    }
+}
+
+impl<A> Leaf<A> for CutTextLeaf {
+    fn measure(&self) -> Size {
+        Size::new(0.0, f32::from(self.look.paragraph.line_height))
+    }
+
+    fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
+        let width = u16::try_from(geometry::whole_pixels_at_most(context.size().width).max(0))
+            .unwrap_or(u16::MAX);
+        let laid_out = self.shown.with(|text| {
+            with_kit_fonts(|fonts| {
+                crate::list::cut_to_width(fonts, text, self.look.paragraph, width)
+            })
+        });
+        laid_out.draw(
+            Point::new(0.0, 0.0),
+            TextColours {
+                ink: self.look.ink,
+                highlight: self.look.ink,
+            },
+            display_list,
+        );
     }
 }

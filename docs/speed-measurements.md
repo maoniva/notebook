@@ -140,6 +140,31 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   On 22 November 2026, with other work on the machine, one run of 6,144 frames had 1.97 in 100 over 16.7 ms, the
   median frame 5.8 ms and the app's part 18.7 ms at the longest; a run the same hour with the key arriving after the
   wheel had started had 1.04 in 100. Every budget holds.
+- With the note list on the kit's views (ticket #334), on 6 December 2026, each against `phase-3.2-component-kit` at
+  one sitting. The first build laid out every row's lines each time the rows were given, where the kit's list had laid
+  out only the rows that show, and the list's views, made again each time the sidebar opens, laid them out again:
+  searching took 95 in 100 within 64.45 to 65.06 ms over three runs against the base's 22.43, switching notebooks
+  91.03 to 107.96 ms against 32.46, opening and closing a sidebar 5.77 ms against 0.33, scrolling the note list 2.23
+  to 2.32 ms against 0.79 and going to a note 16.70 to 21.79 ms against 8.60. A row now lays out its lines the first
+  time it shows and keeps them while it stays the same, and the app gives the views the rows only when they changed.
+  Then every budget holds: searching 22.65 to 23.76 ms, switching notebooks 16.27 to 38.36 ms, opening and closing a
+  sidebar 0.97 to 1.47 ms, scrolling the note list 0.94 to 1.33 ms and going to a note 10.47 to 11.78 ms, the median
+  5.07 ms against the base's 4.34. Going to a note is within a twelfth of its budget, and the sidebars still take three
+  times the base, which work through the views each frame costs; neither is raised.
+- With the notes sidebar's search a worker value and its search field the kit's text field (ticket #334), on 6
+  December 2026, three runs each at one sitting, while another worktree built: scrolling the note list 0.93 to 1.16
+  ms against its 2, going to a note 11.10 to 11.67 ms against its 12, switching notebooks 22.14 to 39.86 ms against
+  its 55, and searching 36.17 to 37.30 ms against its 50. Every budget holds. Searching took 22.65 to 23.76 ms before
+  the search was a worker value. The rise was not the load: the kit's app took in a worker's answer sent while an
+  action ran only at the next wake, so the found notes reached the note list a wake late. With the answer taken in
+  after the actions and before the stamp, three runs at one sitting under the quiet lease, at a load average of 3 to
+  15 from work outside `livetree`, searched in 23.36 to 23.78 ms, the median 10.32 to 10.98 ms, as before.
+- The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
+  script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
+  libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
+  the slowest 1.29 ms, laying out text in the kit, then 0.57 ms for the name field, the 99th in 100 0.57 ms; on the
+  notes sidebar the slowest was 0.13 ms, its note order's view, and each note row's values under 0.09 ms. The limit
+  stays at 4 ms, about three times the slowest.
 - What the measurements leave out is in `docs/not-yet.md`: X11 on the graphics card, the Mac's scrolling and
   reading, a real reboot and screens beyond 1200 × 900.
 - The time to a key's frame on Linux is drawing, not waiting for a refresh (`docs/research/key-to-glass.md`, 22

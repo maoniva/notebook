@@ -64,11 +64,14 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use header_button::{HeaderButton, HeaderButtonPlace, HeaderButtonResponse};
+pub use header_button::{
+    DrawnHeaderButton, HeaderButton, HeaderButtonLook, HeaderButtonPlace, HeaderButtonResponse,
+    ShownHeaderButton,
+};
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::{
-    List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
-    RowSwipeAction, cut_to_width,
+    List, ListActivation, ListPlace, ListResponse, ListRow, ListRowLines, ListRowLook, RowAction,
+    RowActionShows, RowSwipeAction, cut_to_width, draw_list_row_action, list_row_action_places,
 };
 pub use menu::{
     Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
@@ -85,12 +88,13 @@ pub use sidebars::{
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
     FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldEvents, TextFieldLook,
-    TextFieldResponse, TextFieldShape, text_field,
+    TextFieldResponse, TextFieldShape, text_field, text_field_following,
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
-    LeafContext, Length, ListLook, ListRows, Placing, Property, RowReveal, ScrollViewOptions,
-    Style, TextLook, View, WrappedControl, WrappedShared, animation, button, column, component,
-    leaf, list, row, scroll_view, shown_when, text, wrapped,
+    LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowGlide, RowReveal,
+    RowSwipe, ScrollViewOptions, Style, TextLook, View, ViewsSeen, WrappedControl, WrappedShared,
+    animation, button, column, component, cut_text, leaf, list, row, scroll_view, shown_when, text,
+    with_kit_fonts, wrapped,
 };

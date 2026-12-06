@@ -201,7 +201,6 @@ impl NotebookShell {
             }
             Screen::Menus if self.open_menu_contains(point) => HitKind::Toolbar,
             Screen::Toolbar if self.toolbar_contains(point) => HitKind::Toolbar,
-            Screen::Sidebars if self.search_field_text_contains(point) => HitKind::Text,
             Screen::Sidebars if self.sidebars_hold(point) => HitKind::Control,
             Screen::NotebookView => self.kind_of_hit_on_notebook_view(point),
             _ => HitKind::Background,

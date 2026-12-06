@@ -4,7 +4,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     ClipboardContent, ClipboardRepresentation, EventOutcome, HitKind, HostRequest, HostState,
-    HostTime, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent, RequestId,
+    HostTime, InputChanges, InputContentType, KeyEvent, PLAIN_TEXT_FORMAT, PointerEvent, RequestId,
     ServiceRequest, ServiceResult, TextCommand, TextInputDocument, TextInputRequest,
 };
 use reactive_values::{Reactive, Readable};
@@ -32,8 +32,16 @@ impl<A> Clone for TextFieldEvents<A> {
 
 impl<A> Copy for TextFieldEvents<A> {}
 
+const EVERY_INPUT_CHANGE: InputChanges = InputChanges {
+    text: true,
+    selection: true,
+    geometry: true,
+};
+
 struct TextFieldLeaf<A> {
     field: RefCell<TextField>,
+    followed: Option<Reactive<String>>,
+    changed_outside_an_event: Cell<bool>,
     theme: Reactive<Theme>,
     drawn_changes: Reactive<u64>,
     sent_text: RefCell<String>,
@@ -53,14 +61,43 @@ pub fn text_field<A: 'static>(
     look: TextFieldLook,
     events: TextFieldEvents<A>,
 ) -> View<A> {
-    let field = TextField::new(ControlId::new(name, 0), label, look, Theme::LIGHT);
+    field_view(name, label, look, events, None)
+}
+
+/// A text field, as [`text_field`] makes one, whose text follows the value `text`, such as an app's search text.
+///
+/// Its user changes the value as its edits come. A change of the value that the field did not send, such as the text
+/// cleared by an action, replaces the field's text, and the host's text input is told while the field has it.
+#[must_use]
+pub fn text_field_following<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    text: Reactive<String>,
+) -> View<A> {
+    field_view(name, label, look, events, Some(text))
+}
+
+fn field_view<A: 'static>(
+    name: &'static str,
+    label: &str,
+    look: TextFieldLook,
+    events: TextFieldEvents<A>,
+    followed: Option<Reactive<String>>,
+) -> View<A> {
+    let mut field = TextField::new(ControlId::new(name, 0), label, look, Theme::LIGHT);
+    let sent_text = followed.map_or_else(String::new, |text| text.get_untracked_for_kit());
+    field.set_text(&sent_text, false);
     let mut view = leaf(
         name,
         TextFieldLeaf {
             field: RefCell::new(field),
+            followed,
+            changed_outside_an_event: Cell::new(false),
             theme: Reactive::new_for_kit("text field theme", Theme::LIGHT),
             drawn_changes: Reactive::new_for_kit("text field drawn changes", 0),
-            sent_text: RefCell::new(String::new()),
+            sent_text: RefCell::new(sent_text),
             paste_request: Cell::new(None),
             events,
         },
@@ -70,6 +107,27 @@ pub fn text_field<A: 'static>(
 }
 
 impl<A> TextFieldLeaf<A> {
+    fn follow_text(&self, followed: &str) -> bool {
+        let mut sent = self.sent_text.borrow_mut();
+        if *sent == followed {
+            return false;
+        }
+        followed.clone_into(&mut sent);
+        self.field.borrow_mut().set_text(followed, false);
+        true
+    }
+
+    fn follow_text_before_an_event(&self, context: &mut LeafContext<'_, A>) {
+        let Some(followed) = self.followed else {
+            return;
+        };
+        if self.follow_text(&followed.get_untracked_for_kit()) {
+            context.request(HostRequest::TextInput(TextInputRequest::Changed(
+                EVERY_INPUT_CHANGE,
+            )));
+        }
+    }
+
     fn laid_out_field(&self) -> RefMut<'_, TextField> {
         let mut field = self.field.borrow_mut();
         with_kit_fonts(|fonts| field.lay_out(fonts));
@@ -133,6 +191,7 @@ impl<A> TextFieldLeaf<A> {
         context: &mut LeafContext<'_, A>,
         take: impl FnOnce(&mut TextField, FieldHost) -> TextFieldResponse,
     ) -> EventOutcome {
+        self.follow_text_before_an_event(context);
         let Some(host) = self.field.borrow().host else {
             return EventOutcome::Ignored;
         };
@@ -149,6 +208,11 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
         self.drawn_changes.get();
         self.theme.get();
+        if let Some(followed) = self.followed
+            && followed.with(|text| self.follow_text(text))
+        {
+            self.changed_outside_an_event.set(true);
+        }
         let mut field = self.field.borrow_mut();
         field.set_focused(context.focused());
         field.place(Rect::new(Point::new(0.0, 0.0), context.size()));
@@ -180,7 +244,8 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        let theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);
+        let theme = Theme::for_appearance(state.preferences.appearance)
+            .for_pointer(state.abilities.primary_pointer);
         let host = FieldHost::from_state(state);
         let mut field = self.field.borrow_mut();
         field.set_theme(theme);
@@ -222,6 +287,12 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
         Some(RefMut::map(self.laid_out_field(), |field| {
             field as &mut dyn TextInputDocument
         }))
+    }
+
+    fn text_input_changed(&self) -> Option<InputChanges> {
+        self.changed_outside_an_event
+            .replace(false)
+            .then_some(EVERY_INPUT_CHANGE)
     }
 
     fn text_input_written(&self, context: &mut LeafContext<'_, A>) {

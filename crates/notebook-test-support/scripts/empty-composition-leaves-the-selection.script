@@ -1,0 +1,23 @@
+# An input method that clears its composing text while nothing is composed, as IBus does when the text input starts
+# again over a selection, leaves the selection and its text as they were: empty composing text with no composition
+# does nothing.
+
+note
+  body "Eggs and milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+press key shift left
+press key shift left
+press key shift left
+press key shift left
+expect selection from note 1 block 1 offset 13 to note 1 block 1 offset 9
+
+input method composes ""
+expect note 1 blocks body "Eggs and milk"
+expect selection from note 1 block 1 offset 13 to note 1 block 1 offset 9
+expect no composing range
+refresh

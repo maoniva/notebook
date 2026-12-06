@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerPhase, TextCommand,
-    TextInputDocument, TextInputRequest,
+    EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase,
+    TextCommand, TextInputDocument, TextInputRequest,
 };
 use reactive_values::revision;
 
@@ -27,8 +27,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        self.tree.set_hovered(point, false);
+        self.tree
+            .set_hovered(point.filter(|_| pointer.kind != PointerKind::Finger), false);
         let down = pointer.phase == PointerPhase::Down;
+        if !down && self.follow_row_hold(pointer, time) {
+            return true;
+        }
         if down
             && pointer.button == Some(PointerButton::Secondary)
             && !taken_by_wrapped
@@ -62,6 +66,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 return true;
             }
             self.pointer_holder = None;
+        }
+        if pointer.button == Some(PointerButton::Primary) && self.hold_row(pointer, point, time) {
+            return true;
         }
         let Some((action, haptic)) = self.tree.press_at(point) else {
             return false;
@@ -120,6 +127,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                     content_type,
                     scroller: None,
                 }));
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
         }
         self.text_input_control = taking;
         self.lent_document = None;
@@ -157,6 +166,24 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         self.apply_sent_actions();
         if revision() != revision_before {
             self.want_frame();
+            if let Some(state) = self.state {
+                self.lay_out(state.area.size, state.area.scale.0);
+                self.tell_wrapped_of_views(None);
+            }
+        }
+    }
+
+    pub(super) fn tell_text_input_of_changes(&mut self) {
+        let Some(control) = self.text_input_control else {
+            return;
+        };
+        let changes = self
+            .tree
+            .focused_leaf(control)
+            .and_then(|(leaf, _)| leaf.text_input_changed());
+        if let Some(changes) = changes {
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
         }
     }
 

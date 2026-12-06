@@ -65,13 +65,6 @@ impl NotebookShell {
         }
         let may_pan =
             pointer.phase == PointerPhase::Down && self.pan_may_start_at(pointer.position);
-        if pointer.phase == PointerPhase::Move
-            && !self.sidebars.strip.as_ref()?.is_panning()
-            && self.note_list_claims_finger(pointer)
-        {
-            self.sidebars.strip.as_mut()?.let_touch_go(time);
-            return None;
-        }
         let response = self
             .sidebars
             .strip

@@ -57,12 +57,9 @@ impl NotebookShell {
             self.clipboard.field_paste = None;
             if let ServiceResult::ClipboardRead(content) = &result
                 && let Some(text) = content.plain_text()
+                && self.dialog_shows()
             {
-                if self.dialog_shows() {
-                    self.paste_into_dialog(text);
-                } else {
-                    self.paste_into_search_field(text);
-                }
+                self.paste_into_dialog(text);
             }
             return EventOutcome::Handled;
         }

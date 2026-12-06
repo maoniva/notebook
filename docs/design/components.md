@@ -121,7 +121,8 @@ own result. It holds exactly what its view shows.
   (ADR 0008, ADR 0012); the graph never learns what storage is. The sending runs as though no derived value ran, so
   what it reads is no source of the derived value that read the worker value. There is no async runtime.
 - **The answering path.** The work answers on its own thread through the request. The answer waits in the worker value's channel, and the wake the kit gives with `set_interface_thread_wake`, the
-  host's, brings the interface thread round. The wake is read when the answer is sent, so a request sent before the
+  host's, brings the interface thread round: `KitApp` sets it from the waker the host gives through
+  `App::wake_from_threads_with` (#334). The wake is read when the answer is sent, so a request sent before the
   wake was set still calls it. There the kit calls `take_in_answers` before the frame, which writes each answer and
   stamps its value; an answer whose number is not the latest request's is dropped there. A derived value that read a
   worker value counts as brought up to date at the revision after its run, so the stamp of a request sent by its own
@@ -313,6 +314,27 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
   decides whether to keep the frame while a far place is read; that drawing changes neither the interface model nor
   the library is held by a test (`notebook-app`'s `tests/drawing.rs`), no longer by the drawing's type (ADR 0014).
 
+**Views among wrapped screens (#334).** While a screen moves onto views and the others stay wrapped, a child of the
+root that holds no wrapped control lies among the wrapped screens. So:
+
+- A pointer or scroll event over such a child, the topmost that takes the pointer there, goes first to the wrapped
+  controls in the children above it, then to the views and scrollers, then to the wrapped controls in the children
+  under it. A pointer pressed on the views stays theirs until it is let go, with every other event going as before.
+- A finger pressed on a list's row is offered to the wrapped controls under the list too, so that a pan the screen
+  under the list follows still starts there: a move that screen takes lets go of the row, and once the row's swipe
+  starts, every wrapped control is offered a `Cancel` of the finger.
+- An app whose wrapped controls keep the keyboard's focus and its order tells the kit through
+  `WrappedControl::keyboard_focus`, which the kit's focus follows before and after each event, so that keys reach the
+  view it names. After each event and before each frame, every wrapped control is told through
+  `WrappedControl::follow_views` what the views describe and the control a view took the focus to, such as by a press.
+- As built (#334): the kit's focus follows the wrapped controls' again after it applies the actions an event sent, so
+  that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests
+  as the wrapped control starts its own. A wrapped control may name a control no view holds, as the notebook names an
+  open dialog, which takes the host's text input without the focus, so that a focused view's text input stops while
+  the dialog shows. Since the kit's requests go to the host before the wrapped controls', a wrapped control whose focus
+  moves onto a view's text field leaves the text input started for the field to start again, sending no stop of its
+  own after the field's start.
+
 ## Text input
 
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
@@ -320,7 +342,8 @@ from it (ADR 0007), so the app checks nothing. A dialog's field gets the platfor
 does.
 
 After each event, and after a press moved the focus before the leaf takes the press, the kit starts the host's text
-input with the focused leaf's content type when that leaf holds a document, stops it when the focus leaves such a
+input with the focused leaf's content type when that leaf holds a document, and asks the host to raise its keyboard
+(#334), stops it when the focus leaves such a
 leaf, and stops and starts it again when the focus moves from one to another. Before it stops the text input for a
 leaf, it ends that leaf's composition, keeping its text, since the platform throws its own away. `text_input` lends
 the focused leaf's document, wrapped so that its rectangles are moved from the leaf's own coordinates into the app
@@ -328,7 +351,8 @@ area and a point the host gives is moved back; while no such leaf has the focus 
 The wrapper notes whether the host wrote to the document, through a replacement, composition, the end of one or the
 selection, and when the host next takes the app's requests, sends the next event or moves the focus, whichever comes
 first, the kit gives that leaf `text_input_written` with a context, applies the actions it sent, and asks for a frame
-if a value changed. A leaf that changes itself, such as on a key, tells the host through a `TextInputRequest::Changed`
+and lays the tree out again if a value changed, so that the views shown while a value is true follow before anything
+describes them (#334). A leaf that changes itself, such as on a key, tells the host through a `TextInputRequest::Changed`
 of its own.
 
 ## Describing
@@ -342,6 +366,12 @@ the view's in the app area, its parent the nearest described view around it, and
 keyboard's focus. A leaf adds its descriptions through its trait, in its own coordinates; the kit moves them into the
 app area, makes each that is a part of nothing a part of the nearest described view, and marks the focused one. A
 wrapped control's descriptions are gathered at its place in tree order, moved into the app area as before.
+
+As built (#334): `.describe_in(group)` makes a view's descriptions a part of `group`, a control described elsewhere,
+such as by a wrapped control, in place of the nearest described view around it. `.described_before_siblings()`
+gathers a view's descriptions, and so its stops of the focus, before its siblings', while it still draws over the
+siblings before it in the tree: the notes sidebar's header and search field draw over the note list's rows on a
+phone's strip, and come before the list in the focus order.
 
 ## The frame
 
@@ -405,10 +435,13 @@ by the ticket that builds it.
   method's composition with its surrounding text and caret, and the platform's selection reach it while it has the
   focus. It makes its actions through `TextFieldEvents`, two plain functions: `edited`, given its text after every
   change of it, typed, composed, pasted, cut or cleared, and `finished`, given `FieldEnd` for Return or Escape. It
-  asks the host for the clipboard through its context and takes the paste in its reply. It follows the host's pointer
-  kind for its theme, and whether the host draws the caret and the selection. Its drawing reads a reactive count of
-  its changes, its theme and whether it is focused, so typing draws again only the field; the field's text is its own,
-  and the app cannot set it (`docs/not-yet.md`). Over its text it says the text hit kind, and the control hit kind
+  asks the host for the clipboard through its context and takes the paste in its reply. It follows the host's appearance
+  and pointer kind for its theme, and whether the host draws the caret and the selection. Its drawing reads a reactive
+  count of its changes, its theme and whether it is focused, so typing draws again only the field. The field's text
+  is its own. `text_field_following(name, label, look, events, text)` (#334) makes one whose text follows the reactive
+  value `text`, which its user changes through `edited`, such as an app's search text: a change of the value that the
+  field did not send, such as the search emptied by New Note, replaces the field's text before the next event or
+  frame, and the host's text input is told with a `Changed` of everything while the field has it. Over its text it says the text hit kind, and the control hit kind
   elsewhere.
 - **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
   scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
@@ -435,7 +468,18 @@ by the ticket that builds it.
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row.
   - **A press** on a row sends `on_press(key)` unless a view inside the row takes it, such as one of its actions; a
-    secondary press sends `on_menu(key, point)`. A view in a row built with `.shown_while_row_hovered()` is drawn,
+    secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
+    let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
+    (#334). A finger held still on a row, within 10 of where it went down, for 500 ms sends `on_menu(key, point)` where
+    it went down, and lifting it then presses nothing.
+  - **A swipe** (#334), through `.row_swipe(RowSwipe { label, picture, action }, swipes)`, while the property `swipes`
+    is true: a finger down on a row, not on an action in it, that moves 12 to the right, further sideways than up or
+    down, moves the row by its place in the list, so the list draws again and the row does not. Once the row has moved
+    36 the swipe's picture shows in the middle of the room it uncovers, in the secondary ink, described as text labelled
+    `label`, the control `list swipe` with the row's key as its part; past 92 it turns destructive, a host that plays
+    haptics is asked for `Armed`, and `Disarmed` when it comes back, and the row follows only 0.35 of the finger's
+    further distance. Lifted past 92 it sends `action(key)`; either way the row springs back on the theme's row return
+    spring. A row moved by a swipe is placed at a whole device pixel, as every view is. A view in a row built with `.shown_while_row_hovered()` is drawn,
     described and pressed only while the pointer is over its row, and keeps its room either way.
   - **Keys**, while the list has the focus: the keys move a row of the list's own, starting at the marked row or the
     first row in view, scrolled whole into view at once and ringed; Down and Up, Home and End, and Page Down and

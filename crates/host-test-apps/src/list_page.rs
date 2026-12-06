@@ -3,7 +3,7 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, ScrollerName};
 use interface_kit::{
     Alignment, ControlState, DrawContext, Length, ListLook, ListRows, Picture, PictureStep, Role,
-    RowReveal, Style, TextLook, Theme, View, column, list, row, text,
+    RowReveal, RowSwipe, Style, TextLook, Theme, View, column, list, row, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -30,6 +30,8 @@ pub enum ListPageRowAction {
     Pin,
     /// The action that shows under the mouse.
     Remove,
+    /// The action a finger's swipe to the right sends.
+    Swipe,
 }
 
 pub const PAPER: Colour = Colour::opaque(255, 254, 252);
@@ -280,7 +282,7 @@ fn draw_page(context: &DrawContext, display_list: &mut DisplayList) {
 }
 
 /// The list page: a list labelled "Rows" down the app area's left side, with the keyboard's focus, whose press or
-/// Return on a row marks and reveals it, and whose rows' actions and menu write into the row's second line.
+/// Return on a row marks and reveals it, and whose rows' actions, swipe and menu write into the row's second line.
 pub fn list_page(
     rows: Reactive<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
@@ -300,6 +302,7 @@ pub fn list_page(
             scroller: ScrollerName("rows"),
             room_above: LIST_PAGE_ROOM,
             room_below: LIST_PAGE_ROOM,
+            sizes: interface_kit::ControlSizes::MOUSE,
         },
     )
     .style(Style {
@@ -308,6 +311,14 @@ pub fn list_page(
         ..Style::COLUMN
     })
     .describe(Role::List, "Rows")
+    .row_swipe(
+        RowSwipe {
+            label: "Swipe",
+            picture: CROSS,
+            action: |key| ControlsAction::RowActionPressed(key, ListPageRowAction::Swipe),
+        },
+        true,
+    )
     .focused_at_start()
     .marked_row(marked)
     .revealed_row(revealed),))

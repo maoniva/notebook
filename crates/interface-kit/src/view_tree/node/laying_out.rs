@@ -81,6 +81,15 @@ impl<A: Clone + 'static> Node<A> {
             self.layout_id = Some(id);
             id
         };
+        if let Some(styled) = self.styled {
+            let style = styled.get();
+            if style != self.style {
+                self.style = style;
+                layouts
+                    .set_style(id, style.taffy_style())
+                    .expect("a mounted view's layout node is in the layout tree");
+            }
+        }
         if let Some(measured) = self.measured {
             let size = measured.get();
             if self.measured_size != Some(size) {
@@ -145,6 +154,7 @@ impl<A: Clone + 'static> Node<A> {
             self.place_scroller(
                 Size::new(laid_out.size.width, laid_out.size.height),
                 parent.host_state.map(|state| state.abilities.scrolling),
+                parent.shown,
             );
         }
         let inside = ParentPlace {
@@ -155,7 +165,7 @@ impl<A: Clone + 'static> Node<A> {
             } else {
                 parent.layer_drawn
             },
-            shown: if self.scroller.is_some() {
+            shown: if self.clips_children() {
                 parent
                     .shown
                     .overlap(self.rect)

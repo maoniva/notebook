@@ -5,21 +5,46 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::{ControlState, ControlStates, Role};
+use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
-use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
+use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::property::Property;
 use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
+mod describing_views;
 mod motion_views;
 
 pub use motion_views::{Drag, ViewMotion, animation};
 
+/// Whether a view cuts what the views inside it show to its own rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clipping {
+    /// The views inside it show wherever they lie.
+    Free,
+    /// They show, are described and are taken only inside its rectangle.
+    ToOwnRect,
+}
+
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
+
+/// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
+/// whether before its siblings' or in tree order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DescribedPlace {
+    pub group: Option<ControlId>,
+    pub before_siblings: bool,
+}
+
+impl DescribedPlace {
+    pub const IN_TREE: Self = Self {
+        group: None,
+        before_siblings: false,
+    };
+}
 
 /// What a described view says it is: its role, and its label read when the kit describes it.
 pub struct ViewDescription {
@@ -27,6 +52,7 @@ pub struct ViewDescription {
     pub label: Box<dyn Fn() -> String>,
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
+    pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
 }
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
@@ -52,6 +78,7 @@ pub struct View<A> {
     pub(crate) name: &'static str,
     pub(crate) named_by_builder: bool,
     pub(crate) style: Style,
+    pub(crate) style_from: Option<Box<dyn Fn() -> Style>>,
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
@@ -72,6 +99,8 @@ pub struct View<A> {
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
+    pub(crate) clipping: Clipping,
+    pub(crate) described_place: DescribedPlace,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -92,6 +121,7 @@ impl<A> View<A> {
             name,
             named_by_builder: true,
             style,
+            style_from: None,
             children,
             leaf: None,
             wrapped: None,
@@ -116,6 +146,8 @@ impl<A> View<A> {
             rows: None,
             shown_while_row_hovered: false,
             focused_at_start: false,
+            clipping: Clipping::Free,
+            described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -223,6 +255,19 @@ impl<A> View<A> {
         self
     }
 
+    /// The view laid out with the style a plain function gives of a property's value, in place of [`Self::style`]'s,
+    /// and laid out again when the value changes, as a view placed or sized by the app's model is.
+    #[must_use]
+    pub fn style_from<T: 'static>(
+        mut self,
+        source: impl Property<T>,
+        style: fn(&T) -> Style,
+    ) -> Self {
+        self.keep_animated(&source);
+        self.style_from = Some(Box::new(move || source.read_with(style)));
+        self
+    }
+
     /// The view sending `action` when pressed, unless a view over it takes the press first.
     #[must_use]
     pub fn on_press(mut self, action: A) -> Self {
@@ -246,34 +291,6 @@ impl<A> View<A> {
         self
     }
 
-    /// The view described as a `role` labelled by a property's text, with the id of its name and part 0; a view
-    /// described as a focus stop's role, such as a button, is one of the stops the keyboard's focus moves among.
-    #[must_use]
-    pub fn describe(mut self, role: Role, label: impl Property<String>) -> Self {
-        self.description = Some(ViewDescription {
-            role,
-            label: Box::new(move || label.read_with(Clone::clone)),
-            value: None,
-            states: ControlStates::NONE,
-        });
-        self
-    }
-
-    /// The described view said to be in `state` too, such as a destructive button.
-    ///
-    /// # Panics
-    ///
-    /// On a view not yet described with [`Self::describe`].
-    #[must_use]
-    pub const fn describe_state(mut self, state: ControlState) -> Self {
-        let description = self
-            .description
-            .as_mut()
-            .expect("a view is described before its states are");
-        description.states = description.states.with(state);
-        self
-    }
-
     /// The view having the keyboard's focus when the app starts: the view itself if it is described, or the first
     /// control its leaf describes.
     #[must_use]
@@ -282,21 +299,17 @@ impl<A> View<A> {
         self
     }
 
-    /// The described view's value, such as a list row's second line, a property's text read when the kit describes it.
-    ///
-    /// # Panics
-    ///
-    /// On a view not yet described with [`Self::describe`].
+    /// The view cutting what the views inside it show, are described at and take to its own rectangle, as a scroll view
+    /// does.
     #[must_use]
-    pub fn describe_value(mut self, value: impl Property<String>) -> Self {
-        self.description
-            .as_mut()
-            .expect("a view is described before its value is")
-            .value = Some(Box::new(move || value.read_with(Clone::clone)));
+    pub const fn clips(mut self) -> Self {
+        self.clipping = Clipping::ToOwnRect;
         self
     }
 
-    /// What the host is told lies under a point of the view, unless a view over it says otherwise.
+    /// What the host is told lies under a point of the view, unless a view over it says otherwise. A view that shows
+    /// only [`HitKind::Background`] lets the pointer through, it and the views under it, to a wrapped control under the
+    /// views.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
         self.hit_kind = Some(kind);
@@ -369,6 +382,19 @@ pub fn leaf<A>(name: &'static str, leaf: impl Leaf<A>) -> View<A> {
 #[must_use]
 pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
     let mut view = leaf("text", TextLeaf::new(look, shown));
+    view.named_by_builder = true;
+    view
+}
+
+/// One line of words that shows a property's text cut to the width its parent gives it, ending in an ellipsis where it
+/// is cut. It takes the room left along a row and the whole width of a column.
+#[must_use]
+pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
+    let mut view = leaf("cut text", CutTextLeaf::new(look, shown)).style(Style {
+        grow: 1.0,
+        shrink: 1.0,
+        ..Style::COLUMN
+    });
     view.named_by_builder = true;
     view
 }

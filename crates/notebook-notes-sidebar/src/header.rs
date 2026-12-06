@@ -3,21 +3,26 @@ use crate::theme::{
     HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
 };
 use drawing::DisplayList;
-use geometry::{Point, Rect};
-use host_contract::{HostEvent, HostRequest, HostTime, PointerEvent};
+use geometry::{Point, Rect, Size};
+use host_contract::{HostEvent, HostRequest, HostTime};
 use interface_kit::{
-    ControlDescriptions, ControlId, ControlState, HeaderButton, HeaderButtonPlace, Menu,
-    MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
+    ControlDescriptions, ControlId, Menu, MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening,
+    Picture, PictureStep, ShownHeaderButton, Theme,
 };
 use notebook_editor::{NamedAction, NoteListShows};
 use notebook_model::NoteOrder;
 use text_layout::Fonts;
 
-use crate::NotesSidebarOnStrip;
+use crate::{NotesSidebarLook, NotesSidebarOnStrip, SearchFieldPlace};
 
-const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
+/// The note order button's id, which its view is named after.
+pub const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
+
+/// The New Note button's id, which its view is named after.
+pub const NEW_NOTE_BUTTON: ControlId = ControlId::new("notes sidebar new note", 0);
 const NOTE_ORDER_MENU: ControlId = ControlId::new("note order menu", 0);
-const NOTE_ORDER_LABEL: &str = "Note Order";
+pub const NOTE_ORDER_LABEL: &str = "Note Order";
+pub const NEW_NOTE_LABEL: &str = "New Note";
 const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Written, "Written"),
     (NoteOrder::Created, "Created"),
@@ -105,14 +110,15 @@ pub struct NoteOrderMenuOffers {
     pub any_deleted: bool,
 }
 
-/// The band at the top of the notes sidebar, holding the New Note button and the note order button before it.
+/// The band at the top of the notes sidebar, holding the New Note button and the note order button before it, as
+/// the places its views draw them at, and the note order menu.
 ///
 /// The buttons are level with the button that opens the sidebar, and slide with the sidebar. The note order button
 /// opens a menu of the three note orders, with a check mark on the current one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NotesSidebarHeader {
-    new_note: HeaderButton,
-    note_order: HeaderButton,
+    new_note: Option<ShownHeaderButton>,
+    note_order: Option<ShownHeaderButton>,
     menu: Option<Menu<NoteOrderMenuItem>>,
     theme: Theme,
     time: HostTime,
@@ -122,20 +128,10 @@ pub struct NotesSidebarHeader {
 impl NotesSidebarHeader {
     /// A header in `theme`, not placed.
     #[must_use]
-    pub fn new(theme: Theme) -> Self {
+    pub const fn new(theme: Theme) -> Self {
         Self {
-            new_note: HeaderButton::new(
-                ControlId::new("notes sidebar new note", 0),
-                "New Note",
-                SQUARE_AND_PENCIL,
-                theme,
-            ),
-            note_order: HeaderButton::new(
-                NOTE_ORDER_BUTTON,
-                NOTE_ORDER_LABEL,
-                LINES_GETTING_SHORTER,
-                theme,
-            ),
+            new_note: None,
+            note_order: None,
             menu: None,
             theme,
             time: HostTime(std::time::Duration::ZERO),
@@ -145,24 +141,26 @@ impl NotesSidebarHeader {
 
     /// Puts it in the notes sidebar where `place` says.
     pub fn place(&mut self, place: NotesSidebarHeaderPlace) {
-        self.new_note.set_theme(self.theme);
-        self.note_order.set_theme(self.theme);
         self.new_note_circle = None;
         let content = place.content;
         let width = f32::from(self.theme.sizes.sidebar_button_width);
         let new_note_left =
             content.origin.x + content.size.width - HEADER_NEW_NOTE_GAP_TO_EDGE - width;
-        self.new_note.place(HeaderButtonPlace {
-            top_left: Point::new(new_note_left, place.buttons_top),
-            shown: place.shown,
-        });
-        self.note_order.place(HeaderButtonPlace {
-            top_left: Point::new(
+        self.new_note = Some(shown_button(
+            Point::new(new_note_left, place.buttons_top),
+            place.shown,
+            SQUARE_AND_PENCIL,
+            &self.theme,
+        ));
+        self.note_order = Some(shown_button(
+            Point::new(
                 new_note_left - HEADER_GAP_BETWEEN_BUTTONS - width,
                 place.buttons_top,
             ),
-            shown: place.shown,
-        });
+            place.shown,
+            LINES_GETTING_SHORTER,
+            &self.theme,
+        ));
     }
 
     /// Puts its buttons where a phone's strip shows them, as the Swift app's iPhone sidebar did: the note order button,
@@ -171,45 +169,31 @@ impl NotesSidebarHeader {
     pub fn place_on_strip(&mut self, room: NotesSidebarOnStrip, shown: Rect, scrolled: f64) {
         let note_order = room.note_order(crate::title_scale(scrolled));
         let new_note = room.new_note();
-        self.note_order.set_theme(sized(
-            &self.theme,
-            note_order.size,
-            HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
-        ));
-        self.new_note.set_theme(sized(
-            &self.theme,
-            new_note.size,
-            HEADER_NEW_NOTE_PICTURE_ON_STRIP,
-        ));
-        self.note_order.place(HeaderButtonPlace {
-            top_left: note_order.origin,
+        self.note_order = Some(shown_button(
+            note_order.origin,
             shown,
-        });
-        self.new_note.place(HeaderButtonPlace {
-            top_left: new_note.origin,
+            LINES_GETTING_SHORTER,
+            &sized(
+                &self.theme,
+                note_order.size,
+                HEADER_NOTE_ORDER_PICTURE_ON_STRIP,
+            ),
+        ));
+        self.new_note = Some(shown_button(
+            new_note.origin,
             shown,
-        });
+            SQUARE_AND_PENCIL,
+            &sized(&self.theme, new_note.size, HEADER_NEW_NOTE_PICTURE_ON_STRIP),
+        ));
         self.new_note_circle = Some(new_note);
     }
 
     /// It stops showing and taking input, and closes its menu at `time`, as the sidebar closes.
     pub fn hide(&mut self, time: HostTime) {
         self.new_note_circle = None;
-        self.new_note.hide();
-        self.note_order.hide();
+        self.new_note = None;
+        self.note_order = None;
         self.close_menu(time);
-    }
-
-    /// Takes the pointer events that are its own, and names the action a press on a button makes.
-    pub fn handle_pointer(&mut self, event: &PointerEvent) -> NotesSidebarHeaderResponse {
-        let new_note = self.new_note.handle_pointer(event);
-        let note_order = self.note_order.handle_pointer(event);
-        NotesSidebarHeaderResponse {
-            taken: new_note.taken || note_order.taken,
-            redraw: new_note.redraw || note_order.redraw,
-            action: new_note.pressed.then_some(NamedAction::NewNote),
-            ask: note_order.pressed.then_some(HeaderAsk::OpenNoteOrderMenu),
-        }
     }
 
     /// Opens the note order menu below the note order button, with what `offers` says, staying inside `within`, as a
@@ -221,7 +205,7 @@ impl NotesSidebarHeader {
         fonts: &mut Fonts,
     ) {
         self.time = self.time.max(time);
-        let Some(button) = self.note_order.shown_rect() else {
+        let Some(button) = self.note_order.as_ref().and_then(shown_rect) else {
             return;
         };
         let items = match offers.shows {
@@ -329,16 +313,19 @@ impl NotesSidebarHeader {
         self.menu.as_ref().is_some_and(|menu| menu.contains(point))
     }
 
-    /// Adds its buttons to a display list, clipped to what shows of the sidebar.
-    pub fn draw(&self, display_list: &mut DisplayList) {
-        self.note_order.draw(display_list);
-        if let Some(circle) = self
-            .new_note_circle
-            .filter(|_| self.new_note.shown_rect().is_some())
-        {
-            draw_round_control(circle, &self.theme, display_list);
+    /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`.
+    #[must_use]
+    pub fn look(&self, opacity: u8, search_field: Option<SearchFieldPlace>) -> NotesSidebarLook {
+        NotesSidebarLook {
+            note_order: self.note_order,
+            new_note: self.new_note,
+            new_note_circle: self
+                .new_note_circle
+                .filter(|_| self.new_note.as_ref().and_then(shown_rect).is_some()),
+            note_order_menu_open: self.menu_is_open(),
+            search_field,
+            opacity,
         }
-        self.new_note.draw(display_list);
     }
 
     /// Adds its open menu to a display list as it looks at `time`, over everything else.
@@ -348,23 +335,37 @@ impl NotesSidebarHeader {
         }
     }
 
-    /// Adds its buttons inside `parent`, the notes sidebar: the note order button as a menu button, expanded while
-    /// its menu is open, with the menu inside it, then the New Note button.
-    pub fn describe(&self, parent: ControlId, descriptions: &mut ControlDescriptions) {
-        if let Some(mut description) = self.note_order.describe(Some(parent)) {
-            description.role = Role::MenuButton;
-            description.states = description
-                .states
-                .with_if(ControlState::Expanded, self.menu_is_open());
-            descriptions.push(description);
-            if let Some(menu) = self.menu.as_ref() {
-                menu.describe(Some(NOTE_ORDER_BUTTON), descriptions);
-            }
-        }
-        if let Some(description) = self.new_note.describe(Some(parent)) {
-            descriptions.push(description);
+    /// Adds its menu, while it is open, inside the note order button, which its view describes.
+    pub fn describe_menu(&self, descriptions: &mut ControlDescriptions) {
+        if let Some(menu) = self.menu.as_ref() {
+            menu.describe(Some(NOTE_ORDER_BUTTON), descriptions);
         }
     }
+}
+
+fn shown_button(
+    top_left: Point,
+    shown: Rect,
+    picture: Picture,
+    theme: &Theme,
+) -> ShownHeaderButton {
+    let sizes = theme.sizes;
+    ShownHeaderButton {
+        place: Rect::new(
+            top_left,
+            Size::new(
+                f32::from(sizes.sidebar_button_width),
+                f32::from(sizes.sidebar_button_height),
+            ),
+        ),
+        shown,
+        picture,
+        theme: *theme,
+    }
+}
+
+pub fn shown_rect(button: &ShownHeaderButton) -> Option<Rect> {
+    button.place.overlap(button.shown)
 }
 
 fn sized(theme: &Theme, size: geometry::Size, picture: u16) -> Theme {

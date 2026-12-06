@@ -44,8 +44,11 @@ pub struct HeaderButtonResponse {
 /// How a header button is filled for what the pointer does to it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeaderButtonLook {
+    /// Unfilled.
     Plain,
+    /// Filled while the mouse is over it.
     Hovered,
+    /// Filled more darkly while it is held.
     Held,
 }
 
@@ -79,6 +82,18 @@ impl HeaderButton {
     /// Gives it another theme, such as on a change of appearance.
     pub const fn set_theme(&mut self, theme: Theme) {
         self.theme = theme;
+    }
+
+    /// How it shows, for a view that draws it, or `None` while it is not placed.
+    #[must_use]
+    pub fn shown(&self) -> Option<ShownHeaderButton> {
+        let place = self.place?;
+        Some(ShownHeaderButton {
+            place: self.rect()?,
+            shown: place.shown,
+            picture: self.picture,
+            theme: self.theme,
+        })
     }
 
     /// Where the part of it that shows lies, or `None` while none does.
@@ -173,11 +188,28 @@ impl HeaderButton {
     }
 }
 
+/// A placed [`HeaderButton`] as a view draws it: where it lies, the part of the app area that clips it, its picture and
+/// its theme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShownHeaderButton {
+    /// Where it lies.
+    pub place: Rect,
+    /// The part of the app area it shows in.
+    pub shown: Rect,
+    /// Its picture.
+    pub picture: Picture,
+    /// Its theme, which sizes it.
+    pub theme: Theme,
+}
+
 /// A header button as it is drawn: where, with what picture, and how it looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawnHeaderButton {
+    /// Where it lies.
     pub place: Rect,
+    /// Its picture, drawn in its middle.
     pub picture: Picture,
+    /// How it is filled.
     pub look: HeaderButtonLook,
 }
 

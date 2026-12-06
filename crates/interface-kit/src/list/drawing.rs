@@ -145,7 +145,7 @@ impl List {
     }
 }
 
-fn tab_path(tab: Rect, radius: f32) -> Path {
+pub(super) fn tab_path(tab: Rect, radius: f32) -> Path {
     let (left, top) = (tab.origin.x, tab.origin.y);
     let (trailing, bottom) = (left + tab.size.width, top + tab.size.height);
     let pull = radius * (1.0 - QUARTER_CIRCLE_CONTROL);

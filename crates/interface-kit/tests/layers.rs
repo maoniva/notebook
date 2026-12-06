@@ -566,5 +566,5 @@ fn a_layer_inside_a_layer_that_grows_raises_the_outer_layer_s_content_number() {
     press_at(&mut app, 10, SHADE_AT);
     let after = content_numbers(&app.draw_frame(frame_at(20)));
 
-    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 16, 17]));
+    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 18, 17]));
 }

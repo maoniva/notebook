@@ -1,0 +1,71 @@
+# With a finger, a row of the kit's list is pressed when the finger lifts over it, so a finger that went down on it and
+# moves off presses nothing. A swipe to the right moves the row once the finger has gone 12, further sideways than up
+# or down; once it has moved 36 the swipe's picture shows in the middle of the room it uncovers, and past 92 the
+# picture turns destructive, a haptic says letting go now acts, and the row follows only 0.35 of the finger's further
+# distance. Lifted past 92 the swipe sends its action, which the test app writes into the row's second line; either
+# way the row springs back. A finger held still on a row for 500 ms asks for its menu where it went down.
+controls list
+host ios
+app area 400 by 300
+
+refresh
+expect list row "Row 1" at 8 8, 244 by 52
+
+# A press goes when the finger lifts over the row it went down on.
+finger down at 100 34
+expect list row "Row 1" is plain
+finger up at 100 34
+expect handled
+refresh
+expect list row "Row 1" is marked
+finger down at 100 92
+finger moves to 100 160
+finger up at 100 160
+refresh
+expect list row "Row 2" is plain
+expect list row "Row 1" is marked
+
+# The row stays until the finger has gone 12, then follows it, the list clipping what passes its edge.
+finger down at 100 92
+finger moves to 112 92
+expect list row "Row 2" at 8 66, 244 by 52
+finger moves to 140 92
+expect list row "Row 2" at 36 66, 224 by 52
+expect no text "Swipe"
+finger moves to 160 92
+expect list row "Row 2" at 56 66, 204 by 52
+expect text "Swipe" at 24 84, 16 by 16
+expect text "Swipe" is plain
+expect haptics none
+
+# Past 92 the row follows 0.35 of the finger: 98 is 92 + 6 × 0.35 = 94.1, placed at a whole device pixel.
+finger moves to 210 92
+expect list row "Row 2" at 102 66, 158 by 52
+expect text "Swipe" is destructive
+expect haptics armed at 0 ms
+finger moves to 200 92
+expect text "Swipe" is plain
+expect haptics disarmed at 0 ms
+finger moves to 220 92
+expect haptics armed at 0 ms
+finger up at 220 92
+expect handled
+refresh
+expect list row "Row 2" reads "Swipe pressed"
+expect list row "Row 2" is plain
+wait 1000 ms
+refresh
+expect list row "Row 2" at 8 66, 244 by 52
+expect no text "Swipe"
+
+# Held still for 500 ms, the finger asks for the row's menu where it went down, and lifting presses nothing.
+finger down at 100 150
+wait 499 ms
+refresh
+expect list row "Row 3" reads "Second line 3"
+wait 1 ms
+refresh
+expect list row "Row 3" reads "Menu wanted at 100 150"
+finger up at 100 150
+refresh
+expect list row "Row 3" is plain

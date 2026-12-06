@@ -28,7 +28,10 @@ impl NotebookShell {
         let Some(state) = self.host_state else {
             return;
         };
-        let search_answer = self.search_rows().map(|rows| rows.len());
+        let search_answer = self
+            .search_found()
+            .map(|(found, gone)| found.len() - gone.len());
+        let scrolled = self.scrolled_note_list();
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
@@ -54,11 +57,6 @@ impl NotebookShell {
             counted,
         };
         if self.sidebars.strip.is_some() {
-            let scrolled = self
-                .sidebars
-                .note_list
-                .as_ref()
-                .map_or(0.0, notebook_notes_sidebar::NoteList::offset);
             switcher.place_as_title(
                 notebook_notes_sidebar::TitlePlace {
                     switcher: switcher_place,
@@ -163,22 +161,6 @@ impl NotebookShell {
             );
             self.requests.push(HostRequest::Frame);
         }
-    }
-
-    pub(super) fn notebook_switcher_takes_press(
-        &mut self,
-        event: &HostEvent,
-    ) -> Option<EventOutcome> {
-        let pressed = self
-            .sidebars
-            .notebook_switcher
-            .as_ref()
-            .is_some_and(|switcher| switcher.is_pressed_by(event));
-        if !pressed {
-            return None;
-        }
-        self.open_switcher_menu(false, event.time);
-        Some(EventOutcome::Handled)
     }
 
     pub(super) fn open_switcher_menu(&mut self, by_key: bool, time: HostTime) {

@@ -1603,6 +1603,7 @@ dependencies = [
  "interface-kit",
  "notebook-editor",
  "notebook-model",
+ "reactive-values",
  "text-layout",
 ]
 

@@ -13,21 +13,24 @@ use crate::easing::Easing;
 use crate::theme::Theme;
 use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
-use crate::view_tree::list::{ListParts, ListSizes, RowReveal, RowSource, RowsParts};
+use crate::view_tree::list::{ListParts, ListSizes, ListSizing, RowReveal, RowSource, RowsParts};
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
+use crate::view_tree::row_swipe::RowSwiping;
 
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
     source: Rc<dyn RowSource<A>>,
-    sizes: ListSizes,
+    sizes: Rc<ListSizing>,
+    swiping: Rc<RowSwiping>,
 }
 
 impl<A> Clone for NodeRows<A> {
     fn clone(&self) -> Self {
         Self {
             source: Rc::clone(&self.source),
-            sizes: self.sizes,
+            sizes: Rc::clone(&self.sizes),
+            swiping: Rc::clone(&self.swiping),
         }
     }
 }
@@ -37,13 +40,18 @@ impl<A> NodeRows<A> {
         Self {
             source: parts.source,
             sizes: parts.sizes,
+            swiping: parts.swiping,
         }
+    }
+
+    pub fn glides_at(&self, time: HostTime) -> bool {
+        self.sizes.glides_at(time)
     }
 
     pub fn content_size(&self) -> Size {
         Size::new(
             0.0,
-            pixels_from_f64(self.sizes.content_length(self.source.count())),
+            pixels_from_f64(self.sizes.sizes().content_length(self.source.count())),
         )
     }
 }
@@ -51,7 +59,7 @@ impl<A> NodeRows<A> {
 /// What a list's scroll view keeps: its rows, the app's marked and revealed rows, the row the keys are on, and a
 /// reveal under way.
 pub struct NodeList<A> {
-    parts: ListParts<A>,
+    pub(super) parts: ListParts<A>,
     keys_on: Cell<Option<u64>>,
     reveal: Cell<Option<Eased>>,
     last_revealed: Cell<Option<RowReveal>>,
@@ -116,8 +124,8 @@ impl<A> NodeList<A> {
         self.parts.marked.as_ref().and_then(|marked| marked())
     }
 
-    pub const fn is_still(&self) -> bool {
-        self.reveal.get().is_none()
+    pub fn is_still(&self) -> bool {
+        self.reveal.get().is_none() && self.parts.swiping.is_still()
     }
 
     pub fn end_reveal(&self) {
@@ -125,6 +133,7 @@ impl<A> NodeList<A> {
     }
 
     pub fn advance(&self, time: HostTime, scroller: &NodeScroller) {
+        self.parts.swiping.advance(time);
         if let Some(reveal) = self.reveal.get() {
             scroller.jump_to(reveal.value(time));
             if reveal.is_still(time) {
@@ -169,7 +178,7 @@ impl<A> NodeList<A> {
     }
 
     fn offset_revealing(&self, index: usize, scroller: &NodeScroller, region: Size) -> Option<f64> {
-        let sizes = self.parts.sizes;
+        let sizes = self.parts.sizes.sizes();
         let top = sizes.row_top(index);
         let bottom = top + f64::from(sizes.row_height);
         let offset = self
@@ -195,14 +204,14 @@ impl<A> NodeList<A> {
         self.marked()
             .and_then(|marked| source.index_of(marked))
             .unwrap_or_else(|| {
-                let sizes = self.parts.sizes;
+                let sizes = self.parts.sizes.sizes();
                 let below_room = scroller.offset() - f64::from(sizes.room_above);
                 rows_from((below_room / f64::from(sizes.row_pitch())).ceil().max(0.0))
             })
     }
 
     fn rows_in_a_page(&self, region: Size) -> usize {
-        let sizes = self.parts.sizes;
+        let sizes = self.parts.sizes.sizes();
         let room = f64::from(region.height - sizes.room_above - sizes.room_below + sizes.row_gap);
         rows_from((room / f64::from(sizes.row_pitch())).floor())
             .saturating_sub(1)
@@ -306,7 +315,8 @@ impl<A: Clone + 'static> Node<A> {
             return;
         };
         let source = Rc::clone(&rows.source);
-        let sizes = rows.sizes;
+        let sizes = rows.sizes.sizes();
+        let swiping = Rc::clone(&rows.swiping);
         let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
         let mounting = Mounting {
             frame_time: self.frame_time,
@@ -336,9 +346,17 @@ impl<A: Clone + 'static> Node<A> {
             sizes.row_height,
         );
         for (index, row) in &mut placed {
-            let top = pixels_from_f64(sizes.row_top(*index));
+            let key = row.row_key.unwrap_or(0);
+            let below = rows
+                .sizes
+                .glide_below(key, self.frame_time.get_untracked_for_kit());
+            let top = pixels_from_f64(sizes.row_top(*index) + below);
+            let travel = row.row_key.map_or(0.0, |key| swiping.travel_of(key));
             row.lay_out_as_root(layouts, size, mounting);
-            row.read_layout(layouts, inside.moved_by(Point::new(sizes.side_inset, top)));
+            row.read_layout(
+                layouts,
+                inside.moved_by(Point::new(sizes.side_inset + travel, top)),
+            );
         }
         self.children = placed.into_iter().map(|(_, row)| row).collect();
     }
@@ -388,7 +406,7 @@ impl<A: Clone + 'static> Node<A> {
         compute_layout(layouts, id, size);
     }
 
-    fn row_at(&self, point: Point) -> Option<u64> {
+    pub(super) fn row_at(&self, point: Point) -> Option<u64> {
         if !self.rect.contains(point) {
             return None;
         }

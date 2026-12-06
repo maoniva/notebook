@@ -26,6 +26,7 @@ pub struct ScrollViewOptions {
 pub struct ScrollerParts {
     pub options: ScrollViewOptions,
     pub offset: Reactive<f64>,
+    pub kept_in: Option<Reactive<f64>>,
 }
 
 fn moved_up(offset: f64) -> GroupNumbers {
@@ -75,6 +76,26 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
         },
         vec![scrolled],
     );
-    view.scroller = Some(ScrollerParts { options, offset });
+    view.scroller = Some(ScrollerParts {
+        options,
+        offset,
+        kept_in: None,
+    });
     view
+}
+
+impl<A> View<A> {
+    /// The scroll view, or list, writing how far it has scrolled to `kept_in`, a value of the app's, whenever it moves.
+    ///
+    /// # Panics
+    ///
+    /// On a view that does not scroll.
+    #[must_use]
+    pub const fn offset_kept_in(mut self, kept_in: Reactive<f64>) -> Self {
+        self.scroller
+            .as_mut()
+            .expect("only a scroll view keeps its offset in a value")
+            .kept_in = Some(kept_in);
+        self
+    }
 }

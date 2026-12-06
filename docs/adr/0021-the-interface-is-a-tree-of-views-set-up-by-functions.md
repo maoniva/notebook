@@ -38,7 +38,7 @@ the same speed: a key became a frame in about 40 µs, with one part drawn again.
    lines, 1 closure and no clone, and the screen 185 lines against 407.
 4. **Functions with handles checked by the compiler through lifetimes.** It refused every planted mistake at compile
    time, but put two lifetimes and a set-up parameter on every component, needed three `unsafe` blocks in the kit
-   and a leaked root scope, and gave the hardest errors to read. `docs/open-questions/0015-handles-checked-by-lifetimes.md`
+   and a leaked root scope, and gave the hardest errors to read. `docs/open-questions/0018-handles-checked-by-lifetimes.md`
    says what would bring it up again.
 
 **Why functions on an arena won.** It is as fast as the others, and the shortest with no clones. Its failures are

@@ -1,0 +1,220 @@
+use host_contract::{
+    EventOutcome, HostEvent, HostEventKind, PointerEvent, PointerId, PointerKind, PointerPhase,
+};
+
+use crate::describing::ControlId;
+use crate::keyboard_focus::FocusCause;
+use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::event_kinds::{is_about_the_app, is_scroll};
+use crate::view_tree::wrapped::ViewsSeen;
+
+/// Where the root's children split for an event while views lie among wrapped controls: the wrapped controls in the
+/// children from `views_at` up are offered it first, then the views, then the wrapped controls under them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewsFirst {
+    views_at: usize,
+}
+
+/// A pointer pressed on the views, and whether the wrapped controls under them share it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PointerOfViews {
+    pointer: PointerId,
+    shared: bool,
+}
+
+impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+    pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
+        let views_first = self.views_first(event);
+        let mut settled = if self.take_kit_reply(event) {
+            Some(EventOutcome::Handled)
+        } else {
+            self.offer_to_wrapped_over(event, views_first)
+        };
+        let mut taken_by_wrapped = settled.is_some();
+        let taken_by_scroller =
+            (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
+        let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
+        let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
+        self.cancel_finger_under_swipe(event);
+        if !taken_by_wrapped
+            && let Some(under) = self.offer_to_wrapped_under(event, views_first, taken_by_views)
+        {
+            settled = Some(under);
+            taken_by_wrapped = true;
+        }
+        let outcome = if taken_by_views {
+            EventOutcome::Handled
+        } else {
+            settled.unwrap_or(EventOutcome::Ignored)
+        };
+        (outcome, taken_by_wrapped)
+    }
+
+    pub(super) fn views_first(&self, event: &HostEvent) -> Option<ViewsFirst> {
+        let point = match &event.kind {
+            HostEventKind::Pointer(pointer) => {
+                if self.views_hold_pointer(pointer) {
+                    return Some(ViewsFirst {
+                        views_at: self.tree.child_count(),
+                    });
+                }
+                match pointer.phase {
+                    PointerPhase::Leave | PointerPhase::Cancel => return None,
+                    PointerPhase::Enter
+                    | PointerPhase::Move
+                    | PointerPhase::Down
+                    | PointerPhase::Up => pointer.position,
+                }
+            }
+            HostEventKind::Scroll(scroll) => {
+                return self
+                    .tree
+                    .topmost_view_child_scrolled_at(scroll.position)
+                    .map(|views_at| ViewsFirst { views_at });
+            }
+            _ => return None,
+        };
+        self.tree
+            .topmost_view_child_at(point)
+            .map(|views_at| ViewsFirst { views_at })
+    }
+
+    fn views_hold_pointer(&self, pointer: &PointerEvent) -> bool {
+        pointer.phase != PointerPhase::Down
+            && (self
+                .views_pointer
+                .is_some_and(|held| held.pointer == pointer.pointer)
+                || self
+                    .row_hold
+                    .is_some_and(|hold| hold.holds(pointer.pointer))
+                || self.pointer_holder.is_some()
+                || self.dragging.is_some())
+    }
+
+    pub(super) fn offer_to_wrapped_over(
+        &mut self,
+        event: &HostEvent,
+        views_first: Option<ViewsFirst>,
+    ) -> Option<EventOutcome> {
+        match views_first {
+            Some(ViewsFirst { views_at }) => {
+                let count = self.tree.child_count();
+                self.tree
+                    .offer_to_wrapped_in(event, (views_at + 1).min(count)..count)
+            }
+            None => self.tree.offer_to_wrapped(event),
+        }
+    }
+
+    pub(super) fn offer_to_wrapped_under(
+        &mut self,
+        event: &HostEvent,
+        views_first: Option<ViewsFirst>,
+        taken_by_views: bool,
+    ) -> Option<EventOutcome> {
+        let ViewsFirst { views_at } = views_first?;
+        let under = 0..views_at.min(self.tree.child_count());
+        match self.follow_pointer_of_views(event, taken_by_views) {
+            None if !taken_by_views => self.tree.offer_to_wrapped_in(event, under),
+            Some(PointerOfViews { shared: true, .. }) => {
+                let outcome = self.tree.offer_to_wrapped_in(event, under);
+                if let HostEventKind::Pointer(pointer) = &event.kind
+                    && pointer.phase == PointerPhase::Move
+                    && outcome == Some(EventOutcome::Handled)
+                {
+                    self.views_pointer = None;
+                    self.let_go_of_row(pointer);
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    fn follow_pointer_of_views(
+        &mut self,
+        event: &HostEvent,
+        taken_by_views: bool,
+    ) -> Option<PointerOfViews> {
+        let HostEventKind::Pointer(pointer) = &event.kind else {
+            return None;
+        };
+        if pointer.phase == PointerPhase::Down {
+            if !taken_by_views {
+                return None;
+            }
+            let held = PointerOfViews {
+                pointer: pointer.pointer,
+                shared: pointer.kind == PointerKind::Finger
+                    && self
+                        .row_hold
+                        .is_some_and(|hold| hold.holds(pointer.pointer)),
+            };
+            self.views_pointer = Some(held);
+            return Some(held);
+        }
+        let held = self
+            .views_pointer
+            .filter(|held| held.pointer == pointer.pointer)?;
+        if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
+            self.views_pointer = None;
+        }
+        Some(held)
+    }
+
+    pub(super) fn cancel_finger_under_swipe(&mut self, event: &HostEvent) {
+        let HostEventKind::Pointer(pointer) = &event.kind else {
+            return;
+        };
+        let shared = self
+            .views_pointer
+            .is_some_and(|held| held.pointer == pointer.pointer && held.shared);
+        if !shared || !self.row_leans_into_swipe(pointer) {
+            return;
+        }
+        if let Some(held) = &mut self.views_pointer {
+            held.shared = false;
+        }
+        let cancel = HostEvent {
+            time: event.time,
+            kind: HostEventKind::Pointer(PointerEvent {
+                phase: PointerPhase::Cancel,
+                ..*pointer
+            }),
+        };
+        let _ = self.tree.offer_to_wrapped(&cancel);
+    }
+
+    fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
+        self.row_hold.is_some_and(|hold| {
+            self.tree
+                .list_of_path(hold.list())
+                .is_some_and(|list| list.swiping().finger_leans_into_swipe(pointer))
+        })
+    }
+
+    pub(super) fn follow_wrapped_focus(&mut self) {
+        let Some(control) = self.tree.wrapped_focus() else {
+            return;
+        };
+        if control != self.focus.focused() {
+            self.focus.move_to(control, FocusCause::App);
+            self.follow_text_input();
+        }
+    }
+
+    pub(super) fn tell_wrapped_of_views(&mut self, focused_before: Option<ControlId>) {
+        if !self.tree.holds_wrapped() {
+            return;
+        }
+        let focused = self.focus.focused();
+        let views = ViewsSeen {
+            descriptions: self.views_descriptions(),
+            focused_by_views: focused_before
+                .filter(|before| *before != focused)
+                .map(|_| focused),
+        };
+        self.tree.tell_wrapped(&views);
+        self.follow_wrapped_focus();
+    }
+}

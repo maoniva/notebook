@@ -16,7 +16,8 @@ use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Drag, Look, SelectionSide, ShownWhen, View, ViewDescription, ViewMotion,
+    Clipping, DescribedPlace, Drag, Look, SelectionSide, ShownWhen, View, ViewDescription,
+    ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -24,6 +25,7 @@ mod focus_and_keys;
 mod layering;
 mod laying_out;
 mod leaf_input;
+mod row_gestures;
 mod rows;
 mod scrolling;
 mod wrapped_controls;
@@ -31,7 +33,8 @@ mod wrapped_controls;
 pub use focus_and_keys::{Described, KeyTaken};
 use layering::NodeLayering;
 pub use laying_out::{ParentPlace, compute_layout};
-use rows::{NodeList, NodeRows};
+pub use rows::NodeList;
+use rows::NodeRows;
 use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
@@ -48,6 +51,7 @@ pub struct Mounting {
 pub struct Node<A> {
     pub(crate) name: &'static str,
     pub(crate) style: Style,
+    styled: Option<Derived<Style>>,
     children: Vec<Self>,
     measured: Option<Derived<Size>>,
     measured_size: Option<Size>,
@@ -68,6 +72,7 @@ pub struct Node<A> {
     haptic_on_press: Option<Haptic>,
     on_key: Option<fn(&KeyEvent) -> Option<A>>,
     description: Option<ViewDescription>,
+    described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
     motion: ViewMotion<A>,
@@ -79,6 +84,7 @@ pub struct Node<A> {
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
     focused_at_start: bool,
+    clipping: Clipping,
     removed_scroller_requests: Vec<HostRequest>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
@@ -120,6 +126,7 @@ struct NodeValues {
     measured: Option<Derived<Size>>,
     drawing: Option<Derived<DisplayList>>,
     group_numbers: Option<Derived<GroupNumbers>>,
+    styled: Option<Derived<Style>>,
 }
 
 struct ValuesOf<'view, A> {
@@ -128,6 +135,7 @@ struct ValuesOf<'view, A> {
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Option<Rc<Vec<Look>>>,
     shown_while_row_hovered: bool,
+    style_from: Option<Box<dyn Fn() -> Style>>,
 }
 
 impl NodeValues {
@@ -142,6 +150,7 @@ impl NodeValues {
             rows,
             drawn_looks,
             shown_while_row_hovered,
+            style_from,
         } = view;
         let hover_shown = shown_while_row_hovered
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
@@ -180,6 +189,7 @@ impl NodeValues {
             measured,
             drawing,
             group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
+            styled: style_from.map(|style| derived_for_kit("view style", style)),
         }
     }
 }
@@ -207,23 +217,23 @@ impl<A: Clone + 'static> Node<A> {
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let rows = view.rows.map(NodeRows::new);
         let looks = Rc::new(view.looks);
-        let shown_on_hover = view.shown_while_row_hovered;
         let group_numbers = with_glide(view.group_numbers, view.motion.glide);
-        let (name, leaf) = (view.name, view.leaf);
-        let drawn_looks = view.wrapped.is_none().then(|| Rc::clone(&looks));
+        let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
         let values = set_up_in_scope_for_kit(view.scope, || {
             let of = ValuesOf {
                 name,
                 leaf: leaf.as_ref(),
                 rows: rows.as_ref(),
-                drawn_looks,
-                shown_while_row_hovered: shown_on_hover,
+                drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
+                shown_while_row_hovered: view.shown_while_row_hovered,
+                style_from,
             };
             NodeValues::new(of, frame_time, group_numbers)
         });
         Self {
             name,
             style: view.style,
+            styled: values.styled,
             children: Self::mount_children(view.children, frame_time, path),
             measured: values.measured,
             measured_size: None,
@@ -244,6 +254,7 @@ impl<A: Clone + 'static> Node<A> {
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
             description: view.description,
+            described_place: view.described_place,
             hit_kind: view.hit_kind,
             shown_when: view.shown_when,
             scroller: view.scroller.map(NodeScroller::new),
@@ -254,6 +265,7 @@ impl<A: Clone + 'static> Node<A> {
             hover_shown: values.hover_shown,
             root_size: None,
             focused_at_start: view.focused_at_start,
+            clipping: view.clipping,
             motion: view.motion,
             removed_scroller_requests: Vec::new(),
             scope: view.scope,
@@ -321,17 +333,32 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn takes_pointer_at(&self, point: Point) -> bool {
-        !self.is_hidden()
-            && self.rect.contains(point)
-            && (self.press.is_some()
-                || self.hit_kind.is_some()
-                || self.wrapped.is_some()
-                || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus())
-                || self
-                    .children
-                    .iter()
-                    .any(|child| child.takes_pointer_at(point)))
+    pub(super) fn takes_pointer_at(&self, point: Point) -> bool {
+        self.pointer_taken_at(point) == Some(true)
+    }
+
+    fn pointer_taken_at(&self, point: Point) -> Option<bool> {
+        if self.is_hidden() || !self.rect.contains(point) {
+            return None;
+        }
+        if self.hit_kind == Some(HitKind::Background) {
+            return Some(false);
+        }
+        if let Some(taken) = self
+            .children
+            .iter()
+            .rev()
+            .find_map(|child| child.pointer_taken_at(point))
+        {
+            return Some(taken);
+        }
+        (self.press.is_some()
+            || self.hit_kind.is_some()
+            || self.wrapped.as_ref().is_some_and(|wrapped| {
+                wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
+            })
+            || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus()))
+        .then_some(true)
     }
 
     /// The action of the topmost view under `point` that takes a press, and the haptic it plays with it: the children
@@ -385,6 +412,10 @@ impl<A: Clone + 'static> Node<A> {
         )
     }
 
+    const fn clips_children(&self) -> bool {
+        self.scroller.is_some() || matches!(self.clipping, Clipping::ToOwnRect)
+    }
+
     fn is_hidden(&self) -> bool {
         self.hover_shown
             .is_some_and(|shown| !shown.get_untracked_for_kit())
@@ -403,6 +434,10 @@ impl<A: Clone + 'static> Node<A> {
                 .iter()
                 .all(|value| value.state() != AnimatedState::Moving)
             && self.list.as_ref().is_none_or(NodeList::is_still)
+            && self
+                .rows
+                .as_ref()
+                .is_none_or(|rows| !rows.glides_at(self.frame_time.get_untracked_for_kit()))
             && self.children.iter().all(Self::is_still)
     }
 
@@ -411,6 +446,9 @@ impl<A: Clone + 'static> Node<A> {
         let changed = |newest_read_stamp: u64| newest_read_stamp > stamp;
         self.measured
             .is_some_and(|measured| changed(measured.newest_read_stamp()))
+            || self
+                .styled
+                .is_some_and(|styled| changed(styled.newest_read_stamp()))
             || self
                 .drawing
                 .is_some_and(|drawing| changed(drawing.newest_read_stamp()))

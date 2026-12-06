@@ -1,0 +1,40 @@
+# The note list draws again only what changes: a wheel's line scrolls its content layer, drawing only the row coming
+# into view, with the places of its actions; the mouse moving onto a row draws that row and its action that shows on
+# hover, and moving to the next row draws both rows.
+note
+  body "Monday"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+note
+  body "Thursday"
+note
+  body "Friday"
+note
+  body "Saturday"
+note
+  body "Sunday"
+note
+  body "Monday again"
+note
+  body "Tuesday again"
+note
+  body "Wednesday again"
+host linux desktop
+app area 1200 by 400
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+scroll 1 lines down at 100 250
+refresh
+expect drawn again note list row 5279264910897934516, shown when, shown when, shown when, note list delete
+
+move pointer to list row 2
+refresh
+expect drawn again note list row 1310953775213783673, note list delete
+
+move pointer to list row 3
+refresh
+expect drawn again note list row 1310953775213783673, note list delete, note list row 15606521761289656043, note list delete

@@ -1,8 +1,8 @@
 use drawing::{Colour, DisplayList};
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerEvent,
-    PointerKind, PointerPhase, PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
+    EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
+    PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
     OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
@@ -17,6 +17,7 @@ use notebook_store::{SavedSidebar, SavedSidebars};
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
+use super::describing::Described;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
@@ -30,7 +31,7 @@ pub struct ShownSidebars {
     pub(super) notes_sidebar_put_away: bool,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
-    pub(super) search_field: Option<notebook_notes_sidebar::SearchField>,
+    pub(super) search_field: Option<notebook_notes_sidebar::SearchFieldPlace>,
     pub(super) strip_keyboard: Option<interface_kit::Eased>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
@@ -229,19 +230,6 @@ impl NotebookShell {
         if self.info_sidebar_takes_pointer(pointer, time) {
             return Some(EventOutcome::Handled);
         }
-        let event = HostEvent {
-            time,
-            kind: HostEventKind::Pointer(*pointer),
-        };
-        if let Some(outcome) = self.notebook_switcher_takes_press(&event) {
-            return Some(outcome);
-        }
-        if let Some(outcome) = self.notes_header_takes_pointer(pointer, time) {
-            return Some(outcome);
-        }
-        if let Some(outcome) = self.note_list_takes_event(&event) {
-            return Some(outcome);
-        }
         let sidebars = self.sidebars.sidebars.as_mut()?;
         let widths = sidebars.widths();
         let response = sidebars.handle_pointer(pointer, time);
@@ -310,13 +298,14 @@ impl NotebookShell {
         response.taken
     }
 
-    pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
+    pub(super) fn describe_sidebars(
+        &self,
+        described: Described,
+        descriptions: &mut interface_kit::ControlDescriptions,
+    ) {
         self.describe_strip(descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
-            self.describe_note_list(
-                interface_kit::ControlId::new("notes sidebar", 0),
-                descriptions,
-            );
+            self.describe_note_list(described, descriptions);
             self.describe_info_sidebar(descriptions);
             return;
         };
@@ -341,23 +330,18 @@ impl NotebookShell {
                 descriptions.push(description);
             }
         }
-        self.describe_note_list(
-            interface_kit::ControlId::new("notes sidebar", 0),
-            descriptions,
-        );
+        self.describe_note_list(described, descriptions);
         self.describe_info_sidebar(descriptions);
     }
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             self.draw_strip(paper, display_list);
-            self.draw_note_list(paper, display_list);
             self.draw_info_sidebar(display_list);
             return;
         };
         let mut notes = DisplayList::new();
         sidebars.draw_panel(SidebarSide::Left, paper, &mut notes);
-        self.draw_note_list(paper, &mut notes);
         self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Notes), notes, display_list);
         let mut info = DisplayList::new();
         sidebars.draw_panel(SidebarSide::Right, paper, &mut info);

@@ -1,20 +1,18 @@
 use host_contract::{
-    EventOutcome, HitKind, HostRequest, HostTime, KeyEvent, PointerEvent, PointerPhase,
-    TextInputRequest,
+    EventOutcome, HitKind, HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent,
+    PointerPhase, TextInputRequest,
 };
 use interface_kit::{ControlId, DescribesControls, FocusCause, opens_menu, presses_button};
 use notebook_editor::{Action, NamedAction, Sidebar};
-use notebook_notes_sidebar::NOTEBOOK_SWITCHER;
+use notebook_notes_sidebar::{NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NOTEBOOK_SWITCHER, SEARCH_FIELD};
 
 use super::NotebookShell;
 
 /// The notebook view's id, the control the keyboard's focus starts on and returns to.
 pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
-const NOTE_LIST: ControlId = ControlId::new("note list", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
-const NOTES_SIDEBAR_NEW_NOTE: ControlId = ControlId::new("notes sidebar new note", 0);
-const NOTE_ORDER_BUTTON: ControlId = ControlId::new("notes sidebar note order", 0);
+const OPEN_DIALOG: ControlId = ControlId::new("open dialog", 0);
 
 impl NotebookShell {
     pub(super) fn focus_takes_key(
@@ -22,7 +20,7 @@ impl NotebookShell {
         key: &KeyEvent,
         time: HostTime,
     ) -> Option<EventOutcome> {
-        if !self.keyboard_focus.may_move_on(key) {
+        if !self.keyboard_focus.may_move_on(key) || self.search_field_keeps(key) {
             return None;
         }
         let controls = self.control_descriptions();
@@ -65,7 +63,7 @@ impl NotebookShell {
         let pressed = presses_button(key);
         let action = match focused {
             NOTES_SIDEBAR_BUTTON if pressed => NamedAction::ToggleSidebar(Sidebar::Notes),
-            NEW_NOTE | NOTES_SIDEBAR_NEW_NOTE if pressed => NamedAction::NewNote,
+            NEW_NOTE | NEW_NOTE_BUTTON if pressed => NamedAction::NewNote,
             _ => return None,
         };
         self.keyboard_focus.key_used();
@@ -80,8 +78,7 @@ impl NotebookShell {
         if pointer.phase != PointerPhase::Down {
             return;
         }
-        let on_notebook_text = self.kind_of_hit(pointer.position) == HitKind::Text
-            && !self.search_field_contains(pointer.position);
+        let on_notebook_text = self.kind_of_hit(pointer.position) == HitKind::Text;
         let before = self.keyboard_focus.focused();
         let showed = self.keyboard_focus.shows();
         self.keyboard_focus.pointer_pressed();
@@ -97,11 +94,6 @@ impl NotebookShell {
 
     pub(super) fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
         let focused = self.keyboard_focus.focused();
-        if let Some(note_list) = self.sidebars.note_list.as_mut()
-            && note_list.set_focused(focused == NOTE_LIST)
-        {
-            self.requests.push(HostRequest::Frame);
-        }
         if focused == before {
             return;
         }
@@ -114,10 +106,29 @@ impl NotebookShell {
             } else if self.text_input_started {
                 self.end_composition_for_own_change();
                 self.text_input_started = false;
-                self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::Stop));
+                if focused != SEARCH_FIELD {
+                    self.requests
+                        .push(HostRequest::TextInput(TextInputRequest::Stop));
+                }
             }
         }
-        self.follow_search_field_focus(before);
+    }
+
+    pub(super) fn focus_given_to_views(&self) -> ControlId {
+        if self.dialog_shows() {
+            OPEN_DIALOG
+        } else {
+            self.keyboard_focus.focused()
+        }
+    }
+
+    pub(super) fn follow_focus_of_views(&mut self, focused: ControlId) {
+        let before = self.keyboard_focus.focused();
+        self.keyboard_focus.move_to(focused, FocusCause::Pointer);
+        self.follow_keyboard_focus(before, self.last_event_time);
+    }
+
+    fn search_field_keeps(&self, key: &KeyEvent) -> bool {
+        self.search_field_has_focus() && key.key != Key::Named(NamedKey::Tab)
     }
 }

@@ -53,11 +53,11 @@ expect drawn in 0 700 400 by 100 text ink 25.32 780.09 121.3 by 14.03 "Inter Reg
 
 # As the list scrolls, the title shrinks by 1 for every 220 the list moves, to 0.62 at least, from its top left
 # corner, and the note order button rises with it: scrolled 55, the title is drawn at 0.75 of its size, its line 29
-# tall from 49 + 14 × 0.75 = 59.5, and the button is at 49 + 33 × 0.75 - 22 = 51.75.
+# tall from 49 + 14 × 0.75 = 59.5, and the button is at 49 + 33 × 0.75 - 22 = 51.75, placed at the whole pixel 52.
 move scroller "note list" to 55 settled
 refresh
-expect menu button "Journal" at 24 59.5, 103.265625 by 29
-expect menu button "Note Order" at 335 51.75, 44 by 44
+expect menu button "Journal" at 24 60, 103.265625 by 29
+expect menu button "Note Order" at 335 52, 44 by 44
 expect list row 1 at 12 78, 367 by 64
 expect frame like notes-sidebar-on-the-strip-scrolled
 expect drawn in 0 0 400 by 136 text ink 25.32 95.09 55.51 by 14.03 "Inter Regular" size 15 baseline 106, fill fading down paper 0 0 400 by 107, fill paper 0 0 400 by 75, fill #fffefc05 0 135 400 by 1, text ink 25.17 65.04 85.3 by 17.77 "Inter Regular" opsz 14 wght 700 size 24 baseline 82.5, fill fading down paper 0 0 400 by 70.5
@@ -82,8 +82,8 @@ expect focus on text field "Search"
 expect button "New Note" at 329 706, 46 by 46
 wait 125 ms
 refresh
-expect text field "Search" at 16 479.5, 301 by 46
-expect button "New Note" at 329 479.5, 46 by 46
+expect text field "Search" at 16 480, 301 by 46
+expect button "New Note" at 329 480, 46 by 46
 wait 125 ms
 refresh
 expect text field "Search" at 16 442, 301 by 46

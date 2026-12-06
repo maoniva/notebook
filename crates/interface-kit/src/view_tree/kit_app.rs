@@ -4,11 +4,11 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
 };
 use reactive_values::{
     CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
-    take_in_answers,
+    set_interface_thread_wake, take_in_answers,
 };
 use taffy::TaffyTree;
 use taffy::prelude::length;
@@ -30,8 +30,10 @@ use crate::view_tree::wrapped::WrappedControl;
 mod drag_events;
 mod event_kinds;
 mod leaf_events;
+mod row_holds;
+mod views_among_wrapped;
 
-use event_kinds::{is_about_the_app, is_about_the_host, is_scroll};
+use event_kinds::is_about_the_host;
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -91,6 +93,8 @@ pub struct KitApp<M, V, A> {
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<String>,
     dragging: Option<Dragging<A>>,
+    row_hold: Option<row_holds::RowHold>,
+    views_pointer: Option<views_among_wrapped::PointerOfViews>,
     root_scope: ScopeOwner,
 }
 
@@ -152,6 +156,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             lent_document: None,
             drawn_again: Vec::new(),
             dragging: None,
+            row_hold: None,
+            views_pointer: None,
             root_scope,
         }
     }
@@ -343,6 +349,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         set_current_frame_time(self.frame_time, event.time);
         let revision_before = revision();
         self.take_written_text_input();
+        self.take_finger_held(event.time);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
             self.requests
@@ -353,20 +360,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let settled = if self.take_kit_reply(&event) {
-            Some(EventOutcome::Handled)
-        } else {
-            self.tree.offer_to_wrapped(&event)
-        };
-        let taken_by_wrapped = settled.is_some();
-        let taken_by_scroller =
-            (!taken_by_wrapped || is_about_the_app(&event)) && self.tree.offer_to_scrollers(&event);
-        let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(&event);
-        let mut outcome = if self.route_to_views(&event, input_taken) || taken_by_scroller {
-            EventOutcome::Handled
-        } else {
-            settled.unwrap_or(EventOutcome::Ignored)
-        };
+        self.follow_wrapped_focus();
+        let focused_before = self.focus.focused();
+        let (mut outcome, taken_by_wrapped) = self.route_among_wrapped(&event);
         if !taken_by_wrapped
             && outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), &event)
@@ -375,13 +371,19 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             outcome = EventOutcome::Handled;
         }
         self.follow_text_input();
+        self.tell_wrapped_of_views(Some(focused_before));
         self.apply_sent_actions();
+        self.follow_wrapped_focus();
+        if take_in_answers() {
+            self.want_frame();
+        }
         self.stamp();
         self.show_focus();
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out(state.area.size, state.area.scale.0);
+                self.tell_wrapped_of_views(None);
             }
         }
         if self.tree.take_reveals(event.time) {
@@ -406,6 +408,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             return last.clone();
         }
         self.lay_out(state.area.size, state.area.scale.0);
+        self.tell_wrapped_of_views(None);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
@@ -457,6 +460,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.take_written_text_input();
+        self.tell_text_input_of_changes();
         let mut wrapped_requests = Vec::new();
         let mut wake = None;
         self.tree.drain_wrapped(&mut wrapped_requests);
@@ -474,6 +478,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.requests.request(HostRequest::WakeAt(at));
         }
         self.requests.drain_host_requests(requests);
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        set_interface_thread_wake(move || waker.wake());
     }
 }
 

@@ -4,10 +4,11 @@ use host_contract::{
     TextInputDocument,
 };
 
+use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
 use crate::view_tree::view::SelectionSide;
-use crate::view_tree::wrapped::WrappedControl;
+use crate::view_tree::wrapped::{ViewsSeen, WrappedControl};
 
 impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
@@ -36,6 +37,77 @@ impl<A: Clone + 'static> Node<A> {
             settled = Some(used_by_either(settled, outcome));
         }
         settled
+    }
+
+    /// Offers `event` to the wrapped controls inside the children at `places`, the topmost first, as
+    /// [`Self::offer_to_wrapped`] does for the whole tree.
+    pub fn offer_to_wrapped_in(
+        &mut self,
+        event: &HostEvent,
+        places: std::ops::Range<usize>,
+    ) -> Option<EventOutcome> {
+        let reach = event_reach(event);
+        let mut settled = None;
+        for child in self.children[places].iter_mut().rev() {
+            if let Some(outcome) = child.offer_to_wrapped(event) {
+                settled = Some(used_by_either(settled, outcome));
+                if reach == EventReach::FirstTaker {
+                    return settled;
+                }
+            }
+        }
+        settled
+    }
+
+    /// How many children there are.
+    pub const fn child_count(&self) -> usize {
+        self.children.len()
+    }
+
+    /// The place among the children of the topmost child that holds no wrapped control and takes the pointer at
+    /// `point`.
+    pub fn topmost_view_child_at(&self, point: Point) -> Option<usize> {
+        self.children
+            .iter()
+            .rposition(|child| !child.holds_wrapped() && child.takes_pointer_at(point))
+    }
+
+    /// The place among the children of the topmost child that holds no wrapped control and scrolls at `point`: one
+    /// that takes the pointer there, or holds a scroll view there.
+    pub fn topmost_view_child_scrolled_at(&self, point: Point) -> Option<usize> {
+        self.children.iter().rposition(|child| {
+            !child.holds_wrapped() && (child.takes_pointer_at(point) || child.scrolls_at(point))
+        })
+    }
+
+    fn scrolls_at(&self, point: Point) -> bool {
+        !self.is_hidden()
+            && self.rect.contains(point)
+            && (self.scroller.is_some()
+                || self.children.iter().any(|child| child.scrolls_at(point)))
+    }
+
+    /// Whether it or a view inside it holds a wrapped control.
+    pub fn holds_wrapped(&self) -> bool {
+        self.wrapped.is_some() || self.children.iter().any(Self::holds_wrapped)
+    }
+
+    /// Tells every wrapped control what the views beside it describe and did.
+    pub fn tell_wrapped(&mut self, views: &ViewsSeen) {
+        if let Some(wrapped) = &mut self.wrapped {
+            wrapped.follow_views(views);
+        }
+        for child in &mut self.children {
+            child.tell_wrapped(views);
+        }
+    }
+
+    /// The control the first wrapped control, in tree order, that keeps the keyboard's focus holds it on.
+    pub fn wrapped_focus(&self) -> Option<ControlId> {
+        self.wrapped
+            .as_ref()
+            .and_then(|wrapped| wrapped.keyboard_focus())
+            .or_else(|| self.children.iter().find_map(Self::wrapped_focus))
     }
 
     /// The place among the children of the first child marked to draw over the selection, if any.

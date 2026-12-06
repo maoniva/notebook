@@ -23,7 +23,7 @@ pub struct ChromeFading {
 }
 
 impl ChromeFading {
-    fn opacity(&self, region: ChromeRegion) -> f64 {
+    pub(super) fn opacity(&self, region: ChromeRegion) -> f64 {
         self.opacities
             .as_ref()
             .map_or(1.0, |opacities| opacities[place_of(region)].value(self.now))

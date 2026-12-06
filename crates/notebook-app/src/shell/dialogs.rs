@@ -12,7 +12,7 @@ use notebook_editor::Action;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     LibraryNotebooks, NoteDialog, NoteDialogAsks, NotebookDialog, NotebookDialogAnswer,
-    NotebookDialogKind, NotebookDialogScene,
+    NotebookDialogKind, NotebookDialogScene, SEARCH_FIELD,
 };
 
 use super::NotebookShell;
@@ -240,7 +240,7 @@ impl NotebookShell {
         if let Some(OpenDialog::Notebook(shown)) = self.sidebars.open_dialog.as_mut() {
             let had_field = shown.kind() != NotebookDialogKind::Delete;
             shown.dialog_mut().close(time);
-            if had_field {
+            if had_field && self.keyboard_focus.focused() != SEARCH_FIELD {
                 self.requests
                     .push(HostRequest::TextInput(TextInputRequest::Stop));
             }

@@ -43,17 +43,11 @@ impl NotebookShell {
     }
 
     pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        if let Some(outcome) = self.search_field_takes_event(event) {
-            return Some(outcome);
-        }
         match &event.kind {
             HostEventKind::Pointer(pointer) => self
                 .strip_takes_pointer(pointer, event.time)
                 .or_else(|| self.sidebars_take_pointer(pointer, event.time)),
-            HostEventKind::Scroll(_) => self
-                .note_list_takes_event(event)
-                .map(|_| EventOutcome::Handled),
-            _ => self.note_list_takes_event(event),
+            _ => None,
         }
     }
 

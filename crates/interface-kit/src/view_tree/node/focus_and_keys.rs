@@ -209,8 +209,18 @@ impl<A: Clone + 'static> Node<A> {
         ) == EventOutcome::Handled
     }
 
-    /// Adds the descriptions of this view and every view inside it, in tree order, each a part of the nearest
-    /// described view around it, with the wrapped controls' for [`Described::Everything`].
+    fn children_in_described_order(&self) -> impl Iterator<Item = &Self> {
+        let first = |child: &&Self| child.described_place.before_siblings;
+        let after = |child: &&Self| !child.described_place.before_siblings;
+        self.children
+            .iter()
+            .filter(first)
+            .chain(self.children.iter().filter(after))
+    }
+
+    /// Adds the descriptions of this view and every view inside it, in tree order but for views described before
+    /// their siblings, each a part of the nearest described view around it, with the wrapped controls' for
+    /// [`Described::Everything`].
     pub fn describe(
         &self,
         parent: Option<ControlId>,
@@ -223,7 +233,14 @@ impl<A: Clone + 'static> Node<A> {
         }
         let place = self.drawn_place;
         let own_id = self.control_id();
+        let parent = self.described_place.group.or(parent);
         if let (Some(description), Some(id)) = (&self.description, own_id) {
+            let states = description
+                .states_from
+                .as_ref()
+                .map_or(description.states, |states| {
+                    states().union(description.states)
+                });
             descriptions.push(ControlDescription {
                 id,
                 parent,
@@ -231,9 +248,7 @@ impl<A: Clone + 'static> Node<A> {
                 label: (description.label)(),
                 value: description.value.as_ref().map(|value| value()),
                 rect: Rect::new(place, self.rect.size),
-                states: description
-                    .states
-                    .with_if(ControlState::Focused, id == focused),
+                states: states.with_if(ControlState::Focused, id == focused),
                 place_in_set: None,
                 problem: None,
             });
@@ -247,26 +262,33 @@ impl<A: Clone + 'static> Node<A> {
             wrapped.describe(&mut own);
             descriptions.append_moved(own, place);
         }
-        if self.scroller.is_none() {
-            for child in &self.children {
+        if !self.clips_children() {
+            for child in self.children_in_described_order() {
                 child.describe(parent_inside, focused, described, descriptions);
             }
             return;
         }
         let mut inside = ControlDescriptions::default();
-        for child in &self.children {
+        for child in self.children_in_described_order() {
             child.describe(parent_inside, focused, described, &mut inside);
         }
         let region = Rect::new(place, self.rect.size);
         inside.edit(|description| description.rect = clipped_to(description.rect, region));
         if let Some(list) = &self.list {
             list.describe_rows(own_id == Some(focused), &mut inside);
+            if let Some(scroller) = &self.scroller {
+                let content_origin = Point::new(
+                    place.x,
+                    place.y - geometry::pixels_from_f64(scroller.offset()),
+                );
+                list.describe_swipe(content_origin, region, &mut inside);
+            }
         }
         descriptions.append(inside);
     }
 }
 
-fn clipped_to(rect: Rect, region: Rect) -> Rect {
+pub(super) fn clipped_to(rect: Rect, region: Rect) -> Rect {
     let left = region.origin.x;
     let right = left + region.size.width;
     let top = region.origin.y;

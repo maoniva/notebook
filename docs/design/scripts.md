@@ -169,7 +169,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | Expectation | What it checks |
 |---|---|
 | `expect frame` | The last `refresh` drew a frame |
-| `expect drawn again <view>, <view> ...` | The views whose drawing ran for the last frame, in tree order, each named as its screen named it with `.named(...)`, or after its builder, such as `column`, when it has no name; a wrapped control is never named, since it draws in every frame. Only a page of controls takes it until the notebook is drawn by views. |
+| `expect drawn again <view>, <view> ...` | The views whose drawing ran for the last frame, in tree order, each named as its screen named it with `.named(...)`, or after its builder, such as `column`, when it has no name, and a list's row as its list's name, `row` and its key, such as `note list row 1310953775213783673`; a wrapped control is never named, since it draws in every frame. |
 | `expect nothing drawn again` | No view's drawing ran for the last frame, as after `force frame` with nothing changed |
 | `expect layer groups covering <x> <y> <w> by <h>, ...` | The layer groups of the last frame's display list, in drawing order, each written as the rectangle its layer covers, placed in the app area: the root's first, then each other, such as an animation view's while it runs. Only a page of controls takes it. |
 | `expect no frame` | The last `refresh` drew none, because the app asked for none |
