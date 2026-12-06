@@ -7,7 +7,7 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
-use crate::field_page::{field_page, said_for};
+use crate::field_page::{field_page, finish_words_for};
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
@@ -100,7 +100,7 @@ struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
     field_text: String,
-    said: String,
+    finish_words: String,
     pane_moves: u16,
 }
 
@@ -108,7 +108,7 @@ struct ControlsModel {
 struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
-    said: Reactive<String>,
+    finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
 }
 
@@ -120,14 +120,14 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
-        said: Reactive::new("field said", model.said.clone()),
+        finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
     }
 }
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
-    values.said.set(model.said.clone());
+    values.finish_words.set(model.finish_words.clone());
     values.pane_offset.set(pane_offset(model));
 }
 
@@ -135,7 +135,9 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     match action {
         ControlsAction::Pressed(button) => model.pressed = Some(button),
         ControlsAction::FieldEdited(text) => model.field_text = text,
-        ControlsAction::FieldFinished(end) => model.said = said_for(end, &model.field_text),
+        ControlsAction::FieldFinished(end) => {
+            model.finish_words = finish_words_for(end, &model.field_text);
+        }
         ControlsAction::MovePane => model.pane_moves += 1,
     }
     model
@@ -148,7 +150,7 @@ const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ControlsAct
 fn root(values: ControlsValues) -> View<ControlsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
-        ControlsPage::Field => field_page(values.said),
+        ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
@@ -175,7 +177,7 @@ impl ControlsApp {
                     page,
                     pressed: None,
                     field_text: String::new(),
-                    said: "Nothing Submitted".to_owned(),
+                    finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
                 },
                 make_values,
@@ -185,20 +187,6 @@ impl ControlsApp {
                 other_events: no_other_events,
             }),
         }
-    }
-
-    /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
-    #[must_use]
-    pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        if let Some(selection) = self.kit.focused_text_selection() {
-            return Some(selection);
-        }
-        self.kit.wrapped_controls().into_iter().find_map(|control| {
-            let control: &dyn std::any::Any = control;
-            control
-                .downcast_ref::<WrappedPage>()
-                .and_then(WrappedPage::field_selection)
-        })
     }
 
     /// The page it shows.

@@ -1,24 +1,16 @@
-use geometry::Point;
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, InputSelection, PointerButton, PointerEvent, PointerPhase,
-    TextCommand, TextInputDocument, TextInputRequest,
+    EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerPhase, TextCommand,
+    TextInputDocument, TextInputRequest,
 };
 use reactive_values::revision;
 
+use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 
 impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
-    /// The selection of the focused leaf's text input document, in UTF-8 bytes of its text, for an app that reads a
-    /// field's own state, such as a test app's.
-    #[must_use]
-    pub fn focused_text_selection(&self) -> Option<InputSelection> {
-        let (leaf, _) = self.tree.focused_leaf(self.focus.focused())?;
-        leaf.text_input().map(|document| document.selection())
-    }
-
     pub(super) fn route_pointer(
         &mut self,
         pointer: &PointerEvent,
@@ -68,7 +60,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             self.pointer_holder = None;
         }
         let own_pointer = PointerEvent {
-            position: Point::new(pointer.position.x - place.x, pointer.position.y - place.y),
+            position: moved_from_place(pointer.position, place),
             ..*pointer
         };
         leaf.pointer(
@@ -98,7 +90,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         if taking == self.text_input_leaf {
             return;
         }
-        if self.text_input_leaf.is_some() {
+        self.take_written_text_input();
+        if let Some(left) = self.text_input_leaf {
+            self.end_composition_of(left);
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::Stop));
         }
@@ -111,6 +105,22 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         }
         self.text_input_leaf = taking;
         self.lent_document = None;
+    }
+
+    fn end_composition_of(&mut self, left: ControlId) {
+        let Some((leaf, place)) = self.tree.focused_leaf(left) else {
+            return;
+        };
+        let composing = leaf.text_input().is_some_and(|mut document| {
+            let composing = document.composing_range().is_some();
+            if composing {
+                document.end_composing();
+            }
+            composing
+        });
+        if composing {
+            leaf.text_input_written(&mut LeafContext::new(&mut self.requests, &leaf, place));
+        }
     }
 
     pub(super) fn take_written_text_input(&mut self) {

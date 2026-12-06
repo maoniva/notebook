@@ -199,15 +199,16 @@ then: a reply to one of its ids goes to that leaf, if it is still mounted, with 
 whether or not it is; any other host event goes on to the wrapped controls, the views and the app's
 `other_events`.
 
-With the text field (#333) the trait also takes the pointer, in its own coordinates: a press of the primary button
-when the leaf is the topmost view under it that takes the pointer, and, once it used that press, every pointer event
-until the release or a cancel, so a drag stays with it; a press it uses sends no view's press. It takes an editing
-command from the platform while it has the focus, the host's state when the host starts the app or its state changes
-(`follow_host`), and may say what lies under a point (`hit_kind`), over the view's own. A leaf that holds a text input
-document says what it types (`text_input_content_type`) and lends the document through a `RefMut`
-(`text_input`), and is told through `text_input_written`, with a context, when the host wrote to it. A leaf's
-`ScrollerMoved` still comes with the first leaf that sets a scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through
-`text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and measures it again.
+The trait also takes the pointer, in its own coordinates: a press of the primary button when the leaf is the topmost
+view under it that takes the pointer, and, once it used that press, every pointer event until the release or a cancel,
+so a drag stays with it; a press it uses sends no view's press. It takes an editing command from the platform while it
+has the focus, and the host's state (`follow_host`) when the host starts the app, when its state changes, and when the
+leaf is mounted after the app started, as inside `shown_when`. It may say what lies under a point (`hit_kind`), over
+the view's own. A leaf that holds a text input document says what it types (`text_input_content_type`), lends the
+document through a `RefMut` (`text_input`), and is told through `text_input_written`, with a context, when the host
+wrote to it or the kit ended its composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a
+scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a
+derived value, so a change of its words lays it out and measures it again.
 
 ## The node
 
@@ -292,15 +293,17 @@ Text input belongs to the focused leaf that holds a text input document, and the
 from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
 does.
 
-As built (#333): after each event, and after a press moved the focus before the leaf takes the press, the kit starts
-the host's text input with the focused leaf's content type when that leaf holds a document, stops it when the focus
-leaves such a leaf, and stops and starts it again when the focus moves from one to another. `text_input` lends the
-focused leaf's document, wrapped so that its rectangles are moved from the leaf's own coordinates into the app area and
-a point the host gives is moved back; while no such leaf has the focus it answers from the wrapped controls, as before.
+After each event, and after a press moved the focus before the leaf takes the press, the kit starts the host's text
+input with the focused leaf's content type when that leaf holds a document, stops it when the focus leaves such a
+leaf, and stops and starts it again when the focus moves from one to another. Before it stops the text input for a
+leaf, it ends that leaf's composition, keeping its text, since the platform throws its own away. `text_input` lends
+the focused leaf's document, wrapped so that its rectangles are moved from the leaf's own coordinates into the app
+area and a point the host gives is moved back; while no such leaf has the focus it answers from the wrapped controls.
 The wrapper notes whether the host wrote to the document, through a replacement, composition, the end of one or the
-selection, and when the host next takes the app's requests the kit gives that leaf `text_input_written` with a
-context, applies the actions it sent, and asks for a frame if a value changed. A leaf that changes itself, such as on
-a key, tells the host through a `TextInputRequest::Changed` of its own.
+selection, and when the host next takes the app's requests, sends the next event or moves the focus, whichever comes
+first, the kit gives that leaf `text_input_written` with a context, applies the actions it sent, and asks for a frame
+if a value changed. A leaf that changes itself, such as on a key, tells the host through a `TextInputRequest::Changed`
+of its own.
 
 ## Describing
 

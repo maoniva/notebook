@@ -34,11 +34,10 @@ impl<A> Copy for TextFieldEvents<A> {}
 
 struct TextFieldLeaf<A> {
     field: RefCell<TextField>,
-    host: Cell<Option<FieldHost>>,
     theme: Reactive<Theme>,
-    changes: Reactive<u64>,
+    drawn_changes: Reactive<u64>,
     sent_text: RefCell<String>,
-    paste: Cell<Option<RequestId>>,
+    paste_request: Cell<Option<RequestId>>,
     events: TextFieldEvents<A>,
 }
 
@@ -59,11 +58,10 @@ pub fn text_field<A: 'static>(
         name,
         TextFieldLeaf {
             field: RefCell::new(field),
-            host: Cell::new(None),
             theme: Reactive::new_for_kit("text field theme", Theme::LIGHT),
-            changes: Reactive::new_for_kit("text field changes", 0),
+            drawn_changes: Reactive::new_for_kit("text field drawn changes", 0),
             sent_text: RefCell::new(String::new()),
-            paste: Cell::new(None),
+            paste_request: Cell::new(None),
             events,
         },
     );
@@ -78,8 +76,9 @@ impl<A> TextFieldLeaf<A> {
         field
     }
 
-    fn changed(&self) {
-        self.changes.set(self.changes.get_untracked_for_kit() + 1);
+    fn note_drawn_change(&self) {
+        self.drawn_changes
+            .set(self.drawn_changes.get_untracked_for_kit() + 1);
     }
 
     fn send_edit(&self, context: &mut LeafContext<'_, A>) {
@@ -91,13 +90,13 @@ impl<A> TextFieldLeaf<A> {
         }
     }
 
-    fn follow(
+    fn take_response(
         &self,
         response: &TextFieldResponse,
         context: &mut LeafContext<'_, A>,
     ) -> EventOutcome {
         if response.redraw {
-            self.changed();
+            self.note_drawn_change();
         }
         if response.text_changed {
             self.send_edit(context);
@@ -115,7 +114,7 @@ impl<A> TextFieldLeaf<A> {
                 let id = context.ask(ServiceRequest::ReadClipboard {
                     formats: vec![PLAIN_TEXT_FORMAT.to_owned()],
                 });
-                self.paste.set(Some(id));
+                self.paste_request.set(Some(id));
             }
             None => {}
         }
@@ -134,11 +133,11 @@ impl<A> TextFieldLeaf<A> {
         context: &mut LeafContext<'_, A>,
         take: impl FnOnce(&mut TextField, FieldHost) -> TextFieldResponse,
     ) -> EventOutcome {
-        let Some(host) = self.host.get() else {
+        let Some(host) = self.field.borrow().host else {
             return EventOutcome::Ignored;
         };
         let response = take(&mut self.laid_out_field(), host);
-        self.follow(&response, context)
+        self.take_response(&response, context)
     }
 }
 
@@ -148,7 +147,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn draw(&self, context: &DrawContext, display_list: &mut DisplayList) {
-        self.changes.get();
+        self.drawn_changes.get();
         self.theme.get();
         let mut field = self.field.borrow_mut();
         field.set_focused(context.focused());
@@ -182,26 +181,20 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
 
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);
-        let host = FieldHost {
-            key_conventions: state.abilities.key_conventions,
-            double_click_interval: state.preferences.double_click_interval,
-            draws_caret: state.abilities.draws_caret,
-            draws_selection: state.abilities.draws_selection,
-        };
-        self.host.set(Some(host));
+        let host = FieldHost::from_state(state);
         let mut field = self.field.borrow_mut();
         field.set_theme(theme);
-        field.host_draws = (host.draws_caret, host.draws_selection);
+        field.set_host(host);
         drop(field);
         self.theme.set(theme);
-        self.changed();
+        self.note_drawn_change();
     }
 
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
-        if self.paste.get() != Some(id) {
+        if self.paste_request.get() != Some(id) {
             return;
         }
-        self.paste.set(None);
+        self.paste_request.set(None);
         let ServiceResult::ClipboardRead(read) = result else {
             return;
         };
@@ -209,7 +202,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
             return;
         };
         let response = self.laid_out_field().paste(text);
-        self.follow(&response, context);
+        self.take_response(&response, context);
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
@@ -232,7 +225,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn text_input_written(&self, context: &mut LeafContext<'_, A>) {
-        self.changed();
+        self.note_drawn_change();
         self.send_edit(context);
     }
 

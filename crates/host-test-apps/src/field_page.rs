@@ -13,10 +13,10 @@ pub const FIELD_ORIGIN: Point = Point::new(20.0, 20.0);
 /// How wide the field page's text field is.
 pub const FIELD_WIDTH: f32 = 240.0;
 
-const FIELD_TO_SAID: f32 = 24.0;
+const FIELD_TO_FINISH_WORDS: f32 = 24.0;
 
 /// The words the field page shows for how its field was last finished, with the field's text when it was submitted.
-pub fn said_for(end: FieldEnd, field_text: &str) -> String {
+pub fn finish_words_for(end: FieldEnd, field_text: &str) -> String {
     match end {
         FieldEnd::Submitted => format!("Submitted {field_text}"),
         FieldEnd::Cancelled => "Cancelled".to_owned(),
@@ -24,8 +24,8 @@ pub fn said_for(end: FieldEnd, field_text: &str) -> String {
 }
 
 /// The field page: a rounded text field labelled "Name" with the placeholder "Untitled", which has the keyboard's
-/// focus, and the words `said`, which say what Return or Escape last did.
-pub fn field_page(said: Reactive<String>) -> View<ControlsAction> {
+/// focus, and the words `finish_words`, which say what Return or Escape last did.
+pub fn field_page(finish_words: Reactive<String>) -> View<ControlsAction> {
     column((
         text_field(
             "name field",
@@ -45,9 +45,9 @@ pub fn field_page(said: Reactive<String>) -> View<ControlsAction> {
             ..Style::COLUMN
         })
         .focused_at_start(),
-        text(TextLook::WORDS, said)
-            .named("said")
-            .describe(Role::Text, said),
+        text(TextLook::WORDS, finish_words)
+            .named("finish words")
+            .describe(Role::Text, finish_words),
     ))
     .style(Style {
         padding: Insets::new(
@@ -56,7 +56,7 @@ pub fn field_page(said: Reactive<String>) -> View<ControlsAction> {
             FIELD_ORIGIN.y,
             FIELD_ORIGIN.x,
         ),
-        gap: FIELD_TO_SAID,
+        gap: FIELD_TO_FINISH_WORDS,
         align_children: Alignment::Start,
         ..Style::COLUMN
     })

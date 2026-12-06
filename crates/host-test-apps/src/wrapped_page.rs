@@ -79,20 +79,6 @@ impl WrappedPage {
         }
     }
 
-    /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
-    #[must_use]
-    pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        match self.page {
-            ControlsPage::Dialog => self.dialog_page.field_selection(),
-            ControlsPage::List
-            | ControlsPage::Field
-            | ControlsPage::Menu
-            | ControlsPage::Calendar
-            | ControlsPage::Views
-            | ControlsPage::Layer => None,
-        }
-    }
-
     fn follow_state(&mut self, state: HostState) {
         self.state = Some(state);
         self.theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);

@@ -18,4 +18,4 @@ refresh
 expect drawn again name field
 press key return
 refresh
-expect drawn again name field, said
+expect drawn again name field, finish words

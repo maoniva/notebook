@@ -19,7 +19,7 @@ use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, 
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::node::{Described, KeyTaken, Layouts, Node};
+use crate::view_tree::node::{Described, KeyTaken, Layouts, Mounting, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -275,9 +275,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     }
 
     fn lay_out(&mut self, area: Size) {
-        let root = self
-            .tree
-            .update_layout_tree(&mut self.layouts, self.frame_time);
+        let mounting = Mounting {
+            frame_time: self.frame_time,
+            host_state: self.state,
+        };
+        let root = self.tree.update_layout_tree(&mut self.layouts, mounting);
         if self.laid_out_area != Some(area) {
             let mut style = self.tree.style.taffy_style();
             style.size = taffy::Size {
@@ -322,6 +324,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         let revision_before = revision();
+        self.take_written_text_input();
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
             self.requests

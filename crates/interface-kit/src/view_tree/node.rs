@@ -2,12 +2,13 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{Haptic, HitKind, HostTime, KeyEvent};
+use host_contract::{Haptic, HitKind, HostState, HostTime, KeyEvent};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
 use taffy::{NodeId, TaffyTree};
 
+use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
@@ -25,6 +26,14 @@ pub use focus_and_keys::{Described, KeyTaken};
 use layering::NodeLayering;
 
 pub type Layouts = TaffyTree<Size>;
+
+/// What a view set up after the app started is given when the kit mounts it: the frame's time, and the host's state,
+/// which its leaves follow from the start.
+#[derive(Clone, Copy, Debug)]
+pub struct Mounting {
+    pub frame_time: Reactive<HostTime>,
+    pub host_state: Option<HostState>,
+}
 
 /// The kit's side of one mounted view, kept between frames.
 pub struct Node<A> {
@@ -207,15 +216,18 @@ impl<A: Clone + 'static> Node<A> {
             .collect()
     }
 
-    fn update_shown(&mut self, layouts: &mut Layouts, frame_time: Reactive<HostTime>) {
+    fn update_shown(&mut self, layouts: &mut Layouts, mounting: Mounting) {
         let Some(shown_when) = &self.shown_when else {
             return;
         };
         let shown = shown_when.shown.get();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
-            self.children
-                .push(Self::mount(view, frame_time, child_path(self.path, 0)));
+            let child = Self::mount(view, mounting.frame_time, child_path(self.path, 0));
+            if let Some(state) = &mounting.host_state {
+                child.follow_host(state);
+            }
+            self.children.push(child);
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts);
         }
@@ -234,12 +246,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
     /// tracked read.
-    pub fn update_layout_tree(
-        &mut self,
-        layouts: &mut Layouts,
-        frame_time: Reactive<HostTime>,
-    ) -> NodeId {
-        self.update_shown(layouts, frame_time);
+    pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
+        self.update_shown(layouts, mounting);
         let id = if let Some(id) = self.layout_id {
             id
         } else {
@@ -264,7 +272,7 @@ impl<A: Clone + 'static> Node<A> {
         let children: Vec<NodeId> = self
             .children
             .iter_mut()
-            .map(|child| child.update_layout_tree(layouts, frame_time))
+            .map(|child| child.update_layout_tree(layouts, mounting))
             .collect();
         if children != self.layout_children {
             layouts
@@ -396,8 +404,8 @@ impl<A: Clone + 'static> Node<A> {
             .or(self.hit_kind)
     }
 
-    fn in_own_coordinates(&self, point: Point) -> Point {
-        Point::new(point.x - self.drawn_place.x, point.y - self.drawn_place.y)
+    const fn in_own_coordinates(&self, point: Point) -> Point {
+        moved_from_place(point, self.drawn_place)
     }
 
     /// Whether every leaf is at rest.

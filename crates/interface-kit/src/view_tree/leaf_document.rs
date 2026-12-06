@@ -7,7 +7,7 @@ use host_contract::{
     TextInputDocument, TextUnit, WritingDirection,
 };
 
-use crate::describing::moved_to_place;
+use crate::describing::{moved_from_place, moved_to_place};
 use crate::view_tree::leaf::Leaf;
 
 /// The focused leaf's text input document as the kit lends it to the host: its rectangles moved from the leaf's own
@@ -74,7 +74,7 @@ impl<A: 'static> TextInputDocument for LeafDocument<A> {
 
     fn offset_at_point(&self, point: Point) -> InputOffset {
         self.document()
-            .offset_at_point(Point::new(point.x - self.place.x, point.y - self.place.y))
+            .offset_at_point(moved_from_place(point, self.place))
     }
 
     fn unit_boundary(
