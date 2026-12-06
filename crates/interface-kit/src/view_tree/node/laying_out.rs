@@ -164,7 +164,7 @@ impl<A: Clone + 'static> Node<A> {
             } else {
                 parent.layer_drawn
             },
-            shown: if self.scroller.is_some() {
+            shown: if self.clips_children() {
                 parent
                     .shown
                     .overlap(self.rect)

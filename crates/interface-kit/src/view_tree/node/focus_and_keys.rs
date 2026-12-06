@@ -252,7 +252,7 @@ impl<A: Clone + 'static> Node<A> {
             wrapped.describe(&mut own);
             descriptions.append_moved(own, place);
         }
-        if self.scroller.is_none() {
+        if !self.clips_children() {
             for child in &self.children {
                 child.describe(parent_inside, focused, described, descriptions);
             }

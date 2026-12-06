@@ -153,3 +153,26 @@ fn a_view_described_inside_a_named_parent_says_so_with_states_read_from_a_value(
         (parent, ControlStates::NONE.with(ControlState::Expanded))
     );
 }
+
+fn box_in_a_clipping_view(values: &Values) -> View<&'static str> {
+    column((column((column(())
+        .named("box")
+        .describe(Role::Group, "Box")
+        .style_from(values.box_place, box_style),))
+    .named("clipping view")
+    .style(box_style(&Rect::new(
+        Point::new(0.0, 0.0),
+        Size::new(25.0, 100.0),
+    )))
+    .clips(),))
+}
+
+#[test]
+fn a_view_that_clips_cuts_what_the_views_inside_it_show_to_its_own_rectangle() {
+    let app = started_with(box_in_a_clipping_view);
+
+    assert_eq!(
+        box_rect(&app),
+        Rect::new(Point::new(20.0, 40.0), Size::new(5.0, 10.0))
+    );
+}

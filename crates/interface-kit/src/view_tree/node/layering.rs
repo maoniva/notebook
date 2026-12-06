@@ -201,7 +201,7 @@ impl<A: Clone + 'static> Node<A> {
         if !items.items().is_empty() {
             content.cover(Rect::new(place_in_content, self.rect.size));
         }
-        if self.scroller.is_some() {
+        if self.clips_children() {
             let clipped = FrameDrawing {
                 shown_area: shown_area
                     .overlap(self.rect)

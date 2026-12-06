@@ -70,8 +70,8 @@ pub use header_button::{
 };
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::{
-    List, ListActivation, ListPlace, ListResponse, ListRow, RowAction, RowActionShows,
-    RowSwipeAction, cut_to_width,
+    List, ListActivation, ListPlace, ListResponse, ListRow, ListRowLook, RowAction, RowActionShows,
+    RowSwipeAction, cut_to_width, draw_list_row_action, list_row_action_places,
 };
 pub use menu::{
     Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,

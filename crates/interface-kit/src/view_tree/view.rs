@@ -20,6 +20,15 @@ mod motion_views;
 
 pub use motion_views::{Drag, ViewMotion, animation};
 
+/// Whether a view cuts what the views inside it show to its own rectangle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clipping {
+    /// The views inside it show wherever they lie.
+    Free,
+    /// They show, are described and are taken only inside its rectangle.
+    ToOwnRect,
+}
+
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
 /// What a described view says it is: its role, and its label read when the kit describes it.
@@ -75,6 +84,7 @@ pub struct View<A> {
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
+    pub(crate) clipping: Clipping,
     pub(crate) described_in: Option<ControlId>,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
@@ -121,6 +131,7 @@ impl<A> View<A> {
             rows: None,
             shown_while_row_hovered: false,
             focused_at_start: false,
+            clipping: Clipping::Free,
             described_in: None,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
@@ -270,6 +281,14 @@ impl<A> View<A> {
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;
+        self
+    }
+
+    /// The view cutting what the views inside it show, are described at and take to its own rectangle, as a scroll view
+    /// does.
+    #[must_use]
+    pub const fn clips(mut self) -> Self {
+        self.clipping = Clipping::ToOwnRect;
         self
     }
 

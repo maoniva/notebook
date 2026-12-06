@@ -16,7 +16,7 @@ use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Drag, Look, SelectionSide, ShownWhen, View, ViewDescription, ViewMotion,
+    Clipping, Drag, Look, SelectionSide, ShownWhen, View, ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -83,6 +83,7 @@ pub struct Node<A> {
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
     focused_at_start: bool,
+    clipping: Clipping,
     removed_scroller_requests: Vec<HostRequest>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
@@ -217,13 +218,12 @@ impl<A: Clone + 'static> Node<A> {
         let looks = Rc::new(view.looks);
         let group_numbers = with_glide(view.group_numbers, view.motion.glide);
         let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
-        let drawn_looks = view.wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(view.scope, || {
             let of = ValuesOf {
                 name,
                 leaf: leaf.as_ref(),
                 rows: rows.as_ref(),
-                drawn_looks,
+                drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
                 shown_while_row_hovered: view.shown_while_row_hovered,
                 style_from,
             };
@@ -264,6 +264,7 @@ impl<A: Clone + 'static> Node<A> {
             hover_shown: values.hover_shown,
             root_size: None,
             focused_at_start: view.focused_at_start,
+            clipping: view.clipping,
             motion: view.motion,
             removed_scroller_requests: Vec::new(),
             scope: view.scope,
@@ -393,6 +394,10 @@ impl<A: Clone + 'static> Node<A> {
             || self.name.to_owned(),
             |key| format!("{} row {key}", self.name),
         )
+    }
+
+    const fn clips_children(&self) -> bool {
+        self.scroller.is_some() || matches!(self.clipping, Clipping::ToOwnRect)
     }
 
     fn is_hidden(&self) -> bool {
