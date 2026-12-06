@@ -1,5 +1,5 @@
 use drawing::DisplayList;
-use geometry::Scale;
+use geometry::{Point, Scale};
 use host_contract::Frame;
 use notebook_test_support::{DrawnShape, drawn_items};
 
@@ -148,14 +148,18 @@ fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
     );
 }
 
-fn control_fills(display_list: &DisplayList) -> Vec<(f32, f32, (u8, u8, u8))> {
-    let mut fills: Vec<(f32, f32, (u8, u8, u8))> = drawn_items(&frame_of(display_list))
+const SMALLEST_CONTROL_SIDE: f32 = 20.0;
+
+type ControlFill = (f32, f32, (u8, u8, u8));
+
+fn control_fills(display_list: &DisplayList) -> Vec<ControlFill> {
+    let mut fills: Vec<ControlFill> = drawn_items(&frame_of(display_list))
         .into_iter()
         .filter(|item| {
             matches!(item.shape, DrawnShape::RoundedRect { .. })
                 && item.colour.alpha == u8::MAX
-                && item.bounds.size.width >= 20.0
-                && item.bounds.size.height >= 20.0
+                && item.bounds.size.width >= SMALLEST_CONTROL_SIDE
+                && item.bounds.size.height >= SMALLEST_CONTROL_SIDE
         })
         .map(|item| {
             (
@@ -170,60 +174,77 @@ fn control_fills(display_list: &DisplayList) -> Vec<(f32, f32, (u8, u8, u8))> {
     fills
 }
 
+fn bar_width_at_the_origin(display_list: &DisplayList) -> Option<f32> {
+    drawn_items(&frame_of(display_list))
+        .into_iter()
+        .filter(|item| {
+            matches!(item.shape, DrawnShape::RoundedRect { .. })
+                && item.bounds.origin == Point::new(0.0, 0.0)
+        })
+        .map(|item| item.bounds.size.width)
+        .max_by(f32::total_cmp)
+}
+
+fn bars_and_control_fills(views: &[DisplayList]) -> Vec<(Option<f32>, Vec<ControlFill>)> {
+    views
+        .iter()
+        .map(|view| (bar_width_at_the_origin(view), control_fills(view)))
+        .collect()
+}
+
 const HELD: (u8, u8, u8) = (223, 222, 219);
 const ON: (u8, u8, u8) = (229, 228, 225);
 const HOVERED: (u8, u8, u8) = (241, 240, 237);
-const SEGMENTS_TRACK: (u8, u8, u8) = (241, 240, 237);
+const SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR: (u8, u8, u8) = HOVERED;
 
 #[test]
-fn the_app_warms_up_with_each_look_of_the_new_note_control_and_the_toolbar_a_step_of_its_own_last()
-{
+fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costlier_toolbar_a_step_each_last()
+ {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
+    let track = (90.0, 24.0, SEGMENTS_TRACK_IN_THE_HOVERED_COLOUR);
     assert_eq!(views.len(), 30);
     assert_eq!(
-        views[22..].iter().map(control_fills).collect::<Vec<_>>(),
+        bars_and_control_fills(&views[22..]),
         [
-            vec![],
-            vec![],
-            vec![(26.0, 26.0, HOVERED)],
-            vec![(26.0, 26.0, HELD)],
-            vec![(26.0, 26.0, ON), (90.0, 24.0, SEGMENTS_TRACK)],
-            vec![(26.0, 26.0, ON)],
-            vec![
-                (26.0, 26.0, ON),
-                (26.0, 26.0, HOVERED),
-                (90.0, 24.0, SEGMENTS_TRACK)
-            ],
-            vec![
-                (26.0, 26.0, HELD),
-                (26.0, 26.0, ON),
-                (90.0, 24.0, SEGMENTS_TRACK)
-            ],
+            (Some(36.0), vec![]),
+            (Some(36.0), vec![]),
+            (Some(36.0), vec![(26.0, 26.0, HOVERED)]),
+            (Some(36.0), vec![(26.0, 26.0, HELD)]),
+            (Some(326.0), vec![(26.0, 26.0, ON), track]),
+            (Some(228.0), vec![(26.0, 26.0, ON)]),
+            (
+                Some(326.0),
+                vec![(26.0, 26.0, ON), (26.0, 26.0, HOVERED), track]
+            ),
+            (
+                Some(326.0),
+                vec![(26.0, 26.0, HELD), (26.0, 26.0, ON), track]
+            ),
         ]
     );
 }
 
 #[test]
-fn where_the_pointer_is_a_finger_the_app_warms_up_with_no_control_hovered() {
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_and_no_look_a_finger_never_shows()
+ {
     let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
     host.refresh();
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 28);
+    assert_eq!(views.len(), 27);
     assert_eq!(
-        views[22..].iter().map(control_fills).collect::<Vec<_>>(),
+        bars_and_control_fills(&views[22..]),
         [
-            vec![],
-            vec![],
-            vec![(26.0, 26.0, HELD)],
-            vec![(38.0, 38.0, ON)],
-            vec![(38.0, 38.0, ON)],
-            vec![(38.0, 38.0, ON), (46.0, 38.0, HELD)],
+            (Some(36.0), vec![]),
+            (Some(36.0), vec![(26.0, 26.0, ON)]),
+            (Some(448.0), vec![(38.0, 38.0, ON)]),
+            (Some(224.0), vec![(38.0, 38.0, ON)]),
+            (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
         ]
     );
 }
