@@ -172,12 +172,7 @@ impl NotebookShell {
 
     fn search_field_host(&self) -> Option<FieldHost> {
         let state = self.host_state?;
-        Some(FieldHost {
-            key_conventions: state.abilities.key_conventions,
-            double_click_interval: state.preferences.double_click_interval,
-            draws_caret: state.abilities.draws_caret,
-            draws_selection: state.abilities.draws_selection,
-        })
+        Some(FieldHost::from_state(&state))
     }
 
     pub(super) fn focus_search_field(&mut self, cause: FocusCause, time: HostTime) {

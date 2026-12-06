@@ -71,12 +71,7 @@ impl DialogPage {
     pub const fn follow_state(&mut self, state: HostState, theme: &Theme) {
         self.theme = *theme;
         self.area = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        self.host = Some(FieldHost {
-            key_conventions: state.abilities.key_conventions,
-            double_click_interval: state.preferences.double_click_interval,
-            draws_caret: state.abilities.draws_caret,
-            draws_selection: state.abilities.draws_selection,
-        });
+        self.host = Some(FieldHost::from_state(&state));
     }
 
     fn name_words(&self) -> String {
@@ -210,12 +205,6 @@ impl DialogPage {
         self.dialog
             .as_ref()
             .is_some_and(|(_, dialog)| dialog.text_contains(point))
-    }
-
-    pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        self.dialog
-            .as_ref()
-            .and_then(|(_, dialog)| dialog.field_selection())
     }
 
     pub fn shows_dialog(&self) -> bool {

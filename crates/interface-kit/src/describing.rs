@@ -231,6 +231,12 @@ pub trait DescribesControls {
     fn control_descriptions(&self) -> ControlDescriptions;
 }
 
+/// `point`, given in the app area, in the coordinates of a view drawn at `place`: the inverse of
+/// [`moved_to_place`].
+pub const fn moved_from_place(point: Point, place: Point) -> Point {
+    Point::new(point.x - place.x, point.y - place.y)
+}
+
 pub fn moved_to_place(rect: Rect, place: Point) -> Rect {
     Rect::new(
         Point::new(rect.origin.x + place.x, rect.origin.y + place.y),

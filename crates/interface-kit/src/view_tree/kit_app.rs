@@ -1,9 +1,10 @@
+use std::rc::Rc;
+
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, KeyEvent, PointerButton, PointerEvent, PointerPhase,
-    TextInputDocument,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument,
 };
 use reactive_values::{
     CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
@@ -15,10 +16,14 @@ use taffy::{AvailableSpace, TaffyTree};
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH, check_layer_keys};
+use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
-use crate::view_tree::node::{Described, KeyTaken, Layouts, Node};
+use crate::view_tree::leaf_document::LeafDocument;
+use crate::view_tree::node::{Described, KeyTaken, Layouts, Mounting, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
+
+mod leaf_events;
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -44,9 +49,13 @@ pub struct KitParts<M, V, A> {
 /// out, routes events through it and draws it (`docs/design/components.md`).
 ///
 /// It holds the keyboard's focus, whose main control is the root view, by its name with part 0, and whose stops are
-/// the views described in tree order. A key goes to every wrapped control first, the topmost first, then to the focus's
-/// own keys, then to the focused view, or the root while the focus is on the main control, and up through the views
-/// around it, then to the app's `other_events`.
+/// the views described in tree order, unless a view is marked to have it at the start. A key goes to every wrapped
+/// control first, the topmost first, then to the focus's own keys, then to the focused view, or the root while the
+/// focus is on the main control, and up through the views around it, then to the app's `other_events`; Escape goes to
+/// the focus's own keys only once the views did not take it.
+///
+/// While a leaf that holds a text input document has the focus, the kit starts the host's text input with it and
+/// lends the host that document, and stops the text input when the focus leaves it.
 ///
 /// The model's values are stamped after each action, and after each event and each frame's advance, since a wrapped
 /// control changes a model it shares with the app by itself. On a host that draws the selection, the root's child
@@ -69,6 +78,9 @@ pub struct KitApp<M, V, A> {
     state: Option<HostState>,
     focus: KeyboardFocus,
     requests: KitRequests<A>,
+    pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
+    text_input_control: Option<ControlId>,
+    lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<&'static str>,
     root_scope: ScopeOwner,
 }
@@ -105,7 +117,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         });
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
-        let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
+        let mut focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
+        if let Some(control) = tree.focused_at_start() {
+            focus.move_to(control, FocusCause::App);
+        }
         Self {
             model: Some(model),
             values,
@@ -123,6 +138,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             state: None,
             focus,
             requests: KitRequests::new(),
+            pointer_holder: None,
+            text_input_control: None,
+            lent_document: None,
             drawn_again: Vec::new(),
             root_scope,
         }
@@ -155,6 +173,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         wrapped
     }
 
+    fn apply_sent_actions(&mut self) {
+        for action in self.requests.take_actions() {
+            self.apply_action(action);
+        }
+    }
+
     fn apply_action(&mut self, action: A) {
         let model = self
             .model
@@ -167,33 +191,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 
     fn stamp(&self) {
         (self.stamp_values)(self.model(), &self.values);
-    }
-
-    fn route_pointer(&mut self, pointer: &PointerEvent, taken_by_wrapped: bool) -> bool {
-        let point = match pointer.phase {
-            PointerPhase::Leave | PointerPhase::Cancel => None,
-            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down | PointerPhase::Up => {
-                Some(pointer.position)
-            }
-        };
-        self.tree.set_hovered(point);
-        let pressed =
-            pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary);
-        let Some(point) = point.filter(|_| pressed) else {
-            return false;
-        };
-        self.focus.pointer_pressed();
-        if taken_by_wrapped {
-            return false;
-        }
-        if let Some(control) = self.tree.focus_taker_at(point) {
-            self.focus.move_to(control, FocusCause::Pointer);
-        }
-        let Some((action, haptic)) = self.tree.press_at(point) else {
-            return false;
-        };
-        self.requests.press(action.clone(), haptic);
-        true
     }
 
     fn views_descriptions(&self) -> ControlDescriptions {
@@ -229,14 +226,24 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         descriptions
     }
 
-    fn route_key(&mut self, key: &KeyEvent) -> bool {
-        if self.focus.may_move_on(key) {
-            let stops = self.views_descriptions();
-            self.focus.keep_among(&stops);
-            if self.focus.handle_key(key, &stops) {
-                return true;
-            }
+    fn focus_keys(&mut self, key: &KeyEvent) -> bool {
+        if !self.focus.may_move_on(key) {
+            return false;
         }
+        let stops = self.views_descriptions();
+        self.focus.keep_among(&stops);
+        self.focus.handle_key(key, &stops)
+    }
+
+    fn route_key(&mut self, key: &KeyEvent) -> bool {
+        let escape = key.key == Key::Named(NamedKey::Escape);
+        if !escape && self.focus_keys(key) {
+            return true;
+        }
+        self.route_key_to_views(key) || (escape && self.focus_keys(key))
+    }
+
+    fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
         match self
             .tree
             .offer_key(self.focus.focused(), key, &mut self.requests)
@@ -272,7 +279,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 
     fn route_to_views(&mut self, event: &HostEvent, taken_by_wrapped: bool) -> bool {
         match &event.kind {
-            HostEventKind::Pointer(pointer) => self.route_pointer(pointer, taken_by_wrapped),
+            HostEventKind::Pointer(pointer) => {
+                self.route_pointer(pointer, event.time, taken_by_wrapped)
+            }
+            HostEventKind::TextCommand(command) if !taken_by_wrapped => {
+                self.route_text_command(*command)
+            }
             HostEventKind::Key(key) if !taken_by_wrapped => self.route_key(key),
             HostEventKind::Scroll(scroll) if !taken_by_wrapped => {
                 self.tree.scroll_at(scroll, &mut self.requests)
@@ -288,9 +300,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     }
 
     fn lay_out(&mut self, area: Size) {
-        let root = self
-            .tree
-            .update_layout_tree(&mut self.layouts, self.frame_time);
+        let mounting = Mounting {
+            frame_time: self.frame_time,
+            host_state: self.state,
+        };
+        let root = self.tree.update_layout_tree(&mut self.layouts, mounting);
         if self.laid_out_area != Some(area) {
             let mut style = self.tree.style.taffy_style();
             style.size = taffy::Size {
@@ -335,10 +349,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         let revision_before = revision();
+        self.take_written_text_input();
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
             self.requests
                 .set_plays_haptics(state.abilities.haptics == Haptics::Played);
+            self.tree.follow_host(state);
             self.want_frame();
         }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
@@ -362,9 +378,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.requests.send(action);
             outcome = EventOutcome::Handled;
         }
-        for action in self.requests.take_actions() {
-            self.apply_action(action);
-        }
+        self.follow_text_input();
+        self.apply_sent_actions();
         self.stamp();
         self.show_focus();
         if self.tree.reads_changed_after(revision_before) {
@@ -429,7 +444,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        self.tree.text_input()
+        self.lend_text_input()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
@@ -437,6 +452,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.take_written_text_input();
         let mut wrapped_requests = Vec::new();
         self.tree.drain_wrapped(&mut wrapped_requests);
         for request in wrapped_requests {

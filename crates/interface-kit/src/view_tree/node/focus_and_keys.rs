@@ -71,7 +71,7 @@ impl<A: Clone + 'static> Node<A> {
         self.take_key(key, KeyReach::Focused, requests)
     }
 
-    fn leaf_descriptions(&self) -> ControlDescriptions {
+    pub(super) fn leaf_descriptions(&self) -> ControlDescriptions {
         let mut own = ControlDescriptions::default();
         if let Some(leaf) = &self.leaf {
             leaf.describe(&mut own);
@@ -79,7 +79,7 @@ impl<A: Clone + 'static> Node<A> {
         own
     }
 
-    fn control_id(&self) -> Option<ControlId> {
+    pub(super) fn control_id(&self) -> Option<ControlId> {
         self.description
             .as_ref()
             .map(|_| ControlId::new(self.name, 0))

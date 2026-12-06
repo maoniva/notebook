@@ -80,7 +80,8 @@ impl TextField {
     fn draw_text(&self, display_list: &mut DisplayList) {
         let theme = &self.theme;
         let origin = self.text_origin();
-        let (draws_caret, draws_selection) = self.host_draws;
+        let draws_caret = self.host.is_some_and(|host| host.draws_caret);
+        let draws_selection = self.host.is_some_and(|host| host.draws_selection);
         if self.text.is_empty() {
             if let Some(placeholder) = self.placeholder.as_ref() {
                 placeholder.draw(
