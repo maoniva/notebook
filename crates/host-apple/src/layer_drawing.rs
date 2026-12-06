@@ -61,7 +61,8 @@ pub struct LayerDrawing {
 /// Why a frame did not reach a layer, which keeps the last frame presented there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotPresented {
-    /// The layer gave no drawable, as when its size is zero or none came within its timeout.
+    /// The layer gave no drawable within its timeout. Its drawable size is never zero, since it is fitted to at least
+    /// one pixel each way.
     NoDrawable,
     /// Skia did not draw the frame.
     NotDrawn(NotDrawn),
