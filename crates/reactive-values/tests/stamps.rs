@@ -34,3 +34,20 @@ fn a_write_to_a_value_while_it_is_being_read_names_the_value_and_the_line() {
         "the value `count` was written at crates/reactive-values/tests/stamps.rs:30 while it was being read"
     );
 }
+
+#[test]
+fn a_derived_value_gives_the_newest_stamp_among_the_values_its_last_run_read() {
+    let ((first, second, unread, sum), _owner) = scope("sums", || {
+        let first = Reactive::new("first", 1_u32);
+        let second = Reactive::new("second", 2_u32);
+        let unread = Reactive::new("unread", 3_u32);
+        let sum = reactive_values::derived("sum", move || first.get() + second.get());
+        (first, second, unread, sum)
+    });
+    second.set(20);
+    first.set(10);
+    unread.set(30);
+
+    assert_eq!(sum.get(), 30);
+    assert_eq!(sum.newest_read_stamp(), 3);
+}

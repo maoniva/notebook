@@ -80,6 +80,14 @@ impl Sources {
     pub fn changed_since(&self, revision: u64) -> bool {
         self.0.iter().any(|source| source.changed_at() > revision)
     }
+
+    pub fn newest_stamp(&self) -> u64 {
+        self.0
+            .iter()
+            .map(|source| source.changed_at())
+            .max()
+            .unwrap_or(0)
+    }
 }
 
 struct RunningStackPopped;

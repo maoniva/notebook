@@ -1,18 +1,20 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, KeyEvent, PointerButton, PointerEvent, PointerPhase,
     TextInputDocument,
 };
 use reactive_values::{
-    Reactive, ScopeOwner, check_derived_values, revision, scope, take_in_answers,
+    CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
+    take_in_answers,
 };
 use taffy::prelude::length;
 use taffy::{AvailableSpace, TaffyTree};
 
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::{Described, KeyTaken, Layouts, Node};
 use crate::view_tree::view::View;
@@ -52,6 +54,7 @@ pub struct KitApp<M, V, A> {
     layouts: Layouts,
     laid_out_area: Option<Size>,
     frame_time: Reactive<HostTime>,
+    scale: Reactive<f32>,
     state: Option<HostState>,
     focus: KeyboardFocus,
     requests: KitRequests<A>,
@@ -81,11 +84,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             apply,
             other_events,
         } = parts;
-        let ((values, frame_time, tree), root_scope) = scope("root", || {
+        let ((values, frame_time, scale, tree), root_scope) = scope("root", || {
             let values = make_values(&model);
             let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
-            let tree = Node::mount(root(values), frame_time);
-            (values, frame_time, tree)
+            let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
+            let tree = Node::mount(root(values).layer(LayerKind::Root), frame_time, ROOT_PATH);
+            (values, frame_time, scale, tree)
         });
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
@@ -100,6 +104,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             layouts,
             laid_out_area: None,
             frame_time,
+            scale,
             state: None,
             focus,
             requests: KitRequests::new(),
@@ -293,7 +298,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 )
             })
             .expect("the layout tree lays out");
-        self.tree.read_layout(&self.layouts, Point::new(0.0, 0.0));
+        let origin = Point::new(0.0, 0.0);
+        self.tree.read_layout(&self.layouts, origin, origin);
     }
 
     fn want_frame(&mut self) {
@@ -345,13 +351,28 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             .state
             .expect("the host starts the app before asking for a frame");
         self.lay_out(state.area.size);
+        self.scale.set(state.area.scale.0);
+        let origin = Point::new(0.0, 0.0);
+        let frame = FrameDrawing {
+            scale: state.area.scale.0,
+            scale_stamp: self.scale.changed_at(),
+            shown_area: Rect::new(origin, state.area.size),
+        };
         self.show_focus();
         let mut display_list = DisplayList::new();
-        display_list.push(DisplayItem::Group(
-            self.tree.group(state.area.scale.0, Point::new(0.0, 0.0)),
-        ));
+        display_list.push(DisplayItem::Group(self.tree.group(
+            &frame,
+            origin,
+            &mut LayerContent::new(origin),
+        )));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
+        if check_switch() == CheckSwitch::On
+            && let Err(failure) =
+                check_layer_keys(&display_list).and_then(|()| self.tree.check_layer_items(None))
+        {
+            panic!("{failure}");
+        }
         if let Err(missed) = check_derived_values() {
             panic!("{missed}");
         }

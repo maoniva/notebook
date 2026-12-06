@@ -175,6 +175,17 @@ impl<T: PartialEq + 'static> Derived<T> {
         Mapped::new(self, map)
     }
 
+    /// The newest stamp among the values its last run read, or 0 when it read none: the stamp of the newest data its
+    /// result was worked out from.
+    #[track_caller]
+    #[must_use]
+    pub fn newest_read_stamp(self) -> u64 {
+        arena::arena_value_as::<DerivedNode<T>>(&*arena::arena_value(self.id, Location::caller()))
+            .sources
+            .borrow()
+            .newest_stamp()
+    }
+
     /// How many times its function has run.
     #[track_caller]
     #[must_use]

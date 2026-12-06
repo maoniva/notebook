@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
-use drawing::{DisplayItem, DisplayList, Group};
-use geometry::{Point, Rect, Size, Vector};
+use drawing::DisplayList;
+use geometry::{Point, Rect, Size};
 use host_contract::{Haptic, HitKind, HostTime, KeyEvent};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
@@ -10,15 +10,18 @@ use taffy::{NodeId, TaffyTree};
 
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
+use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
-use crate::view_tree::view::{ShownWhen, View, ViewDescription};
+use crate::view_tree::view::{Look, ShownWhen, View, ViewDescription};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
+mod layering;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
+use layering::NodeLayering;
 
 pub type Layouts = TaffyTree<Size>;
 
@@ -31,12 +34,16 @@ pub struct Node<A> {
     measured_size: Option<Size>,
     leaf: Option<Rc<dyn Leaf<A>>>,
     wrapped: Option<Box<dyn WrappedControl>>,
+    looks: Rc<Vec<Look>>,
     drawing: Option<Derived<DisplayList>>,
     drawing_runs: u64,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     focused: Reactive<bool>,
     focus_ring_shown: Reactive<bool>,
+    frame_time: Reactive<HostTime>,
+    path: u64,
+    layering: NodeLayering,
     press: Option<A>,
     haptic_on_press: Option<Haptic>,
     on_key: Option<fn(&KeyEvent) -> Option<A>>,
@@ -52,7 +59,7 @@ pub struct Node<A> {
 }
 
 fn draw_view<A: 'static>(
-    looks: &[crate::view_tree::view::Look],
+    looks: &[Look],
     leaf: Option<&Rc<dyn Leaf<A>>>,
     context: &DrawContext,
     focus_ring_shown: Reactive<bool>,
@@ -81,15 +88,16 @@ struct NodeValues {
     focus_ring_shown: Reactive<bool>,
     measured: Option<Derived<Size>>,
     drawing: Option<Derived<DisplayList>>,
+    group_numbers: Option<Derived<GroupNumbers>>,
 }
 
 impl NodeValues {
     fn new<A: 'static>(
         name: &'static str,
         leaf: Option<&Rc<dyn Leaf<A>>>,
-        looks: Vec<crate::view_tree::view::Look>,
-        draws: bool,
+        drawn_looks: Option<Rc<Vec<Look>>>,
         frame_time: Reactive<HostTime>,
+        group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     ) -> Self {
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
@@ -99,7 +107,7 @@ impl NodeValues {
             .cloned()
             .map(|leaf| derived_for_kit(name, move || leaf.measure()));
         let drawn_leaf = leaf.cloned();
-        let drawing = draws.then(|| {
+        let drawing = drawn_looks.map(|looks| {
             derived_for_kit(name, move || {
                 let context = DrawContext {
                     size: size.get(),
@@ -117,20 +125,14 @@ impl NodeValues {
             focus_ring_shown,
             measured,
             drawing,
+            group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
         }
     }
 }
 
-fn rounded_to_device_pixels(place: Point, scale: f32) -> Point {
-    Point::new(
-        (place.x * scale).round() / scale,
-        (place.y * scale).round() / scale,
-    )
-}
-
 impl<A: Clone + 'static> Node<A> {
-    /// Mounts `view` and every view inside it, making each one's values in the scope it was built in.
-    pub fn mount(view: View<A>, frame_time: Reactive<HostTime>) -> Self {
+    /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
+    pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let View {
             name,
             style,
@@ -144,38 +146,40 @@ impl<A: Clone + 'static> Node<A> {
             description,
             hit_kind,
             shown_when,
+            layer,
+            group_numbers,
             scope,
             scope_owners,
             ..
         } = view;
         let children = children
             .into_iter()
-            .map(|child| Self::mount(child, frame_time))
+            .enumerate()
+            .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
             .collect();
-        let NodeValues {
-            size,
-            hovered,
-            focused,
-            focus_ring_shown,
-            measured,
-            drawing,
-        } = set_up_in_scope_for_kit(scope, || {
-            NodeValues::new(name, leaf.as_ref(), looks, wrapped.is_none(), frame_time)
+        let looks = Rc::new(looks);
+        let drawn_looks = wrapped.is_none().then(|| Rc::clone(&looks));
+        let values = set_up_in_scope_for_kit(scope, || {
+            NodeValues::new(name, leaf.as_ref(), drawn_looks, frame_time, group_numbers)
         });
         Self {
             name,
             style,
             children,
-            measured,
+            measured: values.measured,
             measured_size: None,
             leaf,
             wrapped,
-            drawing,
+            looks,
+            drawing: values.drawing,
             drawing_runs: 0,
-            size,
-            hovered,
-            focused,
-            focus_ring_shown,
+            size: values.size,
+            hovered: values.hovered,
+            focused: values.focused,
+            focus_ring_shown: values.focus_ring_shown,
+            frame_time,
+            path,
+            layering: NodeLayering::new(layer, values.group_numbers),
             press,
             haptic_on_press,
             on_key,
@@ -195,10 +199,11 @@ impl<A: Clone + 'static> Node<A> {
         let Some(shown_when) = &self.shown_when else {
             return;
         };
-        let shown = (shown_when.shown)();
+        let shown = shown_when.shown.get();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
-            self.children.push(Self::mount(view, frame_time));
+            self.children
+                .push(Self::mount(view, frame_time, child_path(self.path, 0)));
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts);
         }
@@ -258,8 +263,9 @@ impl<A: Clone + 'static> Node<A> {
         id
     }
 
-    /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area.
-    pub fn read_layout(&mut self, layouts: &Layouts, parent_origin: Point) {
+    /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area and
+    /// at `parent_in_layer` in the layer the view is in, worked out from the layer's laid-out locations alone.
+    pub fn read_layout(&mut self, layouts: &Layouts, parent_origin: Point, parent_in_layer: Point) {
         let id = self
             .layout_id
             .expect("a view is synced before it is laid out");
@@ -267,41 +273,25 @@ impl<A: Clone + 'static> Node<A> {
             .layout(id)
             .expect("a mounted view's layout node is in the layout tree");
         let size = Size::new(layout.size.width, layout.size.height);
+        let numbers = self.layering.read_group_numbers();
+        let location = Point::new(
+            layout.location.x + numbers.offset.x,
+            layout.location.y + numbers.offset.y,
+        );
         self.rect = Rect::new(
-            Point::new(
-                parent_origin.x + layout.location.x,
-                parent_origin.y + layout.location.y,
-            ),
+            Point::new(parent_origin.x + location.x, parent_origin.y + location.y),
             size,
         );
+        let in_layer = Point::new(
+            parent_in_layer.x + location.x,
+            parent_in_layer.y + location.y,
+        );
+        let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         self.size.set(size);
         let origin = self.rect.origin;
         for child in &mut self.children {
-            child.read_layout(layouts, origin);
+            child.read_layout(layouts, origin, children_in_layer);
         }
-    }
-
-    /// The view's group, with its own drawing and its children's groups. Its place in the app area is rounded to whole
-    /// device pixels, and the group's offset is what moves it there from its parent's rounded place.
-    pub fn group(&mut self, scale: f32, parent_place: Point) -> Group {
-        let place = rounded_to_device_pixels(self.rect.origin, scale);
-        self.drawn_place = place;
-        let mut items = if let Some(drawing) = self.drawing {
-            drawing.get()
-        } else if let Some(wrapped) = &mut self.wrapped {
-            let mut display_list = DisplayList::new();
-            wrapped.draw(&mut display_list);
-            display_list
-        } else {
-            DisplayList::new()
-        };
-        for child in &mut self.children {
-            items.push(DisplayItem::Group(child.group(scale, place)));
-        }
-        Group::new(items).moved(Vector::new(
-            place.x - parent_place.x,
-            place.y - parent_place.y,
-        ))
     }
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.

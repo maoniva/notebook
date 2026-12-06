@@ -1,4 +1,5 @@
 mod kit_app;
+mod layer;
 mod leaf;
 mod leaf_context;
 mod node;
@@ -8,6 +9,7 @@ mod view;
 mod wrapped;
 
 pub use kit_app::{KitApp, KitParts};
+pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf_context::LeafContext;
 pub use property::Property;

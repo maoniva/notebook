@@ -6,6 +6,7 @@ mod drawing;
 mod easing_numbers;
 mod fading;
 mod keyboard_focus;
+mod layers;
 mod menu;
 mod pressing;
 mod row_layout;

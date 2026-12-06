@@ -65,6 +65,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Layer group**: a group of display items with a key, which a renderer may keep as one image.
 - **Content number**: what a layer group carries to say its content is unchanged since the frame that had the same
   number.
+- **Group numbers**: a view's offset, scaling, turn and opacity, worked out apart from its drawing, so that moving or
+  fading a view changes its group and not its layer's content number.
+- **Item check**: the check, run while the check switch is on, as on the test host, that each view in a layer group whose content number did not change
+  draws the items it drew in the last frame at the same place in the layer.
 - **Platform view slot**: a display item that says where a platform view, the system's own view, goes among our
   drawing.
 - **Style**: how a view asks to be laid out, in the kit's own type.

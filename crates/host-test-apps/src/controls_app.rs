@@ -5,7 +5,7 @@ use host_contract::{
 use interface_kit::{ControlDescriptions, DescribesControls, KitApp, KitParts, View, wrapped};
 use reactive_values::Reactive;
 
-use crate::views_page::{ViewsAction, ViewsButton, views_page};
+use crate::views_page::{PANE_MOVE, ViewsAction, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
@@ -55,6 +55,11 @@ pub enum ControlsPage {
     /// between, and below them the words "Nothing Pressed", or "Pressed" and the
     /// button pressed last, named `pressed words`.
     Views,
+    /// The kit's views, with a layer that moves: a button labelled "Move", 100 by 28 at 20 20, named `move button`,
+    /// and a pane 160 by 80 at 20 60, named `pane`, which declares a layer and holds the words "Pane", named
+    /// `pane words`. Each press of the button moves the pane right by [`crate::PANE_MOVE`] through its group's
+    /// offset alone.
+    Layer,
 }
 
 impl ControlsPage {
@@ -68,6 +73,7 @@ impl ControlsPage {
             "dialog" => Some(Self::Dialog),
             "calendar" => Some(Self::Calendar),
             "views" => Some(Self::Views),
+            "layer" => Some(Self::Layer),
             _ => None,
         }
     }
@@ -77,28 +83,37 @@ impl ControlsPage {
 struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
+    pane_moves: u16,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
+    pane_offset: Reactive<f32>,
+}
+
+fn pane_offset(model: &ControlsModel) -> f32 {
+    f32::from(model.pane_moves) * PANE_MOVE
 }
 
 fn make_values(model: &ControlsModel) -> ControlsValues {
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
+        pane_offset: Reactive::new("pane offset", pane_offset(model)),
     }
 }
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
+    values.pane_offset.set(pane_offset(model));
 }
 
 const fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
     match action {
         ViewsAction::Pressed(button) => model.pressed = Some(button),
+        ViewsAction::MovePane => model.pane_moves += 1,
     }
     model
 }
@@ -110,6 +125,7 @@ const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ViewsAction
 fn root(values: ControlsValues) -> View<ViewsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
+        ControlsPage::Layer => layer_page(values.pane_offset),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
@@ -133,6 +149,7 @@ impl ControlsApp {
                 model: ControlsModel {
                     page,
                     pressed: None,
+                    pane_moves: 0,
                 },
                 make_values,
                 stamp_values,
