@@ -1,6 +1,6 @@
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerPhase, TextCommand,
-    TextInputDocument, TextInputRequest,
+    EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase,
+    TextCommand, TextInputDocument, TextInputRequest,
 };
 use reactive_values::revision;
 
@@ -27,7 +27,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        self.tree.set_hovered(point, false);
+        self.tree
+            .set_hovered(point.filter(|_| pointer.kind != PointerKind::Finger), false);
         let down = pointer.phase == PointerPhase::Down;
         if !down && self.follow_row_hold(pointer, time) {
             return true;

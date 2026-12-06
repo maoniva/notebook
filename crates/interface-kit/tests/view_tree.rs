@@ -461,6 +461,27 @@ fn hovering_a_button_draws_it_again_and_a_frame_with_nothing_changed_draws_nothi
     assert_eq!(app.drawn_again(), &[] as &[String]);
 }
 
+#[test]
+fn a_finger_that_presses_a_button_leaves_it_unhovered() {
+    let mut app = started_app(two_buttons, Size::new(300.0, 100.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    for (millis, phase) in [(10, PointerPhase::Down), (20, PointerPhase::Up)] {
+        app.handle_event(at(
+            millis,
+            HostEventKind::Pointer(crate::support::pointer(
+                PointerKind::Finger,
+                phase,
+                100.0,
+                10.0,
+            )),
+        ));
+    }
+    app.draw_frame(frame_at(30));
+
+    assert_eq!(app.drawn_again(), &[] as &[String]);
+}
+
 struct UntrackedWidth {
     width: Reactive<f32>,
 }
