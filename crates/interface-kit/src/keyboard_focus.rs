@@ -28,7 +28,8 @@ struct EnteredDialog {
 ///
 /// The focus starts on the main control, the one that takes typing when nothing else does. Tab and Shift+Tab move
 /// it from stop to stop among the controls described, in their order and going round, except out of a text area,
-/// where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead. Escape gives it back to the main
+/// where Tab is the text's own and Ctrl+Tab and Ctrl+Shift+Tab move it instead; a control inside a text field, such as
+/// its clear button, is no stop. Escape gives it back to the main
 /// control. A dialog keeps it among its own controls until it closes, and then gives it back to where it was. It is
 /// drawn only after a key moved it, until the pointer next presses.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -284,12 +285,16 @@ impl KeyboardFocus {
             .filter(|description| is_group_of_buttons(description, all))
             .map(|description| description.id)
             .collect();
+        let text_fields: Vec<ControlId> = all
+            .iter()
+            .filter(|description| description.role == Role::TextField)
+            .map(|description| description.id)
+            .collect();
         all.iter()
             .filter(|description| {
-                description
-                    .parent
-                    .is_none_or(|parent| !group_stops.contains(&parent))
-                    && (group_stops.contains(&description.id) || is_stop(description))
+                description.parent.is_none_or(|parent| {
+                    !group_stops.contains(&parent) && !text_fields.contains(&parent)
+                }) && (group_stops.contains(&description.id) || is_stop(description))
                     && description.rect.size.width > 0.0
                     && within_dialog(description.id)
             })

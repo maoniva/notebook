@@ -17,7 +17,6 @@ use crate::controls_app::{
     ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_ROWS_PINNED_EVERY, LIST_PAGE_WIDTH,
 };
 use crate::dialog_page::DialogPage;
-use crate::field_page::FieldPage;
 use crate::menu_page::MenuPage;
 
 const PAPER: Colour = Colour::opaque(255, 254, 252);
@@ -48,7 +47,6 @@ pub struct WrappedPage {
     theme: Theme,
     list: List,
     menu_page: MenuPage,
-    field_page: FieldPage,
     dialog_page: DialogPage,
     row_second_lines: BTreeMap<usize, String>,
     calendar_page: CalendarPage,
@@ -74,26 +72,10 @@ impl WrappedPage {
             theme,
             list,
             menu_page: MenuPage::new(),
-            field_page: FieldPage::new(),
             dialog_page: DialogPage::new(),
             row_second_lines: BTreeMap::new(),
             calendar_page: CalendarPage::new(),
             requests: Vec::new(),
-        }
-    }
-
-    /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
-    #[must_use]
-    pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        match self.page {
-            ControlsPage::Field => Some(self.field_page.field_selection()),
-            ControlsPage::Dialog => self.dialog_page.field_selection(),
-            ControlsPage::List
-            | ControlsPage::Menu
-            | ControlsPage::Calendar
-            | ControlsPage::Views
-            | ControlsPage::Layer
-            | ControlsPage::Animation => None,
         }
     }
 
@@ -105,13 +87,13 @@ impl WrappedPage {
             &self.theme,
         );
         match self.page {
-            ControlsPage::Field => self.field_page.follow_state(state, &self.theme),
             ControlsPage::Dialog => self.dialog_page.follow_state(state, &self.theme),
             ControlsPage::Calendar => self.calendar_page.place(
                 Rect::new(Point::new(0.0, 0.0), state.area.size),
                 &self.theme,
             ),
             ControlsPage::List
+            | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Views
             | ControlsPage::Layer
@@ -211,10 +193,10 @@ impl WrappedControl for WrappedPage {
         }
         if self.page != ControlsPage::List {
             let (taken, redraw) = match self.page {
-                ControlsPage::Field => self.field_page.handle_event(event, &mut self.fonts),
                 ControlsPage::Dialog => self.dialog_page.handle_event(event, &mut self.fonts),
                 ControlsPage::Calendar => self.calendar_page.handle_event(event, &mut self.fonts),
                 ControlsPage::List
+                | ControlsPage::Field
                 | ControlsPage::Menu
                 | ControlsPage::Views
                 | ControlsPage::Layer
@@ -261,10 +243,7 @@ impl WrappedControl for WrappedPage {
             rect: Rect::new(Point::new(0.0, 0.0), size),
             colour: PAPER,
         });
-        if self.page == ControlsPage::Field {
-            self.field_page
-                .draw(&self.theme, &mut self.fonts, display_list);
-        } else if self.page == ControlsPage::Dialog {
+        if self.page == ControlsPage::Dialog {
             self.dialog_page.draw(&mut self.fonts, display_list);
         } else if self.page == ControlsPage::Menu {
             self.menu_page.draw(&mut self.fonts, display_list);
@@ -285,9 +264,9 @@ impl WrappedControl for WrappedPage {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         let on_text = match self.page {
-            ControlsPage::Field => self.field_page.text_contains(point),
             ControlsPage::Dialog => self.dialog_page.text_contains(point),
             ControlsPage::List
+            | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
@@ -301,10 +280,10 @@ impl WrappedControl for WrappedPage {
             return HitKind::Toolbar;
         }
         let on_page = match self.page {
-            ControlsPage::Field => self.field_page.contains(point),
             ControlsPage::Dialog => self.dialog_page.contains(point),
             ControlsPage::Calendar => self.calendar_page.contains(point),
             ControlsPage::List
+            | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Views
             | ControlsPage::Layer
@@ -319,9 +298,9 @@ impl WrappedControl for WrappedPage {
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
         match self.page {
-            ControlsPage::Field => Some(self.field_page.text_input()),
             ControlsPage::Dialog => self.dialog_page.text_input(),
             ControlsPage::List
+            | ControlsPage::Field
             | ControlsPage::Menu
             | ControlsPage::Calendar
             | ControlsPage::Views
@@ -333,7 +312,6 @@ impl WrappedControl for WrappedPage {
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.list.drain_requests(&mut self.requests);
         self.menu_page.drain_requests(&mut self.requests);
-        self.field_page.drain_requests(&mut self.requests);
         self.dialog_page.drain_requests(&mut self.requests);
         self.calendar_page.drain_requests(&mut self.requests);
         if let Some(wake) = self.list.wake_at() {
@@ -343,9 +321,7 @@ impl WrappedControl for WrappedPage {
     }
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
-        if self.page == ControlsPage::Field {
-            self.field_page.describe(descriptions);
-        } else if self.page == ControlsPage::Dialog {
+        if self.page == ControlsPage::Dialog {
             self.dialog_page.describe(descriptions);
         } else if self.page == ControlsPage::Menu {
             self.menu_page.describe(descriptions);

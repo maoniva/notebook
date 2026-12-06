@@ -18,11 +18,11 @@ mod wrapped_page;
 pub use animation_page::{AnimationAction, BOX_TRAVEL, EASED_MOVE_MILLIS, MoveKind};
 pub use calendar_page::CALENDAR_BUTTON;
 pub use controls_app::{
-    ControlsApp, ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,
+    ControlsAction, ControlsApp, ControlsPage, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,
 };
 pub use dialog_page::{RENAME_BUTTON, THROW_AWAY_BUTTON};
 pub use document_app::DocumentApp;
 pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
 pub use menu_page::{LOW_MENU_BUTTON_ABOVE_BOTTOM, MENU_BUTTON};
 pub use recording_app::RecordingApp;
-pub use views_page::{PANE_MOVE, ViewsAction, ViewsButton};
+pub use views_page::{PANE_MOVE, ViewsButton};

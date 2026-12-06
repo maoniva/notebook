@@ -7,7 +7,7 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
-use crate::views_page::ViewsAction;
+use crate::controls_app::ControlsAction;
 
 /// A kind of move the animation page's buttons move its box by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -229,25 +229,25 @@ fn move_button(
     name: &'static str,
     action: AnimationAction,
     x: f32,
-) -> View<ViewsAction> {
+) -> View<ControlsAction> {
     button(label)
         .named(name)
         .style(placed_at(x, 20.0, BUTTON_STYLE))
-        .on_press(ViewsAction::Animation(action))
+        .on_press(ControlsAction::Animation(action))
 }
 
-fn moving_box(name: &'static str) -> View<ViewsAction> {
+fn moving_box(name: &'static str) -> View<ControlsAction> {
     column(())
         .named(name)
         .style(BOX_STYLE)
         .draw(fill_with_row_fill)
 }
 
-fn grown_line(_: ()) -> View<ViewsAction> {
+fn grown_line(_: ()) -> View<ControlsAction> {
     text(TextLook::WORDS, "Grown").named("grown words")
 }
 
-fn growing_panel(grown: Reactive<bool>) -> View<ViewsAction> {
+fn growing_panel(grown: Reactive<bool>) -> View<ControlsAction> {
     column((
         column((
             text(TextLook::WORDS, "Panel").named("panel words"),
@@ -279,7 +279,7 @@ fn growing_panel(grown: Reactive<bool>) -> View<ViewsAction> {
     ))
 }
 
-fn meter(level: Animated) -> View<ViewsAction> {
+fn meter(level: Animated) -> View<ControlsAction> {
     column(())
         .named("meter")
         .style(placed_at(
@@ -298,7 +298,7 @@ fn meter(level: Animated) -> View<ViewsAction> {
 
 /// The animation page: buttons that move a box by each kind of move, the box and a coasting box that a drag moves, a
 /// meter whose level an animated value drives, and a panel that grows over a box that glides.
-pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
+pub fn animation_page(values: AnimationValues) -> View<ControlsAction> {
     let box_place = animated("box place", values.box_goal, BOX_RESTS_WITHIN);
     let coasting_place = animated(
         "coasting box place",
@@ -331,7 +331,7 @@ pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
             .named("box animation")
             .style(placed_at(20.0, 70.0, Style::COLUMN))
             .drag(box_place, Axis::X, |release| {
-                ViewsAction::Animation(AnimationAction::BoxReleased(release))
+                ControlsAction::Animation(AnimationAction::BoxReleased(release))
             }),
         animation(
             coasting_place,
@@ -341,7 +341,7 @@ pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
         .named("coasting box animation")
         .style(placed_at(20.0, 130.0, Style::COLUMN))
         .drag(coasting_place, Axis::X, |release| {
-            ViewsAction::Animation(AnimationAction::CoastingBoxReleased(release))
+            ControlsAction::Animation(AnimationAction::CoastingBoxReleased(release))
         }),
         meter(level),
         growing_panel(values.grown),

@@ -2,11 +2,14 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
     TextInputDocument,
 };
-use interface_kit::{ControlDescriptions, DescribesControls, KitApp, KitParts, View, wrapped};
+use interface_kit::{
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, View, wrapped,
+};
 use reactive_values::Reactive;
 
-use crate::animation_page::{AnimationGoals, AnimationValues, animation_page};
-use crate::views_page::{PANE_MOVE, ViewsAction, ViewsButton, layer_page, views_page};
+use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
+use crate::field_page::{field_page, finish_words_for};
+use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
@@ -93,10 +96,27 @@ impl ControlsPage {
     }
 }
 
+/// What the pages of views do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ControlsAction {
+    /// A button of the page of views was pressed.
+    Pressed(ViewsButton),
+    /// The field page's text field holds this text after an edit.
+    FieldEdited(String),
+    /// Return or Escape asked the field page's text field to finish.
+    FieldFinished(FieldEnd),
+    /// The pane of the layer page moves right by [`PANE_MOVE`].
+    MovePane,
+    /// Something on the animation page.
+    Animation(AnimationAction),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
+    field_text: String,
+    finish_words: String,
     pane_moves: u16,
     animation: AnimationGoals,
 }
@@ -105,6 +125,7 @@ struct ControlsModel {
 struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
+    finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
     animation: AnimationValues,
 }
@@ -117,6 +138,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
+        finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
         animation: AnimationValues::new(&model.animation),
     }
@@ -124,26 +146,32 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
+    values.finish_words.set(model.finish_words.clone());
     values.pane_offset.set(pane_offset(model));
     values.animation.stamp(&model.animation);
 }
 
-fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
+fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     match action {
-        ViewsAction::Pressed(button) => model.pressed = Some(button),
-        ViewsAction::MovePane => model.pane_moves += 1,
-        ViewsAction::Animation(action) => model.animation = model.animation.apply(action),
+        ControlsAction::Pressed(button) => model.pressed = Some(button),
+        ControlsAction::FieldEdited(text) => model.field_text = text,
+        ControlsAction::FieldFinished(end) => {
+            model.finish_words = finish_words_for(end, &model.field_text);
+        }
+        ControlsAction::MovePane => model.pane_moves += 1,
+        ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
     }
     model
 }
 
-const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ViewsAction> {
+const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ControlsAction> {
     None
 }
 
-fn root(values: ControlsValues) -> View<ViewsAction> {
+fn root(values: ControlsValues) -> View<ControlsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
+        ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
         ControlsPage::Animation => animation_page(values.animation),
         page => wrapped("controls page", WrappedPage::new(page)),
@@ -152,11 +180,12 @@ fn root(values: ControlsValues) -> View<ViewsAction> {
 
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
-/// It runs on the kit's app: the page of views is views, and every other page is one wrapped control.
+/// It runs on the kit's app: the page of views and the field page are views, and every other page is one wrapped
+/// control.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
-    kit: KitApp<ControlsModel, ControlsValues, ViewsAction>,
+    kit: KitApp<ControlsModel, ControlsValues, ControlsAction>,
 }
 
 impl ControlsApp {
@@ -169,6 +198,8 @@ impl ControlsApp {
                 model: ControlsModel {
                     page,
                     pressed: None,
+                    field_text: String::new(),
+                    finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
                     animation: AnimationGoals::START,
                 },
@@ -179,17 +210,6 @@ impl ControlsApp {
                 other_events: no_other_events,
             }),
         }
-    }
-
-    /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
-    #[must_use]
-    pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        self.kit.wrapped_controls().into_iter().find_map(|control| {
-            let control: &dyn std::any::Any = control;
-            control
-                .downcast_ref::<WrappedPage>()
-                .and_then(WrappedPage::field_selection)
-        })
     }
 
     /// The page it shows.
