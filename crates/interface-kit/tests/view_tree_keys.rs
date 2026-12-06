@@ -16,7 +16,7 @@ use interface_kit::{
 use reactive_values::{Reactive, set_time_limit_clock};
 
 use crate::support::mouse;
-use crate::view_tree::{at, frame_at, rect, sized, state, stopped_clock};
+use crate::view_tree::{never_kept, at, frame_at, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Logged {
@@ -73,6 +73,7 @@ fn started(root: fn(Values) -> View<Logged>, haptics: Haptics) -> KitApp<Model, 
         root,
         apply,
         other_events: app_keys,
+        keeps_last_frame: never_kept,
     });
     let mut host_state = state(Size::new(400.0, 300.0), 1.0);
     host_state.abilities.haptics = haptics;
@@ -645,7 +646,7 @@ impl Leaf<Logged> for Field {
 struct PressTaker;
 
 impl WrappedControl for PressTaker {
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         match &event.kind {
             HostEventKind::Pointer(pointer)
                 if pointer.position.x >= 0.0
@@ -653,9 +654,9 @@ impl WrappedControl for PressTaker {
                     && pointer.position.y >= 0.0
                     && pointer.position.y < 20.0 =>
             {
-                EventOutcome::Handled
+                Some(EventOutcome::Handled)
             }
-            _ => EventOutcome::Ignored,
+            _ => None,
         }
     }
 

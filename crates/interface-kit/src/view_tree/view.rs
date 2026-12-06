@@ -38,6 +38,7 @@ pub struct View<A> {
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
+    pub(crate) draws_over_selection: bool,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<A>,
     pub(crate) haptic_on_press: Option<Haptic>,
@@ -70,6 +71,7 @@ impl<A> View<A> {
             children,
             leaf: None,
             wrapped: None,
+            draws_over_selection: false,
             looks: Vec::new(),
             press: None,
             haptic_on_press: None,
@@ -89,6 +91,15 @@ impl<A> View<A> {
     pub const fn named(mut self, name: &'static str) -> Self {
         self.name = name;
         self.named_by_builder = false;
+        self
+    }
+
+    /// The view drawn, with every view after it among the root's children, into the frame's `over_selection` on a host
+    /// that draws the selection, over the platform's selection views. It marks one of the root's children, while the
+    /// platform's views are not yet slots in the display list.
+    #[must_use]
+    pub const fn draws_over_selection(mut self) -> Self {
+        self.draws_over_selection = true;
         self
     }
 

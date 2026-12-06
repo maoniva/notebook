@@ -12,7 +12,7 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
-use crate::view_tree::{at, frame_at, rect, sized, state};
+use crate::view_tree::{never_kept, at, frame_at, rect, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -85,6 +85,7 @@ fn started_app_at_scale(
         root,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(0, HostEventKind::Started(state(size, scale))));
     app
@@ -216,8 +217,8 @@ fn a_layer_s_key_is_the_same_across_frames_and_when_its_view_is_made_again_in_th
 struct TwoGroupsOfOneKey;
 
 impl interface_kit::WrappedControl for TwoGroupsOfOneKey {
-    fn handle_event(&mut self, _: &HostEvent) -> EventOutcome {
-        EventOutcome::Ignored
+    fn handle_event(&mut self, _: &HostEvent) -> Option<EventOutcome> {
+        None
     }
 
     fn draw(&mut self, display_list: &mut DisplayList) {

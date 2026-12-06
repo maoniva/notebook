@@ -122,6 +122,31 @@ impl<A: Clone + 'static> Node<A> {
         })
     }
 
+    /// The root's group, and the frame's `over_selection` with the groups of the children from `over_selection_from`
+    /// on, drawn as if they were in the root's group, which they are left out of.
+    pub fn root_groups(
+        &mut self,
+        frame: &FrameDrawing,
+        over_selection_from: Option<usize>,
+    ) -> (Group, DisplayList) {
+        let origin = Point::new(0.0, 0.0);
+        let mut over_children = over_selection_from
+            .map(|from| self.children.split_off(from))
+            .unwrap_or_default();
+        let root_group = self.group(frame, origin, &mut LayerContent::new(origin));
+        let mut over_selection = DisplayList::new();
+        let mut over_content = LayerContent::new(origin);
+        for child in &mut over_children {
+            over_selection.push(DisplayItem::Group(child.group(
+                frame,
+                origin,
+                &mut over_content,
+            )));
+        }
+        self.children.append(&mut over_children);
+        (root_group, over_selection)
+    }
+
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
         let place_in_content = self.layering.place_in_content;
         let shown_area = frame.shown_area;

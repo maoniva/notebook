@@ -122,6 +122,10 @@ const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ViewsAction
     None
 }
 
+const fn never_kept(_: &ControlsModel) -> bool {
+    false
+}
+
 fn root(values: ControlsValues) -> View<ViewsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
@@ -156,6 +160,7 @@ impl ControlsApp {
                 root,
                 apply,
                 other_events: no_other_events,
+                keeps_last_frame: never_kept,
             }),
         }
     }

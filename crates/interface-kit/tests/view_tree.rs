@@ -112,6 +112,10 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
     None
 }
 
+pub const fn never_kept<M>(_: &M) -> bool {
+    false
+}
+
 pub const fn stopped_clock() -> Duration {
     Duration::ZERO
 }
@@ -133,6 +137,7 @@ pub fn started_app(
         root,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(0, HostEventKind::Started(state(size, scale))));
     app

@@ -14,7 +14,7 @@ use taffy::{AvailableSpace, TaffyTree};
 
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
-use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::{Described, KeyTaken, Layouts, Node};
 use crate::view_tree::view::View;
@@ -35,6 +35,9 @@ pub struct KitParts<M, V, A> {
     pub apply: fn(M, A) -> M,
     /// The action, if any, for a host event that no view takes, such as a wake from another thread.
     pub other_events: fn(&M, &HostEvent) -> Option<A>,
+    /// Whether the host is handed the frame drawn last again, in place of a new one, as while the blocks of a far
+    /// place are read (ADR 0013).
+    pub keeps_last_frame: fn(&M) -> bool,
 }
 
 /// An app run as a view tree: it implements the host contract for a root set-up and the app's model, lays the tree
@@ -44,12 +47,20 @@ pub struct KitParts<M, V, A> {
 /// the views described in tree order. A key goes to every wrapped control first, the topmost first, then to the focus's
 /// own keys, then to the focused view, or the root while the focus is on the main control, and up through the views
 /// around it, then to the app's `other_events`.
+///
+/// The model's values are stamped after each action, and after each event and each frame's advance, since a wrapped
+/// control changes a model it shares with the app by itself. On a host that draws the selection, the root's child
+/// marked with [`View::draws_over_selection`] and every child after it are drawn into the frame's `over_selection`.
+/// The frame's platform paste control is the first a wrapped control gives, in tree order.
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,
     stamp_values: fn(&M, V),
     apply: fn(M, A) -> M,
     other_events: fn(&M, &HostEvent) -> Option<A>,
+    keeps_last_frame: fn(&M) -> bool,
+    last_frame: Option<Frame>,
+    last_frame_kept: bool,
     tree: Node<A>,
     layouts: Layouts,
     laid_out_area: Option<Size>,
@@ -83,6 +94,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             root,
             apply,
             other_events,
+            keeps_last_frame,
         } = parts;
         let ((values, frame_time, scale, tree), root_scope) = scope("root", || {
             let values = make_values(&model);
@@ -100,6 +112,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             stamp_values,
             apply,
             other_events,
+            keeps_last_frame,
+            last_frame: None,
+            last_frame_kept: false,
             tree,
             layouts,
             laid_out_area: None,
@@ -117,6 +132,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         self.model
             .as_ref()
             .expect("the model is back once its action is applied")
+    }
+
+    /// Whether the last frame handed to the host was the one before it, handed out again while the app kept it.
+    #[must_use]
+    pub const fn last_frame_kept(&self) -> bool {
+        self.last_frame_kept
     }
 
     /// The views whose drawing ran for the last frame, in tree order.
@@ -142,6 +163,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let model = (self.apply)(model, action);
         (self.stamp_values)(&model, self.values);
         self.model = Some(model);
+    }
+
+    fn stamp(&self) {
+        (self.stamp_values)(self.model(), self.values);
     }
 
     fn route_pointer(&mut self, pointer: &PointerEvent, taken_by_wrapped: bool) -> bool {
@@ -319,16 +344,18 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let mut outcome = if self.take_kit_reply(&event) {
-            EventOutcome::Handled
+        let settled = if self.take_kit_reply(&event) {
+            Some(EventOutcome::Handled)
         } else {
             self.tree.offer_to_wrapped(&event)
         };
-        let taken_by_wrapped = outcome == EventOutcome::Handled;
+        let taken_by_wrapped = settled.is_some();
+        let mut outcome = settled.unwrap_or(EventOutcome::Ignored);
         if self.route_to_views(&event, taken_by_wrapped) {
             outcome = EventOutcome::Handled;
         }
-        if outcome == EventOutcome::Ignored
+        if !taken_by_wrapped
+            && outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), &event)
         {
             self.requests.send(action);
@@ -337,6 +364,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         for action in self.requests.take_actions() {
             self.apply_action(action);
         }
+        self.stamp();
         self.show_focus();
         if revision() != revision_before {
             self.want_frame();
@@ -347,9 +375,16 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.frame_time.set(request.time);
         self.tree.advance_wrapped(request.time);
+        self.stamp();
         let state = self
             .state
             .expect("the host starts the app before asking for a frame");
+        self.last_frame_kept = (self.keeps_last_frame)(self.model()) && self.last_frame.is_some();
+        if self.last_frame_kept
+            && let Some(last) = &self.last_frame
+        {
+            return last.clone();
+        }
         self.lay_out(state.area.size);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
@@ -359,12 +394,14 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             shown_area: Rect::new(origin, state.area.size),
         };
         self.show_focus();
+        let over_selection_from = state
+            .abilities
+            .draws_selection
+            .then(|| self.tree.first_child_over_selection())
+            .flatten();
+        let (root_group, over_selection) = self.tree.root_groups(&frame, over_selection_from);
         let mut display_list = DisplayList::new();
-        display_list.push(DisplayItem::Group(self.tree.group(
-            &frame,
-            origin,
-            &mut LayerContent::new(origin),
-        )));
+        display_list.push(DisplayItem::Group(root_group));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
         if check_switch() == CheckSwitch::On
@@ -379,13 +416,15 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if !self.tree.is_still() {
             self.want_frame();
         }
-        Frame {
+        let frame = Frame {
             size: state.area.size,
             scale: state.area.scale,
             display_list,
-            paste_control: None,
-            over_selection: DisplayList::new(),
-        }
+            paste_control: self.tree.paste_control(),
+            over_selection,
+        };
+        self.last_frame = Some(frame.clone());
+        frame
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {

@@ -26,14 +26,14 @@ thread_local! {
 struct PointerTaker;
 
 impl WrappedControl for PointerTaker {
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let point = match &event.kind {
             HostEventKind::Pointer(pointer) => pointer.position,
             HostEventKind::Scroll(scroll) => scroll.position,
-            _ => return EventOutcome::Ignored,
+            _ => return None,
         };
         WRAPPED_POINTS.with_borrow_mut(|points| points.push(point));
-        EventOutcome::Handled
+        Some(EventOutcome::Handled)
     }
 
     fn draw(&mut self, _: &mut DisplayList) {}
@@ -118,12 +118,12 @@ const fn event_name(kind: &HostEventKind) -> &'static str {
 }
 
 impl WrappedControl for Recorder {
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         RECORDED_EVENTS.with_borrow_mut(|events| events.push((self.name, event_name(&event.kind))));
         if matches!(event.kind, HostEventKind::StateChanged(_)) {
             self.requests.push(HostRequest::Frame);
         }
-        EventOutcome::Handled
+        Some(EventOutcome::Handled)
     }
 
     fn draw(&mut self, _: &mut DisplayList) {}

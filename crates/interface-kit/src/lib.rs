@@ -88,6 +88,6 @@ pub use text_field::{
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
-    LeafContext, Length, Placing, Property, Style, TextLook, View, WrappedControl, button, column,
+    LeafContext, Length, Placing, Property, Style, TextLook, View, WrappedControl, WrappedShared, button, column,
     component, leaf, row, shown_when, text, wrapped,
 };

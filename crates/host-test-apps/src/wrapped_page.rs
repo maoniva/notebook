@@ -201,7 +201,7 @@ impl WrappedPage {
 }
 
 impl WrappedControl for WrappedPage {
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_state(*state);
         }
@@ -219,9 +219,9 @@ impl WrappedControl for WrappedPage {
                 self.requests.push(HostRequest::Frame);
             }
             return if taken {
-                EventOutcome::Handled
+                Some(EventOutcome::Handled)
             } else {
-                EventOutcome::Ignored
+                None
             };
         }
         let response = self.list.handle_event(event);
@@ -233,9 +233,9 @@ impl WrappedControl for WrappedPage {
         }
         self.give_rows();
         if response.taken {
-            EventOutcome::Handled
+            Some(EventOutcome::Handled)
         } else {
-            EventOutcome::Ignored
+            None
         }
     }
 
