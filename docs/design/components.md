@@ -192,8 +192,8 @@ The trait as built, `Leaf<A>` (#327, #328), has measuring, drawing, whether the 
 scroll whose point lies in it, given in its own coordinates, whether a press gives it the keyboard's focus, the reply
 to a service it asked for, and its descriptions, in its own coordinates. A key, a scroll and a reply are given a
 `LeafContext`, through which the leaf sends the app an action (`send`), asks the host for a service (`ask`, which
-gives the request's id), or asks for something with no reply, such as a scroller (`request`). The kit gives its own
-services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked: a reply to one of
+gives the request's id), or asks for something with no reply, such as a scroller (`request`), whose region the kit
+moves from the leaf's own coordinates into the app area. The kit gives its own services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked: a reply to one of
 its ids goes to that leaf, if it is still mounted, and is taken whether or not it is; any other host event goes on to
 the wrapped controls, the views and the app's `other_events`. The pointer and the text input document come with the
 first leaf that takes them (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through
@@ -245,7 +245,9 @@ app area's size.
   and before each frame; the ring shows while the focus is drawn and off the main control, around the whole view, for
   any role but a list, and is drawn after the view's own drawing, so moving the focus draws again only the two views
   it moved between. A view's drawing reads whether it is focused through `DrawContext::focused`. A press with
-  `haptic_on_press` asks a host whose haptics are played to play it, and the reply is dropped.
+  `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are played to
+  play it, and the reply is dropped. Two described views of one name panic in a debug build when the kit gathers the
+  focus's stops.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
   first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.

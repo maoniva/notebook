@@ -18,7 +18,23 @@ pub enum KeyTaken {
     /// The focused view took it.
     ByFocused,
     /// A view around the focused one took it.
-    ByParent,
+    ByViewAround,
+}
+
+/// Which descriptions the kit gathers: the views' and leaves' alone, which are the keyboard focus's stops, or every
+/// one, the wrapped controls' too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Described {
+    /// The views' and the leaves'.
+    FocusStops,
+    /// The views', the leaves' and the wrapped controls'.
+    Everything,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeyReach {
+    Focused,
+    AroundFocused,
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -32,11 +48,20 @@ impl<A: Clone + 'static> Node<A> {
             .rev()
             .find_map(|child| child.focus_taker_at(point))
             .or_else(|| {
-                let leaf = self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
-                let mut own = ControlDescriptions::default();
-                leaf.describe(&mut own);
-                own.as_slice().first().map(|description| description.id)
+                self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
+                self.leaf_descriptions()
+                    .as_slice()
+                    .first()
+                    .map(|description| description.id)
             })
+    }
+
+    fn leaf_descriptions(&self) -> ControlDescriptions {
+        let mut own = ControlDescriptions::default();
+        if let Some(leaf) = &self.leaf {
+            leaf.describe(&mut own);
+        }
+        own
     }
 
     fn control_id(&self) -> Option<ControlId> {
@@ -52,10 +77,8 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .map(|description| description.role);
         }
-        let leaf = self.leaf.as_ref()?;
-        let mut own = ControlDescriptions::default();
-        leaf.describe(&mut own);
-        own.as_slice()
+        self.leaf_descriptions()
+            .as_slice()
             .iter()
             .find(|description| description.id == control)
             .map(|description| description.role)
@@ -91,15 +114,15 @@ impl<A: Clone + 'static> Node<A> {
             .find(|taken| *taken != KeyTaken::NotHere);
         match in_children {
             Some(KeyTaken::Ignored) => {
-                if self.take_key(key, false, requests) {
-                    KeyTaken::ByParent
+                if self.take_key(key, KeyReach::AroundFocused, requests) {
+                    KeyTaken::ByViewAround
                 } else {
                     KeyTaken::Ignored
                 }
             }
             Some(taken) => taken,
             None if self.holds_control(focused) => {
-                if self.take_key(key, true, requests) {
+                if self.take_key(key, KeyReach::Focused, requests) {
                     KeyTaken::ByFocused
                 } else {
                     KeyTaken::Ignored
@@ -109,21 +132,22 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn take_key(&self, key: &KeyEvent, focused: bool, requests: &mut KitRequests<A>) -> bool {
+    fn take_key(&self, key: &KeyEvent, reach: KeyReach, requests: &mut KitRequests<A>) -> bool {
         if let Some(leaf) = &self.leaf
-            && leaf.key(key, &mut LeafContext::new(requests, leaf)) == EventOutcome::Handled
+            && leaf.key(key, &mut LeafContext::new(requests, leaf, self.drawn_place))
+                == EventOutcome::Handled
         {
             return true;
         }
         if let Some(action) = self.on_key.and_then(|on_key| on_key(key)) {
-            requests.actions.push(action);
+            requests.send(action);
             return true;
         }
-        if focused
+        if reach == KeyReach::Focused
             && presses_button(key)
             && let Some(press) = &self.press
         {
-            requests.actions.push(press.clone());
+            requests.press(press.clone(), self.haptic_on_press);
             return true;
         }
         false
@@ -149,16 +173,19 @@ impl<A: Clone + 'static> Node<A> {
             position: self.in_own_coordinates(scroll.position),
             ..*scroll
         };
-        leaf.scroll(&own_scroll, &mut LeafContext::new(requests, leaf)) == EventOutcome::Handled
+        leaf.scroll(
+            &own_scroll,
+            &mut LeafContext::new(requests, leaf, self.drawn_place),
+        ) == EventOutcome::Handled
     }
 
     /// Adds the descriptions of this view and every view inside it, in tree order, each a part of the nearest
-    /// described view around it, and the wrapped controls' when `with_wrapped`.
+    /// described view around it, with the wrapped controls' for [`Described::Everything`].
     pub fn describe(
         &self,
         parent: Option<ControlId>,
         focused: ControlId,
-        with_wrapped: bool,
+        described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
         let place = self.drawn_place;
@@ -177,18 +204,16 @@ impl<A: Clone + 'static> Node<A> {
             });
         }
         let parent_inside = own_id.or(parent);
-        if let Some(leaf) = &self.leaf {
-            let mut own = ControlDescriptions::default();
-            leaf.describe(&mut own);
-            descriptions.append_from_leaf(own, place, parent_inside, focused);
-        }
-        if with_wrapped && let Some(wrapped) = &self.wrapped {
+        descriptions.append_from_leaf(self.leaf_descriptions(), place, parent_inside, focused);
+        if described == Described::Everything
+            && let Some(wrapped) = &self.wrapped
+        {
             let mut own = ControlDescriptions::default();
             wrapped.describe(&mut own);
             descriptions.append_moved(own, place);
         }
         for child in &self.children {
-            child.describe(parent_inside, focused, with_wrapped, descriptions);
+            child.describe(parent_inside, focused, described, descriptions);
         }
     }
 }

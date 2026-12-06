@@ -3,7 +3,7 @@ use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, KeyEvent, PointerButton, PointerEvent, PointerPhase,
-    ServiceRequest, TextInputDocument,
+    TextInputDocument,
 };
 use reactive_values::{
     Reactive, ScopeOwner, check_derived_values, revision, scope, take_in_answers,
@@ -14,7 +14,7 @@ use taffy::{AvailableSpace, TaffyTree};
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
-use crate::view_tree::node::{KeyTaken, Layouts, Node};
+use crate::view_tree::node::{Described, KeyTaken, Layouts, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -161,20 +161,29 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let Some((action, haptic)) = self.tree.press_at(point) else {
             return false;
         };
-        self.requests.actions.push(action.clone());
-        let plays_haptics = self
-            .state
-            .is_some_and(|state| state.abilities.haptics == Haptics::Played);
-        if let Some(haptic) = haptic.filter(|_| plays_haptics) {
-            self.requests.ask(ServiceRequest::PlayHaptic(haptic));
-        }
+        self.requests.press(action.clone(), haptic);
         true
     }
 
     fn focus_stops(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.tree
-            .describe(None, self.focus.focused(), false, &mut descriptions);
+        self.tree.describe(
+            None,
+            self.focus.focused(),
+            Described::FocusStops,
+            &mut descriptions,
+        );
+        let stops = descriptions.as_slice();
+        for (place, description) in stops.iter().enumerate() {
+            debug_assert!(
+                stops[..place]
+                    .iter()
+                    .all(|earlier| earlier.id != description.id),
+                "two views describe the control `{}` part {}: a described view needs a name of its own",
+                description.id.control,
+                description.id.part
+            );
+        }
         descriptions
     }
 
@@ -194,7 +203,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 self.focus.key_used();
                 true
             }
-            KeyTaken::ByParent => true,
+            KeyTaken::ByViewAround => true,
             KeyTaken::NotHere | KeyTaken::Ignored => false,
         }
     }
@@ -206,11 +215,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         if !KitRequests::<A>::is_kit_request(*id) {
             return false;
         }
-        if let Some(leaf) = self.requests.take_asker(*id) {
+        if let Some((leaf, place)) = self.requests.take_asker(*id) {
             leaf.reply(
                 *id,
                 result,
-                &mut LeafContext::new(&mut self.requests, &leaf),
+                &mut LeafContext::new(&mut self.requests, &leaf, place),
             );
         }
         true
@@ -273,9 +282,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     }
 
     fn want_frame(&mut self) {
-        if !self.requests.requests.contains(&HostRequest::Frame) {
-            self.requests.requests.push(HostRequest::Frame);
-        }
+        self.requests.want_frame();
     }
 }
 
@@ -284,6 +291,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         let revision_before = revision();
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
+            self.requests
+                .set_plays_haptics(state.abilities.haptics == Haptics::Played);
             self.want_frame();
         }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
@@ -301,10 +310,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), &event)
         {
-            self.requests.actions.push(action);
+            self.requests.send(action);
             outcome = EventOutcome::Handled;
         }
-        for action in std::mem::take(&mut self.requests.actions) {
+        for action in self.requests.take_actions() {
             self.apply_action(action);
         }
         self.show_focus();
@@ -358,18 +367,22 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             if request == HostRequest::Frame {
                 self.want_frame();
             } else {
-                self.requests.requests.push(request);
+                self.requests.request(request);
             }
         }
-        requests.append(&mut self.requests.requests);
+        self.requests.drain_host_requests(requests);
     }
 }
 
 impl<M, V: Copy, A: Clone + Send + 'static> DescribesControls for KitApp<M, V, A> {
     fn control_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        self.tree
-            .describe(None, self.focus.focused(), true, &mut descriptions);
+        self.tree.describe(
+            None,
+            self.focus.focused(),
+            Described::Everything,
+            &mut descriptions,
+        );
         descriptions
     }
 }

@@ -1,12 +1,12 @@
 use std::cell::Cell;
-use std::time::Duration;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::{
     App, ClipboardContent, ClipboardRepresentation, EventOutcome, Haptic, Haptics, HostEvent,
     HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers, NamedKey, PLAIN_TEXT_FORMAT,
-    PointerPhase, RequestId, ScrollDelta, ScrollEvent, ScrollPhase, ServiceRequest, ServiceResult,
+    PointerPhase, RequestId, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase,
+    Scroller, ScrollerMove, ScrollerName, ServiceRequest, ServiceResult,
 };
 use interface_kit::{
     Alignment, ControlDescriptions, ControlId, ControlState, DescribesControls, DrawContext,
@@ -15,7 +15,7 @@ use interface_kit::{
 use reactive_values::{Reactive, set_time_limit_clock};
 
 use crate::support::mouse;
-use crate::view_tree::{at, frame_at, rect, sized, state};
+use crate::view_tree::{at, frame_at, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Logged {
@@ -59,10 +59,6 @@ fn app_keys(_: &Model, event: &HostEvent) -> Option<Logged> {
         HostEventKind::Key(key) if key.key == Key::Character("n".to_owned()) => Some(Logged::App),
         _ => None,
     }
-}
-
-const fn stopped_clock() -> Duration {
-    Duration::ZERO
 }
 
 fn started(root: fn(Values) -> View<Logged>, haptics: Haptics) -> KitApp<Model, Values, Logged> {
@@ -334,6 +330,18 @@ impl Leaf<Logged> for Paster {
     fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, Logged>) -> EventOutcome {
+        if key.key == Key::Character("s".to_owned()) {
+            context.request(HostRequest::SetScroller(Scroller {
+                name: ScrollerName(self.name),
+                axis: ScrollAxis::Vertical,
+                region: rect(0.0, 0.0, 50.0, 20.0),
+                extent: 100.0,
+                scroller_offset: 0.0,
+                scroll_bar: ScrollBar::Hidden,
+                moved: ScrollerMove::KeepMotion,
+            }));
+            return EventOutcome::Handled;
+        }
         if key.key != Key::Named(NamedKey::Enter) {
             return EventOutcome::Ignored;
         }
@@ -411,11 +419,10 @@ fn a_leaf_s_request_is_drained_and_its_reply_reaches_that_leaf() {
 
     press_key(&mut app, 30, Key::Named(NamedKey::Enter));
     app.drain_requests(&mut requests);
-    let id = PASTE_ASKED.get().expect("the second paster asked");
     app.handle_event(at(
         40,
         HostEventKind::ServiceReply {
-            id,
+            id: RequestId(1 << 32),
             result: ServiceResult::ClipboardRead(clipboard_text("Hello")),
         },
     ));
@@ -423,13 +430,36 @@ fn a_leaf_s_request_is_drained_and_its_reply_reaches_that_leaf() {
     assert_eq!(
         requests,
         vec![HostRequest::Service {
-            id,
+            id: RequestId(1 << 32),
             service: ServiceRequest::ReadClipboard {
                 formats: vec![PLAIN_TEXT_FORMAT.to_owned()],
             },
         }]
     );
     assert_eq!(logged(&app), "Pasted(\"second Hello\")");
+}
+
+#[test]
+fn a_leaf_s_scroller_is_moved_from_its_own_coordinates_into_the_app_area() {
+    let mut app = started(pasters, Haptics::NotPlayed);
+    press_key(&mut app, 10, tab());
+    press_key(&mut app, 20, tab());
+
+    press_key(&mut app, 30, letter("s"));
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+
+    let regions: Vec<_> = requests
+        .into_iter()
+        .filter_map(|request| match request {
+            HostRequest::SetScroller(scroller) => Some((scroller.name, scroller.region)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        regions,
+        vec![(ScrollerName("second"), rect(50.0, 0.0, 50.0, 20.0))]
+    );
 }
 
 #[test]
@@ -488,6 +518,8 @@ fn a_leaf_describes_itself_moved_into_the_app_area() {
 fn haptic_button(values: Values) -> View<Logged> {
     column((
         button("Arm")
+            .named("arm")
+            .describe(Role::Button, "Arm")
             .style(BUTTON)
             .on_press(Logged::Pressed("arm"))
             .haptic_on_press(Haptic::Armed),
@@ -521,6 +553,42 @@ fn a_press_on_a_view_with_a_haptic_asks_a_host_that_plays_haptics_to_play_it() {
     );
     assert_eq!(service_requests(&mut silent), vec![]);
     assert_eq!(logged(&playing), "Pressed(\"arm\")");
+}
+
+#[test]
+fn return_on_a_focused_view_with_a_haptic_plays_it_as_a_press_of_the_pointer_does() {
+    let mut app = started(haptic_button, Haptics::Played);
+    press_key(&mut app, 10, tab());
+
+    press_key(&mut app, 20, Key::Named(NamedKey::Enter));
+
+    assert_eq!(
+        service_requests(&mut app),
+        vec![ServiceRequest::PlayHaptic(Haptic::Armed)]
+    );
+    assert_eq!(logged(&app), "Pressed(\"arm\")");
+}
+
+fn same_names(values: Values) -> View<Logged> {
+    column((
+        button("One").style(BUTTON).describe(Role::Button, "One"),
+        button("Two").style(BUTTON).describe(Role::Button, "Two"),
+        log_view(values),
+    ))
+}
+
+#[test]
+fn two_described_views_of_one_name_fail_when_the_kit_gathers_the_focus_stops() {
+    let mut app = started(same_names, Haptics::NotPlayed);
+
+    let message = crate::panic_message(|| {
+        press_key(&mut app, 10, tab());
+    });
+
+    assert_eq!(
+        message,
+        "two views describe the control `button` part 0: a described view needs a name of its own"
+    );
 }
 
 fn rings(display_list: &DisplayList, origin: Point, found: &mut Vec<Point>) {

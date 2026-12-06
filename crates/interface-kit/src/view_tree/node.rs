@@ -18,7 +18,7 @@ use crate::view_tree::wrapped::WrappedControl;
 mod focus_and_keys;
 mod wrapped_controls;
 
-pub use focus_and_keys::KeyTaken;
+pub use focus_and_keys::{Described, KeyTaken};
 
 pub type Layouts = TaffyTree<Size>;
 

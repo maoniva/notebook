@@ -139,7 +139,8 @@ impl<A> View<A> {
         self
     }
 
-    /// The view asking the host to play `haptic` when its press sends its action, on a host that plays haptics.
+    /// The view asking the host to play `haptic` when its press sends its action, by the pointer or by Return or
+    /// Space while it has the keyboard's focus, on a host that plays haptics.
     #[must_use]
     pub const fn haptic_on_press(mut self, haptic: Haptic) -> Self {
         self.haptic_on_press = Some(haptic);
