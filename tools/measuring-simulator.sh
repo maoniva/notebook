@@ -125,8 +125,12 @@ while [ "$run" -le "$runs" ]; do
     fi
     if launch_and_wait "$run_folder"; then
         echo "run $run: warm-up views drawn: $(grep -c 'warm-up drawn' "$run_folder/frame-log.txt" || true)"
-        echo "run $run: $(python3 -I "$tools_folder/measuring-listener.py" first-use "$run_folder/whole.json" \
-            "$run_folder/frame-log.txt")"
+        if first_use=$(python3 -I "$tools_folder/measuring-listener.py" first-use "$run_folder/whole.json" \
+            "$run_folder/frame-log.txt"); then
+            echo "run $run: $first_use"
+        else
+            over=1
+        fi
         python3 -I "$tools_folder/measuring-listener.py" hold "$run_folder/whole.json" "$drawing_budget" \
             "$refreshes_budget" || over=1
     else

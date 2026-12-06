@@ -7,6 +7,8 @@ use host_shared::AppActivity;
 /// takes one only while nothing waits for a frame: the app wants none and none is owed, no finger or deceleration
 /// waits for the next refresh ([`ScrollViewMotion`]), and frames are not held back. Frames are held back while the
 /// scene is in the background, where iOS lets no app use the graphics card, and before the renderer is ready.
+///
+/// It is public so that its rule is tested on Linux, where the host's `UIKit` half is not built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScrollViewActivity {
     /// Whether the app wants a frame drawn or a layout pass.

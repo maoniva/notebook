@@ -17,6 +17,12 @@ impl HostScrollView {
         let _ = self.ivars().warm_up_step.set(wake);
     }
 
+    fn wake_warm_up_step(&self) {
+        if let Some(warm_up_step) = self.ivars().warm_up_step.get() {
+            warm_up_step.wake();
+        }
+    }
+
     pub(super) fn after_lay_out_pass(&self) {
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
             return;
@@ -24,10 +30,8 @@ impl HostScrollView {
         if running.drawing.has_app_frame_on_screen() {
             running.warm_up.frame_presented();
         }
-        if self.takes_warm_up_step_now(&running)
-            && let Some(warm_up_step) = self.ivars().warm_up_step.get()
-        {
-            warm_up_step.wake();
+        if self.takes_warm_up_step_now(&running) {
+            self.wake_warm_up_step();
         }
     }
 
@@ -83,10 +87,8 @@ impl HostScrollView {
                 }
             }
         }
-        if warm_up.has_step_waiting()
-            && let Some(warm_up_step) = self.ivars().warm_up_step.get()
-        {
-            warm_up_step.wake();
+        if warm_up.has_step_waiting() {
+            self.wake_warm_up_step();
         }
     }
 }
