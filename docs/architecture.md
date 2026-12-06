@@ -326,9 +326,9 @@ the sync engine.
     `OnceLock`, `LazyLock`, `Rc`, `Arc`, `Weak`, `Mutex`, `RwLock`, a collection, an array, a slice or another handle,
     written as a type or a turbofish; in a field of a type whose name ends in `Model` or
     `Action`; in a `static` or a `thread_local!`; on a type that implements the kit's leaf trait, `Leaf`; and on a
-    call of the kit's own `new_for_kit`, `derived_for_kit` or `get_untracked_for_kit`, which make and read values
-    that need not be `Send`. A `Mapped` handle is a handle with a plain function and holds its source, so it passes
-    where a handle does. A return type and the arguments of a callback type such as `dyn Fn(Reactive<u32>)` are not
+    call of the kit's own `new_for_kit`, `derived_for_kit`, `get_untracked_for_kit` or `set_up_in_scope_for_kit`,
+    which make and read values that need not be `Send` and set a view up later in its scope. A `Mapped` handle is a
+    handle with a plain function and holds its source, so it passes where a handle does. A return type and the arguments of a callback type such as `dyn Fn(Reactive<u32>)` are not
     read, so a helper that makes values in its caller's scope and returns their handles is allowed, as long as it
     writes no holder of handles in its body, such as a `let rows: Vec<Reactive<u32>>`, which fails there as anywhere.
     The notebook view's leaf, the one leaf outside the kit, is to be in `notebook-app`, and the ticket that makes it a

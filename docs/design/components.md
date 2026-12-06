@@ -88,7 +88,7 @@ The kit makes its own values, which hold drawings and layouts that are not `Send
 kit: `Reactive::new_for_kit` and `derived_for_kit`. They are public, since Rust cannot keep a function to one other
 crate; `cargo xtask check handle-escapes` fails screen code that calls them (rule 27). The kit's untracked read,
 `Reactive::get_untracked_for_kit`, is named for the kit the same way, since inside a derived value it is a missed
-read, and the check fails screen code that calls it too.
+read, and the check fails screen code that calls it too, as it does `set_up_in_scope_for_kit` ("Scopes").
 
 ### The checks
 

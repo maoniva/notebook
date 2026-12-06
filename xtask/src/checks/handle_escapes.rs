@@ -47,7 +47,12 @@ const HOLDERS: &[&str] = &[
     "Worker",
 ];
 const LEAF_TRAIT: &str = "Leaf";
-const KIT_ONLY_CALLS: &[&str] = &["new_for_kit", "derived_for_kit", "get_untracked_for_kit"];
+const KIT_ONLY_CALLS: &[&str] = &[
+    "new_for_kit",
+    "derived_for_kit",
+    "get_untracked_for_kit",
+    "set_up_in_scope_for_kit",
+];
 
 fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
     let layers = workspace.layers()?;

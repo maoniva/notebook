@@ -226,6 +226,29 @@ fn a_type_that_implements_the_kits_leaf_trait_fails() {
 }
 
 #[test]
+fn a_call_of_the_kits_later_set_up_in_a_scope_fails() {
+    let outcome = check_screen_file(
+        "handle_escapes_kit_set_up",
+        "pub fn set_up(scope: ScopeId) -> u32 {\n    \
+         reactive_values::set_up_in_scope_for_kit(scope, || 1)\n}\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        [
+            AT,
+            "2 calls `set_up_in_scope_for_kit`, which only the kit calls",
+            RULE_WORDS,
+            "handle-escapes: 1 failure\n",
+            NOT_CHECKED,
+            ALLOW_HINT,
+        ]
+        .concat()
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
 fn a_call_of_the_kits_own_constructors_or_its_untracked_read_fails() {
     let outcome = check_screen_file(
         "handle_escapes_kit_constructors",
