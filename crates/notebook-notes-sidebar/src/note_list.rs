@@ -12,6 +12,7 @@ use text_layout::Fonts;
 
 mod empty_words;
 mod note_row;
+mod row_lists;
 mod views;
 
 pub use note_row::NoteRow;
@@ -19,7 +20,7 @@ use note_row::{ROWS_REVISIONS, row_actions, row_key};
 
 pub use views::{NoteListLook, NoteListOver, NoteListProps, note_list};
 
-use crate::note_list_rows::NoteListRows;
+use crate::note_list_rows::{FoundNote, NoteListRows};
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
 use crate::row_pictures::TRASH;
@@ -71,6 +72,47 @@ pub enum NoteListBands {
 #[must_use]
 pub fn strip_trailing_gutter(theme: &Theme) -> f32 {
     f32::from(theme.sizes.strip_hairline_in_from_the_right)
+}
+
+fn row_width_in(region_width: f32, theme: &Theme) -> f32 {
+    f32::from(theme.sizes.list_side_inset).mul_add(-2.0, region_width)
+}
+
+fn note_list_row(
+    note: NoteId,
+    preview: Option<&str>,
+    second_line: String,
+    deleted: bool,
+) -> ListRow {
+    ListRow {
+        key: row_key(note),
+        first_line: preview.unwrap_or(BLANK_NOTE_ROW).to_owned(),
+        second_line: Some(second_line),
+        actions: row_actions(deleted),
+        swipe: (!deleted).then(|| RowSwipeAction {
+            label: DELETE_NOTE.to_owned(),
+            picture: TRASH,
+        }),
+    }
+}
+
+fn found_rows(found: &[FoundNote], region_width: f32, theme: &Theme) -> Vec<NoteRow> {
+    let width = row_width_in(region_width, theme);
+    found
+        .iter()
+        .map(|found| {
+            NoteRow::new(
+                note_list_row(
+                    found.note,
+                    found.preview.as_deref(),
+                    found.snippet.clone(),
+                    false,
+                ),
+                width,
+                theme,
+            )
+        })
+        .collect()
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
@@ -261,13 +303,9 @@ impl NoteList {
             self.marked = None;
         }
         self.searched = matches!(rows, NoteListRows::Searched { .. });
-        let actions = row_actions(rows.are_deleted());
-        let swipe = (!rows.are_deleted()).then(|| RowSwipeAction {
-            label: DELETE_NOTE.to_owned(),
-            picture: TRASH,
-        });
+        let deleted = rows.are_deleted();
         let row_width = self.region_and_rooms().map_or(0.0, |(region, _)| {
-            f32::from(self.theme.sizes.list_side_inset).mul_add(-2.0, region.size.width)
+            row_width_in(region.size.width, &self.theme)
         });
         let old_keys: Vec<u64> = self.rows.iter().map(|row| row.row.key).collect();
         let mut kept: HashMap<u64, NoteRow> = std::mem::take(&mut self.rows)
@@ -282,16 +320,7 @@ impl NoteList {
                     .snippet(row)
                     .map_or_else(|| row_date_in_order(note, note_order, now), str::to_owned);
                 let row = NoteRow::new(
-                    ListRow {
-                        key: row_key(note.id),
-                        first_line: note
-                            .preview
-                            .clone()
-                            .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
-                        second_line: Some(second_line),
-                        actions: actions.clone(),
-                        swipe: swipe.clone(),
-                    },
+                    note_list_row(note.id, note.preview.as_deref(), second_line, deleted),
                     row_width,
                     &self.theme,
                 );
@@ -445,6 +474,7 @@ impl NoteList {
                 .into_iter()
                 .map(|(words, rect)| (words.clone(), from_shown(rect)))
                 .collect(),
+            searched: self.searched,
             over_list: over.drawn,
             search_field: over.search_field,
         }

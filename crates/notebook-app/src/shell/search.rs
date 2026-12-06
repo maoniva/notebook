@@ -1,5 +1,7 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::rc::Rc;
 
 use geometry::Rect;
 use host_contract::{
@@ -10,27 +12,79 @@ use host_contract::{
 use interface_kit::{FieldClipboard, FieldEnd, FieldHost, FocusCause};
 use notebook_drawing::FoundWordDrawn;
 use notebook_editor::{Action, BlockInNote, SearchHitPlace};
-use notebook_model::{BlockId, TextOffset, TextPosition};
-use notebook_notes_sidebar::{SEARCH_FIELD, SearchRow, search_snippet};
+use notebook_model::{BlockId, NoteOrder, NotebookId, TextOffset, TextPosition};
+use notebook_notes_sidebar::{FoundNote, NotesFound, SEARCH_FIELD, SearchRow, search_snippet};
 use notebook_store::{PlaceRequest, SearchHit};
 use notebook_view::ViewportAnchor;
+use reactive_values::{Readable, WorkRequest, Worker, WorkerState};
 
 use super::NotebookShell;
 use super::keyboard_focus::NOTEBOOK_VIEW;
 
+/// What the search is asked to find: the search text in the open notebook, in the note order, asked again each time
+/// the notes may have changed under it, such as after a save.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchAsked {
+    /// The search text.
+    pub text: String,
+    /// The open notebook.
+    pub notebook: Option<NotebookId>,
+    /// The note order.
+    pub note_order: NoteOrder,
+    /// How many times the shell asked for the search again.
+    pub asked_again: u64,
+}
+
+/// A request of the search worker value, waiting for the shell to send it to storage.
+pub type SearchRequestWaiting = Rc<RefCell<Option<WorkRequest<SearchAsked, NotesFound>>>>;
+
+/// The shell's side of the search worker value: the value, the request it is to send, the request storage is working
+/// on, and how many times it asked again.
+#[derive(Debug, Default)]
+pub struct SearchKept {
+    found: Option<Worker<NotesFound>>,
+    waiting: SearchRequestWaiting,
+    sent: Option<WorkRequest<SearchAsked, NotesFound>>,
+    asked_again: u64,
+}
+
 impl NotebookShell {
+    /// Keeps the search worker value made in the root's scope, and where its requests wait to be sent to storage.
+    pub fn keep_search(&mut self, found: Worker<NotesFound>, waiting: SearchRequestWaiting) {
+        self.search = SearchKept {
+            found: Some(found),
+            waiting,
+            sent: None,
+            asked_again: self.search.asked_again,
+        };
+    }
+
+    /// How many times the shell asked for the search again, which the search's worker value reads among its inputs.
+    #[must_use]
+    pub const fn search_asked_again(&self) -> u64 {
+        self.search.asked_again
+    }
+
+    /// Sends the search's waiting request to storage, which answers it once its search hits are in.
+    pub fn send_search_asked(&mut self) {
+        let Some(request) = self.search.waiting.borrow_mut().take() else {
+            return;
+        };
+        self.library.search(&request.inputs().text);
+        self.search.sent = Some(request);
+    }
+
     /// Whether the note list shows the answer to a search for what the search field holds, or nothing is searched.
     ///
     /// The search runs on the storage thread and the app never waits for it, so this is how a measurement sees that
     /// the answer is in.
     #[must_use]
     pub fn search_is_answered(&self) -> bool {
-        let text = self.model.search_text();
-        text.is_empty()
+        self.model.search_text().is_empty()
             || self
-                .library
-                .search_answer()
-                .is_some_and(|answer| answer.text == text && self.library.text_searched() == text)
+                .search
+                .found
+                .is_some_and(|found| found.with(|state| matches!(state, WorkerState::Ready(_))))
     }
 
     pub(super) fn search_field_has_focus(&self) -> bool {
@@ -243,9 +297,6 @@ impl NotebookShell {
         if !text.is_empty() {
             self.save(self.last_event_time);
         }
-        if self.library.text_searched() != text {
-            self.library.search(&text);
-        }
         self.keep_note_list_in_place(self.last_event_time);
         self.requests.push(HostRequest::Frame);
     }
@@ -302,44 +353,96 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn search_again(&mut self) {
-        let text = self.model.search_text().to_owned();
-        if !text.is_empty() {
-            self.library.search(&text);
-        }
+    pub(super) const fn search_again(&mut self) {
+        self.search.asked_again += 1;
     }
 
     pub(super) fn search_rows(&self) -> Option<Vec<SearchRow>> {
         if self.model.search_text().is_empty() {
             return None;
         }
-        let answer = self.library.search_answer()?;
-        let notes = &self.library.notebook()?.notes;
-        let places: HashMap<_, _> = notes
+        let found = self.search.found?.with(|state| match state {
+            WorkerState::Ready(found) | WorkerState::Pending(Some(found)) => found.clone(),
+            WorkerState::Pending(None) => None,
+        })?;
+        let places: HashMap<_, _> = self
+            .library
+            .notebook()?
+            .notes
             .iter()
             .enumerate()
             .map(|(place, note)| (note.id, place))
             .collect();
-        let mut rows: Vec<SearchRow> = answer
-            .hits
-            .iter()
-            .filter_map(|hit| {
-                Some(SearchRow {
-                    note: *places.get(&hit.note)?,
-                    snippet: search_snippet(hit),
-                    opens: search_hit_place(hit),
+        Some(
+            found
+                .into_iter()
+                .filter_map(|found| {
+                    Some(SearchRow {
+                        note: *places.get(&found.note)?,
+                        snippet: found.snippet,
+                        opens: found.opens,
+                    })
                 })
-            })
-            .collect();
-        rows.sort_by_key(|row| row.note);
-        Some(rows)
+                .collect(),
+        )
     }
 
     pub(super) fn take_in_search_answer(&mut self) {
-        if self.library.took_in_search_answer() {
-            self.keep_note_list_in_place(self.last_event_time);
-            self.requests.push(HostRequest::Frame);
+        if !self.library.took_in_search_answer() {
+            return;
         }
+        let (Some(answer), Some(notebook)) =
+            (self.library.search_answer(), self.library.notebook())
+        else {
+            return;
+        };
+        if self
+            .search
+            .sent
+            .as_ref()
+            .is_none_or(|sent| sent.inputs().text != answer.text)
+        {
+            return;
+        }
+        let summaries: HashMap<_, _> = notebook
+            .notes
+            .iter()
+            .enumerate()
+            .map(|(place, note)| (note.id, (place, note)))
+            .collect();
+        let mut found: Vec<(usize, FoundNote)> = answer
+            .hits
+            .iter()
+            .filter_map(|hit| {
+                let (place, summary) = summaries.get(&hit.note)?;
+                Some((
+                    *place,
+                    FoundNote {
+                        note: hit.note,
+                        preview: summary.preview.clone(),
+                        snippet: search_snippet(hit),
+                        opens: search_hit_place(hit),
+                    },
+                ))
+            })
+            .collect();
+        found.sort_by_key(|(place, _)| *place);
+        if let Some(sent) = self.search.sent.take() {
+            sent.answer(Some(found.into_iter().map(|(_, found)| found).collect()));
+        }
+    }
+}
+
+/// Answers a request of the search at once where nothing is searched, and otherwise leaves it waiting for the shell to
+/// send to storage, in place of any request still waiting.
+pub fn ask_for_search(
+    waiting: &SearchRequestWaiting,
+    request: WorkRequest<SearchAsked, NotesFound>,
+) {
+    if request.inputs().text.is_empty() {
+        request.answer(None);
+    } else {
+        *waiting.borrow_mut() = Some(request);
     }
 }
 

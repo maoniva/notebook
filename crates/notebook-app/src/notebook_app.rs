@@ -14,14 +14,17 @@ use interface_kit::{
 };
 use notebook_model::Time;
 use notebook_notes_sidebar::{
-    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesSidebarLook, NotesSidebarProps,
-    SwitcherLook, notes_sidebar,
+    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
+    NotesSidebarProps, SwitcherLook, notes_sidebar,
 };
 use notebook_store::Storage;
-use reactive_values::{Reactive, Readable};
+use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{NotebookShell, Screen, WrappedScreen, is_app_event};
+use crate::shell::{
+    NotebookShell, Screen, SearchAsked, SearchRequestWaiting, WrappedScreen, ask_for_search,
+    is_app_event,
+};
 
 mod readers;
 
@@ -39,6 +42,8 @@ struct RootValues {
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
     note_list_offset: Reactive<f64>,
+    search_asked_again: Reactive<u64>,
+    notes_found: Worker<NotesFound>,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -51,10 +56,39 @@ enum AppNews {
     NoteRowPressed(NoteRowPress),
 }
 
+fn make_search(
+    interface: &InterfaceValues,
+    asked_again: Reactive<u64>,
+    waiting: &SearchRequestWaiting,
+) -> Worker<NotesFound> {
+    let (text, notebook, note_order) = (
+        interface.search_text,
+        interface.current_notebook,
+        interface.note_order,
+    );
+    let waiting = Rc::clone(waiting);
+    worker_on(
+        "note list search",
+        move || SearchAsked {
+            text: text.get(),
+            notebook: notebook.get(),
+            note_order: note_order.get(),
+            asked_again: asked_again.get(),
+        },
+        move |request| ask_for_search(&waiting, request),
+    )
+}
+
 fn make_values(shell: &SharedShell) -> RootValues {
     let note_list_offset = shell.borrow_mut().keep_note_list_offset();
+    let interface = make_interface_values(shell.borrow().interface_model());
+    let search_asked_again =
+        Reactive::new("search asked again", shell.borrow().search_asked_again());
+    let waiting = SearchRequestWaiting::default();
+    let notes_found = make_search(&interface, search_asked_again, &waiting);
+    shell.borrow_mut().keep_search(notes_found, waiting);
     RootValues {
-        interface: make_interface_values(shell.borrow().interface_model()),
+        interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
         notebook_switcher: Reactive::new(
             "notebook switcher look",
@@ -70,13 +104,21 @@ fn make_values(shell: &SharedShell) -> RootValues {
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
         note_list_offset,
+        search_asked_again,
+        notes_found,
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
-    let shell = shell.borrow();
+    stamp_shell_values(&shell.borrow(), values);
+    values.notes_found.with(|_| ());
+    shell.borrow_mut().send_search_asked();
+}
+
+fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     stamp_interface_values(shell.interface_model(), &values.interface);
+    values.search_asked_again.set(shell.search_asked_again());
     values.notes_sidebar.set(shell.notes_sidebar_look());
     values.notebook_switcher.set(shell.notebook_switcher_look());
     values.note_list.set(shell.note_list_look());
@@ -148,6 +190,7 @@ fn root(values: &RootValues) -> View<AppNews> {
                 note_list: NoteListProps {
                     look: values.note_list,
                     rows: values.note_rows,
+                    found: values.notes_found,
                     marked: values.marked_note_row,
                     revealed: values.revealed_note_row,
                     glided: values.glided_note_row,
@@ -340,6 +383,7 @@ impl App for NotebookApp {
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        self.kit.wake_from_threads_with(waker.clone());
         self.shell.borrow_mut().wake_from_threads_with(waker);
     }
 }

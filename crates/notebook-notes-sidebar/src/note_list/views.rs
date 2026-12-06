@@ -2,15 +2,16 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlState, ControlStates, DrawContext, Length, ListLook, ListRooms, ListRow, ListRowLook,
-    ListRows, Placing, Role, RowGlide, RowReveal, RowSwipe, Style, Theme, View, column,
-    draw_list_row_action, list, list_row_action_places, shown_when,
+    ControlState, ControlStates, DrawContext, Length, ListRooms, ListRow, ListRowLook, Placing,
+    Role, RowGlide, RowReveal, Style, Theme, View, column, draw_list_row_action,
+    list_row_action_places, shown_when,
 };
-use reactive_values::{Derived, Reactive, Readable, derived};
+use reactive_values::{Derived, Reactive, Readable, Worker, derived};
 use text_layout::TextColours;
 
-use super::{DELETE_NOTE, NOTE_LIST_SCROLLER, NoteRow};
-use crate::row_pictures::TRASH;
+use super::NoteRow;
+use super::row_lists::row_lists;
+use crate::note_list_rows::NotesFound;
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
 
@@ -24,6 +25,7 @@ pub struct NoteListLook {
     pub(super) theme: Theme,
     pub(super) paper: Colour,
     pub(super) swipes: bool,
+    pub(super) searched: bool,
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
     pub(super) over_list: DisplayList,
     pub(super) search_field: Option<Rect>,
@@ -41,6 +43,7 @@ impl NoteListLook {
             theme: *theme,
             paper: Colour::opaque(255, 255, 255),
             swipes: false,
+            searched: false,
             empty_words: Vec::new(),
             over_list: over.drawn,
             search_field: over.search_field,
@@ -59,7 +62,7 @@ impl NoteListLook {
         )
     }
 
-    fn is_finger_sized(&self) -> bool {
+    pub(super) fn is_finger_sized(&self) -> bool {
         self.theme.sizes == interface_kit::ControlSizes::FINGER
     }
 }
@@ -80,8 +83,10 @@ pub struct NoteListOver {
 pub struct NoteListProps<A> {
     /// How it shows.
     pub look: Reactive<NoteListLook>,
-    /// Its rows.
+    /// Its rows while it is not searched.
     pub rows: Reactive<Vec<NoteRow>>,
+    /// The search, holding the rows it shows while it is searched.
+    pub found: Worker<NotesFound>,
     /// The key of the marked row.
     pub marked: Reactive<Option<u64>>,
     /// The row it reveals.
@@ -115,20 +120,7 @@ pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
     let look = props.look;
     column((
         column((
-            shown_when(
-                look.map(|look| look.region.is_some() && look.is_finger_sized()),
-                "note list for a finger",
-                props,
-                finger_list,
-            )
-            .style(whole_area()),
-            shown_when(
-                look.map(|look| look.region.is_some() && !look.is_finger_sized()),
-                "note list for a mouse",
-                props,
-                mouse_list,
-            )
-            .style(whole_area()),
+            column(row_lists(props)).style(whole_area()),
             shown_when(
                 look.map(|look| !look.empty_words.is_empty()),
                 "note list empty words shown",
@@ -168,59 +160,6 @@ pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
     .style(whole_area())
 }
 
-fn finger_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
-    rows_list(props, &interface_kit::ControlSizes::FINGER)
-}
-
-fn mouse_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
-    rows_list(props, &interface_kit::ControlSizes::MOUSE)
-}
-
-fn rows_list<A: Clone + 'static>(
-    props: NoteListProps<A>,
-    sizes: &interface_kit::ControlSizes,
-) -> View<A> {
-    let look = props.look;
-    list(
-        "note list",
-        props.rows,
-        ListRows {
-            key_of: |row: &NoteRow| row.row.key,
-            props,
-            set_up: note_row,
-            on_press: Some(props.row_pressed),
-            on_menu: Some(props.row_menu),
-        },
-        ListLook {
-            scroller: NOTE_LIST_SCROLLER,
-            room_above: 0.0,
-            room_below: 0.0,
-            sizes: *sizes,
-        },
-    )
-    .style_from(look, |look| {
-        placed_at(
-            look.region
-                .unwrap_or(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
-        )
-    })
-    .describe(Role::List, "Note List")
-    .describe_in(NOTES_SIDEBAR)
-    .rooms_from(look.map(|look| look.rooms))
-    .offset_kept_in(props.offset)
-    .marked_row(props.marked)
-    .revealed_row(props.revealed)
-    .glided_row(props.glided)
-    .row_swipe(
-        RowSwipe {
-            label: DELETE_NOTE,
-            picture: TRASH,
-            action: props.row_swiped,
-        },
-        look.map(|look| look.swipes),
-    )
-}
-
 #[derive(Clone, Debug, PartialEq)]
 struct RowShown {
     row: NoteRow,
@@ -229,7 +168,7 @@ struct RowShown {
     paper: Colour,
 }
 
-fn note_row<A: Clone + 'static>(
+pub(super) fn note_row<A: Clone + 'static>(
     key: u64,
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
@@ -481,7 +420,7 @@ fn empty_words<A: 'static>(shown: reactive_values::Derived<WordsShown>) -> View<
         .describe_in(NOTES_SIDEBAR)
 }
 
-const fn whole_area() -> Style {
+pub(super) const fn whole_area() -> Style {
     Style {
         width: Length::Fill,
         height: Length::Fill,
@@ -490,7 +429,7 @@ const fn whole_area() -> Style {
     }
 }
 
-const fn placed_at(rect: Rect) -> Style {
+pub(super) const fn placed_at(rect: Rect) -> Style {
     Style {
         width: Length::Fixed(rect.size.width),
         height: Length::Fixed(rect.size.height),

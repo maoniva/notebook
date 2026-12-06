@@ -1,5 +1,25 @@
 use notebook_editor::SearchHitPlace;
-use notebook_model::{DeletedNote, NoteSummary};
+use notebook_model::{DeletedNote, NoteId, NoteSummary};
+
+/// One row the note list shows while it is searched, as the search found it: a note of the notebook that holds the
+/// words, with its note preview as it was when found and what its row shows under it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundNote {
+    /// The note.
+    pub note: NoteId,
+    /// Its note preview, or `None` for a blank note.
+    pub preview: Option<String>,
+    /// The words of the note around the match.
+    pub snippet: String,
+    /// The match a press on the row opens.
+    pub opens: SearchHitPlace,
+}
+
+/// What the search shows in the note list: the rows of the notes found, in the note order, or `None` while nothing is
+/// searched.
+///
+/// The search is a worker value holding this, so that while it is pending the list keeps the rows it last showed.
+pub type NotesFound = Option<Vec<FoundNote>>;
 
 /// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
 /// preview.

@@ -4,11 +4,11 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
 };
 use reactive_values::{
     CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
-    take_in_answers,
+    set_interface_thread_wake, take_in_answers,
 };
 use taffy::TaffyTree;
 use taffy::prelude::length;
@@ -473,6 +473,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.requests.request(HostRequest::WakeAt(at));
         }
         self.requests.drain_host_requests(requests);
+    }
+
+    fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+        set_interface_thread_wake(move || waker.wake());
     }
 }
 
