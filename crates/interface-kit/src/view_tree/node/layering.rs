@@ -27,7 +27,6 @@ pub struct NodeLayering {
     checked: Option<CheckedItems>,
 }
 
-/// What a view drew in the last frame that the item check compares.
 #[derive(PartialEq)]
 struct CheckedItems {
     place_in_layer: Point,

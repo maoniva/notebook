@@ -239,12 +239,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         )));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
-        if check_switch() == CheckSwitch::On {
-            if let Err(failure) =
+        if check_switch() == CheckSwitch::On
+            && let Err(failure) =
                 check_layer_keys(&display_list).and_then(|()| self.tree.check_layer_items(None))
-            {
-                panic!("{failure}");
-            }
+        {
+            panic!("{failure}");
         }
         if let Err(missed) = check_derived_values() {
             panic!("{missed}");
