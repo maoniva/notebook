@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::Point;
 use host_contract::{
     ClipboardContent, EventOutcome, HostRequest, InputRange, Key, KeyEvent, KeyState, Modifiers,
@@ -7,7 +9,7 @@ use host_contract::{
 use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
-use reactive_values::{CheckSwitch, set_check_switch};
+use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
@@ -24,7 +26,8 @@ use crate::script::steps::{Expectation, InputStep, Step};
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
 /// It takes the steps a page of controls has: the screen, time, the app area, the mouse at a point or on a control,
-/// the wheel, keys, and what the app describes. The steps about notes fail.
+/// the wheel, keys, and what the app describes. The steps about notes fail. The reactive values' time limit reads a
+/// stopped clock, so a slow machine does not fail a script.
 pub struct ControlsRun {
     host: TestHost<ControlsApp>,
     last_refresh_drew: Option<bool>,
@@ -36,6 +39,7 @@ impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
         set_check_switch(CheckSwitch::On);
+        set_time_limit_clock(stopped_clock);
         let app = ControlsApp::new(page);
         let state = scene.host_state(host);
         let mut run = Self {
@@ -367,4 +371,8 @@ fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
 
 fn not_on_a_page() -> String {
     "a page of controls takes no such step: it is one for the notebook".to_owned()
+}
+
+const fn stopped_clock() -> Duration {
+    Duration::ZERO
 }

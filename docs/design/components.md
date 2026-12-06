@@ -157,7 +157,8 @@ own result. It holds exactly what its view shows.
   that scope.
 - **What is built** (#327): the builders `column`, `row`, `text`, `button`, `leaf`, `component`, `shown_when` and
   `wrapped`, and the properties `named`, `style`, `draw`, `draw_from`, `fill_from`, `on_press` and `hit_kind`. A
-  property takes a plain value, a `Reactive`, a `Derived` or a `Mapped` handle through the kit's `Property` trait. A
+  property takes a plain `&'static str`, `String` or `bool`, or a `Reactive`, a `Derived` or a `Mapped` handle,
+  through the kit's `Property` trait; any other value comes through a handle. A
   component's view is named after the component unless its set-up named it.
 - **A component shown while a value is true**, `shown_when(shown, name, props, set_up)`, is set up when the value
   becomes true, as `component` sets one up, in a scope inside the scope the view was built in, and dropped with its
@@ -208,11 +209,12 @@ A small type of the kit's own: a direction, sizes, gaps, padding, alignment, gro
 absolute place. It maps onto Taffy's style, Taffy is pinned to one version and seen by `interface-kit` alone, and the
 style grows only when a screen needs more.
 
-As built (#327), `Style` holds a `Direction`, a width and a height as a `Length` (`Auto`, `Fixed` or `Fill`),
-padding as `geometry::Insets`, a gap, grow and shrink, where children sit across and along it as an `Alignment`, and a
-`Placing`, in turn or at a point. `Style::COLUMN` and `Style::ROW` are the defaults of the two builders. Taffy is
-release 0.16.1 with only its flexbox, and lays out with its own rounding off: the kit rounds offsets itself, at the
-frame. The root is laid out at the app area's size.
+As built (#327), `Style` holds a `Direction`, a width and a height as a `Length` (`Auto`, `Fixed` or `Fill`), padding as
+`geometry::Insets`, a gap, grow and shrink, where children sit across and along it as an `Alignment`, and a `Placing`,
+in turn or at a point. `Style::COLUMN` and `Style::ROW` are the defaults of the two builders. Taffy is release 0.16.1
+with only its flexbox, and lays out with its own rounding off: the kit rounds each view's place in the app area to whole
+device pixels at the frame, once, and offsets each group from its parent's rounded place. The root is laid out at the
+app area's size.
 
 ## Events and the focus
 
@@ -223,10 +225,12 @@ frame. The root is laid out at the app area's size.
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
-- As built (#327): a wrapped control is offered every host event first, the topmost first. A pointer event that none
-  takes marks hovered the views under it, the topmost child at each level, and every other view not hovered; a press
-  of the primary button sends the action of the topmost view under it that has one. A wrapped control is never
-  marked hovered: it follows the pointer itself.
+- As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
+  place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
+  first, until one takes it, each given the event's points in its own coordinates. Every pointer event, taken or
+  not, marks hovered the views under it, the topmost child at each level, and every other view not hovered; a press
+  of the primary button that no wrapped control takes sends the action of the topmost view under it that has one. A
+  wrapped control is never marked hovered: it follows the pointer itself.
 
 ## The kit's app
 
@@ -235,10 +239,10 @@ model's reactive values in the root's scope, `stamp_values`, which writes the mo
 `root`, the root's set-up given the values, `apply`, and `other_events`, which turns a host event no view takes into
 an action. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
 
-The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and
-after a frame while any leaf is not still. The frame's time is a reactive value, written before each frame, that a
-view's drawing reads through its context. `text_input`, `drain_requests` and the descriptions come from the wrapped
-controls until #328 routes them through views.
+The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and after
+a frame while any leaf is not still, or when a worker value took in an answer on the host's wake. The frame's time is a
+reactive value, written before each frame, that a view's drawing reads through its context. `text_input`,
+`drain_requests` and the descriptions come from the wrapped controls until #328 routes them through views.
 
 ## Text input
 
@@ -274,25 +278,30 @@ by the ticket that builds it.
 
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
   its layout.
-- **The button** (#327): a row around a text of its label, filled with the theme's row fill, or its hovered fill
-  while the pointer is over it, and with the control hit kind; it sends its action with `on_press`.
+- **The button** (#327): a row around a text of its label, padded and rounded by the theme's sizes, filled with the
+  theme's row fill, or its hovered fill while the pointer is over it, and with the control hit kind; it sends its action
+  with `on_press`.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's
-  controls do. It fills the room its parent gives it. Its drawing is not a derived value, so the check for missed
+  controls do, with points in its view's coordinates. Its frame requests are asked for once. It fills the room its
+  parent gives it. Its drawing is not a derived value, so the check for missed
   reads passes over it and `expect drawn again` never names it.
 
 ## The checks on the test host
 
 - Every script runs under the check for missed reads: every derived value worked out again, every leaf measured
-  again, since a leaf's measured size is a derived value, and for each layer group whose content number did not change, each view inside it compared with the last
-  frame's. A frame with two layer groups of one key fails.
+  again, since a leaf's measured size is a derived value, and for each layer group whose content number did not
+  change, each view inside it compared with the last frame's. A frame with two layer groups of one key fails.
 - Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
   `expect nothing drawn again`.
-- As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every
-  derived value again after each frame, panicking with the missed read, which fails the script. The scripts of the
-  notebook run with it on once `NotebookApp` runs on the kit's app (#331). The comparison of a layer group's views
-  with the last frame's comes with the layers (#329).
+- As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
+  value again after each frame, panicking with the missed read, which fails the script. The scripts of the notebook run
+  with it on once `NotebookApp` runs on the kit's app (#331). A script's time limit on a derived value reads a stopped
+  clock, so a slow machine fails no script; the limit is tested in `reactive-values`. The comparison of a layer group's
+  views with the last frame's comes with the layers (#329).
+- `expect drawn again` reads a record the kit keeps of which views' drawings ran for the last frame. It is the one
+  record a script reads that no frame shows, since a view drawn again into the same display list looks the same.
 
 ## How a screen is written
 

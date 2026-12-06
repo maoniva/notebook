@@ -2,7 +2,9 @@ use std::rc::Rc;
 
 use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Size, Vector};
-use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, TextInputDocument};
+use host_contract::{
+    EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, TextInputDocument,
+};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
@@ -15,15 +17,6 @@ use crate::view_tree::view::{ShownWhen, View};
 use crate::view_tree::wrapped::WrappedControl;
 
 pub type Layouts = TaffyTree<Size>;
-
-/// A view the kit placed, with its name and its rectangle in the app area.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlacedView {
-    /// The name the view was given with [`View::named`], or its builder's.
-    pub name: &'static str,
-    /// Where it was laid out, in the app area.
-    pub rect: Rect,
-}
 
 /// The kit's side of one mounted view, kept between frames.
 pub struct Node<A> {
@@ -44,9 +37,8 @@ pub struct Node<A> {
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
-    offset: Vector,
     rect: Rect,
-    _scope_owner: Option<ScopeOwner>,
+    _scope_owners: Vec<ScopeOwner>,
 }
 
 fn draw_view(
@@ -64,10 +56,10 @@ fn draw_view(
     display_list
 }
 
-fn rounded_to_device_pixels(offset: Vector, scale: f32) -> Vector {
-    Vector::new(
-        (offset.x * scale).round() / scale,
-        (offset.y * scale).round() / scale,
+fn rounded_to_device_pixels(place: Point, scale: f32) -> Point {
+    Point::new(
+        (place.x * scale).round() / scale,
+        (place.y * scale).round() / scale,
     )
 }
 
@@ -85,7 +77,7 @@ impl<A: Clone + 'static> Node<A> {
             hit_kind,
             shown_when,
             scope,
-            scope_owner,
+            scope_owners,
             ..
         } = view;
         let children = children
@@ -129,9 +121,8 @@ impl<A: Clone + 'static> Node<A> {
             scope,
             layout_id: None,
             layout_children: Vec::new(),
-            offset: Vector::new(0.0, 0.0),
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            _scope_owner: scope_owner,
+            _scope_owners: scope_owners,
         }
     }
 
@@ -207,11 +198,10 @@ impl<A: Clone + 'static> Node<A> {
             .layout(id)
             .expect("a mounted view's layout node is in the layout tree");
         let size = Size::new(layout.size.width, layout.size.height);
-        self.offset = Vector::new(layout.location.x, layout.location.y);
         self.rect = Rect::new(
             Point::new(
-                parent_origin.x + self.offset.x,
-                parent_origin.y + self.offset.y,
+                parent_origin.x + layout.location.x,
+                parent_origin.y + layout.location.y,
             ),
             size,
         );
@@ -222,8 +212,10 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The view's group, with its own drawing and its children's groups, at its offset rounded to whole device pixels.
-    pub fn group(&mut self, scale: f32) -> Group {
+    /// The view's group, with its own drawing and its children's groups. Its place in the app area is rounded to whole
+    /// device pixels, and the group's offset is what moves it there from its parent's rounded place.
+    pub fn group(&mut self, scale: f32, parent_place: Point) -> Group {
+        let place = rounded_to_device_pixels(self.rect.origin, scale);
         let mut items = if let Some(drawing) = self.drawing {
             drawing.get()
         } else if let Some(wrapped) = &mut self.wrapped {
@@ -234,9 +226,12 @@ impl<A: Clone + 'static> Node<A> {
             DisplayList::new()
         };
         for child in &mut self.children {
-            items.push(DisplayItem::Group(child.group(scale)));
+            items.push(DisplayItem::Group(child.group(scale, place)));
         }
-        Group::new(items).moved(rounded_to_device_pixels(self.offset, scale))
+        Group::new(items).moved(Vector::new(
+            place.x - parent_place.x,
+            place.y - parent_place.y,
+        ))
     }
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
@@ -251,23 +246,6 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
         }
-    }
-
-    pub fn gather_placed(&self, placed: &mut Vec<PlacedView>) {
-        placed.push(PlacedView {
-            name: self.name,
-            rect: self.rect,
-        });
-        for child in &self.children {
-            child.gather_placed(placed);
-        }
-    }
-
-    fn topmost_child_at(&self, point: Point) -> Option<&Self> {
-        self.children
-            .iter()
-            .rev()
-            .find(|child| child.rect.contains(point))
     }
 
     /// Marks hovered the views under `point`, the topmost child at each level, and every other view not hovered. A
@@ -285,39 +263,80 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The action of the topmost view under `point` that takes a press.
+    /// The action of the topmost view under `point` that takes a press: the children from the last, then this view.
     pub fn press_at(&self, point: Point) -> Option<&A> {
         if !self.rect.contains(point) {
             return None;
         }
-        self.topmost_child_at(point)
-            .and_then(|child| child.press_at(point))
+        self.children
+            .iter()
+            .rev()
+            .find_map(|child| child.press_at(point))
             .or(self.press.as_ref())
     }
 
-    /// What the topmost view under `point` that says says lies there.
+    /// What the topmost view under `point` that gives a hit kind says lies there.
     pub fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
         if !self.rect.contains(point) {
             return None;
         }
         if let Some(wrapped) = &self.wrapped {
-            return Some(wrapped.hit_kind(point));
+            return Some(wrapped.hit_kind(self.in_own_coordinates(point)));
         }
-        self.topmost_child_at(point)
-            .and_then(|child| child.hit_kind_at(point))
+        self.children
+            .iter()
+            .rev()
+            .find_map(|child| child.hit_kind_at(point))
             .or(self.hit_kind)
     }
 
-    /// Offers `event` to every wrapped control, the topmost first, until one takes it.
+    fn in_own_coordinates(&self, point: Point) -> Point {
+        Point::new(point.x - self.rect.origin.x, point.y - self.rect.origin.y)
+    }
+
+    fn event_in_own_coordinates(&self, event: &HostEvent) -> HostEvent {
+        let mut moved = event.clone();
+        match &mut moved.kind {
+            HostEventKind::Pointer(pointer) => {
+                pointer.position = self.in_own_coordinates(pointer.position);
+            }
+            HostEventKind::Scroll(scroll) => {
+                scroll.position = self.in_own_coordinates(scroll.position);
+            }
+            _ => {}
+        }
+        moved
+    }
+
+    /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
+    /// app, such as a change of the host's state or a wake, to every one, and input until one takes it.
     pub fn offer_to_wrapped(&mut self, event: &HostEvent) -> EventOutcome {
+        let to_every_one = matches!(
+            event.kind,
+            HostEventKind::Started(_)
+                | HostEventKind::StateChanged(_)
+                | HostEventKind::Lifecycle(_)
+                | HostEventKind::WindowFocus(_)
+                | HostEventKind::Wake
+                | HostEventKind::WokenByThread
+                | HostEventKind::WindowPlaced(_)
+        );
+        let mut outcome = EventOutcome::Ignored;
         for child in self.children.iter_mut().rev() {
             if child.offer_to_wrapped(event) == EventOutcome::Handled {
-                return EventOutcome::Handled;
+                outcome = EventOutcome::Handled;
+                if !to_every_one {
+                    return outcome;
+                }
             }
         }
-        self.wrapped
-            .as_mut()
-            .map_or(EventOutcome::Ignored, |wrapped| wrapped.handle_event(event))
+        let own_event = self.event_in_own_coordinates(event);
+        if let Some(wrapped) = &mut self.wrapped
+            && wrapped.handle_event(&own_event) == EventOutcome::Handled
+        {
+            outcome = EventOutcome::Handled;
+        }
+        outcome
     }
 
     pub fn advance_wrapped(&mut self, time: HostTime) {

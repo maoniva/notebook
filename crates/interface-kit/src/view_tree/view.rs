@@ -35,7 +35,7 @@ pub struct View<A> {
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) scope: ScopeId,
-    pub(crate) scope_owner: Option<ScopeOwner>,
+    pub(crate) scope_owners: Vec<ScopeOwner>,
 }
 
 impl<A> std::fmt::Debug for View<A> {
@@ -62,7 +62,7 @@ impl<A> View<A> {
             hit_kind: None,
             shown_when: None,
             scope: current_scope_id(),
-            scope_owner: None,
+            scope_owners: Vec::new(),
         }
     }
 
@@ -203,9 +203,6 @@ pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
     view
 }
 
-const BUTTON_PADDING: Insets = Insets::new(4.0, 10.0, 4.0, 10.0);
-const BUTTON_CORNER_RADIUS: f32 = 6.0;
-
 fn draw_button(context: &DrawContext, display_list: &mut DisplayList) {
     let colour = if context.hovered() {
         Theme::LIGHT.hovered_fill
@@ -214,7 +211,7 @@ fn draw_button(context: &DrawContext, display_list: &mut DisplayList) {
     };
     display_list.push(DisplayItem::FillRoundedRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        corner_radius: BUTTON_CORNER_RADIUS,
+        corner_radius: f32::from(Theme::LIGHT.sizes.view_button_corner_radius),
         colour,
     });
 }
@@ -226,7 +223,12 @@ pub fn button<A>(label: impl Property<String>) -> View<A> {
     View::new(
         "button",
         Style {
-            padding: BUTTON_PADDING,
+            padding: Insets::new(
+                f32::from(Theme::LIGHT.sizes.view_button_padding_vertical),
+                f32::from(Theme::LIGHT.sizes.view_button_padding_horizontal),
+                f32::from(Theme::LIGHT.sizes.view_button_padding_vertical),
+                f32::from(Theme::LIGHT.sizes.view_button_padding_horizontal),
+            ),
             align_children: Alignment::Centre,
             justify_children: Alignment::Centre,
             ..Style::ROW
@@ -250,7 +252,7 @@ pub fn component<A, P: Copy + 'static>(
         view.name = name;
         view.named_by_builder = false;
     }
-    view.scope_owner = Some(owner);
+    view.scope_owners.push(owner);
     view
 }
 

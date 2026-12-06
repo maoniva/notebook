@@ -150,6 +150,8 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | The style's other layout options: a grid, wrapping and an aspect ratio. `Style` offers a direction, sizes, padding, a gap, growing and shrinking, alignment and a place; each other option is added when a screen needs it (`docs/design/components.md`, "The style"). | `interface-kit` (`view_tree/style.rs`), mapped onto Taffy |
 | A press that waits for the release, with a held look and a cancel. A view's press sends its action when the primary button goes down on it. | `interface-kit` (`view_tree/kit_app.rs`) |
 | Text views that wrap. The kit's text view lays its words out on one line, measured without the width its parent gives it. | `interface-kit` (`view_tree/leaf.rs`), with a measure given the available width |
+| A dark appearance and finger sizes in the kit's views. The button and the text view read `Theme::LIGHT` and its mouse sizes; the theme and pointer kind would reach a view through its draw context (`docs/design/components.md`, "The kit's views"). | `interface-kit` (`view_tree/view.rs`, `view_tree/leaf.rs`) |
+| Pressing a view placed outside its parent. A press, a hover and a hit kind look only inside each view's parent, so a child moved past its parent's edge is never under the pointer. | `interface-kit` (`view_tree/node.rs`) |
 
 ## Storage
 

@@ -4,12 +4,14 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, PointerButton, PointerEvent, PointerPhase, TextInputDocument,
 };
-use reactive_values::{Reactive, ScopeOwner, check_derived_values, revision, scope};
+use reactive_values::{
+    Reactive, ScopeOwner, check_derived_values, revision, scope, take_in_answers,
+};
 use taffy::prelude::length;
 use taffy::{AvailableSpace, TaffyTree};
 
 use crate::describing::{ControlDescriptions, DescribesControls};
-use crate::view_tree::node::{Layouts, Node, PlacedView};
+use crate::view_tree::node::{Layouts, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -95,24 +97,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// The interface model now.
-    ///
-    /// # Panics
-    ///
-    /// Never: the model is taken out only while an action is applied.
-    #[must_use]
-    pub const fn model(&self) -> &M {
+    const fn model(&self) -> &M {
         self.model
             .as_ref()
             .expect("the model is back once its action is applied")
-    }
-
-    /// Every view the last frame placed, in tree order.
-    #[must_use]
-    pub fn placed_views(&self) -> Vec<PlacedView> {
-        let mut placed = Vec::new();
-        self.tree.gather_placed(&mut placed);
-        placed
     }
 
     /// The views whose drawing ran for the last frame, in tree order.
@@ -205,12 +193,16 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.state = Some(*state);
             self.want_frame();
         }
+        if event.kind == HostEventKind::WokenByThread && take_in_answers() {
+            self.want_frame();
+        }
         let mut outcome = self.tree.offer_to_wrapped(&event);
         let mut action = None;
-        if outcome == EventOutcome::Ignored
-            && let HostEventKind::Pointer(pointer) = &event.kind
-        {
-            action = self.route_pointer(pointer);
+        if let HostEventKind::Pointer(pointer) = &event.kind {
+            let pressed = self.route_pointer(pointer);
+            if outcome == EventOutcome::Ignored {
+                action = pressed;
+            }
         }
         if outcome == EventOutcome::Ignored && action.is_none() {
             action = (self.other_events)(self.model(), &event);
@@ -233,7 +225,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             .expect("the host starts the app before asking for a frame");
         self.lay_out(state.area.size);
         let mut display_list = DisplayList::new();
-        display_list.push(DisplayItem::Group(self.tree.group(state.area.scale.0)));
+        display_list.push(DisplayItem::Group(
+            self.tree.group(state.area.scale.0, Point::new(0.0, 0.0)),
+        ));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
         if let Err(missed) = check_derived_values() {
@@ -260,7 +254,15 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.tree.drain_wrapped(&mut self.requests);
+        let mut wrapped_requests = Vec::new();
+        self.tree.drain_wrapped(&mut wrapped_requests);
+        for request in wrapped_requests {
+            if request == HostRequest::Frame {
+                self.want_frame();
+            } else {
+                self.requests.push(request);
+            }
+        }
         requests.append(&mut self.requests);
     }
 }

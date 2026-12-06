@@ -1,18 +1,20 @@
-use std::cell::Cell;
+//! The view tree's tests read what the host sees: the frame's groups and fills, the hit kind and the requests.
+
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use drawing::{DisplayItem, DisplayList, Group};
-use geometry::{Insets, Point, Rect, Scale, Size, Vector};
+use drawing::{Colour, DisplayItem, DisplayList};
+use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{
-    App, AppArea, Appearance, EditMenu, EventOutcome, FrameRequest, Haptics, HitKind,
+    App, AppArea, Appearance, EditMenu, EventOutcome, Frame, FrameRequest, Haptics, HitKind,
     HostAbilities, HostEvent, HostEventKind, HostRequest, HostState, HostTime, KeyConventions,
     PasteControl, PointerKind, PointerPhase, Preferences, Scrolling,
 };
 use interface_kit::{
-    Alignment, DrawContext, KitApp, KitParts, Leaf, Length, PlacedView, Style, button, column,
-    component, leaf, row, shown_when,
+    Alignment, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Style, Theme, View,
+    WrappedControl, button, column, component, leaf, row, shown_when, wrapped,
 };
-use reactive_values::{Reactive, Readable};
+use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
 
@@ -67,32 +69,42 @@ enum Action {
     PressedOuter,
     PressedInner,
     HideInner,
+    Widen,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Model {
     pressed: Vec<Action>,
     inner_shown: bool,
+    leaf_width: f32,
 }
 
 #[derive(Clone, Copy)]
 struct Values {
     inner_shown: Reactive<bool>,
+    pressed: Reactive<Vec<Action>>,
+    leaf_width: Reactive<f32>,
 }
 
 fn make_values(model: &Model) -> Values {
     Values {
         inner_shown: Reactive::new("inner shown", model.inner_shown),
+        pressed: Reactive::new("pressed", model.pressed.clone()),
+        leaf_width: Reactive::new("leaf width", model.leaf_width),
     }
 }
 
 fn stamp_values(model: &Model, values: Values) {
     values.inner_shown.set(model.inner_shown);
+    values.pressed.set(model.pressed.clone());
+    values.leaf_width.set(model.leaf_width);
 }
 
 fn apply(mut model: Model, action: Action) -> Model {
-    if action == Action::HideInner {
-        model.inner_shown = false;
+    match action {
+        Action::HideInner => model.inner_shown = false,
+        Action::Widen => model.leaf_width = 20.0,
+        Action::PressedOuter | Action::PressedInner => {}
     }
     model.pressed.push(action);
     model
@@ -103,7 +115,7 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
 }
 
 fn started_app(
-    root: fn(Values) -> interface_kit::View<Action>,
+    root: fn(Values) -> View<Action>,
     size: Size,
     scale: f32,
 ) -> KitApp<Model, Values, Action> {
@@ -111,6 +123,7 @@ fn started_app(
         model: Model {
             pressed: Vec::new(),
             inner_shown: true,
+            leaf_width: 10.0,
         },
         make_values,
         stamp_values,
@@ -122,6 +135,102 @@ fn started_app(
     app
 }
 
+fn pointer_at(
+    app: &mut KitApp<Model, Values, Action>,
+    millis: u64,
+    phase: PointerPhase,
+    x: f32,
+    y: f32,
+) -> EventOutcome {
+    app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))))
+}
+
+const BOX: Colour = Colour::opaque(10, 20, 30);
+const PRESSED_OUTER: Colour = Colour::opaque(200, 0, 0);
+const PRESSED_INNER: Colour = Colour::opaque(0, 0, 200);
+const PRESSED_OTHER: Colour = Colour::opaque(0, 200, 0);
+
+fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: BOX,
+    });
+}
+
+fn draw_presses(pressed: &Vec<Action>, _: &DrawContext, display_list: &mut DisplayList) {
+    for action in pressed {
+        let colour = match action {
+            Action::PressedOuter => PRESSED_OUTER,
+            Action::PressedInner => PRESSED_INNER,
+            Action::HideInner | Action::Widen => PRESSED_OTHER,
+        };
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(Point::new(0.0, 0.0), Size::new(1.0, 1.0)),
+            colour,
+        });
+    }
+}
+
+/// A view that draws one small fill for each action applied so far, so a test reads the presses from the frame.
+fn presses(values: Values) -> View<Action> {
+    column(())
+        .style(Style {
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            ..Style::COLUMN
+        })
+        .draw_from(values.pressed, draw_presses)
+}
+
+fn gather_fills(items: &DisplayList, origin: Point, fills: &mut Vec<(Colour, Rect)>) {
+    for item in items.items() {
+        match item {
+            DisplayItem::FillRect { rect, colour }
+            | DisplayItem::FillRoundedRect { rect, colour, .. } => {
+                fills.push((
+                    *colour,
+                    Rect::new(
+                        Point::new(origin.x + rect.origin.x, origin.y + rect.origin.y),
+                        rect.size,
+                    ),
+                ));
+            }
+            DisplayItem::Group(group) => gather_fills(
+                &group.items,
+                Point::new(origin.x + group.offset.x, origin.y + group.offset.y),
+                fills,
+            ),
+            _ => {}
+        }
+    }
+}
+
+/// Every fill the frame draws, in the app area, in the order drawn.
+fn drawn_fills(frame: &Frame) -> Vec<(Colour, Rect)> {
+    let mut fills = Vec::new();
+    gather_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
+    fills
+}
+
+fn drawn_boxes(frame: &Frame) -> Vec<Rect> {
+    drawn_fills(frame)
+        .into_iter()
+        .filter(|(colour, _)| *colour == BOX)
+        .map(|(_, rect)| rect)
+        .collect()
+}
+
+fn drawn_presses(frame: &Frame) -> Vec<Action> {
+    drawn_fills(frame)
+        .into_iter()
+        .filter_map(|(colour, _)| match colour {
+            PRESSED_OUTER => Some(Action::PressedOuter),
+            PRESSED_INNER => Some(Action::PressedInner),
+            PRESSED_OTHER => Some(Action::HideInner),
+            _ => None,
+        })
+        .collect()
+}
+
 const fn sized(width: f32, height: f32) -> Style {
     Style {
         width: Length::Fixed(width),
@@ -130,16 +239,22 @@ const fn sized(width: f32, height: f32) -> Style {
     }
 }
 
-fn boxes(_: Values) -> interface_kit::View<Action> {
+const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
+    Rect::new(Point::new(x, y), Size::new(width, height))
+}
+
+fn boxes(_: Values) -> View<Action> {
     column((
-        column(()).named("top").style(sized(40.0, 20.0)),
+        column(()).style(sized(40.0, 20.0)).draw(fill_box),
         row((
-            column(()).named("left").style(sized(30.0, 10.0)),
-            column(()).named("right").style(Style {
-                height: Length::Fixed(10.0),
-                grow: 1.0,
-                ..Style::COLUMN
-            }),
+            column(()).style(sized(30.0, 10.0)).draw(fill_box),
+            column(())
+                .style(Style {
+                    height: Length::Fixed(10.0),
+                    grow: 1.0,
+                    ..Style::COLUMN
+                })
+                .draw(fill_box),
         ))
         .style(Style {
             gap: 10.0,
@@ -153,36 +268,29 @@ fn boxes(_: Values) -> interface_kit::View<Action> {
     })
 }
 
-const fn placed(name: &'static str, x: f32, y: f32, width: f32, height: f32) -> PlacedView {
-    PlacedView {
-        name,
-        rect: Rect::new(Point::new(x, y), Size::new(width, height)),
-    }
-}
-
 #[test]
 fn views_are_laid_out_by_their_style_in_columns_and_rows() {
     let mut app = started_app(boxes, Size::new(200.0, 100.0), 1.0);
-    app.draw_frame(frame_at(0));
+    let frame = app.draw_frame(frame_at(0));
 
     assert_eq!(
-        app.placed_views(),
+        drawn_boxes(&frame),
         vec![
-            placed("column", 0.0, 0.0, 200.0, 100.0),
-            placed("top", 10.0, 10.0, 40.0, 20.0),
-            placed("row", 10.0, 35.0, 180.0, 10.0),
-            placed("left", 10.0, 35.0, 30.0, 10.0),
-            placed("right", 50.0, 35.0, 140.0, 10.0),
+            rect(10.0, 10.0, 40.0, 20.0),
+            rect(10.0, 35.0, 30.0, 10.0),
+            rect(50.0, 35.0, 140.0, 10.0)
         ]
     );
 }
 
-fn pressed_inside(_: Values) -> interface_kit::View<Action> {
-    column((column(())
-        .named("inner")
-        .style(sized(50.0, 50.0))
-        .on_press(Action::PressedInner)
-        .hit_kind(HitKind::Text),))
+fn pressed_inside(values: Values) -> View<Action> {
+    column((
+        column(())
+            .style(sized(50.0, 50.0))
+            .on_press(Action::PressedInner)
+            .hit_kind(HitKind::Text),
+        presses(values),
+    ))
     .on_press(Action::PressedOuter)
     .hit_kind(HitKind::Control)
     .style(Style {
@@ -196,18 +304,13 @@ fn a_press_goes_to_the_topmost_view_under_the_pointer_that_takes_it_and_gives_it
     let mut app = started_app(pressed_inside, Size::new(200.0, 200.0), 1.0);
     app.draw_frame(frame_at(0));
 
-    let on_inner = app.handle_event(at(
-        10,
-        HostEventKind::Pointer(mouse(PointerPhase::Down, 30.0, 30.0)),
-    ));
-    app.handle_event(at(
-        20,
-        HostEventKind::Pointer(mouse(PointerPhase::Down, 150.0, 150.0)),
-    ));
+    let on_inner = pointer_at(&mut app, 10, PointerPhase::Down, 30.0, 30.0);
+    pointer_at(&mut app, 20, PointerPhase::Down, 150.0, 150.0);
+    let frame = app.draw_frame(frame_at(30));
 
     assert_eq!(on_inner, EventOutcome::Handled);
     assert_eq!(
-        app.model().pressed,
+        drawn_presses(&frame),
         vec![Action::PressedInner, Action::PressedOuter]
     );
 }
@@ -226,18 +329,37 @@ fn the_hit_kind_is_the_topmost_view_s_under_the_point_and_the_background_outside
     assert_eq!(app.hit_kind(Point::new(150.0, 150.0)), HitKind::Background);
 }
 
-fn centred(_: Values) -> interface_kit::View<Action> {
-    row((column(()).named("centred").style(sized(50.0, 10.0)),)).style(Style {
+fn overlapped(values: Values) -> View<Action> {
+    column((
+        column(())
+            .style(sized(50.0, 50.0))
+            .on_press(Action::PressedInner)
+            .hit_kind(HitKind::Control),
+        column(()).style(Style {
+            placing: Placing::At(Point::new(0.0, 0.0)),
+            ..sized(50.0, 50.0)
+        }),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_view_over_another_that_takes_nothing_leaves_the_press_and_the_hit_kind_to_the_one_under_it() {
+    let mut app = started_app(overlapped, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Down, 10.0, 10.0);
+    let frame = app.draw_frame(frame_at(20));
+
+    assert_eq!(drawn_presses(&frame), vec![Action::PressedInner]);
+    assert_eq!(app.hit_kind(Point::new(10.0, 10.0)), HitKind::Control);
+}
+
+fn centred(_: Values) -> View<Action> {
+    row((column(()).style(sized(50.0, 10.0)).draw(fill_box),)).style(Style {
         justify_children: Alignment::Centre,
         ..Style::ROW
     })
-}
-
-fn group_items(item: &DisplayItem) -> &Group {
-    match item {
-        DisplayItem::Group(group) => group,
-        other => panic!("expected a group, but the item is {other:?}"),
-    }
 }
 
 #[test]
@@ -245,20 +367,45 @@ fn an_offset_at_rest_is_rounded_to_whole_device_pixels() {
     let mut app = started_app(centred, Size::new(100.5, 20.0), 2.0);
     let frame = app.draw_frame(frame_at(0));
 
-    let root = group_items(&frame.display_list.items()[0]);
-    let centred_group = group_items(&root.items.items()[0]);
-
-    assert_eq!(app.placed_views()[1].rect.origin, Point::new(25.25, 0.0));
-    assert_eq!(centred_group.offset, Vector::new(25.5, 0.0));
+    assert_eq!(drawn_boxes(&frame), vec![rect(25.5, 0.0, 50.0, 10.0)]);
 }
 
-fn two_buttons(_: Values) -> interface_kit::View<Action> {
+fn nested_quarters(_: Values) -> View<Action> {
+    column((column((column(())
+        .style(Style {
+            placing: Placing::At(Point::new(0.25, 0.0)),
+            ..sized(10.0, 10.0)
+        })
+        .draw(fill_box),))
+    .style(Style {
+        placing: Placing::At(Point::new(0.25, 0.0)),
+        ..sized(20.0, 20.0)
+    }),))
+}
+
+#[test]
+fn a_view_is_drawn_at_its_place_in_the_app_area_rounded_once_not_at_each_of_its_parents() {
+    let mut app = started_app(nested_quarters, Size::new(100.0, 100.0), 2.0);
+    let frame = app.draw_frame(frame_at(0));
+
+    assert_eq!(drawn_boxes(&frame), vec![rect(0.5, 0.0, 10.0, 10.0)]);
+}
+
+const BUTTON_STYLE: Style = Style {
+    width: Length::Fixed(60.0),
+    height: Length::Fixed(20.0),
+    ..Style::ROW
+};
+
+fn two_buttons(_: Values) -> View<Action> {
     row((
         button("Outer")
             .named("outer button")
+            .style(BUTTON_STYLE)
             .on_press(Action::PressedOuter),
         button("Inner")
             .named("inner button")
+            .style(BUTTON_STYLE)
             .on_press(Action::PressedInner),
     ))
     .style(Style {
@@ -272,20 +419,8 @@ fn two_buttons(_: Values) -> interface_kit::View<Action> {
 fn hovering_a_button_draws_it_again_and_a_frame_with_nothing_changed_draws_nothing() {
     let mut app = started_app(two_buttons, Size::new(300.0, 100.0), 1.0);
     app.draw_frame(frame_at(0));
-    let inner = app
-        .placed_views()
-        .into_iter()
-        .find(|view| view.name == "inner button")
-        .expect("the inner button is placed");
-    let middle = Point::new(
-        inner.rect.origin.x + inner.rect.size.width / 2.0,
-        inner.rect.origin.y + inner.rect.size.height / 2.0,
-    );
 
-    app.handle_event(at(
-        10,
-        HostEventKind::Pointer(mouse(PointerPhase::Move, middle.x, middle.y)),
-    ));
+    pointer_at(&mut app, 10, PointerPhase::Move, 100.0, 10.0);
     let mut requests = Vec::new();
     app.drain_requests(&mut requests);
     app.draw_frame(frame_at(20));
@@ -295,6 +430,118 @@ fn hovering_a_button_draws_it_again_and_a_frame_with_nothing_changed_draws_nothi
     assert_eq!(requests, vec![HostRequest::Frame]);
     assert_eq!(after_hover, vec!["inner button"]);
     assert_eq!(app.drawn_again(), &[] as &[&str]);
+}
+
+thread_local! {
+    static WRAPPED_POINTS: RefCell<Vec<Point>> = const { RefCell::new(Vec::new()) };
+}
+
+struct PointerTaker;
+
+impl WrappedControl for PointerTaker {
+    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+        if let HostEventKind::Pointer(pointer) = &event.kind {
+            WRAPPED_POINTS.with_borrow_mut(|points| points.push(pointer.position));
+            return EventOutcome::Handled;
+        }
+        EventOutcome::Ignored
+    }
+
+    fn draw(&mut self, _: &mut DisplayList) {}
+
+    fn hit_kind(&self, point: Point) -> HitKind {
+        if point.x < 10.0 && point.y < 10.0 {
+            HitKind::Text
+        } else {
+            HitKind::Control
+        }
+    }
+
+    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+}
+
+fn button_beside_wrapped(_: Values) -> View<Action> {
+    row((
+        button("Outer")
+            .named("outer button")
+            .style(BUTTON_STYLE)
+            .on_press(Action::PressedOuter),
+        wrapped("taker", PointerTaker),
+    ))
+    .style(Style {
+        padding: Insets::new(20.0, 20.0, 20.0, 20.0),
+        ..Style::ROW
+    })
+}
+
+#[test]
+fn a_wrapped_control_is_given_points_in_its_own_view_s_coordinates() {
+    let mut app = started_app(button_beside_wrapped, Size::new(300.0, 100.0), 1.0);
+    app.draw_frame(frame_at(0));
+
+    pointer_at(&mut app, 10, PointerPhase::Move, 85.0, 25.0);
+
+    assert_eq!(
+        WRAPPED_POINTS.with_borrow(Clone::clone),
+        vec![Point::new(5.0, 5.0)]
+    );
+    assert_eq!(app.hit_kind(Point::new(85.0, 25.0)), HitKind::Text);
+    assert_eq!(app.hit_kind(Point::new(95.0, 35.0)), HitKind::Control);
+}
+
+#[test]
+fn a_view_is_no_longer_hovered_once_the_pointer_moves_onto_a_wrapped_control_that_takes_it() {
+    let mut app = started_app(button_beside_wrapped, Size::new(300.0, 100.0), 1.0);
+    app.draw_frame(frame_at(0));
+    pointer_at(&mut app, 10, PointerPhase::Move, 30.0, 30.0);
+    let hovered = app.draw_frame(frame_at(20));
+
+    pointer_at(&mut app, 30, PointerPhase::Move, 150.0, 30.0);
+    let left = app.draw_frame(frame_at(40));
+
+    assert_eq!(drawn_fills(&hovered)[0].0, Theme::LIGHT.hovered_fill);
+    assert_eq!(drawn_fills(&left)[0].0, Theme::LIGHT.row_fill);
+}
+
+struct UntrackedWidth {
+    width: Reactive<f32>,
+}
+
+impl Leaf for UntrackedWidth {
+    fn measure(&self) -> Size {
+        Size::new(self.width.get_untracked_for_kit(), 10.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+}
+
+fn untracked_leaf(values: Values) -> View<Action> {
+    column((
+        column(()).style(sized(10.0, 10.0)).on_press(Action::Widen),
+        leaf(
+            "untracked width",
+            UntrackedWidth {
+                width: values.leaf_width,
+            },
+        ),
+    ))
+}
+
+#[test]
+fn the_check_for_missed_reads_measures_every_leaf_again_and_fails_the_frame_on_an_untracked_read() {
+    set_check_switch(CheckSwitch::On);
+    let mut app = started_app(untracked_leaf, Size::new(100.0, 100.0), 1.0);
+    app.draw_frame(frame_at(0));
+    pointer_at(&mut app, 10, PointerPhase::Down, 5.0, 5.0);
+
+    let message = crate::panic_message(|| {
+        app.draw_frame(frame_at(20));
+    });
+
+    assert_eq!(
+        message,
+        "the derived value `untracked width` kept a result that differs from working it out again: a read went untracked"
+    );
 }
 
 struct Moving;
@@ -311,7 +558,7 @@ impl Leaf for Moving {
     }
 }
 
-fn moving(_: Values) -> interface_kit::View<Action> {
+fn moving(_: Values) -> View<Action> {
     column((leaf("moving", Moving),))
 }
 
@@ -329,11 +576,13 @@ fn the_kit_asks_for_a_frame_after_each_frame_while_a_view_is_not_still() {
 }
 
 thread_local! {
-    static PLANTED: Cell<Option<Reactive<u32>>> = const { Cell::new(None) };
+    static PLANTED: Cell<Option<(Reactive<u32>, u32)>> = const { Cell::new(None) };
+    static OUTER_PLANTED: Cell<Option<Reactive<u32>>> = const { Cell::new(None) };
 }
 
-fn outer(values: Values) -> interface_kit::View<Action> {
+fn outer(values: Values) -> View<Action> {
     let outer_count = Reactive::new("outer count", 7_u32);
+    OUTER_PLANTED.set(Some(outer_count));
     column((
         column(())
             .style(sized(20.0, 20.0))
@@ -342,13 +591,13 @@ fn outer(values: Values) -> interface_kit::View<Action> {
     ))
 }
 
-fn inner(outer_count: Reactive<u32>) -> interface_kit::View<Action> {
-    let inner_count = Reactive::new("inner count", outer_count.get() + 1);
-    PLANTED.set(Some(inner_count));
+fn inner(outer_count: Reactive<u32>) -> View<Action> {
+    let planted = (Reactive::new("inner count", outer_count.get() + 1), line!());
+    PLANTED.set(Some(planted));
     column(())
 }
 
-fn nested(values: Values) -> interface_kit::View<Action> {
+fn nested(values: Values) -> View<Action> {
     component("outer", values, outer)
 }
 
@@ -356,28 +605,52 @@ fn nested(values: Values) -> interface_kit::View<Action> {
 fn a_component_dropped_inside_one_that_stays_drops_its_scope_and_a_planted_handle_names_it() {
     let mut app = started_app(nested, Size::new(100.0, 100.0), 1.0);
     app.draw_frame(frame_at(0));
-    let planted = PLANTED.get().expect("the inner component was set up");
+    let (planted, made_at) = PLANTED.get().expect("the inner component was set up");
     assert_eq!(planted.get(), 8);
 
-    app.handle_event(at(
-        10,
-        HostEventKind::Pointer(mouse(PointerPhase::Down, 5.0, 5.0)),
-    ));
+    pointer_at(&mut app, 10, PointerPhase::Down, 5.0, 5.0);
     app.draw_frame(frame_at(20));
 
+    let read_at = line!() + 2;
     let message = crate::panic_message(|| {
         let _ = planted.get();
     });
     assert_eq!(
         message,
-        "the value `inner count`, made at crates/interface-kit/tests/view_tree.rs:346, was read at \
-         crates/interface-kit/tests/view_tree.rs:369 after its scope `inner` was dropped"
+        format!(
+            "the value `inner count`, made at crates/interface-kit/tests/view_tree.rs:{made_at}, was read at \
+             crates/interface-kit/tests/view_tree.rs:{read_at} after its scope `inner` was dropped"
+        )
     );
     assert_eq!(
-        app.placed_views()
-            .iter()
-            .map(|view| view.name)
-            .collect::<Vec<_>>(),
-        vec!["outer", "column", "shown when"]
+        OUTER_PLANTED
+            .get()
+            .expect("the outer component was set up")
+            .get(),
+        7
     );
+}
+
+fn inner_returned(_: Values) -> View<Action> {
+    let planted = (Reactive::new("inner count", 3_u32), line!());
+    PLANTED.set(Some(planted));
+    column(()).style(sized(10.0, 10.0)).draw(fill_box)
+}
+
+fn outer_returning_inner(values: Values) -> View<Action> {
+    component("inner", values, inner_returned)
+}
+
+fn component_returning_component(values: Values) -> View<Action> {
+    column((component("outer", values, outer_returning_inner),))
+}
+
+#[test]
+fn a_component_whose_set_up_returns_another_component_s_view_keeps_both_scopes() {
+    let mut app = started_app(component_returning_component, Size::new(100.0, 100.0), 1.0);
+    let frame = app.draw_frame(frame_at(0));
+
+    let (planted, _) = PLANTED.get().expect("the inner component was set up");
+    assert_eq!(planted.get(), 3);
+    assert_eq!(drawn_boxes(&frame), vec![rect(0.0, 0.0, 10.0, 10.0)]);
 }
