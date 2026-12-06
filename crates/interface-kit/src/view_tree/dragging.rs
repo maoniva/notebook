@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::HostTime;
+use host_contract::{HostTime, PointerId};
 
 use crate::animation::{Animated, Axis, Release};
 use crate::view_tree::view::Drag;
@@ -11,6 +11,7 @@ const RELEASE_SPEED_WINDOW: Duration = Duration::from_millis(100);
 /// A drag in progress: the value it holds, where the pointer and the value were when it began, and the value's places
 /// over the last moves, for its speed at the release.
 pub struct Dragging<A> {
+    pointer: PointerId,
     value: Animated,
     axis: Axis,
     release: fn(Release) -> A,
@@ -20,11 +21,12 @@ pub struct Dragging<A> {
 }
 
 impl<A> Dragging<A> {
-    /// Holds `drag`'s value where it shows, as a press at `point` at `time` begins the drag.
-    pub fn start(drag: &Drag<A>, point: Point, time: HostTime) -> Self {
+    /// Holds `drag`'s value where it shows, as a press of `pointer` at `point` at `time` begins the drag.
+    pub fn start(drag: &Drag<A>, pointer: PointerId, point: Point, time: HostTime) -> Self {
         let place = drag.value.place();
         drag.value.hold_at(place);
         Self {
+            pointer,
             value: drag.value,
             axis: drag.axis,
             release: drag.release,
@@ -41,6 +43,19 @@ impl<A> Dragging<A> {
             .retain(|(at, _)| time.0.saturating_sub(at.0) <= RELEASE_SPEED_WINDOW);
         self.places.push((time, place));
         self.value.hold_at(place);
+    }
+
+    /// Whether `pointer` is the one that began the drag, the only one it follows.
+    pub fn is_followed(&self, pointer: PointerId) -> bool {
+        self.pointer == pointer
+    }
+
+    /// Lets the value go where it was last held, still, as when the platform takes the pointer away, and gives the
+    /// action the release sends.
+    pub fn cancel(self) -> A {
+        let (_, place) = self.places[self.places.len() - 1];
+        self.value.let_go(place, 0.0);
+        (self.release)(Release { place, speed: 0.0 })
     }
 
     /// Lets the value go where the pointer at `point` leaves it at `time`, at the pointer's speed, and gives the action

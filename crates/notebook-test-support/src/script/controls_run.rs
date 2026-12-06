@@ -23,6 +23,7 @@ use crate::script::run::described_checks::{
 };
 use crate::script::scene::{HostKind, Scene};
 use crate::script::steps::{Expectation, InputStep, Step};
+use crate::script::touch_steps::{Finger, TouchStep};
 
 /// A script whose scene names a page of controls, run against the kit's test app on the test host.
 ///
@@ -61,6 +62,10 @@ impl ControlsRun {
             Step::Input(input) => self.take_input(input),
             Step::Expect(expectation) => self.check(expectation),
             Step::Described(described) => self.take_described(described),
+            Step::Touch(TouchStep::Finger { finger, phase, at }) => {
+                self.use_finger(*finger, *phase, *at);
+                Ok(())
+            }
             Step::Clipboard(ClipboardStep::ExpectPlainText(expected)) => {
                 self.check_clipboard(expected)
             }
@@ -388,6 +393,23 @@ impl ControlsRun {
                 pressed
             }
         }
+    }
+
+    fn use_finger(&mut self, finger: Finger, phase: PointerPhase, at: Point) {
+        let pointer = match finger {
+            Finger::First => PointerId(1),
+            Finger::Second => PointerId(2),
+        };
+        let outcome = self.host.send_pointer(PointerEvent {
+            pointer,
+            kind: PointerKind::Finger,
+            phase,
+            position: at,
+            button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+                .then_some(PointerButton::Primary),
+            modifiers: Modifiers::NONE,
+        });
+        self.last_outcome = Some(outcome);
     }
 
     fn press_key(&mut self, key: &KeyEvent) -> EventOutcome {

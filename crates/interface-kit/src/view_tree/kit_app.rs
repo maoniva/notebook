@@ -161,11 +161,20 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let Some(dragging) = &mut self.dragging else {
             return false;
         };
+        if !dragging.is_followed(pointer.pointer) {
+            return false;
+        }
         match pointer.phase {
             PointerPhase::Move | PointerPhase::Enter => dragging.move_to(pointer.position, time),
-            PointerPhase::Up | PointerPhase::Cancel => {
+            PointerPhase::Up => {
                 if let Some(dragging) = self.dragging.take() {
                     let action = dragging.release(pointer.position, time);
+                    self.requests.send(action);
+                }
+            }
+            PointerPhase::Cancel => {
+                if let Some(dragging) = self.dragging.take() {
+                    let action = dragging.cancel();
                     self.requests.send(action);
                 }
             }
@@ -202,8 +211,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         if let Some(control) = self.tree.focus_taker_at(point) {
             self.focus.move_to(control, FocusCause::Pointer);
         }
-        if let Some(drag) = self.tree.drag_at(point) {
-            self.dragging = Some(Dragging::start(drag, point, time));
+        if self.dragging.is_none()
+            && let Some(drag) = self.tree.drag_at(point)
+        {
+            self.dragging = Some(Dragging::start(drag, pointer.pointer, point, time));
             return true;
         }
         let Some((action, haptic)) = self.tree.press_at(point) else {
