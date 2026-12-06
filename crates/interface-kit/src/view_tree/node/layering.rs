@@ -61,7 +61,7 @@ impl NodeLayering {
 
     /// Keeps the view's laid-out place in the layer it is in, and gives where its children are laid out from in
     /// theirs: the view's own place, or the origin of the layer it declares.
-    pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
+    pub const fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
         if self.kind.is_some() {
             Point::new(0.0, 0.0)
