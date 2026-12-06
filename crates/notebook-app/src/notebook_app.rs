@@ -256,6 +256,12 @@ pub struct NotebookApp {
 }
 
 impl NotebookApp {
+    /// The views whose drawing ran for the last frame, in tree order, by name.
+    #[must_use]
+    pub fn drawn_again(&self) -> &[String] {
+        self.kit.drawn_again()
+    }
+
     /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
     /// the random part of new ids from `random_seed`.
     ///

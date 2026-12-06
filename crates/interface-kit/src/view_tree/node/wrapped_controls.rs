@@ -72,6 +72,21 @@ impl<A: Clone + 'static> Node<A> {
             .rposition(|child| !child.holds_wrapped() && child.takes_pointer_at(point))
     }
 
+    /// The place among the children of the topmost child that holds no wrapped control and scrolls at `point`: one
+    /// that takes the pointer there, or holds a scroll view there.
+    pub fn topmost_view_child_scrolled_at(&self, point: Point) -> Option<usize> {
+        self.children.iter().rposition(|child| {
+            !child.holds_wrapped() && (child.takes_pointer_at(point) || child.scrolls_at(point))
+        })
+    }
+
+    fn scrolls_at(&self, point: Point) -> bool {
+        !self.is_hidden()
+            && self.rect.contains(point)
+            && (self.scroller.is_some()
+                || self.children.iter().any(|child| child.scrolls_at(point)))
+    }
+
     /// Whether it or a view inside it holds a wrapped control.
     pub fn holds_wrapped(&self) -> bool {
         self.wrapped.is_some() || self.children.iter().any(Self::holds_wrapped)

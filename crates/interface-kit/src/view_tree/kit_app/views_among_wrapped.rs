@@ -66,7 +66,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                     | PointerPhase::Up => pointer.position,
                 }
             }
-            HostEventKind::Scroll(scroll) => scroll.position,
+            HostEventKind::Scroll(scroll) => {
+                return self
+                    .tree
+                    .topmost_view_child_scrolled_at(scroll.position)
+                    .map(|views_at| ViewsFirst { views_at });
+            }
             _ => return None,
         };
         self.tree

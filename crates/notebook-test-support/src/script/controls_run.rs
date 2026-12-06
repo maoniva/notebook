@@ -407,7 +407,7 @@ impl ControlsRun {
     }
 }
 
-fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
+pub(in crate::script) fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
     if names.is_empty() {
         return "nothing drawn again".to_owned();
     }

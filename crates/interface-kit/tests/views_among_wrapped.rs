@@ -30,6 +30,10 @@ struct Taker {
 
 impl WrappedControl for Taker {
     fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        if self.name == "scrolled ground" && matches!(event.kind, HostEventKind::Scroll(_)) {
+            TAKEN.with_borrow_mut(|taken| taken.push((self.name, PointerPhase::Move)));
+            return Some(EventOutcome::Handled);
+        }
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return None;
         };
@@ -472,4 +476,43 @@ fn a_finger_that_leans_into_a_row_s_swipe_is_taken_from_a_wrapped_control_under_
         .expect("the first row is described")
         .rect;
     assert_eq!((first_row.origin.x, first_row.size.width), (36.0, 114.0));
+}
+
+fn short_list_over_scrolled_ground(values: &Values) -> View<&'static str> {
+    column((
+        wrapped(
+            "scrolled ground",
+            Taker {
+                name: "scrolled ground",
+                size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
+            },
+        )
+        .style(placed(0.0, 0.0, 300.0, 200.0)),
+        swiped_rows(values).style(placed(0.0, 0.0, 150.0, 60.0)),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_wheel_between_a_list_s_rows_scrolls_the_list_and_not_the_wrapped_control_under_it() {
+    let mut app = started_with(short_list_over_scrolled_ground);
+
+    app.handle_event(at(
+        10,
+        crate::scrolled_views::wheel_lines_at(1.0, 40.0, 55.0),
+    ));
+    app.draw_frame(frame_at(20));
+
+    assert_eq!(TAKEN.with_borrow(Clone::clone), Vec::new());
+    let second_row_top = app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.label == "Second")
+        .expect("the second row is described")
+        .rect
+        .origin
+        .y;
+    assert!(second_row_top < 58.0, "{second_row_top}");
 }
