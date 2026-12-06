@@ -1,3 +1,4 @@
+use crate::git_environment::in_folder_repository;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
@@ -228,7 +229,7 @@ impl Fixture {
 
     pub fn check(&self, checks: &[&str]) -> CheckOutcome {
         self.write();
-        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        let output = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))
             .arg("check")
             .args(checks)
             .current_dir(&self.root)
@@ -252,7 +253,7 @@ impl Fixture {
 
     fn run_xtask(&self, command: &str, arguments: &[&str]) -> CheckOutcome {
         self.write();
-        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        let output = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))
             .arg(command)
             .args(arguments)
             .current_dir(&self.root)
@@ -267,7 +268,7 @@ impl Fixture {
 
     pub fn touches_sync(&self, changed_paths: &str) -> CheckOutcome {
         self.write();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        let mut child = in_folder_repository(&mut Command::new(env!("CARGO_BIN_EXE_xtask")))
             .arg("touches-sync")
             .current_dir(&self.root)
             .stdin(Stdio::piped())
@@ -378,7 +379,7 @@ impl Fixture {
 
     fn git_output(&self, arguments: &[&str], index: Option<&PathBuf>, input: &str) -> String {
         let mut command = Command::new("git");
-        command
+        in_folder_repository(&mut command)
             .args(arguments)
             .current_dir(&self.root)
             .envs(FIXTURE_IDENTITY)
@@ -400,7 +401,7 @@ impl Fixture {
     }
 
     fn run_git(&self, arguments: &[&str]) {
-        let status = Command::new("git")
+        let status = in_folder_repository(&mut Command::new("git"))
             .args(arguments)
             .current_dir(&self.root)
             .status()

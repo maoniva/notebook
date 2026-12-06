@@ -13,6 +13,7 @@ mod every_check;
 mod exceptions;
 mod finding_commits;
 mod fixture;
+mod git_environment;
 mod glossary_names;
 mod graphite_switch;
 mod heavy_libraries;
