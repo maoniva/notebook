@@ -19,6 +19,7 @@ enum Action {
     Toggle,
     Move,
     Shade,
+    Nudge,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -54,6 +55,7 @@ fn apply(mut model: Model, action: Action) -> Model {
         Action::Toggle => model.shown = !model.shown,
         Action::Move => model.offset += 30.0,
         Action::Shade => model.shade = 200,
+        Action::Nudge => model.offset += 0.3,
     }
     model
 }
@@ -90,6 +92,10 @@ fn press_at(app: &mut KitApp<Model, Values, Action>, millis: u64, x: f32) {
 const TOGGLE_AT: f32 = 5.0;
 const MOVE_AT: f32 = 15.0;
 const SHADE_AT: f32 = 25.0;
+const NUDGE_AT: f32 = 35.0;
+
+const ROOT_KEY: u64 = 14_695_981_039_346_656_037;
+const PANE_KEY: u64 = 4_116_863_941_369_023_524;
 
 const fn placed_at(x: f32, y: f32, style: Style) -> Style {
     Style {
@@ -109,8 +115,11 @@ fn presses() -> View<Action> {
         column(())
             .style(placed_at(20.0, 0.0, sized(10.0, 10.0)))
             .on_press(Action::Shade),
+        column(())
+            .style(placed_at(30.0, 0.0, sized(10.0, 10.0)))
+            .on_press(Action::Nudge),
     ))
-    .style(placed_at(0.0, 0.0, sized(30.0, 10.0)))
+    .style(placed_at(0.0, 0.0, sized(40.0, 10.0)))
 }
 
 fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
@@ -122,19 +131,29 @@ fn fill_box(context: &DrawContext, display_list: &mut DisplayList) {
 
 fn gather_layers(items: &DisplayList, layers: &mut Vec<(Vector, Layer)>) {
     for item in items.items() {
-        if let DisplayItem::Group(Group {
-            offset,
-            layer,
-            items,
-            ..
-        }) = item
-        {
-            if let Some(layer) = layer {
-                layers.push((*offset, *layer));
+        match item {
+            DisplayItem::Group(Group {
+                offset,
+                layer,
+                items,
+                ..
+            }) => {
+                if let Some(layer) = layer {
+                    layers.push((*offset, *layer));
+                }
+                gather_layers(items, layers);
             }
-            gather_layers(items, layers);
+            DisplayItem::Clip { items, .. } => gather_layers(items, layers),
+            _ => {}
         }
     }
+}
+
+fn content_numbers(frame: &Frame) -> Vec<u64> {
+    drawn_layers(frame)
+        .into_iter()
+        .map(|(_, layer)| layer.content_number)
+        .collect()
 }
 
 fn drawn_layers(frame: &Frame) -> Vec<(Vector, Layer)> {
@@ -180,11 +199,10 @@ fn a_layer_s_key_is_the_same_across_frames_and_when_its_view_is_made_again_in_th
     press_at(&mut app, 40, TOGGLE_AT);
     let made_again = keys(&app.draw_frame(frame_at(50)));
 
-    assert_eq!(first.len(), 2);
-    assert_ne!(first[0], first[1]);
-    assert_eq!(second, first);
-    assert_eq!(hidden, vec![first[0]]);
-    assert_eq!(made_again, first);
+    assert_eq!(first, vec![ROOT_KEY, PANE_KEY]);
+    assert_eq!(second, vec![ROOT_KEY, PANE_KEY]);
+    assert_eq!(hidden, vec![ROOT_KEY]);
+    assert_eq!(made_again, vec![ROOT_KEY, PANE_KEY]);
 }
 
 struct TwoGroupsOfOneKey;
@@ -250,7 +268,7 @@ fn a_moved_layer_keeps_its_content_number_and_draws_nothing_again() {
 
     assert_eq!(before_offset, Vector::new(20.0, 20.0));
     assert_eq!(after_offset, Vector::new(50.0, 20.0));
-    assert_eq!(after.content_number, before.content_number);
+    assert_eq!((before.content_number, after.content_number), (9, 9));
     assert_eq!(app.drawn_again(), &[] as &[&str]);
 }
 
@@ -273,12 +291,13 @@ fn a_changed_value_read_inside_a_layer_raises_its_content_number() {
     press_at(&mut app, 20, SHADE_AT);
     let (_, after) = the_declared_layer(&app.draw_frame(frame_at(30)));
 
-    assert_eq!(unchanged.content_number, before.content_number);
-    assert!(
-        after.content_number > before.content_number,
-        "{} after {}",
-        after.content_number,
-        before.content_number
+    assert_eq!(
+        (
+            before.content_number,
+            unchanged.content_number,
+            after.content_number
+        ),
+        (9, 9, 14)
     );
 }
 
@@ -354,7 +373,7 @@ fn a_layer_that_shows_more_of_the_same_content_keeps_its_content_number_while_it
 
     assert_eq!(before.covered, rect(0.0, 0.0, 100.0, 200.0));
     assert_eq!(after.covered, rect(0.0, 0.0, 100.0, 300.0));
-    assert_eq!(after.content_number, before.content_number);
+    assert_eq!((before.content_number, after.content_number), (11, 11));
 }
 
 fn one_box(_: Values) -> View<Action> {
@@ -372,4 +391,71 @@ fn the_kit_s_app_declares_the_root_as_a_layer_covering_what_its_views_draw() {
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].0, Vector::new(0.0, 0.0));
     assert_eq!(layers[0].1.covered, rect(5.0, 5.0, 10.0, 10.0));
+}
+
+fn layer_with_a_view_shown_when(values: Values) -> View<Action> {
+    column((
+        presses(),
+        column(())
+            .style(placed_at(50.0, 0.0, sized(10.0, 10.0)))
+            .fill_from(values.shade, |shade, _| Some(Colour::opaque(*shade, 0, 0))),
+        column((shown_when(values.shown, "shown box", (), shown_box),)).style(placed_at(
+            0.0,
+            20.0,
+            sized(40.0, 40.0),
+        )),
+    ))
+}
+
+fn shown_box(_: ()) -> View<Action> {
+    column(())
+        .style(placed_at(0.0, 0.0, sized(20.0, 20.0)))
+        .draw(fill_box)
+}
+
+#[test]
+fn a_view_that_goes_when_its_value_turns_false_raises_its_layer_s_content_number() {
+    let mut app = started_app(layer_with_a_view_shown_when, Size::new(100.0, 100.0));
+    let mounted = content_numbers(&app.draw_frame(frame_at(0)));
+    press_at(&mut app, 10, SHADE_AT);
+    let shaded = content_numbers(&app.draw_frame(frame_at(20)));
+    press_at(&mut app, 30, TOGGLE_AT);
+    let gone = content_numbers(&app.draw_frame(frame_at(40)));
+
+    assert_eq!((mounted, shaded, gone), (vec![11], vec![15], vec![20]));
+}
+
+fn nudged_layer(values: Values) -> View<Action> {
+    column((
+        presses(),
+        column((column(())
+            .style(placed_at(12.4, 0.0, sized(10.0, 10.0)))
+            .draw(fill_box),))
+        .style(placed_at(20.0, 20.0, sized(40.0, 40.0)))
+        .layer(LayerKind::Pane)
+        .group_numbers_from(values.offset, |offset| GroupNumbers {
+            offset: Vector::new(*offset, 0.0),
+            ..GroupNumbers::NONE
+        }),
+    ))
+}
+
+fn drawn_boxes(frame: &Frame) -> Vec<Rect> {
+    crate::view_tree::drawn_fills(frame)
+        .into_iter()
+        .map(|(_, rect)| rect)
+        .collect()
+}
+
+#[test]
+fn a_layer_moved_by_part_of_a_pixel_keeps_each_view_s_place_in_it_and_its_content_number() {
+    let mut app = started_app(nudged_layer, Size::new(100.0, 100.0));
+    let before = app.draw_frame(frame_at(0));
+    press_at(&mut app, 10, NUDGE_AT);
+    let after = app.draw_frame(frame_at(20));
+
+    assert_eq!(drawn_boxes(&before), vec![rect(32.0, 20.0, 10.0, 10.0)]);
+    assert_eq!(drawn_boxes(&after), vec![rect(32.0, 20.0, 10.0, 10.0)]);
+    assert_eq!(the_declared_layer(&before).1.content_number, 9);
+    assert_eq!(the_declared_layer(&after).1.content_number, 9);
 }

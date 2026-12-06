@@ -277,8 +277,15 @@ labels and `ControlId` stay as `docs/design/controls.md` gives them, so no scrip
 - **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
   (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
   children and where it takes the pointer, so a move changes the group and not its layer's content number.
-- **What shows.** A view draws only while its rectangle meets the app area; its children are still visited, since
-  they may lie outside it.
+- **What shows.** A view draws only while its rectangle meets the app area, or, for a view of no width or height,
+  while its corner lies in it; its children are still visited, since they may lie outside it.
+- **Rounding in a layer.** A layer's place is rounded to whole device pixels in the app area, and each view inside it
+  is rounded by its place in the layer, so moving a layer by a part of a pixel moves no view against the others.
+- **A view shown while a value is true** reads the value as a derived value, whose stamp its layer notes, so a view
+  that goes raises its layer's content number.
+- **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
+  layer's views, size and group numbers. That is right only for a renderer that keeps the inner layer as its own
+  image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it. A view whose subtree
   holds a slot gets no layer group; the root is the one layer group that may hold slots.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.

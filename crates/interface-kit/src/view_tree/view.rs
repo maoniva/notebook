@@ -3,7 +3,7 @@ use std::rc::Rc;
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
 use host_contract::HitKind;
-use reactive_values::{ScopeId, ScopeOwner, current_scope_id, scope};
+use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -16,7 +16,7 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
 pub struct ShownWhen<A> {
-    pub shown: Box<dyn Fn() -> bool>,
+    pub shown: Derived<bool>,
     pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
@@ -125,7 +125,8 @@ impl<A> View<A> {
     }
 
     /// The view declared a layer of `kind`: its group becomes a layer group, with a key from its place in the tree and
-    /// a content number that changes only when what its views draw changes. Every layer is declared here.
+    /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
+    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared.
     #[must_use]
     pub const fn layer(mut self, kind: LayerKind) -> Self {
         self.layer = Some(kind);
@@ -294,7 +295,7 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
 ) -> View<A> {
     let mut view = View::new("shown when", Style::COLUMN, Vec::new());
     view.shown_when = Some(ShownWhen {
-        shown: Box::new(move || shown.read_with(|shown| *shown)),
+        shown: derived_for_kit("shown when", move || shown.read_with(|shown| *shown)),
         set_up: Box::new(move || component(name, props, set_up)),
     });
     view

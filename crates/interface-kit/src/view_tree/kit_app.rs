@@ -235,14 +235,15 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             state.area.scale.0,
             origin,
             Rect::new(origin, state.area.size),
-            &mut LayerContent::new(origin),
+            &mut LayerContent::new(origin, origin),
         )));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
         if check_switch() == CheckSwitch::On {
-            check_layer_keys(&display_list);
-            if let Err(moved) = self.tree.check_layer_items(None) {
-                panic!("{moved}");
+            if let Err(failure) =
+                check_layer_keys(&display_list).and_then(|()| self.tree.check_layer_items(None))
+            {
+                panic!("{failure}");
             }
         }
         if let Err(missed) = check_derived_values() {

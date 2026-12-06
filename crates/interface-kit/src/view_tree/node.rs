@@ -51,6 +51,15 @@ pub struct Node<A> {
     _scope_owners: Vec<ScopeOwner>,
 }
 
+fn draw_sized(
+    looks: &[Look],
+    leaf: Option<&Rc<dyn Leaf>>,
+    size: Size,
+    context: DrawContext,
+) -> DisplayList {
+    draw_view(looks, leaf, &DrawContext { size, ..context })
+}
+
 fn draw_view(looks: &[Look], leaf: Option<&Rc<dyn Leaf>>, context: &DrawContext) -> DisplayList {
     let mut display_list = DisplayList::new();
     for look in looks {
@@ -109,11 +118,7 @@ fn drawing_of(
     context: DrawContext,
 ) -> Derived<DisplayList> {
     derived_for_kit(name, move || {
-        let context = DrawContext {
-            size: size.get(),
-            ..context
-        };
-        draw_view(&looks, leaf.as_ref(), &context)
+        draw_sized(&looks, leaf.as_ref(), size.get(), context)
     })
 }
 
@@ -185,7 +190,7 @@ impl<A: Clone + 'static> Node<A> {
         let Some(shown_when) = &self.shown_when else {
             return;
         };
-        let shown = (shown_when.shown)();
+        let shown = shown_when.shown.get();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
             self.children

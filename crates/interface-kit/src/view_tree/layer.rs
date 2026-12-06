@@ -3,14 +3,14 @@ use std::collections::BTreeSet;
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
-/// Which kind of part a view's layer is, which Phase 3.3 can keep or turn off kind by kind.
+/// Which kind of part a view's layer is, named on the layer as the view declares it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayerKind {
     /// The whole tree, declared by the kit's app: the one layer group that may hold slots.
     Root,
     /// The content of a scrolled list or of a scroll view.
     ScrolledContent,
-    /// The content of a leaf that draws a long surface of its own, as the notebook view's leaf does.
+    /// The content of a leaf that draws a long surface of its own.
     LeafContent,
     /// One of the panes panned between.
     Pane,
@@ -60,19 +60,31 @@ pub const ROOT_PATH: u64 = PATH_START;
 /// in the layer's own coordinates.
 pub struct LayerContent {
     pub place: Point,
+    pub laid_out_origin: Point,
     pub newest_stamp: u64,
     pub covered: Option<Rect>,
     pub holds_wrapped: bool,
 }
 
 impl LayerContent {
-    pub const fn new(place: Point) -> Self {
+    pub const fn new(place: Point, laid_out_origin: Point) -> Self {
         Self {
             place,
+            laid_out_origin,
             newest_stamp: 0,
             covered: None,
             holds_wrapped: false,
         }
+    }
+
+    /// Where a view laid out at `origin` is drawn in the app area: its place in the layer rounded to whole device
+    /// pixels, so that moving the layer by a part of a pixel moves no view inside it against the others.
+    pub fn rounded_place(&self, origin: Point, scale: f32) -> Point {
+        let round = |length: f32| (length * scale).round() / scale;
+        Point::new(
+            self.place.x + round(origin.x - self.laid_out_origin.x),
+            self.place.y + round(origin.y - self.laid_out_origin.y),
+        )
     }
 
     pub fn note_stamp(&mut self, stamp: u64) {
@@ -96,7 +108,7 @@ impl LayerContent {
         }
     }
 
-    pub fn covered(&self) -> Rect {
+    pub fn covered_rect(&self) -> Rect {
         self.covered
             .unwrap_or_else(|| Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)))
     }
@@ -122,9 +134,12 @@ fn gather_keys(items: &DisplayList, keys: &mut BTreeSet<u64>) -> Result<(), u64>
     Ok(())
 }
 
-/// Panics when two layer groups of `display_list` have one key.
-pub fn check_layer_keys(display_list: &DisplayList) {
-    if let Err(key) = gather_keys(display_list, &mut BTreeSet::new()) {
-        panic!("two layer groups of the frame have the key {key}");
-    }
+/// Checks that no two layer groups of `display_list` have one key.
+///
+/// # Errors
+///
+/// The first key a second layer group has, as the failure's message.
+pub fn check_layer_keys(display_list: &DisplayList) -> Result<(), String> {
+    gather_keys(display_list, &mut BTreeSet::new())
+        .map_err(|key| format!("two layer groups of the frame have the key {key}"))
 }
