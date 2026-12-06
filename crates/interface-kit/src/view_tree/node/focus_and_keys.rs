@@ -223,7 +223,14 @@ impl<A: Clone + 'static> Node<A> {
         }
         let place = self.drawn_place;
         let own_id = self.control_id();
+        let parent = self.described_in.or(parent);
         if let (Some(description), Some(id)) = (&self.description, own_id) {
+            let states = description
+                .states_from
+                .as_ref()
+                .map_or(description.states, |states| {
+                    states().union(description.states)
+                });
             descriptions.push(ControlDescription {
                 id,
                 parent,
@@ -231,9 +238,7 @@ impl<A: Clone + 'static> Node<A> {
                 label: (description.label)(),
                 value: description.value.as_ref().map(|value| value()),
                 rect: Rect::new(place, self.rect.size),
-                states: description
-                    .states
-                    .with_if(ControlState::Focused, id == focused),
+                states: states.with_if(ControlState::Focused, id == focused),
                 place_in_set: None,
                 problem: None,
             });

@@ -5,7 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::{ControlState, ControlStates, Role};
+use crate::describing::{ControlId, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
@@ -15,6 +15,7 @@ use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
+mod describing_views;
 mod motion_views;
 
 pub use motion_views::{Drag, ViewMotion, animation};
@@ -27,6 +28,7 @@ pub struct ViewDescription {
     pub label: Box<dyn Fn() -> String>,
     pub value: Option<Box<dyn Fn() -> String>>,
     pub states: ControlStates,
+    pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
 }
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
@@ -73,6 +75,7 @@ pub struct View<A> {
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
+    pub(crate) described_in: Option<ControlId>,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -118,6 +121,7 @@ impl<A> View<A> {
             rows: None,
             shown_while_row_hovered: false,
             focused_at_start: false,
+            described_in: None,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -261,53 +265,11 @@ impl<A> View<A> {
         self
     }
 
-    /// The view described as a `role` labelled by a property's text, with the id of its name and part 0; a view
-    /// described as a focus stop's role, such as a button, is one of the stops the keyboard's focus moves among.
-    #[must_use]
-    pub fn describe(mut self, role: Role, label: impl Property<String>) -> Self {
-        self.description = Some(ViewDescription {
-            role,
-            label: Box::new(move || label.read_with(Clone::clone)),
-            value: None,
-            states: ControlStates::NONE,
-        });
-        self
-    }
-
-    /// The described view said to be in `state` too, such as a destructive button.
-    ///
-    /// # Panics
-    ///
-    /// On a view not yet described with [`Self::describe`].
-    #[must_use]
-    pub const fn describe_state(mut self, state: ControlState) -> Self {
-        let description = self
-            .description
-            .as_mut()
-            .expect("a view is described before its states are");
-        description.states = description.states.with(state);
-        self
-    }
-
     /// The view having the keyboard's focus when the app starts: the view itself if it is described, or the first
     /// control its leaf describes.
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;
-        self
-    }
-
-    /// The described view's value, such as a list row's second line, a property's text read when the kit describes it.
-    ///
-    /// # Panics
-    ///
-    /// On a view not yet described with [`Self::describe`].
-    #[must_use]
-    pub fn describe_value(mut self, value: impl Property<String>) -> Self {
-        self.description
-            .as_mut()
-            .expect("a view is described before its value is")
-            .value = Some(Box::new(move || value.read_with(Clone::clone)));
         self
     }
 

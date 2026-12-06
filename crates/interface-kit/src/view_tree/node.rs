@@ -9,7 +9,7 @@ use reactive_values::{
 use taffy::{NodeId, TaffyTree};
 
 use crate::animation::{Animated, AnimatedState, Glide};
-use crate::describing::moved_from_place;
+use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
@@ -71,6 +71,7 @@ pub struct Node<A> {
     haptic_on_press: Option<Haptic>,
     on_key: Option<fn(&KeyEvent) -> Option<A>>,
     description: Option<ViewDescription>,
+    described_in: Option<ControlId>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
     motion: ViewMotion<A>,
@@ -214,7 +215,6 @@ impl<A: Clone + 'static> Node<A> {
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let rows = view.rows.map(NodeRows::new);
         let looks = Rc::new(view.looks);
-        let shown_on_hover = view.shown_while_row_hovered;
         let group_numbers = with_glide(view.group_numbers, view.motion.glide);
         let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
         let drawn_looks = view.wrapped.is_none().then(|| Rc::clone(&looks));
@@ -224,7 +224,7 @@ impl<A: Clone + 'static> Node<A> {
                 leaf: leaf.as_ref(),
                 rows: rows.as_ref(),
                 drawn_looks,
-                shown_while_row_hovered: shown_on_hover,
+                shown_while_row_hovered: view.shown_while_row_hovered,
                 style_from,
             };
             NodeValues::new(of, frame_time, group_numbers)
@@ -253,6 +253,7 @@ impl<A: Clone + 'static> Node<A> {
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
             description: view.description,
+            described_in: view.described_in,
             hit_kind: view.hit_kind,
             shown_when: view.shown_when,
             scroller: view.scroller.map(NodeScroller::new),

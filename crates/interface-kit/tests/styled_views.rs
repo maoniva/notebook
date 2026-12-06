@@ -1,7 +1,8 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    DescribesControls, KitApp, KitParts, Length, Placing, Role, Style, View, button, column,
+    ControlId, ControlState, ControlStates, DescribesControls, KitApp, KitParts, Length, Placing,
+    Role, Style, View, button, column,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -60,8 +61,7 @@ fn box_rect(app: &KitApp<Model, Values, &'static str>) -> Rect {
         .rect
 }
 
-#[test]
-fn a_view_styled_from_a_value_is_laid_out_again_when_the_value_changes() {
+fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<Model, Values, &'static str> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Model {
@@ -71,7 +71,7 @@ fn a_view_styled_from_a_value_is_laid_out_again_when_the_value_changes() {
             box_place: Reactive::new("box place", model.box_place),
         },
         stamp_values: |model: &Model, values: &Values| values.box_place.set(model.box_place),
-        root: moved_box,
+        root,
         apply,
         other_events: no_other_events,
         keeps_last_frame: never_kept,
@@ -81,6 +81,12 @@ fn a_view_styled_from_a_value_is_laid_out_again_when_the_value_changes() {
         HostEventKind::Started(state(Size::new(300.0, 200.0), 1.0)),
     ));
     app.draw_frame(frame_at(0));
+    app
+}
+
+#[test]
+fn a_view_styled_from_a_value_is_laid_out_again_when_the_value_changes() {
+    let mut app = started_with(moved_box);
     let before = box_rect(&app);
 
     app.handle_event(at(
@@ -99,5 +105,51 @@ fn a_view_styled_from_a_value_is_laid_out_again_when_the_value_changes() {
     assert_eq!(
         box_rect(&app),
         Rect::new(Point::new(100.0, 40.0), Size::new(50.0, 10.0))
+    );
+}
+
+fn expanded_when_moved(place: &Rect) -> ControlStates {
+    ControlStates::NONE.with_if(ControlState::Expanded, place.origin.x > 50.0)
+}
+
+fn described_inside_a_group(values: &Values) -> View<&'static str> {
+    column((
+        button("Move")
+            .style(BUTTON_STYLE)
+            .describe(Role::Button, "Move")
+            .on_press("move"),
+        column((column(())
+            .named("box")
+            .describe(Role::MenuButton, "Box")
+            .describe_states_from(values.box_place, expanded_when_moved)
+            .style_from(values.box_place, box_style),))
+        .describe_in(ControlId::new("group of a wrapped control", 0)),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_view_described_inside_a_named_parent_says_so_with_states_read_from_a_value() {
+    let mut app = started_with(described_inside_a_group);
+    let box_of = |app: &KitApp<Model, Values, &'static str>| {
+        app.control_descriptions()
+            .as_slice()
+            .iter()
+            .find(|description| description.label == "Box")
+            .map(|description| (description.parent, description.states))
+            .expect("the box is described")
+    };
+    let before = box_of(&app);
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 10.0, 10.0)),
+    ));
+
+    let parent = Some(ControlId::new("group of a wrapped control", 0));
+    assert_eq!(before, (parent, ControlStates::NONE));
+    assert_eq!(
+        box_of(&app),
+        (parent, ControlStates::NONE.with(ControlState::Expanded))
     );
 }

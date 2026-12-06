@@ -139,6 +139,14 @@ impl ControlStates {
         if held { self.with(state) } else { self }
     }
 
+    /// These states and every one of `other` too.
+    #[must_use]
+    pub const fn union(self, other: Self) -> Self {
+        Self {
+            held_states: self.held_states | other.held_states,
+        }
+    }
+
     /// Whether `state` is among these.
     #[must_use]
     pub const fn contains(self, state: ControlState) -> bool {
