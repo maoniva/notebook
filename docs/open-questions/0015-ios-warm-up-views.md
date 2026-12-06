@@ -10,16 +10,25 @@ refreshes. Two steps, the new note control and the controls hovered, held and on
 494 ms on the main thread, about 0.8 to 2.1 s after launch, so a touch then waits. The other 22 took 1 to 4 ms each;
 20 of them are the sidebars' slides of Linux and the Mac, which may not show what a pan of the strip shows on iOS.
 
-**The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through, and order the
-cheap views before the costly ones, or leave out the controls hovered, which a finger never shows.
+**What #517 settled** (6 December 2026, `docs/speed-measurements.md`, "The warm-up's looks a step each in the
+simulator"): a host whose pointer is a finger leaves the hovered looks out, and the two costly views are a step for
+each look, the cheap views first. The steps after an install still take about 0.62 s in all, since the time is
+Metal compiling programs, and the slowest step, the toolbar with its controls on, 399 to 419 ms, is almost all the
+toolbar's shadow, one draw of 370 to 383 ms that no split can shorten. The notes sidebar's first opening stays about
+48 ms. What is left open is the slides of the strip that a pan shows on iOS, and whether a shadow drawn another way
+would compile faster.
+
+**The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through, and draw the
+shadows of the toolbar and the new note control in a way that compiles faster.
 
 **For it:**
 
 - Views that show what a pan shows could take the rest of the first opening's stutter away.
-- Leaving out what iOS never draws would take most of the 0.6 s the main thread is blocked after an install.
+- The toolbar's shadow alone blocks the main thread for about 0.38 s after an install.
 
 **Against it:**
 
-- The app's warm-up list would branch on the host, where today one list serves every host.
+- The app's warm-up list would branch on the host, where today it branches only on whether the pointer hovers.
+- A shadow drawn another way must still look the same, on every host.
 - The simulator is not a phone: on the iPhone the steps and the stutter may be smaller or larger, and nothing is
   measured there yet.

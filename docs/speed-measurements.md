@@ -551,6 +551,45 @@ notes sidebar, its first opening, was the slowest frame of every run after an in
   not checked. On a later launch the steps took 42 to 44 ms in all, the slowest 12.1 ms.
 - A simulator is not a phone: no run on the iPhone measured a first use, which the owner tries on the phone.
 
+### The warm-up's looks a step each in the simulator
+
+Measured on 6 December 2026 by #517, as above, with `NOTEBOOK_FIRST_USE` set to `warm-up`: three runs after an
+install and three later. The two costly views are now a step for each look: the new note control wholly shown,
+fading and held, and the toolbar with its controls on, in half its room, and with a control held; a host whose
+pointer is a finger, as the iOS host's is, leaves out the new note control and the toolbar control hovered, so the
+iOS host warms up with 28 views, and Linux and the Mac with 30.
+
+| Launch | The notes sidebar's first opening | Slowest frame after the first | Cold open | The warm-up's steps in all |
+|---|---|---|---|---|
+| After an install | 44.9, 47.9, 48.5 ms | the same | 1289.3, 1029.2, 1039.1 ms | 623.3, 625.5, 622.9 ms |
+| Later | 6.1, 6.4, 6.2 ms | 10.2, 11.4, 9.9 ms | 559.4, 584.9, 564.4 ms | 52.8, 52.7, 53.0 ms |
+
+| Step after an install, in the three runs | Took |
+|---|---|
+| The 22 views before, the sidebars' slides, the note order menu and a note dialog | 0.7 to 3.6 ms each |
+| The new note control wholly shown | 79.8, 89.7, 91.0 ms |
+| The new note control fading | 44.5, 39.5, 48.7 ms |
+| The new note control held | 28.7, 37.6, 33.7 ms |
+| The toolbar with its controls on | 418.6, 405.4, 399.4 ms |
+| The toolbar in half its room | 3.8, 5.5, 4.1 ms |
+| The toolbar with a control held | 20.1, 20.5, 20.0 ms |
+
+- The notes sidebar's first opening is as before, 44.9 to 48.5 ms against #508's 47.0 to 48.6 ms, and every run held
+  both of the simulator's frame budgets.
+- The steps after an install took 623 to 626 ms in all, between 1.2 and 2.2 s after the program started, against 615
+  to 670 ms before: splitting the views moved the time between steps but took none away. On a later launch no step
+  took over 9.9 ms, so the time after an install is Metal compiling the programs, which it then keeps in the app's
+  container.
+- The cost is the programs themselves, which no split can shorten. A build that warmed the toolbar up one item a
+  step, each of its outer items alone and each item inside its round clip alone in that clip, drew, after an install
+  in two runs: the toolbar's shadow alone, a rounded rectangle 448 by 50 points with a blur of 16, in 383.3 and 370.4
+  ms; its fill in 13.0 and 21.1 ms; its edge, a stroked path, in 49.2 and 42.5 ms; one of the paths inside in 26.1
+  and 26.0 ms; and each of the other 32 items in under 1.6 ms. A shadow is one draw, which no step can take in parts;
+  the slow steps left each hold a draw whose programs take over one refresh, 16.7 ms, to compile.
+- Each look's step is costly only for what no step before it compiled: the toolbar in half its room and with a
+  control held take 4 to 21 ms after the toolbar with its controls on, which compiled the shadow they share. Cheap
+  views come first: the 22 views of 1 to 4 ms, then the new note control's looks, then the toolbar's.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
