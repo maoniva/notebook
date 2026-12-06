@@ -30,12 +30,12 @@ pub struct Theme {
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
-    /// label is drawn over one fill. The dark fills are fixed at the mix of the earlier ink, (237, 233, 223), and
-    /// lie a unit or two from a mix of today's.
+    /// label is drawn over one fill. In the dark appearance this fill, the on fill, the held fill and the field fill
+    /// are fixed values, close to such a mix.
     pub hovered_fill: Colour,
-    /// The fill of a control that is shown on.
+    /// The fill of a control that is shown on: fixed in the dark, as the hovered fill is.
     pub on_fill: Colour,
-    /// The fill of a control held down by the pointer.
+    /// The fill of a control held down by the pointer: fixed in the dark, as the hovered fill is.
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,

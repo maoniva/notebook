@@ -281,9 +281,8 @@ In pixels, which are points on Apple platforms.
 | Gap between the bar and the selection | 8 | 15 |
 
 A control's background is the ink mixed into the paper at 7% under a mouse, 13% while it is on and 16% while it is
-held (in the dark appearance, fixed at the mix of the earlier ink, (237, 233, 223), a unit or two from a mix of
-today's), in a fully rounded shape, and opaque, so that its picture or letters lie over one fill and the graphics card
-draws them within the stored images' tolerance. A disabled control's picture and letters are drawn in the disabled ink.
+held (in the dark appearance, fixed values close to that mix), in a fully rounded shape, and opaque, so that its
+picture or letters lie over one fill and the graphics card draws them within the stored images' tolerance. A disabled control's picture and letters are drawn in the disabled ink.
 
 ## Pictures
 
