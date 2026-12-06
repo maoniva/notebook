@@ -14,7 +14,7 @@ pub use kit_app::{KitApp, KitParts};
 pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf_context::LeafContext;
-pub use list::{ListLook, ListRows, RowReveal, list};
+pub use list::{ListLook, ListRows, RowReveal, list, rows_as_f64};
 pub use property::Property;
 pub use scrolled::{ScrollViewOptions, scroll_view};
 pub use style::{Alignment, Direction, Length, Placing, Style};

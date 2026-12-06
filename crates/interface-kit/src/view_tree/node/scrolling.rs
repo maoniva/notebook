@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use geometry::{Rect, Size};
-use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis};
+use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, Scrolling};
 use reactive_values::Reactive;
 
 use crate::scroll_view::axis::AlongAxis;
@@ -61,6 +61,12 @@ impl NodeScroller {
         response.taken
     }
 
+    pub(super) fn remove(&self, requests: &mut Vec<HostRequest>) {
+        let mut view = self.view.borrow_mut();
+        view.hide();
+        view.drain_requests(requests);
+    }
+
     fn place(&self, region: Rect, content_size: Size) {
         self.view.borrow_mut().place(ScrollPlace {
             region,
@@ -115,14 +121,22 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    pub(super) fn place_scroller(&self, content_size: Size) {
+    pub(super) fn place_scroller(&self, content_size: Size, scrolling: Option<Scrolling>) {
         if let Some(scroller) = &self.scroller {
+            if let Some(scrolling) = scrolling {
+                scroller.view.borrow_mut().set_scrolling(scrolling);
+            }
             scroller.place(self.rect, content_size);
         }
     }
 
     /// Moves every scroll view's requests onto `requests`, and keeps the earliest wake any of them wants.
-    pub fn drain_scrollers(&self, requests: &mut Vec<HostRequest>, wake: &mut Option<HostTime>) {
+    pub fn drain_scrollers(
+        &mut self,
+        requests: &mut Vec<HostRequest>,
+        wake: &mut Option<HostTime>,
+    ) {
+        requests.append(&mut self.requests_of_the_gone);
         if let Some(scroller) = &self.scroller {
             let view = scroller.view.borrow();
             if let Some(at) = view.wake_at() {
@@ -131,7 +145,7 @@ impl<A: Clone + 'static> Node<A> {
             drop(view);
             scroller.view.borrow_mut().drain_requests(requests);
         }
-        for child in &self.children {
+        for child in &mut self.children {
             child.drain_scrollers(requests, wake);
         }
     }

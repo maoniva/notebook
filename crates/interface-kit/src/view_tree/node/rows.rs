@@ -138,13 +138,20 @@ impl<A> NodeList<A> {
             return;
         };
         let revealed = revealed();
-        if revealed == self.last_revealed.replace(revealed) {
+        if revealed == self.last_revealed.get() {
             return;
         }
-        let Some(index) = revealed.and_then(|revealed| self.parts.source.index_of(revealed.key))
-        else {
+        let Some(asked) = revealed else {
+            self.last_revealed.set(None);
             return;
         };
+        let Some(index) = self.parts.source.index_of(asked.key) else {
+            return;
+        };
+        if scroller.region_length(region) <= 0.0 {
+            return;
+        }
+        self.last_revealed.set(revealed);
         let Some(target) = self.offset_revealing(index, scroller, region) else {
             return;
         };
@@ -281,6 +288,17 @@ impl<A> NodeList<A> {
     }
 }
 
+fn check_row_key<A>(list_name: &str, key: u64, placed: &[(usize, Node<A>)]) {
+    assert_ne!(
+        key, 0,
+        "the list `{list_name}` has a row of the key 0, which is the list's own part"
+    );
+    assert!(
+        placed.iter().all(|(_, row)| row.row_key != Some(key)),
+        "the list `{list_name}` has two rows of the key {key}: a row's key must be its own"
+    );
+}
+
 impl<A: Clone + 'static> Node<A> {
     pub(super) fn place_rows(&mut self, layouts: &mut Layouts, inside: ParentPlace) {
         let Some(rows) = &self.rows else {
@@ -297,6 +315,7 @@ impl<A: Clone + 'static> Node<A> {
         let mut placed = Vec::with_capacity(wanted.len());
         for index in wanted {
             let key = source.key_at(index);
+            check_row_key(source.list_name(), key, &placed);
             let row = kept
                 .remove(&key)
                 .unwrap_or_else(|| self.mount_row(&source, index, key));
@@ -305,7 +324,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         for (key, gone) in kept {
             source.forget_row(key);
-            gone.forget_layout(layouts);
+            gone.forget_layout(layouts, &mut self.requests_of_the_gone);
         }
         let size = Size::new(
             f32::mul_add(sizes.side_inset, -2.0, self.rect.size.width).max(0.0),
@@ -332,7 +351,7 @@ impl<A: Clone + 'static> Node<A> {
         row
     }
 
-    fn set_part(&mut self, part: u64) {
+    pub(super) fn set_part(&mut self, part: u64) {
         self.part = part;
         for child in &mut self.children {
             child.set_part(part);

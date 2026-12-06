@@ -6,9 +6,10 @@ use host_contract::{
     ScrollerName, Scrolling,
 };
 use interface_kit::{
-    DrawContext, KitApp, KitParts, Length, ScrollViewOptions, Style, View, column, scroll_view,
+    DescribesControls, DrawContext, KitApp, KitParts, Length, Role, ScrollViewOptions, Style, View,
+    column, row, scroll_view, shown_when,
 };
-use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
+use reactive_values::{CheckSwitch, Reactive, set_check_switch, set_time_limit_clock};
 
 use crate::view_tree::{at, frame_at, rect, state, stopped_clock};
 
@@ -205,4 +206,166 @@ fn on_a_host_with_scrollers_the_scroll_view_describes_its_scroller_and_follows_i
         })]
     );
     assert_eq!(drawn(&frame)[1], Drawn::Layer(Vector::new(0.0, -60.0)));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HideAction {
+    Hide,
+}
+
+pub struct BoxesShown(bool);
+
+#[derive(Clone, Copy)]
+pub struct ShownValues {
+    shown: Reactive<bool>,
+}
+
+fn shown_values(model: &BoxesShown) -> ShownValues {
+    ShownValues {
+        shown: Reactive::new("boxes shown", model.0),
+    }
+}
+
+fn stamp_shown(model: &BoxesShown, values: ShownValues) {
+    values.shown.set(model.0);
+}
+
+const fn hide(_: BoxesShown, HideAction::Hide: HideAction) -> BoxesShown {
+    BoxesShown(false)
+}
+
+const fn hide_on_a_wake(_: &BoxesShown, event: &HostEvent) -> Option<HideAction> {
+    match event.kind {
+        HostEventKind::Wake => Some(HideAction::Hide),
+        _ => None,
+    }
+}
+
+fn boxes_in_view(_: ()) -> View<HideAction> {
+    scroll_view(
+        BOXES,
+        column((column(()).named("box 1").style(tall_box()).draw(fill_box),)),
+    )
+    .style(Style {
+        height: Length::Fixed(100.0),
+        ..Style::COLUMN
+    })
+}
+
+fn boxes_while_shown(values: ShownValues) -> View<HideAction> {
+    column((shown_when(values.shown, "boxes", (), boxes_in_view),))
+}
+
+#[test]
+fn a_scroll_view_that_leaves_the_tree_removes_its_host_s_scroller() {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = KitApp::new(KitParts {
+        model: BoxesShown(true),
+        make_values: shown_values,
+        stamp_values: stamp_shown,
+        root: boxes_while_shown,
+        apply: hide,
+        other_events: hide_on_a_wake,
+    });
+    let mut host_state = state(Size::new(200.0, 200.0), 1.0);
+    host_state.abilities.scrolling = Scrolling::HostScroller;
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
+    app.draw_frame(frame_at(0));
+    app.drain_requests(&mut Vec::new());
+
+    app.handle_event(at(10, HostEventKind::Wake));
+    app.draw_frame(frame_at(20));
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+
+    assert_eq!(
+        requests
+            .into_iter()
+            .filter(|request| matches!(
+                request,
+                HostRequest::SetScroller(_) | HostRequest::RemoveScroller(_)
+            ))
+            .collect::<Vec<_>>(),
+        vec![HostRequest::RemoveScroller(ScrollerName("boxes"))]
+    );
+}
+
+const SIDEWAYS: ScrollViewOptions = ScrollViewOptions {
+    scroller: ScrollerName("sideways boxes"),
+    axis: ScrollAxis::Horizontal,
+    scroll_bar: ScrollBar::Hidden,
+    line_length: 80.0,
+};
+
+const fn wide_box() -> Style {
+    Style {
+        width: Length::Fixed(80.0),
+        height: Length::Fixed(40.0),
+        ..Style::COLUMN
+    }
+}
+
+fn sideways_boxes(_: ()) -> View<Action> {
+    column((scroll_view(
+        SIDEWAYS,
+        row((
+            column(())
+                .named("box 1")
+                .style(wide_box())
+                .describe(Role::Button, "Box 1"),
+            column(())
+                .named("box 2")
+                .style(wide_box())
+                .describe(Role::Button, "Box 2"),
+            column(())
+                .named("box 3")
+                .style(wide_box())
+                .describe(Role::Button, "Box 3"),
+            column(())
+                .named("box 4")
+                .style(wide_box())
+                .describe(Role::Button, "Box 4"),
+            column(())
+                .named("box 5")
+                .style(wide_box())
+                .describe(Role::Button, "Box 5"),
+            column(())
+                .named("box 6")
+                .style(wide_box())
+                .describe(Role::Button, "Box 6"),
+        )),
+    )
+    .style(Style {
+        width: Length::Fixed(200.0),
+        height: Length::Fixed(40.0),
+        ..Style::ROW
+    }),))
+}
+
+#[test]
+fn a_view_scrolled_wholly_out_of_a_sideways_scroll_view_is_described_at_the_edge_it_left_by() {
+    let mut app = started(sideways_boxes, Scrolling::AppMomentum);
+    app.draw_frame(frame_at(0));
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Scroll(ScrollEvent {
+            delta: ScrollDelta::Lines(Vector::new(3.0, 0.0)),
+            phase: ScrollPhase::Wheel,
+            position: Point::new(100.0, 20.0),
+            modifiers: Modifiers::NONE,
+        }),
+    ));
+    app.draw_frame(frame_at(20));
+
+    assert_eq!(
+        app.control_descriptions()
+            .as_slice()
+            .iter()
+            .filter(|description| description.label == "Box 1" || description.label == "Box 4")
+            .map(|description| description.rect)
+            .collect::<Vec<_>>(),
+        vec![rect(0.0, 0.0, 0.0, 40.0), rect(0.0, 0.0, 80.0, 40.0)]
+    );
 }

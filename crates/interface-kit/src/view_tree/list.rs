@@ -19,8 +19,8 @@ use crate::view_tree::view::View;
 /// view.
 #[derive(Clone, Copy, Debug)]
 pub struct ListRows<A, D, P> {
-    /// The key of a row's data, the same for as long as the row means the same thing, and never 0, which is the
-    /// list's own part.
+    /// The key of a row's data, the same for as long as the row means the same thing, never 0, which is the list's
+    /// own part, and no other row's. A list whose rows in view break either panics naming the list and the key.
     pub key_of: fn(&D) -> u64,
     /// What every row is given besides its key and its data.
     pub props: P,

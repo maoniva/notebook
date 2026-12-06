@@ -1,13 +1,17 @@
 use std::cell::Cell;
 
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
-use host_contract::{App, HostEvent, HostEventKind, ScrollerName};
-use interface_kit::{DrawContext, KitApp, KitParts, ListLook, ListRows, View, column, list};
+use geometry::{Point, Rect, Size, Vector};
+use host_contract::{App, HostEvent, HostEventKind, PointerPhase, ScrollerName};
+use interface_kit::{
+    ControlId, DescribesControls, DrawContext, KitApp, KitParts, ListLook, ListRows, Role,
+    RowReveal, View, column, list, shown_when,
+};
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
 use crate::panic_message;
-use crate::scrolled_views::wheel_lines_at;
+use crate::scrolled_views::{Drawn, drawn, wheel_lines_at};
+use crate::support::mouse;
 use crate::view_tree::{at, frame_at, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,7 +57,7 @@ fn draw_row(row: &TestRow, context: &DrawContext, display_list: &mut DisplayList
     });
 }
 
-fn plain_row(_: u64, data: Reactive<TestRow>, _: NoProps) -> View<Action> {
+fn plain_row<A: 'static>(_: u64, data: Reactive<TestRow>, _: NoProps) -> View<A> {
     column(()).draw_from(data, draw_row)
 }
 
@@ -183,7 +187,11 @@ fn a_scroll_step_draws_only_the_row_coming_into_view() {
 fn rows_repeated_to_24_000_draw_the_same_views_again_per_scroll_step_as_240() {
     assert_eq!(
         drawn_again_per_scroll_step(24_000),
-        drawn_again_per_scroll_step(240)
+        vec![
+            vec!["rows row 7".to_owned()],
+            vec!["rows row 8".to_owned()],
+            vec!["rows row 9".to_owned()]
+        ]
     );
 }
 
@@ -229,6 +237,267 @@ fn a_row_s_handle_read_after_the_row_scrolled_away_panics_naming_the_list_and_th
 
     assert!(
         message.contains("after its scope `note list row 1` was dropped"),
+        "{message}"
+    );
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BadgeAction {
+    ShowBadges,
+}
+
+pub struct BadgesShown(bool);
+
+#[derive(Clone, Copy)]
+pub struct BadgeValues {
+    rows: Reactive<Vec<TestRow>>,
+    badges: Reactive<bool>,
+}
+
+fn badge_values(model: &BadgesShown) -> BadgeValues {
+    BadgeValues {
+        rows: Reactive::new("rows", (1..=3).map(|key| TestRow { key }).collect()),
+        badges: Reactive::new("badges shown", model.0),
+    }
+}
+
+fn stamp_badges(model: &BadgesShown, values: BadgeValues) {
+    values.badges.set(model.0);
+}
+
+const fn show_badges(_: BadgesShown, BadgeAction::ShowBadges: BadgeAction) -> BadgesShown {
+    BadgesShown(true)
+}
+
+const fn badges_on_a_pointer(_: &BadgesShown, event: &HostEvent) -> Option<BadgeAction> {
+    match event.kind {
+        HostEventKind::Pointer(_) => Some(BadgeAction::ShowBadges),
+        _ => None,
+    }
+}
+
+fn badge(_: ()) -> View<BadgeAction> {
+    column(()).named("badge").describe(Role::Button, "Badge")
+}
+
+fn row_with_a_badge(_: u64, _: Reactive<TestRow>, badges: Reactive<bool>) -> View<BadgeAction> {
+    column((shown_when(badges, "badge", (), badge),)).describe(Role::ListRow, "Row")
+}
+
+fn list_of_rows_with_badges(values: BadgeValues) -> View<BadgeAction> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |row| row.key,
+            props: values.badges,
+            set_up: row_with_a_badge,
+            on_press: None,
+            on_menu: None,
+        },
+        LOOK,
+    )
+}
+
+#[test]
+fn a_view_shown_in_a_row_after_the_row_was_set_up_is_described_as_a_part_of_that_row() {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = KitApp::new(KitParts {
+        model: BadgesShown(false),
+        make_values: badge_values,
+        stamp_values: stamp_badges,
+        root: list_of_rows_with_badges,
+        apply: show_badges,
+        other_events: badges_on_a_pointer,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(260.0, 300.0), 1.0)),
+    ));
+    app.draw_frame(frame_at(0));
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Move, 250.0, 290.0)),
+    ));
+    app.draw_frame(frame_at(20));
+
+    assert_eq!(
+        app.control_descriptions()
+            .as_slice()
+            .iter()
+            .filter(|description| description.label == "Badge")
+            .map(|description| description.id)
+            .collect::<Vec<_>>(),
+        vec![
+            ControlId::new("badge", 1),
+            ControlId::new("badge", 2),
+            ControlId::new("badge", 3)
+        ]
+    );
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RevealAction {
+    RevealRow20,
+    AddRows,
+}
+
+pub struct RevealModel {
+    count: u64,
+    reveal: Option<RowReveal>,
+}
+
+#[derive(Clone, Copy)]
+pub struct RevealValues {
+    rows: Reactive<Vec<TestRow>>,
+    reveal: Reactive<Option<RowReveal>>,
+}
+
+fn rows_of(model: &RevealModel) -> Vec<TestRow> {
+    (1..=model.count).map(|key| TestRow { key }).collect()
+}
+
+fn reveal_values(model: &RevealModel) -> RevealValues {
+    RevealValues {
+        rows: Reactive::new("rows", rows_of(model)),
+        reveal: Reactive::new("revealed row", model.reveal),
+    }
+}
+
+fn stamp_reveal(model: &RevealModel, values: RevealValues) {
+    values.rows.set(rows_of(model));
+    values.reveal.set(model.reveal);
+}
+
+const ROW_20: RowReveal = RowReveal { key: 20, asked: 1 };
+
+const fn apply_reveal(mut model: RevealModel, action: RevealAction) -> RevealModel {
+    match action {
+        RevealAction::RevealRow20 => model.reveal = Some(ROW_20),
+        RevealAction::AddRows => model.count = 30,
+    }
+    model
+}
+
+fn reveal_on_a_press(_: &RevealModel, event: &HostEvent) -> Option<RevealAction> {
+    match &event.kind {
+        HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
+            Some(RevealAction::RevealRow20)
+        }
+        HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Up => {
+            Some(RevealAction::AddRows)
+        }
+        _ => None,
+    }
+}
+
+fn revealing_list(values: RevealValues) -> View<RevealAction> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |row| row.key,
+            props: NoProps,
+            set_up: plain_row,
+            on_press: None,
+            on_menu: None,
+        },
+        LOOK,
+    )
+    .revealed_row(values.reveal)
+}
+
+fn revealing_app(model: RevealModel) -> KitApp<RevealModel, RevealValues, RevealAction> {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = KitApp::new(KitParts {
+        model,
+        make_values: reveal_values,
+        stamp_values: stamp_reveal,
+        root: revealing_list,
+        apply: apply_reveal,
+        other_events: reveal_on_a_press,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(260.0, 300.0), 1.0)),
+    ));
+    app
+}
+
+fn content_layer_offset(frame: &host_contract::Frame) -> Option<Vector> {
+    drawn(frame).into_iter().find_map(|drawn| match drawn {
+        Drawn::Layer(offset) => Some(offset),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_row_asked_to_be_revealed_before_it_is_among_the_rows_is_revealed_once_it_is() {
+    let mut app = revealing_app(RevealModel {
+        count: 10,
+        reveal: None,
+    });
+    app.draw_frame(frame_at(0));
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 250.0, 290.0)),
+    ));
+    app.draw_frame(frame_at(20));
+    app.handle_event(at(
+        30,
+        HostEventKind::Pointer(mouse(PointerPhase::Up, 250.0, 290.0)),
+    ));
+    app.draw_frame(frame_at(40));
+    let frame = app.draw_frame(frame_at(1_000));
+
+    assert_eq!(content_layer_offset(&frame), Some(Vector::new(0.0, -870.0)));
+}
+
+#[test]
+fn a_row_asked_to_be_revealed_when_the_app_starts_is_revealed() {
+    let mut app = revealing_app(RevealModel {
+        count: 30,
+        reveal: Some(ROW_20),
+    });
+    app.draw_frame(frame_at(0));
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Move, 250.0, 290.0)),
+    ));
+    app.draw_frame(frame_at(20));
+    let frame = app.draw_frame(frame_at(1_000));
+
+    assert_eq!(content_layer_offset(&frame), Some(Vector::new(0.0, -870.0)));
+}
+
+fn list_of_one_key(values: Values) -> View<Action> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |_| 7,
+            props: NoProps,
+            set_up: plain_row,
+            on_press: None,
+            on_menu: None,
+        },
+        LOOK,
+    )
+}
+
+#[test]
+fn a_list_whose_rows_in_view_repeat_a_key_panics_naming_the_list_and_the_key() {
+    let message = panic_message(|| {
+        let mut app = started(240, list_of_one_key);
+        app.draw_frame(frame_at(0));
+    });
+
+    assert!(
+        message.contains("the list `rows` has two rows of the key 7"),
         "{message}"
     );
 }

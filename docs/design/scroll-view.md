@@ -151,7 +151,8 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A>;
   offers the host's state and its wakes to every one. With `AppMomentum` a scroll view takes the wheel's, the
   trackpad's and a finger's scrolling that start over it, under the gesture rule below; with `HostScroller` it sends
   `SetScroller` whenever its place changes and follows `ScrollerMoved` for its own name. A scroll a scroll view took
-  goes to no view.
+  goes to no view. A scroll view mounted after the host started learns who makes the momentum when it is first
+  placed, and one that leaves the tree, with its `shown_when` or its list's row, sends `RemoveScroller`.
 - **Frames and wakes.** Before each frame the kit moves every scroll view's momentum on to the frame's time. Their
   requests go out with the app's, and the kit asks the host for the earliest of their wakes, since a `WakeAt`
   replaces the one before.
@@ -262,6 +263,9 @@ area and whose content length is the notebook height with its margins. On top of
   row does not hide the toolbar it is in.
 
 ## The toolbar's row on it
+
+This section and the next describe the toolbar's row and the notebook view on the kit's scroller, `ScrollView`, as
+tickets #103 and #104 built them; neither is on the view tree's scroll view yet (`docs/not-yet.md`).
 
 The row keeps laying out, hit testing and drawing its controls. Its own drag (`Press::dragging`, `scrolled`) goes,
 and a `ScrollView` named `toolbar row`, sideways, with no scroll bar, holds how far it is scrolled. The toolbar

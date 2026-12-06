@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{Haptic, HitKind, HostTime, KeyEvent};
+use host_contract::{Haptic, HitKind, HostRequest, HostTime, KeyEvent};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
@@ -64,6 +64,7 @@ pub struct Node<A> {
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
     main_control: bool,
+    requests_of_the_gone: Vec<HostRequest>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
@@ -223,6 +224,7 @@ impl<A: Clone + 'static> Node<A> {
             hover_shown: values.hover_shown,
             root_size: None,
             main_control: view.main_control,
+            requests_of_the_gone: Vec::new(),
             scope: view.scope,
             layout_id: None,
             layout_children: Vec::new(),

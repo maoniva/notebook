@@ -274,14 +274,17 @@ impl<A: Clone + 'static> Node<A> {
 }
 
 fn clipped_to(rect: Rect, region: Rect) -> Rect {
-    rect.overlap(region).unwrap_or_else(|| {
-        let top = rect
-            .origin
-            .y
-            .clamp(region.origin.y, region.origin.y + region.size.height);
-        Rect::new(
-            Point::new(rect.origin.x, top),
-            Size::new(rect.size.width, 0.0),
-        )
-    })
+    let left = region.origin.x;
+    let right = left + region.size.width;
+    let top = region.origin.y;
+    let bottom = top + region.size.height;
+    let start = Point::new(
+        rect.origin.x.clamp(left, right),
+        rect.origin.y.clamp(top, bottom),
+    );
+    let end = Point::new(
+        (rect.origin.x + rect.size.width).clamp(left, right),
+        (rect.origin.y + rect.size.height).clamp(top, bottom),
+    );
+    Rect::new(start, Size::new(end.x - start.x, end.y - start.y))
 }

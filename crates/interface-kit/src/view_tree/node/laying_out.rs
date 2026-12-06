@@ -1,5 +1,5 @@
 use geometry::{Point, Rect, Size};
-use host_contract::HostTime;
+use host_contract::{HostRequest, HostTime, Scrolling};
 use reactive_values::{Reactive, Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
@@ -8,7 +8,7 @@ use crate::view_tree::node::{Layouts, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// and the device pixels' scale.
+/// the device pixels' scale, and who makes the scrolling's momentum, once the host has said.
 #[derive(Clone, Copy, Debug)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -16,6 +16,7 @@ pub struct ParentPlace {
     pub layer_drawn: Point,
     pub shown: Rect,
     pub scale: f32,
+    pub scrolling: Option<Scrolling>,
 }
 
 impl ParentPlace {
@@ -41,16 +42,20 @@ impl<A: Clone + 'static> Node<A> {
         let shown = shown_when.shown.get();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
-            self.children
-                .push(Self::mount(view, frame_time, child_path(self.path, 0)));
+            let mut child = Self::mount(view, frame_time, child_path(self.path, 0));
+            child.set_part(self.part);
+            self.children.push(child);
         } else if !shown && let Some(child) = self.children.pop() {
-            child.forget_layout(layouts);
+            child.forget_layout(layouts, &mut self.requests_of_the_gone);
         }
     }
 
-    pub(super) fn forget_layout(&self, layouts: &mut Layouts) {
+    pub(super) fn forget_layout(&self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
         for child in &self.children {
-            child.forget_layout(layouts);
+            child.forget_layout(layouts, requests);
+        }
+        if let Some(scroller) = &self.scroller {
+            scroller.remove(requests);
         }
         if let Some(id) = self.layout_id {
             layouts
@@ -134,7 +139,10 @@ impl<A: Clone + 'static> Node<A> {
             let laid_out = layouts
                 .layout(content)
                 .expect("a mounted view's layout node is in the layout tree");
-            self.place_scroller(Size::new(laid_out.size.width, laid_out.size.height));
+            self.place_scroller(
+                Size::new(laid_out.size.width, laid_out.size.height),
+                parent.scrolling,
+            );
         }
         let inside = ParentPlace {
             origin: self.rect.origin,
@@ -153,6 +161,7 @@ impl<A: Clone + 'static> Node<A> {
                 parent.shown
             },
             scale: parent.scale,
+            scrolling: parent.scrolling,
         };
         if self.rows.is_some() {
             self.place_rows(layouts, inside);

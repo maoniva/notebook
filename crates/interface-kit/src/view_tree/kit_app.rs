@@ -303,6 +303,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 layer_drawn: origin,
                 shown: Rect::new(origin, area),
                 scale,
+                scrolling: self.state.map(|state| state.abilities.scrolling),
             },
         );
     }
@@ -348,7 +349,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         for action in self.requests.take_actions() {
             self.apply_action(action);
         }
-        self.tree.take_reveals(event.time);
         self.show_focus();
         if revision() != revision_before {
             self.want_frame();
@@ -356,6 +356,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
                 self.lay_out(state.area.size, state.area.scale.0);
             }
         }
+        self.tree.take_reveals(event.time);
         outcome
     }
 
