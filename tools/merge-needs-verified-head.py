@@ -28,6 +28,7 @@ query=@merge.graphql`; a merge through `curl` or the website; and a head verifie
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -63,6 +64,13 @@ class Refusal(Exception):
     """Why a merge is refused."""
 
 
+def environment_of_folder_repository() -> dict[str, str]:
+    """This process's environment without the variables that point git at one repository, which git hands a hook,
+    so that git finds the repository of the folder it runs in."""
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], check=True, capture_output=True, text=True)
+    return {name: value for name, value in os.environ.items() if name not in local.stdout.split()}
+
+
 def verified_heads(folder: str) -> set[str]:
     """The heads verify has passed on, from the common git folder of the repository at the folder."""
     found = subprocess.run(
@@ -70,6 +78,7 @@ def verified_heads(folder: str) -> set[str]:
         capture_output=True,
         text=True,
         cwd=folder,
+        env=environment_of_folder_repository(),
     )
     if found.returncode != 0:
         raise Refusal("cannot find the repository's git folder, so whether verify passed is unknown")

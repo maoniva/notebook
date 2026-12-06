@@ -47,6 +47,7 @@ pub fn run(app: Box<dyn App>, options: IosOptions) -> ! {
         waiting.replace(Some(WaitingLaunch {
             launch: Launch {
                 app,
+                first_use: options.first_use,
                 timing: Timing { started, frame_log },
             },
             renderer_preparation,

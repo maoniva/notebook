@@ -517,6 +517,40 @@ them in each run, and not the test draw.
 - The same 33 refreshes went without a frame in every run, so they come from the pass's steps rather than from
   noise; which steps was not looked into.
 
+### A first use in the simulator with the app's views warmed up
+
+Measured on 6 December 2026 by #508 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by
+`tools/measuring-simulator.sh 3` and `tools/measuring-simulator.sh 3 later`, each with `NOTEBOOK_FIRST_USE` set to
+`nothing` and to `warm-up`: the measuring build driving itself through its whole pass, built in release, Skia on
+Metal, the large generated library. A run after an install is installed for it and uninstalled after, so that Metal's
+cache in the app's container starts empty; a later run launches a bundle installed once and launched once through a
+pass that is not counted. The iOS host warms up as the macOS host does, once its first frame is presented, one of the
+app's 24 views a step from a run loop source while the scroll view is settled, its scene seen, and the app wants no
+layout and no frame, each drawn off the screen into a texture like the layer's at the view's size and scale. Each
+cell lists each run's slowest frame on the main thread, the app's part and the drawing there; the first pan to the
+notes sidebar, its first opening, was the slowest frame of every run after an install.
+
+| Arrangement | Launch | The notes sidebar's first opening | Slowest frame after the first | Cold open | Slowest warm-up step |
+|---|---|---|---|---|---|
+| Nothing | After an install | 265.2, 254.1, 254.6 ms | the same | 1504.4, 1029.4, 1033.6 ms | none taken |
+| Nothing | Later | 10.8, 11.8, 10.7 ms | 12.9, 12.4, 10.7 ms | 554.7, 556.6, 561.3 ms | none taken |
+| The warm-up | After an install | 48.6, 47.0, 47.9 ms | the same | 1217.1, 1042.3, 1042.1 ms | 494.3, 454.1, 459.2 ms |
+| The warm-up | Later | 6.8, 7.2, 6.9 ms | 9.0, 11.9, 9.8 ms | 588.8, 567.2, 552.9 ms | 11.7, 12.1, 11.8 ms |
+
+- Every run held both of the simulator's frame budgets: 95 in 100 frames drew within 4.480 to 4.877 ms, and at most
+  44 of 2237 refreshes that wanted a frame got none.
+- After an install the warm-up takes the notes sidebar's first opening from about 255 ms to about 48 ms, which is
+  still over two refreshes (33.3 ms), so it does not hold a first use without a stutter in the simulator, and no
+  budget is set for one (`docs/not-yet.md`). The warm-up is kept, `FirstUseArrangement::KEPT` as on Linux and the
+  Mac, since it takes away four fifths of that frame.
+- A step blocks the main thread while it draws, so a touch that lands during it waits. After an install the steps
+  took 615 to 670 ms in all, between 0.8 and 2.1 s after the program started, almost all of it in two views: the
+  last, the controls over the open notes sidebar hovered, held and on, 454 to 494 ms, and the one before it, the new
+  note control, 131 to 146 ms. The other 22 views took 1 to 4 ms each, about what a view already compiled takes; 20 of
+  them are the sidebars' slides of Linux and the Mac, and whether those show on iOS what a pan of the strip shows is
+  not checked. On a later launch the steps took 42 to 44 ms in all, the slowest 12.1 ms.
+- A simulator is not a phone: no run on the iPhone measured a first use, which the owner tries on the phone.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the

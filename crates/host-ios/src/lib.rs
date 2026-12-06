@@ -35,6 +35,7 @@ mod refresh_rate;
 mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
+mod scroll_view_activity;
 #[cfg(target_os = "ios")]
 mod text_input_view;
 
@@ -50,9 +51,9 @@ pub use caret_tap::{
     DOUBLE_TAP_INTERVAL, FingerPoint,
 };
 pub use edge_scrolling::{
-    EdgeScrollRules, EdgeScrolling, FLOATING_CARET_BOTTOM_BAND, FLOATING_CARET_BOTTOM_SPEEDS,
-    FLOATING_CARET_EDGE_RULES, FLOATING_CARET_TOP_BAND, FLOATING_CARET_TOP_SPEEDS,
-    HANDLE_BOTTOM_REACH, HANDLE_EDGE_RULES, HANDLE_EDGE_SCROLL_SPEEDS, HANDLE_TOP_BAND, SeenSpan,
+    EdgeScrollRules, EdgeScrolling, FLOATING_CARET_BOTTOM_BAND, FLOATING_CARET_EDGE_RULES,
+    FLOATING_CARET_TOP_BAND, HANDLE_BOTTOM_REACH, HANDLE_EDGE_RULES, HANDLE_EDGE_SCROLL_SPEEDS,
+    HANDLE_TOP_BAND, SeenSpan,
 };
 pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
@@ -69,6 +70,7 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
+pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
 use std::path::PathBuf;
 use std::time::Instant;
 pub use typing_turn::TypingTurn;
@@ -105,8 +107,10 @@ pub struct IosOptions {
     /// When given, what is told of the app's scene when it connects, such as a tool that drives a text input
     /// scenario. A program that ships gives none.
     pub scene_watcher: Option<Box<dyn SceneWatcher>>,
-    /// What the host does so that the first frames draw without a stutter. The iOS host does not warm up yet, and
-    /// Skia keeps no compiled pipelines on Metal, so it is not read (`docs/not-yet.md`).
+    /// What the host does so that the first frames draw without a stutter: whether it warms up with the app's
+    /// views once the first frame is presented, one view a step while the scroll view is settled
+    /// ([`ScrollViewActivity`]). Skia keeps no compiled pipelines on Metal, so `keep_pipelines` is not read
+    /// (`docs/not-yet.md`).
     pub first_use: FirstUse,
 }
 
