@@ -193,9 +193,11 @@ scroll whose point lies in it, given in its own coordinates, whether a press giv
 to a service it asked for, and its descriptions, in its own coordinates. A key, a scroll and a reply are given a
 `LeafContext`, through which the leaf sends the app an action (`send`), asks the host for a service (`ask`, which
 gives the request's id), or asks for something with no reply, such as a scroller (`request`), whose region the kit
-moves from the leaf's own coordinates into the app area. The kit gives its own services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked: a reply to one of
-its ids goes to that leaf, if it is still mounted, and is taken whether or not it is; any other host event goes on to
-the wrapped controls, the views and the app's `other_events`. The pointer and the text input document come with the
+moves from the leaf's own coordinates into the app area; no other request's places are moved. The kit gives its own
+services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked and where it was
+then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place, and is taken
+whether or not it is; any other host event goes on to the wrapped controls, the views and the app's
+`other_events`. The pointer and the text input document come with the
 first leaf that takes them (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through
 `text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and measures it again.
 
@@ -237,17 +239,20 @@ app area's size.
   and whose stops are the views' and leaves' descriptions in tree order, without the wrapped controls'. Tab from a
   main control that is not described moves as from any control but the text area, and Tab with no stop to move to is
   not taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the
-  focused control: its leaf, then its `on_key`, then, for Return or Space, its press; then up through the views around
-  it, each its leaf and then its `on_key`; then to `other_events`. A key the focused view took draws the focus. A press
-  of the primary button stops drawing the focus, and a leaf under it that takes the focus gets it. A scroll that no
+  focused control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then,
+  for Return or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to
+  `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab,
+  Escape off the main control, or Left and Right in a group of buttons. A key the focused view took draws the focus.
+  A press of the primary button stops drawing the focus, and when no wrapped control took it and the topmost view
+  under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no
   wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds whether it
   describes the focused control and whether its ring shows, as reactive values that the kit writes after each event
   and before each frame; the ring shows while the focus is drawn and off the main control, around the whole view, for
   any role but a list, and is drawn after the view's own drawing, so moving the focus draws again only the two views
   it moved between. A view's drawing reads whether it is focused through `DrawContext::focused`. A press with
   `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are played to
-  play it, and the reply is dropped. Two described views of one name panic in a debug build when the kit gathers the
-  focus's stops.
+  play it, and the reply is dropped. Two described views of one name, or a view inside the root with the root's name,
+  panic in a debug build when the kit gathers the views' descriptions.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
   first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.

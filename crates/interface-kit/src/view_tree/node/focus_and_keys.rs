@@ -21,12 +21,12 @@ pub enum KeyTaken {
     ByViewAround,
 }
 
-/// Which descriptions the kit gathers: the views' and leaves' alone, which are the keyboard focus's stops, or every
-/// one, the wrapped controls' too.
+/// Which descriptions the kit gathers: the views' and leaves' alone, among which the keyboard's focus finds its
+/// stops, or every one, the wrapped controls' too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Described {
     /// The views' and the leaves'.
-    FocusStops,
+    ViewsAndLeaves,
     /// The views', the leaves' and the wrapped controls'.
     Everything,
 }
@@ -38,22 +38,37 @@ enum KeyReach {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// The control of the topmost leaf under `point` that a press gives the keyboard's focus, the first it describes.
+    /// The control a press at `point` gives the keyboard's focus, the first that its leaf describes, when the topmost
+    /// view under `point` that takes the pointer is a leaf that takes the focus; none when a view over it, with a
+    /// press, a hit kind or a wrapped control, takes the pointer there.
     pub fn focus_taker_at(&self, point: Point) -> Option<ControlId> {
         if !self.rect.contains(point) {
             return None;
         }
-        self.children
+        if let Some(topmost) = self
+            .children
             .iter()
             .rev()
-            .find_map(|child| child.focus_taker_at(point))
-            .or_else(|| {
-                self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
-                self.leaf_descriptions()
-                    .as_slice()
-                    .first()
-                    .map(|description| description.id)
-            })
+            .find(|child| child.takes_pointer_at(point))
+        {
+            return topmost.focus_taker_at(point);
+        }
+        self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
+        self.leaf_descriptions()
+            .as_slice()
+            .first()
+            .map(|description| description.id)
+    }
+
+    /// Whether the view describes itself, so that the keyboard focus's main control is its own description.
+    pub const fn is_described(&self) -> bool {
+        self.description.is_some()
+    }
+
+    /// Offers `key` to this view as the focused one, for the root while the focus is on the main control and the root
+    /// is not described.
+    pub fn take_key_as_focused(&self, key: &KeyEvent, requests: &mut KitRequests<A>) -> bool {
+        self.take_key(key, KeyReach::Focused, requests)
     }
 
     fn leaf_descriptions(&self) -> ControlDescriptions {

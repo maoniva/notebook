@@ -39,8 +39,9 @@ pub struct KitParts<M, V, A> {
 /// out, routes events through it and draws it (`docs/design/components.md`).
 ///
 /// It holds the keyboard's focus, whose main control is the root view, by its name with part 0, and whose stops are
-/// the views described in tree order. A key goes to an open wrapped control first, then to the focus's own keys, then
-/// to the focused view and up through the views around it, then to the app's `other_events`.
+/// the views described in tree order. A key goes to every wrapped control first, the topmost first, then to the focus's
+/// own keys, then to the focused view, or the root while the focus is on the main control, and up through the views
+/// around it, then to the app's `other_events`.
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,
@@ -152,11 +153,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             return false;
         };
         self.focus.pointer_pressed();
-        if let Some(control) = self.tree.focus_taker_at(point) {
-            self.focus.move_to(control, FocusCause::Pointer);
-        }
         if taken_by_wrapped {
             return false;
+        }
+        if let Some(control) = self.tree.focus_taker_at(point) {
+            self.focus.move_to(control, FocusCause::Pointer);
         }
         let Some((action, haptic)) = self.tree.press_at(point) else {
             return false;
@@ -165,15 +166,26 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         true
     }
 
-    fn focus_stops(&self) -> ControlDescriptions {
+    fn views_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
         self.tree.describe(
             None,
             self.focus.focused(),
-            Described::FocusStops,
+            Described::ViewsAndLeaves,
             &mut descriptions,
         );
         let stops = descriptions.as_slice();
+        let main = self.focus.main();
+        let first_inside_root = usize::from(self.tree.is_described());
+        for description in stops.iter().skip(first_inside_root) {
+            debug_assert!(
+                description.id != main,
+                "a view inside the root describes the control `{}` part {}, the root's own id and the keyboard \
+                 focus's main control: a described view needs a name of its own",
+                main.control,
+                main.part
+            );
+        }
         for (place, description) in stops.iter().enumerate() {
             debug_assert!(
                 stops[..place]
@@ -189,7 +201,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 
     fn route_key(&mut self, key: &KeyEvent) -> bool {
         if self.focus.may_move_on(key) {
-            let stops = self.focus_stops();
+            let stops = self.views_descriptions();
             self.focus.keep_among(&stops);
             if self.focus.handle_key(key, &stops) {
                 return true;
@@ -204,6 +216,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 true
             }
             KeyTaken::ByViewAround => true,
+            KeyTaken::NotHere if self.focus.focused() == self.focus.main() => {
+                self.tree.take_key_as_focused(key, &mut self.requests)
+            }
             KeyTaken::NotHere | KeyTaken::Ignored => false,
         }
     }

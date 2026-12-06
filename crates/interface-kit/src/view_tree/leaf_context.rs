@@ -63,6 +63,17 @@ impl<A> KitRequests<A> {
         requests.append(&mut self.host_requests);
     }
 
+    pub(crate) fn ask_for(
+        &mut self,
+        leaf: &Rc<dyn Leaf<A>>,
+        place: Point,
+        service: ServiceRequest,
+    ) -> RequestId {
+        let id = self.ask(service);
+        self.askers.insert(id, (Rc::downgrade(leaf), place));
+        id
+    }
+
     pub(crate) fn ask(&mut self, service: ServiceRequest) -> RequestId {
         let id = RequestId(self.next_request_id);
         self.next_request_id += 1;
@@ -115,17 +126,14 @@ impl<'kit, A> LeafContext<'kit, A> {
     }
 
     /// Asks the host for a service, such as the clipboard or a haptic; the reply goes to this leaf's
-    /// [`Leaf::reply`] with the id returned.
+    /// [`Leaf::reply`] with the id returned, given a context at the leaf's place when it asked.
     pub fn ask(&mut self, service: ServiceRequest) -> RequestId {
-        let id = self.requests.ask(service);
-        self.requests
-            .askers
-            .insert(id, (Rc::downgrade(self.leaf), self.place));
-        id
+        self.requests.ask_for(self.leaf, self.place, service)
     }
 
     /// Asks the host for something that has no reply, such as a scroller, whose region is given in the leaf's own
-    /// coordinates and moved into the app area.
+    /// coordinates and moved into the app area. No other request's places are moved: a text input request's stay in
+    /// the leaf's coordinates (`docs/not-yet.md`).
     pub fn request(&mut self, mut request: HostRequest) {
         if let HostRequest::SetScroller(scroller) = &mut request {
             scroller.region = moved_to_place(scroller.region, self.place);

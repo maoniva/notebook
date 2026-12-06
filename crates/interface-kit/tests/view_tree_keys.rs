@@ -10,7 +10,8 @@ use host_contract::{
 };
 use interface_kit::{
     Alignment, ControlDescriptions, ControlId, ControlState, DescribesControls, DrawContext,
-    KitApp, KitParts, Leaf, LeafContext, Role, Style, View, button, column, leaf, row,
+    KitApp, KitParts, Leaf, LeafContext, Placing, Role, Style, View, WrappedControl, button,
+    column, leaf, row, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -24,6 +25,7 @@ pub enum Logged {
     App,
     Pasted(String),
     Scrolled(&'static str),
+    Reply,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -57,6 +59,7 @@ fn apply(mut model: Model, action: Logged) -> Model {
 fn app_keys(_: &Model, event: &HostEvent) -> Option<Logged> {
     match &event.kind {
         HostEventKind::Key(key) if key.key == Key::Character("n".to_owned()) => Some(Logged::App),
+        HostEventKind::ServiceReply { .. } => Some(Logged::Reply),
         _ => None,
     }
 }
@@ -305,13 +308,36 @@ fn a_key_goes_to_the_focused_view_then_up_through_its_parents_then_to_the_app_s_
 }
 
 #[test]
-fn a_key_with_the_focus_on_no_view_goes_to_the_app_s_actions_alone() {
+fn a_key_with_the_focus_on_the_main_control_goes_to_the_root_view_then_to_the_app_s_actions() {
     let mut app = started(nested_keys, Haptics::NotPlayed);
 
     press_key(&mut app, 10, letter("o"));
-    press_key(&mut app, 20, letter("n"));
+    press_key(&mut app, 20, letter("i"));
+    press_key(&mut app, 30, letter("n"));
 
-    assert_eq!(logged(&app), "App");
+    assert_eq!(logged(&app), "Key(\"outer\"), Key(\"outer\"), App");
+}
+
+fn root_named_as_a_view_inside(values: Values) -> View<Logged> {
+    column((
+        column(()).style(BUTTON).describe(Role::Button, "Inner"),
+        log_view(values),
+    ))
+}
+
+#[test]
+fn a_described_view_with_the_main_control_s_id_fails_when_the_kit_gathers_the_descriptions() {
+    let mut app = started(root_named_as_a_view_inside, Haptics::NotPlayed);
+
+    let message = crate::panic_message(|| {
+        press_key(&mut app, 10, tab());
+    });
+
+    assert_eq!(
+        message,
+        "a view inside the root describes the control `column` part 0, the root's own id and the keyboard focus's main \
+         control: a described view needs a name of its own"
+    );
 }
 
 thread_local! {
@@ -474,8 +500,8 @@ fn a_reply_the_kit_did_not_ask_for_goes_to_the_app_s_handler() {
         },
     ));
 
-    assert_eq!(outcome, EventOutcome::Ignored);
-    assert_eq!(logged(&app), "nothing");
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(logged(&app), "Reply");
 }
 
 const fn scroll_at(x: f32, y: f32) -> HostEventKind {
@@ -567,6 +593,118 @@ fn return_on_a_focused_view_with_a_haptic_plays_it_as_a_press_of_the_pointer_doe
         vec![ServiceRequest::PlayHaptic(Haptic::Armed)]
     );
     assert_eq!(logged(&app), "Pressed(\"arm\")");
+}
+
+#[test]
+fn the_reply_to_the_kit_s_own_haptic_is_taken_and_never_reaches_the_app_s_handler() {
+    let mut app = started(haptic_button, Haptics::Played);
+    press_pointer(&mut app, 10, 10.0, 10.0);
+
+    let outcome = app.handle_event(at(
+        20,
+        HostEventKind::ServiceReply {
+            id: RequestId(1 << 32),
+            result: ServiceResult::HapticPlayed,
+        },
+    ));
+
+    assert_eq!(outcome, EventOutcome::Handled);
+    assert_eq!(logged(&app), "Pressed(\"arm\")");
+}
+
+struct Field {
+    name: &'static str,
+}
+
+impl Leaf<Logged> for Field {
+    fn measure(&self) -> Size {
+        Size::new(50.0, 20.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn takes_focus(&self) -> bool {
+        true
+    }
+
+    fn describe(&self, descriptions: &mut ControlDescriptions) {
+        descriptions.push(interface_kit::ControlDescription {
+            id: ControlId::new(self.name, 0),
+            parent: None,
+            role: Role::TextField,
+            label: self.name.to_owned(),
+            value: None,
+            rect: rect(0.0, 0.0, 50.0, 20.0),
+            states: interface_kit::ControlStates::NONE,
+            place_in_set: None,
+            problem: None,
+        });
+    }
+}
+
+struct PressTaker;
+
+impl WrappedControl for PressTaker {
+    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+        match &event.kind {
+            HostEventKind::Pointer(pointer)
+                if pointer.position.x >= 0.0
+                    && pointer.position.x < 25.0
+                    && pointer.position.y >= 0.0
+                    && pointer.position.y < 20.0 =>
+            {
+                EventOutcome::Handled
+            }
+            _ => EventOutcome::Ignored,
+        }
+    }
+
+    fn draw(&mut self, _: &mut DisplayList) {}
+
+    fn hit_kind(&self, _: Point) -> host_contract::HitKind {
+        host_contract::HitKind::Background
+    }
+
+    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
+}
+
+fn covered_fields(values: Values) -> View<Logged> {
+    column((
+        row((
+            leaf("first field", Field { name: "first" }),
+            leaf("second field", Field { name: "second" }),
+        )),
+        column(())
+            .style(Style {
+                placing: Placing::At(Point::new(25.0, 0.0)),
+                ..sized(25.0, 20.0)
+            })
+            .on_press(Logged::Pressed("cover")),
+        wrapped("press taker", PressTaker).style(Style {
+            placing: Placing::At(Point::new(75.0, 0.0)),
+            ..sized(25.0, 20.0)
+        }),
+        log_view(values),
+    ))
+}
+
+#[test]
+fn a_press_gives_the_focus_to_a_leaf_that_takes_it_only_when_nothing_over_the_leaf_took_the_press()
+{
+    let mut app = started(covered_fields, Haptics::NotPlayed);
+    let mut focus_after_each_press = Vec::new();
+
+    for (millis, x) in [(10, 60.0), (20, 40.0), (30, 10.0), (40, 80.0)] {
+        app.draw_frame(frame_at(millis - 5));
+        press_pointer(&mut app, millis, x, 10.0);
+        focus_after_each_press.push(focused(&app.control_descriptions()));
+    }
+
+    assert_eq!(
+        focus_after_each_press,
+        vec![vec!["second"], vec!["second"], vec!["first"], vec!["first"]]
+    );
+    assert_eq!(logged(&app), "Pressed(\"cover\")");
 }
 
 fn same_names(values: Values) -> View<Logged> {

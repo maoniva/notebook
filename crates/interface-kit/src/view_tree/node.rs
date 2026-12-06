@@ -344,6 +344,7 @@ impl<A: Clone + 'static> Node<A> {
             && (self.press.is_some()
                 || self.hit_kind.is_some()
                 || self.wrapped.is_some()
+                || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus())
                 || self
                     .children
                     .iter()
