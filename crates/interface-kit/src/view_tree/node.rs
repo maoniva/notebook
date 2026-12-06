@@ -333,16 +333,31 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     pub(super) fn takes_pointer_at(&self, point: Point) -> bool {
-        !self.is_hidden()
-            && self.rect.contains(point)
-            && (self.press.is_some()
-                || self.hit_kind.is_some()
-                || self.wrapped.is_some()
-                || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus())
-                || self
-                    .children
-                    .iter()
-                    .any(|child| child.takes_pointer_at(point)))
+        self.pointer_taken_at(point) == Some(true)
+    }
+
+    fn pointer_taken_at(&self, point: Point) -> Option<bool> {
+        if self.is_hidden() || !self.rect.contains(point) {
+            return None;
+        }
+        if self.hit_kind == Some(HitKind::Background) {
+            return Some(false);
+        }
+        if let Some(taken) = self
+            .children
+            .iter()
+            .rev()
+            .find_map(|child| child.pointer_taken_at(point))
+        {
+            return Some(taken);
+        }
+        (self.press.is_some()
+            || self.hit_kind.is_some()
+            || self.wrapped.as_ref().is_some_and(|wrapped| {
+                wrapped.hit_kind(self.in_own_coordinates(point)) != HitKind::Background
+            })
+            || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus()))
+        .then_some(true)
     }
 
     /// The action of the topmost view under `point` that takes a press, and the haptic it plays with it: the children
@@ -418,6 +433,10 @@ impl<A: Clone + 'static> Node<A> {
                 .iter()
                 .all(|value| value.state() != AnimatedState::Moving)
             && self.list.as_ref().is_none_or(NodeList::is_still)
+            && self
+                .rows
+                .as_ref()
+                .is_none_or(|rows| !rows.glides_at(self.frame_time.get_untracked_for_kit()))
             && self.children.iter().all(Self::is_still)
     }
 

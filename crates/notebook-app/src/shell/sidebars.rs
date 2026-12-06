@@ -1,8 +1,8 @@
 use drawing::{Colour, DisplayList};
 use geometry::{Rect, pixels_from_whole, whole_pixels_at_most, whole_pixels_nearest};
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, HostTime, PointerEvent,
-    PointerKind, PointerPhase, PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
+    EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
+    PointerShape, ScrollDelta, ScrollEvent, ScrollPhase,
 };
 use interface_kit::{
     OpenSidebars as OpenSides, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars,
@@ -230,13 +230,6 @@ impl NotebookShell {
         if self.info_sidebar_takes_pointer(pointer, time) {
             return Some(EventOutcome::Handled);
         }
-        let event = HostEvent {
-            time,
-            kind: HostEventKind::Pointer(*pointer),
-        };
-        if let Some(outcome) = self.note_list_takes_event(&event) {
-            return Some(outcome);
-        }
         let sidebars = self.sidebars.sidebars.as_mut()?;
         let widths = sidebars.widths();
         let response = sidebars.handle_pointer(pointer, time);
@@ -352,13 +345,11 @@ impl NotebookShell {
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
             self.draw_strip(paper, display_list);
-            self.draw_note_list(paper, display_list);
             self.draw_info_sidebar(display_list);
             return;
         };
         let mut notes = DisplayList::new();
         sidebars.draw_panel(SidebarSide::Left, paper, &mut notes);
-        self.draw_note_list(paper, &mut notes);
         self.draw_faded_chrome(ChromeRegion::Sidebar(Sidebar::Notes), notes, display_list);
         let mut info = DisplayList::new();
         sidebars.draw_panel(SidebarSide::Right, paper, &mut info);

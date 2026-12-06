@@ -128,6 +128,7 @@ pub struct NotebookShell {
     sidebars: ShownSidebars,
     keyboard_focus: interface_kit::KeyboardFocus,
     views_described: interface_kit::ControlDescriptions,
+    note_list_offset: Option<reactive_values::Reactive<f64>>,
     sidebars_at_first_launch: notebook_editor::OpenSidebars,
     keyboard_room: u32,
     input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
@@ -190,6 +191,7 @@ impl NotebookShell {
             sidebars: ShownSidebars::default(),
             keyboard_focus: interface_kit::KeyboardFocus::new(keyboard_focus::NOTEBOOK_VIEW),
             views_described: interface_kit::ControlDescriptions::default(),
+            note_list_offset: None,
             sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
             keyboard_room: 0,
             input_viewport_place: None,
@@ -333,11 +335,6 @@ impl NotebookShell {
             return Some(outcome);
         }
         if let Some(outcome) = self.search_field_takes_event(event) {
-            return Some(outcome);
-        }
-        if !matches!(event.kind, HostEventKind::Wake)
-            && let Some(outcome) = self.note_list_takes_event(event)
-        {
             return Some(outcome);
         }
         self.take_scroller_move(event)

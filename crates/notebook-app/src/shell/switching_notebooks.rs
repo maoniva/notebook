@@ -28,11 +28,7 @@ impl NotebookShell {
         self.layouts.clear();
         self.far_read_place = None;
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
-            note_list.follow_note_read(
-                None,
-                notebook_notes_sidebar::NoteListRows::Notes(&[]),
-                self.last_event_time,
-            );
+            note_list.follow_note_read(None, notebook_notes_sidebar::NoteListRows::Notes(&[]));
         }
         self.library.keep_current_notebook(notebook);
     }

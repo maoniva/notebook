@@ -5,7 +5,7 @@ use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase, ScrollerName};
 use interface_kit::{
     ControlId, ControlSizes, DescribesControls, DrawContext, KitApp, KitParts, ListLook, ListRows,
-    Role, RowReveal, View, column, list, shown_when,
+    Role, RowGlide, RowReveal, View, column, list, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
@@ -567,4 +567,167 @@ fn a_list_with_a_row_of_the_key_0_in_view_panics_naming_the_list() {
         message.contains("the list `rows` has a row of the key 0, which is the list's own part"),
         "{message}"
     );
+}
+
+pub struct RowsReversed(bool);
+
+fn rows_in_order(model: &RowsReversed) -> Vec<TestRow> {
+    let mut rows: Vec<TestRow> = (1..=3).map(|key| TestRow { key }).collect();
+    if model.0 {
+        rows.reverse();
+    }
+    rows
+}
+
+fn reversed_values(model: &RowsReversed) -> Values {
+    Values {
+        rows: Reactive::new("rows", rows_in_order(model)),
+    }
+}
+
+fn stamp_reversed(model: &RowsReversed, values: &Values) {
+    values.rows.set(rows_in_order(model));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reverse;
+
+const fn reverse(_: RowsReversed, _: Reverse) -> RowsReversed {
+    RowsReversed(true)
+}
+
+fn reverse_on_a_press(_: &RowsReversed, event: &HostEvent) -> Option<Reverse> {
+    matches!(&event.kind, HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down)
+        .then_some(Reverse)
+}
+
+fn reversed_list(values: &Values) -> View<Reverse> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |row| row.key,
+            props: NoProps,
+            set_up: plain_row,
+            on_press: None,
+            on_menu: None,
+        },
+        LOOK,
+    )
+}
+
+#[test]
+fn rows_that_change_order_are_drawn_in_their_new_places() {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = KitApp::new(KitParts {
+        model: RowsReversed(false),
+        make_values: reversed_values,
+        stamp_values: stamp_reversed,
+        root: reversed_list,
+        apply: reverse,
+        other_events: reverse_on_a_press,
+        keeps_last_frame: never_kept,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(260.0, 300.0), 1.0)),
+    ));
+    app.draw_frame(frame_at(0));
+
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 250.0, 290.0)),
+    ));
+    let frame = app.draw_frame(frame_at(20));
+
+    let mut fills = Vec::new();
+    row_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
+    assert_eq!(fills.len(), 3);
+}
+
+#[derive(Clone, Copy)]
+pub struct GlideValues {
+    rows: Reactive<Vec<TestRow>>,
+    glided: Reactive<Option<RowGlide>>,
+}
+
+pub struct GlideModel(Option<RowGlide>);
+
+fn glide_values(model: &GlideModel) -> GlideValues {
+    GlideValues {
+        rows: Reactive::new("rows", (1..=3).map(|key| TestRow { key }).collect()),
+        glided: Reactive::new("glided row", model.0),
+    }
+}
+
+fn stamp_glide(model: &GlideModel, values: &GlideValues) {
+    values.glided.set(model.0);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GlideRow3;
+
+const fn glide_row_3(_: GlideModel, _: GlideRow3) -> GlideModel {
+    GlideModel(Some(RowGlide {
+        key: 3,
+        started: host_contract::HostTime(std::time::Duration::from_millis(10)),
+    }))
+}
+
+fn glide_on_a_press(_: &GlideModel, event: &HostEvent) -> Option<GlideRow3> {
+    matches!(&event.kind, HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down)
+        .then_some(GlideRow3)
+}
+
+fn gliding_list(values: &GlideValues) -> View<GlideRow3> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |row| row.key,
+            props: NoProps,
+            set_up: plain_row,
+            on_press: None,
+            on_menu: None,
+        },
+        LOOK,
+    )
+    .glided_row(values.glided)
+}
+
+fn lowest_row_top(frame: &host_contract::Frame) -> f32 {
+    let mut fills = Vec::new();
+    row_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
+    fills.iter().map(|fill| fill.origin.y).fold(0.0, f32::max)
+}
+
+#[test]
+fn a_glided_row_rises_into_its_place_from_one_row_below_over_180_ms_easing_out() {
+    set_time_limit_clock(stopped_clock);
+    set_check_switch(CheckSwitch::On);
+    let mut app = KitApp::new(KitParts {
+        model: GlideModel(None),
+        make_values: glide_values,
+        stamp_values: stamp_glide,
+        root: gliding_list,
+        apply: glide_row_3,
+        other_events: glide_on_a_press,
+        keeps_last_frame: never_kept,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(260.0, 300.0), 1.0)),
+    ));
+    app.draw_frame(frame_at(0));
+    app.handle_event(at(
+        10,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 250.0, 290.0)),
+    ));
+
+    let tops = [10, 100, 190].map(|millis| lowest_row_top(&app.draw_frame(frame_at(millis))));
+    let still = app.draw_frame(frame_at(400));
+
+    assert_eq!(tops, [182.0, 131.0, 124.0]);
+    assert_eq!(lowest_row_top(&still), 124.0);
 }

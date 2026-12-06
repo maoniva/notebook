@@ -1,17 +1,46 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use text_layout::{Fonts, TextColours};
+use text_layout::{Fonts, ParagraphLayout, TextColours};
 
 use super::drawing::tab_path;
 use super::row_lines::build_row;
 use super::{ListRow, RowAction, RowActionShows};
 use crate::{ControlSizes, Theme};
 
+/// A list row's lines laid out at a row's width, cut with an ellipsis where they would reach its actions: the first
+/// line plain and in bold, for the marked row, and the second.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListRowLines {
+    first: ParagraphLayout,
+    first_marked: ParagraphLayout,
+    second: Option<ParagraphLayout>,
+}
+
+impl ListRowLines {
+    /// `row`'s lines laid out for a row `row_width` wide in `theme`.
+    #[must_use]
+    pub fn lay_out(row: &ListRow, row_width: f32, fonts: &mut Fonts, theme: &Theme) -> Self {
+        let sizes = theme.sizes;
+        let line_width = f32::from(sizes.list_line_inset).mul_add(-2.0, row_width);
+        let line_width =
+            u16::try_from(geometry::whole_pixels_at_most(line_width).max(1)).unwrap_or(u16::MAX);
+        let room = line_width
+            .saturating_sub(actions_room(&row.actions, &sizes))
+            .max(1);
+        let built = build_row(row.clone(), room, fonts, theme);
+        Self {
+            first: built.first_line,
+            first_marked: built.first_line_marked,
+            second: built.second_line,
+        }
+    }
+}
+
 /// How a list's row shows, for a view of a row to draw it as a kit's list of rows of one height does.
 #[derive(Clone, Copy, Debug)]
 pub struct ListRowLook<'a> {
-    /// The row.
-    pub row: &'a ListRow,
+    /// The row's lines.
+    pub lines: &'a ListRowLines,
     /// Whether it is the marked row, which has a border open on its trailing side and its first line in bold.
     pub marked: bool,
     /// Whether the pointer is over it, which fills it.
@@ -26,9 +55,8 @@ pub struct ListRowLook<'a> {
 
 impl ListRowLook<'_> {
     /// Adds the row, of `size`, to a display list at its own origin: the marked row's border, or the fill while the
-    /// pointer is over it, then its lines, cut with an ellipsis where they would reach its actions. The actions are
-    /// left to views of their own, at [`list_row_action_places`].
-    pub fn draw(&self, size: Size, fonts: &mut Fonts, display_list: &mut DisplayList) {
+    /// pointer is over it, then its lines. The actions are left to views of their own, at [`list_row_action_places`].
+    pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
         let theme = self.theme;
         let sizes = theme.sizes;
         let rect = Rect::new(Point::new(0.0, 0.0), size);
@@ -42,13 +70,6 @@ impl ListRowLook<'_> {
                 colour: theme.hovered_fill,
             });
         }
-        let line_width = f32::from(sizes.list_line_inset).mul_add(-2.0, size.width);
-        let line_width =
-            u16::try_from(geometry::whole_pixels_at_most(line_width).max(1)).unwrap_or(u16::MAX);
-        let room = line_width
-            .saturating_sub(actions_room(&self.row.actions, &sizes))
-            .max(1);
-        let built = build_row(self.row.clone(), room, fonts, theme);
         let colours = |ink| TextColours {
             ink,
             highlight: theme.label_highlight,
@@ -56,16 +77,16 @@ impl ListRowLook<'_> {
         let left = f32::from(sizes.list_line_inset);
         let first_top = f32::from(sizes.list_line_top);
         let first = if self.marked {
-            &built.first_line_marked
+            &self.lines.first_marked
         } else {
-            &built.first_line
+            &self.lines.first
         };
         first.draw(
             Point::new(left, first_top),
             colours(theme.ink),
             display_list,
         );
-        if let Some(second) = built.second_line.as_ref() {
+        if let Some(second) = self.lines.second.as_ref() {
             let second_top = first_top
                 + f32::from(sizes.list_first_line.line_height)
                 + f32::from(sizes.list_line_gap);

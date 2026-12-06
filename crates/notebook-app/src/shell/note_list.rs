@@ -1,14 +1,15 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent};
-use interface_kit::{ControlDescriptions, ControlId, Eased, SidebarSide};
+use host_contract::{HostRequest, HostTime};
+use interface_kit::{ControlDescriptions, ControlId, Eased, RowReveal, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
-    NoteList, NoteListBands, NoteListPlace, NoteListRows, NotebookSwitcher, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarLook, NotesSidebarOnStrip, SearchField, SearchRow,
-    SwitcherLook, strip_trailing_gutter,
+    NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow, NoteRowPress,
+    NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarLook,
+    NotesSidebarOnStrip, SearchField, SearchRow, SwitcherLook, strip_trailing_gutter,
 };
+use reactive_values::{Reactive, Readable};
 
 use super::NotebookShell;
 use super::describing::Described;
@@ -24,11 +25,20 @@ impl NotebookShell {
     /// elsewhere.
     #[must_use]
     pub fn note_list_offset(&self) -> Option<f64> {
-        self.sidebars
-            .note_list
-            .as_ref()
+        self.note_list_offset
             .filter(|_| self.notes_sidebar_shows())
-            .map(NoteList::offset)
+            .map(|offset| offset.get())
+    }
+
+    /// The value the note list's views keep how far it has scrolled in, made for them.
+    pub fn keep_note_list_offset(&mut self) -> Reactive<f64> {
+        let offset = Reactive::new("note list offset", 0.0);
+        self.note_list_offset = Some(offset);
+        offset
+    }
+
+    pub(super) fn scrolled_note_list(&self) -> f64 {
+        self.note_list_offset.map_or(0.0, |offset| offset.get())
     }
 
     pub(super) fn make_note_list(&mut self, time: HostTime) {
@@ -36,19 +46,11 @@ impl NotebookShell {
             return;
         };
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let mut note_list = NoteList::new(
+        self.sidebars.note_list = Some(NoteList::new(
             theme,
             state.abilities.key_conventions,
             state.abilities.primary_pointer,
-        );
-        note_list.handle_event(
-            &HostEvent {
-                time,
-                kind: HostEventKind::StateChanged(state),
-            },
-            NoteListRows::Notes(&[]),
-        );
-        self.sidebars.note_list = Some(note_list);
+        ));
         self.sidebars.notes_sidebar_put_away = false;
         self.sidebars.notes_header = Some(NotesSidebarHeader::new(theme));
         self.sidebars.search_field = Some(SearchField::new(theme));
@@ -108,36 +110,95 @@ impl NotebookShell {
             rows.len(),
         );
         note_list.give_rows((rows, self.model.note_order()), now, &mut self.fonts);
-        note_list.follow_note_read(note_read, rows, time)
+        note_list.follow_note_read(note_read, rows)
     }
 
-    pub(super) fn note_list_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+    /// Takes a press on the note list, which its views sent: going to a note, or what a row's action, swipe or menu
+    /// asks.
+    pub fn press_note_row(&mut self, press: NoteRowPress) {
+        let time = self.last_event_time;
         let search_rows = self.search_rows();
         let rows = note_list_rows(
             &self.library,
             self.model.note_list_shows(),
             search_rows.as_deref(),
         );
-        let note_list = self.sidebars.note_list.as_mut()?;
-        let response = note_list.handle_event(event, rows);
-        if response.redraw {
-            self.requests.push(HostRequest::Frame);
-        }
-        if let Some(haptic) = response.haptic {
-            self.play_haptic(haptic);
-        }
-        let acted = response.action.is_some() || response.ask.is_some();
-        if let Some(action) = response.action {
+        let Some(answer) = self
+            .sidebars
+            .note_list
+            .as_ref()
+            .map(|note_list| note_list.answer(press, rows))
+        else {
+            return;
+        };
+        if let Some(action) = answer.action {
             self.end_composition_for_own_change();
-            self.apply_action(action, event.time);
+            self.apply_action(action, time);
         }
-        if let Some(ask) = response.ask {
-            self.take_note_list_ask(ask, event.time);
+        if let Some(ask) = answer.ask {
+            self.take_note_list_ask(ask, time);
         }
-        if response.redraw || acted {
-            self.keep_note_list_in_place(event.time);
+        self.keep_note_list_in_place(time);
+    }
+
+    /// The note list's rows, for its views.
+    #[must_use]
+    pub fn note_rows(&self) -> Vec<NoteRow> {
+        self.sidebars
+            .note_list
+            .as_ref()
+            .map_or_else(Vec::new, |note_list| note_list.rows().to_vec())
+    }
+
+    /// The key of the note list's marked row, for its views.
+    #[must_use]
+    pub fn marked_note_row(&self) -> Option<u64> {
+        self.sidebars.note_list.as_ref().and_then(NoteList::marked)
+    }
+
+    /// The note list's row its views reveal.
+    #[must_use]
+    pub fn revealed_note_row(&self) -> Option<RowReveal> {
+        self.sidebars
+            .note_list
+            .as_ref()
+            .and_then(NoteList::revealed)
+    }
+
+    /// The note list's row its views glide into its place.
+    #[must_use]
+    pub fn glided_note_row(&self) -> Option<interface_kit::RowGlide> {
+        self.sidebars.note_list.as_ref().and_then(NoteList::glided)
+    }
+
+    /// How the note list shows, for its views, with the strip's fades and the search field drawn over it.
+    #[must_use]
+    pub fn note_list_look(&self) -> NoteListLook {
+        let (Some(note_list), Some(state)) = (self.sidebars.note_list.as_ref(), self.host_state)
+        else {
+            return NoteListLook::not_started();
+        };
+        let paper = self.bounced_picture(state).theme.paper;
+        let mut over_list = DisplayList::new();
+        if self.notes_sidebar_shows() {
+            self.draw_strip_list_fades(paper, &mut over_list);
         }
-        response.taken.then_some(EventOutcome::Handled)
+        if let Some(field) = self.sidebars.search_field.as_ref() {
+            field.draw(&mut over_list);
+        }
+        let swipes = state.abilities.primary_pointer == host_contract::PointerKind::Finger;
+        note_list.look(
+            paper,
+            swipes,
+            notebook_notes_sidebar::NoteListOver {
+                drawn: over_list,
+                search_field: self
+                    .sidebars
+                    .search_field
+                    .as_ref()
+                    .and_then(notebook_notes_sidebar::SearchField::shown_rect),
+            },
+        )
     }
 
     /// Runs the press of New Note in the notes sidebar's header, which its views sent.
@@ -194,9 +255,6 @@ impl NotebookShell {
     }
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
-        if let Some(note_list) = self.sidebars.note_list.as_mut() {
-            note_list.advance(time);
-        }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
             switcher.advance(time);
         }
@@ -215,31 +273,9 @@ impl NotebookShell {
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time);
     }
 
-    pub(super) fn note_list_wake_at(&self) -> Option<HostTime> {
-        self.sidebars.note_list.as_ref().and_then(NoteList::wake_at)
-    }
-
     pub(super) fn drain_note_list_requests(&mut self) {
-        if let Some(note_list) = self.sidebars.note_list.as_mut() {
-            note_list.drain_requests(&mut self.requests);
-        }
         if let Some(menu) = self.sidebars.note_row_menu.as_mut() {
             menu.drain_requests(&mut self.requests);
-        }
-    }
-
-    pub(super) fn draw_note_list(&self, paper: Colour, display_list: &mut DisplayList) {
-        if let Some(note_list) = self
-            .sidebars
-            .note_list
-            .as_ref()
-            .filter(|_| self.notes_sidebar_shows())
-        {
-            note_list.draw(paper, display_list);
-            self.draw_strip_list_fades(paper, display_list);
-        }
-        if let Some(field) = self.sidebars.search_field.as_ref() {
-            field.draw(display_list);
         }
     }
 
@@ -285,14 +321,6 @@ impl NotebookShell {
         if let Some(field) = self.sidebars.search_field.as_ref() {
             field.describe(sidebar, descriptions);
         }
-        if let Some(note_list) = self
-            .sidebars
-            .note_list
-            .as_ref()
-            .filter(|_| self.notes_sidebar_shows())
-        {
-            note_list.describe(sidebar, descriptions);
-        }
         if let Some(menu) = self.sidebars.note_row_menu.as_ref() {
             menu.describe(sidebar, descriptions);
         }
@@ -324,11 +352,7 @@ impl NotebookShell {
                 .button_place(SidebarSide::Left)
                 .map(|button| button.origin.y)
         });
-        let scrolled = self
-            .sidebars
-            .note_list
-            .as_ref()
-            .map_or(0.0, NoteList::offset);
+        let scrolled = self.scrolled_note_list();
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             match buttons_top.filter(|_| shows) {
                 _ if !shows => header.hide(time),
@@ -388,13 +412,6 @@ impl NotebookShell {
             keyboard: geometry::pixels_from_f64(rising.value(time)),
             trailing_gutter: strip_trailing_gutter(&theme_for(state)),
         })
-    }
-
-    pub(super) fn note_list_claims_finger(&self, pointer: &PointerEvent) -> bool {
-        self.sidebars
-            .note_list
-            .as_ref()
-            .is_some_and(|note_list| note_list.finger_leans_into_swipe(pointer))
     }
 
     fn notes_sidebar_shows(&self) -> bool {

@@ -6,6 +6,31 @@ use super::{NO_DELETED_NOTES, NO_MATCHES, NO_NOTES, NoteList};
 use crate::sidebar_words::SidebarWords;
 
 impl NoteList {
+    /// What it says in place of rows, as read, while it has none.
+    #[must_use]
+    pub fn words_shown(&self) -> Vec<String> {
+        self.words_and_places()
+            .into_iter()
+            .map(|(words, _)| words.words().to_owned())
+            .collect()
+    }
+
+    pub(super) fn words_and_places(&self) -> Vec<(&SidebarWords, Rect)> {
+        self.one_line_empty_words_shown().map_or_else(
+            || {
+                self.no_notes_shown()
+                    .map_or_else(Vec::new, |(no_notes, hint)| {
+                        let (no_notes_at, hint_at) = self.empty_places(no_notes, hint);
+                        vec![(no_notes, no_notes_at), (hint, hint_at)]
+                    })
+            },
+            |empty_words| {
+                let (empty_words_at, _) = self.empty_places(empty_words, empty_words);
+                vec![(empty_words, empty_words_at)]
+            },
+        )
+    }
+
     pub(super) fn no_notes_shown(&self) -> Option<&(SidebarWords, SidebarWords)> {
         self.empty_lines
             .as_ref()

@@ -7,8 +7,8 @@ use host_contract::{
     Modifiers, NamedKey, PointerKind, PointerPhase, ScrollerName,
 };
 use interface_kit::{
-    ControlId, KitApp, KitParts, Length, ListLook, ListRows, Picture, Placing, Role, RowSwipe,
-    Style, View, ViewsSeen, WrappedControl, button, column, list, wrapped,
+    ControlId, DescribesControls, KitApp, KitParts, Length, ListLook, ListRows, Picture, Placing,
+    Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, button, column, list, wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -25,6 +25,7 @@ thread_local! {
 struct Taker {
     name: &'static str,
     size: Size,
+    hit: HitKind,
 }
 
 impl WrappedControl for Taker {
@@ -37,13 +38,14 @@ impl WrappedControl for Taker {
             return None;
         }
         TAKEN.with_borrow_mut(|taken| taken.push((self.name, pointer.phase)));
-        (pointer.phase != PointerPhase::Move).then_some(EventOutcome::Handled)
+        (pointer.phase != PointerPhase::Move || self.name == "panned ground")
+            .then_some(EventOutcome::Handled)
     }
 
     fn draw(&mut self, _: &mut DisplayList) {}
 
     fn hit_kind(&self, _: Point) -> HitKind {
-        HitKind::Control
+        self.hit
     }
 
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
@@ -91,6 +93,7 @@ fn button_between_wrapped(_: &Values) -> View<&'static str> {
             Taker {
                 name: "ground",
                 size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
             },
         )
         .style(placed(0.0, 0.0, 300.0, 200.0)),
@@ -105,6 +108,7 @@ fn button_between_wrapped(_: &Values) -> View<&'static str> {
             Taker {
                 name: "band",
                 size: Size::new(300.0, 30.0),
+                hit: HitKind::Control,
             },
         )
         .style(placed(0.0, 0.0, 300.0, 30.0)),
@@ -126,6 +130,7 @@ fn list_over_wrapped(values: &Values) -> View<&'static str> {
             Taker {
                 name: "ground",
                 size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
             },
         )
         .style(placed(0.0, 0.0, 300.0, 200.0)),
@@ -279,12 +284,12 @@ fn a_wrapped_control_is_told_what_the_views_describe_and_where_they_took_the_foc
 }
 
 #[test]
-fn a_finger_on_a_list_s_row_is_shared_with_the_wrapped_control_under_the_list_until_the_row_s_swipe_cancels_it()
+fn a_finger_on_a_list_s_row_is_shared_with_the_wrapped_control_under_the_list_until_it_leans_into_the_row_s_swipe()
  {
     let mut app = started_with(list_over_wrapped);
 
     finger(&mut app, 10, PointerPhase::Down, 40.0, 20.0);
-    finger(&mut app, 20, PointerPhase::Move, 45.0, 21.0);
+    finger(&mut app, 20, PointerPhase::Move, 41.0, 25.0);
     finger(&mut app, 30, PointerPhase::Move, 80.0, 20.0);
     finger(&mut app, 40, PointerPhase::Move, 90.0, 20.0);
     finger(&mut app, 50, PointerPhase::Up, 90.0, 20.0);
@@ -298,4 +303,173 @@ fn a_finger_on_a_list_s_row_is_shared_with_the_wrapped_control_under_the_list_un
         ]
     );
     assert_eq!(PRESSED.with_borrow(Clone::clone), Vec::<&str>::new());
+}
+
+fn draw_hovered(context: &interface_kit::DrawContext, display_list: &mut DisplayList) {
+    if context.hovered() {
+        display_list.push(drawing::DisplayItem::FillRect {
+            rect: geometry::Rect::new(Point::new(0.0, 0.0), context.size()),
+            colour: drawing::Colour::opaque(1, 2, 3),
+        });
+    }
+}
+
+fn view_under_a_wrapped_cover(_: &Values) -> View<&'static str> {
+    column((
+        column(())
+            .named("hovered view")
+            .style(placed(20.0, 20.0, 100.0, 40.0))
+            .hit_kind(HitKind::Control)
+            .draw(draw_hovered),
+        wrapped(
+            "cover",
+            Taker {
+                name: "cover",
+                size: Size::new(300.0, 200.0),
+                hit: HitKind::Background,
+            },
+        )
+        .style(placed(0.0, 0.0, 300.0, 200.0)),
+    ))
+    .named("root")
+}
+
+fn holds_hover_fill(items: &DisplayList) -> bool {
+    items.items().iter().any(|item| match item {
+        drawing::DisplayItem::FillRect { colour, .. } => {
+            *colour == drawing::Colour::opaque(1, 2, 3)
+        }
+        drawing::DisplayItem::Clip { items, .. } => holds_hover_fill(items),
+        drawing::DisplayItem::Group(group) => holds_hover_fill(&group.items),
+        _ => false,
+    })
+}
+
+#[test]
+fn a_view_under_a_wrapped_control_that_shows_only_background_there_is_hovered() {
+    let mut app = started_with(view_under_a_wrapped_cover);
+
+    pointer(&mut app, 10, PointerPhase::Move, 50.0, 38.0);
+    let frame = app.draw_frame(frame_at(20));
+
+    assert!(holds_hover_fill(&frame.display_list));
+}
+
+fn button_with_a_gap_over_wrapped(_: &Values) -> View<&'static str> {
+    column((
+        wrapped(
+            "ground",
+            Taker {
+                name: "ground",
+                size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
+            },
+        )
+        .style(placed(0.0, 0.0, 300.0, 200.0)),
+        column((
+            button("Press")
+                .named("the button")
+                .style(placed(0.0, 0.0, 100.0, 40.0))
+                .describe(Role::Button, "Press")
+                .on_press("button"),
+            column(())
+                .named("gap")
+                .style(placed(0.0, 0.0, 30.0, 40.0))
+                .hit_kind(HitKind::Background),
+        ))
+        .style(placed(20.0, 20.0, 100.0, 40.0)),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_view_that_shows_only_background_lets_the_pointer_through_to_the_wrapped_control_under_the_views()
+ {
+    let mut app = started_with(button_with_a_gap_over_wrapped);
+
+    pointer(&mut app, 10, PointerPhase::Down, 30.0, 38.0);
+    pointer(&mut app, 20, PointerPhase::Up, 30.0, 38.0);
+    pointer(&mut app, 30, PointerPhase::Down, 80.0, 38.0);
+    pointer(&mut app, 40, PointerPhase::Up, 80.0, 38.0);
+
+    assert_eq!(PRESSED.with_borrow(Clone::clone), vec!["button"]);
+    assert_eq!(
+        TAKEN.with_borrow(Clone::clone),
+        vec![("ground", PointerPhase::Down), ("ground", PointerPhase::Up)]
+    );
+}
+
+fn described_row(key: u64, _: Reactive<u64>, _: NoProps) -> View<&'static str> {
+    column(()).describe(Role::ListRow, if key == 1 { "First" } else { "Second" })
+}
+
+fn swiped_rows(values: &Values) -> View<&'static str> {
+    list(
+        "rows",
+        values.rows,
+        ListRows {
+            key_of: |key: &u64| *key,
+            props: NoProps,
+            set_up: described_row,
+            on_press: Some(|_| "row"),
+            on_menu: None,
+        },
+        ListLook {
+            scroller: ScrollerName("rows"),
+            room_above: 0.0,
+            room_below: 0.0,
+            sizes: interface_kit::ControlSizes::MOUSE,
+        },
+    )
+    .style(placed(0.0, 0.0, 150.0, 200.0))
+    .row_swipe(
+        RowSwipe {
+            label: "Swipe",
+            picture: Picture { steps: &[] },
+            action: |_| "swiped",
+        },
+        true,
+    )
+}
+
+fn swiped_list_over_panned_ground(values: &Values) -> View<&'static str> {
+    column((
+        wrapped(
+            "panned ground",
+            Taker {
+                name: "panned ground",
+                size: Size::new(300.0, 200.0),
+                hit: HitKind::Control,
+            },
+        )
+        .style(placed(0.0, 0.0, 300.0, 200.0)),
+        swiped_rows(values),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_finger_that_leans_into_a_row_s_swipe_is_taken_from_a_wrapped_control_under_the_list_that_pans_sooner()
+ {
+    let mut app = started_with(swiped_list_over_panned_ground);
+
+    finger(&mut app, 10, PointerPhase::Down, 40.0, 20.0);
+    finger(&mut app, 20, PointerPhase::Move, 50.0, 21.0);
+    finger(&mut app, 30, PointerPhase::Move, 80.0, 20.0);
+
+    assert_eq!(
+        TAKEN.with_borrow(Clone::clone),
+        vec![
+            ("panned ground", PointerPhase::Down),
+            ("panned ground", PointerPhase::Cancel),
+        ]
+    );
+    let first_row = app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .find(|description| description.label == "First")
+        .expect("the first row is described")
+        .rect;
+    assert_eq!((first_row.origin.x, first_row.size.width), (36.0, 114.0));
 }

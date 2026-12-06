@@ -29,7 +29,7 @@ expect list "Note List" holds list row "Monday", list row "Tuesday", list row "T
 expect list row 3 at 8 256, 234 by 52
 wait 90 ms
 refresh
-expect list row 3 at 8 205.25, 234 by 52
+expect list row 3 at 8 205, 234 by 52
 wait 90 ms
 refresh
 expect list row 3 at 8 198, 234 by 52

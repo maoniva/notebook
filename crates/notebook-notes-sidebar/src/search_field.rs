@@ -171,6 +171,13 @@ impl SearchField {
         &mut self.field
     }
 
+    /// What shows of it, where a pointer reaches it through the views over it.
+    #[must_use]
+    pub fn shown_rect(&self) -> Option<Rect> {
+        self.visible
+            .and_then(|visible| visible.overlap(self.field.rect()))
+    }
+
     /// Whether `point` lies on what shows of it.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {

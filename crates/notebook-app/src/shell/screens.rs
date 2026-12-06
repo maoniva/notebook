@@ -73,7 +73,8 @@ impl WrappedScreen {
         let mut shell = self.shell.borrow_mut();
         shell.last_event_time = event.time;
         let settled = match self.screen {
-            Screen::NotebookView => Some(shell.notebook_view_screen_takes(event)),
+            Screen::NotebookView => Some(shell.notebook_view_screen_takes(event))
+                .filter(|outcome| *outcome == EventOutcome::Handled),
             Screen::Sidebars => shell.sidebars_screen_takes(event),
             Screen::Toolbar => shell.toolbar_screen_takes(event),
             Screen::KeyboardFocus => {

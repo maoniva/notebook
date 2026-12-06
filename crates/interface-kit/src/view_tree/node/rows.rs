@@ -44,6 +44,10 @@ impl<A> NodeRows<A> {
         }
     }
 
+    pub fn glides_at(&self, time: HostTime) -> bool {
+        self.sizes.glides_at(time)
+    }
+
     pub fn content_size(&self) -> Size {
         Size::new(
             0.0,
@@ -342,7 +346,11 @@ impl<A: Clone + 'static> Node<A> {
             sizes.row_height,
         );
         for (index, row) in &mut placed {
-            let top = pixels_from_f64(sizes.row_top(*index));
+            let key = row.row_key.unwrap_or(0);
+            let below = rows
+                .sizes
+                .glide_below(key, self.frame_time.get_untracked_for_kit());
+            let top = pixels_from_f64(sizes.row_top(*index) + below);
             let travel = row.row_key.map_or(0.0, |key| swiping.travel_of(key));
             row.lay_out_as_root(layouts, size, mounting);
             row.read_layout(

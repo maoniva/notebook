@@ -154,6 +154,7 @@ impl<A: Clone + 'static> Node<A> {
             self.place_scroller(
                 Size::new(laid_out.size.width, laid_out.size.height),
                 parent.host_state.map(|state| state.abilities.scrolling),
+                parent.shown,
             );
         }
         let inside = ParentPlace {

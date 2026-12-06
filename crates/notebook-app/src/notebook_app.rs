@@ -9,11 +9,14 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, Placing, Style, View,
-    WrappedShared, column, component, wrapped,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, Placing, RowGlide, RowReveal,
+    Style, View, WrappedShared, column, component, wrapped,
 };
 use notebook_model::Time;
-use notebook_notes_sidebar::{NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar};
+use notebook_notes_sidebar::{
+    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesSidebarLook, NotesSidebarProps,
+    SwitcherLook, notes_sidebar,
+};
 use notebook_store::Storage;
 use reactive_values::Reactive;
 
@@ -29,6 +32,12 @@ struct RootValues {
     interface: InterfaceValues,
     notes_sidebar: Reactive<NotesSidebarLook>,
     notebook_switcher: Reactive<SwitcherLook>,
+    note_list: Reactive<NoteListLook>,
+    note_rows: Reactive<Vec<NoteRow>>,
+    marked_note_row: Reactive<Option<u64>>,
+    revealed_note_row: Reactive<Option<RowReveal>>,
+    glided_note_row: Reactive<Option<RowGlide>>,
+    note_list_offset: Reactive<f64>,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -38,9 +47,11 @@ enum AppNews {
     NewNoteInHeader,
     NoteOrderInHeader,
     NotebookSwitcherPressed,
+    NoteRowPressed(NoteRowPress),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
+    let note_list_offset = shell.borrow_mut().keep_note_list_offset();
     RootValues {
         interface: make_interface_values(shell.borrow().interface_model()),
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -48,6 +59,12 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "notebook switcher look",
             shell.borrow().notebook_switcher_look(),
         ),
+        note_list: Reactive::new("note list look", shell.borrow().note_list_look()),
+        note_rows: Reactive::new("note rows", shell.borrow().note_rows()),
+        marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
+        revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
+        glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
+        note_list_offset,
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -57,6 +74,11 @@ fn stamp_values(shell: &SharedShell, values: &RootValues) {
     stamp_interface_values(shell.interface_model(), &values.interface);
     values.notes_sidebar.set(shell.notes_sidebar_look());
     values.notebook_switcher.set(shell.notebook_switcher_look());
+    values.note_list.set(shell.note_list_look());
+    values.note_rows.set(shell.note_rows());
+    values.marked_note_row.set(shell.marked_note_row());
+    values.revealed_note_row.set(shell.revealed_note_row());
+    values.glided_note_row.set(shell.glided_note_row());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -67,6 +89,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
+        AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
     }
     shell
 }
@@ -114,6 +137,20 @@ fn root(values: &RootValues) -> View<AppNews> {
                 note_order: || AppNews::NoteOrderInHeader,
                 switcher: values.notebook_switcher,
                 switcher_pressed: || AppNews::NotebookSwitcherPressed,
+                note_list: NoteListProps {
+                    look: values.note_list,
+                    rows: values.note_rows,
+                    marked: values.marked_note_row,
+                    revealed: values.revealed_note_row,
+                    glided: values.glided_note_row,
+                    offset: values.note_list_offset,
+                    row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
+                    row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                    row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
+                    row_action: |row, action| {
+                        AppNews::NoteRowPressed(NoteRowPress::Action { row, action })
+                    },
+                },
             },
             notes_sidebar,
         )

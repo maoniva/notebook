@@ -379,6 +379,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out(state.area.size, state.area.scale.0);
+                self.tell_wrapped_of_views(None);
             }
         }
         if self.tree.take_reveals(event.time) {

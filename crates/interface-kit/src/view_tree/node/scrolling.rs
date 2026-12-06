@@ -127,12 +127,20 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    pub(super) fn place_scroller(&self, content_size: Size, scrolling: Option<Scrolling>) {
+    pub(super) fn place_scroller(
+        &self,
+        content_size: Size,
+        scrolling: Option<Scrolling>,
+        shown: Rect,
+    ) {
         if let Some(scroller) = &self.scroller {
             if let Some(scrolling) = scrolling {
                 scroller.view.borrow_mut().set_scrolling(scrolling);
             }
-            scroller.place(self.rect, content_size);
+            match self.rect.overlap(shown) {
+                Some(region) => scroller.place(region, content_size),
+                None => scroller.view.borrow_mut().hide(),
+            }
         }
     }
 

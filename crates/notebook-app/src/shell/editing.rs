@@ -97,7 +97,7 @@ impl NotebookShell {
                 if let Some(index) = notes.iter().position(|summary| summary.id == *put_note) {
                     view.insert_note(view_index_after(view, &notes[..index]), *put_note);
                     if let Some(note_list) = self.sidebars.note_list.as_mut() {
-                        note_list.glide_in(index, self.last_event_time);
+                        note_list.glide_in(*put_note, self.last_event_time);
                     }
                 }
             }

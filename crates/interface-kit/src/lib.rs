@@ -70,8 +70,8 @@ pub use header_button::{
 };
 pub use keyboard_focus::{FocusCause, KeyboardFocus, opens_menu, presses_button};
 pub use list::{
-    List, ListActivation, ListPlace, ListResponse, ListRow, ListRowLook, RowAction, RowActionShows,
-    RowSwipeAction, cut_to_width, draw_list_row_action, list_row_action_places,
+    List, ListActivation, ListPlace, ListResponse, ListRow, ListRowLines, ListRowLook, RowAction,
+    RowActionShows, RowSwipeAction, cut_to_width, draw_list_row_action, list_row_action_places,
 };
 pub use menu::{
     Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
@@ -93,7 +93,8 @@ pub use text_field::{
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
-    LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowReveal, RowSwipe,
-    ScrollViewOptions, Style, TextLook, View, ViewsSeen, WrappedControl, WrappedShared, animation,
-    button, column, component, cut_text, leaf, list, row, scroll_view, shown_when, text, wrapped,
+    LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowGlide, RowReveal,
+    RowSwipe, ScrollViewOptions, Style, TextLook, View, ViewsSeen, WrappedControl, WrappedShared,
+    animation, button, column, component, cut_text, leaf, list, row, scroll_view, shown_when, text,
+    with_kit_fonts, wrapped,
 };

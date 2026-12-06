@@ -1,6 +1,6 @@
 use drawing::{DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
-use reactive_values::Readable;
+use reactive_values::{Readable, revision};
 
 use reactive_values::Derived;
 
@@ -23,6 +23,8 @@ pub struct NodeLayering {
     group_numbers_now: GroupNumbers,
     laid_out_in_layer: Point,
     place_in_content: Point,
+    last_place_in_layer: Option<Point>,
+    moved_at: u64,
     in_shown_area: bool,
     content_number_before: Option<u64>,
     content_number: Option<u64>,
@@ -49,6 +51,8 @@ impl NodeLayering {
             group_numbers_now: GroupNumbers::NONE,
             laid_out_in_layer: Point::new(0.0, 0.0),
             place_in_content: Point::new(0.0, 0.0),
+            last_place_in_layer: None,
+            moved_at: 0,
             in_shown_area: false,
             content_number_before: None,
             content_number: None,
@@ -120,6 +124,15 @@ impl<A: Clone + 'static> Node<A> {
             place_in_layer.x - parent_in_layer.x,
             place_in_layer.y - parent_in_layer.y,
         );
+        if self
+            .layering
+            .last_place_in_layer
+            .is_some_and(|last| last != place_in_layer)
+        {
+            self.layering.moved_at = revision();
+        }
+        self.layering.last_place_in_layer = Some(place_in_layer);
+        content.note_stamp(self.layering.moved_at);
         content.note_stamp(self.size.changed_at());
         if let Some(shown_when) = &self.shown_when {
             content.note_stamp(shown_when.shown.changed_at());

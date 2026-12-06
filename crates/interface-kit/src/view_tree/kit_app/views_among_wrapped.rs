@@ -24,7 +24,6 @@ pub struct PointerOfViews {
 
 impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
-        let swiped_before = self.row_swipes();
         let views_first = self.views_first(event);
         let mut settled = if self.take_kit_reply(event) {
             Some(EventOutcome::Handled)
@@ -36,7 +35,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
         let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
         let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
-        self.cancel_finger_under_swipe(event, swiped_before);
+        self.cancel_finger_under_swipe(event);
         if !taken_by_wrapped
             && let Some(under) = self.offer_to_wrapped_under(event, views_first, taken_by_views)
         {
@@ -158,11 +157,14 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         Some(held)
     }
 
-    pub(super) fn cancel_finger_under_swipe(&mut self, event: &HostEvent, swiped_before: bool) {
+    pub(super) fn cancel_finger_under_swipe(&mut self, event: &HostEvent) {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return;
         };
-        if swiped_before || !self.row_swipes() {
+        let shared = self
+            .views_pointer
+            .is_some_and(|held| held.pointer == pointer.pointer && held.shared);
+        if !shared || !self.row_leans_into_swipe(pointer) {
             return;
         }
         if let Some(held) = &mut self.views_pointer {
@@ -178,11 +180,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let _ = self.tree.offer_to_wrapped(&cancel);
     }
 
-    pub(super) fn row_swipes(&self) -> bool {
+    fn row_leans_into_swipe(&self, pointer: &PointerEvent) -> bool {
         self.row_hold.is_some_and(|hold| {
             self.tree
                 .list_of_path(hold.list())
-                .is_some_and(|list| list.swiping().swipes())
+                .is_some_and(|list| list.swiping().finger_leans_into_swipe(pointer))
         })
     }
 

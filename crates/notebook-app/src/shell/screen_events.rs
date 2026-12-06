@@ -50,10 +50,7 @@ impl NotebookShell {
             HostEventKind::Pointer(pointer) => self
                 .strip_takes_pointer(pointer, event.time)
                 .or_else(|| self.sidebars_take_pointer(pointer, event.time)),
-            HostEventKind::Scroll(_) => self
-                .note_list_takes_event(event)
-                .map(|_| EventOutcome::Handled),
-            _ => self.note_list_takes_event(event),
+            _ => None,
         }
     }
 

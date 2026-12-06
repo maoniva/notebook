@@ -32,7 +32,9 @@ pub use header::{
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
 pub use note_list::{
-    NoteList, NoteListAsk, NoteListBands, NoteListPlace, NoteListResponse, strip_trailing_gutter,
+    NOTE_LIST_SCROLLER, NoteList, NoteListAnswer, NoteListAsk, NoteListBands, NoteListLook,
+    NoteListOver, NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list,
+    strip_trailing_gutter,
 };
 pub use note_list_rows::{NoteListRows, SearchRow};
 pub use notebook_dialogs::{

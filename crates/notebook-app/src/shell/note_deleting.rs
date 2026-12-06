@@ -175,7 +175,7 @@ impl NotebookShell {
             self.apply_action(Action::Named(NamedAction::ShowNotes), time);
             self.apply_action(Action::GoToNote(note), time);
             if let Some(note_list) = self.sidebars.note_list.as_mut() {
-                note_list.glide_in(index, time);
+                note_list.glide_in(note, time);
             }
         }
     }

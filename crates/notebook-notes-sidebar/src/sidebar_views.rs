@@ -9,8 +9,10 @@ use reactive_values::Reactive;
 
 use crate::SwitcherLook;
 use crate::header::draw_round_control;
+use crate::note_list::{NoteListProps, note_list};
 
-const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
+/// The group the notes sidebar's views are described in.
+pub const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
 
 const WHOLE_AREA: Style = Style {
     width: Length::Fill,
@@ -56,6 +58,8 @@ pub struct NotesSidebarProps<A> {
     pub switcher: Reactive<SwitcherLook>,
     /// The action of a press on the notebook switcher, which opens its menu.
     pub switcher_pressed: fn() -> A,
+    /// What the note list's views are given.
+    pub note_list: NoteListProps<A>,
 }
 
 impl<A> Clone for NotesSidebarProps<A> {
@@ -73,6 +77,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     let look = props.look;
     let switcher = props.switcher;
     column((
+        note_list(props.note_list),
         column(())
             .named("notebook switcher drawing")
             .style(WHOLE_AREA)

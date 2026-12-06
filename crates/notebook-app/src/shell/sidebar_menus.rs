@@ -29,6 +29,7 @@ impl NotebookShell {
             return;
         };
         let search_answer = self.search_rows().map(|rows| rows.len());
+        let scrolled = self.scrolled_note_list();
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;
         };
@@ -54,11 +55,6 @@ impl NotebookShell {
             counted,
         };
         if self.sidebars.strip.is_some() {
-            let scrolled = self
-                .sidebars
-                .note_list
-                .as_ref()
-                .map_or(0.0, notebook_notes_sidebar::NoteList::offset);
             switcher.place_as_title(
                 notebook_notes_sidebar::TitlePlace {
                     switcher: switcher_place,

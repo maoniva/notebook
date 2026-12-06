@@ -10,7 +10,6 @@ use super::NotebookShell;
 
 /// The notebook view's id, the control the keyboard's focus starts on and returns to.
 pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
-const NOTE_LIST: ControlId = ControlId::new("note list", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
 const NOTES_SIDEBAR_NEW_NOTE: ControlId = ControlId::new("notes sidebar new note", 0);
@@ -97,11 +96,6 @@ impl NotebookShell {
 
     pub(super) fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
         let focused = self.keyboard_focus.focused();
-        if let Some(note_list) = self.sidebars.note_list.as_mut()
-            && note_list.set_focused(focused == NOTE_LIST)
-        {
-            self.requests.push(HostRequest::Frame);
-        }
         if focused == before {
             return;
         }

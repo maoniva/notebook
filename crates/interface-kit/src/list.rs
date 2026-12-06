@@ -24,7 +24,7 @@ mod swiping;
 
 pub use row_actions::{RowAction, RowActionShows};
 pub use row_lines::{cut_to_width, width_of};
-pub use row_look::{ListRowLook, draw_list_row_action, list_row_action_places};
+pub use row_look::{ListRowLines, ListRowLook, draw_list_row_action, list_row_action_places};
 pub use swiping::RowSwipeAction;
 
 /// Where a list lies, how many rows it has, and the room it keeps clear above its first row and below its last.
