@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList, Group, Layer};
-use geometry::{Point, Rect, Vector};
+use geometry::{Point, Rect, Size, Vector};
 use reactive_values::Readable;
 
 use reactive_values::Derived;
@@ -150,12 +150,34 @@ impl<A: Clone + 'static> Node<A> {
         if !items.items().is_empty() {
             content.cover(Rect::new(place_in_content, self.rect.size));
         }
-        for child in &mut self.children {
-            items.push(DisplayItem::Group(child.group(
-                frame,
-                place_in_content,
-                content,
-            )));
+        if self.scroller.is_some() {
+            let clipped = FrameDrawing {
+                shown_area: shown_area
+                    .overlap(self.rect)
+                    .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0))),
+                ..*frame
+            };
+            let mut clipped_items = DisplayList::new();
+            for child in &mut self.children {
+                clipped_items.push(DisplayItem::Group(child.group(
+                    &clipped,
+                    place_in_content,
+                    content,
+                )));
+            }
+            items.push(DisplayItem::Clip {
+                rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
+                corner_radius: 0.0,
+                items: clipped_items,
+            });
+        } else {
+            for child in &mut self.children {
+                items.push(DisplayItem::Group(child.group(
+                    frame,
+                    place_in_content,
+                    content,
+                )));
+            }
         }
         Group::new(items)
             .scaled(self.layering.group_numbers_now.scaling)

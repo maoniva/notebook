@@ -453,7 +453,7 @@ fn hovering_a_button_draws_it_again_and_a_frame_with_nothing_changed_draws_nothi
 
     assert_eq!(requests, vec![HostRequest::Frame]);
     assert_eq!(after_hover, vec!["inner button"]);
-    assert_eq!(app.drawn_again(), &[] as &[&str]);
+    assert_eq!(app.drawn_again(), &[] as &[String]);
 }
 
 struct UntrackedWidth {

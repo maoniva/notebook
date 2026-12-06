@@ -277,7 +277,7 @@ fn a_moved_layer_keeps_its_content_number_and_draws_nothing_again() {
     assert_eq!(before_offset, Vector::new(20.0, 20.0));
     assert_eq!(after_offset, Vector::new(50.0, 20.0));
     assert_eq!((before.content_number, after.content_number), (9, 9));
-    assert_eq!(app.drawn_again(), &[] as &[&str]);
+    assert_eq!(app.drawn_again(), &[] as &[String]);
 }
 
 fn shaded_layer(values: Values) -> View<Action> {

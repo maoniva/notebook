@@ -9,7 +9,9 @@ use crate::describing::Role;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
+use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::property::Property;
+use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -19,6 +21,7 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 pub struct ViewDescription {
     pub role: Role,
     pub label: Box<dyn Fn() -> String>,
+    pub value: Option<Box<dyn Fn() -> String>>,
 }
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
@@ -47,6 +50,10 @@ pub struct View<A> {
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    pub(crate) scroller: Option<ScrollerParts>,
+    pub(crate) list: Option<ListParts<A>>,
+    pub(crate) rows: Option<RowsParts<A>>,
+    pub(crate) shown_while_row_hovered: bool,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -62,7 +69,7 @@ impl<A> std::fmt::Debug for View<A> {
 }
 
 impl<A> View<A> {
-    fn new(name: &'static str, style: Style, children: Vec<Self>) -> Self {
+    pub(crate) fn new(name: &'static str, style: Style, children: Vec<Self>) -> Self {
         Self {
             name,
             named_by_builder: true,
@@ -79,6 +86,10 @@ impl<A> View<A> {
             shown_when: None,
             layer: None,
             group_numbers: None,
+            scroller: None,
+            list: None,
+            rows: None,
+            shown_while_row_hovered: false,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -188,7 +199,22 @@ impl<A> View<A> {
         self.description = Some(ViewDescription {
             role,
             label: Box::new(move || label.read_with(Clone::clone)),
+            value: None,
         });
+        self
+    }
+
+    /// The described view's value, such as a list row's second line, a property's text read when the kit describes it.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub fn describe_value(mut self, value: impl Property<String>) -> Self {
+        self.description
+            .as_mut()
+            .expect("a view is described before its value is")
+            .value = Some(Box::new(move || value.read_with(Clone::clone)));
         self
     }
 

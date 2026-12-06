@@ -1,0 +1,140 @@
+use std::cell::RefCell;
+
+use geometry::{Rect, Size};
+use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis};
+use reactive_values::Reactive;
+
+use crate::scroll_view::axis::AlongAxis;
+use crate::scroll_view::{ScrollPlace, ScrollView};
+use crate::view_tree::node::Node;
+use crate::view_tree::node::wrapped_controls::{EventReach, event_reach};
+use crate::view_tree::scrolled::ScrollerParts;
+
+/// What a scroll view's node keeps: the scroll view that follows the host's scroller or makes its own momentum, and
+/// the offset its content layer is moved by, which it writes whenever the scroll view moves.
+pub struct NodeScroller {
+    view: RefCell<ScrollView>,
+    offset: Reactive<f64>,
+    axis: ScrollAxis,
+    line_length: f32,
+}
+
+impl NodeScroller {
+    pub fn new(parts: ScrollerParts) -> Self {
+        let options = parts.options;
+        Self {
+            view: RefCell::new(ScrollView::new(
+                options.scroller,
+                options.axis,
+                options.scroll_bar,
+            )),
+            offset: parts.offset,
+            axis: options.axis,
+            line_length: options.line_length,
+        }
+    }
+
+    pub fn offset(&self) -> f64 {
+        self.view.borrow().offset()
+    }
+
+    pub fn region_length(&self, size: Size) -> f32 {
+        self.axis.of_size(size)
+    }
+
+    pub fn jump_to(&self, offset: f64) {
+        self.view
+            .borrow_mut()
+            .move_to(offset, host_contract::ScrollerMove::Jump);
+        self.write_offset();
+    }
+
+    fn write_offset(&self) {
+        self.offset.set(self.view.borrow().offset());
+    }
+
+    fn take_event(&self, event: &HostEvent) -> bool {
+        let response = self.view.borrow_mut().handle_event(event);
+        if response.moved {
+            self.write_offset();
+        }
+        response.taken
+    }
+
+    fn place(&self, region: Rect, content_size: Size) {
+        self.view.borrow_mut().place(ScrollPlace {
+            region,
+            content_length: f64::from(self.axis.of_size(content_size)),
+            line_length: self.line_length,
+        });
+        self.write_offset();
+    }
+}
+
+impl<A: Clone + 'static> Node<A> {
+    /// Offers `event` to the scroll views, the topmost first: an event about the app to every one, and input until one
+    /// takes it. Says whether one took it.
+    pub fn offer_to_scrollers(&self, event: &HostEvent) -> bool {
+        let reach = event_reach(event);
+        let mut taken = false;
+        for child in self.children.iter().rev() {
+            if child.offer_to_scrollers(event) {
+                taken = true;
+                if reach == EventReach::FirstTaker {
+                    return true;
+                }
+            }
+        }
+        if let Some(scroller) = &self.scroller
+            && scroller.take_event(event)
+        {
+            taken = true;
+            let by_the_person = matches!(
+                event.kind,
+                HostEventKind::Scroll(_) | HostEventKind::ScrollerMoved { .. }
+            );
+            if let Some(list) = self.list.as_ref().filter(|_| by_the_person) {
+                list.end_reveal();
+            }
+        }
+        taken
+    }
+
+    /// Moves each scroll view's own momentum, and each list's reveal, on to `time`, the time of the frame about to be
+    /// drawn.
+    pub fn advance_scrollers(&self, time: HostTime) {
+        if let Some(scroller) = &self.scroller {
+            scroller.view.borrow_mut().advance(time);
+            if let Some(list) = &self.list {
+                list.advance(time, scroller);
+            }
+            scroller.write_offset();
+        }
+        for child in &self.children {
+            child.advance_scrollers(time);
+        }
+    }
+
+    /// Puts a scroll view where it was laid out, with its content's laid-out size, before its content's group numbers
+    /// are read.
+    pub(super) fn place_scroller(&self, content_size: Size) {
+        if let Some(scroller) = &self.scroller {
+            scroller.place(self.rect, content_size);
+        }
+    }
+
+    /// Moves every scroll view's requests onto `requests`, and keeps the earliest wake any of them wants.
+    pub fn drain_scrollers(&self, requests: &mut Vec<HostRequest>, wake: &mut Option<HostTime>) {
+        if let Some(scroller) = &self.scroller {
+            let view = scroller.view.borrow();
+            if let Some(at) = view.wake_at() {
+                *wake = Some(wake.map_or(at, |earlier| earlier.min(at)));
+            }
+            drop(view);
+            scroller.view.borrow_mut().drain_requests(requests);
+        }
+        for child in &self.children {
+            child.drain_scrollers(requests, wake);
+        }
+    }
+}

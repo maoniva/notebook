@@ -1,4 +1,4 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size};
 use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
 
 use crate::describing::{
@@ -82,7 +82,7 @@ impl<A: Clone + 'static> Node<A> {
     fn control_id(&self) -> Option<ControlId> {
         self.description
             .as_ref()
-            .map(|_| ControlId::new(self.name, 0))
+            .map(|_| ControlId::new(self.name, self.part))
     }
 
     fn role_of(&self, control: ControlId) -> Option<Role> {
@@ -106,12 +106,27 @@ impl<A: Clone + 'static> Node<A> {
     /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it when
     /// `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on.
     pub fn show_focus(&self, focused: ControlId, ring_shown: bool) {
+        self.show_focus_with_keys_row(focused, ring_shown, None);
+    }
+
+    fn show_focus_with_keys_row(
+        &self,
+        focused: ControlId,
+        ring_shown: bool,
+        keys_row: Option<u64>,
+    ) {
         let role = self.role_of(focused);
-        self.focused.set(role.is_some());
-        self.focus_ring_shown
-            .set(ring_shown && role.is_some_and(|role| role != Role::List));
+        let keys_row = self
+            .list
+            .as_ref()
+            .map_or(keys_row, |list| list.keys_row(role.is_some()));
+        let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
+        self.focused.set(role.is_some() || on_keys_row);
+        self.focus_ring_shown.set(
+            ring_shown && role.is_some_and(|role| role != Role::List) || on_keys_row,
+        );
         for child in &self.children {
-            child.show_focus(focused, ring_shown);
+            child.show_focus_with_keys_row(focused, ring_shown, keys_row);
         }
     }
 
@@ -148,6 +163,9 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn take_key(&self, key: &KeyEvent, reach: KeyReach, requests: &mut KitRequests<A>) -> bool {
+        if self.take_list_key(key, requests) {
+            return true;
+        }
         if let Some(leaf) = &self.leaf
             && leaf.key(key, &mut LeafContext::new(requests, leaf, self.drawn_place))
                 == EventOutcome::Handled
@@ -203,6 +221,9 @@ impl<A: Clone + 'static> Node<A> {
         described: Described,
         descriptions: &mut ControlDescriptions,
     ) {
+        if self.is_hidden() {
+            return;
+        }
         let place = self.drawn_place;
         let own_id = self.control_id();
         if let (Some(description), Some(id)) = (&self.description, own_id) {
@@ -211,7 +232,7 @@ impl<A: Clone + 'static> Node<A> {
                 parent,
                 role: description.role,
                 label: (description.label)(),
-                value: None,
+                value: description.value.as_ref().map(|value| value()),
                 rect: Rect::new(place, self.rect.size),
                 states: ControlStates::NONE.with_if(ControlState::Focused, id == focused),
                 place_in_set: None,
@@ -227,8 +248,35 @@ impl<A: Clone + 'static> Node<A> {
             wrapped.describe(&mut own);
             descriptions.append_moved(own, place);
         }
-        for child in &self.children {
-            child.describe(parent_inside, focused, described, descriptions);
+        if self.scroller.is_none() {
+            for child in &self.children {
+                child.describe(parent_inside, focused, described, descriptions);
+            }
+            return;
         }
+        let mut inside = ControlDescriptions::default();
+        for child in &self.children {
+            child.describe(parent_inside, focused, described, &mut inside);
+        }
+        let region = Rect::new(place, self.rect.size);
+        inside.edit(|description| description.rect = clipped_to(description.rect, region));
+        if let Some(list) = &self.list {
+            list.describe_rows(own_id == Some(focused), &mut inside);
+        }
+        descriptions.append(inside);
     }
+}
+
+/// `rect` cut to `region`, or, where none of it lies there, of no height at the edge of `region` nearest it.
+fn clipped_to(rect: Rect, region: Rect) -> Rect {
+    rect.overlap(region).unwrap_or_else(|| {
+        let top = rect
+            .origin
+            .y
+            .clamp(region.origin.y, region.origin.y + region.size.height);
+        Rect::new(
+            Point::new(rect.origin.x, top),
+            Size::new(rect.size.width, 0.0),
+        )
+    })
 }

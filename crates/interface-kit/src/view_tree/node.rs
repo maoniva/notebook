@@ -18,10 +18,14 @@ use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
 mod layering;
+mod rows;
+mod scrolling;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
 use layering::NodeLayering;
+use rows::{NodeList, NodeRows};
+use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
 
@@ -50,6 +54,13 @@ pub struct Node<A> {
     description: Option<ViewDescription>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
+    scroller: Option<NodeScroller>,
+    list: Option<NodeList<A>>,
+    rows: Option<NodeRows<A>>,
+    row_key: Option<u64>,
+    part: u64,
+    hover_shown: Option<Reactive<bool>>,
+    root_size: Option<Size>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
@@ -82,6 +93,7 @@ fn draw_view<A: 'static>(
 }
 
 struct NodeValues {
+    hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
     focused: Reactive<bool>,
@@ -91,24 +103,46 @@ struct NodeValues {
     group_numbers: Option<Derived<GroupNumbers>>,
 }
 
+struct ValuesOf<'view, A> {
+    name: &'static str,
+    leaf: Option<&'view Rc<dyn Leaf<A>>>,
+    rows: Option<&'view NodeRows<A>>,
+    drawn_looks: Option<Rc<Vec<Look>>>,
+    shown_while_row_hovered: bool,
+}
+
 impl NodeValues {
     fn new<A: 'static>(
-        name: &'static str,
-        leaf: Option<&Rc<dyn Leaf<A>>>,
-        drawn_looks: Option<Rc<Vec<Look>>>,
+        view: ValuesOf<'_, A>,
         frame_time: Reactive<HostTime>,
         group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     ) -> Self {
+        let ValuesOf {
+            name,
+            leaf,
+            rows,
+            drawn_looks,
+            shown_while_row_hovered,
+        } = view;
+        let hover_shown = shown_while_row_hovered
+            .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
         let focused = Reactive::new_for_kit("view focused", false);
         let focus_ring_shown = Reactive::new_for_kit("view focus ring shown", false);
         let measured = leaf
             .cloned()
-            .map(|leaf| derived_for_kit(name, move || leaf.measure()));
+            .map(|leaf| derived_for_kit(name, move || leaf.measure()))
+            .or_else(|| {
+                rows.cloned()
+                    .map(|rows| derived_for_kit(name, move || rows.content_size()))
+            });
         let drawn_leaf = leaf.cloned();
         let drawing = drawn_looks.map(|looks| {
             derived_for_kit(name, move || {
+                if hover_shown.is_some_and(|shown| !shown.get()) {
+                    return DisplayList::new();
+                }
                 let context = DrawContext {
                     size: size.get(),
                     hovered,
@@ -119,6 +153,7 @@ impl NodeValues {
             })
         });
         Self {
+            hover_shown,
             size,
             hovered,
             focused,
@@ -148,10 +183,15 @@ impl<A: Clone + 'static> Node<A> {
             shown_when,
             layer,
             group_numbers,
+            scroller,
+            list,
+            rows,
+            shown_while_row_hovered,
             scope,
             scope_owners,
             ..
         } = view;
+        let rows = rows.map(NodeRows::new);
         let children = children
             .into_iter()
             .enumerate()
@@ -160,7 +200,17 @@ impl<A: Clone + 'static> Node<A> {
         let looks = Rc::new(looks);
         let drawn_looks = wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(scope, || {
-            NodeValues::new(name, leaf.as_ref(), drawn_looks, frame_time, group_numbers)
+            NodeValues::new(
+                ValuesOf {
+                    name,
+                    leaf: leaf.as_ref(),
+                    rows: rows.as_ref(),
+                    drawn_looks,
+                    shown_while_row_hovered,
+                },
+                frame_time,
+                group_numbers,
+            )
         });
         Self {
             name,
@@ -186,6 +236,13 @@ impl<A: Clone + 'static> Node<A> {
             description,
             hit_kind,
             shown_when,
+            scroller: scroller.map(NodeScroller::new),
+            list: list.map(NodeList::new),
+            rows,
+            row_key: None,
+            part: 0,
+            hover_shown: values.hover_shown,
+            root_size: None,
             scope,
             layout_id: None,
             layout_children: Vec::new(),
@@ -249,11 +306,14 @@ impl<A: Clone + 'static> Node<A> {
                 self.measured_size = Some(size);
             }
         }
-        let children: Vec<NodeId> = self
-            .children
-            .iter_mut()
-            .map(|child| child.update_layout_tree(layouts, frame_time))
-            .collect();
+        let children: Vec<NodeId> = if self.rows.is_some() {
+            Vec::new()
+        } else {
+            self.children
+                .iter_mut()
+                .map(|child| child.update_layout_tree(layouts, frame_time))
+                .collect()
+        };
         if children != self.layout_children {
             layouts
                 .set_children(id, &children)
@@ -264,8 +324,15 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area and
-    /// at `parent_in_layer` in the layer the view is in, worked out from the layer's laid-out locations alone.
-    pub fn read_layout(&mut self, layouts: &Layouts, parent_origin: Point, parent_in_layer: Point) {
+    /// at `parent_in_layer` in the layer the view is in, worked out from the layer's laid-out locations alone. A list
+    /// mounts the rows that show in `shown`, the part of the app area that shows, which a scroll view narrows.
+    pub fn read_layout(
+        &mut self,
+        layouts: &mut Layouts,
+        parent_origin: Point,
+        parent_in_layer: Point,
+        shown: Rect,
+    ) {
         let id = self
             .layout_id
             .expect("a view is synced before it is laid out");
@@ -288,18 +355,35 @@ impl<A: Clone + 'static> Node<A> {
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         self.size.set(size);
+        if let Some(content) = self.children.first().and_then(|child| child.layout_id) {
+            let laid_out = layouts
+                .layout(content)
+                .expect("a mounted view's layout node is in the layout tree");
+            self.place_scroller(Size::new(laid_out.size.width, laid_out.size.height));
+        }
+        let shown = if self.scroller.is_some() {
+            shown
+                .overlap(self.rect)
+                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
+        } else {
+            shown
+        };
+        if self.rows.is_some() {
+            self.place_rows(layouts, shown, children_in_layer);
+            return;
+        }
         let origin = self.rect.origin;
         for child in &mut self.children {
-            child.read_layout(layouts, origin, children_in_layer);
+            child.read_layout(layouts, origin, children_in_layer, shown);
         }
     }
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.
-    pub fn gather_drawn_again(&mut self, drawn_again: &mut Vec<&'static str>) {
+    pub fn gather_drawn_again(&mut self, drawn_again: &mut Vec<String>) {
         if let Some(drawing) = self.drawing {
             let runs = drawing.runs();
             if runs != self.drawing_runs {
-                drawn_again.push(self.name);
+                drawn_again.push(self.shown_name());
                 self.drawing_runs = runs;
             }
         }
@@ -311,9 +395,18 @@ impl<A: Clone + 'static> Node<A> {
     /// Marks hovered the views under `point`, at each level the topmost child that takes the pointer there, or the
     /// topmost child under it where none does, and every other view not hovered. A wrapped control follows the
     /// pointer itself.
-    pub fn set_hovered(&self, point: Option<Point>) {
+    /// A view shown while its row is hovered shows while the pointer is over the row it is in, `row_hovered`.
+    pub fn set_hovered(&self, point: Option<Point>, row_hovered: bool) {
         let under = point.filter(|point| self.rect.contains(*point));
         self.hovered.set(under.is_some() && self.wrapped.is_none());
+        let row_hovered = if self.row_key.is_some() {
+            under.is_some()
+        } else {
+            row_hovered
+        };
+        if let Some(shown) = self.hover_shown {
+            shown.set(row_hovered);
+        }
         let topmost = under.and_then(|point| {
             self.children
                 .iter()
@@ -325,12 +418,13 @@ impl<A: Clone + 'static> Node<A> {
                 })
         });
         for (index, child) in self.children.iter().enumerate() {
-            child.set_hovered(under.filter(|_| topmost == Some(index)));
+            child.set_hovered(under.filter(|_| topmost == Some(index)), row_hovered);
         }
     }
 
     fn takes_pointer_at(&self, point: Point) -> bool {
-        self.rect.contains(point)
+        !self.is_hidden()
+            && self.rect.contains(point)
             && (self.press.is_some()
                 || self.hit_kind.is_some()
                 || self.wrapped.is_some()
@@ -344,7 +438,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The action of the topmost view under `point` that takes a press, and the haptic it plays with it: the children
     /// from the last, then this view.
     pub fn press_at(&self, point: Point) -> Option<(&A, Option<Haptic>)> {
-        if !self.rect.contains(point) {
+        if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
         self.children
@@ -361,7 +455,7 @@ impl<A: Clone + 'static> Node<A> {
     /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
     /// background gives none.
     pub fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
-        if !self.rect.contains(point) {
+        if self.is_hidden() || !self.rect.contains(point) {
             return None;
         }
         let wrapped_kind = self
@@ -379,6 +473,20 @@ impl<A: Clone + 'static> Node<A> {
             .or(self.hit_kind)
     }
 
+    /// The name a script and a failing check give the view.
+    pub fn shown_name(&self) -> String {
+        self.row_key.map_or_else(
+            || self.name.to_owned(),
+            |key| format!("{} row {key}", self.name),
+        )
+    }
+
+    /// Whether the view is one shown while its row is hovered, and the pointer is not over the row.
+    fn is_hidden(&self) -> bool {
+        self.hover_shown
+            .is_some_and(|shown| !shown.get_untracked_for_kit())
+    }
+
     fn in_own_coordinates(&self, point: Point) -> Point {
         Point::new(point.x - self.drawn_place.x, point.y - self.drawn_place.y)
     }
@@ -386,6 +494,32 @@ impl<A: Clone + 'static> Node<A> {
     /// Whether every leaf is at rest.
     pub fn is_still(&self) -> bool {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
+            && self.list.as_ref().is_none_or(NodeList::is_still)
             && self.children.iter().all(Self::is_still)
     }
+}
+
+/// Lays out the tree under `root` at `size`, each leaf at its measured size.
+pub fn compute_layout(layouts: &mut Layouts, root: NodeId, size: Size) {
+    let available = taffy::Size {
+        width: taffy::AvailableSpace::Definite(size.width),
+        height: taffy::AvailableSpace::Definite(size.height),
+    };
+    layouts
+        .compute_layout_with_measure(root, available, |inputs, _, measured, style| {
+            let measured = measured.map_or(taffy::Size::ZERO, |size| taffy::Size {
+                width: size.width,
+                height: size.height,
+            });
+            taffy::compute_leaf_layout(
+                inputs,
+                style,
+                |_, _| 0.0,
+                |known, _| taffy::Size {
+                    width: known.width.unwrap_or(measured.width),
+                    height: known.height.unwrap_or(measured.height),
+                },
+            )
+        })
+        .expect("the layout tree lays out");
 }

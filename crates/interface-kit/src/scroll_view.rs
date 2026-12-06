@@ -5,7 +5,7 @@ use host_contract::{
 };
 
 mod app_scrolling;
-mod axis;
+pub(crate) mod axis;
 mod momentum;
 
 use axis::AlongAxis;

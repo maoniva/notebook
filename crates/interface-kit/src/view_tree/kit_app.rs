@@ -10,13 +10,13 @@ use reactive_values::{
     take_in_answers,
 };
 use taffy::prelude::length;
-use taffy::{AvailableSpace, TaffyTree};
+use taffy::TaffyTree;
 
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
-use crate::view_tree::node::{Described, KeyTaken, Layouts, Node};
+use crate::view_tree::node::{Described, KeyTaken, Layouts, Node, compute_layout};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -58,7 +58,7 @@ pub struct KitApp<M, V, A> {
     state: Option<HostState>,
     focus: KeyboardFocus,
     requests: KitRequests<A>,
-    drawn_again: Vec<&'static str>,
+    drawn_again: Vec<String>,
     root_scope: ScopeOwner,
 }
 
@@ -121,7 +121,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 
     /// The views whose drawing ran for the last frame, in tree order.
     #[must_use]
-    pub fn drawn_again(&self) -> &[&'static str] {
+    pub fn drawn_again(&self) -> &[String] {
         &self.drawn_again
     }
 
@@ -151,9 +151,17 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        self.tree.set_hovered(point);
-        let pressed =
-            pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary);
+        self.tree.set_hovered(point, false);
+        let down = pointer.phase == PointerPhase::Down;
+        if down
+            && pointer.button == Some(PointerButton::Secondary)
+            && !taken_by_wrapped
+            && let Some(action) = self.tree.menu_at(pointer.position)
+        {
+            self.requests.send(action);
+            return true;
+        }
+        let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
             return false;
         };
@@ -245,11 +253,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         true
     }
 
-    fn route_to_views(&mut self, event: &HostEvent, taken_by_wrapped: bool) -> bool {
+    fn route_to_views(&mut self, event: &HostEvent, input_taken: bool) -> bool {
         match &event.kind {
-            HostEventKind::Pointer(pointer) => self.route_pointer(pointer, taken_by_wrapped),
-            HostEventKind::Key(key) if !taken_by_wrapped => self.route_key(key),
-            HostEventKind::Scroll(scroll) if !taken_by_wrapped => {
+            HostEventKind::Pointer(pointer) => self.route_pointer(pointer, input_taken),
+            HostEventKind::Key(key) if !input_taken => self.route_key(key),
+            HostEventKind::Scroll(scroll) if !input_taken => {
                 self.tree.scroll_at(scroll, &mut self.requests)
             }
             _ => false,
@@ -277,29 +285,14 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 .expect("the root's layout node is in the layout tree");
             self.laid_out_area = Some(area);
         }
-        let available = taffy::Size {
-            width: AvailableSpace::Definite(area.width),
-            height: AvailableSpace::Definite(area.height),
-        };
-        self.layouts
-            .compute_layout_with_measure(root, available, |inputs, _, measured, style| {
-                let measured = measured.map_or(taffy::Size::ZERO, |size| taffy::Size {
-                    width: size.width,
-                    height: size.height,
-                });
-                taffy::compute_leaf_layout(
-                    inputs,
-                    style,
-                    |_, _| 0.0,
-                    |known, _| taffy::Size {
-                        width: known.width.unwrap_or(measured.width),
-                        height: known.height.unwrap_or(measured.height),
-                    },
-                )
-            })
-            .expect("the layout tree lays out");
+        compute_layout(&mut self.layouts, root, area);
         let origin = Point::new(0.0, 0.0);
-        self.tree.read_layout(&self.layouts, origin, origin);
+        self.tree.read_layout(
+            &mut self.layouts,
+            origin,
+            origin,
+            Rect::new(origin, area),
+        );
     }
 
     fn want_frame(&mut self) {
@@ -325,7 +318,13 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.tree.offer_to_wrapped(&event)
         };
         let taken_by_wrapped = outcome == EventOutcome::Handled;
-        if self.route_to_views(&event, taken_by_wrapped) {
+        let taken_by_scroller = (!taken_by_wrapped || is_about_the_app(&event))
+            && self.tree.offer_to_scrollers(&event);
+        if taken_by_scroller {
+            outcome = EventOutcome::Handled;
+        }
+        let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(&event);
+        if self.route_to_views(&event, input_taken) {
             outcome = EventOutcome::Handled;
         }
         if outcome == EventOutcome::Ignored
@@ -337,6 +336,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         for action in self.requests.take_actions() {
             self.apply_action(action);
         }
+        self.tree.take_reveals(event.time);
         self.show_focus();
         if revision() != revision_before {
             self.want_frame();
@@ -347,6 +347,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
         self.frame_time.set(request.time);
         self.tree.advance_wrapped(request.time);
+        self.tree.advance_scrollers(request.time);
         let state = self
             .state
             .expect("the host starts the app before asking for a frame");
@@ -398,16 +399,32 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         let mut wrapped_requests = Vec::new();
+        let mut wake = None;
         self.tree.drain_wrapped(&mut wrapped_requests);
+        self.tree.drain_scrollers(&mut wrapped_requests, &mut wake);
         for request in wrapped_requests {
-            if request == HostRequest::Frame {
-                self.want_frame();
-            } else {
-                self.requests.request(request);
+            match request {
+                HostRequest::Frame => self.want_frame(),
+                HostRequest::WakeAt(at) => wake = Some(wake.map_or(at, |earlier: HostTime| earlier.min(at))),
+                request => self.requests.request(request),
             }
+        }
+        if let Some(at) = wake {
+            self.requests.request(HostRequest::WakeAt(at));
         }
         self.requests.drain_host_requests(requests);
     }
+}
+
+const fn is_scroll(event: &HostEvent) -> bool {
+    matches!(event.kind, HostEventKind::Scroll(_))
+}
+
+const fn is_about_the_app(event: &HostEvent) -> bool {
+    matches!(
+        event.kind,
+        HostEventKind::Started(_) | HostEventKind::StateChanged(_) | HostEventKind::Wake
+    )
 }
 
 impl<M, V: Copy, A: Clone + Send + 'static> DescribesControls for KitApp<M, V, A> {
