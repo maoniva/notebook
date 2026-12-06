@@ -374,6 +374,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         self.tell_wrapped_of_views(Some(focused_before));
         self.apply_sent_actions();
         self.follow_wrapped_focus();
+        if take_in_answers() {
+            self.want_frame();
+        }
         self.stamp();
         self.show_focus();
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
