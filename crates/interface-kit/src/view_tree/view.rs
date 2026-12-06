@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect};
-use host_contract::HitKind;
+use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
+use crate::describing::Role;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
@@ -13,6 +14,12 @@ use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
+
+/// What a described view says it is: its role, and its label read when the kit describes it.
+pub struct ViewDescription {
+    pub role: Role,
+    pub label: Box<dyn Fn() -> String>,
+}
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
 pub struct ShownWhen<A> {
@@ -29,10 +36,13 @@ pub struct View<A> {
     pub(crate) named_by_builder: bool,
     pub(crate) style: Style,
     pub(crate) children: Vec<Self>,
-    pub(crate) leaf: Option<Rc<dyn Leaf>>,
+    pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<A>,
+    pub(crate) haptic_on_press: Option<Haptic>,
+    pub(crate) on_key: Option<fn(&KeyEvent) -> Option<A>>,
+    pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
@@ -62,6 +72,9 @@ impl<A> View<A> {
             wrapped: None,
             looks: Vec::new(),
             press: None,
+            haptic_on_press: None,
+            on_key: None,
+            description: None,
             hit_kind: None,
             shown_when: None,
             layer: None,
@@ -152,6 +165,33 @@ impl<A> View<A> {
         self
     }
 
+    /// The view asking the host to play `haptic` when its press sends its action, by the pointer or by Return or
+    /// Space while it has the keyboard's focus, on a host that plays haptics.
+    #[must_use]
+    pub const fn haptic_on_press(mut self, haptic: Haptic) -> Self {
+        self.haptic_on_press = Some(haptic);
+        self
+    }
+
+    /// The view sending the action a plain function gives of a key that reaches it: a key sent to it while it has the
+    /// keyboard's focus, or one that the focused view inside it and the views between did not take.
+    #[must_use]
+    pub const fn on_key(mut self, on_key: fn(&KeyEvent) -> Option<A>) -> Self {
+        self.on_key = Some(on_key);
+        self
+    }
+
+    /// The view described as a `role` labelled by a property's text, with the id of its name and part 0; a view
+    /// described as a focus stop's role, such as a button, is one of the stops the keyboard's focus moves among.
+    #[must_use]
+    pub fn describe(mut self, role: Role, label: impl Property<String>) -> Self {
+        self.description = Some(ViewDescription {
+            role,
+            label: Box::new(move || label.read_with(Clone::clone)),
+        });
+        self
+    }
+
     /// What the host is told lies under a point of the view, unless a view over it says otherwise.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
@@ -215,7 +255,7 @@ pub fn row<A>(children: impl Children<A>) -> View<A> {
 
 /// A view of a leaf, named `name`, which measures and draws itself.
 #[must_use]
-pub fn leaf<A>(name: &'static str, leaf: impl Leaf) -> View<A> {
+pub fn leaf<A>(name: &'static str, leaf: impl Leaf<A>) -> View<A> {
     let mut view = View::new(name, Style::COLUMN, Vec::new());
     view.leaf = Some(Rc::new(leaf));
     view

@@ -1,8 +1,8 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Vector};
 use interface_kit::{
-    Alignment, DrawContext, GroupNumbers, LayerKind, Length, Placing, Style, TextLook, Theme, View,
-    button, column, row, text,
+    Alignment, DrawContext, GroupNumbers, LayerKind, Length, Placing, Role, Style, TextLook, Theme,
+    View, button, column, row, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -43,17 +43,19 @@ fn pressed_words(pressed: Option<ViewsButton>) -> String {
     }
 }
 
-/// The page of views: two buttons in a row and the words that say which was pressed last.
+/// The page of views: two buttons in a row, described as buttons, and the words that say which was pressed last.
 pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
     let shown_words = derived("pressed words", move || pressed_words(pressed.get()));
     column((
         row((
             button("First")
                 .named("first button")
+                .describe(Role::Button, "First")
                 .style(BUTTON_STYLE)
                 .on_press(ViewsAction::Pressed(ViewsButton::First)),
             button("Second")
                 .named("second button")
+                .describe(Role::Button, "Second")
                 .style(BUTTON_STYLE)
                 .on_press(ViewsAction::Pressed(ViewsButton::Second)),
         ))

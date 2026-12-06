@@ -315,7 +315,7 @@ thread_local! {
 
 struct UntrackedShade;
 
-impl Leaf for UntrackedShade {
+impl Leaf<Action> for UntrackedShade {
     fn measure(&self) -> Size {
         Size::new(10.0, 10.0)
     }
@@ -527,7 +527,7 @@ struct HeightFromShade {
     shade: Reactive<u8>,
 }
 
-impl Leaf for HeightFromShade {
+impl Leaf<Action> for HeightFromShade {
     fn measure(&self) -> Size {
         Size::new(10.0, f32::from(self.shade.get()) / 10.0)
     }

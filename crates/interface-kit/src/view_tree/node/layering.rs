@@ -186,11 +186,17 @@ impl<A: Clone + 'static> Node<A> {
                 let context = DrawContext {
                     size: self.size.get(),
                     hovered: self.hovered,
+                    focused: self.focused,
                     frame_time: self.frame_time,
                 };
                 let drawn = CheckedItems {
                     place_in_layer: self.layering.place_in_content,
-                    items: draw_view(&self.looks, self.leaf.as_ref(), &context),
+                    items: draw_view(
+                        &self.looks,
+                        self.leaf.as_ref(),
+                        &context,
+                        self.focus_ring_shown,
+                    ),
                 };
                 if layer.unchanged
                     && let Some(last) = &self.layering.checked

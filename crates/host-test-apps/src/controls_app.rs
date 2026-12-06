@@ -51,7 +51,8 @@ pub enum ControlsPage {
     /// last.
     Calendar,
     /// The kit's views, with no wrapped control: two buttons, "First" and "Second", 100 by 28 at 20 20 and 128 20,
-    /// named `first button` and `second button`, and below them the words "Nothing Pressed", or "Pressed" and the
+    /// named `first button` and `second button` and described as buttons, which Tab moves the keyboard's focus
+    /// between, and below them the words "Nothing Pressed", or "Pressed" and the
     /// button pressed last, named `pressed words`.
     Views,
     /// The kit's views, with a layer that moves: a button labelled "Move", 100 by 28 at 20 20, named `move button`,

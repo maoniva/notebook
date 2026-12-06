@@ -1,0 +1,234 @@
+use geometry::{Point, Rect};
+use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
+
+use crate::describing::{
+    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
+};
+use crate::keyboard_focus::presses_button;
+use crate::view_tree::leaf_context::{KitRequests, LeafContext};
+use crate::view_tree::node::Node;
+
+/// Where a key offered along the path to the focused view ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyTaken {
+    /// The focused view is not inside this view.
+    NotHere,
+    /// No view on the path took it.
+    Ignored,
+    /// The focused view took it.
+    ByFocused,
+    /// A view around the focused one took it.
+    ByViewAround,
+}
+
+/// Which descriptions the kit gathers: the views' and leaves' alone, among which the keyboard's focus finds its
+/// stops, or every one, the wrapped controls' too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Described {
+    /// The views' and the leaves'.
+    ViewsAndLeaves,
+    /// The views', the leaves' and the wrapped controls'.
+    Everything,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeyReach {
+    Focused,
+    AroundFocused,
+}
+
+impl<A: Clone + 'static> Node<A> {
+    /// The control a press at `point` gives the keyboard's focus, the first that its leaf describes, when the topmost
+    /// view under `point` that takes the pointer is a leaf that takes the focus; none when a view over it, with a
+    /// press, a hit kind or a wrapped control, takes the pointer there.
+    pub fn focus_taker_at(&self, point: Point) -> Option<ControlId> {
+        if !self.rect.contains(point) {
+            return None;
+        }
+        if let Some(topmost) = self
+            .children
+            .iter()
+            .rev()
+            .find(|child| child.takes_pointer_at(point))
+        {
+            return topmost.focus_taker_at(point);
+        }
+        self.leaf.as_ref().filter(|leaf| leaf.takes_focus())?;
+        self.leaf_descriptions()
+            .as_slice()
+            .first()
+            .map(|description| description.id)
+    }
+
+    /// Whether the view describes itself, so that the keyboard focus's main control is its own description.
+    pub const fn is_described(&self) -> bool {
+        self.description.is_some()
+    }
+
+    /// Offers `key` to this view as the focused one, for the root while the focus is on the main control and the root
+    /// is not described.
+    pub fn take_key_as_focused(&self, key: &KeyEvent, requests: &mut KitRequests<A>) -> bool {
+        self.take_key(key, KeyReach::Focused, requests)
+    }
+
+    fn leaf_descriptions(&self) -> ControlDescriptions {
+        let mut own = ControlDescriptions::default();
+        if let Some(leaf) = &self.leaf {
+            leaf.describe(&mut own);
+        }
+        own
+    }
+
+    fn control_id(&self) -> Option<ControlId> {
+        self.description
+            .as_ref()
+            .map(|_| ControlId::new(self.name, 0))
+    }
+
+    fn role_of(&self, control: ControlId) -> Option<Role> {
+        if self.control_id() == Some(control) {
+            return self
+                .description
+                .as_ref()
+                .map(|description| description.role);
+        }
+        self.leaf_descriptions()
+            .as_slice()
+            .iter()
+            .find(|description| description.id == control)
+            .map(|description| description.role)
+    }
+
+    fn holds_control(&self, control: ControlId) -> bool {
+        self.role_of(control).is_some()
+    }
+
+    /// Marks focused the view that describes `focused`, every other view not, and shows the ring around it when
+    /// `ring_shown`, unless it is a list, which draws its own ring around the row its keys are on.
+    pub fn show_focus(&self, focused: ControlId, ring_shown: bool) {
+        let role = self.role_of(focused);
+        self.focused.set(role.is_some());
+        self.focus_ring_shown
+            .set(ring_shown && role.is_some_and(|role| role != Role::List));
+        for child in &self.children {
+            child.show_focus(focused, ring_shown);
+        }
+    }
+
+    /// Offers `key` to the view that holds `focused`, then to each view around it up to this one, until one takes it.
+    pub fn offer_key(
+        &self,
+        focused: ControlId,
+        key: &KeyEvent,
+        requests: &mut KitRequests<A>,
+    ) -> KeyTaken {
+        let in_children = self
+            .children
+            .iter()
+            .map(|child| child.offer_key(focused, key, requests))
+            .find(|taken| *taken != KeyTaken::NotHere);
+        match in_children {
+            Some(KeyTaken::Ignored) => {
+                if self.take_key(key, KeyReach::AroundFocused, requests) {
+                    KeyTaken::ByViewAround
+                } else {
+                    KeyTaken::Ignored
+                }
+            }
+            Some(taken) => taken,
+            None if self.holds_control(focused) => {
+                if self.take_key(key, KeyReach::Focused, requests) {
+                    KeyTaken::ByFocused
+                } else {
+                    KeyTaken::Ignored
+                }
+            }
+            None => KeyTaken::NotHere,
+        }
+    }
+
+    fn take_key(&self, key: &KeyEvent, reach: KeyReach, requests: &mut KitRequests<A>) -> bool {
+        if let Some(leaf) = &self.leaf
+            && leaf.key(key, &mut LeafContext::new(requests, leaf, self.drawn_place))
+                == EventOutcome::Handled
+        {
+            return true;
+        }
+        if let Some(action) = self.on_key.and_then(|on_key| on_key(key)) {
+            requests.send(action);
+            return true;
+        }
+        if reach == KeyReach::Focused
+            && presses_button(key)
+            && let Some(press) = &self.press
+        {
+            requests.press(press.clone(), self.haptic_on_press);
+            return true;
+        }
+        false
+    }
+
+    /// Offers `scroll` to the topmost leaf under its point that takes it, in that leaf's own coordinates.
+    pub fn scroll_at(&self, scroll: &ScrollEvent, requests: &mut KitRequests<A>) -> bool {
+        if !self.rect.contains(scroll.position) {
+            return false;
+        }
+        if self
+            .children
+            .iter()
+            .rev()
+            .any(|child| child.scroll_at(scroll, requests))
+        {
+            return true;
+        }
+        let Some(leaf) = &self.leaf else {
+            return false;
+        };
+        let own_scroll = ScrollEvent {
+            position: self.in_own_coordinates(scroll.position),
+            ..*scroll
+        };
+        leaf.scroll(
+            &own_scroll,
+            &mut LeafContext::new(requests, leaf, self.drawn_place),
+        ) == EventOutcome::Handled
+    }
+
+    /// Adds the descriptions of this view and every view inside it, in tree order, each a part of the nearest
+    /// described view around it, with the wrapped controls' for [`Described::Everything`].
+    pub fn describe(
+        &self,
+        parent: Option<ControlId>,
+        focused: ControlId,
+        described: Described,
+        descriptions: &mut ControlDescriptions,
+    ) {
+        let place = self.drawn_place;
+        let own_id = self.control_id();
+        if let (Some(description), Some(id)) = (&self.description, own_id) {
+            descriptions.push(ControlDescription {
+                id,
+                parent,
+                role: description.role,
+                label: (description.label)(),
+                value: None,
+                rect: Rect::new(place, self.rect.size),
+                states: ControlStates::NONE.with_if(ControlState::Focused, id == focused),
+                place_in_set: None,
+                problem: None,
+            });
+        }
+        let parent_inside = own_id.or(parent);
+        descriptions.append_from_leaf(self.leaf_descriptions(), place, parent_inside, focused);
+        if described == Described::Everything
+            && let Some(wrapped) = &self.wrapped
+        {
+            let mut own = ControlDescriptions::default();
+            wrapped.describe(&mut own);
+            descriptions.append_moved(own, place);
+        }
+        for child in &self.children {
+            child.describe(parent_inside, focused, described, descriptions);
+        }
+    }
+}

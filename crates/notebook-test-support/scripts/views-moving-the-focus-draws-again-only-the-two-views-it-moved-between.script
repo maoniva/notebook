@@ -1,0 +1,26 @@
+# On the page of views, Tab moves the keyboard's focus from button to button in the order of the views, and the kit
+# draws the ring around the focused one. Each move draws again only the views whose focus changed: the first Tab only
+# the first button, and the next the first button and the second. Return presses the focused button.
+controls views
+host linux desktop
+app area 400 by 300
+
+refresh
+expect frame
+press key tab
+expect handled
+refresh
+expect drawn again first button
+expect button "First" is focused
+expect focus on button "First" drawn
+press key tab
+expect handled
+refresh
+expect drawn again first button, second button
+expect button "First" is plain
+expect button "Second" is focused
+expect focus on button "Second" drawn
+press key return
+expect handled
+refresh
+expect drawn again pressed words

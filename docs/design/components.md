@@ -156,7 +156,8 @@ own result. It holds exactly what its view shows.
   handle. A helper that makes values in its caller's scope and returns their handles is allowed, since it runs in
   that scope.
 - **What is built** (#327): the builders `column`, `row`, `text`, `button`, `leaf`, `component`, `shown_when` and
-  `wrapped`, and the properties `named`, `style`, `draw`, `draw_from`, `fill_from`, `on_press` and `hit_kind`. A
+  `wrapped`, and the properties `named`, `style`, `draw`, `draw_from`, `fill_from`, `on_press` and `hit_kind`; #328
+  added `describe`, `on_key` and `haptic_on_press`. A
   property takes a plain `&'static str`, `String` or `bool`, or a `Reactive`, a `Derived` or a `Mapped` handle,
   through the kit's `Property` trait; any other value comes through a handle. A
   component's view is named after the component unless its set-up named it.
@@ -187,8 +188,17 @@ back to the leaf that asked. The kit's text, text field, list and the rest are l
 `notebook-app` is a screen crate, the ticket that makes the notebook view a leaf adds one line to `exceptions.txt`
 for it.
 
-The trait as built (#327) has measuring, drawing and whether the leaf is still; the pointer, scrolls, keys, the focus,
-the text input document and describing come with #328. The kit's text leaf lays its words out on one line through
+The trait as built, `Leaf<A>` (#327, #328), has measuring, drawing, whether the leaf is still, a key that reaches it, a
+scroll whose point lies in it, given in its own coordinates, whether a press gives it the keyboard's focus, the reply
+to a service it asked for, and its descriptions, in its own coordinates. A key, a scroll and a reply are given a
+`LeafContext`, through which the leaf sends the app an action (`send`), asks the host for a service (`ask`, which
+gives the request's id), or asks for something with no reply, such as a scroller (`request`), whose region the kit
+moves from the leaf's own coordinates into the app area; no other request's places are moved. The kit gives its own
+services ids from 2³² up, leaving the lower ones to the wrapped controls, and keeps which leaf asked and where it was
+then: a reply to one of its ids goes to that leaf, if it is still mounted, with a context at that place, and is taken
+whether or not it is; any other host event goes on to the wrapped controls, the views and the app's
+`other_events`. The pointer and the text input document come with the
+first leaf that takes them (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through
 `text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and measures it again.
 
 ## The node
@@ -225,6 +235,24 @@ app area's size.
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
+- As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0,
+  and whose stops are the views' and leaves' descriptions in tree order, without the wrapped controls'. Tab from a
+  main control that is not described moves as from any control but the text area, and Tab with no stop to move to is
+  not taken. A key that no wrapped control takes goes to the focus's own keys, then to the view that describes the
+  focused control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then,
+  for Return or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to
+  `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab,
+  Escape off the main control, or Left and Right in a group of buttons. A key the focused view took draws the focus.
+  A press of the primary button stops drawing the focus, and when no wrapped control took it and the topmost view
+  under it that takes the pointer is a leaf that takes the focus, that leaf gets it. A scroll that no
+  wrapped control takes goes to the topmost leaf under its point that takes it. Each view's node holds whether it
+  describes the focused control and whether its ring shows, as reactive values that the kit writes after each event
+  and before each frame; the ring shows while the focus is drawn and off the main control, around the whole view, for
+  any role but a list, and is drawn after the view's own drawing, so moving the focus draws again only the two views
+  it moved between. A view's drawing reads whether it is focused through `DrawContext::focused`. A press with
+  `haptic_on_press`, by the pointer or by Return or Space on the focused view, asks a host whose haptics are played to
+  play it, and the reply is dropped. Two described views of one name, or a view inside the root with the root's name,
+  panic in a debug build when the kit gathers the views' descriptions.
 - As built (#327): an event of the app as a whole (started, its state changed, its lifecycle, the window's focus or
   place, a wake) goes to every wrapped control. Any other event is offered to the wrapped controls, the topmost
   first, until one takes it, each given the event's points in its own coordinates, from the place it was drawn at.
@@ -244,8 +272,8 @@ an action. An action is applied at once and the values stamped after it, so the 
 
 The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and after
 a frame while any leaf is not still, or when a worker value took in an answer on the host's wake. The frame's time is a
-reactive value, written before each frame, that a view's drawing reads through its context. `text_input`,
-`drain_requests` and the descriptions come from the wrapped controls until #328 routes them through views.
+reactive value, written before each frame, that a view's drawing reads through its context. `drain_requests` gives the
+views' requests and the wrapped controls', and `text_input` still comes from the wrapped controls alone.
 
 ## Text input
 
@@ -256,6 +284,13 @@ from it (ADR 0007). A dialog's field gets the platform's text input as the noteb
 
 Each view adds its own `ControlDescription`s, and the kit gathers them in tree order for `DescribesControls`. Roles,
 labels and `ControlId` stay as `docs/design/controls.md` gives them, so no script changes.
+
+As built (#328): `.describe(role, label)` describes a view as `role`, labelled by a property's text read when the kit
+describes it, with the id of the view's name and part 0, so a described view needs a name of its own. Its rectangle is
+the view's in the app area, its parent the nearest described view around it, and it is focused while it has the
+keyboard's focus. A leaf adds its descriptions through its trait, in its own coordinates; the kit moves them into the
+app area, makes each that is a part of nothing a part of the nearest described view, and marks the focused one. A
+wrapped control's descriptions are gathered at its place in tree order, moved into the app area as before.
 
 ## The frame
 

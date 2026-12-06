@@ -190,6 +190,28 @@ impl ControlDescriptions {
         self.unlabelled.extend(other.unlabelled);
     }
 
+    pub(crate) fn append_from_leaf(
+        &mut self,
+        own: Self,
+        place: Point,
+        parent: Option<ControlId>,
+        focused: ControlId,
+    ) {
+        self.descriptions
+            .extend(own.descriptions.into_iter().map(|description| {
+                let states = description
+                    .states
+                    .with_if(ControlState::Focused, description.id == focused);
+                ControlDescription {
+                    rect: moved_to_place(description.rect, place),
+                    parent: description.parent.or(parent),
+                    states,
+                    ..description
+                }
+            }));
+        self.unlabelled.extend(own.unlabelled);
+    }
+
     /// The descriptions, in the order they were added.
     #[must_use]
     pub fn as_slice(&self) -> &[ControlDescription] {

@@ -2,45 +2,52 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, TextInputDocument};
+use host_contract::{Haptic, HitKind, HostTime, KeyEvent};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
 use taffy::{NodeId, TaffyTree};
 
-use crate::describing::{ControlDescriptions, moved_to_place};
+use crate::keyboard_focus::draw_focus_ring;
+use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
-use crate::view_tree::view::{Look, ShownWhen, View};
+use crate::view_tree::view::{Look, ShownWhen, View, ViewDescription};
 use crate::view_tree::wrapped::WrappedControl;
 
-mod events;
+mod focus_and_keys;
 mod layering;
+mod wrapped_controls;
 
-use events::{EventReach, event_position, event_reach};
+pub use focus_and_keys::{Described, KeyTaken};
 use layering::NodeLayering;
 
 pub type Layouts = TaffyTree<Size>;
 
 /// The kit's side of one mounted view, kept between frames.
 pub struct Node<A> {
-    name: &'static str,
+    pub(crate) name: &'static str,
     pub(crate) style: Style,
     children: Vec<Self>,
     measured: Option<Derived<Size>>,
     measured_size: Option<Size>,
-    leaf: Option<Rc<dyn Leaf>>,
+    leaf: Option<Rc<dyn Leaf<A>>>,
     wrapped: Option<Box<dyn WrappedControl>>,
     looks: Rc<Vec<Look>>,
     drawing: Option<Derived<DisplayList>>,
     drawing_runs: u64,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
+    focused: Reactive<bool>,
+    focus_ring_shown: Reactive<bool>,
     frame_time: Reactive<HostTime>,
     path: u64,
     layering: NodeLayering,
     press: Option<A>,
+    haptic_on_press: Option<Haptic>,
+    on_key: Option<fn(&KeyEvent) -> Option<A>>,
+    description: Option<ViewDescription>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
     scope: ScopeId,
@@ -51,7 +58,12 @@ pub struct Node<A> {
     _scope_owners: Vec<ScopeOwner>,
 }
 
-fn draw_view(looks: &[Look], leaf: Option<&Rc<dyn Leaf>>, context: &DrawContext) -> DisplayList {
+fn draw_view<A: 'static>(
+    looks: &[Look],
+    leaf: Option<&Rc<dyn Leaf<A>>>,
+    context: &DrawContext,
+    focus_ring_shown: Reactive<bool>,
+) -> DisplayList {
     let mut display_list = DisplayList::new();
     for look in looks {
         look(context, &mut display_list);
@@ -59,62 +71,63 @@ fn draw_view(looks: &[Look], leaf: Option<&Rc<dyn Leaf>>, context: &DrawContext)
     if let Some(leaf) = leaf {
         leaf.draw(context, &mut display_list);
     }
+    if focus_ring_shown.get() {
+        draw_focus_ring(
+            Rect::new(Point::new(0.0, 0.0), context.size()),
+            &Theme::LIGHT,
+            &mut display_list,
+        );
+    }
     display_list
 }
 
 struct NodeValues {
     size: Reactive<Size>,
     hovered: Reactive<bool>,
+    focused: Reactive<bool>,
+    focus_ring_shown: Reactive<bool>,
     measured: Option<Derived<Size>>,
     drawing: Option<Derived<DisplayList>>,
     group_numbers: Option<Derived<GroupNumbers>>,
 }
 
 impl NodeValues {
-    fn make(
+    fn new<A: 'static>(
         name: &'static str,
-        leaf: Option<&Rc<dyn Leaf>>,
+        leaf: Option<&Rc<dyn Leaf<A>>>,
         drawn_looks: Option<Rc<Vec<Look>>>,
         frame_time: Reactive<HostTime>,
         group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     ) -> Self {
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let hovered = Reactive::new_for_kit("view hovered", false);
+        let focused = Reactive::new_for_kit("view focused", false);
+        let focus_ring_shown = Reactive::new_for_kit("view focus ring shown", false);
         let measured = leaf
             .cloned()
             .map(|leaf| derived_for_kit(name, move || leaf.measure()));
+        let drawn_leaf = leaf.cloned();
         let drawing = drawn_looks.map(|looks| {
-            let context = DrawContext {
-                size: Size::new(0.0, 0.0),
-                hovered,
-                frame_time,
-            };
-            drawing_of(name, looks, leaf.cloned(), size, context)
+            derived_for_kit(name, move || {
+                let context = DrawContext {
+                    size: size.get(),
+                    hovered,
+                    focused,
+                    frame_time,
+                };
+                draw_view(&looks, drawn_leaf.as_ref(), &context, focus_ring_shown)
+            })
         });
         Self {
             size,
             hovered,
+            focused,
+            focus_ring_shown,
             measured,
             drawing,
             group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
         }
     }
-}
-
-fn drawing_of(
-    name: &'static str,
-    looks: Rc<Vec<Look>>,
-    leaf: Option<Rc<dyn Leaf>>,
-    size: Reactive<Size>,
-    context: DrawContext,
-) -> Derived<DisplayList> {
-    derived_for_kit(name, move || {
-        let context = DrawContext {
-            size: size.get(),
-            ..context
-        };
-        draw_view(&looks, leaf.as_ref(), &context)
-    })
 }
 
 impl<A: Clone + 'static> Node<A> {
@@ -128,6 +141,9 @@ impl<A: Clone + 'static> Node<A> {
             wrapped,
             looks,
             press,
+            haptic_on_press,
+            on_key,
+            description,
             hit_kind,
             shown_when,
             layer,
@@ -139,12 +155,12 @@ impl<A: Clone + 'static> Node<A> {
         let children = children
             .into_iter()
             .enumerate()
-            .map(|(place, child)| Self::mount(child, frame_time, child_path(path, place)))
+            .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
             .collect();
         let looks = Rc::new(looks);
         let drawn_looks = wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(scope, || {
-            NodeValues::make(name, leaf.as_ref(), drawn_looks, frame_time, group_numbers)
+            NodeValues::new(name, leaf.as_ref(), drawn_looks, frame_time, group_numbers)
         });
         Self {
             name,
@@ -159,10 +175,15 @@ impl<A: Clone + 'static> Node<A> {
             drawing_runs: 0,
             size: values.size,
             hovered: values.hovered,
+            focused: values.focused,
+            focus_ring_shown: values.focus_ring_shown,
             frame_time,
             path,
             layering: NodeLayering::new(layer, values.group_numbers),
             press,
+            haptic_on_press,
+            on_key,
+            description,
             hit_kind,
             shown_when,
             scope,
@@ -313,14 +334,16 @@ impl<A: Clone + 'static> Node<A> {
             && (self.press.is_some()
                 || self.hit_kind.is_some()
                 || self.wrapped.is_some()
+                || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus())
                 || self
                     .children
                     .iter()
                     .any(|child| child.takes_pointer_at(point)))
     }
 
-    /// The action of the topmost view under `point` that takes a press: the children from the last, then this view.
-    pub fn press_at(&self, point: Point) -> Option<&A> {
+    /// The action of the topmost view under `point` that takes a press, and the haptic it plays with it: the children
+    /// from the last, then this view.
+    pub fn press_at(&self, point: Point) -> Option<(&A, Option<Haptic>)> {
         if !self.rect.contains(point) {
             return None;
         }
@@ -328,7 +351,11 @@ impl<A: Clone + 'static> Node<A> {
             .iter()
             .rev()
             .find_map(|child| child.press_at(point))
-            .or(self.press.as_ref())
+            .or_else(|| {
+                self.press
+                    .as_ref()
+                    .map(|press| (press, self.haptic_on_press))
+            })
     }
 
     /// What the topmost view under `point` that gives a hit kind says lies there. A wrapped control that answers the
@@ -354,102 +381,6 @@ impl<A: Clone + 'static> Node<A> {
 
     fn in_own_coordinates(&self, point: Point) -> Point {
         Point::new(point.x - self.drawn_place.x, point.y - self.drawn_place.y)
-    }
-
-    /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
-    /// app, such as a change of the host's state or a wake, to every one, and input until one takes it.
-    pub fn offer_to_wrapped(&mut self, event: &HostEvent) -> EventOutcome {
-        let reach = event_reach(event);
-        let mut outcome = EventOutcome::Ignored;
-        for child in self.children.iter_mut().rev() {
-            if child.offer_to_wrapped(event) == EventOutcome::Handled {
-                outcome = EventOutcome::Handled;
-                if reach == EventReach::FirstTaker {
-                    return outcome;
-                }
-            }
-        }
-        let mut own_event = event.clone();
-        if let Some(position) = event_position(&mut own_event) {
-            *position = self.in_own_coordinates(*position);
-        }
-        if let Some(wrapped) = &mut self.wrapped
-            && wrapped.handle_event(&own_event) == EventOutcome::Handled
-        {
-            outcome = EventOutcome::Handled;
-        }
-        outcome
-    }
-
-    pub fn advance_wrapped(&mut self, time: HostTime) {
-        if let Some(wrapped) = &mut self.wrapped {
-            wrapped.advance(time);
-        }
-        for child in &mut self.children {
-            child.advance_wrapped(time);
-        }
-    }
-
-    /// Moves the wrapped controls' requests onto `requests`, a scroller's region moved into the app area.
-    pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>) {
-        if let Some(wrapped) = &mut self.wrapped {
-            let first_new = requests.len();
-            wrapped.drain_requests(requests);
-            for request in &mut requests[first_new..] {
-                if let HostRequest::SetScroller(scroller) = request {
-                    scroller.region = moved_to_place(scroller.region, self.drawn_place);
-                }
-            }
-        }
-        for child in &mut self.children {
-            child.drain_wrapped(requests);
-        }
-    }
-
-    /// Adds the wrapped controls' descriptions, each rectangle moved into the app area.
-    pub fn describe_wrapped(&self, descriptions: &mut ControlDescriptions) {
-        if let Some(wrapped) = &self.wrapped {
-            let mut own = ControlDescriptions::default();
-            wrapped.describe(&mut own);
-            descriptions.append_moved(own, self.drawn_place);
-        }
-        for child in &self.children {
-            child.describe_wrapped(descriptions);
-        }
-    }
-
-    pub fn gather_wrapped<'node>(&'node self, wrapped: &mut Vec<&'node dyn WrappedControl>) {
-        if let Some(control) = &self.wrapped {
-            wrapped.push(control.as_ref());
-        }
-        for child in &self.children {
-            child.gather_wrapped(wrapped);
-        }
-    }
-
-    fn has_text_input(&mut self) -> bool {
-        self.wrapped
-            .as_mut()
-            .is_some_and(|wrapped| wrapped.text_input().is_some())
-            || self.children.iter_mut().any(Self::has_text_input)
-    }
-
-    /// The text input document of the first wrapped control, in tree order, that has one.
-    pub fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        if self
-            .wrapped
-            .as_mut()
-            .is_some_and(|wrapped| wrapped.text_input().is_some())
-        {
-            return self
-                .wrapped
-                .as_mut()
-                .and_then(|wrapped| wrapped.text_input());
-        }
-        self.children
-            .iter_mut()
-            .find_map(|child| child.has_text_input().then_some(child))
-            .and_then(Self::text_input)
     }
 
     /// Whether every leaf is at rest.

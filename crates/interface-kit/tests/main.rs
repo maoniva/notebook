@@ -17,6 +17,7 @@ mod sidebar_swipe;
 mod sidebars;
 mod support;
 mod view_tree;
+mod view_tree_keys;
 mod wrapped_views;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
