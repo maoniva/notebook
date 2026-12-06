@@ -9,8 +9,14 @@ that drives itself, and holds them to the two budgets `cargo xtask speed-budget`
 `simulator-frame-drawing=95/100/6` and `simulator-refreshes-without-a-frame=2/100`. It prints a line for each and
 exits with 1 when either is over.
 
+`first-use` reads a whole post and its run's frame log and prints one line of what a first use shows: the cold open,
+the slowest frame after the first on the main thread (the app's part and the drawing there) with its section, the
+slowest frame of the first pan to the notes sidebar, the notes sidebar's first opening, and the warm-up steps drawn
+with the slowest, each of which blocks the main thread.
+
 Usage: python3 tools/measuring-listener.py listen <address> <port> <folder>
        python3 tools/measuring-listener.py hold <whole post> <drawing budget> <refreshes budget>
+       python3 tools/measuring-listener.py first-use <whole post> <frame log>
 """
 
 import http.server
@@ -97,12 +103,41 @@ def hold(post, drawing_budget, refreshes_budget):
     return 0 if drawing_held and refreshes_held else 1
 
 
+FIRST_COLD_OPEN = "milliseconds from the program starting to its first frame presented"
+APP_PART, DRAWING_ON_MAIN_THREAD = 3, 4
+WARM_UP_STEP = re.compile(r"^warm-up drawn: .* ms=([0-9.]+)")
+
+
+def on_main_thread(frame):
+    return frame[APP_PART] + frame[DRAWING_ON_MAIN_THREAD]
+
+
+def first_use(post, frame_log):
+    whole = json.loads(pathlib.Path(post).read_text())
+    sections = [section for section in whole["sections"] if section["kind"] == "app" and section["frames"]]
+    slowest_ms, slowest_label = max(
+        (max(on_main_thread(frame) for frame in section["frames"]), section["label"]) for section in sections
+    )
+    first_opening = next(section for section in sections if section["label"].startswith("pan to the notes sidebar"))
+    opening_ms = max(on_main_thread(frame) for frame in first_opening["frames"])
+    steps = [float(match.group(1)) for match in map(WARM_UP_STEP.match, pathlib.Path(frame_log).read_text().splitlines())
+             if match]
+    slowest_step = f", the slowest {max(steps):.1f} ms" if steps else ""
+    print(
+        f"cold open {whole['numbers'][FIRST_COLD_OPEN]:.1f} ms; slowest frame after the first {slowest_ms:.1f} ms, "
+        f"in {slowest_label}; the notes sidebar's first opening {opening_ms:.1f} ms; "
+        f"{len(steps)} warm-up steps{slowest_step}"
+    )
+
+
 def main():
     arguments = sys.argv[1:]
     if len(arguments) == 4 and arguments[0] == "listen":
         listen(*arguments[1:])
     elif len(arguments) == 4 and arguments[0] == "hold":
         sys.exit(hold(*arguments[1:]))
+    elif len(arguments) == 3 and arguments[0] == "first-use":
+        first_use(*arguments[1:])
     else:
         sys.exit(__doc__.split("Usage: ")[1])
 
