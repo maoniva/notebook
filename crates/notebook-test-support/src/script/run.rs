@@ -8,10 +8,12 @@ use host_contract::{
 use notebook_editor::ActionRow;
 use notebook_model::NoteId;
 use notebook_store::Save;
+use reactive_values::set_time_limit_clock;
 use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
+use crate::script::controls_run::stopped_clock;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -56,7 +58,8 @@ const LIBRARIES_AREA: &str = "scripts";
 
 const PAGE_OF_CONTROLS: &str = "a page of controls runs against the kit's test app";
 
-/// A script being run: the app on a script host, and what the steps so far saw of it.
+/// A script being run: the app on a script host, and what the steps so far saw of it. Derived values are timed by a
+/// stopped clock, so a slow machine does not fail a script.
 pub struct ScriptRun {
     host: Box<dyn ScriptHost>,
     stored_images: StoredImages,
@@ -109,6 +112,7 @@ impl ScriptRun {
             host,
             stored_images,
         } = place;
+        set_time_limit_clock(stopped_clock);
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
         let save = scene_library_content(scene)?;
@@ -193,7 +197,7 @@ impl ScriptRun {
         self.take_requests();
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
-        self.names.follow(&notes, app.loaded_run());
+        app.with_loaded_run(|run| self.names.follow(&notes, run));
         taken.and_then(|()| self.check_every_control_labelled())
     }
 

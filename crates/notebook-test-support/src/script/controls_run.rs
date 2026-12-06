@@ -373,6 +373,6 @@ fn not_on_a_page() -> String {
     "a page of controls takes no such step: it is one for the notebook".to_owned()
 }
 
-const fn stopped_clock() -> Duration {
+pub(super) const fn stopped_clock() -> Duration {
     Duration::ZERO
 }

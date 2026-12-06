@@ -1,86 +1,103 @@
-use std::collections::HashMap;
+use std::cell::{Ref, RefCell};
 use std::path::PathBuf;
+use std::rc::Rc;
 
-use geometry::{Point, whole_pixels_covering};
+use geometry::{Point, Rect, Scaling};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, PointerShape, ScrollerMove, TextInputDocument, ThreadWaker, WindowPlace,
+    App, Composition, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest,
+    HostTime, InputOffset, InputRange, InputSelection, RangeRect, TextDirection,
+    TextInputDocument, TextUnit, ThreadWaker, WindowPlace, WritingDirection,
 };
-use notebook_drawing::{BlockLayout, DEFAULT_TEXT_SIZE};
-use notebook_editor::{CaretBlink, InterfaceModel, NamedAction, PointerSelecting};
-use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Time};
-use notebook_store::{LaunchRequest, Storage};
-use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
-use text_layout::{Fonts, TextLayoutEnvironment};
+use interface_kit::{
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, Placing,
+    Style, View, WrappedShared, column, component, wrapped,
+};
+use notebook_editor::{ChromeRegion, InterfaceModel, OpenSidebars};
+use notebook_model::{BlockId, Selection, Time};
+use notebook_sync_contract::{SyncEngine, SyncStatus};
+use notebook_store::{NoteSummary, Storage};
+use notebook_view::{PlacedBlock, ViewportAnchor};
 
-use crate::new_ids::NewIds;
-use crate::scroll_speed::ScrollSpeed;
-use crate::service_ids::ServiceIds;
-use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
-use crate::wakes::Wakes;
-use pointer::FingerInMargin;
+use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
+use crate::key_store_services::KeyStoreServices;
+use crate::shell::{DrawnToolbarControl, NotebookShell, Screen, WrappedScreen, is_app_event};
 
-mod advancing;
-mod applying;
-mod around_viewport;
-mod caret;
-mod chrome_fading;
-mod clipboard;
-mod describing;
-mod dialogs;
-mod drawing;
-mod drawn_toolbar;
-mod editing;
-mod far_places;
-mod far_viewport;
-mod info_sidebar;
-mod kept_frame;
-mod keyboard_focus;
-mod keys;
-mod kinds;
-mod list_dragging;
-mod menu_bar;
-mod new_note;
-mod new_note_control;
-mod new_note_pull;
-mod note_actions;
-mod note_copying;
-mod note_deleting;
-mod note_list;
-mod note_order;
-mod notebook_view_scrolling;
-mod pointer;
-mod revealing;
-mod saving;
-mod search;
-mod selecting;
-mod selection_reading;
-mod sidebar_menus;
-mod sidebar_strip;
-mod sidebars;
-mod switching_notebooks;
-mod syncing;
-mod text_input;
-mod text_size;
-mod toolbar;
-mod view;
-mod view_up_to_date;
-mod window_place;
+type SharedShell = Rc<RefCell<NotebookShell>>;
 
-use clipboard::ClipboardRequests;
-use drawing::LastFrame;
-use kept_frame::KeptFrame;
-use list_dragging::ListDrag;
-use new_note_control::NewNoteControl;
-use new_note_pull::PulledNewNoteControl;
-use notebook_view_scrolling::NotebookViewScrolling;
-use selection_reading::SelectionHeadNote;
-use sidebars::ShownSidebars;
-use text_input::InputStretch;
-use text_size::text_size_steps;
-pub use toolbar::DrawnToolbarControl;
-use toolbar::ShownToolbar;
+/// The values the root is set up with: the interface model's reactive values, and the shell the wrapped screens share.
+#[derive(Clone, Copy, Debug)]
+struct RootValues {
+    interface: InterfaceValues,
+    shell: WrappedShared<NotebookShell>,
+}
+
+/// What the kit's app hands Notebook to apply: news about the app that no screen takes, such as a start, a change of
+/// the host's state, a wake, or storage's and sync's wake of the interface thread.
+#[derive(Clone, Debug)]
+enum NotebookAction {
+    AppEvent(HostEvent),
+}
+
+fn make_values(shell: &SharedShell) -> RootValues {
+    RootValues {
+        interface: make_interface_values(shell.borrow().interface_model()),
+        shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
+    }
+}
+
+fn stamp_values(shell: &SharedShell, values: RootValues) {
+    stamp_interface_values(shell.borrow().interface_model(), values.interface);
+}
+
+fn apply(shell: SharedShell, action: NotebookAction) -> SharedShell {
+    match action {
+        NotebookAction::AppEvent(event) => {
+            let _ = shell.borrow_mut().take_app_event(event);
+        }
+    }
+    shell
+}
+
+fn app_events(_: &SharedShell, event: &HostEvent) -> Option<NotebookAction> {
+    is_app_event(event).then(|| NotebookAction::AppEvent(event.clone()))
+}
+
+fn keeps_last_frame(shell: &SharedShell) -> bool {
+    shell.borrow().drawn_frame_kept()
+}
+
+const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
+
+fn wrapped_screen((screen, shell): (Screen, WrappedShared<NotebookShell>)) -> View<NotebookAction> {
+    wrapped(screen.name(), WrappedScreen::new(screen, shell.get())).style(WHOLE_AREA)
+}
+
+fn screen(screen: Screen, values: RootValues) -> View<NotebookAction> {
+    component(screen.name(), (screen, values.shell), wrapped_screen)
+}
+
+fn root(values: RootValues) -> View<NotebookAction> {
+    column(vec![
+        screen(Screen::NotebookView, values),
+        screen(Screen::Sidebars, values).draws_over_selection(),
+        screen(Screen::Toolbar, values),
+        screen(Screen::KeyboardFocus, values),
+        screen(Screen::Menus, values),
+        screen(Screen::Dialogs, values),
+        screen(Screen::CoveredTop, values),
+    ])
+    .named("notebook")
+    .style(Style {
+        width: Length::Fill,
+        height: Length::Fill,
+        ..Style::COLUMN
+    })
+}
 
 /// Notebook, as an app any host can run.
 ///
@@ -156,51 +173,16 @@ use toolbar::ShownToolbar;
 ///
 /// The host's question of where to open the window is answered with the place saved in the library file, and the place
 /// the host reports is saved with the next save.
+///
+/// It runs on the kit's app (`docs/design/components.md`): each of today's screens is one wrapped control under the
+/// root, in the order they are drawn, each set up as a component in a scope of its own, and the kit routes their
+/// input, the topmost first, places them, draws them and gathers their descriptions. The interface model's fields are
+/// reactive values made in the root's scope and stamped after each event. News about the app that no screen takes is
+/// applied as an action.
 #[derive(Debug)]
 pub struct NotebookApp {
-    library: OpenLibrary,
-    fonts: Fonts,
-    layout_fingerprint: [u8; 8],
-    wall_clock: saving::WallClock,
-    new_ids: NewIds,
-    last_event_time: HostTime,
-    host_state: Option<HostState>,
-    model: InterfaceModel,
-    chosen_default_text_size: Option<u16>,
-    launch_environment: Option<TextLayoutEnvironment>,
-    view: Option<NotebookView>,
-    layouts: HashMap<BlockId, BlockLayout>,
-    notebook_view_scrolling: NotebookViewScrolling,
-    scroll_speed: ScrollSpeed,
-    far_read_place: Option<EstimatedPlace>,
-    found_word_shown: Option<(BlockId, std::ops::Range<usize>)>,
-    kept_frame: KeptFrame,
-    blocks_laid_out_in_a_frame: usize,
-    layout_amount_left_in_frame: Option<usize>,
-    last_frame: LastFrame,
-    selection_head_note: Option<SelectionHeadNote>,
-    pointer_selecting: PointerSelecting,
-    finger_in_margin: Option<FingerInMargin>,
-    scroller_move: Option<ScrollerMove>,
-    caret_blink: CaretBlink,
-    pointer_shape: Option<PointerShape>,
-    text_input_started: bool,
-    input_stretch: Option<InputStretch>,
-    toolbar: ShownToolbar,
-    list_drag: ListDrag,
-    new_note_control: NewNoteControl,
-    new_note_pull: PulledNewNoteControl,
-    sidebars: ShownSidebars,
-    keyboard_focus: interface_kit::KeyboardFocus,
-    sidebars_at_first_launch: notebook_editor::OpenSidebars,
-    keyboard_room: u32,
-    input_viewport_place: Option<(u64, crate::caret_placing::NotesShift)>,
-    wakes: Wakes,
-    close_deadline: Option<HostTime>,
-    clipboard: ClipboardRequests,
-    service_ids: ServiceIds,
-    requests: Vec<HostRequest>,
-    sync: syncing::AppSync,
+    shell: SharedShell,
+    kit: KitApp<SharedShell, RootValues, NotebookAction>,
 }
 
 impl NotebookApp {
@@ -215,53 +197,384 @@ impl NotebookApp {
         launch_time: Time,
         random_seed: u64,
     ) -> Self {
-        let fonts = Fonts::bundled();
-        let layout_fingerprint = fonts.layout_fingerprint();
-        Self {
-            library: OpenLibrary::open(storage, library_path),
-            fonts,
-            layout_fingerprint,
-            wall_clock: saving::WallClock::running_from(launch_time),
-            new_ids: NewIds::new(random_seed),
-            last_event_time: HostTime::default(),
-            host_state: None,
-            model: InterfaceModel::new(DEFAULT_TEXT_SIZE, text_size_steps(DEFAULT_TEXT_SIZE)),
-            chosen_default_text_size: None,
-            launch_environment: None,
-            view: None,
-            layouts: HashMap::new(),
-            notebook_view_scrolling: NotebookViewScrolling::default(),
-            scroll_speed: ScrollSpeed::default(),
-            far_read_place: None,
-            found_word_shown: None,
-            kept_frame: KeptFrame::default(),
-            blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
-            layout_amount_left_in_frame: None,
-            last_frame: LastFrame::default(),
-            selection_head_note: None,
-            pointer_selecting: PointerSelecting::default(),
-            finger_in_margin: None,
-            scroller_move: None,
-            caret_blink: CaretBlink::new(None),
-            pointer_shape: None,
-            text_input_started: false,
-            input_stretch: None,
-            toolbar: ShownToolbar::default(),
-            list_drag: ListDrag::default(),
-            new_note_control: NewNoteControl::default(),
-            new_note_pull: PulledNewNoteControl::default(),
-            sidebars: ShownSidebars::default(),
-            keyboard_focus: interface_kit::KeyboardFocus::new(keyboard_focus::NOTEBOOK_VIEW),
-            sidebars_at_first_launch: notebook_editor::OpenSidebars::AT_FIRST_LAUNCH,
-            keyboard_room: 0,
-            input_viewport_place: None,
-            wakes: Wakes::default(),
-            close_deadline: None,
-            clipboard: ClipboardRequests::default(),
-            service_ids: ServiceIds::default(),
-            requests: Vec::new(),
-            sync: syncing::AppSync::default(),
-        }
+        let shell = Rc::new(RefCell::new(NotebookShell::new(
+            storage,
+            library_path,
+            launch_time,
+            random_seed,
+        )));
+        let kit = KitApp::new(KitParts {
+            model: Rc::clone(&shell),
+            make_values,
+            stamp_values,
+            root,
+            apply,
+            other_events: app_events,
+            keeps_last_frame,
+        });
+        Self { shell, kit }
+    }
+
+    fn shell(&self) -> Ref<'_, NotebookShell> {
+        self.shell.borrow()
+    }
+
+    fn changed(self, change: impl FnOnce(&mut NotebookShell)) -> Self {
+        change(&mut self.shell.borrow_mut());
+        self
+    }
+
+    /// The selection, or `None` until the notebook view opens with a block to put the caret in.
+    ///
+    /// A frame shows a caret as a fill, so this is how a script sees which text position it is at.
+    #[must_use]
+    pub fn selection(&self) -> Option<Selection> {
+        self.shell().selection()
+    }
+
+    /// The caret's rectangle in the last frame, in the app area, or `None` when it drew no caret.
+    ///
+    /// A frame holds the caret as one fill among many, so this is how a script sees where it was drawn.
+    #[must_use]
+    pub fn drawn_caret(&self) -> Option<Rect> {
+        self.shell().drawn_caret()
+    }
+
+    /// The rectangles the last frame filled behind the text the selection covers, in the order it drew them.
+    ///
+    /// A host sees the frame's pixels but not which of them are the selection, so this is how a script sees where
+    /// it was drawn.
+    #[must_use]
+    pub fn selection_rects_drawn(&self) -> Vec<Rect> {
+        self.shell().selection_rects_drawn().to_vec()
+    }
+
+    /// How opaque the chrome region is drawn now, from 0 to 1, or `None` where the host's pointer is a finger, whose
+    /// chrome never fades.
+    ///
+    /// A frame draws a faded region as one picture, so this is how a script sees how far a fade has gone.
+    #[must_use]
+    pub fn chrome_opacity(&self, region: ChromeRegion) -> Option<f32> {
+        self.shell().chrome_opacity(region)
+    }
+
+    /// The selection of the open dialog's text field while it has the focus, in UTF-8 bytes of its text.
+    #[must_use]
+    pub fn dialog_field_selection(&self) -> Option<InputSelection> {
+        self.shell().dialog_field_selection()
+    }
+
+    /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end
+    /// when positive, as [`NotebookView::scrolled_distance`] counts it.
+    ///
+    /// Keeping the viewport anchor changes the viewport offset without moving what is on screen, so this is how a
+    /// script tells a scroll from drift between two frames.
+    #[must_use]
+    pub fn drawn_scrolled_distance(&self) -> i64 {
+        self.shell().drawn_scrolled_distance()
+    }
+
+    /// The viewport offset when the last frame was drawn, or 0 when it was drawn with no notebook view.
+    ///
+    /// A frame kept while a far place is brought in shows the viewport where it was, so this is how a script finds
+    /// the block tops a frame drew from where it drew the blocks.
+    #[must_use]
+    pub fn drawn_viewport_offset(&self) -> u64 {
+        self.shell().drawn_viewport_offset()
+    }
+
+    /// Where the text of `block` sits from the block's top left corner: right by its indent and list marker, down by
+    /// the space above it; `None` when the block is not laid out.
+    ///
+    /// A frame draws a block's glyphs from that point, so this is how a script finds a block's top from its glyphs.
+    #[must_use]
+    pub fn block_text_offset(&self, block: BlockId) -> Option<Point> {
+        self.shell().block_text_offset(block)
+    }
+
+    /// The interface model: the selection, the typing format, composing text, whether the toolbar shows, the
+    /// dragged list item, the text size and window focus.
+    ///
+    /// The model is drawn but not shown whole, so this is how a test sees that drawing leaves it as it was.
+    #[must_use]
+    pub fn interface_model(&self) -> InterfaceModel {
+        self.shell().interface_model().clone()
+    }
+
+    /// The toolbar the last frame drew shown, taking presses, with where it was and each control of its row, from the
+    /// leading end, or `None` when it drew none or drew it fading out.
+    ///
+    /// A frame holds the toolbar as shapes and glyphs, so this is how a script sees where it floated and what its
+    /// controls showed.
+    #[must_use]
+    pub fn drawn_toolbar(&self) -> Option<(Rect, Vec<DrawnToolbarControl>)> {
+        self.shell().drawn_toolbar()
+    }
+
+    /// Where the last frame drew the raised fill of the toolbar's chosen heading, as it slides from one segment to
+    /// another, or `None` when it drew no toolbar or no heading is chosen.
+    ///
+    /// A frame holds the fill as one rounded rectangle among many, so this is how a script sees it slide.
+    #[must_use]
+    pub fn drawn_chosen_heading(&self) -> Option<Rect> {
+        self.shell().drawn_chosen_heading()
+    }
+
+    /// How opaque the last frame drew the toolbar, from 0 for not drawn to 255 for drawn whole, as it fades in and out.
+    ///
+    /// A frame holds the fading toolbar as one faded picture, so this is how a script sees how far it has faded.
+    #[must_use]
+    pub fn drawn_toolbar_opacity(&self) -> u8 {
+        self.shell().drawn_toolbar_opacity()
+    }
+
+    /// How the last frame scaled the toolbar as it grew in or shrank away: about which point, and by how much, 1
+    /// when it drew it at its whole size.
+    ///
+    /// A frame holds the growing toolbar as one scaled picture, so this is how a script sees how far it has grown.
+    #[must_use]
+    pub fn drawn_toolbar_scaling(&self) -> Scaling {
+        self.shell().drawn_toolbar_scaling()
+    }
+
+    /// The controls the last frame drew, the toolbar's and the new note control, each by the name of its action,
+    /// with where it is.
+    ///
+    /// A frame holds the controls as shapes and glyphs, so this is how a script finds a control to press.
+    #[must_use]
+    pub fn drawn_controls(&self) -> Vec<(&'static str, Rect)> {
+        self.shell().drawn_controls()
+    }
+
+    /// Whether the last frame drawn was the one before it, kept as it was while the blocks of a far place were
+    /// brought in (ADR 0013).
+    ///
+    /// A kept frame looks like any other, so this is how a program measuring scrolling tells it apart.
+    #[must_use]
+    pub fn drawn_frame_kept(&self) -> bool {
+        self.shell().drawn_frame_kept()
+    }
+
+    /// Where the frame drew the list item lifted by a list drag, as the top left corner of its first block in the app
+    /// area, or `None` when no list item is lifted.
+    ///
+    /// A frame holds the lifted blocks as glyphs, so this is how a script sees where the lifted item is drawn.
+    #[must_use]
+    pub fn lifted_item_drawn_at(&self) -> Option<Point> {
+        self.shell().lifted_item_drawn_at()
+    }
+
+    /// Where the last frame drew each block it drew, as its top left corner in the app area, in notebook order.
+    ///
+    /// A list drag draws blocks away from their block tops, so this is how a script sees where they were drawn.
+    #[must_use]
+    pub fn blocks_drawn_at(&self) -> Vec<(BlockId, Point)> {
+        self.shell().blocks_drawn_at().to_vec()
+    }
+
+    /// The name of the open notebook, or `None` until the read at launch is taken in.
+    ///
+    /// A host sees no notebook's name, so this is how a script sees the name an empty library's first notebook got.
+    #[must_use]
+    pub fn notebook_name(&self) -> Option<String> {
+        self.shell().notebook_name().map(str::to_owned)
+    }
+
+    /// The height of the notebook view, or `None` until it is open: every note view and note separator, and the
+    /// room kept below the last note for an on-screen keyboard. The new note control adds nothing to it.
+    ///
+    /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees what room is
+    /// kept.
+    #[must_use]
+    pub fn notebook_height(&self) -> Option<u64> {
+        self.shell().notebook_height()
+    }
+
+    /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
+    ///
+    /// A host sees the note list's scroller only where it owns its scrollers, so this is how a script reads it
+    /// elsewhere.
+    #[must_use]
+    pub fn note_list_offset(&self) -> Option<f64> {
+        self.shell().note_list_offset()
+    }
+
+    /// How far past an end of the notebook view the last frame was drawn while the host's scroller bounced there, in
+    /// whole pixels: below the end when positive, above the start when negative, and 0 otherwise.
+    ///
+    /// The viewport offset stops at either end, so this is how a script sees the notes drawn moving with a bounce.
+    #[must_use]
+    pub fn drawn_bounce(&self) -> i32 {
+        self.shell().drawn_bounce()
+    }
+
+    /// The notes of the open notebook, in notebook order as edits leave them, or none until the read at launch is
+    /// taken in.
+    ///
+    /// A host sees no note's summary, so this is how a script sees which notes an edit removed and when a note was
+    /// last modified.
+    #[must_use]
+    pub fn notes(&self) -> Vec<NoteSummary> {
+        self.shell().notes().to_vec()
+    }
+
+    /// The viewport anchor, or `None` until the notebook view is open with a block laid out.
+    ///
+    /// A host sees the frames but not which block the viewport keeps still, so this is how a script sees the
+    /// viewport anchor a save carries.
+    #[must_use]
+    pub fn viewport_anchor(&self) -> Option<ViewportAnchor> {
+        self.shell().viewport_anchor()
+    }
+
+    /// The app with its clock standing still at the launch time: every time it reads, as when a note was made or
+    /// edited, is the launch time. A run that compares what it shows from the clock, such as a note list row's time,
+    /// with stored frames then shows the same however long it takes. New ids are numbered in the order they are
+    /// made, so that notes edited at the one time keep the order they were made in under the edited order.
+    #[must_use]
+    pub fn with_clock_standing_still(self) -> Self {
+        self.changed(|shell| shell.with_clock_standing_still())
+    }
+
+    /// Whether the clock stands still ([`Self::with_clock_standing_still`]).
+    #[must_use]
+    pub fn clock_stands_still(&self) -> bool {
+        self.shell().clock_stands_still()
+    }
+
+    /// Whether the note list shows the answer to a search for what the search field holds, or nothing is searched.
+    ///
+    /// The search runs on the storage thread and the app never waits for it, so this is how a measurement sees that
+    /// the answer is in.
+    #[must_use]
+    pub fn search_is_answered(&self) -> bool {
+        self.shell().search_is_answered()
+    }
+
+    /// The rectangles the last frame filled behind the found word of the search hit opened last, in the order it drew them.
+    ///
+    /// A host sees the frame's pixels but not which of them mark the found word, so this is how a script sees where it was
+    /// drawn.
+    #[must_use]
+    pub fn found_word_rects_drawn(&self) -> Vec<Rect> {
+        self.shell().found_word_rects_drawn().to_vec()
+    }
+
+    /// How far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook
+    /// view fills the screen, or `None` where the sidebars lie beside the notebook view.
+    ///
+    /// A host sees the frames but not the strip, so this is how a script reads where a pan has taken it.
+    #[must_use]
+    pub fn strip_offset(&self) -> Option<f32> {
+        self.shell().strip_offset()
+    }
+
+    /// The notes sidebar as it lies now, beside the notebook view or on the strip, or `None` before the app starts.
+    ///
+    /// A host sees the frames but not where a sidebar lies, so this is how a script sees how far one is open and
+    /// how wide.
+    #[must_use]
+    pub fn notes_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
+        self.shell().notes_sidebar_place()
+    }
+
+    /// The info sidebar as it lies now, as for [`Self::notes_sidebar_place`].
+    #[must_use]
+    pub fn info_sidebar_place(&self) -> Option<interface_kit::SidebarPlace> {
+        self.shell().info_sidebar_place()
+    }
+
+    /// The text column as it lies now: the part of the app area the notebook view lays its text in.
+    ///
+    /// A host sees the glyphs but not the column they are laid out in, so this is how a script sees where the
+    /// sidebars leave it.
+    #[must_use]
+    pub fn text_column_rect(&self) -> Option<Rect> {
+        self.shell().text_column_rect()
+    }
+
+    /// The same app, with `open` as the sidebars open at a first launch, in place of the notes sidebar alone.
+    ///
+    /// Scripts were written before there were sidebars, so this is how they keep the layouts their literals were
+    /// worked out at.
+    #[must_use]
+    pub fn with_sidebars_at_first_launch(self, open: OpenSidebars) -> Self {
+        self.changed(|shell| shell.with_sidebars_at_first_launch(open))
+    }
+
+    /// The app, syncing through `engine`: it tells the engine of its lifecycle and of each save, takes in each remote
+    /// change the engine sends as another device's change to the library, and keeps the newest sync status.
+    #[must_use]
+    pub fn with_sync_engine(self, engine: SyncEngine) -> Self {
+        self.changed(|shell| shell.with_sync_engine(engine))
+    }
+
+    /// The app, asking the host's key store for the engine under the names `services` gives, in place of
+    /// [`KeyStoreServices::of_the_app`].
+    #[must_use]
+    pub fn with_key_store_services(self, services: KeyStoreServices) -> Self {
+        self.changed(|shell| shell.with_key_store_services(services))
+    }
+
+    /// The newest sync status the engine told, or `None` when the app syncs nothing or was told no status yet.
+    #[must_use]
+    pub fn sync_status(&self) -> Option<SyncStatus> {
+        self.shell().sync_status()
+    }
+
+    /// Every font the app draws text with, for a host to draw a glyph run of each in a frame it draws before the
+    /// first, so that the graphics card's pipelines for text are ready by then.
+    #[must_use]
+    pub fn font_data(&self) -> Vec<::drawing::FontData> {
+        self.shell().font_data()
+    }
+
+    /// The same app, drawing emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
+    /// emoji font, which a program finds through its host, sized as the platform's text system sizes it. The bundled
+    /// fonts alone draw a box for each code point of an emoji.
+    ///
+    /// The font is part of the layout fingerprint, so the app takes it before the host starts it.
+    #[must_use]
+    pub fn with_emoji_font(self, emoji_font: &host_contract::EmojiFont) -> Self {
+        self.changed(|shell| shell.with_emoji_font(emoji_font))
+    }
+
+    /// The text size blocks are laid out in, in whole pixels.
+    ///
+    /// A frame shows text as glyphs, so this is how a script sees which size the person chose.
+    #[must_use]
+    pub fn text_size(&self) -> u16 {
+        self.shell().text_size()
+    }
+
+    /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
+    /// and going back to it with the key for the default text size, in place of the size the platform sets body
+    /// text at (`Preferences::body_text_size`).
+    ///
+    /// A script is written at the text size its literals were worked out at, so this is how it keeps them whatever
+    /// the platform's size.
+    #[must_use]
+    pub fn with_default_text_size(self, default_text_size: u16) -> Self {
+        self.changed(|shell| shell.with_default_text_size(default_text_size))
+    }
+
+    /// How much of the viewport's height the last frame drew as paper where blocks belong that were not laid out
+    /// yet, because storage had not sent them or they were waiting to be laid out.
+    ///
+    /// A frame shows such paper only as an absence of glyphs, so this is how a script and the speed run see it.
+    #[must_use]
+    pub fn drawn_paper_in_place_of_blocks(&self) -> u32 {
+        self.shell().drawn_paper_in_place_of_blocks()
+    }
+
+    /// The app, laying out at most `amount` blocks that came from storage in one frame, in place of the app's own
+    /// amount.
+    ///
+    /// A script that was written when every block read was laid out in the frame that read it keeps its literals
+    /// with this.
+    #[must_use]
+    pub fn with_blocks_laid_out_in_a_frame(self, amount: usize) -> Self {
+        self.changed(|shell| shell.with_blocks_laid_out_in_a_frame(amount))
     }
 
     /// The blocks loaded from storage, in notebook order.
@@ -270,20 +583,7 @@ impl NotebookApp {
     /// the viewport are let go of.
     #[must_use]
     pub fn loaded_blocks(&self) -> Vec<BlockId> {
-        self.library
-            .loaded_blocks()
-            .iter()
-            .map(|note_block| note_block.block.id())
-            .collect()
-    }
-
-    /// The loaded blocks, in notebook order, with whether they reach either end of the notebook.
-    ///
-    /// A host sees the text input document but not the blocks behind it, so this is how a script sees their kinds,
-    /// indents, texts and ids.
-    #[must_use]
-    pub fn loaded_run(&self) -> notebook_editing::LoadedRun<'_> {
-        self.library.loaded_run()
+        self.shell().loaded_blocks()
     }
 
     /// The viewport offset, or `None` until the notebook view is open.
@@ -292,7 +592,7 @@ impl NotebookApp {
     /// notebook is scrolled.
     #[must_use]
     pub fn viewport_offset(&self) -> Option<u64> {
-        self.view.as_ref().map(NotebookView::viewport_offset)
+        self.shell().viewport_offset()
     }
 
     /// The blocks the last frame drew, top to bottom, with their block tops.
@@ -300,8 +600,8 @@ impl NotebookApp {
     /// A frame holds the blocks as glyphs at their places in the viewport, so this is how a script sees their block
     /// tops.
     #[must_use]
-    pub fn drawn_blocks(&self) -> &[PlacedBlock] {
-        &self.last_frame.blocks
+    pub fn drawn_blocks(&self) -> Vec<PlacedBlock> {
+        self.shell().drawn_blocks().to_vec()
     }
 
     /// The numbers the last frame drew before its numbered items, top to bottom.
@@ -309,188 +609,118 @@ impl NotebookApp {
     /// A frame holds a number as glyphs, so this is how a script sees which numbers were drawn.
     #[must_use]
     pub fn drawn_list_numbers(&self) -> Vec<u32> {
-        self.last_frame
-            .blocks
-            .iter()
-            .filter_map(|placed| self.layouts.get(&placed.block)?.list_number())
-            .collect()
+        self.shell().drawn_list_numbers()
     }
 
-    fn start(&mut self, state: HostState) {
-        self.host_state = Some(state);
-        self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
-        let default_text_size = self.default_text_size_on(state);
-        let text_size = self.text_size_at_start(default_text_size);
-        self.model = InterfaceModel::new(text_size, text_size_steps(default_text_size));
-        self.open_sidebars(state, HostTime::default());
-        self.take_dates_read_at_open();
-        self.take_note_order_at_open();
-        let environment = self.text_layout_environment(state, text_size);
-        self.launch_environment = Some(environment);
-        self.open_toolbar(state);
-        self.open_new_note_control(state);
-        self.open_new_note_pull(state);
-        let blocks_per_screen = self.blocks_per_screen();
-        self.library.read_at_launch(LaunchRequest {
-            notebook: None,
-            note_order: None,
-            environment: self.storage_environment(environment),
-            blocks_before: blocks_per_screen,
-            blocks_after: blocks_per_screen,
-            now: self.wall_clock.launch_time,
-        });
-        self.requests.push(HostRequest::Frame);
-        self.close_engine_where_no_secrets_are_kept();
-        self.tell_engine(notebook_sync_contract::ToEngine::Foreground);
-    }
-
-    fn change_state(&mut self, state: HostState, time: HostTime) {
-        let before = self.host_state.replace(state);
-        self.caret_blink
-            .set_interval(state.preferences.caret_blink_interval);
-        self.follow_room_with_sidebars(state, time);
-        if before.map(|before| before.area.size) == Some(state.area.size) {
-            self.follow_text_column();
-        } else {
-            let viewport_anchor = self.view.as_ref().and_then(NotebookView::viewport_anchor);
-            self.lay_out_anew(viewport_anchor);
-            self.note_text_column_laid_out(state);
-        }
-        self.follow_keyboard(before, state);
-        self.requests.push(HostRequest::Frame);
-    }
-
-    fn viewport_height(&self) -> u32 {
-        self.host_state
-            .map_or(0, |state| whole_pixels_covering(state.area.size.height))
-    }
-}
-
-impl NotebookApp {
-    fn dispatch_event(&mut self, event: HostEvent) -> EventOutcome {
-        self.last_event_time = event.time;
-        if let Some(outcome) = self.offer_event_first(&event) {
-            return outcome;
-        }
-        if let HostEventKind::Lifecycle(lifecycle) = event.kind {
-            self.follow_lifecycle(lifecycle, event.time);
-            return EventOutcome::Handled;
-        }
-        match event.kind {
-            HostEventKind::Started(state) => self.start(state),
-            HostEventKind::StateChanged(state) => self.change_state(state, event.time),
-            HostEventKind::Scroll(scroll) => self.scroll(scroll, event.time),
-            HostEventKind::Wake => return self.wake(event.time),
-            HostEventKind::WokenByThread => self.take_in_what_storage_sent(),
-            HostEventKind::WindowFocus(focused) => self.set_window_focus(focused, event.time),
-            HostEventKind::Pointer(pointer) => return self.handle_pointer(pointer, event.time),
-            HostEventKind::Key(ref key) => return self.handle_key(key, event.time),
-            HostEventKind::TextCommand(command) => {
-                return self.handle_text_command(command, event.time);
-            }
-            HostEventKind::EditMenuWanted { after_tap_in_place } => {
-                return self.take_edit_menu_wanted(after_tap_in_place, event.time);
-            }
-            HostEventKind::PlatformSelectionDragStarted => {
-                return self.take_platform_selection_drag(true, event.time);
-            }
-            HostEventKind::PlatformSelectionDragEnded => {
-                return self.take_platform_selection_drag(false, event.time);
-            }
-            HostEventKind::KeyboardCaretFloatStarted => {
-                return self.take_keyboard_caret_float(true, event.time);
-            }
-            HostEventKind::KeyboardCaretFloatEnded => {
-                return self.take_keyboard_caret_float(false, event.time);
-            }
-            HostEventKind::PlatformPasteControlPressed => {
-                return self.run_action(NamedAction::Paste, event.time);
-            }
-            HostEventKind::ServiceReply { id, result } => {
-                return self.take_service_reply(id, result, event.time);
-            }
-            HostEventKind::WindowPlaced(place) => self.follow_window_place(place),
-            ref other => return self.take_menu_bar_choice(other, event.time),
-        }
-        EventOutcome::Handled
-    }
-
-    fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
-        if let Some(outcome) = self.dialog_takes_event(event) {
-            return Some(outcome);
-        }
-        if let Some(outcome) = self.open_menu_takes_event(event) {
-            return Some(outcome);
-        }
-        if let HostEventKind::Pointer(pointer) = &event.kind {
-            self.focus_follows_pointer(pointer, event.time);
-        }
-        if let Some(outcome) = self.search_field_takes_event(event) {
-            return Some(outcome);
-        }
-        if !matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_) | HostEventKind::Wake
-        ) && let Some(outcome) = self.note_list_takes_event(event)
-        {
-            return Some(outcome);
-        }
-        if matches!(
-            event.kind,
-            HostEventKind::Scroll(_) | HostEventKind::Pointer(_)
-        ) {
-            return None;
-        }
-        self.take_scroller_move(event)
+    /// Reads the loaded blocks, in notebook order, with whether they reach either end of the notebook.
+    ///
+    /// A host sees the text input document but not the blocks behind it, so this is how a script sees their kinds,
+    /// indents, texts and ids.
+    pub fn with_loaded_run<R>(&self, read: impl FnOnce(notebook_editing::LoadedRun<'_>) -> R) -> R {
+        read(self.shell().loaded_run())
     }
 }
 
 impl App for NotebookApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
-        let outcome = self.dispatch_event(event);
-        self.remember_selection_head_note();
-        outcome
+        self.kit.handle_event(event)
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        self.remember_selection_head_note();
-        self.draw_frame_for(request)
+        self.kit.draw_frame(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        if self.dialog_shows() {
-            return self.dialog_document();
-        }
-        if self.search_field_has_focus() {
-            return self.search_field_document();
-        }
-        self.text_input_started
-            .then_some(self as &mut dyn TextInputDocument)
+        self.kit.text_input()
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
-        self.last_event_time = self.last_event_time.max(now);
-        self.text_input()
+        self.shell.borrow_mut().note_text_input_time(now);
+        self.kit.text_input()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        self.kind_of_hit(point)
+        self.kit.hit_kind(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.follow_search_field(self.last_event_time);
-        self.drain_scroll_requests();
-        self.drain_sidebar_requests();
-        self.wakes.ask_for_the_earliest(&mut self.requests);
-        requests.append(&mut self.requests);
+        self.kit.drain_requests(requests);
     }
 
     fn window_place_at_open(&mut self) -> Option<WindowPlace> {
-        self.saved_window_place()
+        self.shell.borrow_mut().window_place_at_open()
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
-        self.wake_on_replies_and_engine_messages(waker);
+        self.shell.borrow_mut().wake_from_threads_with(waker);
+    }
+}
+
+impl TextInputDocument for NotebookApp {
+    fn text_len(&self) -> InputOffset {
+        self.shell().text_len()
+    }
+
+    fn text_in_range(&self, range: InputRange) -> String {
+        self.shell().text_in_range(range)
+    }
+
+    fn selection(&self) -> InputSelection {
+        TextInputDocument::selection(&*self.shell())
+    }
+
+    fn composing_range(&self) -> Option<InputRange> {
+        self.shell().composing_range()
+    }
+
+    fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
+        self.shell().line_rects(range)
+    }
+
+    fn character_rects(&self, range: InputRange) -> Vec<RangeRect> {
+        self.shell().character_rects(range)
+    }
+
+    fn caret_rect(&self, offset: InputOffset) -> Rect {
+        self.shell().caret_rect(offset)
+    }
+
+    fn offset_at_point(&self, point: Point) -> InputOffset {
+        self.shell().offset_at_point(point)
+    }
+
+    fn unit_boundary(
+        &self,
+        offset: InputOffset,
+        unit: TextUnit,
+        direction: TextDirection,
+    ) -> Option<InputOffset> {
+        self.shell().unit_boundary(offset, unit, direction)
+    }
+
+    fn writing_direction(&self, offset: InputOffset) -> WritingDirection {
+        self.shell().writing_direction(offset)
+    }
+
+    fn replace_range(&mut self, range: InputRange, text: &str) {
+        self.shell.borrow_mut().replace_range(range, text);
+    }
+
+    fn set_composing(&mut self, composition: Composition) {
+        self.shell.borrow_mut().set_composing(composition);
+    }
+
+    fn end_composing(&mut self) {
+        self.shell.borrow_mut().end_composing();
+    }
+
+    fn set_selection(&mut self, selection: InputSelection) {
+        self.shell.borrow_mut().set_selection(selection);
+    }
+}
+
+impl DescribesControls for NotebookApp {
+    fn control_descriptions(&self) -> ControlDescriptions {
+        self.kit.control_descriptions()
     }
 }

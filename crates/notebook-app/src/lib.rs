@@ -25,12 +25,14 @@ mod environment;
 mod key_store_services;
 mod library_file;
 mod new_ids;
+mod interface_values;
 mod notebook_app;
 mod program;
 mod program_words;
 mod scroll_speed;
 mod service_ids;
 mod settings;
+mod shell;
 mod text_units;
 mod theme;
 mod wakes;
@@ -42,7 +44,8 @@ pub use library_file::{
     APP_IDENTIFIER, LIBRARY_FILE_NAME, LibraryFileRefused, STARTER_LIBRARY_FILE_NAME,
     named_library_file, place_starter_library, prepare_library_file,
 };
-pub use notebook_app::{DrawnToolbarControl, NotebookApp};
+pub use notebook_app::NotebookApp;
+pub use shell::DrawnToolbarControl;
 pub use program::{
     CONTROL_LOG_VARIABLE, ClockStandsStill, FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp,
     ProgramPlaces, fixed_launch_time, random_seed, wall_clock,

@@ -51,6 +51,12 @@ impl NodeLayering {
         }
     }
 
+    /// Whether a value the view's group numbers are worked out from has changed after the stamp `stamp`.
+    pub fn group_numbers_changed_after(&self, stamp: u64) -> bool {
+        self.group_numbers
+            .is_some_and(|numbers| numbers.newest_read_stamp() > stamp)
+    }
+
     /// Reads the view's group numbers for this frame's layout, and keeps them for its group.
     pub fn read_group_numbers(&mut self) -> GroupNumbers {
         self.group_numbers_now = self

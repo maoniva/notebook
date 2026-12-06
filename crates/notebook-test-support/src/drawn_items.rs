@@ -85,6 +85,26 @@ pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
     items
 }
 
+/// Whether two frames show the same, as a host presents them: the same size, scale and platform paste control, and
+/// the same items drawn under the selection and over it, whatever key or content number their layer groups carry.
+#[must_use]
+pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
+    let under_selection = |frame: &Frame| Frame {
+        over_selection: DisplayList::new(),
+        ..frame.clone()
+    };
+    let over_selection = |frame: &Frame| Frame {
+        display_list: frame.over_selection.clone(),
+        over_selection: DisplayList::new(),
+        ..frame.clone()
+    };
+    first.size == second.size
+        && first.scale == second.scale
+        && first.paste_control == second.paste_control
+        && drawn_items(&under_selection(first)) == drawn_items(&under_selection(second))
+        && drawn_items(&over_selection(first)) == drawn_items(&over_selection(second))
+}
+
 /// A glyph run as `frame` places it: its label, its origin in the app area and the characters its glyphs show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacedGlyphRun<'f> {

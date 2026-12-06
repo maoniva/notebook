@@ -1442,6 +1442,7 @@ dependencies = [
  "notebook-test-support",
  "notebook-toolbar",
  "notebook-view",
+ "reactive-values",
  "text-layout",
 ]
 

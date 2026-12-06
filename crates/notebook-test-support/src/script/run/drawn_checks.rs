@@ -127,7 +127,7 @@ impl ScriptRun {
             .filter_map(|placed| {
                 let (_, recorded_at) = app
                     .blocks_drawn_at()
-                    .iter()
+                    .into_iter()
                     .find(|(block, _)| *block == placed.block)?;
                 if block_top_of(recorded_at.y, viewport_offset, bounce) != placed.block_top {
                     return Some(placed.block_top);

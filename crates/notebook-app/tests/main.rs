@@ -10,6 +10,7 @@ mod library_file;
 mod loading;
 mod program_words;
 mod selection;
+mod stamping;
 mod starter_library;
 mod support;
 mod text_input;

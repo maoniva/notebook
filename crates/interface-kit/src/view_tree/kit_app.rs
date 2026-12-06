@@ -366,7 +366,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         }
         self.stamp();
         self.show_focus();
-        if revision() != revision_before {
+        if self.tree.reads_changed_after(revision_before) {
             self.want_frame();
         }
         outcome

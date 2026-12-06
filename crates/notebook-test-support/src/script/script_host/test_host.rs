@@ -32,11 +32,17 @@ impl ScriptHost for TestHost<NotebookApp> {
     fn finish(&mut self) -> Result<(), String> {
         let on_screen = self.last_frame().cloned();
         match Self::refresh(self) {
-            Some(frame) if Some(frame) != on_screen.as_ref() => Err(
+            Some(frame)
+                if !on_screen
+                    .as_ref()
+                    .is_some_and(|shown| crate::frames_show_the_same(frame, shown)) =>
+            {
+                Err(
                 "the app asked for a frame that differs from the one on screen, which a \
                      driven host presents while nothing happens"
                     .to_owned(),
-            ),
+                )
+            }
             _ => Ok(()),
         }
     }

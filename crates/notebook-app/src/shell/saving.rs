@@ -1,0 +1,192 @@
+use std::time::Duration;
+
+use host_contract::{HostRequest, HostTime};
+use notebook_library::ViewToSave;
+use notebook_model::Time;
+use notebook_store::{NoteHeight, NoteSummary, ViewportAnchorToSave};
+use notebook_view::{NotebookView, ViewportAnchor};
+
+use super::NotebookShell;
+
+const CLOSE_SAVE_RETRY_INTERVAL: Duration = Duration::from_millis(500);
+const CLOSE_SAVE_RETRY_LIMIT: Duration = Duration::from_secs(5);
+
+impl NotebookShell {
+    /// The notes of the open notebook, in notebook order as edits leave them, or none until the read at launch is
+    /// taken in.
+    ///
+    /// A host sees no note's summary, so this is how a script sees which notes an edit removed and when a note was
+    /// last modified.
+    #[must_use]
+    pub fn notes(&self) -> &[NoteSummary] {
+        self.library
+            .notebook()
+            .map_or(&[], |notebook| notebook.notes.as_slice())
+    }
+
+    /// The viewport anchor, or `None` until the notebook view is open with a block laid out.
+    ///
+    /// A host sees the frames but not which block the viewport keeps still, so this is how a script sees the
+    /// viewport anchor a save carries.
+    #[must_use]
+    pub fn viewport_anchor(&self) -> Option<ViewportAnchor> {
+        self.view.as_ref().and_then(NotebookView::viewport_anchor)
+    }
+
+    /// The app with its clock standing still at the launch time: every time it reads, as when a note was made or
+    /// edited, is the launch time. A run that compares what it shows from the clock, such as a note list row's time,
+    /// with stored frames then shows the same however long it takes. New ids are numbered in the order they are
+    /// made, so that notes edited at the one time keep the order they were made in under the edited order.
+    pub const fn with_clock_standing_still(&mut self) {
+        self.wall_clock.stands_still = true;
+        self.new_ids = crate::new_ids::NewIds::numbered_in_order();
+    }
+
+    /// Whether the clock stands still ([`Self::with_clock_standing_still`]).
+    #[must_use]
+    pub const fn clock_stands_still(&self) -> bool {
+        self.wall_clock.stands_still
+    }
+
+    pub(super) fn wall_time(&self, time: HostTime) -> Time {
+        if self.wall_clock.stands_still {
+            self.wall_clock.launch_time
+        } else {
+            self.wall_clock.launch_time.after(time.0)
+        }
+    }
+
+    pub(super) fn ask_for_the_save_wake(&mut self) {
+        let now = self.last_event_time;
+        let wall_now = self.wall_time(now).unix_millis();
+        self.wakes.save = self.library.save_due().map(|due| {
+            let from_now = u64::try_from(due.unix_millis().saturating_sub(wall_now)).unwrap_or(0);
+            HostTime(now.0 + Duration::from_millis(from_now))
+        });
+    }
+
+    pub(super) fn save_if_due(&mut self, time: HostTime) {
+        if self.wakes.save_is_due(time) {
+            self.save(time);
+        }
+    }
+
+    pub(super) fn save(&mut self, time: HostTime) {
+        let view = self.view_to_save();
+        if self.library.save(view, self.wall_time(time)) {
+            self.tell_engine(notebook_sync_contract::ToEngine::Saved);
+            self.search_again();
+        }
+        self.ask_for_the_save_wake();
+        self.follow_moved_notes();
+    }
+
+    pub(super) fn save_on_leaving(&mut self, time: HostTime) {
+        self.end_composition_for_own_change();
+        self.save(time);
+    }
+
+    pub(super) fn save_and_close(&mut self, time: HostTime) {
+        self.end_composition_for_own_change();
+        self.save(time);
+        let deadline = *self
+            .close_deadline
+            .get_or_insert(HostTime(time.0 + CLOSE_SAVE_RETRY_LIMIT));
+        self.close_once_saved(time, deadline);
+    }
+
+    pub(super) fn retry_closing_if_due(&mut self, time: HostTime) {
+        let Some(deadline) = self.close_deadline else {
+            return;
+        };
+        if self.wakes.close_retry_is_due(time) {
+            self.save(time);
+            self.close_once_saved(time, deadline);
+        }
+    }
+
+    fn close_once_saved(&mut self, time: HostTime, deadline: HostTime) {
+        if self.library.save_due().is_none() || time >= deadline {
+            self.close_deadline = None;
+            self.wakes.close_retry = None;
+            self.requests.push(HostRequest::Close);
+            self.tell_engine(notebook_sync_contract::ToEngine::Close);
+        } else {
+            self.wakes.close_retry =
+                Some(HostTime(time.0 + CLOSE_SAVE_RETRY_INTERVAL).min(deadline));
+        }
+    }
+
+    pub(super) fn view_to_save(&self) -> Option<ViewToSave> {
+        let state = self.host_state?;
+        let view = self.view.as_ref()?;
+        let environment =
+            self.storage_environment(self.text_layout_environment(state, self.model.text_size()));
+        let note_heights = view
+            .notes()
+            .iter()
+            .filter_map(|note| {
+                Some(NoteHeight {
+                    note: note.id,
+                    height: note.exact_height?,
+                })
+            })
+            .collect();
+        let viewport_anchor = self.viewport_anchor_to_save(view);
+        Some(ViewToSave {
+            environment,
+            note_heights,
+            viewport_anchor,
+        })
+    }
+
+    fn viewport_anchor_to_save(&self, view: &NotebookView) -> Option<ViewportAnchorToSave> {
+        let viewport_anchor = view.viewport_anchor()?;
+        let notebook = self.library.notebook()?.id;
+        let distance = viewport_anchor
+            .distance_below_viewport_top
+            .clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+        Some(ViewportAnchorToSave {
+            notebook,
+            block: viewport_anchor.block,
+            distance_below_viewport_top: i32::try_from(distance).unwrap_or_default(),
+            height_above_in_note: self.height_above_in_note(view, viewport_anchor),
+        })
+    }
+
+    fn height_above_in_note(
+        &self,
+        view: &NotebookView,
+        viewport_anchor: ViewportAnchor,
+    ) -> Option<u32> {
+        let loaded = self.library.loaded_blocks();
+        let place = self.library.place_of(viewport_anchor.block)?;
+        let note = loaded[place].note;
+        let first_in_note = loaded[..place]
+            .iter()
+            .rposition(|note_block| note_block.note != note)
+            .map_or(0, |before| before + 1);
+        if first_in_note == 0 && !self.library.reaches_start() {
+            return None;
+        }
+        let top_of = |block| view.placed(block).map(|placed| placed.block_top);
+        let note_top = top_of(loaded[first_in_note].block.id())?;
+        let viewport_anchor_top = top_of(viewport_anchor.block)?;
+        u32::try_from(viewport_anchor_top.checked_sub(note_top)?).ok()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WallClock {
+    pub(super) launch_time: Time,
+    pub(super) stands_still: bool,
+}
+
+impl WallClock {
+    pub(super) const fn running_from(launch_time: Time) -> Self {
+        Self {
+            launch_time,
+            stands_still: false,
+        }
+    }
+}

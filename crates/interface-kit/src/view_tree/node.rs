@@ -391,4 +391,23 @@ impl<A: Clone + 'static> Node<A> {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
             && self.children.iter().all(Self::is_still)
     }
+
+    /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
+    pub fn reads_changed_after(&self, stamp: u64) -> bool {
+        let changed = |newest_read_stamp: u64| newest_read_stamp > stamp;
+        self.measured
+            .is_some_and(|measured| changed(measured.newest_read_stamp()))
+            || self
+                .drawing
+                .is_some_and(|drawing| changed(drawing.newest_read_stamp()))
+            || self
+                .shown_when
+                .as_ref()
+                .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
+            || self.layering.group_numbers_changed_after(stamp)
+            || self
+                .children
+                .iter()
+                .any(|child| child.reads_changed_after(stamp))
+    }
 }

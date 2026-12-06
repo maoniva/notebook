@@ -353,3 +353,74 @@ fn an_event_a_wrapped_control_settles_unused_reaches_no_control_under_it() {
     assert_eq!(outcome, EventOutcome::Ignored);
     assert_eq!(screens.borrow().presses, 0);
 }
+
+fn counter_alone(values: ScreenValues) -> View<NoAction> {
+    column((wrapped(
+        "under",
+        PressCounter {
+            screens: values.screens.get(),
+            colour: UNDER_COLOUR,
+        },
+    )
+    .style(whole_area()),))
+}
+
+fn started_with_root(
+    root: fn(ScreenValues) -> View<NoAction>,
+) -> KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction> {
+    set_time_limit_clock(stopped_clock);
+    let mut app = KitApp::new(KitParts {
+        model: Rc::new(RefCell::new(Screens::default())),
+        make_values,
+        stamp_values,
+        root,
+        apply,
+        other_events: no_other_events,
+        keeps_last_frame,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(100.0, 100.0), 1.0)),
+    ));
+    app.draw_frame(frame_at(0));
+    let mut drained = Vec::new();
+    app.drain_requests(&mut drained);
+    app
+}
+
+fn requests_after_a_press(root: fn(ScreenValues) -> View<NoAction>) -> Vec<HostRequest> {
+    let mut app = started_with_root(root);
+    press(&mut app, 10);
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+    requests
+}
+
+#[test]
+fn a_changed_value_no_view_reads_asks_for_no_frame() {
+    assert_eq!(requests_after_a_press(counter_alone), Vec::new());
+}
+
+#[test]
+fn a_changed_value_a_view_reads_asks_for_a_frame() {
+    assert_eq!(
+        requests_after_a_press(marks_over_a_counter),
+        vec![HostRequest::Frame]
+    );
+}
+
+fn marks_over_a_counter(values: ScreenValues) -> View<NoAction> {
+    column((
+        column(())
+            .style(whole_area())
+            .draw_from(values.presses, draw_press_marks),
+        wrapped(
+            "under",
+            PressCounter {
+                screens: values.screens.get(),
+                colour: UNDER_COLOUR,
+            },
+        )
+        .style(whole_area()),
+    ))
+}
