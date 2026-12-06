@@ -94,6 +94,12 @@ impl NotebookApp {
         self.follow_keyboard_focus(before, time);
     }
 
+    pub(super) fn focus_notebook_view(&mut self, time: HostTime) {
+        let before = self.keyboard_focus.focused();
+        self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
+        self.follow_keyboard_focus(before, time);
+    }
+
     pub(super) fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
         let focused = self.keyboard_focus.focused();
         if let Some(note_list) = self.sidebars.note_list.as_mut()

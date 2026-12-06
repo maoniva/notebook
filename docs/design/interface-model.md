@@ -175,6 +175,8 @@ pub enum Ask {
     TellTextInput(TextInputChange),
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,
+    /// Give the keyboard's focus to the notebook view.
+    FocusNotebookView,
 }
 
 pub enum ReadFirst {
@@ -303,7 +305,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 
 | Action | Sent by | What applying it does |
 |---|---|---|
-| `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there, or at the start of its note when the note is blank, with `RaiseKeyboard` asked while the notebook view has the keyboard's focus and no sidebar covers the notes on the strip. |
+| `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there, or at the start of its note when the note is blank, with `Reveal` asked when the caret moved to that start. At a blank note that no sidebar covers on the strip it asks `FocusNotebookView`, when the notebook view lacks the keyboard's focus, and `RaiseKeyboard`. |
 | `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). |
 | `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. |
 | `SelectFromPlatform(Selection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
@@ -378,9 +380,26 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, where the platform runs the selection gestures | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` |
 | A finger touching down anywhere but the toolbar | `HideToolbar`, and the touch goes on to whatever takes it |
 | Window focus gained or lost | `FocusWindow` |
-| The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds |
+| The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds, by the rule below |
 | An empty notebook after the read at launch | `NewNote`, as `give_empty_library_its_first_note` adds a note today |
 | Leaving the screen, a request to close | `FinishComposing`, then the save |
+
+`caret_at_launch` finds the caret the notebook view opens to, at launch and after a switch of notebooks alike, from
+the notebook's viewport anchor and the blocks the view laid out in the viewport. A notebook that holds no block has no
+anchor, and gets no caret. Otherwise the first of these that holds names the caret:
+
+1. The notebook's last note is blank, every one of its blocks holding nothing but whitespace, the loaded blocks reach
+   the notebook's end and hold the note's start, and the whole of the note's first block, top and bottom, is in the
+   viewport: the start of that note. Rule 1 looks at the last note only; a caret the later rules put in another blank
+   note is moved to its start, as below.
+2. The anchor has no distance below the viewport top, as when the notebook opens at its end: the end of the anchor's
+   block.
+3. The start of the first block whose top is in the viewport, or of the anchor's block when no block's top is.
+
+Applying `PlaceCaretAtLaunch` then puts a caret that lands in any blank note at that note's start, and asks `Reveal`
+when that moved it, since rule 3 can land in a blank note's later block with its first block above the viewport. At a
+blank note it also gives the notebook view the keyboard's focus, from wherever it was, and raises the keyboard, so the
+person can type at once, unless a sidebar covers the notes on the strip, as after a switch of notebooks on the iPhone.
 
 ## Where today's writes go
 

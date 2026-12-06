@@ -2,7 +2,8 @@
 # block holds a space, and the notebook view holds the keyboard's focus, so what the person types goes into the note at
 # once, with no click first. The launch opens to the notebook's last note when that note is blank and the whole of its
 # first block shows in the viewport, also on a later launch, whose saved viewport anchor otherwise puts the caret at the
-# start of the first block whose top is in the viewport. Switching to a notebook whose last note is blank does the same.
+# start of the first block whose top is in the viewport. Switching to a notebook whose last note is blank does the same,
+# and moves the keyboard's focus to the notebook view from wherever it was.
 # A launch to a note with text places the caret where it did before, as caret-at-launch shows, and not at the start of a
 # note.
 
@@ -19,7 +20,7 @@ note
   body "Plan the launch"
 note
   body ""
-host linux desktop
+host linux desktop, macos desktop
 app area 1200 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app
@@ -69,9 +70,19 @@ refresh
 expect notebook named "Journal"
 expect caret at note 1 block 1 offset 0
 
-click menu button "Journal"
-refresh
-click menu item "Work"
+# The switch moves the keyboard's focus to the notebook view, here from the notebook switcher, where choosing a notebook
+# whose last note has text leaves it.
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+expect menu button "Journal" is focused
+press key return
+press key down
+press key return
 refresh
 expect notebook named "Work"
 expect caret at note 2 block 1 offset 0

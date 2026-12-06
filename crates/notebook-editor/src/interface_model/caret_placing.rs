@@ -49,12 +49,19 @@ impl InterfaceModel {
             .filter(|&note| is_blank(applying.run(), applying.notes(), note))
             .and_then(|note| start_of_note(applying.run(), note));
         self.set_selection(Selection::caret(blank_note_start.unwrap_or(caret)));
-        if blank_note_start.is_some()
-            && self.notebook_view_focused
-            && !self.sidebar_covers_notes_on_the_strip()
-        {
-            applying.ask(Ask::RaiseKeyboard);
+        let Some(blank_note_start) = blank_note_start else {
+            return true;
+        };
+        if blank_note_start != caret {
+            applying.ask(Ask::Reveal(blank_note_start));
         }
+        if self.sidebar_covers_notes_on_the_strip() {
+            return true;
+        }
+        if !self.notebook_view_focused {
+            applying.ask(Ask::FocusNotebookView);
+        }
+        applying.ask(Ask::RaiseKeyboard);
         true
     }
 }
