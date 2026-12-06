@@ -22,14 +22,10 @@ fn current_frame_time() -> Reactive<HostTime> {
     )
 }
 
-/// Whether an animated value moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AnimatedState {
-    /// At rest at its goal.
+pub(crate) enum AnimatedState {
     Still,
-    /// Held by a gesture, at the place the gesture gives.
     Held,
-    /// Moving toward its goal.
     Moving,
 }
 
@@ -77,7 +73,7 @@ pub struct Animated {
 struct Following {
     animated_move: Option<AnimatedMove>,
     seen_goal: Option<Goal>,
-    seen_let_go: u32,
+    seen_releases: u32,
     resting: bool,
 }
 
@@ -109,8 +105,8 @@ impl FollowedGoal {
                 place,
                 speed,
                 releases,
-            } if releases != following.seen_let_go => {
-                following.seen_let_go = releases;
+            } if releases != following.seen_releases => {
+                following.seen_releases = releases;
                 Some((place, speed))
             }
             _ => None,
@@ -155,7 +151,9 @@ const fn still_at(place: f64) -> AnimatedNow {
 ///
 /// It is at rest at the goal's place at first, and moves by the goal's motion from where it is, at the speed it has,
 /// whenever the goal changes. It rests once it is within `rests_within` of its goal and slower than `rests_within` a
-/// second, and a minute after it began to move at the latest. Panics outside a kit app's set-up.
+/// second, and a minute after it began to move at the latest. It is made in a kit app's set-up, and reads the frame's
+/// time of the kit app on its thread that last set it up, handled an event or drew a frame; it panics on a thread where
+/// no kit app has done any of these.
 #[track_caller]
 #[must_use]
 pub fn animated(name: &'static str, goal: impl Property<Goal>, rests_within: f64) -> Animated {
@@ -164,7 +162,7 @@ pub fn animated(name: &'static str, goal: impl Property<Goal>, rests_within: f64
     let following = Cell::new(Following {
         animated_move: None,
         seen_goal: None,
-        seen_let_go: 0,
+        seen_releases: 0,
         resting: true,
     });
     let now = derived_for_kit(name, move || {
@@ -188,9 +186,7 @@ impl Animated {
         self.now.get().place
     }
 
-    /// Whether it moves in this frame.
-    #[must_use]
-    pub fn state(self) -> AnimatedState {
+    pub(crate) fn state(self) -> AnimatedState {
         self.now.get().state
     }
 
@@ -198,6 +194,10 @@ impl Animated {
     #[must_use]
     pub fn is_running(self) -> bool {
         self.state() != AnimatedState::Still
+    }
+
+    pub(crate) fn is(self, other: Self) -> bool {
+        self.hold == other.hold
     }
 
     pub(crate) fn hold_at(self, place: f64) {

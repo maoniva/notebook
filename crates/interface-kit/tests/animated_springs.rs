@@ -7,7 +7,7 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::support::mouse;
-use crate::view_tree::{at, frame_at, sized, state};
+use crate::view_tree::{at, drawn_fills, frame_at, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Model {
@@ -97,16 +97,8 @@ fn moved_on(damping_percent: u8, rests_within: f64) -> KitApp<Model, Values, Mov
 }
 
 fn mark_place(frame: &Frame) -> f32 {
-    fn find(items: &DisplayList) -> Option<f32> {
-        items.items().iter().find_map(|item| match item {
-            DisplayItem::FillRect { rect, .. } => Some(rect.origin.x),
-            DisplayItem::Group(group) => find(&group.items),
-            DisplayItem::Clip { items, .. } => find(items),
-            _ => None,
-        })
-    }
-    let place = find(&frame.display_list).expect("the mark is drawn");
-    (place * 100.0).round() / 100.0
+    let (_, mark) = drawn_fills(frame)[0];
+    (mark.origin.x * 100.0).round() / 100.0
 }
 
 fn places_at(app: &mut KitApp<Model, Values, Move>, times: &[u64]) -> Vec<f32> {

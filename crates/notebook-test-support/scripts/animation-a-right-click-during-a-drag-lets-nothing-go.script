@@ -1,0 +1,23 @@
+# On the animation page, a drag with the mouse's primary button goes on while the secondary button is pressed and let
+# go: the box neither springs away nor stops following the mouse, and only the primary button's release lets it go,
+# at 1,875 pixels a second, so it springs to its far end.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+press at 50 90
+wait 16 ms
+move pointer to 80 90
+right click at 300 300
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+refresh
+expect no frame
+wait 16 ms
+move pointer to 110 90
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 80 70 60 by 40 and no others
+release at 110 90
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others

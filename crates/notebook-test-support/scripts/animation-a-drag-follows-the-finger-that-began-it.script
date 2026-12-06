@@ -1,7 +1,8 @@
-# On the animation page, a drag follows the finger that began it: a second finger that touches and lifts elsewhere
-# while the first holds the box neither moves the box nor lets it go, and the box goes on following the first. When
-# the platform takes the first finger away, the box is let go still where it was held, not where the cancel says,
-# and springs back to its nearer end.
+# On the animation page, a drag follows the finger that began it: a second finger that touches, moves and lifts
+# elsewhere while the first holds the box neither moves the box nor lets it go, and the box goes on following the
+# first. When the platform takes the first finger away, the box is let go still where it was held, not where the
+# cancel says, and no release is sent: though it was held nearer its far end, it goes back to its start, the goal it
+# had.
 controls animation
 host linux desktop
 app area 400 by 360
@@ -11,17 +12,18 @@ finger down at 50 90
 wait 16 ms
 finger moves to 80 90
 second finger down at 300 300
-second finger up at 300 300
+second finger moves to 340 320
+second finger up at 340 320
 refresh
 expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
 wait 16 ms
-finger moves to 110 90
+finger moves to 200 90
 refresh
-expect drawn in 0 70 400 by 40 fill row fill 80 70 60 by 40 and no others
+expect drawn in 0 70 400 by 40 fill row fill 170 70 60 by 40 and no others
 refresh
 expect no frame
 finger cancelled at 300 90
 refresh
-expect drawn in 0 70 400 by 40 fill row fill 80 70 60 by 40 and no others
+expect drawn in 0 70 400 by 40 fill row fill 170 70 60 by 40 and no others
 repeat until no frame, wait 16 ms, refresh
 expect drawn in 0 70 400 by 40 fill row fill 20 70 60 by 40 and no others

@@ -5,7 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::animation::{Animated, Axis, Glide, Motion, Release};
+use crate::animation::{Animated, DragAxis, DragRelease, Glide, Motion};
 use crate::describing::Role;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -26,8 +26,8 @@ pub struct ViewDescription {
 /// sends.
 pub struct Drag<A> {
     pub value: Animated,
-    pub axis: Axis,
-    pub release: fn(Release) -> A,
+    pub axis: DragAxis,
+    pub release: fn(DragRelease) -> A,
 }
 
 /// What a view keeps of what moves it: the animated values it reads, whose moving asks for frames, the drag it is a
@@ -175,13 +175,13 @@ impl<A> View<A> {
         self.declare_layer(kind, None)
     }
 
-    const fn declare_layer(mut self, kind: LayerKind, running: Option<Derived<bool>>) -> Self {
+    const fn declare_layer(mut self, kind: LayerKind, layer_while: Option<Derived<bool>>) -> Self {
         assert!(
-            self.layer_while.is_none() && (running.is_none() || self.layer.is_none()),
+            self.layer_while.is_none() && (layer_while.is_none() || self.layer.is_none()),
             "a view declares one layer, and one that comes and goes with its motion declares no other"
         );
         self.layer = Some(kind);
-        self.layer_while = running;
+        self.layer_while = layer_while;
         self
     }
 
@@ -196,7 +196,7 @@ impl<A> View<A> {
     /// the release sends the action `release` gives of where it let the value go and how fast the pointer moved, for
     /// the app to set the value's goal, toward which it carries on at that speed.
     #[must_use]
-    pub fn drag(mut self, value: Animated, axis: Axis, release: fn(Release) -> A) -> Self {
+    pub fn drag(mut self, value: Animated, axis: DragAxis, release: fn(DragRelease) -> A) -> Self {
         self.motion.kept_animated.push(value);
         self.motion.drag = Some(Drag {
             value,
@@ -208,7 +208,8 @@ impl<A> View<A> {
 
     /// The view gliding by `motion` to where layout puts it: when layout moves it, it is drawn where it was and its
     /// group's offset takes it to its new place, drawing nothing again, with a layer of the kind
-    /// [`LayerKind::Animation`] declared while it glides. Panics on a view that declared a layer already.
+    /// [`LayerKind::Animation`] declared while it glides. Panics on a view that declared a layer already, and the kit's
+    /// app panics on a root view that glides, as it declares the root's layer.
     #[must_use]
     pub fn glides(mut self, motion: Motion) -> Self {
         let glide = Glide::new(motion);
@@ -427,7 +428,8 @@ pub fn shown_when<A: 'static, P: Copy + 'static>(
 /// The animation view: a view around `content` that moves, scales, turns and fades it by an animated value.
 ///
 /// Its group numbers are those a plain function gives of the value, and it declares a layer of the kind
-/// [`LayerKind::Animation`] while the value is held or moving.
+/// [`LayerKind::Animation`] while the value is held or moving. It cannot be a kit app's root view, whose layer the kit
+/// declares: the kit's app panics on one.
 #[must_use]
 pub fn animation<A>(
     value: Animated,

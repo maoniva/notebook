@@ -1,8 +1,8 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
 use interface_kit::{
-    Alignment, Animated, Axis, DrawContext, Ease, Easing, Goal, GroupNumbers, Length, Motion,
-    Placing, Release, Style, TextLook, Theme, View, animated, animation, button, column,
+    Alignment, Animated, DragAxis, DragRelease, DrawContext, Ease, Easing, Goal, GroupNumbers,
+    Length, Motion, Placing, Style, TextLook, Theme, View, animated, animation, button, column,
     shown_when, text,
 };
 use reactive_values::Reactive;
@@ -26,9 +26,9 @@ pub enum AnimationAction {
     /// The box moves to its other end by a kind of move.
     MoveBox(MoveKind),
     /// A drag let the box go: it springs to whichever end is nearer where a coast would take it.
-    BoxReleased(Release),
+    BoxReleased(DragRelease),
     /// A drag let the coasting box go: it coasts on at the drag's speed.
-    CoastingBoxReleased(Release),
+    CoastingBoxReleased(DragRelease),
     /// The meter's level goes to its other end.
     MoveLevel,
     /// The panel shows or hides its second line.
@@ -330,7 +330,7 @@ pub fn animation_page(values: AnimationValues) -> View<ControlsAction> {
         animation(box_place, |place| offset_across(*place), moving_box("box"))
             .named("box animation")
             .style(placed_at(20.0, 70.0, Style::COLUMN))
-            .drag(box_place, Axis::X, |release| {
+            .drag(box_place, DragAxis::X, |release| {
                 ControlsAction::Animation(AnimationAction::BoxReleased(release))
             }),
         animation(
@@ -340,7 +340,7 @@ pub fn animation_page(values: AnimationValues) -> View<ControlsAction> {
         )
         .named("coasting box animation")
         .style(placed_at(20.0, 130.0, Style::COLUMN))
-        .drag(coasting_place, Axis::X, |release| {
+        .drag(coasting_place, DragAxis::X, |release| {
             ControlsAction::Animation(AnimationAction::CoastingBoxReleased(release))
         }),
         meter(level),

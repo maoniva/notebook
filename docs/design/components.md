@@ -443,10 +443,10 @@ a running animation declares a layer.
   property, is kept: a derived value made from one, such as a playhead's place times a scale, asks for no frames, so a
   view reads the `Animated` and works the rest out in its drawing or its numbers (`docs/not-yet.md`). A held value asks for none: the gesture's own
   events bring the frames.
-- **A gesture drives it.** `View::drag(value, axis, release)` makes the view a handle for a drag along `Axis::X` or
-  `Axis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the pointer
+- **A gesture drives it.** `View::drag(value, axis, release)` makes the view a handle for a drag along `DragAxis::X` or
+  `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the pointer
   is down, each move sets the value directly, to where it was held plus how far the pointer moved along the axis,
-  however its goal reads. On release the kit sends `release(Release { place, speed })`, the speed being the pointer's
+  however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the pointer's
   over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the nearest
   resting place with a spring or a coast's resting place, and the value carries on from the place and at the speed it
   was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a value along
@@ -457,9 +457,11 @@ a running animation declares a layer.
   and at rest it declares none, so its content draws
   into its parent's layer again. The layer's coming and going is a derived value whose stamp the layer around it notes,
   so the layer around it takes a new content number when it does, and the item check does not compare views that
-  moved between layers. The toolbar's fade and grow (#337) use it.
+  moved between layers. The toolbar's fade and grow (#337) will use it.
 - **A change of size or layout** is laid out at its end state at once. A view that grows or shrinks is drawn again
-  once, at its new size, as any change of size draws it. A view that moves because layout changed, such as the views
+  once, at its new size, as any change of size draws it, and its size is not animated: a scale of its group would
+  stretch its content, and laying it out at each size on the way is the case put off below, so the views after it
+  glide while it takes its new size at once. A view that moves because layout changed, such as the views
   after one that grew, glides there by its group's offset alone, with `View::glides(motion)`: the kit keeps where the
   layout put it as a value of its own, two animated values follow it, and the group is offset by the difference, so
   the view starts where it was and moves to where it is laid out, drawing nothing again, and declares an
@@ -476,8 +478,8 @@ a running animation declares a layer.
 - **Several apps on one thread** each set the frame's time the animated values they set up read, before their set-up
   and each event and frame.
 
-As built (#345): `interface-kit` has `Motion`, `Goal`, `CoastTimes`, `Animated`, `AnimatedState`, `Axis` and
-`Release`, the function `animated`, the builder `animation` and the properties `drag` and `glides`, and `Property`
+As built (#345): `interface-kit` has `Motion`, `Goal`, `CoastTimes`, `Animated`, `DragAxis` and
+`DragRelease`, the function `animated`, the builder `animation` and the properties `drag` and `glides`, and `Property`
 gains the animated value it reads, if any, through which a view keeps it. A script reads the layer groups of the
 frame's display list with `expect layer groups covering`. `ControlsApp`'s page `animation` has a
 box for each kind of move, pressed or dragged, a meter driven by an animated value, and a panel that grows over a box

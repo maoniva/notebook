@@ -1,26 +1,20 @@
-use host_contract::{App, HitKind, HostRequest, PointerId, PointerPhase};
+use host_contract::{App, HitKind, HostRequest, PointerPhase};
 
 use super::ScriptRun;
 use crate::script::touch_steps::{Finger, TouchStep, WrittenTextInputRequest};
-
-const FIRST_FINGER: PointerId = PointerId(1);
-const SECOND_FINGER: PointerId = PointerId(2);
 
 impl ScriptRun {
     pub(super) fn take_touch_step(&mut self, step: &TouchStep) -> Result<(), String> {
         let outcome = match *step {
             TouchStep::Finger { finger, phase, at } => {
-                let pointer = match finger {
-                    Finger::First => FIRST_FINGER,
-                    Finger::Second => SECOND_FINGER,
-                };
-                self.host.send_finger(pointer, phase, at)?
+                self.host.send_finger(finger.pointer(), phase, at)?
             }
             TouchStep::Tap(at) => {
-                let touched = self
-                    .host
-                    .send_finger(FIRST_FINGER, PointerPhase::Down, at)?;
-                self.host.send_finger(FIRST_FINGER, PointerPhase::Up, at)?;
+                let touched =
+                    self.host
+                        .send_finger(Finger::First.pointer(), PointerPhase::Down, at)?;
+                self.host
+                    .send_finger(Finger::First.pointer(), PointerPhase::Up, at)?;
                 touched
             }
             TouchStep::Pan { at, movement } => self.host.pan_platform_finger(at, movement)?,

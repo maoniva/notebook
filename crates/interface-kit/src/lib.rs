@@ -47,7 +47,7 @@ mod text_field;
 mod theme;
 mod view_tree;
 
-pub use animation::{Animated, AnimatedState, Axis, CoastTimes, Goal, Motion, Release, animated};
+pub use animation::{Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, animated};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{

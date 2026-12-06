@@ -3,18 +3,18 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{HostTime, PointerId};
 
-use crate::animation::{Animated, Axis, Release};
+use crate::animation::{Animated, DragAxis, DragRelease};
 use crate::view_tree::view::Drag;
 
 const RELEASE_SPEED_WINDOW: Duration = Duration::from_millis(100);
 
 /// A drag in progress: the value it holds, where the pointer and the value were when it began, and the value's places
-/// over the last moves, for its speed at the release.
+/// over the last moves, back to the last one at least 100 ms old, for its speed at the release.
 pub struct Dragging<A> {
     pointer: PointerId,
     value: Animated,
-    axis: Axis,
-    release: fn(Release) -> A,
+    axis: DragAxis,
+    release: fn(DragRelease) -> A,
     pointer_from: f64,
     place_from: f64,
     places: Vec<(HostTime, f64)>,
@@ -39,10 +39,18 @@ impl<A> Dragging<A> {
     /// Sets the value to where it was held plus how far the pointer at `point` moved along the axis, at `time`.
     pub fn move_to(&mut self, point: Point, time: HostTime) {
         let place = self.place_from + along(self.axis, point) - self.pointer_from;
-        self.places
-            .retain(|(at, _)| time.0.saturating_sub(at.0) <= RELEASE_SPEED_WINDOW);
         self.places.push((time, place));
+        while self.places.len() > 2
+            && time.0.saturating_sub(self.places[1].0.0) >= RELEASE_SPEED_WINDOW
+        {
+            self.places.remove(0);
+        }
         self.value.hold_at(place);
+    }
+
+    /// The value it holds.
+    pub const fn value(&self) -> Animated {
+        self.value
     }
 
     /// Whether `pointer` is the one that began the drag, the only one it follows.
@@ -50,12 +58,18 @@ impl<A> Dragging<A> {
         self.pointer == pointer
     }
 
-    /// Lets the value go where it was last held, still, as when the platform takes the pointer away, and gives the
-    /// action the release sends.
-    pub fn cancel(self) -> A {
-        let (_, place) = self.places[self.places.len() - 1];
+    /// Lets the value go where it was last held, still, toward the goal it had, as when the platform takes the pointer
+    /// away: the drag is dropped, and no release is sent.
+    pub fn cancel(self) {
+        let (_, place) = self.last_place();
         self.value.let_go(place, 0.0);
-        (self.release)(Release { place, speed: 0.0 })
+    }
+
+    fn last_place(&self) -> (HostTime, f64) {
+        *self
+            .places
+            .last()
+            .expect("a drag keeps the place it began at, or a later one")
     }
 
     /// Lets the value go where the pointer at `point` leaves it at `time`, at the pointer's speed, and gives the action
@@ -63,7 +77,7 @@ impl<A> Dragging<A> {
     pub fn release(mut self, point: Point, time: HostTime) -> A {
         self.move_to(point, time);
         let (first_at, first_place) = self.places[0];
-        let (last_at, place) = self.places[self.places.len() - 1];
+        let (last_at, place) = self.last_place();
         let seconds = last_at.0.saturating_sub(first_at.0).as_secs_f64();
         let speed = if seconds > 0.0 {
             (place - first_place) / seconds
@@ -71,13 +85,13 @@ impl<A> Dragging<A> {
             0.0
         };
         self.value.let_go(place, speed);
-        (self.release)(Release { place, speed })
+        (self.release)(DragRelease { place, speed })
     }
 }
 
-fn along(axis: Axis, point: Point) -> f64 {
+fn along(axis: DragAxis, point: Point) -> f64 {
     match axis {
-        Axis::X => f64::from(point.x),
-        Axis::Y => f64::from(point.y),
+        DragAxis::X => f64::from(point.x),
+        DragAxis::Y => f64::from(point.y),
     }
 }

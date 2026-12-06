@@ -17,7 +17,7 @@ pub struct CheckedLayer {
 /// What a view keeps of the layer it declares, if any, and of its group numbers and the item check.
 pub struct NodeLayering {
     kind: Option<LayerKind>,
-    declared_while: Option<Derived<bool>>,
+    layer_while: Option<Derived<bool>>,
     declared: bool,
     group_numbers: Option<Derived<GroupNumbers>>,
     group_numbers_now: GroupNumbers,
@@ -38,12 +38,12 @@ struct CheckedItems {
 impl NodeLayering {
     pub const fn new(
         kind: Option<LayerKind>,
-        declared_while: Option<Derived<bool>>,
+        layer_while: Option<Derived<bool>>,
         group_numbers: Option<Derived<GroupNumbers>>,
     ) -> Self {
         Self {
             kind,
-            declared_while,
+            layer_while,
             declared: false,
             group_numbers,
             group_numbers_now: GroupNumbers::NONE,
@@ -69,10 +69,8 @@ impl NodeLayering {
     /// true starts or stops here, and one that starts or stops starts its content numbers again.
     pub fn read_laid_out_in_layer(&mut self, laid_out_in_layer: Point) -> Point {
         self.laid_out_in_layer = laid_out_in_layer;
-        let declared = self.kind.is_some()
-            && self
-                .declared_while
-                .is_none_or(|declared_while| declared_while.get());
+        let declared =
+            self.kind.is_some() && self.layer_while.is_none_or(|layer_while| layer_while.get());
         if declared != self.declared {
             self.declared = declared;
             self.content_number = None;
@@ -116,8 +114,8 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(shown_when) = &self.shown_when {
             content.note_stamp(shown_when.shown.changed_at());
         }
-        if let Some(declared_while) = self.layering.declared_while {
-            content.note_stamp(declared_while.changed_at());
+        if let Some(layer_while) = self.layering.layer_while {
+            content.note_stamp(layer_while.changed_at());
         }
         if !self.layering.declared {
             if let Some(numbers) = self.layering.group_numbers {

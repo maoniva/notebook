@@ -4,8 +4,8 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, Haptics, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerPhase,
-    TextInputDocument,
+    HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, PointerButton, PointerEvent,
+    PointerPhase, TextInputDocument,
 };
 use reactive_values::{
     CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
@@ -178,24 +178,30 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let Some(dragging) = &mut self.dragging else {
             return false;
         };
+        if !self.tree.holds_drag_of(dragging.value()) {
+            self.dragging = None;
+            return false;
+        }
         if !dragging.is_followed(pointer.pointer) {
             return false;
         }
         match pointer.phase {
             PointerPhase::Move | PointerPhase::Enter => dragging.move_to(pointer.position, time),
-            PointerPhase::Up => {
+            PointerPhase::Up if pointer.button == Some(PointerButton::Primary) => {
                 if let Some(dragging) = self.dragging.take() {
                     let action = dragging.release(pointer.position, time);
                     self.requests.send(action);
                 }
+                self.tree.set_hovered(Some(pointer.position));
             }
             PointerPhase::Cancel => {
                 if let Some(dragging) = self.dragging.take() {
-                    let action = dragging.cancel();
-                    self.requests.send(action);
+                    dragging.cancel();
                 }
+                self.tree.set_hovered(None);
             }
-            PointerPhase::Down | PointerPhase::Leave => {}
+            PointerPhase::Leave => self.tree.set_hovered(None),
+            PointerPhase::Up | PointerPhase::Down => {}
         }
         true
     }

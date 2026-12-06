@@ -8,7 +8,7 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
-use crate::animation::{AnimatedState, Glide};
+use crate::animation::{Animated, AnimatedState, Glide};
 use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
@@ -427,6 +427,15 @@ impl<A: Clone + 'static> Node<A> {
                 .iter()
                 .all(|value| value.state() != AnimatedState::Moving)
             && self.children.iter().all(Self::is_still)
+    }
+
+    /// Whether a view of the tree is a handle for a drag of `value`.
+    pub fn holds_drag_of(&self, value: Animated) -> bool {
+        self.motion
+            .drag
+            .as_ref()
+            .is_some_and(|drag| drag.value.is(value))
+            || self.children.iter().any(|child| child.holds_drag_of(value))
     }
 
     /// The drag of the topmost view under `point` that is a handle for one: the children from the last, then this

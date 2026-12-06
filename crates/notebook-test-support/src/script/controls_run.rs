@@ -376,12 +376,8 @@ impl ControlsRun {
     }
 
     fn use_finger(&mut self, finger: Finger, phase: PointerPhase, at: Point) {
-        let pointer = match finger {
-            Finger::First => PointerId(1),
-            Finger::Second => PointerId(2),
-        };
         let outcome = self.host.send_pointer(PointerEvent {
-            pointer,
+            pointer: finger.pointer(),
             kind: PointerKind::Finger,
             phase,
             position: at,

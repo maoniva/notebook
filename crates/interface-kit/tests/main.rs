@@ -1,5 +1,6 @@
 //! Tests of `interface-kit` through its public interface.
 
+mod animated_drags;
 mod animated_springs;
 mod bar_motion;
 mod describing;
