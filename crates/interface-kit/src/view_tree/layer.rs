@@ -10,8 +10,8 @@ pub enum LayerKind {
     Root,
     /// The content of a scrolled list or of a scroll view.
     ScrolledContent,
-    /// The notebook view's content.
-    NotebookView,
+    /// The content of a leaf that draws a long surface of its own, as the notebook view's leaf does.
+    LeafContent,
     /// One of the panes panned between.
     Pane,
     /// Whatever is inside a running animation.

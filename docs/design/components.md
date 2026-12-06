@@ -267,7 +267,7 @@ labels and `ControlId` stay as `docs/design/controls.md` gives them, so no scrip
   layer read. In Phase 3.2 the layers are the root, the content of a scrolled list and of a scroll view, the notebook
   view's content, each of the panes, and whatever is inside a running animation; every group is drawn straight through.
 - **Layers as built (#329).** `View::layer(LayerKind)` is the one function that declares a layer, of the kinds
-  `Root`, `ScrolledContent`, `NotebookView`, `Pane` and `Animation`, and the kit's app declares its root view a
+  `Root`, `ScrolledContent`, `LeafContent` (the notebook view's), `Pane` and `Animation`, and the kit's app declares its root view a
   `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a
   view is made again in the same place. The content number is the newest stamp among every view's size in the layer,
   the group numbers of each view inside it but the layer's own, and the values read by the drawing of each view that
