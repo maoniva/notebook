@@ -1,3 +1,6 @@
+/// How far apart, in points, the guide's view can show its top from where it is laid out and still be taken as still.
+const GUIDE_STILL_WITHIN: f64 = 0.01;
+
 /// Where the on-screen keyboard's top is, in points from the top of the app area, as two hidden views show it.
 ///
 /// One view is tied to the keyboard layout guide, which follows the keyboard as UIKit animates it and as an
@@ -19,7 +22,7 @@ impl KeyboardTops {
     /// runs, or else the guide's.
     #[must_use]
     pub fn on_screen(&self) -> f64 {
-        let guide_animates = self.guide_shown != self.guide_laid_out;
+        let guide_animates = (self.guide_shown - self.guide_laid_out).abs() > GUIDE_STILL_WITHIN;
         match self.announced_shown {
             Some(announced) if !guide_animates => announced,
             _ => self.guide_shown,
