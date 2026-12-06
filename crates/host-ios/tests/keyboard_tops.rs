@@ -32,3 +32,14 @@ fn with_no_announced_move_running_the_keyboard_is_where_the_still_guide_is() {
 
     assert_eq!(tops.on_screen(), 700.0);
 }
+
+#[test]
+fn a_guide_animating_with_no_announced_move_running_is_where_the_keyboard_is() {
+    let tops = KeyboardTops {
+        guide_shown: 801.0,
+        guide_laid_out: 539.0,
+        announced_shown: None,
+    };
+
+    assert_eq!(tops.on_screen(), 801.0);
+}

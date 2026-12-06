@@ -3,7 +3,7 @@
 # down under it: a keyboard going down covers less, so the viewport does not move to reveal the caret, which would
 # throw the text away from under the finger (#507). The notebook view's room below the last note shrinks with the
 # keyboard, as `caret-clear-of-keyboard` shows. A keyboard that rises while the finger still drags the text does not
-# move it either.
+# move it either, nor one that rises back over a caret the finger put under it, once the finger has let go.
 #
 # The note is 24 blocks of 26 + 8 pixels. In the input text, which starts at Line 7, the end of Line 23 is at 132 + 7.
 
@@ -71,11 +71,27 @@ refresh
 expect viewport offset 331
 expect scroller moves notebook 331 of 1369 for keep motion
 
-# The finger lets go before the keyboard is half way down, and the keyboard rises back over the caret, which is
-# revealed above it again once the drag has ended.
+# The finger lets go before the keyboard is half way down. Ending the drag moves nothing, and the keyboard rising back
+# over the caret the finger put under it moves nothing either: the text stays where the finger left it, rather than
+# moving the whole way to reveal the caret in one refresh while the keyboard rises a few pixels.
 move scroller notebook to 331 settled
 refresh
+expect viewport offset 331
+keyboard shows 304 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1385 for keep motion
+keyboard shows 320 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1401 for keep motion
 keyboard shows 336 pixels tall
+refresh
+expect viewport offset 331
+expect scroller moves notebook 331 of 1417 for keep motion
+
+# Typing then reveals the caret above the keyboard, as it does wherever the caret is.
+type "!"
 refresh
 expect viewport offset 531
 expect scroller moves notebook 531 of 1417 for animate

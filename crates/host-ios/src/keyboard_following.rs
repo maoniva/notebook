@@ -126,7 +126,7 @@ impl KeyboardFollowing {
         );
     }
 
-    /// Stops the announced move's view where it shows, so that the guide's view is read again: for a move UIKit
+    /// Ends the announced move's view's animation, so that the guide's view is read again: for a move UIKit
     /// announces with no time, or a drag that takes the keyboard where a finger puts it.
     pub fn end_announced_move(&self) {
         self.announced_move_view.layer().removeAllAnimations();
@@ -165,6 +165,28 @@ impl KeyboardFollowing {
             seconds,
             curve,
         })
+    }
+
+    /// Follows the move `notification` announces with the announced move's view, or ends that view's animation when
+    /// it announces none, and says what was done, for the frame log: the happening and its details.
+    pub fn follow_announced_move(&self, notification: &NSNotification) -> (&'static str, String) {
+        match self.announced_move(notification) {
+            Ok(announced) => {
+                let details = format!(
+                    "from={:.1} end={:.1} seconds={:.3} curve={}",
+                    self.top_on_screen(),
+                    announced.end_top,
+                    announced.seconds,
+                    announced.curve
+                );
+                self.animate_announced_move(&announced);
+                ("keyboard move announced", details)
+            }
+            Err(reason) => {
+                self.end_announced_move();
+                ("keyboard move not announced", reason.to_owned())
+            }
+        }
     }
 
     /// Reads the keyboard at each screen refresh from now until it stays still, calling `tick` on `target` at each.
