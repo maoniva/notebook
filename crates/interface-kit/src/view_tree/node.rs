@@ -323,7 +323,7 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn takes_pointer_at(&self, point: Point) -> bool {
+    pub(super) fn takes_pointer_at(&self, point: Point) -> bool {
         !self.is_hidden()
             && self.rect.contains(point)
             && (self.press.is_some()

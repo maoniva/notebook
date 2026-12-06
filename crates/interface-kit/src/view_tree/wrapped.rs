@@ -10,7 +10,18 @@ use host_contract::{
 };
 use reactive_values::Reactive;
 
-use crate::describing::ControlDescriptions;
+use crate::describing::{ControlDescriptions, ControlId};
+
+/// What a wrapped control is told of the views beside it after each event and before each frame, while an app's
+/// screens are partly views and partly wrapped controls.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ViewsSeen {
+    /// What the views describe, in tree order, in the app area.
+    pub descriptions: ControlDescriptions,
+    /// The control a view took the keyboard's focus to during the event, such as by a press on a text field, or
+    /// `None` when no view moved it.
+    pub focused_by_views: Option<ControlId>,
+}
 
 /// One of today's controls, held by a view of the tree while the interface moves onto it.
 ///
@@ -47,6 +58,19 @@ pub trait WrappedControl: Any {
     /// Adds what it shows to `descriptions`.
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         let _ = descriptions;
+    }
+
+    /// Takes what the views beside it describe and whether one of them took the keyboard's focus, as an app whose
+    /// wrapped controls keep the keyboard's focus needs, after each event and before each frame.
+    fn follow_views(&mut self, views: &ViewsSeen) {
+        let _ = views;
+    }
+
+    /// The control it holds the keyboard's focus on, for an app whose wrapped controls keep the keyboard's focus and
+    /// its order: the kit's focus follows it, so that the keys reach a view it names. `None` leaves the kit's focus to
+    /// itself.
+    fn keyboard_focus(&self) -> Option<ControlId> {
+        None
     }
 
     /// The platform's paste control it shows, on a host whose paste control is the platform's, after it was drawn.

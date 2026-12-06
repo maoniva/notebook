@@ -31,6 +31,7 @@ mod drag_events;
 mod event_kinds;
 mod leaf_events;
 mod row_holds;
+mod views_among_wrapped;
 
 use event_kinds::{is_about_the_app, is_about_the_host, is_scroll};
 
@@ -93,6 +94,7 @@ pub struct KitApp<M, V, A> {
     drawn_again: Vec<String>,
     dragging: Option<Dragging<A>>,
     row_hold: Option<row_holds::RowHold>,
+    views_pointer: Option<views_among_wrapped::PointerOfViews>,
     root_scope: ScopeOwner,
 }
 
@@ -155,6 +157,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             drawn_again: Vec::new(),
             dragging: None,
             row_hold: None,
+            views_pointer: None,
             root_scope,
         }
     }
@@ -357,16 +360,28 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
-        let settled = if self.take_kit_reply(&event) {
+        self.follow_wrapped_focus();
+        let focused_before = self.focus.focused();
+        let swiped_before = self.row_swipes();
+        let views_first = self.views_first(&event);
+        let mut settled = if self.take_kit_reply(&event) {
             Some(EventOutcome::Handled)
         } else {
-            self.tree.offer_to_wrapped(&event)
+            self.offer_to_wrapped_over(&event, views_first)
         };
-        let taken_by_wrapped = settled.is_some();
+        let mut taken_by_wrapped = settled.is_some();
         let taken_by_scroller =
             (!taken_by_wrapped || is_about_the_app(&event)) && self.tree.offer_to_scrollers(&event);
         let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(&event);
-        let mut outcome = if self.route_to_views(&event, input_taken) || taken_by_scroller {
+        let taken_by_views = self.route_to_views(&event, input_taken) || taken_by_scroller;
+        self.cancel_finger_under_swipe(&event, swiped_before);
+        if !taken_by_wrapped
+            && let Some(under) = self.offer_to_wrapped_under(&event, views_first, taken_by_views)
+        {
+            settled = Some(under);
+            taken_by_wrapped = true;
+        }
+        let mut outcome = if taken_by_views {
             EventOutcome::Handled
         } else {
             settled.unwrap_or(EventOutcome::Ignored)
@@ -379,6 +394,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             outcome = EventOutcome::Handled;
         }
         self.follow_text_input();
+        self.tell_wrapped_of_views(Some(focused_before));
         self.apply_sent_actions();
         self.stamp();
         self.show_focus();
@@ -410,6 +426,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             return last.clone();
         }
         self.lay_out(state.area.size, state.area.scale.0);
+        self.tell_wrapped_of_views(None);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {
