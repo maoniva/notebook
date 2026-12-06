@@ -20,6 +20,7 @@
 //! [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
+mod animation;
 mod bar_motion;
 mod button;
 mod calendar;
@@ -46,6 +47,7 @@ mod text_field;
 mod theme;
 mod view_tree;
 
+pub use animation::{Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, animated};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
@@ -89,6 +91,6 @@ pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
     LeafContext, Length, ListLook, ListRows, Placing, Property, RowReveal, ScrollViewOptions,
-    Style, TextLook, View, WrappedControl, WrappedShared, button, column, component, leaf, list,
-    row, scroll_view, shown_when, text, wrapped,
+    Style, TextLook, View, WrappedControl, WrappedShared, animation, button, column, component,
+    leaf, list, row, scroll_view, shown_when, text, wrapped,
 };

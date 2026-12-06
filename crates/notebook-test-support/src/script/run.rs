@@ -32,6 +32,9 @@ pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
 use sync_checks::prepared_library;
 
+const NOT_DRAWN_BY_VIEWS: &str = "the notebook is not drawn by views yet: `expect drawn again` and `expect layer groups covering` are \
+     steps for a page of controls";
+
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
@@ -44,7 +47,7 @@ mod list_drag_checks;
 mod loading_checks;
 mod menu_bar_checks;
 mod pointer_steps;
-mod repeating;
+pub(in crate::script) mod repeating;
 mod saving_checks;
 mod scroller_checks;
 mod selection_checks;
@@ -188,12 +191,16 @@ impl ScriptRun {
             Step::Sidebar(sidebar_step) => self.take_sidebar_step(sidebar_step),
             Step::MenuBar(menu_bar_step) => self.take_menu_bar_step(menu_bar_step),
             Step::Described(described_step) => self.take_described_step(described_step),
-            Step::RepeatUntilNoFrame(steps) => return self.repeat_until_no_frame(steps),
+            Step::RepeatUntilNoFrame(steps) => {
+                return repeating::repeat_until_no_frame(self, steps);
+            }
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())
             }
-            Step::RepeatRounds(rounds, steps) => return self.repeat_rounds(*rounds, steps),
+            Step::RepeatRounds(rounds, steps) => {
+                return repeating::repeat_rounds(self, *rounds, steps);
+            }
         };
         self.take_requests();
         let app = self.host.app();
@@ -363,10 +370,9 @@ impl ScriptRun {
             }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
-            Expectation::DrawnAgain(_) => Err(
-                "the notebook is not drawn by views yet: `expect drawn again` is a step for a page of controls"
-                    .to_owned(),
-            ),
+            Expectation::DrawnAgain(_) | Expectation::LayerGroupsCovering(_) => {
+                Err(NOT_DRAWN_BY_VIEWS.to_owned())
+            }
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

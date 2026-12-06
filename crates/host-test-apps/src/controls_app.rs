@@ -10,6 +10,7 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
+use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
@@ -67,6 +68,18 @@ pub enum ControlsPage {
     /// `pane words`. Each press of the button moves the pane right by [`crate::PANE_MOVE`] through its group's
     /// offset alone.
     Layer,
+    /// The kit's animation: buttons 64 by 28 at 20 20, 92 20, 164 20, 236 20 and 308 20, labelled "Ease", "Spring",
+    /// "Coast", "Level" and "Grow" and named `ease button`, `spring button`, `coast button`, `level button` and `grow
+    /// button`. The first three move a box 60 by 40 at 20 70, named `box`, inside a view named `box animation`, to its
+    /// other end, [`crate::BOX_TRAVEL`] right or back, by an eased move of [`crate::EASED_MOVE_MILLIS`] slow at both
+    /// ends, the theme's spring or the theme's coast. A drag moves the box across, and its release springs it to
+    /// whichever end is nearer where a coast from there would rest. A coasting box 60 by 40 at 20 130, named `coasting
+    /// box` inside `coasting box animation`, moves across with a drag and coasts on when let go. A meter 200 by 12 at
+    /// 20 190, named `meter`, fills from its left by its level, from a quarter to three quarters and back over 200 ms
+    /// at each press of "Level". A panel 200 wide at 20 220, named `panel`, holds the words "Panel" and, after a press of
+    /// "Grow", "Grown" below them; a box 60 by 20 below it, named `glider`, glides on the theme's spring to where the
+    /// panel's growing puts it.
+    Animation,
 }
 
 impl ControlsPage {
@@ -81,12 +94,13 @@ impl ControlsPage {
             "calendar" => Some(Self::Calendar),
             "views" => Some(Self::Views),
             "layer" => Some(Self::Layer),
+            "animation" => Some(Self::Animation),
             _ => None,
         }
     }
 }
 
-/// What the pages made of views do: the page of views, the layer page, the field page and the list page.
+/// What the pages made of views do: the page of views, the layer page, the field page, the list page and the animation page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
@@ -103,9 +117,11 @@ pub enum ControlsAction {
     RowActionPressed(u64, ListPageRowAction),
     /// A secondary press on a row of the list page asks for its menu at a point of the app area.
     RowMenuWanted(u64, Point),
+    /// Something on the animation page.
+    Animation(AnimationAction),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
@@ -115,6 +131,7 @@ struct ControlsModel {
     marked_row: Option<u64>,
     revealed_row: Option<RowReveal>,
     row_second_lines: BTreeMap<u64, String>,
+    animation: AnimationGoals,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -126,6 +143,7 @@ struct ControlsValues {
     rows: Reactive<Vec<ListPageRow>>,
     marked_row: Reactive<Option<u64>>,
     revealed_row: Reactive<Option<RowReveal>>,
+    animation: AnimationValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -141,6 +159,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         rows: Reactive::new("list page rows", list_page_rows(&model.row_second_lines)),
         marked_row: Reactive::new("marked row", model.marked_row),
         revealed_row: Reactive::new("revealed row", model.revealed_row),
+        animation: AnimationValues::new(&model.animation),
     }
 }
 
@@ -151,6 +170,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.rows.set(list_page_rows(&model.row_second_lines));
     values.marked_row.set(model.marked_row);
     values.revealed_row.set(model.revealed_row);
+    values.animation.stamp(&model.animation);
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
@@ -180,6 +200,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
                 .row_second_lines
                 .insert(key, format!("Menu wanted at {} {}", at.x, at.y));
         }
+        ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
     }
     model
 }
@@ -198,6 +219,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
+        ControlsPage::Animation => animation_page(values.animation),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
@@ -229,6 +251,7 @@ impl ControlsApp {
                     marked_row: None,
                     revealed_row: None,
                     row_second_lines: BTreeMap::new(),
+                    animation: AnimationGoals::START,
                 },
                 make_values,
                 stamp_values,

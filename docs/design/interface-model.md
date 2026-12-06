@@ -456,7 +456,7 @@ and written again after every event and before every frame. That writing is the 
   in the tree reads asks for no frame. No view reads them yet: the screens are wrapped controls that read the shell
   (`docs/not-yet.md`, "The interface kit").
 
-A derive of our own could write the stamping; `docs/open-questions/0016-a-derive-for-the-stamping.md` weighs it.
+A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.
 
 ## The step before drawing
 

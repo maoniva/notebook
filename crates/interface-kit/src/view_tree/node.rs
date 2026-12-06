@@ -8,13 +8,16 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
+use crate::animation::{Animated, AnimatedState, Glide};
 use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
-use crate::view_tree::view::{Look, SelectionSide, ShownWhen, View, ViewDescription};
+use crate::view_tree::view::{
+    Drag, Look, SelectionSide, ShownWhen, View, ViewDescription, ViewMotion,
+};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
@@ -67,6 +70,7 @@ pub struct Node<A> {
     description: Option<ViewDescription>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
+    motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
     rows: Option<NodeRows<A>>,
@@ -180,13 +184,32 @@ impl NodeValues {
     }
 }
 
+fn with_glide(
+    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    glide: Option<Glide>,
+) -> Option<Box<dyn Fn() -> GroupNumbers>> {
+    let Some(glide) = glide else {
+        return group_numbers;
+    };
+    Some(Box::new(move || {
+        let mut numbers = group_numbers
+            .as_ref()
+            .map_or(GroupNumbers::NONE, |numbers| numbers());
+        let offset = glide.group_offset();
+        numbers.offset =
+            geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
+        numbers
+    }))
+}
+
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let rows = view.rows.map(NodeRows::new);
         let looks = Rc::new(view.looks);
         let shown_on_hover = view.shown_while_row_hovered;
-        let (name, leaf, group_numbers) = (view.name, view.leaf, view.group_numbers);
+        let group_numbers = with_glide(view.group_numbers, view.motion.glide);
+        let (name, leaf) = (view.name, view.leaf);
         let drawn_looks = view.wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(view.scope, || {
             let of = ValuesOf {
@@ -216,7 +239,7 @@ impl<A: Clone + 'static> Node<A> {
             focus_ring_shown: values.focus_ring_shown,
             frame_time,
             path,
-            layering: NodeLayering::new(view.layer, values.group_numbers),
+            layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
@@ -231,6 +254,7 @@ impl<A: Clone + 'static> Node<A> {
             hover_shown: values.hover_shown,
             root_size: None,
             focused_at_start: view.focused_at_start,
+            motion: view.motion,
             removed_scroller_requests: Vec::new(),
             scope: view.scope,
             layout_id: None,
@@ -370,9 +394,14 @@ impl<A: Clone + 'static> Node<A> {
         moved_from_place(point, self.drawn_place)
     }
 
-    /// Whether every leaf is at rest.
+    /// Whether every leaf is at rest and no animated value a view keeps is moving.
     pub fn is_still(&self) -> bool {
         self.leaf.as_ref().is_none_or(|leaf| leaf.is_still())
+            && self
+                .motion
+                .kept_animated
+                .iter()
+                .all(|value| value.state() != AnimatedState::Moving)
             && self.list.as_ref().is_none_or(NodeList::is_still)
             && self.children.iter().all(Self::is_still)
     }
@@ -394,5 +423,27 @@ impl<A: Clone + 'static> Node<A> {
                 .children
                 .iter()
                 .any(|child| child.reads_changed_after(stamp))
+    }
+
+    /// Whether a view of the tree is a handle for a drag of `value`.
+    pub fn holds_drag_of(&self, value: Animated) -> bool {
+        self.motion
+            .drag
+            .as_ref()
+            .is_some_and(|drag| drag.value.is(value))
+            || self.children.iter().any(|child| child.holds_drag_of(value))
+    }
+
+    /// The drag of the topmost view under `point` that is a handle for one: the children from the last, then this
+    /// view.
+    pub fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
+        if !self.rect.contains(point) {
+            return None;
+        }
+        self.children
+            .iter()
+            .rev()
+            .find_map(|child| child.drag_at(point))
+            .or(self.motion.drag.as_ref())
     }
 }

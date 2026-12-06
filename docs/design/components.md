@@ -284,8 +284,8 @@ the root's set-up, `apply`, and `other_events`, which turns a host event no view
 and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
 
 The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
-drawing, group numbers or shown-when value read, and after a frame while any leaf is not still, or when a worker value
-took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
+drawing, group numbers or shown-when value read, and after a frame while any leaf is not still or any animated value a
+view keeps is moving (#345), or when a worker value took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
 wrapped control uses, asks for no frame; the wrapped control asks for its own. The frame's time is a reactive value,
 written before each frame, that a view's drawing reads through its context. `drain_requests` gives the views' requests
 and the wrapped controls'.
@@ -300,7 +300,7 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 - The values are stamped after every event and after the wrapped controls move on before a frame, since a wrapped
   control changes the shared state outside `apply`.
 - `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
-  while a far place is read (ADR 0013); `KitApp::last_frame_kept` tells whether the last frame asked for was one.
+  while a far place is read (ADR 0013).
 - `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
   that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
   groups of it and those after it.
@@ -453,13 +453,106 @@ by the ticket that builds it.
   parent gives it. Its drawing is not a derived value, so the check for missed
   reads passes over it and `expect drawn again` never names it.
 
+## Animation
+
+One system moves everything that moves on the tree (#345), designed for this app and for busier ones built on the kit
+later, such as an audio workstation's meters and playhead. It stands on three things the spec gives: a view's group
+numbers are a derived value apart from its drawing, the frame's time is a reactive value only a moving view reads, and
+a running animation declares a layer.
+
+- **An animated value**, `animated(name, goal, rests_within)`, is a value that moves toward a goal over the frame's
+  time. Its goal is a property of a `Goal`: the place to go to and the `Motion` to get there by, both plain values, so
+  a screen keeps its goals in its model and the model changes only in `apply`. It is made during set-up in its
+  component's scope, its handle, `Animated`, is `Copy`, and it is read as a property of an `f64` by anything that
+  reads one: a group's numbers through the animation view, or a view's drawing through `draw_from`, so a meter's
+  level or a playhead's place uses it as a group's offset does. Driving a group's numbers is the usual case, and draws
+  nothing again; driving a drawing draws that view again in each frame and no other.
+- **It is pulled, not pushed.** The value is a derived value of the kit's that reads its goal, the frame's time and
+  whether a gesture holds it. It keeps the move it is making, worked out in closed form from where and when it
+  started, so the same times give the same places and no step size matters. Nothing adds an effect to the graph: a
+  new goal is seen when the value is next read, when the kit lays the tree out after the event that set it or at the
+  next frame, and the move starts at the time of that event or frame. The frame's time changes only with a frame, so
+  the kit notes each event's time beside it, untracked, for a move to start at.
+- **How it moves**, `Motion`, is one of three:
+  - `Motion::Eased(Ease)`, an eased move over a set time by an `Easing`, as today's `Eased`;
+  - `Motion::Spring(SpringTimes)`, a damped spring of mass 1 given by the time one swing takes undamped and how
+    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it it
+    creeps there. The kit's spring is the theme's `panel_spring`,
+    the sidebars' own: a swing of 320 ms at 85 hundredths of critical damping, which comes within a pixel of a move
+    of 200 in about 0.4 s and passes its end by about half a hundredth of the distance;
+  - `Motion::Coast(CoastTimes)`, a coast that slows down from a starting speed, by a time constant: its distance left
+    shrinks to a share 1/e of itself in each time constant, as a fling on a platform's scroller does. A coast always
+    ends at its goal; `CoastTimes::resting_place(place, speed)` says where a coast from that place at that speed comes
+    to rest, so a screen that sets that as the goal gets a coast that keeps the finger's speed, and any other goal
+    starts the coast at the speed that brings it there. The kit's coast is the theme's `coast`, a time constant of
+    325 ms, between the platforms' scrollers' normal and fast slowing down;
+- **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
+  frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
+  speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the
+  value's speed only when its goal is `CoastTimes::resting_place` of the value's place and speed, as a release sets
+  it, and otherwise changes the speed at once; a coast's goal is where a fling ends, which a coast keeping a speed of
+  its own would miss. An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so
+  that it starts at the speed the value has and still ends at its goal at rest; from rest it starts as its easing does.
+- **Still.** A value rests once its move is over: an eased move at its end, a spring once its distance and its speed
+  are both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance and its
+  speed are, and any move a minute after it began at the latest, so that an undamped spring stops. It rests exactly
+  at its goal. A value at rest reads only its goal and whether it is held, not the frame's time, so it
+  costs nothing until its goal changes. A value is in one of three states, `Still`, `Held` and `Moving`.
+- **Frames.** A view that reads an animated value through `draw_from`, `fill_from` or `group_numbers_from`, or holds
+  one through `drag` or `glides`, keeps it, and after each frame the kit asks
+  the host for another while any value a mounted view keeps is moving. Only the `Animated` itself, passed as the
+  property, is kept: a derived value made from one, such as a playhead's place times a scale, asks for no frames, so a
+  view reads the `Animated` and works the rest out in its drawing or its numbers (`docs/not-yet.md`). A held value asks for none: the gesture's own
+  events bring the frames.
+- **A gesture drives it.** `View::drag(value, axis, release)` makes the view a handle for a drag along `DragAxis::X` or
+  `DragAxis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the pointer
+  is down, each move sets the value directly, to where it was held plus how far the pointer moved along the axis,
+  however its goal reads. On release the kit sends `release(DragRelease { place, speed })`, the speed being the pointer's
+  over the last 100 ms of its moves, from the events' own times; the app's `apply` sets the goal, such as the nearest
+  resting place with a spring or a coast's resting place, and the value carries on from the place and at the speed it
+  was let go with. One route serves the strip's pan, a sheet's drag and, later, a pinch, whose scale is a value along
+  no axis (`docs/not-yet.md`).
+- **The animation view**, `animation(value, numbers, content)`, holds its content and moves, scales, turns or fades
+  its group by the numbers a plain function gives of the value. While the value is held or moving it declares a layer
+  of the kind `Animation`, through the one function that declares a layer, given a derived value of whether it runs,
+  and at rest it declares none, so its content draws
+  into its parent's layer again. The layer's coming and going is a derived value whose stamp the layer around it notes,
+  so the layer around it takes a new content number when it does, and the item check does not compare views that
+  moved between layers. The toolbar's fade and grow (#337) will use it.
+- **A change of size or layout** is laid out at its end state at once. A view that grows or shrinks is drawn again
+  once, at its new size, as any change of size draws it, and its size is not animated: a scale of its group would
+  stretch its content, and laying it out at each size on the way is the case put off below, so the views after it
+  glide while it takes its new size at once. A view that moves because layout changed, such as the views
+  after one that grew, glides there by its group's offset alone, with `View::glides(motion)`: the kit keeps where the
+  layout put it as a value of its own, two animated values follow it, and the group is offset by the difference, so
+  the view starts where it was and moves to where it is laid out, drawing nothing again, and declares an
+  `Animation` layer while it glides. A view whose content truly must be laid out at each size on the way, such as a
+  panel whose words wrap again as it widens, would need a style length read from an animated value, laid out and
+  drawn again with everything after it in each frame; no view of this phase needs one, so it is not built
+  (`docs/not-yet.md`), and a view built so says so in its own description.
+- **One view becoming another**, such as a row opening into a screen: the row and the screen are two views, each its
+  own layer, and the change is two animation views on one value from 0 to 1, the row's group scaled and moved from its
+  own rectangle to the screen's and faded out, the screen's from the row's rectangle to its own and faded in, with
+  both laid out at their end states, so nothing is drawn again while it runs. No screen of this phase needs it, so it
+  is not built (`docs/not-yet.md`).
+- **Reduced motion.** The platform's setting is not read in this phase (`docs/open-questions/0016-reduced-motion.md`).
+- **Several apps on one thread** each set the frame's time the animated values they set up read, and the time of the
+  event or frame being handled, before their set-up and each event and frame.
+
+As built (#345): `interface-kit` has `Motion`, `Goal`, `CoastTimes`, `Animated`, `DragAxis` and
+`DragRelease`, the function `animated`, the builder `animation` and the properties `drag` and `glides`, and `Property`
+gains the animated value it reads, if any, through which a view keeps it. A script reads the layer groups of the
+frame's display list with `expect layer groups covering`. `ControlsApp`'s page `animation` has a
+box for each kind of move, pressed or dragged, a meter driven by an animated value, and a panel that grows over a box
+that glides.
+
 ## The checks on the test host
 
 - Every script runs under the check for missed reads: every derived value worked out again, every leaf measured
   again, since a leaf's measured size is a derived value, and for each layer group whose content number did not
   change, each view inside it compared with the last frame's. A frame with two layer groups of one key fails.
 - Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
-  `expect nothing drawn again`.
+  `expect nothing drawn again`, and what the layer groups of its display list cover: `expect layer groups covering`.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
   value again after each frame, panicking with the missed read, which fails the script. Since #331 the scripts of the
   notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value reads a stopped

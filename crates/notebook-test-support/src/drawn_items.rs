@@ -107,6 +107,37 @@ pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
         && drawn_items(&over_selection(first)) == drawn_items(&over_selection(second))
 }
 
+/// The rectangle each layer group of `frame`'s display list covers, placed in the app area, in drawing order.
+#[must_use]
+pub fn layer_groups_covering(frame: &Frame) -> Vec<Rect> {
+    let mut covering = Vec::new();
+    let whole_area = Rect::new(Point::new(0.0, 0.0), frame.size);
+    gather_layer_groups(
+        &frame.display_list,
+        Placing::app_area(whole_area),
+        &mut covering,
+    );
+    covering
+}
+
+fn gather_layer_groups(list: &DisplayList, placing: Placing, covering: &mut Vec<Rect>) {
+    for item in list.items() {
+        match item {
+            DisplayItem::Clip { items: inner, .. } => {
+                gather_layer_groups(inner, placing, covering);
+            }
+            DisplayItem::Group(group) => {
+                let in_group = placing.grouped(group);
+                if let Some(layer) = group.layer {
+                    covering.push(in_group.rect(layer.covered));
+                }
+                gather_layer_groups(&group.items, in_group, covering);
+            }
+            _ => {}
+        }
+    }
+}
+
 /// A glyph run as `frame` places it: its label, its origin in the app area and the characters its glyphs show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacedGlyphRun<'f> {

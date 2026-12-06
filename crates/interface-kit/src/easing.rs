@@ -22,4 +22,16 @@ impl Easing {
             Self::CubicInOut => 1.0 - 2.0f64.mul_add(-progress, 2.0).powi(3) / 2.0,
         }
     }
+
+    /// How fast its share of distance grows once `progress` of its time has gone: the slope of [`Easing::at`].
+    #[must_use]
+    pub fn slope_at(self, progress: f64) -> f64 {
+        let progress = progress.clamp(0.0, 1.0);
+        match self {
+            Self::Linear => 1.0,
+            Self::CubicOut => 3.0 * (1.0 - progress).powi(2),
+            Self::CubicInOut if progress < 0.5 => 12.0 * progress.powi(2),
+            Self::CubicInOut => 3.0 * 2.0f64.mul_add(-progress, 2.0).powi(2),
+        }
+    }
 }

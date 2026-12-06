@@ -1,0 +1,24 @@
+# On the animation page, a second drag of the box carries on from its release as the first did: dragged back to 130
+# and let go still, it springs on to its far end, which is still its goal, and rests there.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+press at 50 90
+wait 16 ms
+move pointer to 150 90
+wait 16 ms
+release at 250 90
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+press at 250 90
+wait 16 ms
+move pointer to 150 90
+wait 200 ms
+release at 150 90
+refresh
+expect frame
+expect drawn in 0 70 400 by 40 fill row fill 120 70 60 by 40 and no others
+repeat until no frame, wait 16 ms, refresh
+expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others

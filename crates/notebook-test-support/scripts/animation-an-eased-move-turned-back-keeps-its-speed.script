@@ -1,0 +1,28 @@
+# On the animation page, a second press of "Ease" a third of the way through the box's eased move sends it back to its
+# start by a new eased move of 300 ms from where it is and at the speed it has, about 889 pixels a second to the
+# right: it carries on right at first, turns, and rests at its start 300 ms after the press.
+controls animation
+host linux desktop
+app area 400 by 360
+
+refresh
+click at 52 34
+refresh
+wait 100 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+click at 52 34
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 50 70 60 by 40 and no others
+wait 16 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 62 70 60 by 40 and no others
+wait 134 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 68 70 60 by 40 and no others
+wait 150 ms
+refresh
+expect frame
+expect drawn in 0 70 400 by 40 fill row fill 20 70 60 by 40 and no others
+refresh
+expect no frame
