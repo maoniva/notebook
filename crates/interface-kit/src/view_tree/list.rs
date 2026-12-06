@@ -1,0 +1,279 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use geometry::Point;
+use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
+use reactive_values::{Reactive, ValueData, scope};
+
+use crate::theme::Theme;
+use crate::view_tree::property::Property;
+use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
+use crate::view_tree::style::Style;
+use crate::view_tree::view::View;
+
+/// How each row of a list is set up and what a press on it sends.
+///
+/// Each row is set up by the plain function `set_up`, given its key, a reactive value of its data that the list writes,
+/// and the list's `props`, in a scope of its own named after the list and the key, dropped when the row leaves the
+/// view.
+#[derive(Clone, Copy, Debug)]
+pub struct ListRows<A, D, P> {
+    /// The key of a row's data, the same for as long as the row means the same thing, never 0, which is the list's
+    /// own part, and no other row's. A list whose rows in view break either panics naming the list and the key.
+    pub key_of: fn(&D) -> u64,
+    /// What every row is given besides its key and its data.
+    pub props: P,
+    /// Sets up one row.
+    pub set_up: fn(u64, Reactive<D>, P) -> View<A>,
+    /// The action a press on a row sends, or Return or Space while the keys are on it, unless a view inside the row
+    /// takes the press.
+    pub on_press: Option<fn(u64) -> A>,
+    /// The action a secondary press on a row sends, given where it was in the app area, as a row's menu asks.
+    pub on_menu: Option<fn(u64, Point) -> A>,
+}
+
+/// Where the scroller of a list is named and the room it keeps clear above its first row and below its last.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ListLook {
+    /// The name of the host's scroller the list scrolls on.
+    pub scroller: ScrollerName,
+    /// The room kept clear above the first row.
+    pub room_above: f32,
+    /// The room kept clear below the last row.
+    pub room_below: f32,
+}
+
+/// A row the app asks a list to reveal: a change of the value scrolls the row whole into view over a short ease.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowReveal {
+    /// The key of the row.
+    pub key: u64,
+    /// How many times the app has asked, so that asking for the same row again is a change.
+    pub asked: u32,
+}
+
+/// The sizes of a list's rows, from the theme, and the room the list keeps clear.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ListSizes {
+    pub row_height: f32,
+    pub row_gap: f32,
+    pub side_inset: f32,
+    pub room_above: f32,
+    pub room_below: f32,
+}
+
+impl ListSizes {
+    fn of(theme: &Theme, look: ListLook) -> Self {
+        Self {
+            row_height: f32::from(theme.sizes.list_row_height),
+            row_gap: f32::from(theme.sizes.list_row_gap),
+            side_inset: f32::from(theme.sizes.list_side_inset),
+            room_above: look.room_above,
+            room_below: look.room_below,
+        }
+    }
+
+    pub fn row_pitch(self) -> f32 {
+        self.row_height + self.row_gap
+    }
+
+    pub fn row_top(self, index: usize) -> f64 {
+        rows_as_f64(index).mul_add(f64::from(self.row_pitch()), f64::from(self.room_above))
+    }
+
+    pub fn content_length(self, count: usize) -> f64 {
+        let gaps = rows_as_f64(count.saturating_sub(1));
+        gaps.mul_add(
+            f64::from(self.row_gap),
+            rows_as_f64(count).mul_add(f64::from(self.row_height), f64::from(self.room_above)),
+        ) + f64::from(self.room_below)
+    }
+}
+
+pub fn rows_as_f64(rows: usize) -> f64 {
+    f64::from(u32::try_from(rows).unwrap_or(u32::MAX))
+}
+
+/// A list's rows as the kit reads them, whatever the type of their data and props.
+pub trait RowSource<A> {
+    /// The list's name, which its rows' views and scopes are named after.
+    fn list_name(&self) -> &'static str;
+    /// How many rows it has, a tracked read.
+    fn count(&self) -> usize;
+    /// The key of the row at `index`.
+    fn key_at(&self, index: usize) -> u64;
+    /// Where the row of `key` is among the rows.
+    fn index_of(&self, key: u64) -> Option<usize>;
+    /// Sets up the row at `index` in a scope of its own, which the view returned owns.
+    fn set_up_row(&self, index: usize) -> View<A>;
+    /// Writes the data of the row at `index`, whose key is `key`, into its reactive value.
+    fn write_row_data(&self, index: usize, key: u64);
+    /// Lets go of the reactive value of the row of `key`, which left the view.
+    fn forget_row(&self, key: u64);
+    /// The action a press on the row of `key` sends.
+    fn press(&self, key: u64) -> Option<A>;
+    /// The action a secondary press on the row of `key` at `at` sends.
+    fn menu(&self, key: u64, at: Point) -> Option<A>;
+}
+
+struct KeyedRows<A, D, P, S> {
+    name: &'static str,
+    rows: S,
+    row: ListRows<A, D, P>,
+    data: RefCell<HashMap<u64, Reactive<D>>>,
+}
+
+impl<A, D, P, S> RowSource<A> for KeyedRows<A, D, P, S>
+where
+    A: 'static,
+    D: Clone + PartialEq + ValueData + 'static,
+    P: Copy + 'static,
+    S: Property<Vec<D>>,
+{
+    fn list_name(&self) -> &'static str {
+        self.name
+    }
+
+    fn count(&self) -> usize {
+        self.rows.read_with(Vec::len)
+    }
+
+    fn key_at(&self, index: usize) -> u64 {
+        self.rows.read_with(|rows| (self.row.key_of)(&rows[index]))
+    }
+
+    fn index_of(&self, key: u64) -> Option<usize> {
+        self.rows
+            .read_with(|rows| rows.iter().position(|row| (self.row.key_of)(row) == key))
+    }
+
+    fn set_up_row(&self, index: usize) -> View<A> {
+        let row_data = self.rows.read_with(|rows| rows[index].clone());
+        let key = (self.row.key_of)(&row_data);
+        let (mut view, owner) = scope(format!("{} row {key}", self.name), || {
+            let data = Reactive::new("row data", row_data);
+            self.data.borrow_mut().insert(key, data);
+            (self.row.set_up)(key, data, self.row.props)
+        });
+        view.scope_owners.push(owner);
+        view
+    }
+
+    fn write_row_data(&self, index: usize, key: u64) {
+        let data = self.data.borrow().get(&key).copied();
+        if let Some(data) = data {
+            data.set(self.rows.read_with(|rows| rows[index].clone()));
+        }
+    }
+
+    fn forget_row(&self, key: u64) {
+        self.data.borrow_mut().remove(&key);
+    }
+
+    fn press(&self, key: u64) -> Option<A> {
+        self.row.on_press.map(|press| press(key))
+    }
+
+    fn menu(&self, key: u64, at: Point) -> Option<A> {
+        self.row.on_menu.map(|menu| menu(key, at))
+    }
+}
+
+/// What the kit keeps of a list for the view that places its rows.
+pub struct RowsParts<A> {
+    pub source: Rc<dyn RowSource<A>>,
+    pub sizes: ListSizes,
+}
+
+/// What the kit keeps of a list for its scroll view: its rows, their sizes, and the app's marked and revealed rows.
+pub struct ListParts<A> {
+    pub source: Rc<dyn RowSource<A>>,
+    pub sizes: ListSizes,
+    pub marked: Option<Box<dyn Fn() -> Option<u64>>>,
+    pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
+}
+
+/// A list of rows of one height, by key, in a scroll view, of which only the rows in view are set up.
+///
+/// It keeps a row while any part of it shows, lays each row out by its style at the list's width less its sides and at
+/// the theme's row height, and moves rows by its content layer's offset without drawing them again. A row's view is
+/// named after the list and its key, and is described, through [`View::describe`] in its set-up, as a part of the list
+/// with its place among all the rows. While the list has the keyboard's focus, the arrow keys, Home, End, Page Up and
+/// Page Down move a row of its own, scrolled whole into view at once and ringed, and Return or Space presses it.
+#[must_use]
+pub fn list<A, D, P>(
+    name: &'static str,
+    rows: impl Property<Vec<D>>,
+    row: ListRows<A, D, P>,
+    look: ListLook,
+) -> View<A>
+where
+    A: 'static,
+    D: Clone + PartialEq + ValueData + 'static,
+    P: Copy + 'static,
+{
+    let source: Rc<dyn RowSource<A>> = Rc::new(KeyedRows {
+        name,
+        rows,
+        row,
+        data: RefCell::new(HashMap::new()),
+    });
+    let sizes = ListSizes::of(&Theme::LIGHT, look);
+    let mut content = View::new("placed rows", Style::COLUMN, Vec::new());
+    content.rows = Some(RowsParts {
+        source: Rc::clone(&source),
+        sizes,
+    });
+    let options = ScrollViewOptions {
+        scroller: look.scroller,
+        axis: ScrollAxis::Vertical,
+        scroll_bar: ScrollBar::Shown,
+        line_length: sizes.row_pitch(),
+    };
+    let mut view = scroll_view(options, content).named(name);
+    view.list = Some(ListParts {
+        source,
+        sizes,
+        marked: None,
+        revealed: None,
+    });
+    view
+}
+
+impl<A> View<A> {
+    /// The list's row of the key a property gives marked, or none: described as marked, and where its keys start.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn marked_row(mut self, marked: impl Property<Option<u64>>) -> Self {
+        self.list.as_mut().expect("only a list marks a row").marked =
+            Some(Box::new(move || marked.read_with(|marked| *marked)));
+        self
+    }
+
+    /// The list scrolls the row a property asks for whole into view, as little as it must, over a short ease, each
+    /// time the value changes. A scroll by the person ends a reveal where it is.
+    ///
+    /// # Panics
+    ///
+    /// On a view that is not a list.
+    #[must_use]
+    pub fn revealed_row(mut self, revealed: impl Property<Option<RowReveal>>) -> Self {
+        self.list
+            .as_mut()
+            .expect("only a list reveals a row")
+            .revealed = Some(Box::new(move || revealed.read_with(|revealed| *revealed)));
+        self
+    }
+
+    /// The view shown, described and pressed only while the pointer is over the list's row it is in, as a row's
+    /// action that shows on hover. It keeps its room either way.
+    #[must_use]
+    pub const fn shown_while_row_hovered(mut self) -> Self {
+        self.shown_while_row_hovered = true;
+        self
+    }
+}

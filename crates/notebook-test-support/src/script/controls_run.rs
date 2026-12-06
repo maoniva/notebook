@@ -186,19 +186,21 @@ impl ControlsRun {
                     said(composing)
                 ))
             }
-            Expectation::DrawnAgain(expected) => {
-                let drawn: Vec<&str> = self.host.app().drawn_again().to_vec();
-                if drawn == *expected {
-                    return Ok(());
-                }
-                Err(format!(
-                    "expected {}, but the last frame drew {}",
-                    said_drawn_again(expected),
-                    said_drawn_again(&drawn)
-                ))
-            }
+            Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             _ => Err(not_on_a_page()),
         }
+    }
+
+    fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
+        let drawn = self.host.app().drawn_again();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {}, but the last frame drew {}",
+            said_drawn_again(expected),
+            said_drawn_again(drawn)
+        ))
     }
 
     fn with_text_input(&mut self) -> Result<(), String> {

@@ -61,8 +61,21 @@ pub fn child_path(parent_path: u64, child_index: usize) -> u64 {
 
 pub const ROOT_PATH: u64 = PATH_START;
 
+const ROW_STEP: u8 = 0xff;
+
+/// The path of the list's row of `key` among the rows of the view at `parent_path`: a step of the row's key, marked
+/// apart from a child's place.
+pub fn row_path(parent_path: u64, key: u64) -> u64 {
+    std::iter::once(ROW_STEP)
+        .chain(key.to_le_bytes())
+        .fold(parent_path, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(PATH_PRIME)
+        })
+}
+
 /// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, and
-/// the part of the app area that shows.
+/// the part of the app area that shows, which a scroll view narrows to its own rectangle for its content.
+#[derive(Clone, Copy)]
 pub struct FrameDrawing {
     pub scale: f32,
     pub scale_stamp: u64,

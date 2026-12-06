@@ -165,7 +165,8 @@ own result. It holds exactly what its view shows.
   becomes true, as `component` sets one up, in a scope inside the scope the view was built in, and dropped with its
   scope at the next frame once the value is false.
 - **A list's rows** are components: each row is set up by a plain `fn` given its key, a reactive value of its data
-  that the list writes, and the list's props, in a scope named after the list and the row's key.
+  that the list writes, and the list's props, in a scope named after the list and the row's key (#332, "The kit's
+  views").
 - **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
   opener's, though the kit lays it out on top of everything, so it closes when its opener goes.
 
@@ -402,6 +403,42 @@ by the ticket that builds it.
   its changes, its theme and whether it is focused, so typing draws again only the field; the field's text is its own,
   and the app cannot set it (`docs/not-yet.md`). Over its text it says the text hit kind, and the control hit kind
   elsewhere.
+- **The scroll view** (#332): `scroll_view(options, content)`, written in `docs/design/scroll-view.md`, "The kit's
+  scroll view". Its content declares a layer that a scroll moves by its group's offset alone.
+- **The list** (#332): `list(name, rows, ListRows { key_of, props, set_up, on_press, on_menu }, ListLook { scroller,
+  room_above, room_below })` is a scroll view, up and down with the platform's bar, whose wheel line is one row and
+  its gap, holding rows of one height by key, from a property of a `Vec` of the rows' data.
+  - **Only the rows in view are set up.** Row `n` lies `n` row pitches (the theme's row height and gap) below the
+    room kept above; the rows any part of which lies in the list's rectangle are set up and laid out, each at the
+    list's width less its side insets and at the row height, and a row that leaves is dropped. New rows are mounted
+    before the rows that left are dropped. The content's length is worked out from the count, so 24,000 rows set up,
+    lay out and draw on a scroll step what 240 do; finding a row's place by its key still reads every row
+    (`docs/not-yet.md`).
+  - **A row** is set up by the plain `fn` `set_up`, given its key, a `Reactive` of its data that the list writes when
+    the data changes, and `props`, in a scope named `"{list} row {key}"` that is dropped with the row, so a handle of
+    the row's kept past it panics naming the list and the key. Its view is named the same, so `expect drawn again`
+    names the rows it draws again. A row's key is the part of its control id, and of every view's in the row, even
+    one shown later, and a step of its layer's key. It is never 0, the list's own part, and no two rows share one;
+    a list whose rows in view break either panics naming the list and the key.
+  - **The marked row** comes from the app, through `.marked_row(property)`: it is described as marked and is where
+    the keys start. How it looks is the row's set-up, which reads the marked key through its props.
+  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked }`: each change of the value
+    scrolls the row whole into view, as little as it must, over the theme's reveal ease, once the row is among the
+    rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
+    ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
+    for, so it opens eased to that row.
+  - **A press** on a row sends `on_press(key)` unless a view inside the row takes it, such as one of its actions; a
+    secondary press sends `on_menu(key, point)`. A view in a row built with `.shown_while_row_hovered()` is drawn,
+    described and pressed only while the pointer is over its row, and keeps its room either way.
+  - **Keys**, while the list has the focus: the keys move a row of the list's own, starting at the marked row or the
+    first row in view, scrolled whole into view at once and ringed; Down and Up, Home and End, and Page Down and
+    Page Up by the rows that fit whole, less one. Return or Space sends `on_press` for it.
+  - **Described** as the role its `describe` gives, with its rows as the parts their set-up describes, each with its
+    place among all the rows. `describe_value` and `describe_state` add a description's value and states, such as a
+    row's second line or a destructive action, and `focused_at_start` gives the list the keyboard's focus when the
+    app starts.
+  - **Layout after an event.** The kit lays the tree out again after an event that changed a value, so the rows in
+    view and the descriptions follow a key's move before the next frame.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's

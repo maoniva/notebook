@@ -239,22 +239,10 @@ fn the_last_frame_is_handed_out_again_while_the_app_keeps_it() {
     let drawn = app.draw_frame(frame_at(40));
 
     assert_eq!(kept, first);
-    assert!(!app.last_frame_kept());
     assert_eq!(
         fills(&drawn.display_list),
         vec![PRESS_MARK, UNDER_COLOUR, OVER_COLOUR]
     );
-}
-
-#[test]
-fn the_last_frame_kept_is_told() {
-    let (mut app, screens) = started_screens(false);
-    app.draw_frame(frame_at(0));
-    screens.borrow_mut().keeps_last_frame = true;
-
-    app.draw_frame(frame_at(20));
-
-    assert!(app.last_frame_kept());
 }
 
 #[test]

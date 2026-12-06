@@ -6,6 +6,7 @@ use host_contract::{
 
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
+use crate::view_tree::view::SelectionSide;
 use crate::view_tree::wrapped::WrappedControl;
 
 impl<A: Clone + 'static> Node<A> {
@@ -41,7 +42,7 @@ impl<A: Clone + 'static> Node<A> {
     pub fn first_child_over_selection(&self) -> Option<usize> {
         self.children
             .iter()
-            .position(|child| child.draws_over_selection)
+            .position(|child| child.selection_side == SelectionSide::Over)
     }
 
     /// The platform paste control of the first wrapped control, in tree order, that gives one.
@@ -121,12 +122,12 @@ fn used_by_either(settled: Option<EventOutcome>, outcome: EventOutcome) -> Event
 }
 
 #[derive(PartialEq, Eq)]
-enum EventReach {
+pub(super) enum EventReach {
     EveryWrappedControl,
     FirstTaker,
 }
 
-const fn event_reach(event: &HostEvent) -> EventReach {
+pub(super) const fn event_reach(event: &HostEvent) -> EventReach {
     match event.kind {
         HostEventKind::Started(_)
         | HostEventKind::StateChanged(_)

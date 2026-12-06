@@ -5,11 +5,13 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::Role;
+use crate::describing::{ControlState, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
+use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::property::Property;
+use crate::view_tree::scrolled::ScrollerParts;
 use crate::view_tree::style::{Alignment, Style};
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -19,12 +21,23 @@ pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 pub struct ViewDescription {
     pub role: Role,
     pub label: Box<dyn Fn() -> String>,
+    pub value: Option<Box<dyn Fn() -> String>>,
+    pub states: ControlStates,
 }
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
 pub struct ShownWhen<A> {
     pub shown: Derived<bool>,
     pub set_up: Box<dyn Fn() -> View<A>>,
+}
+
+/// Which side of the selection a view draws on, where the host draws the selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectionSide {
+    /// Under the selection, in the frame's display list.
+    Under,
+    /// Over the selection, in the frame's `over_selection`, with every view after it among the root's children.
+    Over,
 }
 
 /// One part of the interface as a set-up returns it, before the kit mounts it into the view tree: its style, its
@@ -38,7 +51,7 @@ pub struct View<A> {
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
-    pub(crate) draws_over_selection: bool,
+    pub(crate) selection_side: SelectionSide,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<A>,
     pub(crate) haptic_on_press: Option<Haptic>,
@@ -46,9 +59,13 @@ pub struct View<A> {
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
-    pub(crate) focused_at_start: bool,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    pub(crate) scroller: Option<ScrollerParts>,
+    pub(crate) list: Option<ListParts<A>>,
+    pub(crate) rows: Option<RowsParts<A>>,
+    pub(crate) shown_while_row_hovered: bool,
+    pub(crate) focused_at_start: bool,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -64,7 +81,7 @@ impl<A> std::fmt::Debug for View<A> {
 }
 
 impl<A> View<A> {
-    fn new(name: &'static str, style: Style, children: Vec<Self>) -> Self {
+    pub(crate) fn new(name: &'static str, style: Style, children: Vec<Self>) -> Self {
         Self {
             name,
             named_by_builder: true,
@@ -72,7 +89,7 @@ impl<A> View<A> {
             children,
             leaf: None,
             wrapped: None,
-            draws_over_selection: false,
+            selection_side: SelectionSide::Under,
             looks: Vec::new(),
             press: None,
             haptic_on_press: None,
@@ -80,9 +97,13 @@ impl<A> View<A> {
             description: None,
             hit_kind: None,
             shown_when: None,
-            focused_at_start: false,
             layer: None,
             group_numbers: None,
+            scroller: None,
+            list: None,
+            rows: None,
+            shown_while_row_hovered: false,
+            focused_at_start: false,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -101,7 +122,7 @@ impl<A> View<A> {
     /// platform's views are not yet slots in the display list.
     #[must_use]
     pub const fn draws_over_selection(mut self) -> Self {
-        self.draws_over_selection = true;
+        self.selection_side = SelectionSide::Over;
         self
     }
 
@@ -201,7 +222,24 @@ impl<A> View<A> {
         self.description = Some(ViewDescription {
             role,
             label: Box::new(move || label.read_with(Clone::clone)),
+            value: None,
+            states: ControlStates::NONE,
         });
+        self
+    }
+
+    /// The described view said to be in `state` too, such as a destructive button.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub const fn describe_state(mut self, state: ControlState) -> Self {
+        let description = self
+            .description
+            .as_mut()
+            .expect("a view is described before its states are");
+        description.states = description.states.with(state);
         self
     }
 
@@ -210,6 +248,20 @@ impl<A> View<A> {
     #[must_use]
     pub const fn focused_at_start(mut self) -> Self {
         self.focused_at_start = true;
+        self
+    }
+
+    /// The described view's value, such as a list row's second line, a property's text read when the kit describes it.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub fn describe_value(mut self, value: impl Property<String>) -> Self {
+        self.description
+            .as_mut()
+            .expect("a view is described before its value is")
+            .value = Some(Box::new(move || value.read_with(Clone::clone)));
         self
     }
 

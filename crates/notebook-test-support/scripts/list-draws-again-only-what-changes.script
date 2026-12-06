@@ -1,0 +1,20 @@
+# The kit's list draws again only what changed: a wheel's line scrolls its content layer, drawing only what comes into
+# view, which is row 7's top two pixels, its paper and its lines' room, and the lines and the action of row 6, whose top
+# two pixels alone showed before, as "Drawing beyond what shows" in `docs/not-yet.md` says. The mouse moving onto a row
+# draws that row and its action that shows on hover, and moving to the next row draws both rows.
+controls list
+host linux desktop
+app area 400 by 300
+
+refresh
+scroll 1 lines down at 100 100
+refresh
+expect drawn again first line, second line, row remove, rows row 7, row lines
+
+move pointer to list row "Row 2"
+refresh
+expect drawn again rows row 2, row remove
+
+move pointer to list row "Row 3"
+refresh
+expect drawn again rows row 2, row remove, rows row 3, row remove
