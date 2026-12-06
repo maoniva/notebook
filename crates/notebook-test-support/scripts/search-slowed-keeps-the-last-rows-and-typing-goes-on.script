@@ -1,0 +1,40 @@
+# With the search slowed, typing never waits for it: each letter shows in the field in the next frame while the
+# search for it is still out, and the note list keeps the last rows found, with the switcher's count of them, until
+# the answer for what the field holds comes.
+note
+  body "Apple pie"
+note
+  body "Banana bread"
+note
+  body "Blueberry muffins"
+host linux desktop, macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click text field "Search"
+type "b"
+refresh
+expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
+expect menu button "Notebook written in a script" reads "2 results"
+
+storage holds replies back
+type "a"
+refresh
+expect text field "Search" reads "ba"
+expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
+expect menu button "Notebook written in a script" reads "2 results"
+type "n"
+refresh
+expect text field "Search" reads "ban"
+expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
+expect menu button "Notebook written in a script" reads "2 results"
+
+storage answers at once
+refresh
+expect list "Note List" holds list row "Banana bread"
+expect menu button "Notebook written in a script" reads "1 result"
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
