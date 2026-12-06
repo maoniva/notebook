@@ -16,7 +16,7 @@ use interface_kit::{
 use reactive_values::{Reactive, set_time_limit_clock};
 
 use crate::support::mouse;
-use crate::view_tree::{never_kept, at, frame_at, rect, sized, state, stopped_clock};
+use crate::view_tree::{at, frame_at, never_kept, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Logged {
@@ -47,7 +47,7 @@ fn make_values(model: &Model) -> Values {
     }
 }
 
-fn stamp_values(model: &Model, values: Values) {
+fn stamp_values(model: &Model, values: &Values) {
     values.log.set(model.log.clone());
 }
 
@@ -64,7 +64,7 @@ fn app_keys(_: &Model, event: &HostEvent) -> Option<Logged> {
     }
 }
 
-fn started(root: fn(Values) -> View<Logged>, haptics: Haptics) -> KitApp<Model, Values, Logged> {
+fn started(root: fn(&Values) -> View<Logged>, haptics: Haptics) -> KitApp<Model, Values, Logged> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Model::default(),
@@ -125,7 +125,7 @@ fn log_words(log: &Log) -> String {
         .join(", ")
 }
 
-fn log_view(values: Values) -> View<Logged> {
+fn log_view(values: &Values) -> View<Logged> {
     column(())
         .named("log")
         .style(sized(10.0, 10.0))
@@ -153,7 +153,7 @@ fn focused(descriptions: &ControlDescriptions) -> Vec<&'static str> {
 
 const BUTTON: Style = sized(60.0, 20.0);
 
-fn three_buttons(values: Values) -> View<Logged> {
+fn three_buttons(values: &Values) -> View<Logged> {
     column((
         row((
             button("A")
@@ -282,7 +282,7 @@ fn outer_keys(key: &KeyEvent) -> Option<Logged> {
         .then_some(Logged::Key("outer"))
 }
 
-fn nested_keys(values: Values) -> View<Logged> {
+fn nested_keys(values: &Values) -> View<Logged> {
     column((
         column((button("Inner")
             .named("inner")
@@ -319,7 +319,7 @@ fn a_key_with_the_focus_on_the_main_control_goes_to_the_root_view_then_to_the_ap
     assert_eq!(logged(&app), "Key(\"outer\"), Key(\"outer\"), App");
 }
 
-fn root_named_as_a_view_inside(values: Values) -> View<Logged> {
+fn root_named_as_a_view_inside(values: &Values) -> View<Logged> {
     column((
         column(()).style(BUTTON).describe(Role::Button, "Inner"),
         log_view(values),
@@ -416,7 +416,7 @@ impl Leaf<Logged> for Paster {
     }
 }
 
-fn pasters(values: Values) -> View<Logged> {
+fn pasters(values: &Values) -> View<Logged> {
     column((
         row((
             leaf("first paster", Paster { name: "first" }),
@@ -542,7 +542,7 @@ fn a_leaf_describes_itself_moved_into_the_app_area() {
     assert_eq!(second, Some(rect(50.0, 0.0, 50.0, 20.0)));
 }
 
-fn haptic_button(values: Values) -> View<Logged> {
+fn haptic_button(values: &Values) -> View<Logged> {
     column((
         button("Arm")
             .named("arm")
@@ -669,7 +669,7 @@ impl WrappedControl for PressTaker {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
-fn covered_fields(values: Values) -> View<Logged> {
+fn covered_fields(values: &Values) -> View<Logged> {
     column((
         row((
             leaf("first field", Field { name: "first" }),
@@ -708,7 +708,7 @@ fn a_press_gives_the_focus_to_a_leaf_that_takes_it_only_when_nothing_over_the_le
     assert_eq!(logged(&app), "Pressed(\"cover\")");
 }
 
-fn same_names(values: Values) -> View<Logged> {
+fn same_names(values: &Values) -> View<Logged> {
     column((
         button("One").style(BUTTON).describe(Role::Button, "One"),
         button("Two").style(BUTTON).describe(Role::Button, "Two"),

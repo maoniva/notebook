@@ -1,7 +1,5 @@
 use geometry::Point;
-use host_contract::{
-    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-};
+use host_contract::{Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase};
 
 use notebook_test_support::drawn_items;
 

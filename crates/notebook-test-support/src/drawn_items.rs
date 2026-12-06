@@ -85,8 +85,10 @@ pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
     items
 }
 
-/// Whether two frames show the same, as a host presents them: the same size, scale and platform paste control, and
-/// the same items drawn under the selection and over it, whatever key or content number their layer groups carry.
+/// Whether two frames show the same, as a host presents them.
+///
+/// They show the same with the same size, scale and platform paste control, and the same items drawn under the
+/// selection and over it, whatever key or content number their layer groups carry.
 #[must_use]
 pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
     let under_selection = |frame: &Frame| Frame {

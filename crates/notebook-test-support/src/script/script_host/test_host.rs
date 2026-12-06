@@ -38,9 +38,9 @@ impl ScriptHost for TestHost<NotebookApp> {
                     .is_some_and(|shown| crate::frames_show_the_same(frame, shown)) =>
             {
                 Err(
-                "the app asked for a frame that differs from the one on screen, which a \
+                    "the app asked for a frame that differs from the one on screen, which a \
                      driven host presents while nothing happens"
-                    .to_owned(),
+                        .to_owned(),
                 )
             }
             _ => Ok(()),

@@ -189,8 +189,6 @@ impl NotebookShell {
         .unwrap_or(HitKind::Background)
     }
 
-    /// What lies under `point` on `screen`, or the background where the screen has nothing; while a dialog shows,
-    /// everything is the dialog's.
     pub(super) fn kind_of_hit_on(&self, screen: Screen, point: Point) -> HitKind {
         let dialog_shows = self.dialog_shows();
         match screen {

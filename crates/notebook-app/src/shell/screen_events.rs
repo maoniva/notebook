@@ -18,28 +18,22 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 }
 
 impl NotebookShell {
-    /// The dialog's part of `event`, input offered to the dialog first of every screen, since it takes every input
-    /// while it shows.
     pub(super) fn dialog_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         self.last_event_time = event.time;
         self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
         self.dialog_takes_event(event)
     }
 
-    /// The open menu's part of `event`.
     pub(super) fn menu_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         self.open_menu_takes_event(event)
     }
 
-    /// The keyboard focus's part of `event`, which takes nothing: a press moves the focus.
     pub(super) fn keyboard_focus_screen_follows(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind {
             self.focus_follows_pointer(pointer, event.time);
         }
     }
 
-    /// The toolbar's part of `event`: a press or a scroll on it, or a move of its scroller. The chrome follows the
-    /// pointer first.
     pub(super) fn toolbar_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         if let HostEventKind::Pointer(pointer) = &event.kind {
             self.follow_pointer_with_chrome(pointer, event.time);
@@ -49,8 +43,6 @@ impl NotebookShell {
             .then_some(EventOutcome::Handled)
     }
 
-    /// The sidebars' part of `event`: the search field's input, the strip's pan, a press on a sidebar, and the note
-    /// list's keys, scrolls and scroller.
     pub(super) fn sidebars_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         if let Some(outcome) = self.search_field_takes_event(event) {
             return Some(outcome);
@@ -66,12 +58,12 @@ impl NotebookShell {
         }
     }
 
-    /// The notebook view's part of `event`, the last screen offered input: what the screens over it left, with the
-    /// app's own keys, the clipboard's replies and the menu bar's choices. It settles every input.
     pub(super) fn notebook_view_screen_takes(&mut self, event: &HostEvent) -> EventOutcome {
         let time = event.time;
         match &event.kind {
-            HostEventKind::Pointer(pointer) => self.handle_pointer_beside_the_screens(*pointer, time),
+            HostEventKind::Pointer(pointer) => {
+                self.handle_pointer_beside_the_screens(*pointer, time)
+            }
             HostEventKind::Scroll(scroll) => {
                 self.scroll_beside_the_screens(*scroll, time);
                 EventOutcome::Handled

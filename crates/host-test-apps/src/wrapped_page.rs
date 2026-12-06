@@ -218,11 +218,7 @@ impl WrappedControl for WrappedPage {
             if redraw {
                 self.requests.push(HostRequest::Frame);
             }
-            return if taken {
-                Some(EventOutcome::Handled)
-            } else {
-                None
-            };
+            return taken.then_some(EventOutcome::Handled);
         }
         let response = self.list.handle_event(event);
         if let Some(activated) = response.activated {
@@ -232,11 +228,7 @@ impl WrappedControl for WrappedPage {
             self.requests.push(HostRequest::Frame);
         }
         self.give_rows();
-        if response.taken {
-            Some(EventOutcome::Handled)
-        } else {
-            None
-        }
+        response.taken.then_some(EventOutcome::Handled)
     }
 
     fn advance(&mut self, time: HostTime) {

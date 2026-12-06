@@ -22,10 +22,10 @@ mod caret_placing;
 mod drawn_places;
 mod drift_log;
 mod environment;
+mod interface_values;
 mod key_store_services;
 mod library_file;
 mod new_ids;
-mod interface_values;
 mod notebook_app;
 mod program;
 mod program_words;
@@ -45,9 +45,9 @@ pub use library_file::{
     named_library_file, place_starter_library, prepare_library_file,
 };
 pub use notebook_app::NotebookApp;
-pub use shell::DrawnToolbarControl;
 pub use program::{
     CONTROL_LOG_VARIABLE, ClockStandsStill, FRAME_LOG_VARIABLE, LAUNCH_TIME_VARIABLE, ProgramApp,
     ProgramPlaces, fixed_launch_time, random_seed, wall_clock,
 };
 pub use program_words::{UnknownOption, program_words, program_words_or_usage};
+pub use shell::DrawnToolbarControl;

@@ -77,12 +77,12 @@ use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;
 use notebook_view_scrolling::NotebookViewScrolling;
+pub use screen_events::is_app_event;
+pub use screens::{Screen, WrappedScreen};
 use selection_reading::SelectionHeadNote;
 use sidebars::ShownSidebars;
 use text_input::InputStretch;
 use text_size::text_size_steps;
-pub use screen_events::is_app_event;
-pub use screens::{Screen, WrappedScreen};
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
 
@@ -303,12 +303,9 @@ impl NotebookShell {
 }
 
 impl NotebookShell {
-    /// Takes a host event about the app, which no screen takes: a start, a change of the host's state, a step of the
-    /// app's life, a wake, a wake from storage or sync, the window's focus or its place. It is offered first, as before
-    /// the tree, to the dialog, the open menu, the search field, the note list and the scrollers.
-    pub(crate) fn take_app_event(&mut self, event: HostEvent) -> EventOutcome {
+    pub(crate) fn take_app_event(&mut self, event: &HostEvent) -> EventOutcome {
         self.last_event_time = event.time;
-        let outcome = self.offer_event_first(&event).unwrap_or_else(|| {
+        let outcome = self.offer_event_first(event).unwrap_or_else(|| {
             match event.kind {
                 HostEventKind::Lifecycle(lifecycle) => self.follow_lifecycle(lifecycle, event.time),
                 HostEventKind::Started(state) => self.start(state),
@@ -344,7 +341,6 @@ impl NotebookShell {
         self.take_scroller_move(event)
     }
 
-    /// The text input document of the screen that has the keyboard's focus, if `screen` is that screen.
     pub(crate) fn with_text_input_of<R>(
         &mut self,
         screen: Screen,
@@ -365,12 +361,10 @@ impl NotebookShell {
         document.map(use_document)
     }
 
-    /// Notes that the host asks for the text input document at `now`, which may be later than its last event.
     pub(crate) fn note_text_input_time(&mut self, now: HostTime) {
         self.last_event_time = self.last_event_time.max(now);
     }
 
-    /// Moves every request the app queued onto the end of `requests`, oldest first.
     pub(crate) fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.follow_search_field(self.last_event_time);
         self.drain_scroll_requests();
@@ -379,13 +373,11 @@ impl NotebookShell {
         requests.append(&mut self.requests);
     }
 
-    /// Where the window opens, as the library file saved it.
     pub(crate) fn window_place_at_open(&mut self) -> Option<WindowPlace> {
         self.saved_window_place()
     }
 
-    /// Takes the way storage and sync wake the interface thread.
-    pub(crate) fn wake_from_threads_with(&mut self, waker: ThreadWaker) {
+    pub(crate) fn wake_from_threads_with(&self, waker: ThreadWaker) {
         self.wake_on_replies_and_engine_messages(waker);
     }
 }

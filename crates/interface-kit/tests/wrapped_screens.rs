@@ -21,21 +21,27 @@ struct Screens {
     keeps_last_frame: bool,
 }
 
+type ScreensApp = KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction>;
+
 #[derive(Clone, Copy)]
 struct ScreenValues {
-    presses: Reactive<u32>,
+    presses: Reactive<Vec<u32>>,
     screens: WrappedShared<Screens>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 enum NoAction {}
 
 const PRESS_MARK: Colour = Colour::opaque(200, 0, 0);
 const UNDER_COLOUR: Colour = Colour::opaque(0, 200, 0);
 const OVER_COLOUR: Colour = Colour::opaque(0, 0, 200);
 
-fn draw_press_marks(presses: &u32, _: &interface_kit::DrawContext, display_list: &mut DisplayList) {
-    for press in 0..*presses {
+fn draw_press_marks(
+    presses: &Vec<u32>,
+    _: &interface_kit::DrawContext,
+    display_list: &mut DisplayList,
+) {
+    for &press in presses {
         display_list.push(DisplayItem::FillRect {
             rect: rect(f32::from(u16::try_from(press).unwrap_or(0)), 0.0, 1.0, 1.0),
             colour: PRESS_MARK,
@@ -106,15 +112,19 @@ impl WrappedControl for PasteControlHolder {
     }
 }
 
+fn press_numbers(screens: &Rc<RefCell<Screens>>) -> Vec<u32> {
+    (0..screens.borrow().presses).collect()
+}
+
 fn make_values(screens: &Rc<RefCell<Screens>>) -> ScreenValues {
     ScreenValues {
-        presses: Reactive::new("presses", screens.borrow().presses),
+        presses: Reactive::new("presses", press_numbers(screens)),
         screens: WrappedShared::new("screens", Rc::clone(screens)),
     }
 }
 
-fn stamp_values(screens: &Rc<RefCell<Screens>>, values: ScreenValues) {
-    values.presses.set(screens.borrow().presses);
+fn stamp_values(screens: &Rc<RefCell<Screens>>, values: &ScreenValues) {
+    values.presses.set(press_numbers(screens));
 }
 
 const fn apply(_: Rc<RefCell<Screens>>, action: NoAction) -> Rc<RefCell<Screens>> {
@@ -136,7 +146,7 @@ const fn whole_area() -> Style {
     }
 }
 
-fn screens_under_and_over(values: ScreenValues) -> View<NoAction> {
+fn screens_under_and_over(values: &ScreenValues) -> View<NoAction> {
     column((
         column(())
             .style(whole_area())
@@ -162,12 +172,7 @@ fn screens_under_and_over(values: ScreenValues) -> View<NoAction> {
     ))
 }
 
-fn started_screens(
-    draws_selection: bool,
-) -> (
-    KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction>,
-    Rc<RefCell<Screens>>,
-) {
+fn started_screens(draws_selection: bool) -> (ScreensApp, Rc<RefCell<Screens>>) {
     set_time_limit_clock(stopped_clock);
     let screens = Rc::new(RefCell::new(Screens::default()));
     let mut app = KitApp::new(KitParts {
@@ -253,8 +258,7 @@ fn the_last_frame_kept_is_told() {
 }
 
 #[test]
-fn on_a_host_that_draws_the_selection_the_marked_view_and_those_after_it_draw_over_the_selection()
-{
+fn on_a_host_that_draws_the_selection_the_marked_view_and_those_after_it_draw_over_the_selection() {
     let (mut app, _) = started_screens(true);
 
     let frame: Frame = app.draw_frame(frame_at(0));
@@ -310,7 +314,7 @@ impl WrappedControl for InputSettler {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
-fn counter_under_a_settler(values: ScreenValues) -> View<NoAction> {
+fn counter_under_a_settler(values: &ScreenValues) -> View<NoAction> {
     column((
         column(())
             .style(whole_area())
@@ -354,7 +358,7 @@ fn an_event_a_wrapped_control_settles_unused_reaches_no_control_under_it() {
     assert_eq!(screens.borrow().presses, 0);
 }
 
-fn counter_alone(values: ScreenValues) -> View<NoAction> {
+fn counter_alone(values: &ScreenValues) -> View<NoAction> {
     column((wrapped(
         "under",
         PressCounter {
@@ -365,9 +369,7 @@ fn counter_alone(values: ScreenValues) -> View<NoAction> {
     .style(whole_area()),))
 }
 
-fn started_with_root(
-    root: fn(ScreenValues) -> View<NoAction>,
-) -> KitApp<Rc<RefCell<Screens>>, ScreenValues, NoAction> {
+fn started_with_root(root: fn(&ScreenValues) -> View<NoAction>) -> ScreensApp {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Rc::new(RefCell::new(Screens::default())),
@@ -388,7 +390,7 @@ fn started_with_root(
     app
 }
 
-fn requests_after_a_press(root: fn(ScreenValues) -> View<NoAction>) -> Vec<HostRequest> {
+fn requests_after_a_press(root: fn(&ScreenValues) -> View<NoAction>) -> Vec<HostRequest> {
     let mut app = started_with_root(root);
     press(&mut app, 10);
     let mut requests = Vec::new();
@@ -409,7 +411,7 @@ fn a_changed_value_a_view_reads_asks_for_a_frame() {
     );
 }
 
-fn marks_over_a_counter(values: ScreenValues) -> View<NoAction> {
+fn marks_over_a_counter(values: &ScreenValues) -> View<NoAction> {
     column((
         column(())
             .style(whole_area())

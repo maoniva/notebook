@@ -105,7 +105,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
     }
 }
 
-fn stamp_values(model: &ControlsModel, values: ControlsValues) {
+fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.pressed.set(model.pressed);
     values.pane_offset.set(pane_offset(model));
 }
@@ -126,7 +126,7 @@ const fn never_kept(_: &ControlsModel) -> bool {
     false
 }
 
-fn root(values: ControlsValues) -> View<ViewsAction> {
+fn root(values: &ControlsValues) -> View<ViewsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Layer => layer_page(values.pane_offset),

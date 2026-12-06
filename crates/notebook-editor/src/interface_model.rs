@@ -16,6 +16,7 @@ mod blank_notes;
 mod caret_placing;
 mod chrome;
 mod composing;
+mod fields;
 mod following;
 mod gestures;
 mod loaded_notebook;
@@ -35,11 +36,12 @@ use applying::Applying;
 pub use ask::{Ask, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
+pub use fields::InterfaceFields;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
+pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
 pub use search::SearchHitPlace;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
-pub use platform_selection_drag::PlatformSelectionDrag;
 pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
@@ -70,63 +72,6 @@ pub struct InterfaceModel {
     note_list_shows: NoteListShows,
     chrome: ChromeShowing,
     search_text: String,
-}
-
-impl InterfaceModel {
-    /// Every field of the model, read at once.
-    #[must_use]
-    pub const fn fields(&self) -> InterfaceFields<'_> {
-        let Self {
-            selection, typing_format, composition, toolbar, dragged_list_item, platform_selection_drag, keyboard_caret_float, text_size, text_size_steps, window_focused, open_sidebars, current_notebook, notebook_view_focused, sidebar_arrangement, dates_read, note_order, note_list_shows, chrome, search_text,
-        } = self;
-        InterfaceFields {
-            selection, typing_format, composition, toolbar, dragged_list_item, platform_selection_drag, keyboard_caret_float, text_size, text_size_steps, window_focused, open_sidebars, current_notebook, notebook_view_focused, sidebar_arrangement, dates_read, note_order, note_list_shows, chrome, search_text,
-        }
-    }
-}
-
-/// Every field of the interface model, read at once, so that code that copies each field elsewhere, such as the
-/// stamping of the model's reactive values, names every one, and fails to build when the model gains a field.
-#[derive(Clone, Copy, Debug)]
-pub struct InterfaceFields<'a> {
-    /// The selection, with its caret goal.
-    pub selection: &'a Option<SelectionWithCaretGoal>,
-    /// The formats a format action at a caret set for the next typed character.
-    pub typing_format: &'a Option<TypingFormat>,
-    /// An input method's composing text.
-    pub composition: &'a Option<Composition>,
-    /// Whether the toolbar shows.
-    pub toolbar: &'a ToolbarShowing,
-    /// The list item a list drag lifted.
-    pub dragged_list_item: &'a Option<BlockId>,
-    /// The platform's drag of the selection, while it lasts.
-    pub platform_selection_drag: &'a Option<PlatformSelectionDrag>,
-    /// Whether the keyboard floats the caret.
-    pub keyboard_caret_float: &'a bool,
-    /// The text size, in whole pixels.
-    pub text_size: &'a u16,
-    /// The text sizes the keys step through.
-    pub text_size_steps: &'a TextSizeSteps,
-    /// Whether the window has the keyboard's focus.
-    pub window_focused: &'a bool,
-    /// Which sidebars are open.
-    pub open_sidebars: &'a OpenSidebars,
-    /// The notebook shown.
-    pub current_notebook: &'a Option<NotebookId>,
-    /// Whether the notebook view has the keyboard's focus.
-    pub notebook_view_focused: &'a bool,
-    /// How the sidebars are arranged.
-    pub sidebar_arrangement: &'a SidebarArrangement,
-    /// How the info sidebar's dates read.
-    pub dates_read: &'a DatesRead,
-    /// The order of the note list.
-    pub note_order: &'a NoteOrder,
-    /// What the note list shows.
-    pub note_list_shows: &'a NoteListShows,
-    /// How the chrome shows.
-    pub chrome: &'a ChromeShowing,
-    /// What the note list is searched for.
-    pub search_text: &'a String,
 }
 
 /// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.

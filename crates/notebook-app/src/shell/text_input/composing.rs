@@ -60,10 +60,7 @@ impl NotebookShell {
         }
     }
 
-    pub(in crate::shell) fn composing_underlines(
-        &self,
-        picture: ViewportPicture,
-    ) -> Vec<Rect> {
+    pub(in crate::shell) fn composing_underlines(&self, picture: ViewportPicture) -> Vec<Rect> {
         let Some(shown) = self.shown_composing_block() else {
             return Vec::new();
         };

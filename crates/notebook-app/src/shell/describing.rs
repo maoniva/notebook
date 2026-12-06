@@ -24,7 +24,6 @@ impl DescribesControls for NotebookShell {
 }
 
 impl NotebookShell {
-    /// Adds what `screen` shows to `descriptions`, the control with the keyboard's focus marked focused.
     pub(super) fn describe_screen(&self, screen: Screen, descriptions: &mut ControlDescriptions) {
         let mut own = ControlDescriptions::default();
         match screen {

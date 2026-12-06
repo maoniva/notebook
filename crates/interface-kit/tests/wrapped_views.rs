@@ -49,7 +49,7 @@ impl WrappedControl for PointerTaker {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
-fn button_beside_wrapped(_: Values) -> View<Action> {
+fn button_beside_wrapped(_: &Values) -> View<Action> {
     row((
         button("Outer")
             .named("outer button")
@@ -161,7 +161,7 @@ const fn recorder(name: &'static str) -> Recorder {
     }
 }
 
-fn two_recorders(_: Values) -> View<Action> {
+fn two_recorders(_: &Values) -> View<Action> {
     row((
         wrapped("left", recorder("left")),
         wrapped("right", recorder("right")),
@@ -207,7 +207,7 @@ fn a_wrapped_control_asking_for_a_frame_with_the_kit_asks_the_host_once() {
     assert_eq!(requests, vec![HostRequest::Frame]);
 }
 
-fn padded_recorder(_: Values) -> View<Action> {
+fn padded_recorder(_: &Values) -> View<Action> {
     column((wrapped(
         "padded",
         Recorder {
@@ -250,7 +250,7 @@ fn a_wrapped_control_s_descriptions_and_scroller_regions_are_moved_into_the_app_
     assert_eq!(regions, vec![rect(20.0, 20.0, 10.0, 10.0)]);
 }
 
-fn recorder_over_button(_: Values) -> View<Action> {
+fn recorder_over_button(_: &Values) -> View<Action> {
     column((
         button("Under")
             .style(BUTTON_STYLE)
@@ -270,7 +270,7 @@ fn a_wrapped_control_that_answers_the_background_leaves_the_hit_kind_to_the_view
     assert_eq!(app.hit_kind(Point::new(10.0, 10.0)), HitKind::Control);
 }
 
-fn taker_at_a_quarter(_: Values) -> View<Action> {
+fn taker_at_a_quarter(_: &Values) -> View<Action> {
     column((wrapped("taker", PointerTaker).style(Style {
         placing: Placing::At(Point::new(25.25, 0.0)),
         ..sized(50.0, 50.0)
@@ -307,7 +307,7 @@ thread_local! {
 
 const fn draw_nothing(_: &WorkerState<u32>, _: &DrawContext, _: &mut DisplayList) {}
 
-fn counting(_: Values) -> View<Action> {
+fn counting(_: &Values) -> View<Action> {
     let count = worker_on(
         "count",
         || 4,

@@ -12,7 +12,7 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch};
 
 use crate::support::mouse;
-use crate::view_tree::{never_kept, at, frame_at, rect, sized, state};
+use crate::view_tree::{at, frame_at, never_kept, rect, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -44,7 +44,7 @@ fn make_values(model: &Model) -> Values {
     }
 }
 
-fn stamp_values(model: &Model, values: Values) {
+fn stamp_values(model: &Model, values: &Values) {
     values.shown.set(model.shown);
     values.offset.set(model.offset);
     values.shade.set(model.shade);
@@ -64,12 +64,12 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
     None
 }
 
-fn started_app(root: fn(Values) -> View<Action>, size: Size) -> KitApp<Model, Values, Action> {
+fn started_app(root: fn(&Values) -> View<Action>, size: Size) -> KitApp<Model, Values, Action> {
     started_app_at_scale(root, size, 1.0)
 }
 
 fn started_app_at_scale(
-    root: fn(Values) -> View<Action>,
+    root: fn(&Values) -> View<Action>,
     size: Size,
     scale: f32,
 ) -> KitApp<Model, Values, Action> {
@@ -191,7 +191,7 @@ fn shown_layer(_: ()) -> View<Action> {
         .layer(LayerKind::Pane)
 }
 
-fn layer_shown_when(values: Values) -> View<Action> {
+fn layer_shown_when(values: &Values) -> View<Action> {
     column((
         presses(),
         shown_when(values.shown, "shown layer", (), shown_layer),
@@ -240,7 +240,7 @@ impl interface_kit::WrappedControl for TwoGroupsOfOneKey {
     fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 }
 
-fn two_groups_of_one_key(_: Values) -> View<Action> {
+fn two_groups_of_one_key(_: &Values) -> View<Action> {
     column((wrapped("two groups of one key", TwoGroupsOfOneKey),))
 }
 
@@ -255,7 +255,7 @@ fn a_frame_with_two_layer_groups_of_one_key_fails() {
     assert_eq!(message, "two layer groups of the frame have the key 7");
 }
 
-fn moved_layer(values: Values) -> View<Action> {
+fn moved_layer(values: &Values) -> View<Action> {
     column((
         presses(),
         column((column(()).style(sized(20.0, 20.0)).draw(fill_box),))
@@ -281,7 +281,7 @@ fn a_moved_layer_keeps_its_content_number_and_draws_nothing_again() {
     assert_eq!(app.drawn_again(), &[] as &[&str]);
 }
 
-fn shaded_layer(values: Values) -> View<Action> {
+fn shaded_layer(values: &Values) -> View<Action> {
     column((
         presses(),
         column((column(())
@@ -329,7 +329,7 @@ impl Leaf<Action> for UntrackedShade {
     }
 }
 
-fn planted_fault(_: Values) -> View<Action> {
+fn planted_fault(_: &Values) -> View<Action> {
     column((
         presses(),
         column((leaf("untracked shade", UntrackedShade),))
@@ -356,7 +356,7 @@ fn a_view_that_changes_its_items_without_a_changed_read_fails_the_item_check_nam
     );
 }
 
-fn tall_layer(_: Values) -> View<Action> {
+fn tall_layer(_: &Values) -> View<Action> {
     column((
         presses(),
         column((
@@ -385,7 +385,7 @@ fn a_layer_that_shows_more_of_the_same_content_keeps_its_content_number_while_it
     assert_eq!((before.content_number, after.content_number), (11, 11));
 }
 
-fn one_box(_: Values) -> View<Action> {
+fn one_box(_: &Values) -> View<Action> {
     column((column(())
         .style(placed_at(5.0, 5.0, sized(10.0, 10.0)))
         .draw(fill_box),))
@@ -402,7 +402,7 @@ fn the_kit_s_app_declares_the_root_as_a_layer_covering_what_its_views_draw() {
     assert_eq!(layers[0].1.covered, rect(5.0, 5.0, 10.0, 10.0));
 }
 
-fn layer_with_a_view_shown_when(values: Values) -> View<Action> {
+fn layer_with_a_view_shown_when(values: &Values) -> View<Action> {
     column((
         presses(),
         column(())
@@ -439,7 +439,7 @@ fn a_view_that_goes_when_its_value_turns_false_raises_its_layer_s_content_number
     );
 }
 
-fn nudged_layer(values: Values) -> View<Action> {
+fn nudged_layer(values: &Values) -> View<Action> {
     column((
         presses(),
         column((column(())
@@ -536,7 +536,7 @@ impl Leaf<Action> for HeightFromShade {
     fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 }
 
-fn growing_inner_layer(values: Values) -> View<Action> {
+fn growing_inner_layer(values: &Values) -> View<Action> {
     column((
         presses(),
         column((

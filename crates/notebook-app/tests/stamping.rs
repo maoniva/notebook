@@ -10,7 +10,8 @@ fn built_library(deps: &Path, crate_name: &str) -> PathBuf {
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| {
-            path.extension().is_some_and(|extension| extension == "rlib")
+            path.extension()
+                .is_some_and(|extension| extension == "rlib")
                 && path
                     .file_name()
                     .and_then(|name| name.to_str())
@@ -44,7 +45,14 @@ fn build_stamping(source: &str, name: &str) -> Built {
     let mut rustc = Command::new("rustc");
     rustc
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["--edition", "2024", "--crate-type", "lib", "--emit", "metadata"])
+        .args([
+            "--edition",
+            "2024",
+            "--crate-type",
+            "lib",
+            "--emit",
+            "metadata",
+        ])
         .arg("--out-dir")
         .arg(&scratch)
         .arg("-L")
@@ -55,10 +63,7 @@ fn build_stamping(source: &str, name: &str) -> Built {
             built_library(deps, crate_name).display()
         ));
     }
-    let output = rustc
-        .arg(&source_path)
-        .output()
-        .expect("rustc runs");
+    let output = rustc.arg(&source_path).output().expect("rustc runs");
     Built {
         succeeded: output.status.success(),
         errors: String::from_utf8_lossy(&output.stderr).into_owned(),
@@ -77,7 +82,7 @@ fn a_field_left_out_of_the_stamping_fails_the_build() {
     let (making, stamping) = STAMPING
         .split_once("pub fn stamp_interface_values")
         .expect("the file holds the stamping");
-    let line = "            search_text,\n";
+    let line = "        search_text,\n";
     assert_eq!(stamping.matches(line).count(), 1);
     let left_out = format!(
         "{making}pub fn stamp_interface_values{}",

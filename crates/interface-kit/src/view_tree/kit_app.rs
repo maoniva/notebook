@@ -28,9 +28,9 @@ pub struct KitParts<M, V, A> {
     /// Makes the model's reactive values, in the root's scope, from the model.
     pub make_values: fn(&M) -> V,
     /// Writes the model into its reactive values after an action, each value stamped only if it changed.
-    pub stamp_values: fn(&M, V),
+    pub stamp_values: fn(&M, &V),
     /// Sets up the root view, given the model's values.
-    pub root: fn(V) -> View<A>,
+    pub root: fn(&V) -> View<A>,
     /// Applies an action to the model, giving back the new model (ADR 0014).
     pub apply: fn(M, A) -> M,
     /// The action, if any, for a host event that no view takes, such as a wake from another thread.
@@ -55,7 +55,7 @@ pub struct KitParts<M, V, A> {
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,
-    stamp_values: fn(&M, V),
+    stamp_values: fn(&M, &V),
     apply: fn(M, A) -> M,
     other_events: fn(&M, &HostEvent) -> Option<A>,
     keeps_last_frame: fn(&M) -> bool,
@@ -100,7 +100,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             let values = make_values(&model);
             let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
             let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
-            let tree = Node::mount(root(values).layer(LayerKind::Root), frame_time, ROOT_PATH);
+            let tree = Node::mount(root(&values).layer(LayerKind::Root), frame_time, ROOT_PATH);
             (values, frame_time, scale, tree)
         });
         let mut layouts = TaffyTree::new();
@@ -161,12 +161,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             .take()
             .expect("the model is back once its action is applied");
         let model = (self.apply)(model, action);
-        (self.stamp_values)(&model, self.values);
+        (self.stamp_values)(&model, &self.values);
         self.model = Some(model);
     }
 
     fn stamp(&self) {
-        (self.stamp_values)(self.model(), self.values);
+        (self.stamp_values)(self.model(), &self.values);
     }
 
     fn route_pointer(&mut self, pointer: &PointerEvent, taken_by_wrapped: bool) -> bool {
@@ -350,10 +350,11 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.tree.offer_to_wrapped(&event)
         };
         let taken_by_wrapped = settled.is_some();
-        let mut outcome = settled.unwrap_or(EventOutcome::Ignored);
-        if self.route_to_views(&event, taken_by_wrapped) {
-            outcome = EventOutcome::Handled;
-        }
+        let mut outcome = if self.route_to_views(&event, taken_by_wrapped) {
+            EventOutcome::Handled
+        } else {
+            settled.unwrap_or(EventOutcome::Ignored)
+        };
         if !taken_by_wrapped
             && outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), &event)

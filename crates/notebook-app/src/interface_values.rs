@@ -1,10 +1,3 @@
-//! One reactive value per field of the interface model, made in the root's scope and stamped by hand after each
-//! action (`docs/design/interface-model.md`, "The model's reactive values").
-//!
-//! Both functions read the model through [`InterfaceModel::fields`] and name every field, so a field left out fails
-//! the build. The file builds on its own, against `notebook-editor`, `notebook-model` and `reactive-values`, which
-//! is how a test shows that.
-
 use notebook_editor::{
     ChromeShowing, Composition, DatesRead, InterfaceFields, InterfaceModel, NoteListShows,
     OpenSidebars, PlatformSelectionDrag, SelectionWithCaretGoal, SidebarArrangement, TextSizeSteps,
@@ -13,7 +6,12 @@ use notebook_editor::{
 use notebook_model::{BlockId, NoteOrder, NotebookId};
 use reactive_values::Reactive;
 
-/// The interface model's reactive values, one per field, each named after its field.
+/// The interface model's reactive values, one per field, each named after its field, made in the root's scope and
+/// stamped by hand after each event (`docs/design/interface-model.md`, "The model's reactive values").
+///
+/// [`make_interface_values`] and [`stamp_interface_values`] read the model through [`InterfaceModel::fields`] and name
+/// every field, so a field left out fails the build. The file builds on its own, against `notebook-editor`,
+/// `notebook-model` and `reactive-values`, which is how a test shows that.
 #[derive(Clone, Copy, Debug)]
 pub struct InterfaceValues {
     /// The model's `selection`.
@@ -60,89 +58,89 @@ pub struct InterfaceValues {
 #[must_use]
 pub fn make_interface_values(model: &InterfaceModel) -> InterfaceValues {
     let InterfaceFields {
-            selection,
-            typing_format,
-            composition,
-            toolbar,
-            dragged_list_item,
-            platform_selection_drag,
-            keyboard_caret_float,
-            text_size,
-            text_size_steps,
-            window_focused,
-            open_sidebars,
-            current_notebook,
-            notebook_view_focused,
-            sidebar_arrangement,
-            dates_read,
-            note_order,
-            note_list_shows,
-            chrome,
-            search_text,
+        selection,
+        typing_format,
+        composition,
+        toolbar,
+        dragged_list_item,
+        platform_selection_drag,
+        keyboard_caret_float,
+        text_size,
+        text_size_steps,
+        window_focused,
+        open_sidebars,
+        current_notebook,
+        notebook_view_focused,
+        sidebar_arrangement,
+        dates_read,
+        note_order,
+        note_list_shows,
+        chrome,
+        search_text,
     } = model.fields();
     InterfaceValues {
-        selection: Reactive::new("selection", selection.clone()),
-        typing_format: Reactive::new("typing format", typing_format.clone()),
+        selection: Reactive::new("selection", *selection),
+        typing_format: Reactive::new("typing format", *typing_format),
         composition: Reactive::new("composition", composition.clone()),
-        toolbar: Reactive::new("toolbar", toolbar.clone()),
-        dragged_list_item: Reactive::new("dragged list item", dragged_list_item.clone()),
-        platform_selection_drag: Reactive::new("platform selection drag", platform_selection_drag.clone()),
-        keyboard_caret_float: Reactive::new("keyboard caret float", keyboard_caret_float.clone()),
-        text_size: Reactive::new("text size", text_size.clone()),
-        text_size_steps: Reactive::new("text size steps", text_size_steps.clone()),
-        window_focused: Reactive::new("window focused", window_focused.clone()),
-        open_sidebars: Reactive::new("open sidebars", open_sidebars.clone()),
-        current_notebook: Reactive::new("current notebook", current_notebook.clone()),
-        notebook_view_focused: Reactive::new("notebook view focused", notebook_view_focused.clone()),
-        sidebar_arrangement: Reactive::new("sidebar arrangement", sidebar_arrangement.clone()),
-        dates_read: Reactive::new("dates read", dates_read.clone()),
-        note_order: Reactive::new("note order", note_order.clone()),
-        note_list_shows: Reactive::new("note list shows", note_list_shows.clone()),
-        chrome: Reactive::new("chrome", chrome.clone()),
+        toolbar: Reactive::new("toolbar", *toolbar),
+        dragged_list_item: Reactive::new("dragged list item", *dragged_list_item),
+        platform_selection_drag: Reactive::new("platform selection drag", *platform_selection_drag),
+        keyboard_caret_float: Reactive::new("keyboard caret float", *keyboard_caret_float),
+        text_size: Reactive::new("text size", *text_size),
+        text_size_steps: Reactive::new("text size steps", *text_size_steps),
+        window_focused: Reactive::new("window focused", *window_focused),
+        open_sidebars: Reactive::new("open sidebars", *open_sidebars),
+        current_notebook: Reactive::new("current notebook", *current_notebook),
+        notebook_view_focused: Reactive::new("notebook view focused", *notebook_view_focused),
+        sidebar_arrangement: Reactive::new("sidebar arrangement", *sidebar_arrangement),
+        dates_read: Reactive::new("dates read", *dates_read),
+        note_order: Reactive::new("note order", *note_order),
+        note_list_shows: Reactive::new("note list shows", *note_list_shows),
+        chrome: Reactive::new("chrome", *chrome),
         search_text: Reactive::new("search text", search_text.clone()),
     }
 }
 
 /// Writes `model` into `values`, each value stamped only if its field changed.
-pub fn stamp_interface_values(model: &InterfaceModel, values: InterfaceValues) {
+pub fn stamp_interface_values(model: &InterfaceModel, values: &InterfaceValues) {
     let InterfaceFields {
-            selection,
-            typing_format,
-            composition,
-            toolbar,
-            dragged_list_item,
-            platform_selection_drag,
-            keyboard_caret_float,
-            text_size,
-            text_size_steps,
-            window_focused,
-            open_sidebars,
-            current_notebook,
-            notebook_view_focused,
-            sidebar_arrangement,
-            dates_read,
-            note_order,
-            note_list_shows,
-            chrome,
-            search_text,
+        selection,
+        typing_format,
+        composition,
+        toolbar,
+        dragged_list_item,
+        platform_selection_drag,
+        keyboard_caret_float,
+        text_size,
+        text_size_steps,
+        window_focused,
+        open_sidebars,
+        current_notebook,
+        notebook_view_focused,
+        sidebar_arrangement,
+        dates_read,
+        note_order,
+        note_list_shows,
+        chrome,
+        search_text,
     } = model.fields();
-    values.selection.set(selection.clone());
-    values.typing_format.set(typing_format.clone());
+    values.selection.set(*selection);
+    values.typing_format.set(*typing_format);
     values.composition.set(composition.clone());
-    values.toolbar.set(toolbar.clone());
-    values.dragged_list_item.set(dragged_list_item.clone());
-    values.platform_selection_drag.set(platform_selection_drag.clone());
-    values.keyboard_caret_float.set(keyboard_caret_float.clone());
-    values.text_size.set(text_size.clone());
-    values.text_size_steps.set(text_size_steps.clone());
-    values.window_focused.set(window_focused.clone());
-    values.open_sidebars.set(open_sidebars.clone());
-    values.current_notebook.set(current_notebook.clone());
-    values.notebook_view_focused.set(notebook_view_focused.clone());
-    values.sidebar_arrangement.set(sidebar_arrangement.clone());
-    values.dates_read.set(dates_read.clone());
-    values.note_order.set(note_order.clone());
-    values.note_list_shows.set(note_list_shows.clone());
-    values.chrome.set(chrome.clone());
+    values.toolbar.set(*toolbar);
+    values.dragged_list_item.set(*dragged_list_item);
+    values.platform_selection_drag.set(*platform_selection_drag);
+    values.keyboard_caret_float.set(*keyboard_caret_float);
+    values.text_size.set(*text_size);
+    values.text_size_steps.set(*text_size_steps);
+    values.window_focused.set(*window_focused);
+    values.open_sidebars.set(*open_sidebars);
+    values.current_notebook.set(*current_notebook);
+    values.notebook_view_focused.set(*notebook_view_focused);
+    values.sidebar_arrangement.set(*sidebar_arrangement);
+    values.dates_read.set(*dates_read);
+    values.note_order.set(*note_order);
+    values.note_list_shows.set(*note_list_shows);
+    values.chrome.set(*chrome);
     values.search_text.set(search_text.clone());
 }

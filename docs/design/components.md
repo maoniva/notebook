@@ -266,8 +266,8 @@ app area's size.
 ## The kit's app
 
 `KitApp` implements `host_contract::App` for the `KitParts` an app gives: its model, `make_values`, which makes the
-model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action,
-`root`, the root's set-up given the values, `apply`, and `other_events`, which turns a host event no view takes into
+model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action and is given them by reference too,
+`root`, the root's set-up given the values by reference, since a model's values grow with its fields, `apply`, and `other_events`, which turns a host event no view takes into
 an action. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
 
 The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,

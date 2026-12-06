@@ -174,7 +174,10 @@ impl NotebookShell {
         self.notebook_view_scroller_takes(event)
     }
 
-    pub(super) fn notebook_view_scroller_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+    pub(super) fn notebook_view_scroller_takes(
+        &mut self,
+        event: &HostEvent,
+    ) -> Option<EventOutcome> {
         let offset_before = self.notebook_view_scrolling.scroll_view.offset();
         if !self
             .notebook_view_scrolling

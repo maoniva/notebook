@@ -9,8 +9,8 @@ use notebook_editor::InterfaceModel;
 use notebook_model::BlockId;
 use notebook_view::{NotebookView, PlacedBlock};
 
-use super::{NotebookShell, Screen};
 use super::list_dragging::block_moves;
+use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
 
 #[derive(Clone, Debug, Default)]
@@ -69,15 +69,12 @@ impl NotebookShell {
         &self.model
     }
 
-    /// Moves what moves with time on to `time`, before a frame is drawn: the shell's parts move on together, in the
-    /// order each reads another's, while they are wrapped.
     pub(super) fn advance_frame(&mut self, time: HostTime) {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);
     }
 
-    /// Draws `screen` into `display_list`, in the app area's coordinates.
     pub(super) fn draw_screen(&mut self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
         let picture = self.bounced_picture(state);

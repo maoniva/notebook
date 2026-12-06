@@ -154,11 +154,7 @@ impl<A: Clone + 'static> Node<A> {
             scope_owners,
             ..
         } = view;
-        let children = children
-            .into_iter()
-            .enumerate()
-            .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
-            .collect();
+        let children = Self::mount_children(children, frame_time, path);
         let looks = Rc::new(looks);
         let drawn_looks = wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(scope, || {
@@ -196,6 +192,18 @@ impl<A: Clone + 'static> Node<A> {
             drawn_place: Point::new(0.0, 0.0),
             _scope_owners: scope_owners,
         }
+    }
+
+    fn mount_children(
+        children: Vec<View<A>>,
+        frame_time: Reactive<HostTime>,
+        path: u64,
+    ) -> Vec<Self> {
+        children
+            .into_iter()
+            .enumerate()
+            .map(|(index, child)| Self::mount(child, frame_time, child_path(path, index)))
+            .collect()
     }
 
     fn update_shown(&mut self, layouts: &mut Layouts, frame_time: Reactive<HostTime>) {
