@@ -94,12 +94,12 @@ impl<A: Clone + 'static> Node<A> {
 }
 
 #[derive(PartialEq, Eq)]
-enum EventReach {
+pub(super) enum EventReach {
     EveryWrappedControl,
     FirstTaker,
 }
 
-const fn event_reach(event: &HostEvent) -> EventReach {
+pub(super) const fn event_reach(event: &HostEvent) -> EventReach {
     match event.kind {
         HostEventKind::Started(_)
         | HostEventKind::StateChanged(_)

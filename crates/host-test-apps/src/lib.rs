@@ -9,6 +9,7 @@ mod controls_app;
 mod dialog_page;
 mod document_app;
 mod field_page;
+mod list_page;
 mod menu_page;
 mod recording_app;
 mod views_page;

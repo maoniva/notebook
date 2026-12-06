@@ -212,6 +212,17 @@ impl ControlDescriptions {
         self.unlabelled.extend(own.unlabelled);
     }
 
+    pub(crate) fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
+        for description in &mut self.descriptions {
+            change(description);
+        }
+    }
+
+    pub(crate) fn append(&mut self, other: Self) {
+        self.descriptions.extend(other.descriptions);
+        self.unlabelled.extend(other.unlabelled);
+    }
+
     /// The descriptions, in the order they were added.
     #[must_use]
     pub fn as_slice(&self) -> &[ControlDescription] {

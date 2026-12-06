@@ -42,7 +42,7 @@ fn the_focus_drawn_fails_when_the_last_frame_rings_another_place() {
         outcome_of("focus-drawn-elsewhere", &text),
         Err(
             "8: expected the focus ring drawn around list row \"Row 3\" at 8 124, 244 by 52, but the last frame \
-             drew it around 8 66, 244 by 52"
+             drew it around 6 64, 248 by 56"
                 .to_owned()
         )
     );
