@@ -136,7 +136,6 @@ impl InterfaceModel {
         true
     }
 
-    /// Whether a sidebar is open on the strip, which then shows it in place of the notebook view.
     pub(super) const fn sidebar_covers_notes_on_the_strip(&self) -> bool {
         matches!(self.sidebar_arrangement, SidebarArrangement::Strip)
             && (self.open_sidebars.notes || self.open_sidebars.info)

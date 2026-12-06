@@ -59,7 +59,6 @@ impl NotebookApp {
         }
     }
 
-    /// Stops the notebook view's text input, and forgets a keyboard asked for before it started.
     pub(super) fn stop_text_input(&mut self) {
         self.text_input.keyboard_wanted_at_start = false;
         if std::mem::take(&mut self.text_input.started) {
