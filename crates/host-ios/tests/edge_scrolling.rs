@@ -62,7 +62,7 @@ fn a_finger_6_points_below_the_status_bar_scrolls_nothing() {
 }
 
 #[test]
-fn a_finger_held_still_at_the_top_for_two_seconds_scrolls_up_on_the_bottom_curve() {
+fn a_finger_held_still_at_the_top_for_two_seconds_scrolls_up_as_fast_as_at_the_bottom() {
     assert_eq!(
         distances_by_half_second(HANDLE_EDGE_RULES, 62.0, SEEN, 4),
         [-75.0, -105.0, -150.0, -210.0]

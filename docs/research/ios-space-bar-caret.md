@@ -246,17 +246,16 @@ transparent near it and grey further away, drawn by the host too while the platf
 the floating caret brought onto the caret in the text at the end. The keyboard keeps moving the selection as it does
 now, and is not told of each step. The toolbar, like the edit menu, stays as it was.
 
-At the edges, the app takes from `UITextView`, after the owner tried both on the phone ("Measured again" above),
-where the scroll starts, 13 points above the keyboard's top and 15 below the status bar, which the host takes as 14
-and 16 (`host_ios::FLOATING_CARET_EDGE_RULES`), and that the floating caret scrolls with the text, so that a finger that is
-never still stops the scroll once the text has carried the floating caret back inside. While the text scrolls, the
-caret in the text is put on the line at the edge, inside the text shown. It departs from `UITextView` in one way:
-after the text scrolled, a hit test the keyboard asks for outside the text shown leaves the caret in the text where it
-is, so that a finger lifted after the text carried the floating caret off screen leaves the caret where the person
-took it, on screen, where `UITextView` puts it back near where the hold began.
+At the edges, the app takes from `UITextView`, after the owner tried both on the phone ("Measured again" above), where
+the scroll starts, 13 points above the keyboard's top and 15 below the status bar, which the host takes as 14 and 16
+(`host_ios::FLOATING_CARET_EDGE_RULES`), and that the floating caret scrolls with the text, so that a finger that is
+never still stops the scroll once the text has carried the floating caret back inside. While the text scrolls, the caret
+in the text is put on the line at the edge, inside the text shown. It departs from `UITextView` in one way: after the
+text scrolled, a hit test the keyboard asks for outside the text shown leaves the caret in the text where it is, so that
+a finger lifted after the text carried the floating caret off screen leaves the caret where the person took it, on
+screen, where `UITextView` puts it back near where the hold began.
 
-The speeds measured above stay what UIKit does, but the app no longer follows them: on the iPhone the owner found
-them too slow going up and much too fast going down, racing after a second and a half. The floating caret scrolls
-the same way at both edges, on the curve a selection handle uses (`host_ios::FLOATING_CARET_EDGE_SCROLL_SPEEDS`),
-which starts slow enough to read the lines as they pass and stops at a speed where a paragraph can still be stopped
-on.
+The speeds measured above stay what UIKit does, but the app no longer follows them: on the iPhone the owner found them
+too slow going up and much too fast going down, racing after a second and a half. The floating caret scrolls the same
+way at both edges, on the curve a selection handle uses (`host_ios::HANDLE_EDGE_SCROLL_SPEEDS`), which starts slow
+enough to read the lines as they pass and stops at a speed where a paragraph can still be stopped on.

@@ -40,20 +40,17 @@ pub const FLOATING_CARET_TOP_BAND: f64 = 16.0;
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_BOTTOM_BAND: f64 = 14.0;
 
-/// How fast the scroll view moves while the floating caret is held at its top or its bottom, the same both ways.
+/// The floating caret's edge scrolling: `UITextView`'s bands, and a selection handle's speeds, the same up and down.
 ///
-/// It is the curve the owner approved on the phone for a selection handle, and follows it when that is tuned: it
-/// starts at a speed whose lines can be read as they pass, grows gently and stops at one where a paragraph can still
-/// be stopped on. `UITextView` in the simulator creeps down at 25 to 60 points a second for a second and a half and
-/// then races, 6,000 to 10,000, and scrolls up at 250 to 700 and faster after (`docs/research/ios-space-bar-caret.md`),
-/// which the owner found too slow going up and much too fast going down.
-pub const FLOATING_CARET_EDGE_SCROLL_SPEEDS: [(f64, f64); 4] = HANDLE_EDGE_SCROLL_SPEEDS;
-
-/// The floating caret's edge scrolling: `UITextView`'s bands, and speeds a person can follow.
+/// The speeds are the curve the owner asked for on the phone for a selection handle: it starts at a speed whose lines
+/// can be read as they pass, grows gently and stops at one where a paragraph can still be stopped on. `UITextView` in
+/// the simulator creeps down at 25 to 60 points a second for a second and a half and then races, 6,000 to 10,000, and
+/// scrolls up at 250 to 700 and faster after (`docs/research/ios-space-bar-caret.md`), which the owner found too slow
+/// going up and much too fast going down.
 pub const FLOATING_CARET_EDGE_RULES: EdgeScrollRules = EdgeScrollRules {
     top_band: FLOATING_CARET_TOP_BAND,
     bottom_band: FLOATING_CARET_BOTTOM_BAND,
-    speeds: &FLOATING_CARET_EDGE_SCROLL_SPEEDS,
+    speeds: &HANDLE_EDGE_SCROLL_SPEEDS,
 };
 
 /// Where a point held at an edge of what the scroll view shows scrolls it, and how fast.
