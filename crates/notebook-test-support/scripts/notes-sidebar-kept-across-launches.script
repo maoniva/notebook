@@ -15,7 +15,7 @@ expect window closes
 launch again
 refresh
 expect notes sidebar shown 0 0 300 by 800 progress 1
-expect text column 300 0 688 by 800
+expect text column 304 0 592 by 800
 
 press keys for show or hide notes sidebar
 wait 600 ms
@@ -23,4 +23,4 @@ close window
 launch again
 refresh
 expect notes sidebar shown 0 0 0 by 800 progress 0
-expect text column 256 0 688 by 800
+expect text column 304 0 592 by 800

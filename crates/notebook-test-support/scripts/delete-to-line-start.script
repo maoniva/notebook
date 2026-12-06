@@ -4,8 +4,8 @@
 # of a line deletes nothing, as in `NSTextView`, and the app still takes the key, so that no platform deletes by a rule
 # of its own. Undo puts the text and the caret back in one step.
 #
-# The app area is 800 pixels wide, so the text is 640 wide and starts 80 from the left. The body block's long word
-# does not fit on one line, so its first line breaks inside it, after offset 75.
+# The app area is 800 pixels wide, so the text is 544 wide and starts 128 from the left. The body block's long word
+# does not fit on one line, so its first line breaks inside it, after offset 63.
 
 note
   large heading "Words"
@@ -20,8 +20,8 @@ expect caret at note 1 block 2 offset 100
 
 press keys for delete to line start
 expect handled
-expect note 1 blocks large heading "Words", body "Pneumonoultramicroscopicsilicovolcanoconiosisandantidisestablishmentarianis"
-expect caret at note 1 block 2 offset 75
+expect note 1 blocks large heading "Words", body "Pneumonoultramicroscopicsilicovolcanoconiosisandantidisestablis"
+expect caret at note 1 block 2 offset 63
 
 press keys for undo
 expect note 1 blocks large heading "Words", body "Pneumonoultramicroscopicsilicovolcanoconiosisandantidisestablishmentarianismtogether is a long word."
@@ -29,22 +29,22 @@ expect caret at note 1 block 2 offset 100
 
 # A press past the end of the first line puts the caret there, drawn at that line's end.
 click at 790 297
-expect caret at note 1 block 2 offset 75
+expect caret at note 1 block 2 offset 63
 press keys for delete to line start
 expect handled
-expect note 1 blocks large heading "Words", body "mtogether is a long word."
+expect note 1 blocks large heading "Words", body "hmentarianismtogether is a long word."
 expect caret at note 1 block 2 offset 0
 press keys for undo
 expect note 1 blocks large heading "Words", body "Pneumonoultramicroscopicsilicovolcanoconiosisandantidisestablishmentarianismtogether is a long word."
-expect caret at note 1 block 2 offset 75
+expect caret at note 1 block 2 offset 63
 
 # Right then left puts the caret at the start of the second line, at the same offset, where there is nothing to delete.
 press keys for move right
 press keys for move left
-expect caret at note 1 block 2 offset 75
+expect caret at note 1 block 2 offset 63
 refresh
-expect caret drawn at 79 316
+expect caret drawn at 127 316
 press keys for delete to line start
 expect handled
 expect note 1 blocks large heading "Words", body "Pneumonoultramicroscopicsilicovolcanoconiosisandantidisestablishmentarianismtogether is a long word."
-expect caret at note 1 block 2 offset 75
+expect caret at note 1 block 2 offset 63

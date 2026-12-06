@@ -48,25 +48,25 @@ launched at 2026-11-22 09:00:00
 press keys for show or hide info sidebar
 wait 600 ms
 refresh
-expect info sidebar shown 688 0 230 by 600 progress 1
+expect info sidebar shown 670 0 230 by 600 progress 1
 expect viewport offset 1878
-expect group 3 "Note Dates" at 688 54, 230 by 44
+expect group 3 "Note Dates" at 670 54, 230 by 44
 expect no group 2 "Note Dates"
 scroll 600 pixels up at 400 300
 refresh
 expect viewport offset 1278
-expect group 2 "Note Dates" at 688 54, 230 by 44
-expect group 3 "Note Dates" at 688 548, 230 by 44
+expect group 2 "Note Dates" at 670 54, 230 by 44
+expect group 3 "Note Dates" at 670 548, 230 by 44
 expect frame like info-sidebar-headers
 
 scroll 120 pixels down at 400 300
 refresh
 expect viewport offset 1398
-expect group 2 "Note Dates" at 688 54, 230 by 17
-expect group 3 "Note Dates" at 688 428, 230 by 44
+expect group 2 "Note Dates" at 670 54, 230 by 17
+expect group 3 "Note Dates" at 670 428, 230 by 44
 
 scroll 30 pixels down at 400 300
 refresh
 expect viewport offset 1428
 expect no group 2 "Note Dates"
-expect group 3 "Note Dates" at 688 398, 230 by 44
+expect group 3 "Note Dates" at 670 398, 230 by 44

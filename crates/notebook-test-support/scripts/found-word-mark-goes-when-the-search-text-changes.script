@@ -55,12 +55,12 @@ type "ferry"
 refresh
 click list row "Trip"
 refresh
-expect found word drawn 354.92725 266 40.590332 by 26
+expect found word drawn 402.92725 266 40.590332 by 26
 
-click at 600 345
+click at 648 345
 refresh
 expect caret at note 3 block 5 offset 31
-expect found word drawn 354.92725 266 40.590332 by 26
+expect found word drawn 402.92725 266 40.590332 by 26
 expect no selection drawn
 
 click text field "Search"

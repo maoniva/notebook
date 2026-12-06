@@ -85,4 +85,4 @@ expect handled
 expect text input requests start, changed text and selection, changed geometry
 refresh
 expect text area "Notebook" is focused
-expect caret drawn at 402 346
+expect caret drawn at 450 346

@@ -30,11 +30,12 @@ pub struct Theme {
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
     pub row_shadow: Colour,
     /// The fill of a control the mouse is over: like the others, the ink mixed into the paper, opaque, so that a
-    /// label is drawn over one fill.
+    /// label is drawn over one fill. In the dark appearance this fill, the on fill, the held fill and the field fill
+    /// are fixed values, close to such a mix.
     pub hovered_fill: Colour,
-    /// The fill of a control that is shown on.
+    /// The fill of a control that is shown on: fixed in the dark, as the hovered fill is.
     pub on_fill: Colour,
-    /// The fill of a control held down by the pointer.
+    /// The fill of a control held down by the pointer: fixed in the dark, as the hovered fill is.
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
@@ -71,7 +72,8 @@ pub struct Theme {
     pub type_to_find_millis: u16,
     /// The word on a destructive button.
     pub on_destructive: Colour,
-    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque.
+    /// The fill of a text field in a dialog: the ink mixed into the paper, opaque, fixed in the dark as the hovered
+    /// fill is.
     pub field_fill: Colour,
     /// The fill behind selected text in a text field.
     pub text_selection: Colour,
@@ -321,7 +323,7 @@ const FINGER_BAR_MOTION: BarMotion = BarMotion::Grow(GrowTimes {
 });
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
-const DARK_INK: Colour = Colour::opaque(237, 233, 223);
+const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
 impl Theme {
     /// Dark ink on a light row, for a mouse.
