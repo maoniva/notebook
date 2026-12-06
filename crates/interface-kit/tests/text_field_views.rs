@@ -62,7 +62,10 @@ fn edits_words(edits: &[FieldsAction]) -> String {
         .join(", ")
 }
 
-fn later_field((): ()) -> View<FieldsAction> {
+#[derive(Clone, Copy)]
+pub struct LaterFieldProps;
+
+fn later_field(_: LaterFieldProps) -> View<FieldsAction> {
     text_field(
         "later field",
         "Later",
@@ -107,7 +110,7 @@ fn two_fields(values: FieldsValues) -> View<FieldsAction> {
             .named("edits")
             .style(sized(10.0, 10.0))
             .describe(Role::Text, values.edits),
-        shown_when(values.later_shown, "later", (), later_field),
+        shown_when(values.later_shown, "later", LaterFieldProps, later_field),
     ))
 }
 
