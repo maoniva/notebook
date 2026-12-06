@@ -50,6 +50,7 @@ pub struct Mounting {
 pub struct Node<A> {
     pub(crate) name: &'static str,
     pub(crate) style: Style,
+    styled: Option<Derived<Style>>,
     children: Vec<Self>,
     measured: Option<Derived<Size>>,
     measured_size: Option<Size>,
@@ -122,6 +123,7 @@ struct NodeValues {
     measured: Option<Derived<Size>>,
     drawing: Option<Derived<DisplayList>>,
     group_numbers: Option<Derived<GroupNumbers>>,
+    styled: Option<Derived<Style>>,
 }
 
 struct ValuesOf<'view, A> {
@@ -130,6 +132,7 @@ struct ValuesOf<'view, A> {
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Option<Rc<Vec<Look>>>,
     shown_while_row_hovered: bool,
+    style_from: Option<Box<dyn Fn() -> Style>>,
 }
 
 impl NodeValues {
@@ -144,6 +147,7 @@ impl NodeValues {
             rows,
             drawn_looks,
             shown_while_row_hovered,
+            style_from,
         } = view;
         let hover_shown = shown_while_row_hovered
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
@@ -182,6 +186,7 @@ impl NodeValues {
             measured,
             drawing,
             group_numbers: group_numbers.map(|numbers| derived_for_kit("group numbers", numbers)),
+            styled: style_from.map(|style| derived_for_kit("view style", style)),
         }
     }
 }
@@ -211,7 +216,7 @@ impl<A: Clone + 'static> Node<A> {
         let looks = Rc::new(view.looks);
         let shown_on_hover = view.shown_while_row_hovered;
         let group_numbers = with_glide(view.group_numbers, view.motion.glide);
-        let (name, leaf) = (view.name, view.leaf);
+        let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
         let drawn_looks = view.wrapped.is_none().then(|| Rc::clone(&looks));
         let values = set_up_in_scope_for_kit(view.scope, || {
             let of = ValuesOf {
@@ -220,12 +225,14 @@ impl<A: Clone + 'static> Node<A> {
                 rows: rows.as_ref(),
                 drawn_looks,
                 shown_while_row_hovered: shown_on_hover,
+                style_from,
             };
             NodeValues::new(of, frame_time, group_numbers)
         });
         Self {
             name,
             style: view.style,
+            styled: values.styled,
             children: Self::mount_children(view.children, frame_time, path),
             measured: values.measured,
             measured_size: None,
@@ -413,6 +420,9 @@ impl<A: Clone + 'static> Node<A> {
         let changed = |newest_read_stamp: u64| newest_read_stamp > stamp;
         self.measured
             .is_some_and(|measured| changed(measured.newest_read_stamp()))
+            || self
+                .styled
+                .is_some_and(|styled| changed(styled.newest_read_stamp()))
             || self
                 .drawing
                 .is_some_and(|drawing| changed(drawing.newest_read_stamp()))

@@ -52,6 +52,7 @@ pub struct View<A> {
     pub(crate) name: &'static str,
     pub(crate) named_by_builder: bool,
     pub(crate) style: Style,
+    pub(crate) style_from: Option<Box<dyn Fn() -> Style>>,
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
@@ -92,6 +93,7 @@ impl<A> View<A> {
             name,
             named_by_builder: true,
             style,
+            style_from: None,
             children,
             leaf: None,
             wrapped: None,
@@ -220,6 +222,19 @@ impl<A> View<A> {
     ) -> Self {
         self.keep_animated(&source);
         self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
+        self
+    }
+
+    /// The view laid out with the style a plain function gives of a property's value, in place of [`Self::style`]'s,
+    /// and laid out again when the value changes, as a view placed or sized by the app's model is.
+    #[must_use]
+    pub fn style_from<T: 'static>(
+        mut self,
+        source: impl Property<T>,
+        style: fn(&T) -> Style,
+    ) -> Self {
+        self.keep_animated(&source);
+        self.style_from = Some(Box::new(move || source.read_with(style)));
         self
     }
 

@@ -81,6 +81,15 @@ impl<A: Clone + 'static> Node<A> {
             self.layout_id = Some(id);
             id
         };
+        if let Some(styled) = self.styled {
+            let style = styled.get();
+            if style != self.style {
+                self.style = style;
+                layouts
+                    .set_style(id, style.taffy_style())
+                    .expect("a mounted view's layout node is in the layout tree");
+            }
+        }
         if let Some(measured) = self.measured {
             let size = measured.get();
             if self.measured_size != Some(size) {
