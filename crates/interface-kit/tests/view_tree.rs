@@ -1,5 +1,3 @@
-//! The view tree's tests read what the host sees: the frame's groups and fills, the hit kind and the requests.
-
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
@@ -171,7 +169,6 @@ fn draw_presses(pressed: &Vec<Action>, _: &DrawContext, display_list: &mut Displ
     }
 }
 
-/// A view that draws one small fill for each action applied so far, so a test reads the presses from the frame.
 fn presses(values: Values) -> View<Action> {
     column(())
         .style(Style {
@@ -204,7 +201,6 @@ fn gather_fills(items: &DisplayList, origin: Point, fills: &mut Vec<(Colour, Rec
     }
 }
 
-/// Every fill the frame draws, in the app area, in the order drawn.
 fn drawn_fills(frame: &Frame) -> Vec<(Colour, Rect)> {
     let mut fills = Vec::new();
     gather_fills(&frame.display_list, Point::new(0.0, 0.0), &mut fills);
