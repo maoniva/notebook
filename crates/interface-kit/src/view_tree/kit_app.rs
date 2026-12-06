@@ -101,7 +101,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
     ///
     /// Never: the model is taken out only while an action is applied.
     #[must_use]
-    pub fn model(&self) -> &M {
+    pub const fn model(&self) -> &M {
         self.model
             .as_ref()
             .expect("the model is back once its action is applied")

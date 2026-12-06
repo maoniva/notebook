@@ -77,6 +77,7 @@ pub enum Expectation {
     NotebookHeight(u64),
     BlocksDrawn,
     Haptics(Vec<PlayedHaptic>),
+    DrawnAgain(Vec<String>),
 
     Saving(SavingExpectation),
     Window(WindowExpectation),

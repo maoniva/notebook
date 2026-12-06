@@ -1,7 +1,9 @@
 use reactive_values::{Derived, Mapped, Reactive, Readable};
 
-/// What a view's property takes: a value, a handle, or a handle with a plain function of its value. A read inside a
-/// view's drawing or measuring is tracked, so the view draws or measures again when a handle's value changes.
+/// What a view's property takes: a value, a handle, or a handle with a plain function of its value.
+///
+/// A read inside a view's drawing or measuring is tracked, so the view draws or measures again when a handle's value
+/// changes.
 pub trait Property<T>: 'static {
     /// Reads the property's value with `read`.
     fn read_with<R>(&self, read: impl FnOnce(&T) -> R) -> R;
@@ -31,13 +33,13 @@ impl Property<String> for &'static str {
     }
 }
 
-impl Property<String> for String {
+impl Property<Self> for String {
     fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
         read(self)
     }
 }
 
-impl Property<bool> for bool {
+impl Property<Self> for bool {
     fn read_with<R>(&self, read: impl FnOnce(&Self) -> R) -> R {
         read(self)
     }

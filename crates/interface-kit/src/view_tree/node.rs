@@ -42,7 +42,7 @@ pub struct Node<A> {
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
     scope: ScopeId,
-    layout_node: Option<NodeId>,
+    layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
     offset: Vector,
     rect: Rect,
@@ -64,7 +64,6 @@ fn draw_view(
     display_list
 }
 
-/// `offset` moved to the nearest whole device pixel at `scale`.
 fn rounded_to_device_pixels(offset: Vector, scale: f32) -> Vector {
     Vector::new(
         (offset.x * scale).round() / scale,
@@ -128,7 +127,7 @@ impl<A: Clone + 'static> Node<A> {
             hit_kind,
             shown_when,
             scope,
-            layout_node: None,
+            layout_id: None,
             layout_children: Vec::new(),
             offset: Vector::new(0.0, 0.0),
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
@@ -153,7 +152,7 @@ impl<A: Clone + 'static> Node<A> {
         for child in &self.children {
             child.forget_layout(layouts);
         }
-        if let Some(id) = self.layout_node {
+        if let Some(id) = self.layout_id {
             layouts
                 .remove(id)
                 .expect("a mounted view's layout node is in the layout tree");
@@ -164,15 +163,14 @@ impl<A: Clone + 'static> Node<A> {
     /// tracked read.
     pub fn sync(&mut self, layouts: &mut Layouts, frame_time: Reactive<HostTime>) -> NodeId {
         self.update_shown(layouts, frame_time);
-        let id = match self.layout_node {
-            Some(id) => id,
-            None => {
-                let id = layouts
-                    .new_leaf(self.style.taffy_style())
-                    .expect("the layout tree takes a new node");
-                self.layout_node = Some(id);
-                id
-            }
+        let id = if let Some(id) = self.layout_id {
+            id
+        } else {
+            let id = layouts
+                .new_leaf(self.style.taffy_style())
+                .expect("the layout tree takes a new node");
+            self.layout_id = Some(id);
+            id
         };
         if let Some(measured) = self.measured {
             let size = measured.get();
@@ -203,7 +201,7 @@ impl<A: Clone + 'static> Node<A> {
     /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area.
     pub fn read_layout(&mut self, layouts: &Layouts, parent_origin: Point) {
         let id = self
-            .layout_node
+            .layout_id
             .expect("a view is synced before it is laid out");
         let layout = layouts
             .layout(id)

@@ -14,6 +14,7 @@ use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
 use crate::script::described_steps::{
     DESCRIBED_STEPS, DescribedStep, read_move_pointer_to_control,
 };
+use crate::script::drawn_again_steps::DRAWN_AGAIN_STEPS;
 use crate::script::drawn_frames::DRAWN_STEPS;
 use crate::script::drawn_in_steps::DRAWN_IN_STEPS;
 use crate::script::haptic_steps::HAPTIC_STEPS;
@@ -380,6 +381,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         LIST_DRAG_STEPS,
         STEPS,
         DRAWN_STEPS,
+        DRAWN_AGAIN_STEPS,
         DRAWN_IN_STEPS,
         SAVING_STEPS,
         CLIPBOARD_STEPS,

@@ -358,6 +358,10 @@ impl ScriptRun {
             }
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
+            Expectation::DrawnAgain(_) => Err(
+                "the notebook is not drawn by views yet: `expect drawn again` is a step for a page of controls"
+                    .to_owned(),
+            ),
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

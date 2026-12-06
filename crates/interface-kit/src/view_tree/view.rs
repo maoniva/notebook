@@ -141,7 +141,7 @@ pub trait Children<A> {
 }
 
 impl<A> Children<A> for Vec<View<A>> {
-    fn into_views(self) -> Vec<View<A>> {
+    fn into_views(self) -> Self {
         self
     }
 }
@@ -254,8 +254,9 @@ pub fn component<A, P: Copy + 'static>(
     view
 }
 
-/// A view that holds the component `set_up`, as [`component`] sets it up, while a property's value is true. The
-/// component is set up when the value becomes true, in a scope inside the one this view was built in, and dropped
+/// A view that holds the component `set_up`, as [`component`] sets it up, while a property's value is true.
+///
+/// The component is set up when the value becomes true, in a scope inside the one this view was built in, and dropped
 /// with its scope when the value becomes false.
 #[must_use]
 pub fn shown_when<A: 'static, P: Copy + 'static>(

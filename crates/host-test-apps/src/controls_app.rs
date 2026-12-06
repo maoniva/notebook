@@ -1,40 +1,12 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, ScrollerName, TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
+    TextInputDocument,
 };
-use std::collections::BTreeMap;
+use interface_kit::{ControlDescriptions, DescribesControls, KitApp, KitParts, View, wrapped};
+use reactive_values::Reactive;
 
-use interface_kit::{
-    ControlDescriptions, ControlId, DescribesControls, List, ListActivation, ListPlace, ListRow,
-    Picture, PictureStep, RowAction, RowActionShows, Theme,
-};
-use text_layout::Fonts;
-
-use crate::calendar_page::CalendarPage;
-use crate::dialog_page::DialogPage;
-use crate::field_page::FieldPage;
-use crate::menu_page::MenuPage;
-
-const PAPER: Colour = Colour::opaque(255, 254, 252);
-
-const CROSS: Picture = Picture {
-    steps: &[
-        PictureStep::MoveTo(6.0, 6.0),
-        PictureStep::LineTo(18.0, 18.0),
-        PictureStep::MoveTo(18.0, 6.0),
-        PictureStep::LineTo(6.0, 18.0),
-    ],
-};
-
-const PIN: Picture = Picture {
-    steps: &[
-        PictureStep::Dot(12.0, 8.0, 4.0),
-        PictureStep::MoveTo(12.0, 12.0),
-        PictureStep::LineTo(12.0, 21.0),
-    ],
-};
+use crate::views_page::{ViewsAction, ViewsButton, views_page};
+use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
 /// mouse.
@@ -78,6 +50,10 @@ pub enum ControlsPage {
     /// today, its words in English and its weeks from Sunday. A line beside the button says "Day" and the day set
     /// last.
     Calendar,
+    /// The kit's views, with no wrapped control: two buttons, "First" and "Second", 100 by 28 at 20 20 and 128 20,
+    /// named `first button` and `second button`, and below them the words "Nothing Pressed", or "Pressed" and the
+    /// button pressed last, named `pressed words`.
+    Views,
 }
 
 impl ControlsPage {
@@ -90,63 +66,91 @@ impl ControlsPage {
             "field" => Some(Self::Field),
             "dialog" => Some(Self::Dialog),
             "calendar" => Some(Self::Calendar),
+            "views" => Some(Self::Views),
             _ => None,
         }
     }
 }
 
-/// An app that shows one page of the interface kit's controls and holds no Notebook type, so that each control has
-/// scripts of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ControlsModel {
+    page: ControlsPage,
+    pressed: Option<ViewsButton>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct ControlsValues {
+    page: ControlsPage,
+    pressed: Reactive<Option<ViewsButton>>,
+}
+
+fn make_values(model: &ControlsModel) -> ControlsValues {
+    ControlsValues {
+        page: model.page,
+        pressed: Reactive::new("pressed button", model.pressed),
+    }
+}
+
+fn stamp_values(model: &ControlsModel, values: ControlsValues) {
+    values.pressed.set(model.pressed);
+}
+
+const fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
+    match action {
+        ViewsAction::Pressed(button) => model.pressed = Some(button),
+    }
+    model
+}
+
+const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ViewsAction> {
+    None
+}
+
+fn root(values: ControlsValues) -> View<ViewsAction> {
+    match values.page {
+        ControlsPage::Views => views_page(values.pressed),
+        page => wrapped("controls page", WrappedPage::new(page)),
+    }
+}
+
+/// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
+///
+/// It runs on the kit's app: the page of views is views, and every other page is one wrapped control.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
-    fonts: Fonts,
-    state: Option<HostState>,
-    theme: Theme,
-    list: List,
-    menu_page: MenuPage,
-    field_page: FieldPage,
-    dialog_page: DialogPage,
-    row_second_lines: BTreeMap<usize, String>,
-    calendar_page: CalendarPage,
-    requests: Vec<HostRequest>,
+    kit: KitApp<ControlsModel, ControlsValues, ViewsAction>,
 }
 
 impl ControlsApp {
     /// The app showing `page`.
     #[must_use]
     pub fn new(page: ControlsPage) -> Self {
-        let theme = Theme::LIGHT;
-        let mut list = List::new(
-            ControlId::new("rows", 0),
-            "Rows",
-            ScrollerName("rows"),
-            theme,
-        );
-        list.set_focused(page == ControlsPage::List);
         Self {
             page,
-            fonts: Fonts::bundled(),
-            state: None,
-            theme,
-            list,
-            menu_page: MenuPage::new(),
-            field_page: FieldPage::new(),
-            dialog_page: DialogPage::new(),
-            row_second_lines: BTreeMap::new(),
-            calendar_page: CalendarPage::new(),
-            requests: Vec::new(),
+            kit: KitApp::new(KitParts {
+                model: ControlsModel {
+                    page,
+                    pressed: None,
+                },
+                make_values,
+                stamp_values,
+                root,
+                apply,
+                other_events: no_other_events,
+            }),
         }
     }
 
     /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
     #[must_use]
     pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        match self.page {
-            ControlsPage::Field => Some(self.field_page.field_selection()),
-            ControlsPage::Dialog => self.dialog_page.field_selection(),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Calendar => None,
-        }
+        self.kit.wrapped_controls().into_iter().find_map(|control| {
+            let control: &dyn std::any::Any = control;
+            control
+                .downcast_ref::<WrappedPage>()
+                .and_then(WrappedPage::field_selection)
+        })
     }
 
     /// The page it shows.
@@ -155,251 +159,41 @@ impl ControlsApp {
         self.page
     }
 
-    fn follow_state(&mut self, state: HostState) {
-        self.state = Some(state);
-        self.theme = Theme::LIGHT.for_pointer(state.abilities.primary_pointer);
-        self.menu_page.place(
-            Rect::new(Point::new(0.0, 0.0), state.area.size),
-            &self.theme,
-        );
-        match self.page {
-            ControlsPage::Field => self.field_page.follow_state(state, &self.theme),
-            ControlsPage::Dialog => self.dialog_page.follow_state(state, &self.theme),
-            ControlsPage::Calendar => self.calendar_page.place(
-                Rect::new(Point::new(0.0, 0.0), state.area.size),
-                &self.theme,
-            ),
-            ControlsPage::List | ControlsPage::Menu => {}
-        }
-        if self.page != ControlsPage::List {
-            self.requests.push(HostRequest::Frame);
-            return;
-        }
-        let region = Rect::new(
-            Point::new(0.0, 0.0),
-            Size::new(LIST_PAGE_WIDTH, state.area.size.height),
-        );
-        self.list.place(ListPlace {
-            region,
-            shown: region,
-            row_count: LIST_PAGE_ROWS,
-            room_above: LIST_PAGE_ROOM,
-            room_below: LIST_PAGE_ROOM,
-        });
-        self.requests.push(HostRequest::Frame);
-    }
-
-    fn give_rows(&mut self) {
-        let wanted = self.list.rows_wanted();
-        let rows = wanted
-            .clone()
-            .map(|index| {
-                let number = index + 1;
-                let mut actions = Vec::new();
-                if number % LIST_PAGE_ROWS_PINNED_EVERY == 0 {
-                    actions.push(RowAction {
-                        control: "row pin",
-                        label: "Pin".to_owned(),
-                        picture: PIN,
-                        shows: RowActionShows::Always,
-                        destructive: false,
-                    });
-                }
-                actions.push(RowAction {
-                    control: "row remove",
-                    label: "Remove".to_owned(),
-                    picture: CROSS,
-                    shows: RowActionShows::OnHover,
-                    destructive: true,
-                });
-                ListRow {
-                    key: u64::try_from(number).unwrap_or(u64::MAX),
-                    first_line: format!("Row {number}"),
-                    second_line: Some(
-                        self.row_second_lines
-                            .get(&index)
-                            .cloned()
-                            .unwrap_or_else(|| format!("Second line {number}")),
-                    ),
-                    actions,
-                    swipe: None,
-                }
-            })
-            .collect();
-        self.list.set_rows(wanted.start, rows, &mut self.fonts);
-    }
-
-    fn take_activation(&mut self, activated: ListActivation, time: HostTime) {
-        match activated {
-            ListActivation::Row(row) => {
-                self.list.mark(Some(row));
-                self.list.reveal(row, time);
-            }
-            ListActivation::Action { row, action } => {
-                let pinned = (row + 1) % LIST_PAGE_ROWS_PINNED_EVERY == 0;
-                let label = if pinned && action == 0 {
-                    "Pin"
-                } else {
-                    "Remove"
-                };
-                self.row_second_lines
-                    .insert(row, format!("{label} pressed"));
-            }
-            ListActivation::Swiped(row) => {
-                self.row_second_lines.insert(row, "Swiped".to_owned());
-            }
-            ListActivation::MenuWanted { row, at } => {
-                self.row_second_lines
-                    .insert(row, format!("Menu wanted at {} {}", at.x, at.y));
-            }
-        }
-        self.give_rows();
-        self.requests.push(HostRequest::Frame);
+    /// The names of the views whose drawing ran for the last frame, in tree order.
+    #[must_use]
+    pub fn drawn_again(&self) -> &[&'static str] {
+        self.kit.drawn_again()
     }
 }
 
 impl App for ControlsApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
-        if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
-            self.follow_state(*state);
-        }
-        if self.page != ControlsPage::List {
-            let (taken, redraw) = match self.page {
-                ControlsPage::Field => self.field_page.handle_event(&event, &mut self.fonts),
-                ControlsPage::Dialog => self.dialog_page.handle_event(&event, &mut self.fonts),
-                ControlsPage::Calendar => self.calendar_page.handle_event(&event, &mut self.fonts),
-                ControlsPage::List | ControlsPage::Menu => {
-                    self.menu_page.handle_event(&event, &mut self.fonts)
-                }
-            };
-            if redraw {
-                self.requests.push(HostRequest::Frame);
-            }
-            return if taken {
-                EventOutcome::Handled
-            } else {
-                EventOutcome::Ignored
-            };
-        }
-        let response = self.list.handle_event(&event);
-        if let Some(activated) = response.activated {
-            self.take_activation(activated, event.time);
-        }
-        if response.redraw || response.activated.is_some() {
-            self.requests.push(HostRequest::Frame);
-        }
-        self.give_rows();
-        if response.taken {
-            EventOutcome::Handled
-        } else {
-            EventOutcome::Ignored
-        }
+        self.kit.handle_event(event)
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        self.menu_page.advance(request.time);
-        self.calendar_page.advance(request.time);
-        self.dialog_page.advance(request.time, &mut self.fonts);
-        self.list.advance(request.time);
-        self.give_rows();
-        let state = self
-            .state
-            .expect("the host starts the app before asking for a frame");
-        let size = state.area.size;
-        let mut display_list = DisplayList::new();
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(Point::new(0.0, 0.0), size),
-            colour: PAPER,
-        });
-        if self.page == ControlsPage::Field {
-            self.field_page
-                .draw(&self.theme, &mut self.fonts, &mut display_list);
-        } else if self.page == ControlsPage::Dialog {
-            self.dialog_page.draw(&mut self.fonts, &mut display_list);
-        } else if self.page == ControlsPage::Menu {
-            self.menu_page.draw(&mut self.fonts, &mut display_list);
-        } else if self.page == ControlsPage::Calendar {
-            self.calendar_page.draw(&mut self.fonts, &mut display_list);
-        } else {
-            let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
-                    Point::new(LIST_PAGE_WIDTH - hairline, 0.0),
-                    Size::new(hairline, size.height),
-                ),
-                colour: self.theme.pane_border,
-            });
-            self.list.draw(PAPER, &mut display_list);
-        }
-        Frame {
-            size,
-            scale: state.area.scale,
-            display_list,
-            paste_control: None,
-            over_selection: DisplayList::new(),
-        }
+        self.kit.draw_frame(request)
     }
 
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        match self.page {
-            ControlsPage::Field => Some(self.field_page.text_input()),
-            ControlsPage::Dialog => self.dialog_page.text_input(),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Calendar => None,
-        }
+        self.kit.text_input()
     }
 
-    fn hit_kind(&self, point: Point) -> HitKind {
-        let on_text = match self.page {
-            ControlsPage::Field => self.field_page.text_contains(point),
-            ControlsPage::Dialog => self.dialog_page.text_contains(point),
-            ControlsPage::List | ControlsPage::Menu | ControlsPage::Calendar => false,
-        };
-        if on_text {
-            return HitKind::Text;
-        }
-        if self.page == ControlsPage::Dialog && self.dialog_page.shows_dialog() {
-            return HitKind::Toolbar;
-        }
-        let on_page = match self.page {
-            ControlsPage::Field => self.field_page.contains(point),
-            ControlsPage::Dialog => self.dialog_page.contains(point),
-            ControlsPage::Calendar => self.calendar_page.contains(point),
-            ControlsPage::List | ControlsPage::Menu => false,
-        };
-        if on_page || self.list.contains(point) || self.menu_page.contains(point) {
-            HitKind::Control
-        } else {
-            HitKind::Background
-        }
+    fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
+        self.kit.text_input_at(now)
+    }
+
+    fn hit_kind(&self, point: geometry::Point) -> HitKind {
+        self.kit.hit_kind(point)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.list.drain_requests(&mut self.requests);
-        self.menu_page.drain_requests(&mut self.requests);
-        self.field_page.drain_requests(&mut self.requests);
-        self.dialog_page.drain_requests(&mut self.requests);
-        self.calendar_page.drain_requests(&mut self.requests);
-        if let Some(wake) = self.list.wake_at() {
-            self.requests.push(HostRequest::WakeAt(wake));
-        }
-        requests.append(&mut self.requests);
+        self.kit.drain_requests(requests);
     }
 }
 
 impl DescribesControls for ControlsApp {
     fn control_descriptions(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        if self.page == ControlsPage::Field {
-            self.field_page.describe(&mut descriptions);
-        } else if self.page == ControlsPage::Dialog {
-            self.dialog_page.describe(&mut descriptions);
-        } else if self.page == ControlsPage::Menu {
-            self.menu_page.describe(&mut descriptions);
-        } else if self.page == ControlsPage::Calendar {
-            self.calendar_page.describe(&mut descriptions);
-        } else {
-            self.list.describe(None, &mut descriptions);
-        }
-        descriptions
+        self.kit.control_descriptions()
     }
 }

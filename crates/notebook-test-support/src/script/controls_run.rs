@@ -7,6 +7,7 @@ use host_contract::{
 use host_test::TestHost;
 use host_test_apps::{ControlsApp, ControlsPage};
 use interface_kit::DescribesControls;
+use reactive_values::{CheckSwitch, set_check_switch};
 
 use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
@@ -34,6 +35,7 @@ pub struct ControlsRun {
 impl ControlsRun {
     /// Starts the test app on the scene's page under `host`.
     pub fn start(scene: &Scene, page: ControlsPage, host: HostKind) -> Self {
+        set_check_switch(CheckSwitch::On);
         let app = ControlsApp::new(page);
         let state = scene.host_state(host);
         let mut run = Self {
@@ -177,6 +179,17 @@ impl ControlsRun {
                     "expected {}, but there is {}",
                     said(*expected),
                     said(composing)
+                ))
+            }
+            Expectation::DrawnAgain(expected) => {
+                let drawn: Vec<&str> = self.host.app().drawn_again().to_vec();
+                if drawn == *expected {
+                    return Ok(());
+                }
+                Err(format!(
+                    "expected {}, but the last frame drew {}",
+                    said_drawn_again(expected),
+                    said_drawn_again(&drawn)
                 ))
             }
             _ => Err(not_on_a_page()),
@@ -342,6 +355,14 @@ impl ControlsRun {
         });
         outcome
     }
+}
+
+fn said_drawn_again(names: &[impl AsRef<str>]) -> String {
+    if names.is_empty() {
+        return "nothing drawn again".to_owned();
+    }
+    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    format!("{} drawn again", names.join(", "))
 }
 
 fn not_on_a_page() -> String {

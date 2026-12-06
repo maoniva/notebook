@@ -992,6 +992,7 @@ dependencies = [
  "geometry",
  "host-contract",
  "interface-kit",
+ "reactive-values",
  "text-layout",
 ]
 
@@ -1700,6 +1701,7 @@ dependencies = [
  "notebook-sync",
  "notebook-sync-contract",
  "notebook-toolbar",
+ "reactive-values",
  "stored-images",
  "sync-protocol",
  "sync-test-server",

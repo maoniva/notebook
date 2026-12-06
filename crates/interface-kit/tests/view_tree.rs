@@ -122,7 +122,7 @@ fn started_app(
     app
 }
 
-fn sized(width: f32, height: f32) -> Style {
+const fn sized(width: f32, height: f32) -> Style {
     Style {
         width: Length::Fixed(width),
         height: Length::Fixed(height),
@@ -153,7 +153,7 @@ fn boxes(_: Values) -> interface_kit::View<Action> {
     })
 }
 
-fn placed(name: &'static str, x: f32, y: f32, width: f32, height: f32) -> PlacedView {
+const fn placed(name: &'static str, x: f32, y: f32, width: f32, height: f32) -> PlacedView {
     PlacedView {
         name,
         rect: Rect::new(Point::new(x, y), Size::new(width, height)),

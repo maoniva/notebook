@@ -32,6 +32,11 @@ depth. The kit holds each owner, in the node of the view the scope belongs to, s
 
 A scope of the thread is always there below every other, and is never dropped.
 
+A `ScopeId`, from `current_scope_id`, names a scope without keeping it alive, for the kit to set up a view later in
+the scope it was built in: `set_up_in_scope_for_kit(scope, set_up)` runs a set-up with that scope current, and panics
+naming the scope when it was dropped. The kit mounts every view this way, and sets up a component that a value shows
+again inside the scope of the view that holds it.
+
 ### Reactive values
 
 A **reactive value** has one writer. A write that changes it takes a new **stamp**: the thread's graph has a
@@ -150,6 +155,13 @@ own result. It holds exactly what its view shows.
   through its props. A service it needs, such as a worker value that reads the library, comes in its props as a
   handle. A helper that makes values in its caller's scope and returns their handles is allowed, since it runs in
   that scope.
+- **What is built** (#327): the builders `column`, `row`, `text`, `button`, `leaf`, `component`, `shown_when` and
+  `wrapped`, and the properties `named`, `style`, `draw`, `draw_from`, `fill_from`, `on_press` and `hit_kind`. A
+  property takes a plain value, a `Reactive`, a `Derived` or a `Mapped` handle through the kit's `Property` trait. A
+  component's view is named after the component unless its set-up named it.
+- **A component shown while a value is true**, `shown_when(shown, name, props, set_up)`, is set up when the value
+  becomes true, as `component` sets one up, in a scope inside the scope the view was built in, and dropped with its
+  scope at the next frame once the value is false.
 - **A list's rows** are components: each row is set up by a plain `fn` given its key, a reactive value of its data
   that the list writes, and the list's props, in a scope named after the list and the row's key.
 - **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
@@ -170,6 +182,10 @@ the host for something, such as a haptic, the clipboard or a scroller; the kit d
 back to the leaf that asked. The kit's text, text field, list and the rest are leaves, and so is the notebook view, in
 `notebook-app`. No screen implements the trait.
 
+The trait as built (#327) has measuring, drawing and whether the leaf is still; the pointer, scrolls, keys, the focus,
+the text input document and describing come with #328. The kit's text leaf lays its words out on one line through
+`text-layout` (ADR 0005) as a derived value, so a change of its words lays it out and measures it again.
+
 ## The node
 
 The kit keeps a node for each mounted view: its laid-out rectangle; whether it is hovered and focused, as reactive
@@ -177,11 +193,22 @@ values; its measuring, its drawing and its group numbers (offset, scaling, turn,
 and its scope, if it has one. Measuring a leaf is a tracked read, like drawing, so the kit lays a leaf out again when a
 value it read changes. Nothing tells a view to draw again.
 
+A leaf's measured size is a derived value of its node; each frame the kit reads it, and gives Taffy a new size only
+when it differs. The node's drawing is a derived value of the view's looks and its leaf's drawing, reading the view's
+size, which the kit writes after each layout. The kit compares how many times each drawing has run with the last
+frame's to say which views were drawn again.
+
 ## The style
 
 A small type of the kit's own: a direction, sizes, gaps, padding, alignment, growing and shrinking, and a fixed or
 absolute place. It maps onto Taffy's style, Taffy is pinned to one version and seen by `interface-kit` alone, and the
 style grows only when a screen needs more.
+
+As built (#327), `Style` holds a `Direction`, a width and a height as a `Length` (`Auto`, `Fixed` or `Fill`),
+padding as `geometry::Insets`, a gap, grow and shrink, where children sit across and along it as an `Alignment`, and a
+`Placing`, in turn or at a point. `Style::COLUMN` and `Style::ROW` are the defaults of the two builders. Taffy is
+release 0.16.1 with only its flexbox, and lays out with its own rounding off: the kit rounds offsets itself, at the
+frame. The root is laid out at the app area's size.
 
 ## Events and the focus
 
@@ -192,6 +219,22 @@ style grows only when a screen needs more.
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
   default.
+- As built (#327): a wrapped control is offered every host event first, the topmost first. A pointer event that none
+  takes marks hovered the views under it, the topmost child at each level, and every other view not hovered; a press
+  of the primary button sends the action of the topmost view under it that has one. A wrapped control is never
+  marked hovered: it follows the pointer itself.
+
+## The kit's app
+
+`KitApp` implements `host_contract::App` for the `KitParts` an app gives: its model, `make_values`, which makes the
+model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action,
+`root`, the root's set-up given the values, `apply`, and `other_events`, which turns a host event no view takes into
+an action. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
+
+The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and
+after a frame while any leaf is not still. The frame's time is a reactive value, written before each frame, that a
+view's drawing reads through its context. `text_input`, `drain_requests` and the descriptions come from the wrapped
+controls until #328 routes them through views.
 
 ## Text input
 
@@ -214,6 +257,7 @@ labels and `ControlId` stay as `docs/design/controls.md` gives them, so no scrip
   view's content, each of the panes, and whatever is inside a running animation; every group is drawn straight through.
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it. A view whose subtree
   holds a slot gets no layer group; the root is the one layer group that may hold slots.
+- The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).
 
@@ -224,13 +268,27 @@ dialog, a calendar, panes panned between, side panels, an animation, a platform 
 moves, the wrapped control: a leaf that holds one of today's controls, drawn again every frame. Each is described here
 by the ticket that builds it.
 
+- **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
+  its layout.
+- **The button** (#327): a row around a text of its label, filled with the theme's row fill, or its hovered fill
+  while the pointer is over it, and with the control hit kind; it sends its action with `on_press`.
+- **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
+  takes every host event before the views, moves its animations on before each frame, draws in its view's
+  coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's
+  controls do. It fills the room its parent gives it. Its drawing is not a derived value, so the check for missed
+  reads passes over it and `expect drawn again` never names it.
+
 ## The checks on the test host
 
 - Every script runs under the check for missed reads: every derived value worked out again, every leaf measured
-  again, and for each layer group whose content number did not change, each view inside it compared with the last
+  again, since a leaf's measured size is a derived value, and for each layer group whose content number did not change, each view inside it compared with the last
   frame's. A frame with two layer groups of one key fails.
 - Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
   `expect nothing drawn again`.
+- As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every
+  derived value again after each frame, panicking with the missed read, which fails the script. The scripts of the
+  notebook run with it on once `NotebookApp` runs on the kit's app (#331). The comparison of a layer group's views
+  with the last frame's comes with the layers (#329).
 
 ## How a screen is written
 

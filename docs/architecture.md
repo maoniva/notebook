@@ -99,7 +99,7 @@ the `notebook-` prefix. Crates without it are kit crates.
 | `host-test-apps` | The small apps the hosts' tests run: one that records what its host sends it, one with a text document | A host |
 | `stored-images` | Comparing a frame with its stored image: the one rule for how far a frame may differ by the renderer that drew it, which the script runner, the script driver and the tools that run the real program read, and which scripts' stored images, or a renderer's own test images, `UPDATE_STORED_IMAGES` writes | A renderer |
 | `reactive-values` | The pull-only graph of the interface thread: the arena of values with its scopes and `Copy` handles, reactive values stamped by the graph's revision, derived values, worker values with the kit's one worker thread and their answering path through the host's wake, the dead read, the set-up rule, the bound that a value holds data, the check switch and the time limit on derived values (`docs/design/components.md`, "Reactive values") | Dependencies, threads but its worker thread, drawing |
-| `interface-kit` | The controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
+| `interface-kit` | The view tree, which lays views out through Taffy behind a style of its own, routes the pointer through them and draws each into a group, and runs a tree as the app's side of the host contract (`docs/design/components.md`); and the controls: layout, hit testing, focus, animation, and the display lists that draw them. Its scroll view turns scrolling input into motion: wheel lines to pixels at the line length its owner gives, a finger's drag, momentum and bounce where the host has no scroller (ADR 0015). Its `Sidebars` divides the app area between a middle part and a sidebar on each side, moves the sidebars, and asks the host's window for room (`docs/design/sidebars.md`). | Notebook types |
 | `notebook-model` | The values in the glossary's "What you write": ids, order keys, blocks, kinds, indents, spans, text offsets and text positions, selections, fragments, and the list numbering worked out from kinds and indents. Pure values. | Input or output, time, randomness |
 | `notebook-editing` | Edits, the pure functions that plan an edit into a patch and its inverse, undo steps, and fragments for the clipboard | Storage, layout, threads |
 | `notebook-store` | The tables and every database query but the sync engine's on its own tables. Turning rows into blocks and back. It talks to the database through a small interface of its own. The change queue, file parts and part work, by which another crate owns tables in the library file and reaches them on the storage thread (`docs/design/storage.md`). | A database driver, a statement that names a sync engine's table |
@@ -176,13 +176,14 @@ the sync engine.
    `host-driving`; `ash`, the Vulkan binding, in `drawing-skia` alone, reaching the Linux hosts only through it;
    Skia in `drawing-skia` alone; Apple bindings in `host-apple`, `host-macos`, `host-ios`, `host-driving`,
    `host-ios-scenarios` and `notebook-measuring-build`, Metal's in `drawing-skia` too, and in `host-linux` only as
-   the windowing libraries reach them; the SQLite driver in
-   `notebook-store-sqlite`; the layout library in `text-layout`; the cryptography and JSON libraries in
-   `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only `sync-test-server`, which reach
-   them only through it; the network libraries, ureq, tungstenite, rustls and ring, in `notebook-sync-net`. All but
-   `text-layout` and `sync-protocol` are adapters or test-only, so those heavy libraries and the Notebook code are
-   two trees that meet only in the programs and the tests, which keeps builds fast. `sync-protocol`'s libraries
-   are Rust alone and small, and it sits at layer 0 so that the server in tests and the client share it.
+   the windowing libraries reach them; the SQLite driver in `notebook-store-sqlite`; the text layout library in
+   `text-layout`; Taffy, the layout library of views, in `interface-kit` alone, pinned to one release; the
+   cryptography and JSON libraries in `sync-protocol`, and in `notebook-sync`, `notebook-sync-net` and the test-only
+   `sync-test-server`, which reach them only through it; the network libraries, ureq, tungstenite, rustls and ring,
+   in `notebook-sync-net`. All but `text-layout`, `interface-kit` and `sync-protocol` are adapters or test-only, so
+   those heavy libraries and the Notebook code are two trees that meet only in the programs and the tests, which
+   keeps builds fast. `sync-protocol`'s libraries and Taffy are Rust alone and small; `sync-protocol` sits at layer 0
+   so that the server in tests and the client share it, and no Taffy type shows in `interface-kit`'s interface.
    Skia's Graphite engine is built only behind the Graphite comparison's build switch, the features
    `graphite-vulkan` and `graphite-metal`: with no build switch on, nothing in the workspace's build turns on
    Graphite in skia-safe or skia-bindings, so no crate of the app or the hosts carries it

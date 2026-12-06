@@ -112,6 +112,11 @@ crates = [
 ]
 
 [[heavy]]
+kind = "layout"
+libraries = ["taffy"]
+crates = ["interface-kit"]
+
+[[heavy]]
 kind = "SQLite"
 libraries = ["rusqlite", "libsqlite3-sys"]
 crates = ["notebook-store-sqlite"]

@@ -6,9 +6,10 @@ use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, Tex
 
 use crate::describing::ControlDescriptions;
 
-/// One of today's controls, held by a view of the tree while the interface moves onto it (`docs/design/components.md`,
-/// "The kit's views"). It draws again in every frame, from plain fields that no graph tracks, so the check for missed
-/// reads passes over it. It goes, with the controls, once every screen is a view.
+/// One of today's controls, held by a view of the tree while the interface moves onto it.
+///
+/// It draws again in every frame, from plain fields that no graph tracks, so the check for missed reads passes over
+/// it. It goes, with the controls, once every screen is a view (`docs/design/components.md`, "The kit's views").
 pub trait WrappedControl: Any {
     /// Takes one host event, before the views under it, and says whether it used it.
     fn handle_event(&mut self, event: &HostEvent) -> EventOutcome;
