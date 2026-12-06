@@ -5,9 +5,9 @@ use interface_kit::{ControlDescriptions, ControlId, Eased, SidebarSide};
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_notes_sidebar::{
-    NoteList, NoteListBands, NoteListPlace, NoteListRows, NotesSidebarHeader,
+    NoteList, NoteListBands, NoteListPlace, NoteListRows, NotebookSwitcher, NotesSidebarHeader,
     NotesSidebarHeaderPlace, NotesSidebarLook, NotesSidebarOnStrip, SearchField, SearchRow,
-    strip_trailing_gutter,
+    SwitcherLook, strip_trailing_gutter,
 };
 
 use super::NotebookShell;
@@ -152,6 +152,25 @@ impl NotebookShell {
         self.open_note_order_menu(false, self.last_event_time);
     }
 
+    /// Opens the notebook switcher's menu, as a press on it, which the notes sidebar's views sent, does.
+    pub fn press_notebook_switcher(&mut self) {
+        self.open_switcher_menu(false, self.last_event_time);
+    }
+
+    /// How the notebook switcher shows, for the notes sidebar's views.
+    #[must_use]
+    pub fn notebook_switcher_look(&self) -> SwitcherLook {
+        let paper = self
+            .host_state
+            .map_or(Colour::opaque(255, 255, 255), |state| {
+                self.bounced_picture(state).theme.paper
+            });
+        self.sidebars.notebook_switcher.as_ref().map_or_else(
+            || NotebookSwitcher::new(interface_kit::Theme::LIGHT).look(paper),
+            |switcher| switcher.look(paper),
+        )
+    }
+
     /// How the notes sidebar shows, for its views.
     #[must_use]
     pub fn notes_sidebar_look(&self) -> NotesSidebarLook {
@@ -217,9 +236,6 @@ impl NotebookShell {
         {
             note_list.draw(paper, display_list);
             self.draw_strip_list_fades(paper, display_list);
-        }
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-            switcher.draw(paper, display_list);
         }
         if let Some(field) = self.sidebars.search_field.as_ref() {
             field.draw(display_list);

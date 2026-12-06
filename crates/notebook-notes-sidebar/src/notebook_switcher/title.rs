@@ -10,7 +10,7 @@ use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use interface_kit::{Picture, PictureStep};
 use text_layout::{Fonts, Paragraph, ParagraphStyle, TextColours};
 
-use super::{NotebookSwitcher, Shown, SwitcherPlace, counted_words};
+use super::{NotebookSwitcher, Shown, SwitcherLook, SwitcherPlace, counted_words};
 use crate::note_list::strip_trailing_gutter;
 
 const CHEVRON_DOWN: Picture = Picture {
@@ -104,13 +104,11 @@ impl NotebookSwitcher {
             }),
         });
     }
+}
 
-    pub(super) fn draw_title(
-        &self,
-        (shown, look): (&Shown, TitleLook),
-        paper: Colour,
-        items: &mut DisplayList,
-    ) {
+impl SwitcherLook {
+    pub(super) fn draw_title(&self, shown: &Shown, look: TitleLook, items: &mut DisplayList) {
+        let paper = self.paper;
         let theme = &self.theme;
         draw_backdrop(
             shown.visible,
@@ -122,7 +120,7 @@ impl NotebookSwitcher {
             ink,
             highlight: theme.label_highlight,
         };
-        let title_ink = if self.menu_is_open() {
+        let title_ink = if self.menu_open {
             theme.secondary_ink
         } else {
             theme.ink

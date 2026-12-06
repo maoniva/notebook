@@ -233,9 +233,6 @@ impl NotebookShell {
             time,
             kind: HostEventKind::Pointer(*pointer),
         };
-        if let Some(outcome) = self.notebook_switcher_takes_press(&event) {
-            return Some(outcome);
-        }
         if let Some(outcome) = self.note_list_takes_event(&event) {
             return Some(outcome);
         }

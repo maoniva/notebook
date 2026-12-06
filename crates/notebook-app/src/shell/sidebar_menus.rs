@@ -165,22 +165,6 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn notebook_switcher_takes_press(
-        &mut self,
-        event: &HostEvent,
-    ) -> Option<EventOutcome> {
-        let pressed = self
-            .sidebars
-            .notebook_switcher
-            .as_ref()
-            .is_some_and(|switcher| switcher.is_pressed_by(event));
-        if !pressed {
-            return None;
-        }
-        self.open_switcher_menu(false, event.time);
-        Some(EventOutcome::Handled)
-    }
-
     pub(super) fn open_switcher_menu(&mut self, by_key: bool, time: HostTime) {
         let notebooks = self.library.notebooks();
         let current = self.model.current_notebook();

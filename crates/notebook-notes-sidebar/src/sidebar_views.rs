@@ -7,7 +7,15 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
+use crate::SwitcherLook;
 use crate::header::draw_round_control;
+
+const WHOLE_AREA: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..Style::COLUMN
+};
 
 /// How the notes sidebar shows, as its views draw it: its header's buttons, and how much of it shows while the chrome
 /// fades.
@@ -42,6 +50,10 @@ pub struct NotesSidebarProps<A> {
     pub new_note: fn() -> A,
     /// The action of a press on the note order button, which opens its menu.
     pub note_order: fn() -> A,
+    /// How the notebook switcher shows.
+    pub switcher: Reactive<SwitcherLook>,
+    /// The action of a press on the notebook switcher, which opens its menu.
+    pub switcher_pressed: fn() -> A,
 }
 
 impl<A> Clone for NotesSidebarProps<A> {
@@ -57,7 +69,19 @@ impl<A> Copy for NotesSidebarProps<A> {}
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
+    let switcher = props.switcher;
     column((
+        column(())
+            .named("notebook switcher drawing")
+            .style(WHOLE_AREA)
+            .draw_from(switcher, |switcher, _, display_list| {
+                switcher.draw(display_list);
+            }),
+        column(())
+            .named("notebook switcher view")
+            .style_from(switcher, |switcher| placed_at(switcher.pressed_at()))
+            .hit_kind(HitKind::Control)
+            .on_press((props.switcher_pressed)()),
         header_button(look.map(|look| PlacedButton(look.note_order)))
             .named("notes sidebar note order view")
             .on_press((props.note_order)()),
@@ -70,12 +94,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
             .on_press((props.new_note)()),
     ))
     .named("notes sidebar views")
-    .style(Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        placing: Placing::At(Point::new(0.0, 0.0)),
-        ..Style::COLUMN
-    })
+    .style(WHOLE_AREA)
     .group_numbers_from(look, |look| GroupNumbers {
         opacity: look.opacity,
         ..GroupNumbers::NONE

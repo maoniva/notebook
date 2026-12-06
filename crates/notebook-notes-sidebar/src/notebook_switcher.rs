@@ -4,7 +4,7 @@ use crate::theme::{
 };
 use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
-use host_contract::{HostEvent, HostEventKind, HostRequest, HostTime};
+use host_contract::{HostEvent, HostRequest, HostTime};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Menu,
     MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Role, Theme,
@@ -277,18 +277,6 @@ impl NotebookSwitcher {
         })
     }
 
-    /// Whether a press at `point` is on it, so that it opens its menu.
-    #[must_use]
-    pub fn is_pressed_by(&self, event: &HostEvent) -> bool {
-        let HostEventKind::Pointer(pointer) = &event.kind else {
-            return false;
-        };
-        pointer.phase == host_contract::PointerPhase::Down
-            && self.shown.as_ref().is_some_and(|shown| {
-                shown.rect.contains(pointer.position) && shown.visible.contains(pointer.position)
-            })
-    }
-
     /// Moves its menu on to `time`, and lets go of a menu that has gone.
     pub fn advance(&mut self, time: HostTime) {
         self.time = time;
@@ -313,9 +301,71 @@ impl NotebookSwitcher {
         self.menu.as_ref().is_some_and(|menu| menu.contains(point))
     }
 
+    /// How it shows, drawn on `paper`, for the notes sidebar's views.
+    #[must_use]
+    pub fn look(&self, paper: drawing::Colour) -> SwitcherLook {
+        SwitcherLook {
+            shown: self.shown.clone(),
+            theme: self.theme,
+            menu_open: self.menu_is_open(),
+            paper,
+        }
+    }
+
+    /// Adds its open menu to a display list as it looks at `time`, over everything else.
+    pub fn draw_menu(&self, time: HostTime, display_list: &mut DisplayList) {
+        if let Some(menu) = self.menu.as_ref() {
+            menu.draw(time, display_list);
+        }
+    }
+
+    /// Adds itself inside `parent`, the notes sidebar, as a menu button labelled with the notebook's name, with the
+    /// note count as its value, expanded while its menu is open, and the menu inside it.
+    pub fn describe(&self, parent: ControlId, descriptions: &mut ControlDescriptions) {
+        let Some(shown) = self.shown.as_ref() else {
+            return;
+        };
+        let rect = shown
+            .rect
+            .overlap(shown.visible)
+            .unwrap_or_else(|| Rect::new(shown.rect.origin, Size::new(0.0, 0.0)));
+        descriptions.push(ControlDescription {
+            id: NOTEBOOK_SWITCHER,
+            parent: Some(parent),
+            role: Role::MenuButton,
+            label: shown.words.0.clone(),
+            value: Some(shown.words.1.clone()),
+            rect,
+            states: ControlStates::NONE.with_if(ControlState::Expanded, self.menu_is_open()),
+            place_in_set: None,
+            problem: None,
+        });
+        if let Some(menu) = self.menu.as_ref() {
+            menu.describe(Some(NOTEBOOK_SWITCHER), descriptions);
+        }
+    }
+}
+
+/// How the notebook switcher shows, as its place laid it out: for a view to draw.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SwitcherLook {
+    shown: Option<Shown>,
+    theme: Theme,
+    menu_open: bool,
+    paper: drawing::Colour,
+}
+
+impl SwitcherLook {
+    /// The part of the app area a press on it opens its menu from: where it lies, inside what shows of the sidebar.
+    #[must_use]
+    pub fn pressed_at(&self) -> Option<Rect> {
+        let shown = self.shown.as_ref()?;
+        shown.rect.overlap(shown.visible)
+    }
+
     /// Adds the capsule to a display list, clipped to what shows of the sidebar: the toolbar's look, the name, the
     /// note count in the secondary ink and the chevrons.
-    pub fn draw(&self, paper: drawing::Colour, display_list: &mut DisplayList) {
+    pub fn draw(&self, display_list: &mut DisplayList) {
         let Some(shown) = self.shown.as_ref() else {
             return;
         };
@@ -323,7 +373,7 @@ impl NotebookSwitcher {
         let rect = shown.rect;
         let mut items = DisplayList::new();
         if let Some(look) = shown.title {
-            self.draw_title((shown, look), paper, &mut items);
+            self.draw_title(shown, look, &mut items);
             display_list.push(DisplayItem::Clip {
                 rect: shown.visible,
                 corner_radius: 0.0,
@@ -374,7 +424,7 @@ impl NotebookSwitcher {
             blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
             colour: theme.row_shadow,
         }));
-        let fill = if self.menu_is_open() {
+        let fill = if self.menu_open {
             theme.on_fill
         } else {
             theme.row_fill
@@ -394,39 +444,6 @@ impl NotebookSwitcher {
             width: edge,
             colour: theme.row_edge,
         });
-    }
-
-    /// Adds its open menu to a display list as it looks at `time`, over everything else.
-    pub fn draw_menu(&self, time: HostTime, display_list: &mut DisplayList) {
-        if let Some(menu) = self.menu.as_ref() {
-            menu.draw(time, display_list);
-        }
-    }
-
-    /// Adds itself inside `parent`, the notes sidebar, as a menu button labelled with the notebook's name, with the
-    /// note count as its value, expanded while its menu is open, and the menu inside it.
-    pub fn describe(&self, parent: ControlId, descriptions: &mut ControlDescriptions) {
-        let Some(shown) = self.shown.as_ref() else {
-            return;
-        };
-        let rect = shown
-            .rect
-            .overlap(shown.visible)
-            .unwrap_or_else(|| Rect::new(shown.rect.origin, Size::new(0.0, 0.0)));
-        descriptions.push(ControlDescription {
-            id: NOTEBOOK_SWITCHER,
-            parent: Some(parent),
-            role: Role::MenuButton,
-            label: shown.words.0.clone(),
-            value: Some(shown.words.1.clone()),
-            rect,
-            states: ControlStates::NONE.with_if(ControlState::Expanded, self.menu_is_open()),
-            place_in_set: None,
-            problem: None,
-        });
-        if let Some(menu) = self.menu.as_ref() {
-            menu.describe(Some(NOTEBOOK_SWITCHER), descriptions);
-        }
     }
 }
 

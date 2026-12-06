@@ -13,7 +13,7 @@ use interface_kit::{
     WrappedShared, column, component, wrapped,
 };
 use notebook_model::Time;
-use notebook_notes_sidebar::{NotesSidebarLook, NotesSidebarProps, notes_sidebar};
+use notebook_notes_sidebar::{NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar};
 use notebook_store::Storage;
 use reactive_values::Reactive;
 
@@ -28,6 +28,7 @@ type SharedShell = Rc<RefCell<NotebookShell>>;
 struct RootValues {
     interface: InterfaceValues,
     notes_sidebar: Reactive<NotesSidebarLook>,
+    notebook_switcher: Reactive<SwitcherLook>,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -36,12 +37,17 @@ enum AppNews {
     Event(HostEvent),
     NewNoteInHeader,
     NoteOrderInHeader,
+    NotebookSwitcherPressed,
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
     RootValues {
         interface: make_interface_values(shell.borrow().interface_model()),
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
+        notebook_switcher: Reactive::new(
+            "notebook switcher look",
+            shell.borrow().notebook_switcher_look(),
+        ),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -50,6 +56,7 @@ fn stamp_values(shell: &SharedShell, values: &RootValues) {
     let shell = shell.borrow();
     stamp_interface_values(shell.interface_model(), &values.interface);
     values.notes_sidebar.set(shell.notes_sidebar_look());
+    values.notebook_switcher.set(shell.notebook_switcher_look());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -59,6 +66,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         }
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
+        AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
     }
     shell
 }
@@ -104,6 +112,8 @@ fn root(values: &RootValues) -> View<AppNews> {
                 look: values.notes_sidebar,
                 new_note: || AppNews::NewNoteInHeader,
                 note_order: || AppNews::NoteOrderInHeader,
+                switcher: values.notebook_switcher,
+                switcher_pressed: || AppNews::NotebookSwitcherPressed,
             },
             notes_sidebar,
         )
