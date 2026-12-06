@@ -369,7 +369,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
   - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like`
     and `GraphicsCardRenderer::off_screen_texture_like`; the
     programs kept in memory for the session,
-    `vulkan/kept_pipelines/in_memory.rs` with `KeptPipelines::keeping_in_memory`, `RendererPreparation::for_warm_up`
+    `vulkan/kept_pipelines/in_memory.rs` (`ProgramsKeptInMemory`) with `KeptPipelines::keeping_in_memory`,
+    `RendererPreparation::for_warm_up`
     and `keeping_programs_in_memory_within`, `GraphicsCardRenderer::programs_in_memory` and
     `take_programs_built_from_memory`, which build a program Ganesh builds again for another clip, batch or render
     pass without compiling it; and the naming of compiled programs for the check: `KeptPipelines::nowhere` and
