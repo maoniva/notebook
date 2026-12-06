@@ -1088,8 +1088,9 @@ code units with the platforms' way of placing inserted and marked text, and the 
   leaves its edit menu as it was (`docs/design/toolbar.md`), and does not tell the keyboard's input delegate of the
   selection moves the float makes. The keyboard's points are in the text input view, which scrolls with the text, so
   the floating caret scrolls with the text, as in `UITextView`. Brought near the top or the bottom of the text shown,
-  it scrolls the scroll view as `UITextView` does, from where and at the speeds it does
-  (`host_ios::FLOATING_CARET_EDGE_RULES`), which differ from a selection handle's; whether it is held there is
+  it scrolls the scroll view from where `UITextView` does, which differs from a selection handle's, and at a
+  selection handle's speeds, the same up and down, in place of `UITextView`'s, which race going down
+  (`host_ios::FLOATING_CARET_EDGE_RULES`); whether it is held there is
   decided at each point the keyboard sends, so a finger that is never still stops the scroll once the text has
   carried the floating caret back inside. Meanwhile the host puts the caret in the text on the line at that edge,
   inside the text shown. It departs from `UITextView` in one way: after the text scrolled, a hit test the keyboard asks

@@ -41,28 +41,23 @@ pub const FLOATING_CARET_TOP_BAND: f64 = 16.0;
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_BOTTOM_BAND: f64 = 14.0;
 
-/// How fast `UITextView` scrolls while the floating caret is held past its bottom edge: it creeps for a second and a
-/// half and then races (`docs/research/ios-space-bar-caret.md`).
-pub const FLOATING_CARET_BOTTOM_SPEEDS: [(f64, f64); 6] = [
-    (0.0, 25.0),
-    (1.0, 60.0),
-    (1.5, 300.0),
-    (1.6, 6000.0),
-    (2.0, 7000.0),
-    (3.0, 10000.0),
-];
+/// How fast the scroll view moves while the floating caret is held at its top or its bottom, the same both ways.
+///
+/// Each is a speed in points a second against how long it has been held there, in seconds: linear between two, and
+/// the last kept after it. It starts at a speed whose lines can be read as they pass, grows gently and stops at one
+/// where a paragraph can still be stopped on, the curve the owner approved on the phone for a selection handle.
+/// `UITextView` in the simulator scrolls down at 25 points a second for a second and a half and then races to
+/// 10,000, and up at 250 growing to 1,100 (`docs/research/ios-space-bar-caret.md`), which the owner found too slow
+/// going up and much too fast going down.
+pub const FLOATING_CARET_EDGE_SCROLL_SPEEDS: [(f64, f64); 4] =
+    [(0.0, 120.0), (1.0, 240.0), (2.0, 480.0), (2.5, 600.0)];
 
-/// How fast `UITextView` scrolls while the floating caret is held past its top edge: a few hundred points a second,
-/// growing (`docs/research/ios-space-bar-caret.md`).
-pub const FLOATING_CARET_TOP_SPEEDS: [(f64, f64); 4] =
-    [(0.0, 250.0), (1.0, 500.0), (1.5, 700.0), (2.0, 1100.0)];
-
-/// Where the floating caret held at an edge scrolls, and how fast, as `UITextView` does.
+/// Where the floating caret held at an edge scrolls, as `UITextView` does, and how fast, as a person can follow.
 pub const FLOATING_CARET_EDGE_RULES: EdgeScrollRules = EdgeScrollRules {
     top_band: FLOATING_CARET_TOP_BAND,
     bottom_band: FLOATING_CARET_BOTTOM_BAND,
-    top_speeds: &FLOATING_CARET_TOP_SPEEDS,
-    bottom_speeds: &FLOATING_CARET_BOTTOM_SPEEDS,
+    top_speeds: &FLOATING_CARET_EDGE_SCROLL_SPEEDS,
+    bottom_speeds: &FLOATING_CARET_EDGE_SCROLL_SPEEDS,
 };
 
 /// Where a point held at an edge of what the scroll view shows scrolls it, and how fast.
