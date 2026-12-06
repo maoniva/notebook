@@ -5,7 +5,6 @@ use host_contract::{HostRequest, RequestId, ServiceRequest};
 
 use crate::view_tree::leaf::Leaf;
 
-/// The first id the kit gives a service it asks for; the ids below it are left to the wrapped controls.
 const FIRST_KIT_REQUEST_ID: u64 = 1 << 32;
 
 /// What the views asked for while the kit handled an event: actions for the app, and requests for the host, each

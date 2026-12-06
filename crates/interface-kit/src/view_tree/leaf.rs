@@ -46,8 +46,9 @@ impl DrawContext {
     }
 }
 
-/// A view with logic of its own: how it measures and draws, in its own coordinates, what it does with a key and a
-/// scroll, whether a press gives it the keyboard's focus, and how it describes itself. It is generic over the app's
+/// A view with logic of its own, which measures, draws and describes itself and takes keys and scrolls.
+///
+/// It draws in its own coordinates, says whether a press gives it the keyboard's focus, and is generic over the app's
 /// action type, which it sends through the context its events are given, and asks the host for something through.
 ///
 /// The kit's views implement it; no screen does (`docs/design/components.md`, "Leaves"). Measuring and drawing are

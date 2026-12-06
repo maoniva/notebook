@@ -190,8 +190,6 @@ impl ControlDescriptions {
         self.unlabelled.extend(other.unlabelled);
     }
 
-    /// Adds a leaf's own descriptions, each rectangle moved by `place` into the app area, each of its descriptions that
-    /// is a part of nothing made a part of `parent`, and the one of `focused` marked focused.
     pub(crate) fn append_from_leaf(
         &mut self,
         own: Self,

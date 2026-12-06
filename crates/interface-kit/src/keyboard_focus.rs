@@ -299,7 +299,7 @@ impl KeyboardFocus {
 }
 
 /// Adds the focus ring around `rect`, outside it by half the ring's width.
-pub(crate) fn draw_focus_ring(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
+pub fn draw_focus_ring(rect: Rect, theme: &Theme, display_list: &mut DisplayList) {
     let width = f32::from(theme.sizes.focus_ring_width);
     let ring = Rect::new(
         Point::new(rect.origin.x - width / 2.0, rect.origin.y - width / 2.0),

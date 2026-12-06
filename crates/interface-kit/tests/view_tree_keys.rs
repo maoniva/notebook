@@ -27,13 +27,16 @@ pub enum Logged {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Log(Vec<Logged>);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Model {
-    log: Vec<Logged>,
+    log: Log,
 }
 
 #[derive(Clone, Copy)]
 pub struct Values {
-    log: Reactive<Vec<Logged>>,
+    log: Reactive<Log>,
 }
 
 fn make_values(model: &Model) -> Values {
@@ -47,7 +50,7 @@ fn stamp_values(model: &Model, values: Values) {
 }
 
 fn apply(mut model: Model, action: Logged) -> Model {
-    model.log.push(action);
+    model.log.0.push(action);
     model
 }
 
@@ -79,7 +82,7 @@ fn started(root: fn(Values) -> View<Logged>, haptics: Haptics) -> KitApp<Model, 
     app
 }
 
-fn key_event(key: Key, modifiers: Modifiers) -> KeyEvent {
+const fn key_event(key: Key, modifiers: Modifiers) -> KeyEvent {
     KeyEvent {
         key,
         state: KeyState::Pressed,
@@ -111,11 +114,12 @@ const fn tab() -> Key {
     Key::Named(NamedKey::Tab)
 }
 
-fn log_words(log: &Vec<Logged>) -> String {
-    if log.is_empty() {
+fn log_words(log: &Log) -> String {
+    if log.0.is_empty() {
         return "nothing".to_owned();
     }
-    log.iter()
+    log.0
+        .iter()
         .map(|logged| format!("{logged:?}"))
         .collect::<Vec<_>>()
         .join(", ")
@@ -444,7 +448,7 @@ fn a_reply_the_kit_did_not_ask_for_goes_to_the_app_s_handler() {
     assert_eq!(logged(&app), "nothing");
 }
 
-fn scroll_at(x: f32, y: f32) -> HostEventKind {
+const fn scroll_at(x: f32, y: f32) -> HostEventKind {
     HostEventKind::Scroll(ScrollEvent {
         delta: ScrollDelta::Pixels(Vector::new(0.0, 10.0)),
         phase: ScrollPhase::Wheel,
