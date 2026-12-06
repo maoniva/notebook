@@ -234,8 +234,8 @@ fn note_row<A: Clone + 'static>(
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
 ) -> View<A> {
-    let look = props.look;
-    let marked = props.marked;
+    let (look, marked) = (props.look, props.marked);
+    data.with(NoteRow::lay_out_lines);
     let shown = derived("note row shown", move || RowShown {
         row: data.get(),
         marked: marked.get() == Some(key),
@@ -256,7 +256,7 @@ fn note_row<A: Clone + 'static>(
 
 fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut DisplayList) {
     ListRowLook {
-        lines: &shown.row.lines,
+        lines: shown.row.lines(),
         marked: shown.marked,
         hovered: context.hovered(),
         trailing_beyond: f32::from(shown.theme.sizes.list_side_inset),

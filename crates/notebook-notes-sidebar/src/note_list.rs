@@ -2,24 +2,27 @@ use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_R
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
-use interface_kit::{
-    ListRooms, ListRow, ListRowLines, Picture, RowAction, RowActionShows, RowGlide, RowReveal,
-    RowSwipeAction, Theme,
-};
+use interface_kit::{ListRooms, ListRow, RowGlide, RowReveal, RowSwipeAction, Theme};
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
+use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 
 use text_layout::Fonts;
 
 mod empty_words;
+mod note_row;
 mod views;
+
+pub use note_row::NoteRow;
+use note_row::{ROWS_REVISIONS, row_actions, row_key};
 
 pub use views::{NoteListLook, NoteListOver, NoteListProps, note_list};
 
 use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
-use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
+use crate::row_pictures::TRASH;
 use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
@@ -68,16 +71,6 @@ pub enum NoteListBands {
 #[must_use]
 pub fn strip_trailing_gutter(theme: &Theme) -> f32 {
     f32::from(theme.sizes.strip_hairline_in_from_the_right)
-}
-
-/// One row of the note list, as its views show it: the row, and its lines laid out at the row's width.
-#[derive(Clone, Debug, PartialEq)]
-pub struct NoteRow {
-    /// The row.
-    pub row: ListRow,
-    /// Its lines.
-    pub lines: ListRowLines,
-    width: f32,
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
@@ -164,6 +157,7 @@ pub struct NoteList {
     no_deleted_notes: Option<SidebarWords>,
     no_matches: Option<SidebarWords>,
     rows: Vec<NoteRow>,
+    rows_revision: u64,
     marked: Option<u64>,
     revealed: Option<RowReveal>,
     glided: Option<RowGlide>,
@@ -193,6 +187,7 @@ impl NoteList {
             no_deleted_notes: None,
             no_matches: None,
             rows: Vec::new(),
+            rows_revision: 0,
             marked: None,
             revealed: None,
             glided: None,
@@ -274,39 +269,47 @@ impl NoteList {
         let row_width = self.region_and_rooms().map_or(0.0, |(region, _)| {
             f32::from(self.theme.sizes.list_side_inset).mul_add(-2.0, region.size.width)
         });
-        let theme = self.theme;
-        let mut laid_out: std::collections::HashMap<u64, NoteRow> = std::mem::take(&mut self.rows)
+        let old_keys: Vec<u64> = self.rows.iter().map(|row| row.row.key).collect();
+        let mut kept: HashMap<u64, NoteRow> = std::mem::take(&mut self.rows)
             .into_iter()
             .map(|row| (row.row.key, row))
             .collect();
+        let mut any_new = false;
         self.rows = (0..rows.len())
             .filter_map(|row| {
                 let note = rows.summary(row)?;
                 let second_line = rows
                     .snippet(row)
                     .map_or_else(|| row_date_in_order(note, note_order, now), str::to_owned);
-                let row = ListRow {
-                    key: row_key(note.id),
-                    first_line: note
-                        .preview
-                        .clone()
-                        .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
-                    second_line: Some(second_line),
-                    actions: actions.clone(),
-                    swipe: swipe.clone(),
-                };
-                Some(match laid_out.remove(&row.key) {
-                    Some(kept) if kept.row == row && kept.width.total_cmp(&row_width).is_eq() => {
-                        kept
-                    }
-                    _ => NoteRow {
-                        lines: ListRowLines::lay_out(&row, row_width, fonts, &theme),
-                        row,
-                        width: row_width,
+                let row = NoteRow::new(
+                    ListRow {
+                        key: row_key(note.id),
+                        first_line: note
+                            .preview
+                            .clone()
+                            .unwrap_or_else(|| BLANK_NOTE_ROW.to_owned()),
+                        second_line: Some(second_line),
+                        actions: actions.clone(),
+                        swipe: swipe.clone(),
                     },
+                    row_width,
+                    &self.theme,
+                );
+                Some(match kept.remove(&row.row.key) {
+                    Some(kept) if kept == row => kept,
+                    kept => {
+                        if kept.is_some_and(|kept| kept.lines_laid_out()) {
+                            row.lay_out_lines();
+                        }
+                        any_new = true;
+                        row
+                    }
                 })
             })
             .collect();
+        if any_new || !self.rows.iter().map(|row| row.row.key).eq(old_keys) {
+            self.rows_revision = ROWS_REVISIONS.fetch_add(1, Ordering::Relaxed);
+        }
         self.lay_out_words(fonts);
     }
 
@@ -380,6 +383,13 @@ impl NoteList {
         &self.rows
     }
 
+    /// A number that changes each time its rows do, and that no other note list's rows have had, so its user gives its
+    /// views the rows only when they changed. It is 0 while it has no rows yet.
+    #[must_use]
+    pub const fn rows_revision(&self) -> u64 {
+        self.rows_revision
+    }
+
     /// The key of the marked row, for its views.
     #[must_use]
     pub const fn marked(&self) -> Option<u64> {
@@ -439,59 +449,4 @@ impl NoteList {
             search_field: over.search_field,
         }
     }
-}
-
-fn row_actions(deleted: bool) -> Vec<RowAction> {
-    if deleted {
-        vec![
-            row_action(
-                "note list restore",
-                RESTORE,
-                ARROW_TURNING_BACK,
-                RowActionShows::Always,
-            ),
-            RowAction {
-                destructive: true,
-                ..row_action(
-                    "note list delete permanently",
-                    DELETE_PERMANENTLY,
-                    TRASH,
-                    RowActionShows::Always,
-                )
-            },
-        ]
-    } else {
-        vec![row_action(
-            "note list delete",
-            DELETE_NOTE,
-            CROSS,
-            RowActionShows::OnHover,
-        )]
-    }
-}
-
-fn row_action(
-    control: &'static str,
-    label: &str,
-    picture: Picture,
-    shows: RowActionShows,
-) -> RowAction {
-    RowAction {
-        control,
-        label: label.to_owned(),
-        picture,
-        shows,
-        destructive: false,
-    }
-}
-
-fn row_key(note: NoteId) -> u64 {
-    let hash = note
-        .id()
-        .to_bytes()
-        .iter()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        });
-    hash.max(1)
 }

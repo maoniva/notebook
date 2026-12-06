@@ -150,6 +150,15 @@ impl NotebookShell {
             .map_or_else(Vec::new, |note_list| note_list.rows().to_vec())
     }
 
+    /// A number that changes each time the note list's rows do.
+    #[must_use]
+    pub fn note_rows_revision(&self) -> u64 {
+        self.sidebars
+            .note_list
+            .as_ref()
+            .map_or(0, NoteList::rows_revision)
+    }
+
     /// The key of the note list's marked row, for its views.
     #[must_use]
     pub fn marked_note_row(&self) -> Option<u64> {

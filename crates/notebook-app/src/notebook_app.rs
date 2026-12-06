@@ -18,7 +18,7 @@ use notebook_notes_sidebar::{
     SwitcherLook, notes_sidebar,
 };
 use notebook_store::Storage;
-use reactive_values::Reactive;
+use reactive_values::{Reactive, Readable};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
 use crate::shell::{NotebookShell, Screen, WrappedScreen, is_app_event};
@@ -34,6 +34,7 @@ struct RootValues {
     notebook_switcher: Reactive<SwitcherLook>,
     note_list: Reactive<NoteListLook>,
     note_rows: Reactive<Vec<NoteRow>>,
+    note_rows_revision: Reactive<u64>,
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
@@ -61,6 +62,10 @@ fn make_values(shell: &SharedShell) -> RootValues {
         ),
         note_list: Reactive::new("note list look", shell.borrow().note_list_look()),
         note_rows: Reactive::new("note rows", shell.borrow().note_rows()),
+        note_rows_revision: Reactive::new(
+            "note rows revision",
+            shell.borrow().note_rows_revision(),
+        ),
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
@@ -75,7 +80,10 @@ fn stamp_values(shell: &SharedShell, values: &RootValues) {
     values.notes_sidebar.set(shell.notes_sidebar_look());
     values.notebook_switcher.set(shell.notebook_switcher_look());
     values.note_list.set(shell.note_list_look());
-    values.note_rows.set(shell.note_rows());
+    if values.note_rows_revision.get() != shell.note_rows_revision() {
+        values.note_rows_revision.set(shell.note_rows_revision());
+        values.note_rows.set(shell.note_rows());
+    }
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
