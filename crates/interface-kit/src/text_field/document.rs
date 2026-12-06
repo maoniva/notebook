@@ -114,6 +114,9 @@ impl TextInputDocument for TextField {
     }
 
     fn set_composing(&mut self, composition: Composition) {
+        if composition.text.is_empty() && self.composing.is_none() {
+            return;
+        }
         let start = self.clamped(composition.range.start);
         let end = self.clamped(composition.range.end).max(start);
         let text = one_line(&composition.text);
