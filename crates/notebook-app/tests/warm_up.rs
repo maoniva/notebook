@@ -229,7 +229,7 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
 }
 
 #[test]
-fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_and_no_look_a_finger_never_shows()
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_and_only_the_looks_a_finger_shows()
  {
     let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
     host.refresh();

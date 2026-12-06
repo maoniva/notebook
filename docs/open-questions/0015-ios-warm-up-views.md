@@ -15,9 +15,10 @@ simulator"): where the pointer is a finger, the warm-up draws only the looks a f
 and pulled on, and none hovered or held; the two costly views are a step for each look, the cheap views first. The
 steps after an install still take about 0.6 s in all, since the time is Metal compiling programs. Each step still over
 a refresh is made of draws that each take over a refresh alone, so no split of the views brings it under one; the
-floor is the toolbar's shadow, one draw of 284 to 337 ms, in a step of 356 to 421 ms. The notes sidebar's first
-opening stays about 48 ms. What is left open is the slides of the strip that a pan shows on iOS, and whether a shadow
-drawn another way would compile faster.
+floor is the toolbar's shadow, one draw of 284 to 337 ms, in a step of 356 to 421 ms; its edge and a path, about
+68 ms, and the row fading's fill, about 30 ms, could be steps of their own, and were left for the small gain. The
+notes sidebar's first opening stays about 48 ms, 46.3 to 49.9 ms in three runs. What is left open is the slides of
+the strip that a pan shows on iOS, and whether a shadow drawn another way would compile faster.
 
 **The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through, and draw the
 shadows of the toolbar and the new note control in a way that compiles faster.

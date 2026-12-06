@@ -46,20 +46,20 @@ enum Pointed {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct PointedControl {
-    pointed: Pointed,
+    how: Pointed,
     control: usize,
 }
 
 const HOVERED_FIRST: Option<PointedControl> = Some(PointedControl {
-    pointed: Pointed::Hovered,
+    how: Pointed::Hovered,
     control: 0,
 });
 const HELD_FIRST: Option<PointedControl> = Some(PointedControl {
-    pointed: Pointed::Held,
+    how: Pointed::Held,
     control: 0,
 });
-const HELD_SECOND: Option<PointedControl> = Some(PointedControl {
-    pointed: Pointed::Held,
+const HELD_ON_A_CONTROL_NOT_HOVERED: Option<PointedControl> = Some(PointedControl {
+    how: Pointed::Held,
     control: 1,
 });
 
@@ -67,11 +67,11 @@ const HELD_SECOND: Option<PointedControl> = Some(PointedControl {
 enum ControlLook {
     NewNoteControl {
         opacity: u8,
-        on: bool,
+        switched: Switched,
         pointed: Option<PointedControl>,
     },
     Toolbar {
-        in_half_its_room: bool,
+        room: ToolbarRoom,
         pointed: Option<PointedControl>,
     },
 }
@@ -93,45 +93,67 @@ impl ShownWith {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Switched {
+    On,
+    Off,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ToolbarRoom {
+    Whole,
+    Half,
+}
+
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
 
-const fn new_note_control(opacity: u8, on: bool, pointed: Option<PointedControl>) -> ControlLook {
+const fn new_note_control(
+    opacity: u8,
+    switched: Switched,
+    pointed: Option<PointedControl>,
+) -> ControlLook {
     ControlLook::NewNoteControl {
         opacity,
-        on,
+        switched,
         pointed,
     }
 }
 
-const fn toolbar(in_half_its_room: bool, pointed: Option<PointedControl>) -> ControlLook {
-    ControlLook::Toolbar {
-        in_half_its_room,
-        pointed,
-    }
+const fn toolbar(room: ToolbarRoom, pointed: Option<PointedControl>) -> ControlLook {
+    ControlLook::Toolbar { room, pointed }
 }
 
-const CHEAPER_CONTROL_LOOKS_BEFORE_THE_TOOLBARS: [(ControlLook, ShownWith); 9] = [
+const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 9] = [
     (
-        new_note_control(u8::MAX, false, None),
+        new_note_control(u8::MAX, Switched::Off, None),
         ShownWith::APointerNotAFinger,
     ),
     (
-        new_note_control(NEW_NOTE_CONTROL_FADING, false, None),
+        new_note_control(NEW_NOTE_CONTROL_FADING, Switched::Off, None),
         ShownWith::AnyPointer,
     ),
     (
-        new_note_control(u8::MAX, false, HOVERED_FIRST),
+        new_note_control(u8::MAX, Switched::Off, HOVERED_FIRST),
         ShownWith::APointerNotAFinger,
     ),
     (
-        new_note_control(u8::MAX, false, HELD_FIRST),
+        new_note_control(u8::MAX, Switched::Off, HELD_FIRST),
         ShownWith::APointerNotAFinger,
     ),
-    (new_note_control(u8::MAX, true, None), ShownWith::AFinger),
-    (toolbar(false, None), ShownWith::AnyPointer),
-    (toolbar(true, None), ShownWith::AnyPointer),
-    (toolbar(false, HOVERED_FIRST), ShownWith::APointerNotAFinger),
-    (toolbar(false, HELD_SECOND), ShownWith::AnyPointer),
+    (
+        new_note_control(u8::MAX, Switched::On, None),
+        ShownWith::AFinger,
+    ),
+    (toolbar(ToolbarRoom::Whole, None), ShownWith::AnyPointer),
+    (toolbar(ToolbarRoom::Half, None), ShownWith::AnyPointer),
+    (
+        toolbar(ToolbarRoom::Whole, HOVERED_FIRST),
+        ShownWith::APointerNotAFinger,
+    ),
+    (
+        toolbar(ToolbarRoom::Whole, HELD_ON_A_CONTROL_NOT_HOVERED),
+        ShownWith::AnyPointer,
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,7 +166,7 @@ fn shown_over_the_open_notes_sidebar(primary_pointer: PointerKind) -> impl Itera
     let opened = OPENED_OVER_THE_OPEN_NOTES_SIDEBAR
         .into_iter()
         .map(Shown::Opened);
-    let looks = CHEAPER_CONTROL_LOOKS_BEFORE_THE_TOOLBARS
+    let looks = CONTROL_LOOKS_CHEAPEST_FIRST
         .into_iter()
         .filter(move |(_, shown_with)| shown_with.holds_for(primary_pointer))
         .map(|(look, _)| Shown::ControlLook(look));
@@ -291,12 +313,12 @@ impl NotebookApp {
         match look {
             ControlLook::NewNoteControl {
                 opacity,
-                on,
+                switched,
                 pointed,
             } => {
                 let mut row = Self::new_note_row(state);
                 row.place_at(Point::new(0.0, 0.0));
-                row.set_on(0, on);
+                row.set_on(0, switched == Switched::On);
                 if let Some(pointed) = pointed
                     && let Some(control) = row.control_rect(pointed.control)
                 {
@@ -304,13 +326,13 @@ impl NotebookApp {
                 }
                 row.draw_faded(opacity, display_list);
             }
-            ControlLook::Toolbar {
-                in_half_its_room,
-                pointed,
-            } => {
+            ControlLook::Toolbar { room, pointed } => {
                 let mut toolbar = self.toolbar_on_for_warm_up(state);
                 let width = toolbar_width(state);
-                let room_width = if in_half_its_room { width / 2.0 } else { width };
+                let room_width = match room {
+                    ToolbarRoom::Whole => width,
+                    ToolbarRoom::Half => width / 2.0,
+                };
                 toolbar.arrange_within(room_width);
                 toolbar.place_at(
                     Point::new(0.0, 0.0),
@@ -349,7 +371,7 @@ fn pointed_at_middle_of(
     pointed: PointedControl,
     primary_pointer: PointerKind,
 ) -> PointerEvent {
-    let (kind, phase) = match pointed.pointed {
+    let (kind, phase) = match pointed.how {
         Pointed::Hovered => (PointerKind::Mouse, PointerPhase::Move),
         Pointed::Held => (primary_pointer, PointerPhase::Down),
     };

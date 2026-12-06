@@ -569,31 +569,38 @@ views. Linux and the Mac were not measured again.
 |---|---|---|
 | The 22 views before: the sidebars' slides, the note order menu and a note dialog | 0.8 to 3.7 ms each | |
 | The new note row fading | 124.6, 131.8, 164.0 ms | its shadow 96.4, 99.2, 118.9 ms; its fill 32.0, 32.0, 30.2 ms |
-| The new note row pulled on | 38.7, 37.0, 40.3 ms | its control's fill, on, 42.6, 32.1, 28.5 ms |
+| The new note row pulled on | 38.7, 37.0, 40.3 ms | its control's fill, on, 42.6, 32.1, 28.5 ms, of items adding up to 46.9, 36.8, 33.3 ms |
 | The toolbar with its controls on | 420.5, 413.4, 356.0 ms | its shadow 336.7, 326.6, 283.8 ms; its edge 42.2, 41.9, 41.8 ms; one control's path 26.1, 26.7, 26.1 ms |
 | The toolbar in half its room | 5.2, 5.4, 4.0 ms | none over 0.9 ms |
 | The toolbar with a control held | 3.8, 3.5, 2.9 ms | none over 0.9 ms |
 
 - Every run held both of the simulator's frame budgets: 95 in 100 frames drew within 4.396 to 4.560 ms, and at most
   19 of 2233 refreshes that wanted a frame got none.
-- The notes sidebar's first opening took 46.3 to 49.9 ms, against #508's 47.0 to 48.6 ms; an earlier build of this
-  ticket, with the held look and no pulled one, took 44.9, 47.9 and 48.5 ms. The warm-up draws the views it drew
-  before, so the 1 ms over is the spread between runs.
+- The notes sidebar's first opening took 46.3 to 49.9 ms, against #508's 47.0 to 48.6 ms: two of the three runs
+  were above #508's range, the slowest by 1.3 ms. An earlier build of this ticket, with the held look and no pulled
+  one, took 44.9, 47.9 and 48.5 ms. Three runs cannot tell 1 ms from the spread between runs, so the opening is
+  judged about 48 ms as before, not shown to be no slower.
 - The steps after an install took 597 to 621 ms in all, between 1.2 and 2.2 s after the program started, against 615
   to 670 ms before: splitting the views moved the time between steps but took none away. On a later launch no step
   took over 9.6 ms, so the time after an install is Metal compiling programs, which it keeps in the app's container
   for the next launch. A later launch's steps took 48 to 50 ms in all against 42 to 44 ms before, since each of the
   three more steps draws the whole frame under its look again, 2 to 5 ms each.
 - The probe, commit `c51615a8` on the local branch `ios-warm-up-item-probe`, warmed each look up one item a step
-  before the steps above, in the same order: each item alone, and each item inside a round clip or a fade alone in
-  that clip or fade. A look's items add up to its step, 136 to 157 ms for the row fading and 366 to 418 ms for the
-  toolbar, and every other item of the 122 took under 3.1 ms. Each step over one refresh, 16.7 ms, is so because
+  before the steps above, in the same order. For each look a finger shows, past the 22 views, it drew the look's
+  display list into a list of its own and gave each item a step: an item alone, and an item inside a round clip or a
+  fade alone in a copy of that clip or fade, its own items split the same way. A look's items add up to about its
+  step, 136 to 157 ms for the row fading, 33 to 47 ms for the row pulled on, where the fill alone varied from 28.5 to
+  42.6 ms between runs, and 366 to 418 ms for the toolbar; every item of the 122 not in the table took under 3.1 ms. Each step over one refresh, 16.7 ms, is so because
   of draws that each take over a refresh alone, so the cost is the programs themselves: no split of the views can
   bring a step under a refresh. A split could take the toolbar's edge and path into steps of their own, about 68 ms
-  off its step, but its shadow, one draw of 284 to 337 ms, is the floor, and the gain was left for that reason.
+  off its step, and the row fading's fill, about 30 ms off its; but the toolbar's shadow, one draw of 284 to 337 ms,
+  is the floor, and the gains were left for that reason.
 - Cheap views come first: the 22 views of 1 to 4 ms, then the new note row's looks, then the toolbar's. The
   toolbar in half its room and with a control held are cheap because they come after the toolbar with its controls
-  on, which compiled the shadow and edge they share: an inference, since no run put them first.
+  on, which compiled the shadow and edge they share, and the row pulled on is cheaper than the row fading because the
+  fading step compiled the shadow both draw: inferences, since no run put them first. On iOS the toolbar is as wide as
+  its room, so it shows narrower only when the app area's uncovered room is narrower; the step in half its room
+  compiled nothing new in the simulator and is kept for that state.
 - An earlier probe on the build before the pulled look, which drew the toolbar's items before the new note
   control's, measured the toolbar's shadow alone at 383.3 and 370.4 ms; its items added up to more than the toolbar's
   step there, because they paid for programs that the new note control's steps had compiled before it in the real
