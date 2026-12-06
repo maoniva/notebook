@@ -34,9 +34,8 @@ pub struct ScrollViewMotion {
 }
 
 impl ScrollViewMotion {
-    /// Whether nothing moves and no finger is held.
     #[must_use]
-    pub const fn settled(self) -> bool {
+    const fn settled(self) -> bool {
         matches!(self.scroll_view, ScrollerMotion::Settled)
             && !self.child_held_or_moving
             && !self.toolbar_holds_finger

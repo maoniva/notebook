@@ -366,8 +366,8 @@ Time and randomness are passed in from outside, so a test can run the whole path
     `LayerDrawing::warm_up`; `host-macos`'s `host_view/warming_up.rs`; `host-ios`'s `scroll_view/warming_up.rs`,
     `scroll_view_activity.rs` (`ScrollViewActivity`, `ScrollViewMotion`), `FrameDrawing::warm_up` and
     `has_app_frame_on_screen`, `Running::warm_up`, `ScrollViewIvars::warm_up_step`, `Launch::first_use`,
-    `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with its `checks_the_warm_up` option, which the script driver sets from
-    `NOTEBOOK_WARM_UP_CHECK`.
+    `IosOptions::first_use` and `tests/warm_up.rs`; and `host-driving`'s `linux/driven_window/warming_up.rs` with
+    its `checks_the_warm_up` option, which the script driver sets from `NOTEBOOK_WARM_UP_CHECK`.
   - `drawing-skia`: the `warm_up` module; on Metal, `GraphicsCardRenderer::warm_up_like`, `TextureLike`, `MetalTexture::like`
     and `GraphicsCardRenderer::off_screen_texture_like`; the
     programs kept in memory for the session,

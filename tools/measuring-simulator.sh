@@ -11,13 +11,17 @@
 # NOTEBOOK_MEASURING_STARTS_ITSELF and NOTEBOOK_FRAME_LOG set, waits for the post of the whole pass, holds it and
 # uninstalls the bundle, so that each run is a first launch after an install. The posts and each run's frame log stay
 # in /var/tmp/notebook-rust/measuring-simulator; the frame log says how many warm-up views were drawn, which the
-# arrangement for a first use decides (NOTEBOOK_FIRST_USE, or the kept one). It fails when a run is over a budget.
+# arrangement for a first use decides (NOTEBOOK_FIRST_USE, or the kept one). It fails when a run sends no post of the
+# whole pass in time, when `tools/measuring-listener.py first-use` cannot read a run's post or frame log, or finds no
+# cold open, no frame of the app's or no pan to the notes sidebar in the post, and when a run is over a budget.
 # The frame log is written first under ~/Library/Caches/notebook-measuring-simulator, since `simctl launch --stderr`
 # cannot write under /var/tmp (docs/machines.md), and the folder is deleted once each log is copied out.
 #
 # With `later` after the runs, each run is a later launch instead: the bundle is installed once, launched once
 # through a whole pass that is not counted, so that Metal keeps what it compiled in the app's container, and each run
-# launches it again. Each run prints a line of what a first use shows (`tools/measuring-listener.py first-use`).
+# launches it again; it is uninstalled when the script ends, as after any run, so the next run in the same simulator
+# installs it afresh. Each run prints a line of what a first use shows (`tools/measuring-listener.py first-use`): the
+# warm-up views drawn and the warm-up steps that drew nothing are counted apart.
 #
 # Run it on the Mac from a checkout's root: `. tools/mac-env.sh && tools/measuring-simulator.sh [runs [later]]`.
 set -eu
@@ -124,7 +128,6 @@ while [ "$run" -le "$runs" ]; do
         xcrun simctl install "$udid" "$results_folder/Measuring.app"
     fi
     if launch_and_wait "$run_folder"; then
-        echo "run $run: warm-up views drawn: $(grep -c 'warm-up drawn' "$run_folder/frame-log.txt" || true)"
         if first_use=$(python3 -I "$tools_folder/measuring-listener.py" first-use "$run_folder/whole.json" \
             "$run_folder/frame-log.txt"); then
             echo "run $run: $first_use"
