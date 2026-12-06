@@ -164,48 +164,26 @@ fn with_glide(
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
-        let View {
-            name,
-            style,
-            children,
-            leaf,
-            wrapped,
-            looks,
-            press,
-            haptic_on_press,
-            on_key,
-            description,
-            hit_kind,
-            shown_when,
-            focused_at_start,
-            layer,
-            layer_while,
-            motion,
-            group_numbers,
-            scope,
-            scope_owners,
-            ..
-        } = view;
-        let children = Self::mount_children(children, frame_time, path);
-        let looks = Rc::new(looks);
-        let drawn_looks = wrapped.is_none().then(|| Rc::clone(&looks));
-        let values = set_up_in_scope_for_kit(scope, || {
+        let children = Self::mount_children(view.children, frame_time, path);
+        let looks = Rc::new(view.looks);
+        let drawn_looks = view.wrapped.is_none().then(|| Rc::clone(&looks));
+        let values = set_up_in_scope_for_kit(view.scope, || {
             NodeValues::new(
-                name,
-                leaf.as_ref(),
+                view.name,
+                view.leaf.as_ref(),
                 drawn_looks,
                 frame_time,
-                with_glide(group_numbers, motion.glide),
+                with_glide(view.group_numbers, view.motion.glide),
             )
         });
         Self {
-            name,
-            style,
+            name: view.name,
+            style: view.style,
             children,
             measured: values.measured,
             measured_size: None,
-            leaf,
-            wrapped,
+            leaf: view.leaf,
+            wrapped: view.wrapped,
             looks,
             drawing: values.drawing,
             drawing_runs: 0,
@@ -215,21 +193,21 @@ impl<A: Clone + 'static> Node<A> {
             focus_ring_shown: values.focus_ring_shown,
             frame_time,
             path,
-            layering: NodeLayering::new(layer, layer_while, values.group_numbers),
-            press,
-            haptic_on_press,
-            on_key,
-            description,
-            hit_kind,
-            shown_when,
-            focused_at_start,
-            motion,
-            scope,
+            layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
+            press: view.press,
+            haptic_on_press: view.haptic_on_press,
+            on_key: view.on_key,
+            description: view.description,
+            hit_kind: view.hit_kind,
+            shown_when: view.shown_when,
+            focused_at_start: view.focused_at_start,
+            motion: view.motion,
+            scope: view.scope,
             layout_id: None,
             layout_children: Vec::new(),
             rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
             drawn_place: Point::new(0.0, 0.0),
-            _scope_owners: scope_owners,
+            _scope_owners: view.scope_owners,
         }
     }
 
