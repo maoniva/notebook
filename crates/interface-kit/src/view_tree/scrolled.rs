@@ -1,6 +1,6 @@
 use geometry::{Vector, pixels_from_f64};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
-use reactive_values::Reactive;
+use reactive_values::{Reactive, Readable};
 
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::style::{Direction, Style};
@@ -28,16 +28,16 @@ pub struct ScrollerParts {
     pub offset: Reactive<f64>,
 }
 
-fn moved_up(offset: &f64) -> GroupNumbers {
+fn moved_up(offset: f64) -> GroupNumbers {
     GroupNumbers {
-        offset: Vector::new(0.0, -pixels_from_f64(*offset)),
+        offset: Vector::new(0.0, -pixels_from_f64(offset)),
         ..GroupNumbers::NONE
     }
 }
 
-fn moved_left(offset: &f64) -> GroupNumbers {
+fn moved_left(offset: f64) -> GroupNumbers {
     GroupNumbers {
-        offset: Vector::new(-pixels_from_f64(*offset), 0.0),
+        offset: Vector::new(-pixels_from_f64(offset), 0.0),
         ..GroupNumbers::NONE
     }
 }
@@ -52,11 +52,11 @@ fn moved_left(offset: &f64) -> GroupNumbers {
 #[must_use]
 pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
     let offset = Reactive::new_for_kit("scroll offset", 0.0_f64);
-    let (direction, numbers): (Direction, fn(&f64) -> GroupNumbers) = match options.axis {
+    let (direction, numbers): (Direction, fn(f64) -> GroupNumbers) = match options.axis {
         ScrollAxis::Vertical => (Direction::Column, moved_up),
         ScrollAxis::Horizontal => (Direction::Row, moved_left),
     };
-    let scrolled = View::new(
+    let mut scrolled = View::new(
         "scrolled content",
         Style {
             direction,
@@ -65,8 +65,8 @@ pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A> {
         },
         vec![content],
     )
-    .layer(LayerKind::ScrolledContent)
-    .group_numbers_from(offset, numbers);
+    .layer(LayerKind::ScrolledContent);
+    scrolled.group_numbers = Some(Box::new(move || numbers(offset.get())));
     let mut view = View::new(
         "scroll view",
         Style {

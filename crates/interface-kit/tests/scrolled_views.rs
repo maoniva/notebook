@@ -15,23 +15,25 @@ use crate::view_tree::{at, frame_at, rect, state, stopped_clock};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {}
 
-const fn apply(model: (), _: Action) {
+pub struct NoModel;
+
+const fn apply(model: NoModel, _: Action) -> NoModel {
     model
 }
 
-const fn no_values(_: &()) {}
+const fn no_values(_: &NoModel) {}
 
-const fn no_stamp(_: &(), (): ()) {}
+const fn no_stamp(_: &NoModel, _: ()) {}
 
-const fn no_other_events(_: &(), _: &HostEvent) -> Option<Action> {
+const fn no_other_events(_: &NoModel, _: &HostEvent) -> Option<Action> {
     None
 }
 
-fn started(root: fn(()) -> View<Action>, scrolling: Scrolling) -> KitApp<(), (), Action> {
+fn started(root: fn(()) -> View<Action>, scrolling: Scrolling) -> KitApp<NoModel, (), Action> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = KitApp::new(KitParts {
-        model: (),
+        model: NoModel,
         make_values: no_values,
         stamp_values: no_stamp,
         root,
@@ -86,7 +88,7 @@ fn scrolled_boxes(_: ()) -> View<Action> {
     }),))
 }
 
-pub fn wheel_lines_at(lines: f32, x: f32, y: f32) -> HostEventKind {
+pub const fn wheel_lines_at(lines: f32, x: f32, y: f32) -> HostEventKind {
     HostEventKind::Scroll(ScrollEvent {
         delta: ScrollDelta::Lines(Vector::new(0.0, lines)),
         phase: ScrollPhase::Wheel,
@@ -138,7 +140,8 @@ pub fn drawn(frame: &Frame) -> Vec<Drawn> {
 }
 
 #[test]
-fn a_wheel_s_line_over_a_scroll_view_moves_its_content_layer_and_draws_only_what_comes_into_its_region() {
+fn a_wheel_s_line_over_a_scroll_view_moves_its_content_layer_and_draws_only_what_comes_into_its_region()
+ {
     let mut app = started(scrolled_boxes, Scrolling::AppMomentum);
     app.draw_frame(frame_at(0));
 

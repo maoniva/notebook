@@ -1,9 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
 
-use crate::describing::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, Role,
-};
+use crate::describing::{ControlDescription, ControlDescriptions, ControlId, ControlState, Role};
 use crate::keyboard_focus::presses_button;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
@@ -129,9 +127,8 @@ impl<A: Clone + 'static> Node<A> {
             .map_or(keys_row, |list| list.keys_row(role.is_some()));
         let on_keys_row = self.row_key.is_some() && self.row_key == keys_row;
         self.focused.set(role.is_some() || on_keys_row);
-        self.focus_ring_shown.set(
-            ring_shown && role.is_some_and(|role| role != Role::List) || on_keys_row,
-        );
+        self.focus_ring_shown
+            .set(ring_shown && role.is_some_and(|role| role != Role::List) || on_keys_row);
         for child in &self.children {
             child.show_focus_with_keys_row(focused, ring_shown, keys_row);
         }
@@ -276,7 +273,6 @@ impl<A: Clone + 'static> Node<A> {
     }
 }
 
-/// `rect` cut to `region`, or, where none of it lies there, of no height at the edge of `region` nearest it.
 fn clipped_to(rect: Rect, region: Rect) -> Rect {
     rect.overlap(region).unwrap_or_else(|| {
         let top = rect

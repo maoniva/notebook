@@ -1,6 +1,6 @@
+use crate::list_page::ListPageRowAction;
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Vector};
-use crate::list_page::ListPageRowAction;
 use interface_kit::{
     Alignment, DrawContext, GroupNumbers, LayerKind, Length, Placing, Role, Style, TextLook, Theme,
     View, button, column, row, text,

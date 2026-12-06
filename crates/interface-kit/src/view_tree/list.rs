@@ -144,10 +144,8 @@ where
     }
 
     fn index_of(&self, key: u64) -> Option<usize> {
-        self.rows.read_with(|rows| {
-            rows.iter()
-                .position(|row| (self.row.key_of)(row) == key)
-        })
+        self.rows
+            .read_with(|rows| rows.iter().position(|row| (self.row.key_of)(row) == key))
     }
 
     fn set_up_row(&self, index: usize) -> View<A> {
@@ -251,10 +249,8 @@ impl<A> View<A> {
     /// On a view that is not a list.
     #[must_use]
     pub fn marked_row(mut self, marked: impl Property<Option<u64>>) -> Self {
-        self.list
-            .as_mut()
-            .expect("only a list marks a row")
-            .marked = Some(Box::new(move || marked.read_with(|marked| *marked)));
+        self.list.as_mut().expect("only a list marks a row").marked =
+            Some(Box::new(move || marked.read_with(|marked| *marked)));
         self
     }
 

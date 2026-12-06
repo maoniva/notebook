@@ -89,7 +89,6 @@ fn rows_from(number: f64) -> usize {
     geometry::whole_count_nearest(number)
 }
 
-/// The rows any part of which lies in `shown`, of `count` rows placed from the top of `rect`.
 fn rows_in_view(sizes: ListSizes, count: usize, rect: Rect, shown: Rect) -> Range<usize> {
     let Some(window) = rect.overlap(shown) else {
         return 0..0;
@@ -117,7 +116,7 @@ impl<A> NodeList<A> {
         self.parts.marked.as_ref().and_then(|marked| marked())
     }
 
-    pub fn is_still(&self) -> bool {
+    pub const fn is_still(&self) -> bool {
         self.reveal.get().is_none()
     }
 
@@ -157,7 +156,8 @@ impl<A> NodeList<A> {
             millis: Theme::LIGHT.list_reveal_millis,
             easing: Easing::CubicOut,
         };
-        self.reveal.set(Some(Eased::start(from, target, time, ease)));
+        self.reveal
+            .set(Some(Eased::start(from, target, time, ease)));
     }
 
     fn offset_revealing(&self, index: usize, scroller: &NodeScroller, region: Size) -> Option<f64> {
@@ -205,7 +205,8 @@ impl<A> NodeList<A> {
     pub fn take_key(
         &self,
         key: &KeyEvent,
-        (scroller, region): (&NodeScroller, Size),
+        scroller: &NodeScroller,
+        region: Size,
         requests: &mut KitRequests<A>,
     ) -> bool {
         let Some(key_move) = key_move(key) else {
@@ -260,12 +261,10 @@ impl<A> NodeList<A> {
                 return;
             }
             let key = description.id.part;
-            description.place_in_set = source
-                .index_of(key)
-                .map(|index| PlaceInSet {
-                    number: index + 1,
-                    count,
-                });
+            description.place_in_set = source.index_of(key).map(|index| PlaceInSet {
+                number: index + 1,
+                count,
+            });
             description.states = description
                 .states
                 .with_if(ControlState::Marked, marked == Some(key))
@@ -283,8 +282,6 @@ impl<A> NodeList<A> {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Mounts the rows that show in `shown` and lets go of the rest, writes each row's data, and lays each out at the
-    /// list's width less its sides and the row height, below the room above the first.
     pub(super) fn place_rows(&mut self, layouts: &mut Layouts, inside: ParentPlace) {
         let Some(rows) = &self.rows else {
             return;
@@ -358,7 +355,6 @@ impl<A: Clone + 'static> Node<A> {
         compute_layout(layouts, id, size);
     }
 
-    /// The key of the list's row under `point`, the innermost one.
     fn row_at(&self, point: Point) -> Option<u64> {
         if !self.rect.contains(point) {
             return None;
@@ -400,9 +396,7 @@ impl<A: Clone + 'static> Node<A> {
 
     pub(super) fn take_list_key(&self, key: &KeyEvent, requests: &mut KitRequests<A>) -> bool {
         match (&self.list, &self.scroller) {
-            (Some(list), Some(scroller)) => {
-                list.take_key(key, (scroller, self.rect.size), requests)
-            }
+            (Some(list), Some(scroller)) => list.take_key(key, scroller, self.rect.size, requests),
             _ => false,
         }
     }

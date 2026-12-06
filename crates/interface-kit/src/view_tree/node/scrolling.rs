@@ -20,7 +20,7 @@ pub struct NodeScroller {
 }
 
 impl NodeScroller {
-    pub fn new(parts: ScrollerParts) -> Self {
+    pub const fn new(parts: ScrollerParts) -> Self {
         let options = parts.options;
         Self {
             view: RefCell::new(ScrollView::new(
@@ -115,8 +115,6 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// Puts a scroll view where it was laid out, with its content's laid-out size, before its content's group numbers
-    /// are read.
     pub(super) fn place_scroller(&self, content_size: Size) {
         if let Some(scroller) = &self.scroller {
             scroller.place(self.rect, content_size);

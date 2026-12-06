@@ -15,35 +15,45 @@ pub enum Action {}
 
 #[derive(Clone, Copy)]
 pub struct Values {
-    rows: Reactive<Vec<u64>>,
+    rows: Reactive<Vec<TestRow>>,
 }
 
-fn rows_up_to(count: &u64) -> Values {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TestRow {
+    key: u64,
+}
+
+pub struct RowCount(u64);
+
+fn rows_up_to(count: &RowCount) -> Values {
     Values {
-        rows: Reactive::new("rows", (1..=*count).collect()),
+        rows: Reactive::new("rows", (1..=count.0).map(|key| TestRow { key }).collect()),
     }
 }
 
-const fn no_stamp(_: &u64, _: Values) {}
+const fn no_stamp(_: &RowCount, _: Values) {}
 
-const fn apply(count: u64, _: Action) -> u64 {
+const fn apply(count: RowCount, _: Action) -> RowCount {
     count
 }
 
-const fn no_other_events(_: &u64, _: &HostEvent) -> Option<Action> {
+const fn no_other_events(_: &RowCount, _: &HostEvent) -> Option<Action> {
     None
 }
 
+#[derive(Clone, Copy)]
+struct NoProps;
+
 const ROW: Colour = Colour::opaque(10, 20, 30);
 
-fn draw_row(key: &u64, context: &DrawContext, display_list: &mut DisplayList) {
+fn draw_row(row: &TestRow, context: &DrawContext, display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: Colour::opaque(10, 20, u8::try_from(*key % 200).unwrap_or(0)),
+        colour: Colour::opaque(10, 20, u8::try_from(row.key % 200).unwrap_or(0)),
     });
 }
 
-fn plain_row(_: u64, data: Reactive<u64>, (): ()) -> View<Action> {
+fn plain_row(_: u64, data: Reactive<TestRow>, _: NoProps) -> View<Action> {
     column(()).draw_from(data, draw_row)
 }
 
@@ -58,8 +68,8 @@ fn rows_list(values: Values) -> View<Action> {
         "rows",
         values.rows,
         ListRows {
-            key_of: |key| *key,
-            props: (),
+            key_of: |row| row.key,
+            props: NoProps,
             set_up: plain_row,
             on_press: None,
             on_menu: None,
@@ -68,11 +78,11 @@ fn rows_list(values: Values) -> View<Action> {
     )
 }
 
-fn started(count: u64, root: fn(Values) -> View<Action>) -> KitApp<u64, Values, Action> {
+fn started(count: u64, root: fn(Values) -> View<Action>) -> KitApp<RowCount, Values, Action> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = KitApp::new(KitParts {
-        model: count,
+        model: RowCount(count),
         make_values: rows_up_to,
         stamp_values: no_stamp,
         root,
@@ -148,7 +158,12 @@ fn a_list_sets_up_and_draws_only_the_rows_any_part_of_which_shows() {
             "scrolled content",
             "placed rows",
             "rows row 1",
-            "rows row 2", "rows row 3", "rows row 4", "rows row 5", "rows row 6"]
+            "rows row 2",
+            "rows row 3",
+            "rows row 4",
+            "rows row 5",
+            "rows row 6"
+        ]
     );
 }
 
@@ -173,14 +188,14 @@ fn rows_repeated_to_24_000_draw_the_same_views_again_per_scroll_step_as_240() {
 }
 
 thread_local! {
-    static KEPT_ROW_DATA: Cell<Option<Reactive<u64>>> = const { Cell::new(None) };
+    static KEPT_ROW_DATA: Cell<Option<Reactive<TestRow>>> = const { Cell::new(None) };
 }
 
-fn row_kept_past_itself(key: u64, data: Reactive<u64>, (): ()) -> View<Action> {
+fn row_kept_past_itself(key: u64, data: Reactive<TestRow>, props: NoProps) -> View<Action> {
     if key == 1 {
         KEPT_ROW_DATA.with(|kept| kept.set(Some(data)));
     }
-    plain_row(key, data, ())
+    plain_row(key, data, props)
 }
 
 fn list_keeping_a_handle(values: Values) -> View<Action> {
@@ -188,8 +203,8 @@ fn list_keeping_a_handle(values: Values) -> View<Action> {
         "note list",
         values.rows,
         ListRows {
-            key_of: |key| *key,
-            props: (),
+            key_of: |row| row.key,
+            props: NoProps,
             set_up: row_kept_past_itself,
             on_press: None,
             on_menu: None,

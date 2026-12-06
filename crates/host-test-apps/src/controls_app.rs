@@ -122,9 +122,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
     values.pane_offset.set(pane_offset(model));
-    values
-        .rows
-        .set(list_page_rows(&model.row_second_lines));
+    values.rows.set(list_page_rows(&model.row_second_lines));
     values.marked_row.set(model.marked_row);
     values.revealed_row.set(model.revealed_row);
 }

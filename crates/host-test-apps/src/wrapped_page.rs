@@ -4,9 +4,7 @@ use host_contract::{
     EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, HostTime,
     TextInputDocument,
 };
-use interface_kit::{
-    ControlDescriptions, Theme, WrappedControl,
-};
+use interface_kit::{ControlDescriptions, Theme, WrappedControl};
 use text_layout::Fonts;
 
 use crate::calendar_page::CalendarPage;
@@ -93,10 +91,9 @@ impl WrappedControl for WrappedPage {
             ControlsPage::Field => self.field_page.handle_event(event, &mut self.fonts),
             ControlsPage::Dialog => self.dialog_page.handle_event(event, &mut self.fonts),
             ControlsPage::Calendar => self.calendar_page.handle_event(event, &mut self.fonts),
-            ControlsPage::List
-            | ControlsPage::Menu
-            | ControlsPage::Views
-            | ControlsPage::Layer => self.menu_page.handle_event(event, &mut self.fonts),
+            ControlsPage::List | ControlsPage::Menu | ControlsPage::Views | ControlsPage::Layer => {
+                self.menu_page.handle_event(event, &mut self.fonts)
+            }
         };
         if redraw {
             self.requests.push(HostRequest::Frame);

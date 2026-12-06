@@ -72,11 +72,17 @@ pub struct ListPageProps {
     marked: Reactive<Option<u64>>,
 }
 
-fn draw_row(marked: &bool, context: &DrawContext, display_list: &mut DisplayList) {
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum RowMark {
+    Marked,
+    Unmarked,
+}
+
+fn draw_row(mark: &RowMark, context: &DrawContext, display_list: &mut DisplayList) {
     let theme = Theme::LIGHT;
     let rect = Rect::new(Point::new(0.0, 0.0), context.size());
     let corner_radius = f32::from(theme.sizes.list_marked_corner_radius);
-    if *marked {
+    if *mark == RowMark::Marked {
         let edge = f32::from(theme.sizes.row_edge_width);
         display_list.push(DisplayItem::StrokePath {
             path: interface_kit::rounded_path(
@@ -98,11 +104,13 @@ fn draw_row(marked: &bool, context: &DrawContext, display_list: &mut DisplayList
     }
 }
 
-fn draw_action(
-    (picture, picture_side, colour): (Picture, u16, Colour),
-    context: &DrawContext,
-    display_list: &mut DisplayList,
-) {
+struct ActionLook {
+    picture: Picture,
+    picture_side: u16,
+    colour: Colour,
+}
+
+fn draw_action(look: &ActionLook, context: &DrawContext, display_list: &mut DisplayList) {
     let size = context.size();
     if context.hovered() {
         display_list.push(DisplayItem::FillRoundedRect {
@@ -111,11 +119,14 @@ fn draw_action(
             colour: Theme::LIGHT.hovered_fill,
         });
     }
-    let side = f32::from(picture_side);
-    let inset = (size.width - side) / 2.0;
-    picture.draw(
-        Rect::new(Point::new(inset, inset), Size::new(side, side)),
-        colour,
+    let picture_length = f32::from(look.picture_side);
+    let inset = (size.width - picture_length) / 2.0;
+    look.picture.draw(
+        Rect::new(
+            Point::new(inset, inset),
+            Size::new(picture_length, picture_length),
+        ),
+        look.colour,
         display_list,
     );
 }
@@ -123,7 +134,11 @@ fn draw_action(
 fn draw_pin(context: &DrawContext, display_list: &mut DisplayList) {
     let theme = Theme::LIGHT;
     draw_action(
-        (PIN, theme.sizes.list_action_picture_size, theme.ink),
+        &ActionLook {
+            picture: PIN,
+            picture_side: theme.sizes.list_action_picture_size,
+            colour: theme.ink,
+        },
         context,
         display_list,
     );
@@ -132,11 +147,11 @@ fn draw_pin(context: &DrawContext, display_list: &mut DisplayList) {
 fn draw_remove(context: &DrawContext, display_list: &mut DisplayList) {
     let theme = Theme::LIGHT;
     draw_action(
-        (
-            CROSS,
-            theme.sizes.list_hover_action_picture_size,
-            theme.destructive,
-        ),
+        &ActionLook {
+            picture: CROSS,
+            picture_side: theme.sizes.list_hover_action_picture_size,
+            colour: theme.destructive,
+        },
         context,
         display_list,
     );
@@ -209,7 +224,13 @@ fn row_lines(data: Reactive<ListPageRow>) -> View<ViewsAction> {
 
 fn list_page_row(key: u64, data: Reactive<ListPageRow>, props: ListPageProps) -> View<ViewsAction> {
     let sizes = Theme::LIGHT.sizes;
-    let marked = derived("row marked", move || props.marked.get() == Some(key));
+    let mark = derived("row mark", move || {
+        if props.marked.get() == Some(key) {
+            RowMark::Marked
+        } else {
+            RowMark::Unmarked
+        }
+    });
     let pinned = data.with(|row| row.pinned);
     let mut parts = vec![row_lines(data)];
     if pinned {
@@ -218,12 +239,17 @@ fn list_page_row(key: u64, data: Reactive<ListPageRow>, props: ListPageProps) ->
     parts.push(remove_action(key));
     row(parts)
         .style(Style {
-            padding: Insets::new(0.0, f32::from(sizes.list_line_inset), 0.0, f32::from(sizes.list_line_inset)),
+            padding: Insets::new(
+                0.0,
+                f32::from(sizes.list_line_inset),
+                0.0,
+                f32::from(sizes.list_line_inset),
+            ),
             gap: f32::from(sizes.list_action_gap),
             align_children: Alignment::Centre,
             ..Style::ROW
         })
-        .draw_from(marked, draw_row)
+        .draw_from(mark, draw_row)
         .describe(Role::ListRow, data.map(|row| row.first_line.clone()))
         .describe_value(data.map(|row| row.second_line.clone()))
         .hit_kind(HitKind::Control)
@@ -261,7 +287,7 @@ pub fn list_page(
             props: ListPageProps { marked },
             set_up: list_page_row,
             on_press: Some(ViewsAction::RowPressed),
-            on_menu: Some(|key, at| ViewsAction::RowMenuWanted(key, at)),
+            on_menu: Some(ViewsAction::RowMenuWanted),
         },
         ListLook {
             scroller: ScrollerName("rows"),

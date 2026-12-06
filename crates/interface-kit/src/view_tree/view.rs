@@ -214,7 +214,7 @@ impl<A> View<A> {
     ///
     /// On a view not yet described with [`Self::describe`].
     #[must_use]
-    pub fn describe_state(mut self, state: ControlState) -> Self {
+    pub const fn describe_state(mut self, state: ControlState) -> Self {
         let description = self
             .description
             .as_mut()

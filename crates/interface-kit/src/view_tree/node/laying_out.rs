@@ -1,0 +1,190 @@
+use geometry::{Point, Rect, Size};
+use host_contract::HostTime;
+use reactive_values::{Reactive, Readable, set_up_in_scope_for_kit};
+use taffy::NodeId;
+
+use crate::view_tree::layer::child_path;
+use crate::view_tree::node::{Layouts, Node};
+
+/// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
+/// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
+/// and the device pixels' scale.
+#[derive(Clone, Copy, Debug)]
+pub struct ParentPlace {
+    pub origin: Point,
+    pub in_layer: Point,
+    pub layer_drawn: Point,
+    pub shown: Rect,
+    pub scale: f32,
+}
+
+impl ParentPlace {
+    /// The place `by` further along, for a view placed by its parent rather than by the layout, as a list's row.
+    pub fn moved_by(self, by: Point) -> Self {
+        Self {
+            origin: sum(self.origin, by),
+            in_layer: sum(self.in_layer, by),
+            ..self
+        }
+    }
+}
+
+fn sum(point: Point, by: Point) -> Point {
+    Point::new(point.x + by.x, point.y + by.y)
+}
+
+impl<A: Clone + 'static> Node<A> {
+    fn update_shown(&mut self, layouts: &mut Layouts, frame_time: Reactive<HostTime>) {
+        let Some(shown_when) = &self.shown_when else {
+            return;
+        };
+        let shown = shown_when.shown.get();
+        if shown && self.children.is_empty() {
+            let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
+            self.children
+                .push(Self::mount(view, frame_time, child_path(self.path, 0)));
+        } else if !shown && let Some(child) = self.children.pop() {
+            child.forget_layout(layouts);
+        }
+    }
+
+    pub(super) fn forget_layout(&self, layouts: &mut Layouts) {
+        for child in &self.children {
+            child.forget_layout(layouts);
+        }
+        if let Some(id) = self.layout_id {
+            layouts
+                .remove(id)
+                .expect("a mounted view's layout node is in the layout tree");
+        }
+    }
+
+    /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
+    /// tracked read.
+    pub fn update_layout_tree(
+        &mut self,
+        layouts: &mut Layouts,
+        frame_time: Reactive<HostTime>,
+    ) -> NodeId {
+        self.update_shown(layouts, frame_time);
+        let id = if let Some(id) = self.layout_id {
+            id
+        } else {
+            let id = layouts
+                .new_leaf(self.style.taffy_style())
+                .expect("the layout tree takes a new node");
+            self.layout_id = Some(id);
+            id
+        };
+        if let Some(measured) = self.measured {
+            let size = measured.get();
+            if self.measured_size != Some(size) {
+                layouts
+                    .set_node_context(id, Some(size))
+                    .expect("a mounted view's layout node is in the layout tree");
+                layouts
+                    .mark_dirty(id)
+                    .expect("a mounted view's layout node is in the layout tree");
+                self.measured_size = Some(size);
+            }
+        }
+        let children: Vec<NodeId> = if self.rows.is_some() {
+            Vec::new()
+        } else {
+            self.children
+                .iter_mut()
+                .map(|child| child.update_layout_tree(layouts, frame_time))
+                .collect()
+        };
+        if children != self.layout_children {
+            layouts
+                .set_children(id, &children)
+                .expect("a mounted view's layout node is in the layout tree");
+            self.layout_children = children;
+        }
+        id
+    }
+
+    /// Takes each view's place and size from the laid-out tree, under its parent's place, and works out where it is
+    /// drawn: its place in its layer, worked out from the layer's laid-out locations alone and rounded to whole device
+    /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
+    /// which a scroll view narrows.
+    pub fn read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
+        let id = self
+            .layout_id
+            .expect("a view is synced before it is laid out");
+        let layout = layouts
+            .layout(id)
+            .expect("a mounted view's layout node is in the layout tree");
+        let size = Size::new(layout.size.width, layout.size.height);
+        let numbers = self.layering.read_group_numbers();
+        let location = Point::new(
+            layout.location.x + numbers.offset.x,
+            layout.location.y + numbers.offset.y,
+        );
+        self.rect = Rect::new(sum(parent.origin, location), size);
+        let in_layer = sum(parent.in_layer, location);
+        self.drawn_place = sum(
+            parent.layer_drawn,
+            in_layer.rounded_to_device_pixels(parent.scale),
+        );
+        let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
+        self.size.set(size);
+        if let Some(content) = self.children.first().and_then(|child| child.layout_id) {
+            let laid_out = layouts
+                .layout(content)
+                .expect("a mounted view's layout node is in the layout tree");
+            self.place_scroller(Size::new(laid_out.size.width, laid_out.size.height));
+        }
+        let inside = ParentPlace {
+            origin: self.rect.origin,
+            in_layer: children_in_layer,
+            layer_drawn: if self.layering.declares_layer() {
+                self.drawn_place
+            } else {
+                parent.layer_drawn
+            },
+            shown: if self.scroller.is_some() {
+                parent
+                    .shown
+                    .overlap(self.rect)
+                    .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
+            } else {
+                parent.shown
+            },
+            scale: parent.scale,
+        };
+        if self.rows.is_some() {
+            self.place_rows(layouts, inside);
+            return;
+        }
+        for child in &mut self.children {
+            child.read_layout(layouts, inside);
+        }
+    }
+}
+
+/// Lays out the tree under `root` at `size`, each leaf at its measured size.
+pub fn compute_layout(layouts: &mut Layouts, root: NodeId, size: Size) {
+    let available = taffy::Size {
+        width: taffy::AvailableSpace::Definite(size.width),
+        height: taffy::AvailableSpace::Definite(size.height),
+    };
+    layouts
+        .compute_layout_with_measure(root, available, |inputs, _, measured, style| {
+            let measured = measured.map_or(taffy::Size::ZERO, |size| taffy::Size {
+                width: size.width,
+                height: size.height,
+            });
+            taffy::compute_leaf_layout(
+                inputs,
+                style,
+                |_, _| 0.0,
+                |known, _| taffy::Size {
+                    width: known.width.unwrap_or(measured.width),
+                    height: known.height.unwrap_or(measured.height),
+                },
+            )
+        })
+        .expect("the layout tree lays out");
+}

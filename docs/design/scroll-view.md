@@ -2,26 +2,14 @@
 
 How any part of the interface scrolls: one scroll view in the interface kit, which uses the platform's scroller where
 the host has one and our own momentum where it does not, and named scrollers in the host contract, so that a host
-can keep more than one. The toolbar's row is its first user and the notebook view its second. The owner set the
-direction on 20 November 2026 (spec #87, "Scrolling", and ADR 0015); this note makes the choices the tickets after
-it would otherwise make. A prototype answered the questions about the platforms first
-(`docs/research/scroll-view-prototype.md`).
+can keep more than one. The owner set the direction on 20 November 2026 (spec #87, "Scrolling", and ADR 0015). A
+prototype answered the questions about the platforms first (`docs/research/scroll-view-prototype.md`).
 
-The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches this note. Ticket
-#103 built the named scrollers, the scroll view and the row on it, and ticket #104 moved the notebook view onto it and
-deleted the old path. The section "What is wrong with one scroller" describes the code before them.
-
-## What is wrong with one scroller
-
-The contract has one scroller and nothing names it. `HostAbilities::scrolling` says who makes its momentum, the app
-sends `SetScroller { extent, scroller_offset, reason }` and the host sends `ScrollerMoved`. Every host keeps one
-`ScrollerPlace`, the text rectangles take one offset, and scripts have one `move scroller` step. So:
-
-- The toolbar's row scrolls by a drag of its own (`crates/interface-kit/src/row.rs`), with no momentum, no bounce
-  and no wheel, on every platform. It cannot have the platform's scrolling without a second scroller in the host.
-- What turns scrolling input into a viewport offset is split between `notebook-editor` (`ViewportScrolling`, our
-  momentum) and `notebook-app` (`scroller.rs`, the host's scroller), and both know they are scrolling a notebook.
-  A second scrolled region would copy both.
+The scroll view is a view of the kit's view tree, `scroll_view`, built by ticket #332 (spec #308); its first user is
+the kit's list of rows by key on ControlsApp's list page. Under it lies the kit's scroller, `ScrollView`, which
+tickets #103 and #104 built for the toolbar's row and the notebook view; those two still hold one directly until they
+move onto the tree. The contract's side is written into `docs/design/host-contract.md`, "Scrolling", which matches
+this note.
 
 ## Named scrollers in the contract
 
@@ -137,9 +125,49 @@ moves one when a test says, and panics on a move of a name that does not live, a
 
 ## The kit's scroll view
 
-`interface_kit::ScrollView` is one scrolled region. It hides which of the two ways the host scrolls, so the code
-above it reads one offset and never asks who made the momentum. Nothing else in the app talks to the host about
-scrolling.
+`scroll_view(options, content)` is a view that scrolls its one child along one axis within its own rectangle. It is
+the one view that names a host's scroller, so no screen code asks who makes the momentum.
+
+```rust
+pub struct ScrollViewOptions {
+    pub scroller: ScrollerName,   // the host's scroller it keeps, on a host with scrollers
+    pub axis: ScrollAxis,
+    pub scroll_bar: ScrollBar,    // whether a host with scrollers shows the platform's bar
+    pub line_length: f32,         // how far one line of a wheel that clicks moves it
+}
+
+pub fn scroll_view<A>(options: ScrollViewOptions, content: View<A>) -> View<A>;
+```
+
+- **Layout.** The scroll view takes the room its style and its parent give it. Its content is laid out at its own
+  length along the axis, never shrunk to the scroll view's, and the scroll view tells its scroller where it lies,
+  how long the content is and the line length each time it is laid out.
+- **The content layer.** The content declares a layer of the kind `LayerKind::ScrolledContent`, whose group is moved
+  by the scroll offset through a group number worked out apart from drawing, as `group_numbers_from` does. A scroll
+  moves the group and draws nothing again but the views that come into view, so `expect drawn again` after a scroll
+  names only those. The scroll view clips its children's groups to its rectangle, and the content is drawn at whole
+  device pixels, as every layer is.
+- **Events.** The kit offers each host event to its scroll views before the views take it, the topmost first, and
+  offers the host's state and its wakes to every one. With `AppMomentum` a scroll view takes the wheel's, the
+  trackpad's and a finger's scrolling that start over it, under the gesture rule below; with `HostScroller` it sends
+  `SetScroller` whenever its place changes and follows `ScrollerMoved` for its own name. A scroll a scroll view took
+  goes to no view.
+- **Frames and wakes.** Before each frame the kit moves every scroll view's momentum on to the frame's time. Their
+  requests go out with the app's, and the kit asks the host for the earliest of their wakes, since a `WakeAt`
+  replaces the one before.
+- **Descriptions.** The views inside a scroll view are described where they are drawn, their rectangles clipped to
+  its rectangle; a view moved wholly out of it keeps a rectangle of no height at the edge it left by.
+- **A list** (`docs/design/components.md`, "The kit's views") is a scroll view whose content sets up only the rows
+  in view, and which moves its offset itself to reveal a row and to follow its keys.
+
+Rule 11 of `docs/architecture.md` holds: `cargo xtask check scroller-requests` keeps every crate but the kit crates,
+the adapters, the test-only crate and the tools from naming a host's scroller.
+
+## The kit's scroller under it
+
+`interface_kit::ScrollView` is one scrolled region as a control, which the scroll view holds and which the toolbar's
+row and the notebook view still hold directly. It hides which of the two ways the host scrolls, so the code above it
+reads one offset.
 
 ```rust
 pub struct ScrollView { /* private */ }

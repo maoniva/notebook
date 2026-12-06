@@ -9,8 +9,8 @@ use reactive_values::{
     CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
     take_in_answers,
 };
-use taffy::prelude::length;
 use taffy::TaffyTree;
+use taffy::prelude::length;
 
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
@@ -330,8 +330,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.tree.offer_to_wrapped(&event)
         };
         let taken_by_wrapped = outcome == EventOutcome::Handled;
-        let taken_by_scroller = (!taken_by_wrapped || is_about_the_app(&event))
-            && self.tree.offer_to_scrollers(&event);
+        let taken_by_scroller =
+            (!taken_by_wrapped || is_about_the_app(&event)) && self.tree.offer_to_scrollers(&event);
         if taken_by_scroller {
             outcome = EventOutcome::Handled;
         }
@@ -420,7 +420,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         for request in wrapped_requests {
             match request {
                 HostRequest::Frame => self.want_frame(),
-                HostRequest::WakeAt(at) => wake = Some(wake.map_or(at, |earlier: HostTime| earlier.min(at))),
+                HostRequest::WakeAt(at) => {
+                    wake = Some(wake.map_or(at, |earlier: HostTime| earlier.min(at)));
+                }
                 request => self.requests.request(request),
             }
         }
