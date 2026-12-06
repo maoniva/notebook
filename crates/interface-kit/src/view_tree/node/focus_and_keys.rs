@@ -2,7 +2,7 @@ use geometry::{Point, Rect, Size};
 use host_contract::{EventOutcome, KeyEvent, ScrollEvent};
 
 use crate::describing::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
+    ControlDescription, ControlDescriptions, ControlId, ControlState, Role,
 };
 use crate::keyboard_focus::presses_button;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
@@ -58,6 +58,13 @@ impl<A: Clone + 'static> Node<A> {
             .as_slice()
             .first()
             .map(|description| description.id)
+    }
+
+    /// The control of the first view, in tree order, that says it is the keyboard focus's main control.
+    pub fn main_control_id(&self) -> Option<ControlId> {
+        self.control_id()
+            .filter(|_| self.main_control)
+            .or_else(|| self.children.iter().find_map(Self::main_control_id))
     }
 
     /// Whether the view describes itself, so that the keyboard focus's main control is its own description.
@@ -234,7 +241,9 @@ impl<A: Clone + 'static> Node<A> {
                 label: (description.label)(),
                 value: description.value.as_ref().map(|value| value()),
                 rect: Rect::new(place, self.rect.size),
-                states: ControlStates::NONE.with_if(ControlState::Focused, id == focused),
+                states: description
+                    .states
+                    .with_if(ControlState::Focused, id == focused),
                 place_in_set: None,
                 problem: None,
             });

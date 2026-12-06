@@ -29,6 +29,33 @@ use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
 
+/// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
+/// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
+/// and the device pixels' scale.
+#[derive(Clone, Copy, Debug)]
+pub struct ParentPlace {
+    pub origin: Point,
+    pub in_layer: Point,
+    pub layer_drawn: Point,
+    pub shown: Rect,
+    pub scale: f32,
+}
+
+impl ParentPlace {
+    /// The place `by` further along, for a view placed by its parent rather than by the layout, as a list's row.
+    pub fn moved_by(self, by: Point) -> Self {
+        Self {
+            origin: sum(self.origin, by),
+            in_layer: sum(self.in_layer, by),
+            ..self
+        }
+    }
+}
+
+fn sum(point: Point, by: Point) -> Point {
+    Point::new(point.x + by.x, point.y + by.y)
+}
+
 /// The kit's side of one mounted view, kept between frames.
 pub struct Node<A> {
     pub(crate) name: &'static str,
@@ -61,6 +88,7 @@ pub struct Node<A> {
     part: u64,
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
+    main_control: bool,
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
@@ -187,6 +215,7 @@ impl<A: Clone + 'static> Node<A> {
             list,
             rows,
             shown_while_row_hovered,
+            main_control,
             scope,
             scope_owners,
             ..
@@ -243,6 +272,7 @@ impl<A: Clone + 'static> Node<A> {
             part: 0,
             hover_shown: values.hover_shown,
             root_size: None,
+            main_control,
             scope,
             layout_id: None,
             layout_children: Vec::new(),
@@ -323,16 +353,11 @@ impl<A: Clone + 'static> Node<A> {
         id
     }
 
-    /// Takes each view's place and size from the laid-out tree, under a parent at `parent_origin` in the app area and
-    /// at `parent_in_layer` in the layer the view is in, worked out from the layer's laid-out locations alone. A list
-    /// mounts the rows that show in `shown`, the part of the app area that shows, which a scroll view narrows.
-    pub fn read_layout(
-        &mut self,
-        layouts: &mut Layouts,
-        parent_origin: Point,
-        parent_in_layer: Point,
-        shown: Rect,
-    ) {
+    /// Takes each view's place and size from the laid-out tree, under its parent's place, and works out where it is
+    /// drawn: its place in its layer, worked out from the layer's laid-out locations alone and rounded to whole device
+    /// pixels, from where its layer is drawn. A list mounts the rows that show in the part of the app area that shows,
+    /// which a scroll view narrows.
+    pub fn read_layout(&mut self, layouts: &mut Layouts, parent: ParentPlace) {
         let id = self
             .layout_id
             .expect("a view is synced before it is laid out");
@@ -345,13 +370,11 @@ impl<A: Clone + 'static> Node<A> {
             layout.location.x + numbers.offset.x,
             layout.location.y + numbers.offset.y,
         );
-        self.rect = Rect::new(
-            Point::new(parent_origin.x + location.x, parent_origin.y + location.y),
-            size,
-        );
-        let in_layer = Point::new(
-            parent_in_layer.x + location.x,
-            parent_in_layer.y + location.y,
+        self.rect = Rect::new(sum(parent.origin, location), size);
+        let in_layer = sum(parent.in_layer, location);
+        self.drawn_place = sum(
+            parent.layer_drawn,
+            in_layer.rounded_to_device_pixels(parent.scale),
         );
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
         self.size.set(size);
@@ -361,20 +384,30 @@ impl<A: Clone + 'static> Node<A> {
                 .expect("a mounted view's layout node is in the layout tree");
             self.place_scroller(Size::new(laid_out.size.width, laid_out.size.height));
         }
-        let shown = if self.scroller.is_some() {
-            shown
-                .overlap(self.rect)
-                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
-        } else {
-            shown
+        let inside = ParentPlace {
+            origin: self.rect.origin,
+            in_layer: children_in_layer,
+            layer_drawn: if self.layering.declares_layer() {
+                self.drawn_place
+            } else {
+                parent.layer_drawn
+            },
+            shown: if self.scroller.is_some() {
+                parent
+                    .shown
+                    .overlap(self.rect)
+                    .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0)))
+            } else {
+                parent.shown
+            },
+            scale: parent.scale,
         };
         if self.rows.is_some() {
-            self.place_rows(layouts, shown, children_in_layer);
+            self.place_rows(layouts, inside);
             return;
         }
-        let origin = self.rect.origin;
         for child in &mut self.children {
-            child.read_layout(layouts, origin, children_in_layer, shown);
+            child.read_layout(layouts, inside);
         }
     }
 

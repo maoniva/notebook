@@ -5,7 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::describing::Role;
+use crate::describing::{ControlState, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
@@ -22,6 +22,7 @@ pub struct ViewDescription {
     pub role: Role,
     pub label: Box<dyn Fn() -> String>,
     pub value: Option<Box<dyn Fn() -> String>>,
+    pub states: ControlStates,
 }
 
 /// What a view that shows a component while a value is true keeps, to set the component up again later.
@@ -54,6 +55,7 @@ pub struct View<A> {
     pub(crate) list: Option<ListParts<A>>,
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
+    pub(crate) main_control: bool,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -90,6 +92,7 @@ impl<A> View<A> {
             list: None,
             rows: None,
             shown_while_row_hovered: false,
+            main_control: false,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -200,7 +203,31 @@ impl<A> View<A> {
             role,
             label: Box::new(move || label.read_with(Clone::clone)),
             value: None,
+            states: ControlStates::NONE,
         });
+        self
+    }
+
+    /// The described view said to be in `state` too, such as a destructive button.
+    ///
+    /// # Panics
+    ///
+    /// On a view not yet described with [`Self::describe`].
+    #[must_use]
+    pub fn describe_state(mut self, state: ControlState) -> Self {
+        let description = self
+            .description
+            .as_mut()
+            .expect("a view is described before its states are");
+        description.states = description.states.with(state);
+        self
+    }
+
+    /// The described view whose description is the keyboard focus's main control, where the focus starts and goes back
+    /// to, in place of the root's.
+    #[must_use]
+    pub const fn main_control(mut self) -> Self {
+        self.main_control = true;
         self
     }
 

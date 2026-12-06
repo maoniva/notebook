@@ -16,7 +16,7 @@ use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::layer::{FrameDrawing, LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
-use crate::view_tree::node::{Described, KeyTaken, Layouts, Node, compute_layout};
+use crate::view_tree::node::{Described, KeyTaken, Layouts, Node, ParentPlace, compute_layout};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -93,7 +93,10 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         });
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
-        let focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
+        let focus = KeyboardFocus::new(
+            tree.main_control_id()
+                .unwrap_or_else(|| ControlId::new(tree.name, 0)),
+        );
         Self {
             model: Some(model),
             values,
@@ -190,7 +193,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let stops = descriptions.as_slice();
         let main = self.focus.main();
         let first_inside_root = usize::from(self.tree.is_described());
-        for description in stops.iter().skip(first_inside_root) {
+        let main_is_the_root_s = main == ControlId::new(self.tree.name, 0);
+        for description in stops
+            .iter()
+            .skip(first_inside_root)
+            .filter(|_| main_is_the_root_s)
+        {
             debug_assert!(
                 description.id != main,
                 "a view inside the root describes the control `{}` part {}, the root's own id and the keyboard \
@@ -270,7 +278,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             .show_focus(focused, self.focus.shows() && focused != self.focus.main());
     }
 
-    fn lay_out(&mut self, area: Size) {
+    fn lay_out(&mut self, area: Size, scale: f32) {
         let root = self
             .tree
             .update_layout_tree(&mut self.layouts, self.frame_time);
@@ -289,9 +297,13 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let origin = Point::new(0.0, 0.0);
         self.tree.read_layout(
             &mut self.layouts,
-            origin,
-            origin,
-            Rect::new(origin, area),
+            ParentPlace {
+                origin,
+                in_layer: origin,
+                layer_drawn: origin,
+                shown: Rect::new(origin, area),
+                scale,
+            },
         );
     }
 
@@ -340,6 +352,9 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         self.show_focus();
         if revision() != revision_before {
             self.want_frame();
+            if let Some(state) = self.state {
+                self.lay_out(state.area.size, state.area.scale.0);
+            }
         }
         outcome
     }
@@ -351,7 +366,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         let state = self
             .state
             .expect("the host starts the app before asking for a frame");
-        self.lay_out(state.area.size);
+        self.lay_out(state.area.size, state.area.scale.0);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
         let frame = FrameDrawing {

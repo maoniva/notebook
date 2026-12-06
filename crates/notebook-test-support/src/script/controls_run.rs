@@ -186,7 +186,7 @@ impl ControlsRun {
                 ))
             }
             Expectation::DrawnAgain(expected) => {
-                let drawn: Vec<&str> = self.host.app().drawn_again().to_vec();
+                let drawn: Vec<&str> = self.host.app().drawn_again().iter().map(String::as_str).collect();
                 if drawn == *expected {
                     return Ok(());
                 }

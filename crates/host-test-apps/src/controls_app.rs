@@ -2,9 +2,14 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
     TextInputDocument,
 };
-use interface_kit::{ControlDescriptions, DescribesControls, KitApp, KitParts, View, wrapped};
+use std::collections::BTreeMap;
+
+use interface_kit::{
+    ControlDescriptions, DescribesControls, KitApp, KitParts, RowReveal, View, wrapped,
+};
 use reactive_values::Reactive;
 
+use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::views_page::{PANE_MOVE, ViewsAction, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
@@ -84,6 +89,9 @@ struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
     pane_moves: u16,
+    marked_row: Option<u64>,
+    revealed_row: Option<RowReveal>,
+    row_second_lines: BTreeMap<u64, String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +99,9 @@ struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
     pane_offset: Reactive<f32>,
+    rows: Reactive<Vec<ListPageRow>>,
+    marked_row: Reactive<Option<u64>>,
+    revealed_row: Reactive<Option<RowReveal>>,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -102,18 +113,45 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
+        rows: Reactive::new("list page rows", list_page_rows(&model.row_second_lines)),
+        marked_row: Reactive::new("marked row", model.marked_row),
+        revealed_row: Reactive::new("revealed row", model.revealed_row),
     }
 }
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
     values.pane_offset.set(pane_offset(model));
+    values
+        .rows
+        .set(list_page_rows(&model.row_second_lines));
+    values.marked_row.set(model.marked_row);
+    values.revealed_row.set(model.revealed_row);
 }
 
-const fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
+fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
     match action {
         ViewsAction::Pressed(button) => model.pressed = Some(button),
         ViewsAction::MovePane => model.pane_moves += 1,
+        ViewsAction::RowPressed(key) => {
+            model.marked_row = Some(key);
+            let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
+            model.revealed_row = Some(RowReveal { key, asked });
+        }
+        ViewsAction::RowActionPressed(key, action) => {
+            let label = match action {
+                ListPageRowAction::Pin => "Pin",
+                ListPageRowAction::Remove => "Remove",
+            };
+            model
+                .row_second_lines
+                .insert(key, format!("{label} pressed"));
+        }
+        ViewsAction::RowMenuWanted(key, at) => {
+            model
+                .row_second_lines
+                .insert(key, format!("Menu wanted at {} {}", at.x, at.y));
+        }
     }
     model
 }
@@ -126,13 +164,15 @@ fn root(values: ControlsValues) -> View<ViewsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Layer => layer_page(values.pane_offset),
+        ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
 
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
-/// It runs on the kit's app: the page of views is views, and every other page is one wrapped control.
+/// It runs on the kit's app: the pages of views and the list page are views, and every other page is one wrapped
+/// control.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
@@ -150,6 +190,9 @@ impl ControlsApp {
                     page,
                     pressed: None,
                     pane_moves: 0,
+                    marked_row: None,
+                    revealed_row: None,
+                    row_second_lines: BTreeMap::new(),
                 },
                 make_values,
                 stamp_values,
@@ -179,7 +222,7 @@ impl ControlsApp {
 
     /// The names of the views whose drawing ran for the last frame, in tree order.
     #[must_use]
-    pub fn drawn_again(&self) -> &[&'static str] {
+    pub fn drawn_again(&self) -> &[String] {
         self.kit.drawn_again()
     }
 }

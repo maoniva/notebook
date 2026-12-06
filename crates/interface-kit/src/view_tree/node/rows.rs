@@ -15,7 +15,7 @@ use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::list::{ListParts, ListSizes, RowReveal, RowSource, RowsParts};
 use crate::view_tree::node::scrolling::NodeScroller;
-use crate::view_tree::node::{Layouts, Node, compute_layout};
+use crate::view_tree::node::{Layouts, Node, ParentPlace, compute_layout};
 
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
@@ -285,13 +285,13 @@ impl<A> NodeList<A> {
 impl<A: Clone + 'static> Node<A> {
     /// Mounts the rows that show in `shown` and lets go of the rest, writes each row's data, and lays each out at the
     /// list's width less its sides and the row height, below the room above the first.
-    pub(super) fn place_rows(&mut self, layouts: &mut Layouts, shown: Rect, children_in_layer: Point) {
+    pub(super) fn place_rows(&mut self, layouts: &mut Layouts, inside: ParentPlace) {
         let Some(rows) = &self.rows else {
             return;
         };
         let source = Rc::clone(&rows.source);
         let sizes = rows.sizes;
-        let wanted = rows_in_view(sizes, source.count(), self.rect, shown);
+        let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
         let mut kept: HashMap<u64, Self> = self
             .children
             .drain(..)
@@ -314,19 +314,10 @@ impl<A: Clone + 'static> Node<A> {
             f32::mul_add(sizes.side_inset, -2.0, self.rect.size.width).max(0.0),
             sizes.row_height,
         );
-        let origin = self.rect.origin;
         for (index, row) in &mut placed {
             let top = pixels_from_f64(sizes.row_top(*index));
             row.lay_out_as_root(layouts, size);
-            row.read_layout(
-                layouts,
-                Point::new(origin.x + sizes.side_inset, origin.y + top),
-                Point::new(
-                    children_in_layer.x + sizes.side_inset,
-                    children_in_layer.y + top,
-                ),
-                shown,
-            );
+            row.read_layout(layouts, inside.moved_by(Point::new(sizes.side_inset, top)));
         }
         self.children = placed.into_iter().map(|(_, row)| row).collect();
     }

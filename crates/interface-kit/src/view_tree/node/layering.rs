@@ -70,6 +70,10 @@ impl NodeLayering {
         }
     }
 
+    pub const fn declares_layer(&self) -> bool {
+        self.kind.is_some()
+    }
+
     fn content_number_unchanged(&self) -> bool {
         self.content_number_before.is_some() && self.content_number_before == self.content_number
     }
