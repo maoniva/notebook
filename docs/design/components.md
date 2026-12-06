@@ -266,6 +266,19 @@ labels and `ControlId` stay as `docs/design/controls.md` gives them, so no scrip
   a child's place or a row's key. The content number is the newest stamp among the values the drawings inside the
   layer read. In Phase 3.2 the layers are the root, the content of a scrolled list and of a scroll view, the notebook
   view's content, each of the panes, and whatever is inside a running animation; every group is drawn straight through.
+- **Layers as built (#329).** `View::layer(LayerKind)` is the one function that declares a layer, of the kinds
+  `Root`, `ScrolledContent`, `NotebookView`, `Pane` and `Animation`, and the kit's app declares its root view a
+  `Root` layer. The key is an FNV-1a hash of the view's places from the root, so it holds across frames and when a
+  view is made again in the same place. The content number is the newest stamp among every view's size in the layer,
+  the group numbers of each view inside it but the layer's own, and the values read by the drawing of each view that
+  shows; a layer that holds a wrapped control takes a number above its last in every frame, since the control draws
+  again in every frame. Its covered rectangle is the union of the rectangles of the views in it that drew any item,
+  in the layer's own coordinates. A layer inside a layer is its own: the outer layer's number and check stop at it.
+- **Group numbers.** `View::group_numbers_from(property, fn)` gives a view's offset, scaling, turn and opacity
+  (`GroupNumbers`) as a derived value of their own, read when the tree is laid out. The offset moves the view, its
+  children and where it takes the pointer, so a move changes the group and not its layer's content number.
+- **What shows.** A view draws only while its rectangle meets the app area; its children are still visited, since
+  they may lie outside it.
 - **Slots.** A platform view slot names a view the host owns, where it goes and what clips it. A view whose subtree
   holds a slot gets no layer group; the root is the one layer group that may hold slots.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
@@ -303,8 +316,12 @@ by the ticket that builds it.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
   value again after each frame, panicking with the missed read, which fails the script. The scripts of the notebook run
   with it on once `NotebookApp` runs on the kit's app (#331). A script's time limit on a derived value reads a stopped
-  clock, so a slow machine fails no script; the limit is tested in `reactive-values`. The comparison of a layer group's
-  views with the last frame's comes with the layers (#329).
+  clock, so a slow machine fails no script; the limit is tested in `reactive-values`.
+- As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame
+  whose display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer
+  whose content number is the last frame's, its items, drawn again, and its place in the layer must equal the last
+  frame's, or the frame fails naming the view and its layer. Drawing the items again, not reading the kept ones, is
+  what lets the check catch a drawing that changed with nothing it read changing.
 - `expect drawn again` reads a record the kit keeps of which views' drawings ran for the last frame. It is the one
   record a script reads that no frame shows, since a view drawn again into the same display list looks the same.
 

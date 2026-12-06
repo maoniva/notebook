@@ -6,6 +6,7 @@ use host_contract::HitKind;
 use reactive_values::{ScopeId, ScopeOwner, current_scope_id, scope};
 
 use crate::theme::Theme;
+use crate::view_tree::layer::{GroupNumbers, LayerKind};
 use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::property::Property;
 use crate::view_tree::style::{Alignment, Style};
@@ -34,6 +35,8 @@ pub struct View<A> {
     pub(crate) press: Option<A>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
+    pub(crate) layer: Option<LayerKind>,
+    pub(crate) group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -61,6 +64,8 @@ impl<A> View<A> {
             press: None,
             hit_kind: None,
             shown_when: None,
+            layer: None,
+            group_numbers: None,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -116,6 +121,26 @@ impl<A> View<A> {
                 });
             }
         }));
+        self
+    }
+
+    /// The view declared a layer of `kind`: its group becomes a layer group, with a key from its place in the tree and
+    /// a content number that changes only when what its views draw changes. Every layer is declared here.
+    #[must_use]
+    pub const fn layer(mut self, kind: LayerKind) -> Self {
+        self.layer = Some(kind);
+        self
+    }
+
+    /// The view's group moved, scaled, turned and faded by the numbers a plain function gives of a property's value,
+    /// worked out apart from its drawing: a change moves the group and draws nothing again.
+    #[must_use]
+    pub fn group_numbers_from<T: 'static>(
+        mut self,
+        source: impl Property<T>,
+        numbers: fn(&T) -> GroupNumbers,
+    ) -> Self {
+        self.group_numbers = Some(Box::new(move || source.read_with(numbers)));
         self
     }
 

@@ -109,3 +109,12 @@ fn the_check_switch_skips_a_derived_value_not_read_since_the_last_write() {
     );
     assert_eq!(doubled.runs(), 1);
 }
+
+#[test]
+fn the_check_switch_says_whether_it_is_on() {
+    let before = reactive_values::check_switch();
+    set_check_switch(CheckSwitch::On);
+
+    assert_eq!(before, CheckSwitch::Off);
+    assert_eq!(reactive_values::check_switch(), CheckSwitch::On);
+}

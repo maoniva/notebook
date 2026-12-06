@@ -173,7 +173,7 @@ fn presses(values: Values) -> View<Action> {
     column(())
         .style(Style {
             placing: Placing::At(Point::new(0.0, 0.0)),
-            ..Style::COLUMN
+            ..sized(1.0, 1.0)
         })
         .draw_from(values.pressed, draw_presses)
 }

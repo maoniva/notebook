@@ -1,4 +1,5 @@
 mod kit_app;
+mod layer;
 mod leaf;
 mod node;
 mod property;
@@ -7,6 +8,7 @@ mod view;
 mod wrapped;
 
 pub use kit_app::{KitApp, KitParts};
+pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use property::Property;
 pub use style::{Alignment, Direction, Length, Placing, Style};

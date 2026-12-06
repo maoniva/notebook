@@ -1,16 +1,18 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, PointerButton, PointerEvent, PointerPhase, TextInputDocument,
 };
 use reactive_values::{
-    Reactive, ScopeOwner, check_derived_values, revision, scope, take_in_answers,
+    CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
+    take_in_answers,
 };
 use taffy::prelude::length;
 use taffy::{AvailableSpace, TaffyTree};
 
 use crate::describing::{ControlDescriptions, DescribesControls};
+use crate::view_tree::layer::{LayerContent, LayerKind, ROOT_PATH, check_layer_keys};
 use crate::view_tree::node::{Layouts, Node};
 use crate::view_tree::view::View;
 use crate::view_tree::wrapped::WrappedControl;
@@ -75,7 +77,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let ((values, frame_time, tree), root_scope) = scope("root", || {
             let values = make_values(&model);
             let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
-            let tree = Node::mount(root(values), frame_time);
+            let tree = Node::mount(root(values).layer(LayerKind::Root), frame_time, ROOT_PATH);
             (values, frame_time, tree)
         });
         let mut layouts = TaffyTree::new();
@@ -227,12 +229,22 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             .state
             .expect("the host starts the app before asking for a frame");
         self.lay_out(state.area.size);
+        let origin = Point::new(0.0, 0.0);
         let mut display_list = DisplayList::new();
-        display_list.push(DisplayItem::Group(
-            self.tree.group(state.area.scale.0, Point::new(0.0, 0.0)),
-        ));
+        display_list.push(DisplayItem::Group(self.tree.group(
+            state.area.scale.0,
+            origin,
+            Rect::new(origin, state.area.size),
+            &mut LayerContent::new(origin),
+        )));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
+        if check_switch() == CheckSwitch::On {
+            check_layer_keys(&display_list);
+            if let Err(moved) = self.tree.check_layer_items(None) {
+                panic!("{moved}");
+            }
+        }
         if let Err(missed) = check_derived_values() {
             panic!("{missed}");
         }

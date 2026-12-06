@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use drawing::{DisplayItem, DisplayList, Group};
+use drawing::{DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostTime, TextInputDocument,
@@ -11,12 +11,21 @@ use reactive_values::{
 use taffy::{NodeId, TaffyTree};
 
 use crate::describing::{ControlDescriptions, moved_to_place};
+use crate::view_tree::layer::{GroupNumbers, LayerContent, LayerKind, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
-use crate::view_tree::view::{ShownWhen, View};
+use crate::view_tree::view::{Look, ShownWhen, View};
 use crate::view_tree::wrapped::WrappedControl;
 
 pub type Layouts = TaffyTree<Size>;
+
+/// The layer a view is checked in: its name, its place in the app area, and whether its content number is the last
+/// frame's.
+pub struct CheckedLayer {
+    name: &'static str,
+    place: Point,
+    unchanged: bool,
+}
 
 /// The kit's side of one mounted view, kept between frames.
 pub struct Node<A> {
@@ -27,10 +36,20 @@ pub struct Node<A> {
     measured_size: Option<Size>,
     leaf: Option<Rc<dyn Leaf>>,
     wrapped: Option<Box<dyn WrappedControl>>,
+    looks: Rc<Vec<Look>>,
     drawing: Option<Derived<DisplayList>>,
     drawing_runs: u64,
     size: Reactive<Size>,
     hovered: Reactive<bool>,
+    frame_time: Reactive<HostTime>,
+    path: u64,
+    layer: Option<LayerKind>,
+    group_numbers: Option<Derived<GroupNumbers>>,
+    numbers: GroupNumbers,
+    shown: bool,
+    content_number_before: Option<u64>,
+    content_number: Option<u64>,
+    checked: Option<(Point, DisplayList)>,
     press: Option<A>,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
@@ -42,11 +61,7 @@ pub struct Node<A> {
     _scope_owners: Vec<ScopeOwner>,
 }
 
-fn draw_view(
-    looks: &[crate::view_tree::view::Look],
-    leaf: Option<&Rc<dyn Leaf>>,
-    context: &DrawContext,
-) -> DisplayList {
+fn draw_view(looks: &[Look], leaf: Option<&Rc<dyn Leaf>>, context: &DrawContext) -> DisplayList {
     let mut display_list = DisplayList::new();
     for look in looks {
         look(context, &mut display_list);
@@ -65,8 +80,8 @@ fn rounded_to_device_pixels(place: Point, scale: f32) -> Point {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    /// Mounts `view` and every view inside it, making each one's values in the scope it was built in.
-    pub fn mount(view: View<A>, frame_time: Reactive<HostTime>) -> Self {
+    /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
+    pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let View {
             name,
             style,
@@ -77,33 +92,41 @@ impl<A: Clone + 'static> Node<A> {
             press,
             hit_kind,
             shown_when,
+            layer,
+            group_numbers,
             scope,
             scope_owners,
             ..
         } = view;
         let children = children
             .into_iter()
-            .map(|child| Self::mount(child, frame_time))
+            .enumerate()
+            .map(|(place, child)| Self::mount(child, frame_time, child_path(path, place)))
             .collect();
-        let (size, hovered, measured, drawing) = set_up_in_scope_for_kit(scope, || {
-            let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
-            let hovered = Reactive::new_for_kit("view hovered", false);
-            let measured = leaf
-                .clone()
-                .map(|leaf| derived_for_kit(name, move || leaf.measure()));
-            let drawn_leaf = leaf.clone();
-            let drawing = wrapped.is_none().then(|| {
-                derived_for_kit(name, move || {
-                    let context = DrawContext {
-                        size: size.get(),
-                        hovered,
-                        frame_time,
-                    };
-                    draw_view(&looks, drawn_leaf.as_ref(), &context)
-                })
+        let looks = Rc::new(looks);
+        let drawn_looks = Rc::clone(&looks);
+        let (size, hovered, measured, drawing, group_numbers) =
+            set_up_in_scope_for_kit(scope, || {
+                let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
+                let hovered = Reactive::new_for_kit("view hovered", false);
+                let measured = leaf
+                    .clone()
+                    .map(|leaf| derived_for_kit(name, move || leaf.measure()));
+                let drawn_leaf = leaf.clone();
+                let drawing = wrapped.is_none().then(|| {
+                    derived_for_kit(name, move || {
+                        let context = DrawContext {
+                            size: size.get(),
+                            hovered,
+                            frame_time,
+                        };
+                        draw_view(&drawn_looks, drawn_leaf.as_ref(), &context)
+                    })
+                });
+                let group_numbers =
+                    group_numbers.map(|numbers| derived_for_kit("group numbers", numbers));
+                (size, hovered, measured, drawing, group_numbers)
             });
-            (size, hovered, measured, drawing)
-        });
         Self {
             name,
             style,
@@ -112,10 +135,20 @@ impl<A: Clone + 'static> Node<A> {
             measured_size: None,
             leaf,
             wrapped,
+            looks,
             drawing,
             drawing_runs: 0,
             size,
             hovered,
+            frame_time,
+            path,
+            layer,
+            group_numbers,
+            numbers: GroupNumbers::NONE,
+            shown: false,
+            content_number_before: None,
+            content_number: None,
+            checked: None,
             press,
             hit_kind,
             shown_when,
@@ -135,7 +168,8 @@ impl<A: Clone + 'static> Node<A> {
         let shown = (shown_when.shown)();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
-            self.children.push(Self::mount(view, frame_time));
+            self.children
+                .push(Self::mount(view, frame_time, child_path(self.path, 0)));
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts);
         }
@@ -204,10 +238,13 @@ impl<A: Clone + 'static> Node<A> {
             .layout(id)
             .expect("a mounted view's layout node is in the layout tree");
         let size = Size::new(layout.size.width, layout.size.height);
+        self.numbers = self
+            .group_numbers
+            .map_or(GroupNumbers::NONE, |numbers| numbers.get());
         self.rect = Rect::new(
             Point::new(
-                parent_origin.x + layout.location.x,
-                parent_origin.y + layout.location.y,
+                parent_origin.x + layout.location.x + self.numbers.offset.x,
+                parent_origin.y + layout.location.y + self.numbers.offset.y,
             ),
             size,
         );
@@ -218,27 +255,130 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The view's group, with its own drawing and its children's groups. Its place in the app area is rounded to whole
+    /// The view's group, with its own drawing if it shows in `shown_area` and its children's groups, adding to the
+    /// content of the layer it is in, or of its own if it declares one. Its place in the app area is rounded to whole
     /// device pixels, and the group's offset is what moves it there from its parent's rounded place.
-    pub fn group(&mut self, scale: f32, parent_place: Point) -> Group {
+    pub fn group(
+        &mut self,
+        scale: f32,
+        parent_place: Point,
+        shown_area: Rect,
+        content: &mut LayerContent,
+    ) -> Group {
         let place = rounded_to_device_pixels(self.rect.origin, scale);
         self.drawn_place = place;
-        let mut items = if let Some(drawing) = self.drawing {
-            drawing.get()
+        if self.layer.is_none() {
+            if let Some(numbers) = self.group_numbers {
+                content.note_stamp(numbers.changed_at());
+            }
+            return self.group_in_layer(scale, parent_place, shown_area, content);
+        }
+        let mut own = LayerContent::new(place);
+        let group = self.group_in_layer(scale, parent_place, shown_area, &mut own);
+        let content_number = own.content_number(self.content_number);
+        self.content_number_before = self.content_number;
+        self.content_number = Some(content_number);
+        group.layered(Layer {
+            key: self.path,
+            content_number,
+            covered: own.covered(),
+        })
+    }
+
+    fn group_in_layer(
+        &mut self,
+        scale: f32,
+        parent_place: Point,
+        shown_area: Rect,
+        content: &mut LayerContent,
+    ) -> Group {
+        let place = self.drawn_place;
+        content.note_stamp(self.size.changed_at());
+        self.shown = self.rect.overlap(shown_area).is_some();
+        let mut items = if !self.shown {
+            DisplayList::new()
+        } else if let Some(drawing) = self.drawing {
+            let items = drawing.get();
+            content.note_stamp(drawing.newest_read_stamp());
+            items
         } else if let Some(wrapped) = &mut self.wrapped {
+            content.holds_wrapped = true;
             let mut display_list = DisplayList::new();
             wrapped.draw(&mut display_list);
             display_list
         } else {
             DisplayList::new()
         };
-        for child in &mut self.children {
-            items.push(DisplayItem::Group(child.group(scale, place)));
+        if !items.items().is_empty() {
+            content.cover(place, self.rect.size);
         }
-        Group::new(items).moved(Vector::new(
-            place.x - parent_place.x,
-            place.y - parent_place.y,
-        ))
+        for child in &mut self.children {
+            items.push(DisplayItem::Group(
+                child.group(scale, place, shown_area, content),
+            ));
+        }
+        Group::new(items)
+            .moved(Vector::new(
+                place.x - parent_place.x,
+                place.y - parent_place.y,
+            ))
+            .scaled(self.numbers.scaling)
+            .turned(self.numbers.turn)
+            .faded(self.numbers.opacity)
+    }
+
+    /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,
+    /// drawn again, and its place in the layer must equal the last frame's. A view that came into sight or left it is
+    /// not compared, and a wrapped control's layer takes a new number in every frame.
+    ///
+    /// # Errors
+    ///
+    /// The first view, in tree order, whose items or place differ, named with its layer.
+    pub fn check_layer_items(&mut self, layer: Option<&CheckedLayer>) -> Result<(), String> {
+        let own;
+        let layer = if self.layer.is_some() {
+            own = CheckedLayer {
+                name: self.name,
+                place: self.drawn_place,
+                unchanged: self.content_number_before.is_some()
+                    && self.content_number_before == self.content_number,
+            };
+            Some(&own)
+        } else {
+            layer
+        };
+        match layer {
+            Some(layer) if self.shown && self.drawing.is_some() => {
+                let context = DrawContext {
+                    size: self.size.get(),
+                    hovered: self.hovered,
+                    frame_time: self.frame_time,
+                };
+                let drawn = (
+                    Point::new(
+                        self.drawn_place.x - layer.place.x,
+                        self.drawn_place.y - layer.place.y,
+                    ),
+                    draw_view(&self.looks, self.leaf.as_ref(), &context),
+                );
+                if layer.unchanged
+                    && let Some(last) = &self.checked
+                    && *last != drawn
+                {
+                    return Err(format!(
+                        "the view `{}` drew other items, or moved, in the layer `{}`, whose content number did not \
+                         change: a read went untracked",
+                        self.name, layer.name
+                    ));
+                }
+                self.checked = Some(drawn);
+            }
+            _ => self.checked = None,
+        }
+        for child in &mut self.children {
+            child.check_layer_items(layer)?;
+        }
+        Ok(())
     }
 
     /// Adds the names of the views whose drawing ran since the last time it was asked, in tree order.

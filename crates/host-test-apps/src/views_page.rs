@@ -1,5 +1,9 @@
-use geometry::Insets;
-use interface_kit::{Alignment, Length, Style, TextLook, View, button, column, row, text};
+use drawing::{DisplayItem, DisplayList};
+use geometry::{Insets, Point, Rect, Vector};
+use interface_kit::{
+    Alignment, DrawContext, GroupNumbers, LayerKind, Length, Placing, Style, TextLook, Theme, View,
+    button, column, row, text,
+};
 use reactive_values::{Reactive, Readable, derived};
 
 /// A button of the page of views.
@@ -16,7 +20,12 @@ pub enum ViewsButton {
 pub enum ViewsAction {
     /// A button was pressed.
     Pressed(ViewsButton),
+    /// The pane of the layer page moves right by [`PANE_MOVE`].
+    MovePane,
 }
+
+/// How far right a press of the layer page's button moves its pane.
+pub const PANE_MOVE: f32 = 40.0;
 
 const BUTTON_STYLE: Style = Style {
     width: Length::Fixed(100.0),
@@ -60,4 +69,43 @@ pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
         align_children: Alignment::Start,
         ..Style::COLUMN
     })
+}
+
+fn pane_numbers(offset: &f32) -> GroupNumbers {
+    GroupNumbers {
+        offset: Vector::new(*offset, 0.0),
+        ..GroupNumbers::NONE
+    }
+}
+
+fn fill_pane(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: Theme::LIGHT.row_fill,
+    });
+}
+
+/// The layer page: a button that moves a pane, which declares a layer, by its group's offset alone.
+pub fn layer_page(pane_offset: Reactive<f32>) -> View<ViewsAction> {
+    column((
+        button("Move")
+            .named("move button")
+            .style(Style {
+                placing: Placing::At(Point::new(20.0, 20.0)),
+                ..BUTTON_STYLE
+            })
+            .on_press(ViewsAction::MovePane),
+        column((text(TextLook::WORDS, "Pane").named("pane words"),))
+            .named("pane")
+            .style(Style {
+                placing: Placing::At(Point::new(20.0, 60.0)),
+                width: Length::Fixed(160.0),
+                height: Length::Fixed(80.0),
+                padding: Insets::new(12.0, 12.0, 12.0, 12.0),
+                ..Style::COLUMN
+            })
+            .draw(fill_pane)
+            .layer(LayerKind::Pane)
+            .group_numbers_from(pane_offset, pane_numbers),
+    ))
 }

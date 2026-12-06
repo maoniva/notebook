@@ -22,6 +22,12 @@ pub fn set_check_switch(switch: CheckSwitch) {
     CHECK_SWITCH.set(switch);
 }
 
+/// Whether the check switch of this thread's graph is on.
+#[must_use]
+pub fn check_switch() -> CheckSwitch {
+    CHECK_SWITCH.get()
+}
+
 /// A derived value whose kept result differs from working it out again: one of its reads went untracked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissedRead {
