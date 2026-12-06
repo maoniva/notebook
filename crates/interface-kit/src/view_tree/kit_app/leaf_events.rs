@@ -87,12 +87,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             .focused_leaf(focused)
             .and_then(|(leaf, _)| leaf.text_input_content_type());
         let taking = content_type.map(|_| focused);
-        if taking == self.text_input_leaf {
+        if taking == self.text_input_control {
             return;
         }
         self.take_written_text_input();
-        if let Some(left) = self.text_input_leaf {
-            self.end_composition_of(left);
+        if let Some(leaving) = self.text_input_control {
+            self.end_composition_of(leaving);
             self.requests
                 .request(HostRequest::TextInput(TextInputRequest::Stop));
         }
@@ -103,12 +103,12 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                     scroller: None,
                 }));
         }
-        self.text_input_leaf = taking;
+        self.text_input_control = taking;
         self.lent_document = None;
     }
 
-    fn end_composition_of(&mut self, left: ControlId) {
-        let Some((leaf, place)) = self.tree.focused_leaf(left) else {
+    fn end_composition_of(&mut self, leaving: ControlId) {
+        let Some((leaf, place)) = self.tree.focused_leaf(leaving) else {
             return;
         };
         let composing = leaf.text_input().is_some_and(|mut document| {

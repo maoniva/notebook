@@ -157,7 +157,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn key(&self, key: &KeyEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
-        self.take_event(context, |field, host| field.take_key(key, host))
+        self.take_event(context, |field, _| field.take_key(key))
     }
 
     fn pointer(
@@ -172,7 +172,7 @@ impl<A: 'static> Leaf<A> for TextFieldLeaf<A> {
     }
 
     fn text_command(&self, command: TextCommand, context: &mut LeafContext<'_, A>) -> EventOutcome {
-        self.take_event(context, |field, host| field.take_command(command, host))
+        self.take_event(context, |field, _| field.take_command(command))
     }
 
     fn takes_focus(&self) -> bool {

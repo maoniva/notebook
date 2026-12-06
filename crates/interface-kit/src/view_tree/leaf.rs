@@ -128,8 +128,9 @@ pub trait Leaf<A>: 'static {
         None
     }
 
-    /// Takes in what the host wrote to its text input document since the kit lent it, such as by sending an edit;
-    /// the kit calls it when the host next takes the app's requests.
+    /// Takes in what the host wrote to its text input document since the kit lent it, or the end of its composition
+    /// when the focus leaves it, such as by sending an edit. The kit calls it when the host next takes the app's
+    /// requests or sends an event, before the focus moves off it, and once it ended the leaf's composition.
     fn text_input_written(&self, context: &mut LeafContext<'_, A>) {
         let _ = context;
     }

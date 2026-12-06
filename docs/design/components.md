@@ -251,7 +251,7 @@ app area's size.
   focused control, or the root while the focus is on an undescribed main control: its leaf, then its `on_key`, then,
   for Return or Space, its press; then up through the views around it, each its leaf and then its `on_key`; then to
   `other_events`. Since the focus's own keys come first, as in `notebook-app` today, a focused leaf never sees Tab or
-  Left and Right in a group of buttons. Escape is the exception (#333): it goes to the views first, and gives the
+  Left and Right in a group of buttons. Escape is the exception: it goes to the views first, and gives the
   focus back to the main control only when none took it, so a text field cancels with it and keeps the focus. A view
   marked `focused_at_start` has the focus when the app starts. A control inside a text field, such as its clear
   button, is no stop of the focus: the pointer alone reaches it, as on the platforms. A key the focused view took draws the focus.

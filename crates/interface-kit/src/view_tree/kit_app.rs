@@ -68,7 +68,7 @@ pub struct KitApp<M, V, A> {
     focus: KeyboardFocus,
     requests: KitRequests<A>,
     pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
-    text_input_leaf: Option<ControlId>,
+    text_input_control: Option<ControlId>,
     lent_document: Option<LeafDocument<A>>,
     drawn_again: Vec<&'static str>,
     root_scope: ScopeOwner,
@@ -124,7 +124,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
             focus,
             requests: KitRequests::new(),
             pointer_holder: None,
-            text_input_leaf: None,
+            text_input_control: None,
             lent_document: None,
             drawn_again: Vec::new(),
             root_scope,
@@ -350,8 +350,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
             self.requests.send(action);
             outcome = EventOutcome::Handled;
         }
-        self.apply_sent_actions();
         self.follow_text_input();
+        self.apply_sent_actions();
         self.show_focus();
         if revision() != revision_before {
             self.want_frame();

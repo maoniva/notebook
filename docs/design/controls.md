@@ -190,7 +190,8 @@ focused text field's document, or `None`.
   inside it;
 - the `TextArea`.
 
-A list row, a menu item, a day and a button inside a row are not stops of their own.
+A list row, a menu item, a day, a button inside a row and a text field's clear button are not stops of their own: the
+pointer alone reaches the clear button, as on the platforms.
 
 **Which keys move it.**
 

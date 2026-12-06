@@ -305,24 +305,23 @@ impl TextField {
             HostEventKind::Pointer(pointer) => {
                 self.take_pointer(pointer, event.time, host.double_click_interval)
             }
-            HostEventKind::Key(key) if self.focused => self.take_key(key, host),
-            HostEventKind::TextCommand(command) if self.focused => {
-                self.take_command(*command, host)
-            }
+            HostEventKind::Key(key) if self.focused => self.take_key(key),
+            HostEventKind::TextCommand(command) if self.focused => self.take_command(*command),
             _ => TextFieldResponse::default(),
         }
     }
 
-    fn take_key(&mut self, key: &KeyEvent, host: FieldHost) -> TextFieldResponse {
-        self.set_host(host);
+    fn take_key(&mut self, key: &KeyEvent) -> TextFieldResponse {
+        let Some(host) = self.host else {
+            return TextFieldResponse::default();
+        };
         let Some(edit) = editing::edit_for_key(key, host.key_conventions) else {
             return TextFieldResponse::default();
         };
         self.apply(edit)
     }
 
-    fn take_command(&mut self, command: TextCommand, host: FieldHost) -> TextFieldResponse {
-        self.set_host(host);
+    fn take_command(&mut self, command: TextCommand) -> TextFieldResponse {
         self.apply(editing::edit_for_command(command))
     }
 

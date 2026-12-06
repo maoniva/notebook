@@ -1,6 +1,6 @@
 # An input method composes in the kit's text field through its text input document, as in a note: the composing
-# text is in the field's text, underlined, until it is committed. A line break typed, composed or pasted becomes a
-# space, since the field is one line. Select all, cut, copy and paste go through the host's clipboard as plain text.
+# text is in the field's text, underlined, until it is committed, and the input method deletes text around the
+# caret. A line break typed, composed or pasted becomes a space, since the field is one line. Select all, cut, copy and paste go through the host's clipboard as plain text.
 controls field
 host linux desktop
 app area 400 by 300
