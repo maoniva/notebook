@@ -4,8 +4,10 @@ mod layer;
 mod leaf;
 mod leaf_context;
 mod leaf_document;
+mod list;
 mod node;
 mod property;
+mod scrolled;
 mod style;
 mod view;
 mod wrapped;
@@ -15,7 +17,9 @@ pub use layer::{GroupNumbers, LayerKind};
 pub use leaf::with_kit_fonts;
 pub use leaf::{DrawContext, Leaf, TextLook};
 pub use leaf_context::LeafContext;
+pub use list::{ListLook, ListRows, RowReveal, list, rows_as_f64};
 pub use property::Property;
+pub use scrolled::{ScrollViewOptions, scroll_view};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
     Children, View, animation, button, column, component, leaf, row, shown_when, text, wrapped,

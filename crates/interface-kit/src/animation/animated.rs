@@ -8,18 +8,29 @@ use crate::view_tree::Property;
 
 thread_local! {
     static FRAME_TIME: Cell<Option<Reactive<HostTime>>> = const { Cell::new(None) };
+    static EVENT_TIME: Cell<Option<(Reactive<HostTime>, HostTime)>> = const { Cell::new(None) };
 }
 
-/// Makes `frame_time` the frame's time that animated values made from now on read: a kit app's own, set before its
-/// set-up and each of its events and frames.
-pub fn set_current_frame_time(frame_time: Reactive<HostTime>) {
+/// Makes `frame_time` the frame's time that animated values made from now on read, and `now` the time of the event or
+/// frame being handled: a kit app's own, set before its set-up and each of its events and frames. A move that an event
+/// starts starts at the event's time, though the frame's time, which changes only with a frame, is earlier.
+pub fn set_current_frame_time(frame_time: Reactive<HostTime>, now: HostTime) {
     FRAME_TIME.set(Some(frame_time));
+    EVENT_TIME.set(Some((frame_time, now)));
 }
 
 fn current_frame_time() -> Reactive<HostTime> {
     FRAME_TIME.get().expect(
         "an animated value is made inside a kit app's set-up, which gives it the frame's time",
     )
+}
+
+fn start_time(frame_time: Reactive<HostTime>) -> HostTime {
+    let frame = frame_time.get();
+    match EVENT_TIME.get() {
+        Some((of, now)) if of == frame_time && now > frame => now,
+        _ => frame,
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,7 +123,7 @@ impl FollowedGoal {
             _ => None,
         };
         if let_go.is_some() || following.seen_goal != Some(self.goal) {
-            let time = self.frame_time.get();
+            let time = start_time(self.frame_time);
             let (from, speed) = let_go.unwrap_or_else(|| {
                 if following.resting {
                     (animated_move.goal(), 0.0)

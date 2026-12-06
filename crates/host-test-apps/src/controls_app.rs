@@ -2,13 +2,17 @@ use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
     TextInputDocument,
 };
+use std::collections::BTreeMap;
+
+use geometry::Point;
 use interface_kit::{
-    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, View, wrapped,
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, RowReveal, View, wrapped,
 };
 use reactive_values::Reactive;
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::field_page::{field_page, finish_words_for};
+use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
@@ -96,7 +100,7 @@ impl ControlsPage {
     }
 }
 
-/// What the pages of views do.
+/// What the pages made of views do: the page of views, the layer page, the field page, the list page and the animation page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
@@ -107,6 +111,12 @@ pub enum ControlsAction {
     FieldFinished(FieldEnd),
     /// The pane of the layer page moves right by [`PANE_MOVE`].
     MovePane,
+    /// A row of the list page, by its key, was pressed, or Return or Space pressed on it.
+    RowPressed(u64),
+    /// One of the actions of a row of the list page was pressed.
+    RowActionPressed(u64, ListPageRowAction),
+    /// A secondary press on a row of the list page asks for its menu at a point of the app area.
+    RowMenuWanted(u64, Point),
     /// Something on the animation page.
     Animation(AnimationAction),
 }
@@ -118,6 +128,9 @@ struct ControlsModel {
     field_text: String,
     finish_words: String,
     pane_moves: u16,
+    marked_row: Option<u64>,
+    revealed_row: Option<RowReveal>,
+    row_second_lines: BTreeMap<u64, String>,
     animation: AnimationGoals,
 }
 
@@ -127,6 +140,9 @@ struct ControlsValues {
     pressed: Reactive<Option<ViewsButton>>,
     finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
+    rows: Reactive<Vec<ListPageRow>>,
+    marked_row: Reactive<Option<u64>>,
+    revealed_row: Reactive<Option<RowReveal>>,
     animation: AnimationValues,
 }
 
@@ -140,6 +156,9 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         pressed: Reactive::new("pressed button", model.pressed),
         finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
+        rows: Reactive::new("list page rows", list_page_rows(&model.row_second_lines)),
+        marked_row: Reactive::new("marked row", model.marked_row),
+        revealed_row: Reactive::new("revealed row", model.revealed_row),
         animation: AnimationValues::new(&model.animation),
     }
 }
@@ -148,6 +167,9 @@ fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
     values.finish_words.set(model.finish_words.clone());
     values.pane_offset.set(pane_offset(model));
+    values.rows.set(list_page_rows(&model.row_second_lines));
+    values.marked_row.set(model.marked_row);
+    values.revealed_row.set(model.revealed_row);
     values.animation.stamp(&model.animation);
 }
 
@@ -159,6 +181,25 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
             model.finish_words = finish_words_for(end, &model.field_text);
         }
         ControlsAction::MovePane => model.pane_moves += 1,
+        ControlsAction::RowPressed(key) => {
+            model.marked_row = Some(key);
+            let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
+            model.revealed_row = Some(RowReveal { key, asked });
+        }
+        ControlsAction::RowActionPressed(key, action) => {
+            let label = match action {
+                ListPageRowAction::Pin => "Pin",
+                ListPageRowAction::Remove => "Remove",
+            };
+            model
+                .row_second_lines
+                .insert(key, format!("{label} pressed"));
+        }
+        ControlsAction::RowMenuWanted(key, at) => {
+            model
+                .row_second_lines
+                .insert(key, format!("Menu wanted at {} {}", at.x, at.y));
+        }
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
     }
     model
@@ -173,6 +214,7 @@ fn root(values: ControlsValues) -> View<ControlsAction> {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
+        ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         ControlsPage::Animation => animation_page(values.animation),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
@@ -180,7 +222,8 @@ fn root(values: ControlsValues) -> View<ControlsAction> {
 
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
-/// It runs on the kit's app: the page of views and the field page are views, and every other page is one wrapped
+/// It runs on the kit's app: the page of views, the field page and the list page are views, and every other page is
+/// one wrapped
 /// control.
 #[derive(Debug)]
 pub struct ControlsApp {
@@ -201,6 +244,9 @@ impl ControlsApp {
                     field_text: String::new(),
                     finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
+                    marked_row: None,
+                    revealed_row: None,
+                    row_second_lines: BTreeMap::new(),
                     animation: AnimationGoals::START,
                 },
                 make_values,
@@ -220,7 +266,7 @@ impl ControlsApp {
 
     /// The names of the views whose drawing ran for the last frame, in tree order.
     #[must_use]
-    pub fn drawn_again(&self) -> &[&'static str] {
+    pub fn drawn_again(&self) -> &[String] {
         self.kit.drawn_again()
     }
 }

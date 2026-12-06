@@ -13,6 +13,8 @@ mod menu;
 mod pressing;
 mod row_layout;
 mod scroll_view;
+mod scrolled_list;
+mod scrolled_views;
 mod scrolling;
 mod sidebar_strip;
 mod sidebar_swipe;

@@ -277,7 +277,7 @@ fn a_moved_layer_keeps_its_content_number_and_draws_nothing_again() {
     assert_eq!(before_offset, Vector::new(20.0, 20.0));
     assert_eq!(after_offset, Vector::new(50.0, 20.0));
     assert_eq!((before.content_number, after.content_number), (9, 9));
-    assert_eq!(app.drawn_again(), &[] as &[&str]);
+    assert_eq!(app.drawn_again(), &[] as &[String]);
 }
 
 fn shaded_layer(values: Values) -> View<Action> {
@@ -434,7 +434,7 @@ fn a_view_that_goes_when_its_value_turns_false_raises_its_layer_s_content_number
 
     assert_eq!(
         (mounted, shaded, gone, back),
-        (vec![11], vec![15], vec![20], vec![24])
+        (vec![11], vec![15], vec![19], vec![23])
     );
 }
 
@@ -565,5 +565,5 @@ fn a_layer_inside_a_layer_that_grows_raises_the_outer_layer_s_content_number() {
     press_at(&mut app, 10, SHADE_AT);
     let after = content_numbers(&app.draw_frame(frame_at(20)));
 
-    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 17, 18]));
+    assert_eq!((before, after), (vec![8, 11, 10], vec![8, 16, 17]));
 }

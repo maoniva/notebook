@@ -27,9 +27,17 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        self.tree.set_hovered(point);
-        let pressed =
-            pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary);
+        self.tree.set_hovered(point, false);
+        let down = pointer.phase == PointerPhase::Down;
+        if down
+            && pointer.button == Some(PointerButton::Secondary)
+            && !taken_by_wrapped
+            && let Some(action) = self.tree.menu_at(pointer.position)
+        {
+            self.requests.send(action);
+            return true;
+        }
+        let pressed = down && pointer.button == Some(PointerButton::Primary);
         let Some(point) = point.filter(|_| pressed) else {
             return self.pointer_to_holder(pointer, time);
         };

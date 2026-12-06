@@ -195,17 +195,7 @@ impl ControlsRun {
                     said(composing)
                 ))
             }
-            Expectation::DrawnAgain(expected) => {
-                let drawn: Vec<&str> = self.host.app().drawn_again().to_vec();
-                if drawn == *expected {
-                    return Ok(());
-                }
-                Err(format!(
-                    "expected {}, but the last frame drew {}",
-                    said_drawn_again(expected),
-                    said_drawn_again(&drawn)
-                ))
-            }
+            Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             _ => Err(not_on_a_page()),
         }
@@ -224,6 +214,18 @@ impl ControlsRun {
         Err(format!(
             "expected other layer groups, but the last frame's say: expect layer groups covering {}",
             written.join(", ")
+        ))
+    }
+
+    fn check_drawn_again(&self, expected: &[String]) -> Result<(), String> {
+        let drawn = self.host.app().drawn_again();
+        if drawn == expected {
+            return Ok(());
+        }
+        Err(format!(
+            "expected {}, but the last frame drew {}",
+            said_drawn_again(expected),
+            said_drawn_again(drawn)
         ))
     }
 

@@ -1,3 +1,4 @@
+use crate::view_tree::rows_as_f64;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
@@ -453,10 +454,6 @@ type ListLooks = (
     Option<usize>,
     Option<usize>,
 );
-
-fn rows_as_f64(rows: usize) -> f64 {
-    f64::from(u32::try_from(rows).unwrap_or(u32::MAX))
-}
 
 fn rows_from(number: f64) -> usize {
     geometry::whole_count_nearest(number)
