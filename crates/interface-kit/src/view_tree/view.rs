@@ -5,7 +5,7 @@ use geometry::{Insets, Point, Rect};
 use host_contract::{Haptic, HitKind, KeyEvent};
 use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_for_kit, scope};
 
-use crate::animation::{Animated, AnimatedState, Axis, Glide, Motion, Release};
+use crate::animation::{Animated, Axis, Glide, Motion, Release};
 use crate::describing::Role;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
@@ -166,13 +166,18 @@ impl<A> View<A> {
 
     /// The view declared a layer of `kind`: its group becomes a layer group, with a key from its place in the tree and
     /// a content number that changes only when what its views draw changes. Every layer is declared here. The kit's
-    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared.
+    /// app declares its root view a [`LayerKind::Root`] layer, in place of any kind the root declared. Panics on a view
+    /// that also glides or is an animation view, whose layer comes and goes with its motion.
     #[must_use]
     pub const fn layer(self, kind: LayerKind) -> Self {
         self.declare_layer(kind, None)
     }
 
     const fn declare_layer(mut self, kind: LayerKind, running: Option<Derived<bool>>) -> Self {
+        assert!(
+            self.layer_while.is_none() && (running.is_none() || self.layer.is_none()),
+            "a view declares one layer, and one that comes and goes with its motion declares no other"
+        );
         self.layer = Some(kind);
         self.layer_while = running;
         self
@@ -201,7 +206,7 @@ impl<A> View<A> {
 
     /// The view gliding by `motion` to where layout puts it: when layout moves it, it is drawn where it was and its
     /// group's offset takes it to its new place, drawing nothing again, with a layer of the kind
-    /// [`LayerKind::Animation`] declared while it glides.
+    /// [`LayerKind::Animation`] declared while it glides. Panics on a view that declared a layer already.
     #[must_use]
     pub fn glides(mut self, motion: Motion) -> Self {
         let glide = Glide::new(motion);
@@ -424,7 +429,7 @@ pub fn animation<A>(
         .declare_layer(
             LayerKind::Animation,
             Some(derived_for_kit("animation runs", move || {
-                value.state() != AnimatedState::Still
+                value.is_running()
             })),
         )
 }

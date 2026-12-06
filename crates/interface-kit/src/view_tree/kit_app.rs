@@ -12,7 +12,7 @@ use reactive_values::{
 use taffy::prelude::length;
 use taffy::{AvailableSpace, TaffyTree};
 
-use crate::animation::set_frame_time_for_set_up;
+use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::dragging::Dragging;
@@ -89,7 +89,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         } = parts;
         let ((values, frame_time, scale, tree), root_scope) = scope("root", || {
             let frame_time = Reactive::new_for_kit("frame time", HostTime::default());
-            set_frame_time_for_set_up(frame_time);
+            set_current_frame_time(frame_time);
             let values = make_values(&model);
             let scale = Reactive::new_for_kit("device pixel scale", 1.0_f32);
             let tree = Node::mount(root(values).layer(LayerKind::Root), frame_time, ROOT_PATH);
@@ -356,7 +356,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
 
 impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
-        set_frame_time_for_set_up(self.frame_time);
+        set_current_frame_time(self.frame_time);
         let revision_before = revision();
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.state = Some(*state);
@@ -393,7 +393,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        set_frame_time_for_set_up(self.frame_time);
+        set_current_frame_time(self.frame_time);
         self.frame_time.set(request.time);
         self.tree.advance_wrapped(request.time);
         let state = self

@@ -1,6 +1,6 @@
 # On the animation page, a drag holds the box where it shows and moves it with the pointer, asking for no frame while
 # the pointer is still; let go at 1,875 pixels a second, a coast from there would rest past the far end, so the box
-# springs to its far end, carrying the pointer's speed past it before it settles there. The coasting box, let go at
+# springs to its far end, carrying the pointer's speed 2 past it before it settles there. The coasting box, let go at
 # 625 pixels a second, coasts on to where that speed takes it, 203 further.
 controls animation
 host linux desktop
@@ -31,6 +31,9 @@ expect drawn in 0 70 400 by 40 fill row fill 179 70 60 by 40 and no others
 wait 100 ms
 refresh
 expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
+wait 50 ms
+refresh
+expect drawn in 0 70 400 by 40 fill row fill 222 70 60 by 40 and no others
 repeat until no frame, wait 16 ms, refresh
 expect drawn in 0 70 400 by 40 fill row fill 220 70 60 by 40 and no others
 expect layer groups covering 20 20 352 by 258

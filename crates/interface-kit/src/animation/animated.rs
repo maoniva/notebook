@@ -3,7 +3,7 @@ use std::cell::Cell;
 use host_contract::HostTime;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
-use crate::animation::motion::{Goal, Segment};
+use crate::animation::motion::{AnimatedMove, Goal};
 use crate::view_tree::Property;
 
 thread_local! {
@@ -12,11 +12,11 @@ thread_local! {
 
 /// Makes `frame_time` the frame's time that animated values made from now on read: a kit app's own, set before its
 /// set-up and each of its events and frames.
-pub fn set_frame_time_for_set_up(frame_time: Reactive<HostTime>) {
+pub fn set_current_frame_time(frame_time: Reactive<HostTime>) {
     FRAME_TIME.set(Some(frame_time));
 }
 
-fn frame_time_for_set_up() -> Reactive<HostTime> {
+fn current_frame_time() -> Reactive<HostTime> {
     FRAME_TIME.get().expect(
         "an animated value is made inside a kit app's set-up, which gives it the frame's time",
     )
@@ -43,8 +43,15 @@ pub struct AnimatedNow {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Hold {
     Free,
-    Holding { place: f64, releases: u32 },
-    LetGo { place: f64, speed: f64, releases: u32 },
+    Holding {
+        place: f64,
+        releases: u32,
+    },
+    LetGo {
+        place: f64,
+        speed: f64,
+        releases: u32,
+    },
 }
 
 impl Hold {
@@ -68,7 +75,7 @@ pub struct Animated {
 
 #[derive(Clone, Copy)]
 struct Following {
-    segment: Option<Segment>,
+    animated_move: Option<AnimatedMove>,
     seen_goal: Option<Goal>,
     seen_let_go: u32,
     resting: bool,
@@ -83,17 +90,17 @@ struct FollowedGoal {
 impl FollowedGoal {
     fn follow(&self, following: &mut Following, hold: Hold) -> AnimatedNow {
         if let Hold::Holding { place, .. } = hold {
-            following.segment = Some(Segment::at_rest(place));
+            following.animated_move = Some(AnimatedMove::at_rest(place));
             following.resting = true;
             return AnimatedNow {
                 place,
                 state: AnimatedState::Held,
             };
         }
-        let mut segment = following
-            .segment
-            .unwrap_or_else(|| Segment::at_rest(self.goal.place));
-        if following.segment.is_none() {
+        let mut animated_move = following
+            .animated_move
+            .unwrap_or_else(|| AnimatedMove::at_rest(self.goal.place));
+        if following.animated_move.is_none() {
             following.seen_goal = Some(self.goal);
             following.resting = true;
         }
@@ -112,26 +119,26 @@ impl FollowedGoal {
             let time = self.frame_time.get();
             let (from, speed) = let_go.unwrap_or_else(|| {
                 if following.resting {
-                    (segment.goal(), 0.0)
+                    (animated_move.goal(), 0.0)
                 } else {
-                    segment.place_and_speed(time)
+                    animated_move.place_and_speed(time)
                 }
             });
-            segment = Segment::start(from, speed, self.goal, time, self.rests_within);
+            animated_move = AnimatedMove::start(from, speed, self.goal, time, self.rests_within);
             following.seen_goal = Some(self.goal);
             following.resting = false;
         }
-        following.segment = Some(segment);
+        following.animated_move = Some(animated_move);
         if following.resting {
-            return still_at(segment.goal());
+            return still_at(animated_move.goal());
         }
         let time = self.frame_time.get();
-        if segment.rests_by(time) {
+        if animated_move.rests_by(time) {
             following.resting = true;
-            return still_at(segment.goal());
+            return still_at(animated_move.goal());
         }
         AnimatedNow {
-            place: segment.place_and_speed(time).0,
+            place: animated_move.place_and_speed(time).0,
             state: AnimatedState::Moving,
         }
     }
@@ -148,14 +155,14 @@ const fn still_at(place: f64) -> AnimatedNow {
 ///
 /// It is at rest at the goal's place at first, and moves by the goal's motion from where it is, at the speed it has,
 /// whenever the goal changes. It rests once it is within `rests_within` of its goal and slower than `rests_within` a
-/// second. Panics outside a kit app's set-up.
+/// second, and a minute after it began to move at the latest. Panics outside a kit app's set-up.
 #[track_caller]
 #[must_use]
 pub fn animated(name: &'static str, goal: impl Property<Goal>, rests_within: f64) -> Animated {
-    let frame_time = frame_time_for_set_up();
+    let frame_time = current_frame_time();
     let hold = Reactive::new_for_kit("animated value held", Hold::Free);
     let following = Cell::new(Following {
-        segment: None,
+        animated_move: None,
         seen_goal: None,
         seen_let_go: 0,
         resting: true,
@@ -185,6 +192,12 @@ impl Animated {
     #[must_use]
     pub fn state(self) -> AnimatedState {
         self.now.get().state
+    }
+
+    /// Whether it is held or moving in this frame.
+    #[must_use]
+    pub fn is_running(self) -> bool {
+        self.state() != AnimatedState::Still
     }
 
     pub(crate) fn hold_at(self, place: f64) {

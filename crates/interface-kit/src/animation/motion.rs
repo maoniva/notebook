@@ -3,9 +3,10 @@ use std::time::Duration;
 use host_contract::HostTime;
 
 use crate::eased::Ease;
-use crate::spring_value::{
-    SpringTimes, spring_decay_and_swing, spring_motion, spring_natural_speed,
-};
+use crate::spring_value::{SpringTimes, spring_bound_and_rate, spring_motion};
+
+const LEAST_RESTS_WITHIN: f64 = 1e-9;
+const LONGEST_MOVE_SECONDS: f64 = 60.0;
 
 /// How a coast slows down: its distance left shrinks to a share 1/e of itself in each time constant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -48,7 +49,7 @@ pub struct Goal {
 
 /// One move of an animated value, worked out in closed form from where, when and how fast it started.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Segment {
+pub struct AnimatedMove {
     from: f64,
     speed: f64,
     goal: f64,
@@ -57,7 +58,7 @@ pub struct Segment {
     rests_at: HostTime,
 }
 
-impl Segment {
+impl AnimatedMove {
     /// A value at rest at `place`.
     pub const fn at_rest(place: f64) -> Self {
         Self {
@@ -73,9 +74,9 @@ impl Segment {
     }
 
     /// A move from `from` at `speed` a second toward `goal`, starting at `time`, that rests once it is within
-    /// `rests_within` of its goal and slower than `rests_within` a second.
+    /// `rests_within` of its goal and slower than `rests_within` a second, and a minute after `time` at the latest.
     pub fn start(from: f64, speed: f64, goal: Goal, time: HostTime, rests_within: f64) -> Self {
-        let mut segment = Self {
+        let mut animated_move = Self {
             from,
             speed,
             goal: goal.place,
@@ -83,8 +84,8 @@ impl Segment {
             started_at: time,
             rests_at: time,
         };
-        segment.rests_at = HostTime(time.0 + segment.time_to_rest(rests_within));
-        segment
+        animated_move.rests_at = HostTime(time.0 + animated_move.time_to_rest(rests_within));
+        animated_move
     }
 
     /// The place it rests at.
@@ -144,24 +145,25 @@ impl Segment {
     }
 
     fn time_to_rest(&self, rests_within: f64) -> Duration {
+        let rests_within = rests_within.max(LEAST_RESTS_WITHIN);
         let away = (self.from - self.goal).abs();
         if away <= rests_within && self.speed.abs() <= rests_within {
             return Duration::ZERO;
         }
-        let seconds = match self.motion {
+        let (bound, rate) = match self.motion {
             Motion::Eased(ease) => return Duration::from_millis(u64::from(ease.millis)),
             Motion::Spring(times) => {
-                let (decay, swing) = spring_decay_and_swing(times);
-                let reach = away.hypot(decay.mul_add(self.from - self.goal, self.speed) / swing)
-                    * spring_natural_speed(times).max(1.0);
-                (reach / rests_within).ln() / decay
+                spring_bound_and_rate(self.from - self.goal, self.speed, times)
             }
             Motion::Coast(times) => {
                 let constant = times.time_constant_seconds();
-                let reach = away * (1.0 / constant).max(1.0);
-                (reach / rests_within).ln() * constant
+                (away * (1.0 / constant).max(1.0), 1.0 / constant)
             }
         };
-        Duration::from_secs_f64((seconds.max(0.0) * 1000.0).ceil() / 1000.0)
+        let seconds = (bound / rests_within).ln() / rate;
+        if seconds.is_nan() {
+            return Duration::ZERO;
+        }
+        Duration::from_secs_f64((seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0)
     }
 }

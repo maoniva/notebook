@@ -372,13 +372,14 @@ a running animation declares a layer.
   level or a playhead's place uses it as a group's offset does. Driving a group's numbers is the usual case, and draws
   nothing again; driving a drawing draws that view again in each frame and no other.
 - **It is pulled, not pushed.** The value is a derived value of the kit's that reads its goal, the frame's time and
-  whether a gesture holds it. It keeps the move it is making, a segment worked out in closed form from where and when
-  it started, so the same times give the same places and no step size matters. Nothing adds an effect to the graph: a
+  whether a gesture holds it. It keeps the move it is making, worked out in closed form from where and when it
+  started, so the same times give the same places and no step size matters. Nothing adds an effect to the graph: a
   new goal is seen when the value is next read, at the next frame, and the move starts at that frame's time.
 - **How it moves**, `Motion`, is one of three:
   - `Motion::Eased(Ease)`, an eased move over a set time by an `Easing`, as today's `Eased`;
   - `Motion::Spring(SpringTimes)`, a damped spring of mass 1 given by the time one swing takes undamped and how
-    damped it is, as today's `SpringValue`, below critical damping. The kit's spring is the theme's `panel_spring`,
+    damped it is, as today's `SpringValue`: below critical damping it swings past its goal, at it and above it it
+    creeps there. The kit's spring is the theme's `panel_spring`,
     the sidebars' own: a swing of 320 ms at 85 hundredths of critical damping, which comes within a pixel of a move
     of 200 in about 0.4 s and passes its end by about half a hundredth of the distance;
   - `Motion::Coast(CoastTimes)`, a coast that slows down from a starting speed, by a time constant: its distance left
@@ -388,16 +389,22 @@ a running animation declares a layer.
     starts the coast at the speed that brings it there. The kit's coast is the theme's `coast`, a time constant of
     325 ms, between the platforms' scrollers' normal and fast slowing down;
 - **Interrupting.** A new goal, given while the value moves, starts a new move from where the value is at that
-  frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring and a
-  coast take the speed as theirs. An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so
+  frame's time and at the speed it has then: nothing jumps and nothing starts again from the beginning. A spring takes the
+  speed as its own. A coast is the one exception: its speed is the one that brings it to its goal, so it keeps the
+  value's speed only when its goal is `CoastTimes::resting_place` of the value's place and speed, as a release sets
+  it, and otherwise changes the speed at once; a coast's goal is where a fling ends, which a coast keeping a speed of
+  its own would miss. An eased move adds to its easing a term of `s(1-s)²` of its share of time, scaled so
   that it starts at the speed the value has and still ends at its goal at rest; from rest it starts as its easing does.
 - **Still.** A value rests once its move is over: an eased move at its end, a spring once its distance and its speed
-  are both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance is. It
-  rests exactly at its goal. A value at rest reads only its goal and whether it is held, not the frame's time, so it
+  are both within `rests_within`, worked out ahead from the spring's envelope, and a coast once its distance and its
+  speed are, and any move a minute after it began at the latest, so that an undamped spring stops. It rests exactly
+  at its goal. A value at rest reads only its goal and whether it is held, not the frame's time, so it
   costs nothing until its goal changes. A value is in one of three states, `Still`, `Held` and `Moving`.
 - **Frames.** A view that reads an animated value through `draw_from`, `fill_from` or `group_numbers_from`, or holds
   one through `drag` or `glides`, keeps it, and after each frame the kit asks
-  the host for another while any value a mounted view keeps is moving. A held value asks for none: the gesture's own
+  the host for another while any value a mounted view keeps is moving. Only the `Animated` itself, passed as the
+  property, is kept: a derived value made from one, such as a playhead's place times a scale, asks for no frames, so a
+  view reads the `Animated` and works the rest out in its drawing or its numbers (`docs/not-yet.md`). A held value asks for none: the gesture's own
   events bring the frames.
 - **A gesture drives it.** `View::drag(value, axis, release)` makes the view a handle for a drag along `Axis::X` or
   `Axis::Y`. A press of the pointer on it, a mouse's or a finger's, holds the value where it shows; while the pointer

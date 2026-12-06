@@ -143,7 +143,7 @@ fn with_glide(
         let mut numbers = group_numbers
             .as_ref()
             .map_or(GroupNumbers::NONE, |numbers| numbers());
-        let offset = glide.offset();
+        let offset = glide.group_offset();
         numbers.offset =
             geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
         numbers

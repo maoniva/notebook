@@ -5,7 +5,8 @@ use host_contract::HostTime;
 pub struct SpringTimes {
     /// How long one swing takes undamped, in milliseconds: 2π over the square root of its stiffness.
     pub response_millis: u16,
-    /// How damped it is, in hundredths of the damping that would just stop it overshooting, below 100.
+    /// How damped it is, in hundredths of the damping that would just stop it overshooting: below 100 it swings past
+    /// its goal, and above it creeps there.
     pub damping_percent: u8,
 }
 
@@ -81,34 +82,100 @@ impl SpringValue {
 }
 
 /// How far from its goal, and how fast, a spring is `seconds` after it was `away` from its goal at `speed`: worked out
-/// in closed form for a damped spring of mass 1 below critical damping.
+/// in closed form for a damped spring of mass 1, below, at or above the damping that just stops it overshooting.
 pub fn spring_motion(away: f64, speed: f64, seconds: f64, times: SpringTimes) -> (f64, f64) {
     if seconds <= 0.0 {
         return (away, speed);
     }
-    let (decay, swing) = spring_decay_and_swing(times);
-    let sine_part = decay.mul_add(away, speed) / swing;
-    let fading = (-decay * seconds).exp();
-    let (sine, cosine) = (swing * seconds).sin_cos();
-    let now_away = fading * away.mul_add(cosine, sine_part * sine);
-    let now_speed = decay.mul_add(
-        -now_away,
-        fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
-    );
-    (now_away, now_speed)
+    match spring_kind(times) {
+        SpringKind::Swinging { decay, swing } => {
+            let sine_part = decay.mul_add(away, speed) / swing;
+            let fading = (-decay * seconds).exp();
+            let (sine, cosine) = (swing * seconds).sin_cos();
+            let now_away = fading * away.mul_add(cosine, sine_part * sine);
+            let now_speed = decay.mul_add(
+                -now_away,
+                fading * (swing * sine_part).mul_add(cosine, -(swing * away) * sine),
+            );
+            (now_away, now_speed)
+        }
+        SpringKind::JustDamped { decay } => {
+            let growing = decay.mul_add(away, speed);
+            let fading = (-decay * seconds).exp();
+            let now_away = fading * growing.mul_add(seconds, away);
+            (now_away, fading.mul_add(growing, -decay * now_away))
+        }
+        SpringKind::Creeping { slow, fast } => {
+            let (slow_part, fast_part) = creeping_parts(away, speed, slow, fast);
+            let slow_now = slow_part * (-slow * seconds).exp();
+            let fast_now = fast_part * (-fast * seconds).exp();
+            (
+                slow_now + fast_now,
+                -slow.mul_add(slow_now, fast * fast_now),
+            )
+        }
+    }
 }
 
-/// How fast a spring's swings shrink, a second, and how fast it swings, in radians a second.
-pub fn spring_decay_and_swing(times: SpringTimes) -> (f64, f64) {
+/// How far a spring `away` from its goal at `speed` can be from it, or how fast it can move, at most, and how fast
+/// that bound shrinks, a second: the spring is within the bound times e to the minus the rate times the seconds.
+pub fn spring_bound_and_rate(away: f64, speed: f64, times: SpringTimes) -> (f64, f64) {
+    let natural = spring_natural_speed(times);
+    match spring_kind(times) {
+        SpringKind::Swinging { decay, swing } => (
+            away.hypot(decay.mul_add(away, speed) / swing) * natural.max(1.0),
+            decay,
+        ),
+        SpringKind::JustDamped { decay } => {
+            let growing = decay.mul_add(away, speed);
+            let most_of_seconds_times_fading = 2.0 / (std::f64::consts::E * decay);
+            let away_bound = growing
+                .abs()
+                .mul_add(most_of_seconds_times_fading, away.abs());
+            let speed_bound = (decay * growing)
+                .abs()
+                .mul_add(most_of_seconds_times_fading, (growing - decay * away).abs());
+            (away_bound.max(speed_bound), decay / 2.0)
+        }
+        SpringKind::Creeping { slow, fast } => {
+            let (slow_part, fast_part) = creeping_parts(away, speed, slow, fast);
+            let away_bound = slow_part.abs() + fast_part.abs();
+            let speed_bound = (slow * slow_part).abs() + (fast * fast_part).abs();
+            (away_bound.max(speed_bound), slow)
+        }
+    }
+}
+
+enum SpringKind {
+    Swinging { decay: f64, swing: f64 },
+    JustDamped { decay: f64 },
+    Creeping { slow: f64, fast: f64 },
+}
+
+fn spring_kind(times: SpringTimes) -> SpringKind {
     let natural = spring_natural_speed(times);
     let damping = f64::from(times.damping_percent) / 100.0;
-    (
-        damping * natural,
-        natural * damping.mul_add(-damping, 1.0).sqrt(),
-    )
+    match times.damping_percent {
+        0..=99 => SpringKind::Swinging {
+            decay: damping * natural,
+            swing: natural * damping.mul_add(-damping, 1.0).sqrt(),
+        },
+        100 => SpringKind::JustDamped { decay: natural },
+        _ => {
+            let spread = natural * damping.mul_add(damping, -1.0).sqrt();
+            SpringKind::Creeping {
+                slow: damping.mul_add(natural, -spread),
+                fast: damping.mul_add(natural, spread),
+            }
+        }
+    }
 }
 
-/// How fast the spring would swing undamped, in radians a second.
-pub fn spring_natural_speed(times: SpringTimes) -> f64 {
+fn creeping_parts(away: f64, speed: f64, slow: f64, fast: f64) -> (f64, f64) {
+    let slow_part = fast.mul_add(away, speed) / (fast - slow);
+    (slow_part, away - slow_part)
+}
+
+fn spring_natural_speed(times: SpringTimes) -> f64 {
     std::f64::consts::TAU / (f64::from(times.response_millis) / 1000.0)
 }

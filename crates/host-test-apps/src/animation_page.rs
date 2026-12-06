@@ -1,8 +1,8 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
 use interface_kit::{
-    Alignment, Animated, Axis, CoastTimes, DrawContext, Ease, Easing, Goal, GroupNumbers, Length,
-    Motion, Placing, Release, Style, TextLook, Theme, View, animated, animation, button, column,
+    Alignment, Animated, Axis, DrawContext, Ease, Easing, Goal, GroupNumbers, Length, Motion,
+    Placing, Release, Style, TextLook, Theme, View, animated, animation, button, column,
     shown_when, text,
 };
 use reactive_values::Reactive;
@@ -114,9 +114,7 @@ impl AnimationGoals {
 const fn at_rest(place: f64) -> Goal {
     Goal {
         place,
-        motion: Motion::Coast(CoastTimes {
-            time_constant_millis: 325,
-        }),
+        motion: Motion::Coast(Theme::LIGHT.coast),
     }
 }
 

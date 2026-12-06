@@ -1,7 +1,7 @@
 use geometry::{Point, Vector};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
-use crate::animation::animated::{Animated, AnimatedState, animated};
+use crate::animation::animated::{Animated, animated};
 use crate::animation::motion::{Goal, Motion};
 
 const GLIDE_RESTS_WITHIN: f64 = 0.01;
@@ -40,11 +40,11 @@ impl Glide {
     }
 
     /// How far the view's group is moved from where layout put it: from where it was toward there.
-    pub fn offset(self) -> Vector {
+    pub fn group_offset(self) -> Vector {
         let laid_out = self.laid_out.get();
         Vector::new(
-            narrow(self.x.place()) - laid_out.x,
-            narrow(self.y.place()) - laid_out.y,
+            geometry::pixels_from_f64(self.x.place()) - laid_out.x,
+            geometry::pixels_from_f64(self.y.place()) - laid_out.y,
         )
     }
 
@@ -55,12 +55,6 @@ impl Glide {
 
     /// Whether it moves.
     pub fn is_gliding(self) -> bool {
-        self.values()
-            .iter()
-            .any(|value| value.state() != AnimatedState::Still)
+        self.values().iter().any(|value| value.is_running())
     }
-}
-
-fn narrow(place: f64) -> f32 {
-    geometry::pixels_from_f64(place)
 }
