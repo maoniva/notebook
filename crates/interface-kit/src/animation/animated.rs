@@ -43,8 +43,17 @@ pub struct AnimatedNow {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Hold {
     Free,
-    Holding { place: f64 },
-    LetGo { place: f64, speed: f64, count: u32 },
+    Holding { place: f64, releases: u32 },
+    LetGo { place: f64, speed: f64, releases: u32 },
+}
+
+impl Hold {
+    const fn releases(self) -> u32 {
+        match self {
+            Self::Free => 0,
+            Self::Holding { releases, .. } | Self::LetGo { releases, .. } => releases,
+        }
+    }
 }
 
 /// A value that moves toward a goal over the frame's time, set directly by a gesture while one holds it.
@@ -73,7 +82,7 @@ struct FollowedGoal {
 
 impl FollowedGoal {
     fn follow(&self, following: &mut Following, hold: Hold) -> AnimatedNow {
-        if let Hold::Holding { place } = hold {
+        if let Hold::Holding { place, .. } = hold {
             following.segment = Some(Segment::at_rest(place));
             following.resting = true;
             return AnimatedNow {
@@ -92,9 +101,9 @@ impl FollowedGoal {
             Hold::LetGo {
                 place,
                 speed,
-                count,
-            } if count != following.seen_let_go => {
-                following.seen_let_go = count;
+                releases,
+            } if releases != following.seen_let_go => {
+                following.seen_let_go = releases;
                 Some((place, speed))
             }
             _ => None,
@@ -179,18 +188,16 @@ impl Animated {
     }
 
     pub(crate) fn hold_at(self, place: f64) {
-        self.hold.set(Hold::Holding { place });
+        let releases = self.hold.get_untracked_for_kit().releases();
+        self.hold.set(Hold::Holding { place, releases });
     }
 
     pub(crate) fn let_go(self, place: f64, speed: f64) {
-        let count = match self.hold.get_untracked_for_kit() {
-            Hold::LetGo { count, .. } => count + 1,
-            Hold::Free | Hold::Holding { .. } => 1,
-        };
+        let releases = self.hold.get_untracked_for_kit().releases() + 1;
         self.hold.set(Hold::LetGo {
             place,
             speed,
-            count,
+            releases,
         });
     }
 }
