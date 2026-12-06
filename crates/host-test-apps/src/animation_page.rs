@@ -1,8 +1,8 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size, Vector, pixels_from_f64};
 use interface_kit::{
-    Alignment, Axis, CoastTimes, DrawContext, Ease, Easing, Goal, GroupNumbers, Length, Motion,
-    Placing, Release, Style, TextLook, Theme, View, animated, animation, button, column,
+    Alignment, Animated, Axis, CoastTimes, DrawContext, Ease, Easing, Goal, GroupNumbers, Length,
+    Motion, Placing, Release, Style, TextLook, Theme, View, animated, animation, button, column,
     shown_when, text,
 };
 use reactive_values::Reactive;
@@ -281,6 +281,23 @@ fn growing_panel(grown: Reactive<bool>) -> View<ViewsAction> {
     ))
 }
 
+fn meter(level: Animated) -> View<ViewsAction> {
+    column(())
+        .named("meter")
+        .style(placed_at(
+            20.0,
+            190.0,
+            Style {
+                width: Length::Fixed(METER_WIDTH),
+                height: Length::Fixed(12.0),
+                ..Style::COLUMN
+            },
+        ))
+        .draw_from(level, |level, context, display_list| {
+            draw_meter(*level, context, display_list);
+        })
+}
+
 /// The animation page: buttons that move a box by each kind of move, the box and a coasting box that a drag moves, a
 /// meter whose level an animated value drives, and a panel that grows over a box that glides.
 pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
@@ -328,20 +345,7 @@ pub fn animation_page(values: AnimationValues) -> View<ViewsAction> {
         .drag(coasting_place, Axis::X, |release| {
             ViewsAction::Animation(AnimationAction::CoastingBoxReleased(release))
         }),
-        column(())
-            .named("meter")
-            .style(placed_at(
-                20.0,
-                190.0,
-                Style {
-                    width: Length::Fixed(METER_WIDTH),
-                    height: Length::Fixed(12.0),
-                    ..Style::COLUMN
-                },
-            ))
-            .draw_from(level, |level, context, display_list| {
-                draw_meter(*level, context, display_list);
-            }),
+        meter(level),
         growing_panel(values.grown),
     ])
     .named("animation page")
