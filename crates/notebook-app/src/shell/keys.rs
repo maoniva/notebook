@@ -28,6 +28,9 @@ impl NotebookShell {
         command: TextCommand,
         time: HostTime,
     ) -> EventOutcome {
+        if self.search_field_has_focus() {
+            return EventOutcome::Ignored;
+        }
         action_for_text_command(command).map_or(EventOutcome::Ignored, |action| {
             self.run_named_action(action, Action::NamedByKey(action), time)
         })

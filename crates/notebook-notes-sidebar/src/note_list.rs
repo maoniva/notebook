@@ -1,5 +1,5 @@
 use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS};
-use drawing::Colour;
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{ListRooms, ListRow, RowGlide, RowReveal, RowSwipeAction, Theme};
@@ -18,7 +18,7 @@ mod views;
 pub use note_row::NoteRow;
 use note_row::{ROWS_REVISIONS, row_actions, row_key};
 
-pub use views::{NoteListLook, NoteListOver, NoteListProps, note_list};
+pub use views::{NoteListLook, NoteListProps, note_list};
 
 use crate::note_list_rows::{FoundNote, NoteListRows};
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
@@ -446,11 +446,11 @@ impl NoteList {
     }
 
     /// How it shows, on the sidebar's `paper`, while its rows can be swiped as `swipes` says, with `over_list` drawn
-    /// over it, such as the search field, for its views.
+    /// over it, such as the strip's fades, for its views.
     #[must_use]
-    pub fn look(&self, paper: Colour, swipes: bool, over: NoteListOver) -> NoteListLook {
+    pub fn look(&self, paper: Colour, swipes: bool, over_list: DisplayList) -> NoteListLook {
         let Some(((region, rooms), place)) = self.region_and_rooms().zip(self.place) else {
-            return NoteListLook::hidden(&self.theme, over);
+            return NoteListLook::hidden(&self.theme, over_list);
         };
         let shown = place.shown;
         let from_shown = |rect: Rect| {
@@ -475,8 +475,7 @@ impl NoteList {
                 .map(|(words, rect)| (words.clone(), from_shown(rect)))
                 .collect(),
             searched: self.searched,
-            over_list: over.drawn,
-            search_field: over.search_field,
+            over_list,
         }
     }
 }

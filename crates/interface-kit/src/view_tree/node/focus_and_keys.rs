@@ -209,8 +209,18 @@ impl<A: Clone + 'static> Node<A> {
         ) == EventOutcome::Handled
     }
 
-    /// Adds the descriptions of this view and every view inside it, in tree order, each a part of the nearest
-    /// described view around it, with the wrapped controls' for [`Described::Everything`].
+    fn children_in_described_order(&self) -> impl Iterator<Item = &Self> {
+        let first = |child: &&Self| child.described_place.before_siblings;
+        let after = |child: &&Self| !child.described_place.before_siblings;
+        self.children
+            .iter()
+            .filter(first)
+            .chain(self.children.iter().filter(after))
+    }
+
+    /// Adds the descriptions of this view and every view inside it, in tree order but for views described before
+    /// their siblings, each a part of the nearest described view around it, with the wrapped controls' for
+    /// [`Described::Everything`].
     pub fn describe(
         &self,
         parent: Option<ControlId>,
@@ -223,7 +233,7 @@ impl<A: Clone + 'static> Node<A> {
         }
         let place = self.drawn_place;
         let own_id = self.control_id();
-        let parent = self.described_in.or(parent);
+        let parent = self.described_place.group.or(parent);
         if let (Some(description), Some(id)) = (&self.description, own_id) {
             let states = description
                 .states_from
@@ -253,13 +263,13 @@ impl<A: Clone + 'static> Node<A> {
             descriptions.append_moved(own, place);
         }
         if !self.clips_children() {
-            for child in &self.children {
+            for child in self.children_in_described_order() {
                 child.describe(parent_inside, focused, described, descriptions);
             }
             return;
         }
         let mut inside = ControlDescriptions::default();
-        for child in &self.children {
+        for child in self.children_in_described_order() {
             child.describe(parent_inside, focused, described, &mut inside);
         }
         let region = Rect::new(place, self.rect.size);

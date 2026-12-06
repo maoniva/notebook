@@ -144,12 +144,23 @@ impl WrappedControl for WrappedScreen {
 
     fn follow_views(&mut self, views: &ViewsSeen) {
         if self.screen == Screen::KeyboardFocus {
-            self.shell.borrow_mut().views_described = views.descriptions.clone();
+            let mut shell = self.shell.borrow_mut();
+            shell.views_described = views.descriptions.clone();
+            let described = |focused: &ControlId| {
+                views
+                    .descriptions
+                    .as_slice()
+                    .iter()
+                    .any(|description| description.id == *focused)
+            };
+            if let Some(focused) = views.focused_by_views.filter(described) {
+                shell.follow_focus_of_views(focused);
+            }
         }
     }
 
     fn keyboard_focus(&self) -> Option<ControlId> {
-        (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().keyboard_focus.focused())
+        (self.screen == Screen::KeyboardFocus).then(|| self.shell.borrow().focus_given_to_views())
     }
 
     fn paste_control(&self) -> Option<PlatformPasteControl> {

@@ -4,12 +4,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use geometry::Rect;
-use host_contract::{
-    ClipboardContent, ClipboardRepresentation, EventOutcome, HostEvent, HostEventKind, HostRequest,
-    HostTime, PLAIN_TEXT_FORMAT, PointerPhase, ScrollerMove, ServiceRequest, TextInputDocument,
-    TextInputRequest,
-};
-use interface_kit::{FieldClipboard, FieldEnd, FieldHost, FocusCause};
+use host_contract::{HostRequest, HostTime, ScrollerMove};
+use interface_kit::{FieldEnd, FocusCause};
 use notebook_drawing::FoundWordDrawn;
 use notebook_editor::{Action, BlockInNote, SearchHitPlace};
 use notebook_model::{BlockId, NoteOrder, NotebookId, TextOffset, TextPosition};
@@ -39,13 +35,14 @@ pub struct SearchAsked {
 pub type SearchRequestWaiting = Rc<RefCell<Option<WorkRequest<SearchAsked, NotesFound>>>>;
 
 /// The shell's side of the search worker value: the value, the request it is to send, the request storage is working
-/// on, and how many times it asked again.
+/// on, how many times it asked again, and the text the search field's user last edited it to.
 #[derive(Debug, Default)]
 pub struct SearchKept {
     found: Option<Worker<NotesFound>>,
     waiting: SearchRequestWaiting,
     sent: Option<WorkRequest<SearchAsked, NotesFound>>,
     asked_again: u64,
+    typed: String,
 }
 
 impl NotebookShell {
@@ -56,6 +53,7 @@ impl NotebookShell {
             waiting,
             sent: None,
             asked_again: self.search.asked_again,
+            typed: std::mem::take(&mut self.search.typed),
         };
     }
 
@@ -88,145 +86,30 @@ impl NotebookShell {
     }
 
     pub(super) fn search_field_has_focus(&self) -> bool {
-        self.keyboard_focus.focused() == SEARCH_FIELD
-            && self
-                .sidebars
-                .search_field
-                .as_ref()
-                .is_some_and(notebook_notes_sidebar::SearchField::shows)
+        self.keyboard_focus.focused() == SEARCH_FIELD && self.sidebars.search_field.is_some()
     }
 
-    pub(super) fn search_field_document(&mut self) -> Option<&mut dyn TextInputDocument> {
-        if !self.search_field_has_focus() {
-            return None;
-        }
-        self.sidebars
-            .search_field
-            .as_mut()
-            .map(notebook_notes_sidebar::SearchField::text_input)
-    }
-
-    pub(super) fn search_field_contains(&self, point: geometry::Point) -> bool {
-        self.sidebars
-            .search_field
-            .as_ref()
-            .is_some_and(|field| field.contains(point))
-    }
-
-    pub(super) fn search_field_text_contains(&self, point: geometry::Point) -> bool {
-        self.sidebars
-            .search_field
-            .as_ref()
-            .is_some_and(|field| field.text_contains(point))
-    }
-
-    pub(super) fn search_field_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        let offered = match &event.kind {
-            HostEventKind::Pointer(pointer) => {
-                pointer.phase != PointerPhase::Down || self.search_field_contains(pointer.position)
-            }
-            HostEventKind::Key(_) | HostEventKind::TextCommand(_) => self.search_field_has_focus(),
-            _ => false,
-        };
-        if !offered {
-            return None;
-        }
-        let pressed_on = matches!(&event.kind, HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down);
-        if pressed_on && !self.search_field_has_focus() {
-            self.focus_search_field(FocusCause::Pointer, event.time);
-        }
-        let host = self.search_field_host()?;
-        let field = self.sidebars.search_field.as_mut()?;
-        field.lay_out(&mut self.fonts);
-        let response = field.handle_event(event, host);
-        field.lay_out(&mut self.fonts);
-        if response.redraw || response.text_changed {
-            self.requests.push(HostRequest::Frame);
-        }
-        if let Some(changes) = response.tell_text_input {
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Changed(changes)));
-        }
-        self.ask_clipboard_for_search_field(response.clipboard);
-        match response.finished {
-            Some(FieldEnd::Cancelled) => self.cancel_in_search_field(event.time),
-            Some(FieldEnd::Submitted) | None => {}
-        }
-        self.follow_search_field(event.time);
-        let key_with_text = matches!(&event.kind, HostEventKind::Key(key) if key.text.is_some());
-        if response.taken || response.finished.is_some() {
-            Some(EventOutcome::Handled)
-        } else if key_with_text && !self.key_names_an_action(event) {
-            Some(EventOutcome::Ignored)
-        } else {
-            None
+    /// Searches for `text`, which the search field's user edited it to, as its views sent.
+    pub fn edit_search(&mut self, text: String) {
+        self.search.typed.clone_from(&text);
+        if text != self.model.search_text() {
+            self.apply_action(Action::Search(text), self.last_event_time);
         }
     }
 
-    fn key_names_an_action(&self, event: &HostEvent) -> bool {
-        let (HostEventKind::Key(key), Some(state)) = (&event.kind, self.host_state) else {
-            return false;
-        };
-        notebook_editor::action_for_key(key, state.abilities.key_conventions).is_some()
-    }
-
-    fn ask_clipboard_for_search_field(&mut self, clipboard: Option<FieldClipboard>) {
-        match clipboard {
-            Some(FieldClipboard::Write(text)) => {
-                let content = ClipboardContent {
-                    representations: vec![ClipboardRepresentation::plain_text(&text)],
-                };
-                self.ask_for_service(ServiceRequest::WriteClipboard(content));
-            }
-            Some(FieldClipboard::Read) => {
-                let id = self.ask_for_service(ServiceRequest::ReadClipboard {
-                    formats: vec![PLAIN_TEXT_FORMAT.to_owned()],
-                });
-                self.clipboard.field_paste = Some(id);
-            }
-            None => {}
-        }
-    }
-
-    pub(super) fn paste_into_search_field(&mut self, text: &str) {
-        let Some(field) = self.sidebars.search_field.as_mut() else {
+    /// Takes Return or Escape in the search field, as its views sent: Escape empties the field, or gives the focus
+    /// back to the notebook view while it is empty.
+    pub fn finish_search(&mut self, end: FieldEnd) {
+        if end != FieldEnd::Cancelled {
             return;
-        };
-        let response = field.paste(text);
-        field.lay_out(&mut self.fonts);
-        if let Some(changes) = response.tell_text_input {
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Changed(changes)));
         }
-        self.requests.push(HostRequest::Frame);
-        self.follow_search_field(self.last_event_time);
-    }
-
-    fn cancel_in_search_field(&mut self, time: HostTime) {
-        let Some(field) = self.sidebars.search_field.as_mut() else {
-            return;
-        };
-        if field.text().is_empty() {
+        if self.model.search_text().is_empty() {
             let before = self.keyboard_focus.focused();
             self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::Key);
-            self.follow_keyboard_focus(before, time);
-            return;
+            self.follow_keyboard_focus(before, self.last_event_time);
+        } else {
+            self.edit_search(String::new());
         }
-        field.clear();
-        field.lay_out(&mut self.fonts);
-        self.requests
-            .push(HostRequest::TextInput(TextInputRequest::Changed(
-                host_contract::InputChanges {
-                    text: true,
-                    selection: true,
-                    geometry: true,
-                },
-            )));
-    }
-
-    fn search_field_host(&self) -> Option<FieldHost> {
-        let state = self.host_state?;
-        Some(FieldHost::from_state(&state))
     }
 
     pub(super) fn focus_search_field(&mut self, cause: FocusCause, time: HostTime) {
@@ -235,59 +118,15 @@ impl NotebookShell {
         self.follow_keyboard_focus(before, time);
     }
 
-    pub(super) fn follow_search_field_focus(&mut self, before: interface_kit::ControlId) {
-        let focused = self.keyboard_focus.focused() == SEARCH_FIELD;
-        if let Some(field) = self.sidebars.search_field.as_mut() {
-            field.set_focused(focused);
-        }
-        let was = before == SEARCH_FIELD;
-        if focused && !was {
-            if let Some(field) = self.sidebars.search_field.as_ref() {
-                let content_type = field.content_type();
-                self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::Start {
-                        content_type,
-                        scroller: None,
-                    }));
-                self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
-            }
-        } else if was && !focused && self.keyboard_focus.focused() != NOTEBOOK_VIEW {
-            self.requests
-                .push(HostRequest::TextInput(TextInputRequest::Stop));
-        }
-    }
-
-    pub(super) fn follow_search_field(&mut self, time: HostTime) {
-        let Some(text) = self
-            .sidebars
-            .search_field
-            .as_ref()
-            .map(|field| field.text().to_owned())
-        else {
-            return;
-        };
-        if text != self.model.search_text() {
-            self.apply_action(Action::Search(text), time);
-        }
-    }
-
     pub(super) fn follow_search_text(&mut self, before: &str) {
         let text = self.model.search_text().to_owned();
         if text == before {
             return;
         }
         self.found_word_shown = None;
-        let emptied_by_an_action = self
-            .sidebars
-            .search_field
-            .as_ref()
-            .is_some_and(|field| field.text() != text);
+        let emptied_by_an_action = self.search.typed != text;
         if emptied_by_an_action {
-            if let Some(field) = self.sidebars.search_field.as_mut() {
-                field.clear();
-                field.lay_out(&mut self.fonts);
-            }
+            self.search.typed.clone_from(&text);
             if self.keyboard_focus.focused() == SEARCH_FIELD {
                 let before = self.keyboard_focus.focused();
                 self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);

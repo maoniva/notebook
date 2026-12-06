@@ -176,3 +176,35 @@ fn a_view_that_clips_cuts_what_the_views_inside_it_show_to_its_own_rectangle() {
         Rect::new(Point::new(20.0, 40.0), Size::new(5.0, 10.0))
     );
 }
+
+fn header_drawn_over_a_list(values: &Values) -> View<&'static str> {
+    column((
+        column(())
+            .named("list")
+            .describe(Role::List, "List")
+            .style(box_style(&Rect::new(
+                Point::new(0.0, 0.0),
+                Size::new(100.0, 100.0),
+            ))),
+        column(())
+            .named("header")
+            .describe(Role::Button, "Header")
+            .style_from(values.box_place, box_style)
+            .described_before_siblings(),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_view_described_before_its_siblings_is_described_first_though_it_is_drawn_over_them() {
+    let app = started_with(header_drawn_over_a_list);
+
+    let labels: Vec<String> = app
+        .control_descriptions()
+        .as_slice()
+        .iter()
+        .map(|description| description.label.clone())
+        .collect();
+
+    assert_eq!(labels, ["Header", "List"]);
+}

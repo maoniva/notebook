@@ -127,6 +127,8 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
                     content_type,
                     scroller: None,
                 }));
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::RaiseKeyboard));
         }
         self.text_input_control = taking;
         self.lent_document = None;
@@ -164,6 +166,24 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         self.apply_sent_actions();
         if revision() != revision_before {
             self.want_frame();
+            if let Some(state) = self.state {
+                self.lay_out(state.area.size, state.area.scale.0);
+                self.tell_wrapped_of_views(None);
+            }
+        }
+    }
+
+    pub(super) fn tell_text_input_of_changes(&mut self) {
+        let Some(control) = self.text_input_control else {
+            return;
+        };
+        let changes = self
+            .tree
+            .focused_leaf(control)
+            .and_then(|(leaf, _)| leaf.text_input_changed());
+        if let Some(changes) = changes {
+            self.requests
+                .request(HostRequest::TextInput(TextInputRequest::Changed(changes)));
         }
     }
 

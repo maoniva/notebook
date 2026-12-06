@@ -31,6 +31,21 @@ pub enum Clipping {
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
+/// Where a view's descriptions go: in the group it is described in, if not the nearest described view around it, and
+/// whether before its siblings' or in tree order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DescribedPlace {
+    pub group: Option<ControlId>,
+    pub before_siblings: bool,
+}
+
+impl DescribedPlace {
+    pub const IN_TREE: Self = Self {
+        group: None,
+        before_siblings: false,
+    };
+}
+
 /// What a described view says it is: its role, and its label read when the kit describes it.
 pub struct ViewDescription {
     pub role: Role,
@@ -85,7 +100,7 @@ pub struct View<A> {
     pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
     pub(crate) clipping: Clipping,
-    pub(crate) described_in: Option<ControlId>,
+    pub(crate) described_place: DescribedPlace,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -132,7 +147,7 @@ impl<A> View<A> {
             shown_while_row_hovered: false,
             focused_at_start: false,
             clipping: Clipping::Free,
-            described_in: None,
+            described_place: DescribedPlace::IN_TREE,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }

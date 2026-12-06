@@ -2,14 +2,19 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, DrawContext, DrawnHeaderButton, GroupNumbers, HeaderButtonLook, Length, Placing,
-    Property, Role, ShownHeaderButton, Style, View, column, shown_when,
+    ControlId, ControlState, ControlStates, DrawContext, DrawnHeaderButton, FieldEnd, GroupNumbers,
+    HeaderButtonLook, Length, Placing, Property, Role, ShownHeaderButton, Style, TextFieldEvents,
+    View, column, shown_when, text_field_following,
 };
 use reactive_values::Reactive;
 
 use crate::SwitcherLook;
-use crate::header::draw_round_control;
+use crate::header::{
+    NEW_NOTE_BUTTON, NEW_NOTE_LABEL, NOTE_ORDER_BUTTON, NOTE_ORDER_LABEL, draw_round_control,
+    shown_rect,
+};
 use crate::note_list::{NoteListProps, note_list};
+use crate::search_field::{SEARCH_FIELD, SEARCH_LABEL, SearchFieldPlace, search_field_look};
 
 /// The group the notes sidebar's views are described in.
 pub const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
@@ -21,8 +26,8 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-/// How the notes sidebar shows, as its views draw it: its header's buttons, and how much of it shows while the chrome
-/// fades.
+/// How the notes sidebar shows, as its views draw it: its header's buttons, its search field, and how much of it shows
+/// while the chrome fades.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The note order button, while it is placed.
@@ -31,6 +36,10 @@ pub struct NotesSidebarLook {
     pub new_note: Option<ShownHeaderButton>,
     /// The circle New Note sits in on a phone's strip.
     pub new_note_circle: Option<Rect>,
+    /// Whether the note order menu is open.
+    pub note_order_menu_open: bool,
+    /// Where the search field lies, while it is placed.
+    pub search_field: Option<SearchFieldPlace>,
     /// How much of the sidebar shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
 }
@@ -41,11 +50,14 @@ impl NotesSidebarLook {
         note_order: None,
         new_note: None,
         new_note_circle: None,
+        note_order_menu_open: false,
+        search_field: None,
         opacity: u8::MAX,
     };
 }
 
-/// What the notes sidebar's views are given: how it shows, and the actions its buttons send.
+/// What the notes sidebar's views are given: how it shows, the search text, and the actions its buttons and search
+/// field send.
 #[derive(Debug)]
 pub struct NotesSidebarProps<A> {
     /// How it shows.
@@ -54,6 +66,12 @@ pub struct NotesSidebarProps<A> {
     pub new_note: fn() -> A,
     /// The action of a press on the note order button, which opens its menu.
     pub note_order: fn() -> A,
+    /// The search text, which the search field shows and edits.
+    pub search_text: Reactive<String>,
+    /// The action of the search field's text after an edit.
+    pub search_edited: fn(String) -> A,
+    /// The action of Return or Escape in the search field.
+    pub search_finished: fn(FieldEnd) -> A,
     /// How the notebook switcher shows.
     pub switcher: Reactive<SwitcherLook>,
     /// The action of a press on the notebook switcher, which opens its menu.
@@ -70,13 +88,15 @@ impl<A> Clone for NotesSidebarProps<A> {
 
 impl<A> Copy for NotesSidebarProps<A> {}
 
-/// The notes sidebar as views over the whole app area: its header's note order and New Note buttons, faded with the
-/// chrome.
+/// The notes sidebar as views over the whole app area, faded with the chrome.
+///
+/// It holds the note list, the notebook switcher, its header's note order and New Note buttons and the search field.
+/// The header and the search field are described before the note list, though they draw over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
     let switcher = props.switcher;
-    column((
+    column(vec![
         note_list(props.note_list),
         column(())
             .named("notebook switcher drawing")
@@ -91,17 +111,35 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
             notebook_switcher,
         )
         .style(WHOLE_AREA),
-        header_button(look.map(|look| PlacedButton(look.note_order)))
-            .named("notes sidebar note order view")
-            .on_press((props.note_order)()),
+        shown_when(
+            look.map(|look| look.note_order.as_ref().and_then(shown_rect).is_some()),
+            "notes sidebar note order shown",
+            props,
+            note_order_button,
+        )
+        .style(WHOLE_AREA)
+        .described_before_siblings(),
         column(())
             .named("notes sidebar new note circle")
             .style_from(look, |look| placed_at(look.new_note_circle))
             .draw_from(look, draw_new_note_circle),
-        header_button(look.map(|look| PlacedButton(look.new_note)))
-            .named("notes sidebar new note view")
-            .on_press((props.new_note)()),
-    ))
+        shown_when(
+            look.map(|look| look.new_note.as_ref().and_then(shown_rect).is_some()),
+            "notes sidebar new note shown",
+            props,
+            new_note_button,
+        )
+        .style(WHOLE_AREA)
+        .described_before_siblings(),
+        shown_when(
+            look.map(|look| look.search_field.is_some()),
+            "search field shown",
+            props,
+            search_field,
+        )
+        .style(WHOLE_AREA)
+        .described_before_siblings(),
+    ])
     .named("notes sidebar views")
     .style(WHOLE_AREA)
     .group_numbers_from(look, |look| GroupNumbers {
@@ -123,20 +161,58 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .describe_in(NOTES_SIDEBAR)
 }
 
+fn note_order_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    header_button(props.look.map(|look| PlacedButton(look.note_order)))
+        .named(NOTE_ORDER_BUTTON.control)
+        .on_press((props.note_order)())
+        .describe(Role::MenuButton, NOTE_ORDER_LABEL)
+        .describe_states_from(props.look, |look| {
+            ControlStates::NONE.with_if(ControlState::Expanded, look.note_order_menu_open)
+        })
+        .describe_in(NOTES_SIDEBAR)
+}
+
+fn new_note_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    header_button(props.look.map(|look| PlacedButton(look.new_note)))
+        .named(NEW_NOTE_BUTTON.control)
+        .on_press((props.new_note)())
+        .describe(Role::Button, NEW_NOTE_LABEL)
+        .describe_in(NOTES_SIDEBAR)
+}
+
+fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    let look = props.look;
+    column((text_field_following(
+        SEARCH_FIELD.control,
+        SEARCH_LABEL,
+        search_field_look(),
+        TextFieldEvents {
+            edited: props.search_edited,
+            finished: props.search_finished,
+        },
+        props.search_text,
+    )
+    .style_from(look, |look| {
+        placed_at(look.search_field.map(|place| place.field_within_shown()))
+    })
+    .describe_in(NOTES_SIDEBAR),))
+    .named("search field shown part")
+    .style_from(look, |look| {
+        placed_at(look.search_field.map(|place| place.shown))
+    })
+    .clips()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct PlacedButton(Option<ShownHeaderButton>);
 
 fn header_button<A: 'static>(shown: impl Property<PlacedButton> + Copy) -> View<A> {
     column(())
         .style_from(shown, |shown| {
-            placed_at(shown.0.as_ref().and_then(shown_part))
+            placed_at(shown.0.as_ref().and_then(shown_rect))
         })
         .draw_from(shown, draw_header_button)
         .hit_kind(HitKind::Control)
-}
-
-fn shown_part(button: &ShownHeaderButton) -> Option<Rect> {
-    button.place.overlap(button.shown)
 }
 
 fn placed_at(rect: Option<Rect>) -> Style {
@@ -153,7 +229,7 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     let PlacedButton(Some(button)) = *shown else {
         return;
     };
-    let Some(part) = shown_part(&button) else {
+    let Some(part) = shown_rect(&button) else {
         return;
     };
     let look = if context.hovered() {
@@ -185,7 +261,7 @@ fn draw_new_note_circle(look: &NotesSidebarLook, _: &DrawContext, display_list: 
     let (Some(circle), Some(button)) = (look.new_note_circle, look.new_note) else {
         return;
     };
-    if shown_part(&button).is_none() {
+    if shown_rect(&button).is_none() {
         return;
     }
     draw_round_control(

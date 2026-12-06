@@ -9,14 +9,15 @@ use reactive_values::{
 use taffy::{NodeId, TaffyTree};
 
 use crate::animation::{Animated, AnimatedState, Glide};
-use crate::describing::{ControlId, moved_from_place};
+use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, Drag, Look, SelectionSide, ShownWhen, View, ViewDescription, ViewMotion,
+    Clipping, DescribedPlace, Drag, Look, SelectionSide, ShownWhen, View, ViewDescription,
+    ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -71,7 +72,7 @@ pub struct Node<A> {
     haptic_on_press: Option<Haptic>,
     on_key: Option<fn(&KeyEvent) -> Option<A>>,
     description: Option<ViewDescription>,
-    described_in: Option<ControlId>,
+    described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
     motion: ViewMotion<A>,
@@ -253,7 +254,7 @@ impl<A: Clone + 'static> Node<A> {
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
             description: view.description,
-            described_in: view.described_in,
+            described_place: view.described_place,
             hit_kind: view.hit_kind,
             shown_when: view.shown_when,
             scroller: view.scroller.map(NodeScroller::new),

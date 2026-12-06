@@ -9,8 +9,8 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, Placing, RowGlide, RowReveal,
-    Style, View, WrappedShared, column, component, wrapped,
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, Placing, RowGlide,
+    RowReveal, Style, View, WrappedShared, column, component, wrapped,
 };
 use notebook_model::Time;
 use notebook_notes_sidebar::{
@@ -54,6 +54,8 @@ enum AppNews {
     NoteOrderInHeader,
     NotebookSwitcherPressed,
     NoteRowPressed(NoteRowPress),
+    SearchEdited(String),
+    SearchFinished(FieldEnd),
 }
 
 fn make_search(
@@ -140,6 +142,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
+        AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
+        AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
     }
     shell
 }
@@ -185,6 +189,9 @@ fn root(values: &RootValues) -> View<AppNews> {
                 look: values.notes_sidebar,
                 new_note: || AppNews::NewNoteInHeader,
                 note_order: || AppNews::NoteOrderInHeader,
+                search_text: values.interface.search_text,
+                search_edited: AppNews::SearchEdited,
+                search_finished: AppNews::SearchFinished,
                 switcher: values.notebook_switcher,
                 switcher_pressed: || AppNews::NotebookSwitcherPressed,
                 note_list: NoteListProps {

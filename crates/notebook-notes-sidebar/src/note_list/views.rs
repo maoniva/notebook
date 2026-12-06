@@ -28,11 +28,10 @@ pub struct NoteListLook {
     pub(super) searched: bool,
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
     pub(super) over_list: DisplayList,
-    pub(super) search_field: Option<Rect>,
 }
 
 impl NoteListLook {
-    pub(super) fn hidden(theme: &Theme, over: NoteListOver) -> Self {
+    pub(super) const fn hidden(theme: &Theme, over_list: DisplayList) -> Self {
         Self {
             shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
             region: None,
@@ -45,36 +44,19 @@ impl NoteListLook {
             swipes: false,
             searched: false,
             empty_words: Vec::new(),
-            over_list: over.drawn,
-            search_field: over.search_field,
+            over_list,
         }
     }
 
     /// A note list that shows nothing, before the app has started.
     #[must_use]
-    pub fn not_started() -> Self {
-        Self::hidden(
-            &Theme::LIGHT,
-            NoteListOver {
-                drawn: DisplayList::new(),
-                search_field: None,
-            },
-        )
+    pub const fn not_started() -> Self {
+        Self::hidden(&Theme::LIGHT, DisplayList::new())
     }
 
     pub(super) fn is_finger_sized(&self) -> bool {
         self.theme.sizes == interface_kit::ControlSizes::FINGER
     }
-}
-
-/// What lies over the note list: what is drawn over it, and the search field, which the pointer reaches through the
-/// list.
-#[derive(Clone, Debug, PartialEq)]
-pub struct NoteListOver {
-    /// What is drawn over it.
-    pub drawn: DisplayList,
-    /// What shows of the search field, in the app area.
-    pub search_field: Option<Rect>,
 }
 
 /// What the note list's views are given: how it shows, its rows, the marked and revealed rows, the value its scrolled
@@ -139,22 +121,14 @@ pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
         .named("note list shown")
         .style_from(look, |look| placed_at(look.shown))
         .clips(),
-        column((column(())
-            .named("note list search field")
-            .style_from(look, |look| {
-                placed_at(
-                    look.search_field
-                        .unwrap_or(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
-                )
-            })
-            .hit_kind(HitKind::Background),))
-        .named("note list over")
-        .style(whole_area())
-        .draw_from(look, |look, _, display_list| {
-            for item in look.over_list.items() {
-                display_list.push(item.clone());
-            }
-        }),
+        column(())
+            .named("note list over")
+            .style(whole_area())
+            .draw_from(look, |look, _, display_list| {
+                for item in look.over_list.items() {
+                    display_list.push(item.clone());
+                }
+            }),
     ))
     .named("note list views")
     .style(whole_area())

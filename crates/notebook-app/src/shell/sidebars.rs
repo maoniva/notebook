@@ -31,7 +31,7 @@ pub struct ShownSidebars {
     pub(super) notes_sidebar_put_away: bool,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
-    pub(super) search_field: Option<notebook_notes_sidebar::SearchField>,
+    pub(super) search_field: Option<notebook_notes_sidebar::SearchFieldPlace>,
     pub(super) strip_keyboard: Option<interface_kit::Eased>,
     laid_out_column: Option<TextColumn>,
     over_edge: bool,
@@ -305,11 +305,7 @@ impl NotebookShell {
     ) {
         self.describe_strip(descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
-            self.describe_note_list(
-                interface_kit::ControlId::new("notes sidebar", 0),
-                descriptions,
-            );
-            self.splice_views_described(described, descriptions);
+            self.describe_note_list(described, descriptions);
             self.describe_info_sidebar(descriptions);
             return;
         };
@@ -334,11 +330,7 @@ impl NotebookShell {
                 descriptions.push(description);
             }
         }
-        self.describe_note_list(
-            interface_kit::ControlId::new("notes sidebar", 0),
-            descriptions,
-        );
-        self.splice_views_described(described, descriptions);
+        self.describe_note_list(described, descriptions);
         self.describe_info_sidebar(descriptions);
     }
 

@@ -31,7 +31,10 @@ pub struct InputStretch {
 
 impl NotebookShell {
     pub(super) fn start_text_input(&mut self) {
-        if self.model.selection().is_some() && !self.text_input_started {
+        if self.model.selection().is_some()
+            && self.model.notebook_view_focused()
+            && !self.text_input_started
+        {
             self.text_input_started = true;
             self.follow_selection_with_input_text();
             self.requests

@@ -88,7 +88,7 @@ pub use sidebars::{
 pub use spring_value::{SpringTimes, SpringValue};
 pub use text_field::{
     FieldClipboard, FieldEnd, FieldHost, TextField, TextFieldEvents, TextFieldLook,
-    TextFieldResponse, TextFieldShape, text_field,
+    TextFieldResponse, TextFieldShape, text_field, text_field_following,
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{

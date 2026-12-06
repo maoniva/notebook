@@ -373,6 +373,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         self.follow_text_input();
         self.tell_wrapped_of_views(Some(focused_before));
         self.apply_sent_actions();
+        self.follow_wrapped_focus();
         self.stamp();
         self.show_focus();
         if self.tree.reads_changed_after(revision_before) || is_about_the_host(&event) {
@@ -456,6 +457,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.take_written_text_input();
+        self.tell_text_input_of_changes();
         let mut wrapped_requests = Vec::new();
         let mut wake = None;
         self.tree.drain_wrapped(&mut wrapped_requests);

@@ -1,5 +1,5 @@
 use drawing::Colour;
-use host_contract::PointerKind;
+use host_contract::{Appearance, PointerKind};
 use text_layout::{ParagraphStyle, TextColours};
 
 mod control_sizes;
@@ -452,6 +452,15 @@ impl Theme {
         },
         ..Self::LIGHT
     };
+
+    /// The theme of `appearance`: [`Self::LIGHT`] or [`Self::DARK`].
+    #[must_use]
+    pub const fn for_appearance(appearance: Appearance) -> Self {
+        match appearance {
+            Appearance::Light => Self::LIGHT,
+            Appearance::Dark => Self::DARK,
+        }
+    }
 
     /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
     #[must_use]

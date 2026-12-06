@@ -56,7 +56,16 @@ impl<A> View<A> {
     /// control, in place of the described view around it.
     #[must_use]
     pub const fn describe_in(mut self, parent: ControlId) -> Self {
-        self.described_in = Some(parent);
+        self.described_place.group = Some(parent);
+        self
+    }
+
+    /// The view and the views inside it described, and so reached by the keyboard's focus, before its siblings,
+    /// though it is still drawn over the siblings before it in the tree, such as a search field over the rows a list
+    /// scrolls under it.
+    #[must_use]
+    pub const fn described_before_siblings(mut self) -> Self {
+        self.described_place.before_siblings = true;
         self
     }
 

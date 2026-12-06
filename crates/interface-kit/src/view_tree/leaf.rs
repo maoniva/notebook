@@ -3,8 +3,8 @@ use std::cell::{RefCell, RefMut};
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
 use host_contract::{
-    EventOutcome, HitKind, HostState, HostTime, InputContentType, KeyEvent, PointerEvent,
-    RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostState, HostTime, InputChanges, InputContentType, KeyEvent,
+    PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -125,6 +125,12 @@ pub trait Leaf<A>: 'static {
     /// Its text input document, in its own coordinates, which the kit lends the host while the leaf has the
     /// keyboard's focus.
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
+        None
+    }
+
+    /// What changed in its text input document since it was last asked, other than by an event or the host, such as
+    /// its text following a value while it drew; the kit tells the host while the leaf has the text input.
+    fn text_input_changed(&self) -> Option<InputChanges> {
         None
     }
 

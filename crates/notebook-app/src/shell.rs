@@ -337,9 +337,6 @@ impl NotebookShell {
         if let Some(outcome) = self.open_menu_takes_event(event) {
             return Some(outcome);
         }
-        if let Some(outcome) = self.search_field_takes_event(event) {
-            return Some(outcome);
-        }
         self.take_scroller_move(event)
     }
 
@@ -350,7 +347,6 @@ impl NotebookShell {
     ) -> Option<R> {
         let document: Option<&mut dyn TextInputDocument> = match screen {
             Screen::Dialogs => self.dialog_document(),
-            Screen::Sidebars if !self.dialog_shows() => self.search_field_document(),
             Screen::NotebookView
                 if !self.dialog_shows()
                     && !self.search_field_has_focus()
@@ -368,7 +364,6 @@ impl NotebookShell {
     }
 
     pub(crate) fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.follow_search_field(self.last_event_time);
         self.drain_scroll_requests();
         self.drain_sidebar_requests();
         self.wakes.ask_for_the_earliest(&mut self.requests);

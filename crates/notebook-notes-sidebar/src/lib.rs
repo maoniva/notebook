@@ -5,7 +5,7 @@
 //! [`NoteList`] is the kit's list with a row for each note of the notebook, its note preview over a date; a press on
 //! a row names the action that goes to its note. The [`NotebookSwitcher`] at the sidebar's foot shows the current
 //! notebook's name and note count and opens a menu of every notebook, with the items that make, rename and delete
-//! one, each through a [`NotebookDialog`]. The [`SearchField`] below the header searches the note list, whose rows
+//! one, each through a [`NotebookDialog`]. The search field below the header searches the note list, whose rows
 //! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
 //! kit's `Sidebars`.
 
@@ -27,14 +27,13 @@ mod strip_layout;
 mod theme;
 
 pub use header::{
-    HeaderAsk, NoteOrderMenuOffers, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    NotesSidebarHeaderResponse,
+    HeaderAsk, NEW_NOTE_BUTTON, NOTE_ORDER_BUTTON, NoteOrderMenuOffers, NotesSidebarHeader,
+    NotesSidebarHeaderPlace, NotesSidebarHeaderResponse,
 };
 pub use note_dialogs::{NOTE_DIALOG, NoteDialog, NoteDialogAsks};
 pub use note_list::{
     NOTE_LIST_SCROLLER, NoteList, NoteListAnswer, NoteListAsk, NoteListBands, NoteListLook,
-    NoteListOver, NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list,
-    strip_trailing_gutter,
+    NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list, strip_trailing_gutter,
 };
 pub use note_list_rows::{FoundNote, NoteListRows, NotesFound, SearchRow};
 pub use notebook_dialogs::{
@@ -47,7 +46,7 @@ pub use notebook_switcher::{
 };
 pub use row_date::{row_date, row_date_in_order};
 pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening, NoteRowMenuResponse};
-pub use search_field::{SEARCH_FIELD, SearchField, search_band};
+pub use search_field::{SEARCH_FIELD, SearchFieldPlace, search_band};
 pub use search_snippet::search_snippet;
-pub use sidebar_views::{NotesSidebarLook, NotesSidebarProps, notes_sidebar};
+pub use sidebar_views::{NOTES_SIDEBAR, NotesSidebarLook, NotesSidebarProps, notes_sidebar};
 pub use strip_layout::NotesSidebarOnStrip;

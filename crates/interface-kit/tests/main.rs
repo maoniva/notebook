@@ -8,6 +8,7 @@ mod describing;
 mod drawing;
 mod easing_numbers;
 mod fading;
+mod followed_text_field;
 mod keyboard_focus;
 mod layers;
 mod list_rooms;
