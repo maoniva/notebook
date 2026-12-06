@@ -25,7 +25,7 @@ expect handled
 wait 600 ms
 refresh
 expect notes sidebar shown 0 0 250 by 800 progress 1
-expect text column 256 0 688 by 800
+expect text column 304 0 592 by 800
 expect window growths none
 
 fingers down at 600 400

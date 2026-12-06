@@ -2,7 +2,7 @@
 # other items of its list slide over 200 ms to open a gap where it would land. Releasing drops it there as one edit
 # that keeps every id and changes only order keys, and it slides from where it was drawn to its place.
 #
-# The app area is 800 pixels wide, so the text starts 80 from the left and an item's text 28 further in, after its
+# The app area is 800 pixels wide, so the text starts 128 from the left and an item's text 28 further in, after its
 # bullet, which ends 8 before the text. The note is four items of 26 + 8 pixels, so 40 in 100 of the 64 pixels of
 # room over the two least margins go above it: its first block's top is 200 + 25.
 
@@ -18,27 +18,27 @@ launched at 2026-11-19 09:00:00
 refresh
 expect block tops 225 259 293 327
 expect note 1 block ids "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
-move pointer to 96 238
+move pointer to 144 238
 expect pointer shape grab
-move pointer to 120 238
+move pointer to 168 238
 expect pointer shape text
-move pointer to 96 238
-press at 96 238
+move pointer to 144 238
+press at 144 238
 expect handled
 
 # Less than 4 pixels from the press, nothing lifts.
-move pointer to 98 240
+move pointer to 146 240
 refresh
 expect no lifted item
 expect blocks drawn at 225 259 293 327
 
 # The lifted item's top is 13 above the pointer, as it was at the press. Its bottom, at 307, is past the middle of
 # Bread, at 276, and not of Cheese, at 310, so it would land after Bread, which slides up by the item's 34 pixels.
-move pointer to 96 286
+move pointer to 144 286
 expect pointer shape grabbing
 refresh
 expect frame
-expect lifted item drawn at 80 273
+expect lifted item drawn at 128 273
 expect blocks drawn at 273 259 293 327
 wait 100 ms
 refresh
@@ -49,7 +49,7 @@ expect blocks drawn at 273 225 293 327
 refresh
 expect no frame
 
-release at 96 286
+release at 144 286
 expect note 1 blocks bullet "Bread", bullet "Apples", bullet "Cheese", bullet "Dates"
 expect note 1 block ids "019b76da-a801-7a81-928a-f8fe9ad61584", "019b76da-a800-7413-b269-738e85d8ea4d", "019b76da-a802-7922-910a-e3d566858484", "019b76da-a803-76a5-b441-d35127ed4002"
 expect pointer shape grab

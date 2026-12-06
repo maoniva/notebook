@@ -116,7 +116,7 @@ expect scroller "toolbar row" at 0 of 888
 # In the dark appearance the word takes the dark toolbar's ink and fill, from the next frame.
 appearance changes to dark
 refresh
-expect paste control ink 237 233 223 255 on 27 26 24 255
+expect paste control ink 224 224 224 255 on 26 25 22 255
 appearance changes to light
 refresh
 

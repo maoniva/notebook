@@ -12,7 +12,7 @@ refresh
 window gains focus
 refresh
 expect list row 4 is marked
-expect viewport anchor at note 4 block 8, -42 pixels below the viewport top
+expect viewport anchor at note 4 block 8, -94 pixels below the viewport top
 press key control tab
 press key tab
 press key tab
@@ -27,7 +27,7 @@ refresh
 expect list row 3 is focused
 expect list row 4 is marked
 expect focus on list row 3 drawn
-expect viewport anchor at note 4 block 8, -42 pixels below the viewport top
+expect viewport anchor at note 4 block 8, -94 pixels below the viewport top
 press key home
 refresh
 expect list row 1 is focused

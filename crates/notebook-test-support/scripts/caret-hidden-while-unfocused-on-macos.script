@@ -3,7 +3,7 @@
 # app draws it, since the macOS host does not.
 #
 # The note's one block sits 200 + 66 pixels down, and its text ends at 150 pixels right of the text's left edge,
-# which is 80 from the area's left: the caret, 2 pixels wide, is centred on 230.
+# which is 128 from the area's left: the caret, 2 pixels wide, is centred on 278.
 
 note
   body "A caret that blinks."
@@ -23,7 +23,7 @@ window gains focus
 expect handled
 refresh
 expect frame
-expect caret drawn at 229 266
+expect caret drawn at 277 266
 wait 499 ms
 refresh
 expect no frame
@@ -34,7 +34,7 @@ expect no caret drawn
 wait 500 ms
 refresh
 expect frame
-expect caret drawn at 229 266
+expect caret drawn at 277 266
 
 # At 3000 ms, while the caret is shown, the window loses the focus, and the caret is hidden and stays hidden, until
 # the window gains it again.
@@ -49,4 +49,4 @@ expect no frame
 window gains focus
 refresh
 expect frame
-expect caret drawn at 229 266
+expect caret drawn at 277 266

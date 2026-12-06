@@ -12,11 +12,11 @@ refresh
 expect list row 1 is marked
 scroll 15 lines down at 700 400
 refresh
-expect viewport anchor at note 1 block 6, -8 pixels below the viewport top
+expect viewport anchor at note 1 block 4, -778 pixels below the viewport top
 expect list row 1 is marked
 scroll 10 lines down at 700 400
 refresh
-expect viewport anchor at note 2 block 3, -53 pixels below the viewport top
+expect viewport anchor at note 2 block 1, 61 pixels below the viewport top
 expect list row 2 is marked
 expect list row 1 is plain
 wait 200 ms

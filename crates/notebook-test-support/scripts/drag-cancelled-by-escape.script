@@ -14,8 +14,8 @@ press keys for cancel
 expect ignored
 refresh
 expect block tops 239 273 307
-press at 92 251
-move pointer to 92 299
+press at 140 251
+move pointer to 140 299
 refresh
 expect blocks drawn at 287 273 307
 wait 200 ms
@@ -37,7 +37,7 @@ expect blocks drawn at 239 273 307
 refresh
 expect no frame
 
-release at 92 299
+release at 140 299
 expect note 1 blocks checkbox unchecked "Apples", checkbox unchecked "Bread", checkbox unchecked "Cheese"
 press keys for undo
 expect note 1 blocks checkbox unchecked "Apples", checkbox unchecked "Bread", checkbox unchecked "Cheese"

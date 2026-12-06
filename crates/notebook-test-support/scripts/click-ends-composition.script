@@ -17,7 +17,7 @@ expect composing range 9 to 11
 expect text input requests none
 
 # Between "E" and "g" of the first block.
-click at 90 267
+click at 138 267
 expect no composing range
 expect text input requests end composing, changed selection
 expect note 1 blocks body "Eggs", body "Milkab"

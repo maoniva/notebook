@@ -34,18 +34,18 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect viewport offset 480
-press at 96 39
+press at 144 39
 
 # 10 pixels from the top is 34 pixels into the band: 680 pixels a second, timed from the first frame. The item,
 # lifted 29 pixels with the pointer, is drawn 3 above the top.
-move pointer to 96 10
+move pointer to 144 10
 refresh
 expect viewport offset 480
-expect lifted item drawn at 80 -3
+expect lifted item drawn at 128 -3
 wait 100 ms
 refresh
 expect viewport offset 412
-expect lifted item drawn at 80 -3
+expect lifted item drawn at 128 -3
 wait 100 ms
 refresh
 expect viewport offset 344
@@ -72,7 +72,7 @@ refresh
 refresh
 expect no frame
 
-release at 96 10
+release at 144 10
 expect note 1 blocks bullet "Item 10", bullet "Item 1", bullet "Item 2", bullet "Item 3", bullet "Item 4", bullet "Item 5", bullet "Item 6", bullet "Item 7", bullet "Item 8", bullet "Item 9", bullet "Item 11", bullet "Item 12", bullet "Item 13", bullet "Item 14", bullet "Item 15", bullet "Item 16", bullet "Item 17", bullet "Item 18", bullet "Item 19", bullet "Item 20"
 
 # The blocks slide to their places, and then nothing more is drawn.

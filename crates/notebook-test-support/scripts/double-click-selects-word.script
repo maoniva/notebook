@@ -18,10 +18,10 @@ refresh
 expect block tops 219 277 337
 
 # Two clicks on "milk", 200 ms apart.
-click at 150 287
+click at 198 287
 expect caret at note 1 block 2 offset 8
 wait 200 ms
-click at 150 287
+click at 198 287
 expect handled
 expect selection from note 1 block 2 offset 6 to note 1 block 2 offset 10
 refresh
@@ -30,24 +30,24 @@ expect no caret drawn
 
 # 501 ms after that click, the next is a single click again.
 wait 501 ms
-click at 150 287
+click at 198 287
 expect caret at note 1 block 2 offset 8
 
 # A second press within the interval but far from the first is a single click too.
 wait 100 ms
-click at 250 287
+click at 298 287
 expect caret at note 1 block 2 offset 22
 
 # Double clicking on "milk" and dragging right to "loaf" selects whole words up to the end of "loaf".
 wait 600 ms
-click at 150 287
+click at 198 287
 wait 100 ms
-press at 150 287
-move pointer to 232 287
+press at 198 287
+move pointer to 280 287
 expect selection from note 1 block 2 offset 6 to note 1 block 2 offset 21
 
 # Dragging left to "Eggs" keeps "milk" and selects back to the start of "Eggs".
-move pointer to 85 287
+move pointer to 133 287
 expect selection from note 1 block 2 offset 10 to note 1 block 2 offset 0
-release at 85 287
+release at 133 287
 refresh

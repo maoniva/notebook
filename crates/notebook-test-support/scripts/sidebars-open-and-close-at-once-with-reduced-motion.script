@@ -29,7 +29,7 @@ expect handled
 refresh
 expect info sidebar shown 970 0 230 by 800 progress 1
 expect group "Info Sidebar" at 970 0, 230 by 800
-expect text column 256 0 688 by 800
+expect text column 304 0 592 by 800
 
 click button "Show Info Sidebar"
 expect handled

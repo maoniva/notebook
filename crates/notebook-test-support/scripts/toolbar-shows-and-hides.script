@@ -16,30 +16,30 @@ refresh
 expect no toolbar
 
 # A click shows nothing; a right-click shows it at the caret, and typing hides it.
-click at 330 279
+click at 378 279
 refresh
 expect no toolbar
-right click at 330 279
+right click at 378 279
 refresh
-expect toolbar at 168 222 326 by 36
+expect toolbar at 216 222 326 by 36
 type "!"
 refresh
 expect no toolbar
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon."
 
 # A key that moves the caret hides it, and so does one that extends the selection.
-right click at 330 279
+right click at 378 279
 refresh
 expect caret at note 1 block 1 offset 29
-expect toolbar at 168 222 326 by 36
+expect toolbar at 216 222 326 by 36
 press keys for move right
 refresh
 expect no toolbar
-click at 350 279
-click at 350 279
+click at 398 279
+click at 398 279
 refresh
 expect selection from note 1 block 1 offset 31 to note 1 block 1 offset 35
-expect toolbar at 198 222 326 by 36
+expect toolbar at 246 222 326 by 36
 press keys for extend selection word left
 refresh
 expect no toolbar
@@ -49,13 +49,13 @@ press keys for bold
 refresh
 expect no toolbar
 wait 1000 ms
-click at 350 279
-click at 350 279
+click at 398 279
+click at 398 279
 refresh
-expect toolbar at 198 222 326 by 36
+expect toolbar at 246 222 326 by 36
 press keys for italic
 refresh
-expect toolbar at 198 222 326 by 36
+expect toolbar at 246 222 326 by 36
 expect note 1 blocks body "Lunch with Sam on March 14 at! noon." italic 31 to 35
 
 # A scroll by the person hides it, even one that cannot move the viewport, and the mouse moved over the same
@@ -64,19 +64,19 @@ scroll 1 lines down
 refresh
 expect no toolbar
 expect selection from note 1 block 1 offset 31 to note 1 block 1 offset 35
-move pointer to 400 307
+move pointer to 448 307
 refresh
-expect toolbar at 198 222 326 by 36
+expect toolbar at 246 222 326 by 36
 
 # Return and Backspace are typing too.
-right click at 350 279
+right click at 398 279
 refresh
-expect toolbar at 198 222 326 by 36
+expect toolbar at 246 222 326 by 36
 press keys for move right
-right click at 350 279
+right click at 398 279
 refresh
 expect caret at note 1 block 1 offset 32
-expect toolbar at 188 222 326 by 36
+expect toolbar at 236 222 326 by 36
 press keys for split block
 refresh
 expect no toolbar
