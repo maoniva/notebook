@@ -64,7 +64,16 @@ impl WrappedControl for Taker {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Values;
+struct Values {
+    rows: Reactive<Vec<u64>>,
+    marked: Reactive<Option<u64>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct NoProps;
+
+#[derive(Debug)]
+struct Model;
 
 const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
     Style {
@@ -103,14 +112,14 @@ fn button_between_wrapped(_: &Values) -> View<&'static str> {
     .named("root")
 }
 
-fn row_of_list(_: u64, _: Reactive<u64>, (): ()) -> View<&'static str> {
+fn row_of_list(_: u64, _: Reactive<u64>, _: NoProps) -> View<&'static str> {
     column(()).style(Style {
         height: Length::Fixed(40.0),
         ..Style::COLUMN
     })
 }
 
-fn list_over_wrapped(_: &Values) -> View<&'static str> {
+fn list_over_wrapped(values: &Values) -> View<&'static str> {
     column((
         wrapped(
             "ground",
@@ -122,10 +131,10 @@ fn list_over_wrapped(_: &Values) -> View<&'static str> {
         .style(placed(0.0, 0.0, 300.0, 200.0)),
         list(
             "rows",
-            Reactive::new("rows", vec![1_u64, 2]),
+            values.rows,
             ListRows {
                 key_of: |key: &u64| *key,
-                props: (),
+                props: NoProps,
                 set_up: row_of_list,
                 on_press: Some(|_| "row"),
                 on_menu: None,
@@ -137,6 +146,7 @@ fn list_over_wrapped(_: &Values) -> View<&'static str> {
             },
         )
         .style(placed(0.0, 0.0, 150.0, 200.0))
+        .marked_row(values.marked)
         .row_swipe(
             RowSwipe {
                 label: "Swipe",
@@ -149,25 +159,28 @@ fn list_over_wrapped(_: &Values) -> View<&'static str> {
     .named("root")
 }
 
-fn apply(model: (), action: &'static str) {
+fn apply(model: Model, action: &'static str) -> Model {
     PRESSED.with_borrow_mut(|pressed| pressed.push(action));
     model
 }
 
-const fn no_other_events((): &(), _: &HostEvent) -> Option<&'static str> {
+const fn no_other_events(_: &Model, _: &HostEvent) -> Option<&'static str> {
     None
 }
 
-fn started() -> KitApp<(), Values, &'static str> {
+fn started() -> KitApp<Model, Values, &'static str> {
     started_with(button_between_wrapped)
 }
 
-fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<(), Values, &'static str> {
+fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<Model, Values, &'static str> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
-        model: (),
-        make_values: |()| Values,
-        stamp_values: |(), _| {},
+        model: Model,
+        make_values: |_| Values {
+            rows: Reactive::new("rows", vec![1, 2]),
+            marked: Reactive::new("marked", None),
+        },
+        stamp_values: |_, _| {},
         root,
         apply,
         other_events: no_other_events,
@@ -182,7 +195,7 @@ fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<(), Values, &
 }
 
 fn finger(
-    app: &mut KitApp<(), Values, &'static str>,
+    app: &mut KitApp<Model, Values, &'static str>,
     millis: u64,
     phase: PointerPhase,
     x: f32,
@@ -195,7 +208,7 @@ fn finger(
 }
 
 fn pointer(
-    app: &mut KitApp<(), Values, &'static str>,
+    app: &mut KitApp<Model, Values, &'static str>,
     millis: u64,
     phase: PointerPhase,
     x: f32,
@@ -204,7 +217,7 @@ fn pointer(
     app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))));
 }
 
-fn key(app: &mut KitApp<(), Values, &'static str>, millis: u64, named: NamedKey) {
+fn key(app: &mut KitApp<Model, Values, &'static str>, millis: u64, named: NamedKey) {
     app.handle_event(at(
         millis,
         HostEventKind::Key(KeyEvent {

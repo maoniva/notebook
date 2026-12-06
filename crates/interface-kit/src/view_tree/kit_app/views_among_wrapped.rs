@@ -5,6 +5,7 @@ use host_contract::{
 use crate::describing::ControlId;
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::kit_app::event_kinds::{is_about_the_app, is_scroll};
 use crate::view_tree::wrapped::ViewsSeen;
 
 /// Where the root's children split for an event while views lie among wrapped controls: the wrapped controls in the
@@ -22,6 +23,34 @@ pub struct PointerOfViews {
 }
 
 impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+    pub(super) fn route_among_wrapped(&mut self, event: &HostEvent) -> (EventOutcome, bool) {
+        let swiped_before = self.row_swipes();
+        let views_first = self.views_first(event);
+        let mut settled = if self.take_kit_reply(event) {
+            Some(EventOutcome::Handled)
+        } else {
+            self.offer_to_wrapped_over(event, views_first)
+        };
+        let mut taken_by_wrapped = settled.is_some();
+        let taken_by_scroller =
+            (!taken_by_wrapped || is_about_the_app(event)) && self.tree.offer_to_scrollers(event);
+        let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(event);
+        let taken_by_views = self.route_to_views(event, input_taken) || taken_by_scroller;
+        self.cancel_finger_under_swipe(event, swiped_before);
+        if !taken_by_wrapped
+            && let Some(under) = self.offer_to_wrapped_under(event, views_first, taken_by_views)
+        {
+            settled = Some(under);
+            taken_by_wrapped = true;
+        }
+        let outcome = if taken_by_views {
+            EventOutcome::Handled
+        } else {
+            settled.unwrap_or(EventOutcome::Ignored)
+        };
+        (outcome, taken_by_wrapped)
+    }
+
     pub(super) fn views_first(&self, event: &HostEvent) -> Option<ViewsFirst> {
         let point = match &event.kind {
             HostEventKind::Pointer(pointer) => {
@@ -73,8 +102,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// Offers `event` to the wrapped controls under the views, once the views did not take it, or once they took a
-    /// finger's press on a list's row, which the controls under the list follow too until the row's swipe starts.
     pub(super) fn offer_to_wrapped_under(
         &mut self,
         event: &HostEvent,
@@ -100,8 +127,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// The pointer pressed on the views that `event` belongs to, which they keep until it is let go, and which the
-    /// wrapped controls under them share while it is a finger on a list's row that has not started to swipe.
     fn follow_pointer_of_views(
         &mut self,
         event: &HostEvent,
@@ -133,8 +158,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         Some(held)
     }
 
-    /// Tells every wrapped control that a finger it was offered is no longer its own, once the row it went down on
-    /// started to swipe.
     pub(super) fn cancel_finger_under_swipe(&mut self, event: &HostEvent, swiped_before: bool) {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return;
@@ -155,7 +178,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         let _ = self.tree.offer_to_wrapped(&cancel);
     }
 
-    /// Whether a finger swipes a list's row now.
     pub(super) fn row_swipes(&self) -> bool {
         self.row_hold.is_some_and(|hold| {
             self.tree
@@ -164,7 +186,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         })
     }
 
-    /// Moves the kit's focus to the control a wrapped control holds the keyboard's focus on.
     pub(super) fn follow_wrapped_focus(&mut self) {
         let Some(control) = self.tree.wrapped_focus() else {
             return;
@@ -175,8 +196,6 @@ impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// Tells the wrapped controls what the views describe and where the views took the focus during an event, then
-    /// follows the focus they hold.
     pub(super) fn tell_wrapped_of_views(&mut self, focused_before: Option<ControlId>) {
         if !self.tree.holds_wrapped() {
             return;

@@ -33,7 +33,7 @@ mod leaf_events;
 mod row_holds;
 mod views_among_wrapped;
 
-use event_kinds::{is_about_the_app, is_about_the_host, is_scroll};
+use event_kinds::is_about_the_host;
 
 /// What an app gives the kit's app: its model and the plain functions around it.
 #[derive(Debug)]
@@ -362,30 +362,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         }
         self.follow_wrapped_focus();
         let focused_before = self.focus.focused();
-        let swiped_before = self.row_swipes();
-        let views_first = self.views_first(&event);
-        let mut settled = if self.take_kit_reply(&event) {
-            Some(EventOutcome::Handled)
-        } else {
-            self.offer_to_wrapped_over(&event, views_first)
-        };
-        let mut taken_by_wrapped = settled.is_some();
-        let taken_by_scroller =
-            (!taken_by_wrapped || is_about_the_app(&event)) && self.tree.offer_to_scrollers(&event);
-        let input_taken = taken_by_wrapped || taken_by_scroller && is_scroll(&event);
-        let taken_by_views = self.route_to_views(&event, input_taken) || taken_by_scroller;
-        self.cancel_finger_under_swipe(&event, swiped_before);
-        if !taken_by_wrapped
-            && let Some(under) = self.offer_to_wrapped_under(&event, views_first, taken_by_views)
-        {
-            settled = Some(under);
-            taken_by_wrapped = true;
-        }
-        let mut outcome = if taken_by_views {
-            EventOutcome::Handled
-        } else {
-            settled.unwrap_or(EventOutcome::Ignored)
-        };
+        let (mut outcome, taken_by_wrapped) = self.route_among_wrapped(&event);
         if !taken_by_wrapped
             && outcome == EventOutcome::Ignored
             && let Some(action) = (self.other_events)(self.model(), &event)
