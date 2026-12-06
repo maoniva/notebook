@@ -1,4 +1,10 @@
-//! The controls: layout, hit testing, focus, animation, and the display lists that draw them.
+//! The controls: layout, hit testing, focus, animation, and the display lists that draw them; and the view tree that
+//! replaces them.
+//!
+//! The view tree is built from [`View`]s, made by builders such as [`column`], [`row`], [`text`], [`button`] and
+//! [`component`], laid out by a [`Style`], and drawn from reactive values. A [`Leaf`] measures and draws itself. A
+//! [`KitApp`] mounts the tree, lays it out, routes events and draws each frame, and a [`WrappedControl`] holds one of
+//! today's controls inside a view while the interface moves onto the tree.
 //!
 //! A [`Button`] is a control, square with letters or a [`Picture`], wide with a word, or one segment of a segmented
 //! control, which can be shown on and can be disabled. A [`Row`] lays controls and dividers out side by side on a
@@ -38,6 +44,7 @@ mod sidebars;
 mod spring_value;
 mod text_field;
 mod theme;
+mod view_tree;
 
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
@@ -79,3 +86,8 @@ pub use text_field::{
     TextFieldShape,
 };
 pub use theme::{ControlSizes, Theme};
+pub use view_tree::{
+    Alignment, Children, Direction, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Property,
+    Style, TextLook, View, WrappedControl, button, column, component, leaf, row, shown_when, text,
+    wrapped,
+};

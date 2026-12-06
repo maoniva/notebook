@@ -1,4 +1,4 @@
-use geometry::Rect;
+use geometry::{Point, Rect};
 
 /// One control, or one part of one, as a person would name it.
 #[derive(Clone, Debug, PartialEq)]
@@ -176,6 +176,20 @@ impl ControlDescriptions {
         }
     }
 
+    pub(crate) fn append_moved(&mut self, other: Self, place: Point) {
+        self.descriptions
+            .extend(
+                other
+                    .descriptions
+                    .into_iter()
+                    .map(|description| ControlDescription {
+                        rect: moved_to_place(description.rect, place),
+                        ..description
+                    }),
+            );
+        self.unlabelled.extend(other.unlabelled);
+    }
+
     /// The descriptions, in the order they were added.
     #[must_use]
     pub fn as_slice(&self) -> &[ControlDescription] {
@@ -193,4 +207,11 @@ impl ControlDescriptions {
 pub trait DescribesControls {
     /// Its controls as they were last placed, in the order they are drawn, worked out when asked.
     fn control_descriptions(&self) -> ControlDescriptions;
+}
+
+pub fn moved_to_place(rect: Rect, place: Point) -> Rect {
+    Rect::new(
+        Point::new(rect.origin.x + place.x, rect.origin.y + place.y),
+        rect.size,
+    )
 }

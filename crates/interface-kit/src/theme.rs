@@ -154,6 +154,12 @@ pub struct ControlSizes {
     pub sidebar_button_picture_size: u16,
     /// The radius of the corners of the fill of the button that opens a sidebar, under the pointer.
     pub sidebar_button_corner_radius: u16,
+    /// The room kept clear above and below the label of the kit's button view.
+    pub view_button_padding_vertical: u16,
+    /// The room kept clear left and right of the label of the kit's button view.
+    pub view_button_padding_horizontal: u16,
+    /// The radius of the corners of the fill of the kit's button view.
+    pub view_button_corner_radius: u16,
     /// The height of a list's row.
     pub list_row_height: u16,
     /// The room between two rows of a list.

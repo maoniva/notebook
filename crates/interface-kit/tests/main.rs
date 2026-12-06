@@ -15,3 +15,20 @@ mod sidebar_strip;
 mod sidebar_swipe;
 mod sidebars;
 mod support;
+mod view_tree;
+mod wrapped_views;
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+fn panic_message(run: impl FnOnce()) -> String {
+    let payload = catch_unwind(AssertUnwindSafe(run)).expect_err("the run panics");
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| {
+            payload
+                .downcast_ref::<&str>()
+                .map(|message| (*message).to_owned())
+        })
+        .expect("a panic carries its message as text")
+}

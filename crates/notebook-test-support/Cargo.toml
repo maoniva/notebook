@@ -115,6 +115,7 @@ notebook-sync-contract = { path = "../notebook-sync-contract" }
 sync-protocol = { path = "../sync-protocol" }
 sync-test-server = { path = "../sync-test-server" }
 notebook-toolbar = { path = "../notebook-toolbar" }
+reactive-values = { path = "../reactive-values" }
 stored-images = { path = "../stored-images" }
 
 [lints]

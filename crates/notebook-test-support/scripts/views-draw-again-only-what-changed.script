@@ -1,0 +1,24 @@
+# On the page of views, each view's drawing runs again only when something it read changed: the pointer coming onto a
+# button draws that button again and nothing else, a frame with nothing changed draws nothing again, and a press on a
+# button draws again only the words that say which button was pressed.
+controls views
+host linux desktop
+app area 400 by 300
+
+refresh
+expect frame
+move pointer to 70 34
+expect ignored
+refresh
+expect frame
+expect drawn again first button
+force frame
+expect nothing drawn again
+click at 70 34
+expect handled
+refresh
+expect frame
+expect drawn again pressed words
+move pointer to 178 34
+refresh
+expect drawn again first button, second button
