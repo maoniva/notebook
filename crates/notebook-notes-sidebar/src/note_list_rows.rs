@@ -1,4 +1,6 @@
 use notebook_editor::SearchHitPlace;
+use std::collections::HashSet;
+
 use notebook_model::{DeletedNote, NoteId, NoteSummary};
 
 /// One row the note list shows while it is searched, as the search found it: a note of the notebook that holds the
@@ -21,16 +23,22 @@ pub struct FoundNote {
 /// The search is a worker value holding this, so that while it is pending the list keeps the rows it last showed.
 pub type NotesFound = Option<Vec<FoundNote>>;
 
-/// One row of the note list while it is searched: a note that holds the words, with what its row shows under its note
-/// preview.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SearchRow {
-    /// Where the note is among the notebook's notes in order.
-    pub note: usize,
-    /// The words of the note around the match.
-    pub snippet: String,
-    /// The match a press on the row opens.
-    pub opens: SearchHitPlace,
+/// The notes of `found` that are no longer among `notes`, the notebook's notes, such as a note deleted while the
+/// search for it was still out, which the note list leaves out of the rows found.
+#[must_use]
+pub fn found_gone(found: &[FoundNote], notes: &[NoteSummary]) -> Vec<NoteId> {
+    let mut gone: HashSet<NoteId> = found.iter().map(|found| found.note).collect();
+    for note in notes {
+        if gone.is_empty() {
+            break;
+        }
+        gone.remove(&note.id);
+    }
+    found
+        .iter()
+        .map(|found| found.note)
+        .filter(|note| gone.contains(note))
+        .collect()
 }
 
 /// The notes the note list has a row for.
@@ -43,12 +51,15 @@ pub enum NoteListRows<'a> {
     Notes(&'a [NoteSummary]),
     /// Its notes in Recently Deleted.
     Deleted(&'a [DeletedNote]),
-    /// The search hits among `notes`, the notebook's notes, each over the words around its match.
+    /// The notes the search found among `notes`, the notebook's notes, each over the words around its match, but
+    /// those `gone`.
     Searched {
         /// The notebook's notes in order.
         notes: &'a [NoteSummary],
-        /// The rows, in the notes' order.
-        rows: &'a [SearchRow],
+        /// The notes found, in the notes' order, as the search's worker value holds them.
+        found: &'a [FoundNote],
+        /// The notes found that are no longer among `notes`.
+        gone: &'a [NoteId],
     },
 }
 
@@ -59,7 +70,7 @@ impl NoteListRows<'_> {
         match self {
             Self::Notes(notes) => notes.len(),
             Self::Deleted(deleted) => deleted.len(),
-            Self::Searched { rows, .. } => rows.len(),
+            Self::Searched { found, gone, .. } => found.len() - gone.len(),
         }
     }
 
@@ -73,30 +84,29 @@ impl NoteListRows<'_> {
         match self {
             Self::Notes(notes) => notes.get(row),
             Self::Deleted(deleted) => deleted.get(row).map(|deleted| &deleted.summary),
-            Self::Searched { notes, rows } => notes.get(rows.get(row)?.note),
-        }
-    }
-
-    pub(crate) fn snippet(&self, row: usize) -> Option<&str> {
-        match self {
-            Self::Searched { rows, .. } => rows.get(row).map(|row| row.snippet.as_str()),
-            Self::Notes(_) | Self::Deleted(_) => None,
+            Self::Searched { notes, .. } => {
+                let found = self.found_shown().nth(row)?;
+                notes.iter().find(|note| note.id == found.note)
+            }
         }
     }
 
     pub(crate) fn search_hit_place(&self, row: usize) -> Option<&SearchHitPlace> {
-        match self {
-            Self::Searched { rows, .. } => rows.get(row).map(|row| &row.opens),
-            Self::Notes(_) | Self::Deleted(_) => None,
-        }
+        self.found_shown().nth(row).map(|found| &found.opens)
     }
 
-    pub(crate) fn row_of_note(&self, note: usize) -> Option<usize> {
-        match self {
-            Self::Notes(_) => Some(note),
-            Self::Deleted(_) => None,
-            Self::Searched { rows, .. } => rows.iter().position(|row| row.note == note),
-        }
+    pub(crate) fn found_shown(&self) -> impl Iterator<Item = &FoundNote> {
+        let (found, gone): (&[FoundNote], &[NoteId]) = match self {
+            Self::Searched { found, gone, .. } => (found, gone),
+            Self::Notes(_) | Self::Deleted(_) => (&[], &[]),
+        };
+        found
+            .iter()
+            .filter(move |found| !gone.contains(&found.note))
+    }
+
+    pub(crate) const fn is_searched(&self) -> bool {
+        matches!(self, Self::Searched { .. })
     }
 
     pub(crate) const fn are_deleted(&self) -> bool {

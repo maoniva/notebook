@@ -6,10 +6,11 @@ use interface_kit::{
 };
 use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
+use notebook_model::NoteId;
 use notebook_notes_sidebar::{
-    NOTES_SIDEBAR, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
-    NoteRowPress, NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace, NotesSidebarLook,
-    NotesSidebarOnStrip, SEARCH_FIELD, SearchFieldPlace, SearchRow, SwitcherLook,
+    FoundNote, NOTES_SIDEBAR, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows,
+    NoteRow, NoteRowPress, NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace,
+    NotesSidebarLook, NotesSidebarOnStrip, SEARCH_FIELD, SearchFieldPlace, SwitcherLook,
     strip_trailing_gutter,
 };
 use reactive_values::{Reactive, Readable};
@@ -88,11 +89,11 @@ impl NotebookShell {
         self.place_notes_header_and_search_field((place, on_strip), shows, time);
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
-        let search_rows = self.search_rows();
+        let search_found = self.search_found();
         let rows = note_list_rows(
             &self.library,
             self.model.note_list_shows(),
-            search_rows.as_deref(),
+            search_found.as_ref(),
         );
         let notebook_scroller_first = self.view.is_none()
             && self.host_state.is_some_and(|state| {
@@ -124,11 +125,11 @@ impl NotebookShell {
     /// asks.
     pub fn press_note_row(&mut self, press: NoteRowPress) {
         let time = self.last_event_time;
-        let search_rows = self.search_rows();
+        let search_found = self.search_found();
         let rows = note_list_rows(
             &self.library,
             self.model.note_list_shows(),
-            search_rows.as_deref(),
+            search_found.as_ref(),
         );
         let Some(answer) = self
             .sidebars
@@ -200,7 +201,8 @@ impl NotebookShell {
             self.draw_strip_list_fades(paper, &mut over_list);
         }
         let swipes = state.abilities.primary_pointer == host_contract::PointerKind::Finger;
-        note_list.look(paper, swipes, over_list)
+        let found_gone = self.search_found().map_or_else(Vec::new, |(_, gone)| gone);
+        note_list.look(paper, swipes, over_list, found_gone)
     }
 
     /// Runs the press of New Note in the notes sidebar's header, which its views sent.
@@ -226,7 +228,7 @@ impl NotebookShell {
     pub fn notebook_switcher_look(&self) -> SwitcherLook {
         let paper = self
             .host_state
-            .map_or(Colour::opaque(255, 255, 255), |state| {
+            .map_or(notebook_drawing::Theme::LIGHT.paper, |state| {
                 self.bounced_picture(state).theme.paper
             });
         self.sidebars.notebook_switcher.as_ref().map_or_else(
@@ -448,13 +450,15 @@ impl NotebookShell {
 fn note_list_rows<'a>(
     library: &'a OpenLibrary,
     shows: NoteListShows,
-    search_rows: Option<&'a [SearchRow]>,
+    search_found: Option<&'a (Vec<FoundNote>, Vec<NoteId>)>,
 ) -> NoteListRows<'a> {
     let notes = library
         .notebook()
         .map_or(&[][..], |notebook| notebook.notes.as_slice());
-    match (shows, search_rows) {
-        (NoteListShows::Notes, Some(rows)) => NoteListRows::Searched { notes, rows },
+    match (shows, search_found) {
+        (NoteListShows::Notes, Some((found, gone))) => {
+            NoteListRows::Searched { notes, found, gone }
+        }
         (NoteListShows::Notes, None) => NoteListRows::Notes(notes),
         (NoteListShows::RecentlyDeleted, _) => NoteListRows::Deleted(library.deleted_notes()),
     }

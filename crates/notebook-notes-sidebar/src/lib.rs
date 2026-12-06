@@ -35,7 +35,7 @@ pub use note_list::{
     NOTE_LIST_SCROLLER, NoteList, NoteListAnswer, NoteListAsk, NoteListBands, NoteListLook,
     NoteListPlace, NoteListProps, NoteRow, NoteRowPress, note_list, strip_trailing_gutter,
 };
-pub use note_list_rows::{FoundNote, NoteListRows, NotesFound, SearchRow};
+pub use note_list_rows::{FoundNote, NoteListRows, NotesFound, found_gone};
 pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialog, NotebookDialogAnswer, NotebookDialogKind,
     NotebookDialogResponse, NotebookDialogScene,

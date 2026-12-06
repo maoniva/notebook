@@ -8,8 +8,8 @@ use host_contract::{HostRequest, HostTime, ScrollerMove};
 use interface_kit::{FieldEnd, FocusCause};
 use notebook_drawing::FoundWordDrawn;
 use notebook_editor::{Action, BlockInNote, SearchHitPlace};
-use notebook_model::{BlockId, NoteOrder, NotebookId, TextOffset, TextPosition};
-use notebook_notes_sidebar::{FoundNote, NotesFound, SEARCH_FIELD, SearchRow, search_snippet};
+use notebook_model::{BlockId, NoteId, NoteOrder, NotebookId, TextOffset, TextPosition};
+use notebook_notes_sidebar::{FoundNote, NotesFound, SEARCH_FIELD, found_gone, search_snippet};
 use notebook_store::{PlaceRequest, SearchHit};
 use notebook_view::ViewportAnchor;
 use reactive_values::{Readable, WorkRequest, Worker, WorkerState};
@@ -124,8 +124,8 @@ impl NotebookShell {
             return;
         }
         self.found_word_shown = None;
-        let emptied_by_an_action = self.search.typed != text;
-        if emptied_by_an_action {
+        let changed_outside_the_field = self.search.typed != text;
+        if changed_outside_the_field {
             self.search.typed.clone_from(&text);
             if self.keyboard_focus.focused() == SEARCH_FIELD {
                 let before = self.keyboard_focus.focused();
@@ -196,7 +196,7 @@ impl NotebookShell {
         self.search.asked_again += 1;
     }
 
-    pub(super) fn search_rows(&self) -> Option<Vec<SearchRow>> {
+    pub(super) fn search_found(&self) -> Option<(Vec<FoundNote>, Vec<NoteId>)> {
         if self.model.search_text().is_empty() {
             return None;
         }
@@ -204,26 +204,8 @@ impl NotebookShell {
             WorkerState::Ready(found) | WorkerState::Pending(Some(found)) => found.clone(),
             WorkerState::Pending(None) => None,
         })?;
-        let places: HashMap<_, _> = self
-            .library
-            .notebook()?
-            .notes
-            .iter()
-            .enumerate()
-            .map(|(place, note)| (note.id, place))
-            .collect();
-        Some(
-            found
-                .into_iter()
-                .filter_map(|found| {
-                    Some(SearchRow {
-                        note: *places.get(&found.note)?,
-                        snippet: found.snippet,
-                        opens: found.opens,
-                    })
-                })
-                .collect(),
-        )
+        let gone = found_gone(&found, &self.library.notebook()?.notes);
+        Some((found, gone))
     }
 
     pub(super) fn take_in_search_answer(&mut self) {

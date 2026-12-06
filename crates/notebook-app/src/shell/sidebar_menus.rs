@@ -28,7 +28,9 @@ impl NotebookShell {
         let Some(state) = self.host_state else {
             return;
         };
-        let search_answer = self.search_rows().map(|rows| rows.len());
+        let search_answer = self
+            .search_found()
+            .map(|(found, gone)| found.len() - gone.len());
         let scrolled = self.scrolled_note_list();
         let Some(switcher) = self.sidebars.notebook_switcher.as_mut() else {
             return;

@@ -6,6 +6,7 @@ use interface_kit::{
     Role, RowGlide, RowReveal, Style, Theme, View, column, draw_list_row_action,
     list_row_action_places, shown_when,
 };
+use notebook_model::NoteId;
 use reactive_values::{Derived, Reactive, Readable, Worker, derived};
 use text_layout::TextColours;
 
@@ -26,6 +27,7 @@ pub struct NoteListLook {
     pub(super) paper: Colour,
     pub(super) swipes: bool,
     pub(super) searched: bool,
+    pub(super) found_gone: Vec<NoteId>,
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
     pub(super) over_list: DisplayList,
 }
@@ -43,6 +45,7 @@ impl NoteListLook {
             paper: Colour::opaque(255, 255, 255),
             swipes: false,
             searched: false,
+            found_gone: Vec::new(),
             empty_words: Vec::new(),
             over_list,
         }

@@ -1,0 +1,37 @@
+# A note deleted from the note list while it is searched and the search is still out leaves the list at once: the
+# list keeps the other rows found until the answer comes, and a press on one of them still goes to its note.
+note
+  body "Apple pie"
+note
+  body "Banana bread"
+note
+  body "Blueberry muffins"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click text field "Search"
+type "b"
+refresh
+expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
+
+storage holds replies back
+move pointer to list row "Banana bread"
+refresh
+click button "Delete Note" in list row "Banana bread"
+refresh
+click button "Delete"
+refresh
+expect list "Note List" holds list row "Blueberry muffins" marked
+expect menu button "Notebook written in a script" reads "1 result"
+click list row "Blueberry muffins"
+refresh
+expect selection from note 2 block 1 offset 0 to note 2 block 1 offset 9
+
+storage answers at once
+refresh
+expect list "Note List" holds list row "Blueberry muffins" marked
+wait 400 ms
+refresh

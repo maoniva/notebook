@@ -2,7 +2,7 @@ use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_R
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
-use interface_kit::{ListRooms, ListRow, RowGlide, RowReveal, RowSwipeAction, Theme};
+use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time};
 use std::collections::HashMap;
@@ -16,18 +16,16 @@ mod row_lists;
 mod views;
 
 pub use note_row::NoteRow;
-use note_row::{ROWS_REVISIONS, row_actions, row_key};
+use note_row::{ROWS_REVISIONS, note_list_row, row_key, row_width_in};
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
-use crate::note_list_rows::{FoundNote, NoteListRows};
+use crate::note_list_rows::NoteListRows;
 use crate::notebook_switcher::NOTEBOOK_SWITCHER_BAND;
 use crate::row_date::row_date_in_order;
-use crate::row_pictures::TRASH;
 use crate::search_field::search_band;
 use crate::sidebar_words::SidebarWords;
 
-const BLANK_NOTE_ROW: &str = "New Note";
 const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
 const NO_MATCHES: &str = "No Matches";
@@ -72,47 +70,6 @@ pub enum NoteListBands {
 #[must_use]
 pub fn strip_trailing_gutter(theme: &Theme) -> f32 {
     f32::from(theme.sizes.strip_hairline_in_from_the_right)
-}
-
-fn row_width_in(region_width: f32, theme: &Theme) -> f32 {
-    f32::from(theme.sizes.list_side_inset).mul_add(-2.0, region_width)
-}
-
-fn note_list_row(
-    note: NoteId,
-    preview: Option<&str>,
-    second_line: String,
-    deleted: bool,
-) -> ListRow {
-    ListRow {
-        key: row_key(note),
-        first_line: preview.unwrap_or(BLANK_NOTE_ROW).to_owned(),
-        second_line: Some(second_line),
-        actions: row_actions(deleted),
-        swipe: (!deleted).then(|| RowSwipeAction {
-            label: DELETE_NOTE.to_owned(),
-            picture: TRASH,
-        }),
-    }
-}
-
-fn found_rows(found: &[FoundNote], region_width: f32, theme: &Theme) -> Vec<NoteRow> {
-    let width = row_width_in(region_width, theme);
-    found
-        .iter()
-        .map(|found| {
-            NoteRow::new(
-                note_list_row(
-                    found.note,
-                    found.preview.as_deref(),
-                    found.snippet.clone(),
-                    false,
-                ),
-                width,
-                theme,
-            )
-        })
-        .collect()
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
@@ -288,10 +245,10 @@ impl NoteList {
         })
     }
 
-    /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now`, or for a
-    /// search hit the words around its match, and lays out what an empty list says. A row of the notebook's notes has
-    /// an action that deletes its note, shown under the mouse; a row of Recently Deleted has Restore and Delete
-    /// Permanently.
+    /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now`, and lays
+    /// out what an empty list says. A row of the notebook's notes has an action that deletes its note, shown under the
+    /// mouse; a row of Recently Deleted has Restore and Delete Permanently. While it is searched it keeps no rows: its
+    /// views draw the notes found from the search's worker value.
     pub fn give_rows(
         &mut self,
         (rows, note_order): (NoteListRows<'_>, NoteOrder),
@@ -302,7 +259,15 @@ impl NoteList {
             self.shows_deleted = rows.are_deleted();
             self.marked = None;
         }
-        self.searched = matches!(rows, NoteListRows::Searched { .. });
+        self.searched = rows.is_searched();
+        if self.searched {
+            if !self.rows.is_empty() {
+                self.rows.clear();
+                self.rows_revision = ROWS_REVISIONS.fetch_add(1, Ordering::Relaxed);
+            }
+            self.lay_out_words(fonts);
+            return;
+        }
         let deleted = rows.are_deleted();
         let row_width = self.region_and_rooms().map_or(0.0, |(region, _)| {
             row_width_in(region.size.width, &self.theme)
@@ -316,9 +281,7 @@ impl NoteList {
         self.rows = (0..rows.len())
             .filter_map(|row| {
                 let note = rows.summary(row)?;
-                let second_line = rows
-                    .snippet(row)
-                    .map_or_else(|| row_date_in_order(note, note_order, now), str::to_owned);
+                let second_line = row_date_in_order(note, note_order, now);
                 let row = NoteRow::new(
                     note_list_row(note.id, note.preview.as_deref(), second_line, deleted),
                     row_width,
@@ -346,10 +309,16 @@ impl NoteList {
     /// `rows` while searched, the row is the note's hit, and none when the search did not find it; in Recently
     /// Deleted none is. Says whether the marked row changed.
     pub fn follow_note_read(&mut self, note: Option<usize>, rows: NoteListRows<'_>) -> bool {
-        let marked = note
-            .and_then(|note| rows.row_of_note(note))
-            .and_then(|row| self.rows.get(row))
-            .map(|row| row.row.key);
+        let marked = note.and_then(|note| match rows {
+            NoteListRows::Notes(_) => self.rows.get(note).map(|row| row.row.key),
+            NoteListRows::Deleted(_) => None,
+            NoteListRows::Searched { notes, .. } => {
+                let id = notes.get(note)?.id;
+                rows.found_shown()
+                    .any(|found| found.note == id)
+                    .then(|| row_key(id))
+            }
+        });
         if marked == self.marked {
             return false;
         }
@@ -374,7 +343,13 @@ impl NoteList {
             | NoteRowPress::Menu { row, .. } => row,
         };
         let mut answer = NoteListAnswer::default();
-        let Some(row) = self.rows.iter().position(|row| row.row.key == key) else {
+        let row = if rows.is_searched() {
+            rows.found_shown()
+                .position(|found| row_key(found.note) == key)
+        } else {
+            self.rows.iter().position(|row| row.row.key == key)
+        };
+        let Some(row) = row else {
             return answer;
         };
         let Some(note) = rows.summary(row).map(|summary| summary.id) else {
@@ -446,9 +421,16 @@ impl NoteList {
     }
 
     /// How it shows, on the sidebar's `paper`, while its rows can be swiped as `swipes` says, with `over_list` drawn
-    /// over it, such as the strip's fades, for its views.
+    /// over it, such as the strip's fades, and the notes found that are `found_gone` from the notebook left out of
+    /// its rows found, for its views.
     #[must_use]
-    pub fn look(&self, paper: Colour, swipes: bool, over_list: DisplayList) -> NoteListLook {
+    pub fn look(
+        &self,
+        paper: Colour,
+        swipes: bool,
+        over_list: DisplayList,
+        found_gone: Vec<NoteId>,
+    ) -> NoteListLook {
         let Some(((region, rooms), place)) = self.region_and_rooms().zip(self.place) else {
             return NoteListLook::hidden(&self.theme, over_list);
         };
@@ -475,6 +457,7 @@ impl NoteList {
                 .map(|(words, rect)| (words.clone(), from_shown(rect)))
                 .collect(),
             searched: self.searched,
+            found_gone,
             over_list,
         }
     }

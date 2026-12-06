@@ -2,8 +2,9 @@ use geometry::{Point, Rect, Size};
 use interface_kit::{ListLook, ListRows, Property, Role, RowSwipe, View, list, shown_when};
 use reactive_values::{Derived, Readable, WorkerState, derived};
 
+use super::note_row::found_rows;
 use super::views::{NoteListLook, NoteListProps, placed_at, whole_area};
-use super::{DELETE_NOTE, NOTE_LIST_SCROLLER, NoteRow, found_rows};
+use super::{DELETE_NOTE, NOTE_LIST_SCROLLER, NoteRow};
 use crate::row_pictures::TRASH;
 use crate::sidebar_views::NOTES_SIDEBAR;
 
@@ -96,13 +97,18 @@ fn rows_found<A>(props: NoteListProps<A>) -> Derived<Vec<NoteRow>> {
             )
         })
     });
+    let gone = derived("note list found gone", move || {
+        look.with(|look| look.found_gone.clone())
+    });
     derived("note list found rows", move || {
         let (width, theme) = width_and_theme.get();
-        found.with(|found| match found {
-            WorkerState::Ready(Some(found)) | WorkerState::Pending(Some(Some(found))) => {
-                found_rows(found, width, &theme)
-            }
-            WorkerState::Ready(None) | WorkerState::Pending(_) => Vec::new(),
+        gone.with(|gone| {
+            found.with(|found| match found {
+                WorkerState::Ready(Some(found)) | WorkerState::Pending(Some(Some(found))) => {
+                    found_rows(found, gone, width, &theme)
+                }
+                WorkerState::Ready(None) | WorkerState::Pending(_) => Vec::new(),
+            })
         })
     })
 }
