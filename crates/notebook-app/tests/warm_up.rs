@@ -47,7 +47,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 26);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -106,7 +106,7 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 26);
     assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
     assert_eq!(
         [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
@@ -126,13 +126,13 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
 }
 
 #[test]
-fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_fading_last() {
+fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_fading() {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 26);
     assert_eq!(
         shadows(&views[22])[2..],
         [
@@ -164,7 +164,7 @@ fn control_fills(display_list: &DisplayList) -> Vec<(u8, u8, u8)> {
 }
 
 #[test]
-fn the_app_warms_up_with_the_toolbar_and_the_new_note_control_hovered_held_and_on_last() {
+fn the_app_warms_up_with_the_toolbar_and_the_new_note_control_hovered_held_and_on() {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
@@ -173,9 +173,40 @@ fn the_app_warms_up_with_the_toolbar_and_the_new_note_control_hovered_held_and_o
     let held = (223, 222, 219);
     let on = (229, 228, 225);
     let hovered = (241, 240, 237);
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 26);
     assert_eq!(control_fills(&views[22]), []);
     assert_eq!(control_fills(&views[23]), [held, on, hovered]);
+}
+
+fn text_count(display_list: &DisplayList) -> usize {
+    drawn_items(&frame_of(display_list))
+        .iter()
+        .filter(|item| matches!(item.shape, DrawnShape::Text(_)))
+        .count()
+}
+
+#[test]
+fn the_app_warms_up_with_the_toolbars_row_scrolled_by_a_control_and_by_part_of_one_and_then_the_written_days_calendar_last()
+ {
+    let (mut host, _library_folder) = open_small_library(WINDOW);
+    host.refresh();
+
+    let views = host.warm_up();
+
+    let behind = text_starts(&views[3]);
+    let toolbar_labels: Vec<f32> = text_starts(&views[24])
+        .into_iter()
+        .filter(|start| !behind.contains(start))
+        .collect();
+    assert_eq!(views.len(), 26);
+    assert_eq!(
+        toolbar_labels,
+        [
+            90.230_47, 120.594_73, 146.230_47, 173.792_97, 214.526_37, 112.230_47, 142.594_73,
+            168.230_47, 195.792_97
+        ]
+    );
+    assert_eq!(text_count(&views[25]) - text_count(&views[3]), 40);
 }
 
 #[test]
