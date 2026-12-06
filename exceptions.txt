@@ -147,5 +147,6 @@ sync-exports | sync-protocol::BatchProblem | PushRequest::new gives it as its er
 sync-exports | sync-protocol::FetchProblem | FetchRequest::new gives it as its error, so it stays exported for code outside the crate to name it (rustc's unnameable_types)
 sync-exports | sync-protocol::Endpoint | Route::endpoint gives it, so it stays exported for code outside the crate to name it (rustc's unnameable_types)
 sync-exports | sync-protocol::Method | Endpoint's method and LibraryAction::method_and_path hold it, so it stays exported for code outside the crate to name it (rustc's unnameable_types)
+source-size | crates/interface-kit | the view tree's layers (#329) took it past 20,000 lines while today's controls still live beside the kit's views, as #308 allows; it comes back under when the controls go, or is split along a concept, by its row (docs/not-yet.md, "`interface-kit` back under 20,000 lines")
 source-size | crates/notebook-test-support | the read-sync-library program (#436) took it past 20,000 lines; splitting it along a concept, such as its script runner, waits on its row (docs/not-yet.md, "`notebook-test-support` split along a concept")
 database-queries | crates/notebook-store-sqlite/tests/opening_to_read.rs | the tests read and try to write a file part's table with SQL in a file opened only to read; the crate's own code has no query
