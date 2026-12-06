@@ -37,9 +37,9 @@ bold_control_place="557 209"
 list_marker_place="292 372"
 list_drag_middle="292 402"
 list_drag_end="292 432"
-caret_after_click="cursor 1635, anchor 1635, caret area 602 435, 2 by 20"
-caret_after_keys="cursor 1886, anchor 1886, caret area 630 495, 2 by 20"
-selection_after_drag="cursor 2471, anchor 790, caret area 900 641, 2 by 20"
+caret_after_click="cursor 1755, anchor 1755, caret area 599 435, 2 by 20"
+caret_after_keys="cursor 1950, anchor 1950, caret area 633 495, 2 by 20"
+selection_after_drag="cursor 2265, anchor 1069, caret area 517 627, 2 by 20"
 
 cd "$repository_root"
 cargo build --locked --release -p notebook-desktop -p notebook-test-support --bin notebook-desktop \
