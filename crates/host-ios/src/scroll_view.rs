@@ -23,6 +23,7 @@ mod notebook_pan;
 mod platform_following;
 mod root_view;
 mod scroller_applying;
+mod warming_up;
 
 use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
@@ -37,7 +38,7 @@ use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
 use host_apple::{
     MainThreadWake, ScrollerHost, StartingState, SyncedKeychain, ViewSize, WakeTimer,
 };
-use host_shared::FrameLog;
+use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 use platform_following::ios_preferences;
 use root_view::HostRootView;
@@ -45,6 +46,7 @@ use root_view::HostRootView;
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
     pub app: Box<dyn App>,
+    pub first_use: FirstUse,
     pub timing: Timing,
 }
 
@@ -59,6 +61,7 @@ pub struct Running {
     host: Option<ScrollerHost<Box<dyn App>>>,
     timing: Timing,
     drawing: FrameDrawing,
+    warm_up: WarmUp,
 }
 
 pub struct ScrollViewIvars {
@@ -74,6 +77,7 @@ pub struct ScrollViewIvars {
     commit_ends: OnceCell<CommitEnds>,
     typing_turn: Cell<TypingTurn>,
     before_commits: OnceCell<CommitEnds>,
+    warm_up_step: OnceCell<MainThreadWake>,
 }
 
 define_class!(
@@ -173,6 +177,7 @@ impl HostScrollView {
             host: None,
             timing: launch.timing,
             drawing: FrameDrawing::new(drawing_view.clone(), over_selection_view.clone()),
+            warm_up: WarmUp::new(&launch.first_use),
         };
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
@@ -188,6 +193,7 @@ impl HostScrollView {
             commit_ends: OnceCell::new(),
             typing_turn: Cell::new(TypingTurn::default()),
             before_commits: OnceCell::new(),
+            warm_up_step: OnceCell::new(),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
@@ -210,6 +216,10 @@ impl HostScrollView {
         let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
         let _ = scroll_view.ivars().paste_control.set(paste_control);
         let _ = scroll_view.ivars().text_input_view.set(text_input_view);
+        let _ = scroll_view
+            .ivars()
+            .warm_up_step
+            .set(scroll_view.warm_up_step_wake());
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
         let center = NSNotificationCenter::defaultCenter();
