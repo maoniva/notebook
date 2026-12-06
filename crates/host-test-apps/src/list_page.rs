@@ -7,8 +7,8 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, Readable, derived};
 
+use crate::controls_app::ControlsAction;
 use crate::controls_app::{LIST_PAGE_ROOM, LIST_PAGE_ROWS_PINNED_EVERY, LIST_PAGE_WIDTH};
-use crate::views_page::ViewsAction;
 
 /// One row of the list page, as the list shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,17 +166,20 @@ fn square(side: u16) -> Style {
     }
 }
 
-fn pin_action(key: u64) -> View<ViewsAction> {
+fn pin_action(key: u64) -> View<ControlsAction> {
     column(())
         .named("row pin")
         .style(square(Theme::LIGHT.sizes.list_action_size))
         .describe(Role::Button, "Pin")
         .draw(draw_pin)
         .hit_kind(HitKind::Control)
-        .on_press(ViewsAction::RowActionPressed(key, ListPageRowAction::Pin))
+        .on_press(ControlsAction::RowActionPressed(
+            key,
+            ListPageRowAction::Pin,
+        ))
 }
 
-fn remove_action(key: u64) -> View<ViewsAction> {
+fn remove_action(key: u64) -> View<ControlsAction> {
     column(())
         .named("row remove")
         .style(square(Theme::LIGHT.sizes.list_hover_action_size))
@@ -184,14 +187,14 @@ fn remove_action(key: u64) -> View<ViewsAction> {
         .describe_state(ControlState::Destructive)
         .draw(draw_remove)
         .hit_kind(HitKind::Control)
-        .on_press(ViewsAction::RowActionPressed(
+        .on_press(ControlsAction::RowActionPressed(
             key,
             ListPageRowAction::Remove,
         ))
         .shown_while_row_hovered()
 }
 
-fn row_lines(data: Reactive<ListPageRow>) -> View<ViewsAction> {
+fn row_lines(data: Reactive<ListPageRow>) -> View<ControlsAction> {
     let sizes = Theme::LIGHT.sizes;
     column((
         text(
@@ -222,7 +225,11 @@ fn row_lines(data: Reactive<ListPageRow>) -> View<ViewsAction> {
     })
 }
 
-fn list_page_row(key: u64, data: Reactive<ListPageRow>, props: ListPageProps) -> View<ViewsAction> {
+fn list_page_row(
+    key: u64,
+    data: Reactive<ListPageRow>,
+    props: ListPageProps,
+) -> View<ControlsAction> {
     let sizes = Theme::LIGHT.sizes;
     let mark = derived("row mark", move || {
         if props.marked.get() == Some(key) {
@@ -278,7 +285,7 @@ pub fn list_page(
     rows: Reactive<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,
     revealed: Reactive<Option<RowReveal>>,
-) -> View<ViewsAction> {
+) -> View<ControlsAction> {
     column((list(
         "rows",
         rows,
@@ -286,8 +293,8 @@ pub fn list_page(
             key_of: |row: &ListPageRow| row.key,
             props: ListPageProps { marked },
             set_up: list_page_row,
-            on_press: Some(ViewsAction::RowPressed),
-            on_menu: Some(ViewsAction::RowMenuWanted),
+            on_press: Some(ControlsAction::RowPressed),
+            on_menu: Some(ControlsAction::RowMenuWanted),
         },
         ListLook {
             scroller: ScrollerName("rows"),
@@ -301,7 +308,7 @@ pub fn list_page(
         ..Style::COLUMN
     })
     .describe(Role::List, "Rows")
-    .main_control()
+    .focused_at_start()
     .marked_row(marked)
     .revealed_row(revealed),))
     .named("list page")

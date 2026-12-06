@@ -1,4 +1,3 @@
-use crate::list_page::ListPageRowAction;
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Vector};
 use interface_kit::{
@@ -7,6 +6,8 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, Readable, derived};
 
+use crate::controls_app::ControlsAction;
+
 /// A button of the page of views.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewsButton {
@@ -14,21 +15,6 @@ pub enum ViewsButton {
     First,
     /// The button "Second".
     Second,
-}
-
-/// What the pages of views do.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ViewsAction {
-    /// A button was pressed.
-    Pressed(ViewsButton),
-    /// The pane of the layer page moves right by [`PANE_MOVE`].
-    MovePane,
-    /// A row of the list page, by its key, was pressed, or Return or Space pressed on it.
-    RowPressed(u64),
-    /// One of the actions of a row of the list page was pressed.
-    RowActionPressed(u64, ListPageRowAction),
-    /// A secondary press on a row of the list page asks for its menu at a point of the app area.
-    RowMenuWanted(u64, Point),
 }
 
 /// How far right a press of the layer page's button moves its pane.
@@ -51,7 +37,7 @@ fn pressed_words(pressed: Option<ViewsButton>) -> String {
 }
 
 /// The page of views: two buttons in a row, described as buttons, and the words that say which was pressed last.
-pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
+pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ControlsAction> {
     let shown_words = derived("pressed words", move || pressed_words(pressed.get()));
     column((
         row((
@@ -59,12 +45,12 @@ pub fn views_page(pressed: Reactive<Option<ViewsButton>>) -> View<ViewsAction> {
                 .named("first button")
                 .describe(Role::Button, "First")
                 .style(BUTTON_STYLE)
-                .on_press(ViewsAction::Pressed(ViewsButton::First)),
+                .on_press(ControlsAction::Pressed(ViewsButton::First)),
             button("Second")
                 .named("second button")
                 .describe(Role::Button, "Second")
                 .style(BUTTON_STYLE)
-                .on_press(ViewsAction::Pressed(ViewsButton::Second)),
+                .on_press(ControlsAction::Pressed(ViewsButton::Second)),
         ))
         .style(Style {
             gap: 8.0,
@@ -88,7 +74,7 @@ fn fill_pane(context: &DrawContext, display_list: &mut DisplayList) {
 }
 
 /// The layer page: a button that moves a pane, which declares a layer, by its group's offset alone.
-pub fn layer_page(pane_offset: Reactive<f32>) -> View<ViewsAction> {
+pub fn layer_page(pane_offset: Reactive<f32>) -> View<ControlsAction> {
     column((
         button("Move")
             .named("move button")
@@ -96,7 +82,7 @@ pub fn layer_page(pane_offset: Reactive<f32>) -> View<ViewsAction> {
                 placing: Placing::At(Point::new(20.0, 20.0)),
                 ..BUTTON_STYLE
             })
-            .on_press(ViewsAction::MovePane),
+            .on_press(ControlsAction::MovePane),
         column((text(TextLook::WORDS, "Pane").named("pane words"),))
             .named("pane")
             .style(Style {

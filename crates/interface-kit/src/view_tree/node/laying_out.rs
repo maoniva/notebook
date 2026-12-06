@@ -1,14 +1,14 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{HostRequest, HostTime, Scrolling};
-use reactive_values::{Reactive, Readable, set_up_in_scope_for_kit};
+use host_contract::{HostRequest, HostState};
+use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
 use crate::view_tree::layer::child_path;
-use crate::view_tree::node::{Layouts, Node};
+use crate::view_tree::node::{Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the device pixels' scale, and who makes the scrolling's momentum, once the host has said.
+/// the device pixels' scale, and the host's state, once the host has started the app.
 #[derive(Clone, Copy, Debug)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -16,7 +16,7 @@ pub struct ParentPlace {
     pub layer_drawn: Point,
     pub shown: Rect,
     pub scale: f32,
-    pub scrolling: Option<Scrolling>,
+    pub host_state: Option<HostState>,
 }
 
 impl ParentPlace {
@@ -35,15 +35,18 @@ fn sum(point: Point, by: Point) -> Point {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    fn update_shown(&mut self, layouts: &mut Layouts, frame_time: Reactive<HostTime>) {
+    fn update_shown(&mut self, layouts: &mut Layouts, mounting: Mounting) {
         let Some(shown_when) = &self.shown_when else {
             return;
         };
         let shown = shown_when.shown.get();
         if shown && self.children.is_empty() {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
-            let mut child = Self::mount(view, frame_time, child_path(self.path, 0));
+            let mut child = Self::mount(view, mounting.frame_time, child_path(self.path, 0));
             child.set_part(self.part);
+            if let Some(state) = &mounting.host_state {
+                child.follow_host(state);
+            }
             self.children.push(child);
         } else if !shown && let Some(child) = self.children.pop() {
             child.forget_layout(layouts, &mut self.requests_of_the_gone);
@@ -66,12 +69,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Brings the layout tree up to date with the views: their children, and every leaf's measured size, which is a
     /// tracked read.
-    pub fn update_layout_tree(
-        &mut self,
-        layouts: &mut Layouts,
-        frame_time: Reactive<HostTime>,
-    ) -> NodeId {
-        self.update_shown(layouts, frame_time);
+    pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
+        self.update_shown(layouts, mounting);
         let id = if let Some(id) = self.layout_id {
             id
         } else {
@@ -98,7 +97,7 @@ impl<A: Clone + 'static> Node<A> {
         } else {
             self.children
                 .iter_mut()
-                .map(|child| child.update_layout_tree(layouts, frame_time))
+                .map(|child| child.update_layout_tree(layouts, mounting))
                 .collect()
         };
         if children != self.layout_children {
@@ -141,7 +140,7 @@ impl<A: Clone + 'static> Node<A> {
                 .expect("a mounted view's layout node is in the layout tree");
             self.place_scroller(
                 Size::new(laid_out.size.width, laid_out.size.height),
-                parent.scrolling,
+                parent.host_state.map(|state| state.abilities.scrolling),
             );
         }
         let inside = ParentPlace {
@@ -161,7 +160,7 @@ impl<A: Clone + 'static> Node<A> {
                 parent.shown
             },
             scale: parent.scale,
-            scrolling: parent.scrolling,
+            host_state: parent.host_state,
         };
         if self.rows.is_some() {
             self.place_rows(layouts, inside);

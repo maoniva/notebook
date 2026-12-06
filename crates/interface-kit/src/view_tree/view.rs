@@ -55,7 +55,7 @@ pub struct View<A> {
     pub(crate) list: Option<ListParts<A>>,
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) shown_while_row_hovered: bool,
-    pub(crate) main_control: bool,
+    pub(crate) focused_at_start: bool,
     pub(crate) scope: ScopeId,
     pub(crate) scope_owners: Vec<ScopeOwner>,
 }
@@ -92,7 +92,7 @@ impl<A> View<A> {
             list: None,
             rows: None,
             shown_while_row_hovered: false,
-            main_control: false,
+            focused_at_start: false,
             scope: current_scope_id(),
             scope_owners: Vec::new(),
         }
@@ -223,11 +223,11 @@ impl<A> View<A> {
         self
     }
 
-    /// The described view whose description is the keyboard focus's main control, where the focus starts and goes back
-    /// to, in place of the root's.
+    /// The view having the keyboard's focus when the app starts: the view itself if it is described, or the first
+    /// control its leaf describes.
     #[must_use]
-    pub const fn main_control(mut self) -> Self {
-        self.main_control = true;
+    pub const fn focused_at_start(mut self) -> Self {
+        self.focused_at_start = true;
         self
     }
 

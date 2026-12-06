@@ -58,13 +58,6 @@ impl<A: Clone + 'static> Node<A> {
             .map(|description| description.id)
     }
 
-    /// The control of the first view, in tree order, that says it is the keyboard focus's main control.
-    pub fn main_control_id(&self) -> Option<ControlId> {
-        self.control_id()
-            .filter(|_| self.main_control)
-            .or_else(|| self.children.iter().find_map(Self::main_control_id))
-    }
-
     /// Whether the view describes itself, so that the keyboard focus's main control is its own description.
     pub const fn is_described(&self) -> bool {
         self.description.is_some()
@@ -76,7 +69,7 @@ impl<A: Clone + 'static> Node<A> {
         self.take_key(key, KeyReach::Focused, requests)
     }
 
-    fn leaf_descriptions(&self) -> ControlDescriptions {
+    pub(super) fn leaf_descriptions(&self) -> ControlDescriptions {
         let mut own = ControlDescriptions::default();
         if let Some(leaf) = &self.leaf {
             leaf.describe(&mut own);
@@ -84,7 +77,7 @@ impl<A: Clone + 'static> Node<A> {
         own
     }
 
-    fn control_id(&self) -> Option<ControlId> {
+    pub(super) fn control_id(&self) -> Option<ControlId> {
         self.description
             .as_ref()
             .map(|_| ControlId::new(self.name, self.part))

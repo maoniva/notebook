@@ -2,12 +2,13 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{Haptic, HitKind, HostRequest, HostTime, KeyEvent};
+use host_contract::{Haptic, HitKind, HostRequest, HostState, HostTime, KeyEvent};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
 };
 use taffy::{NodeId, TaffyTree};
 
+use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
@@ -19,6 +20,7 @@ use crate::view_tree::wrapped::WrappedControl;
 mod focus_and_keys;
 mod layering;
 mod laying_out;
+mod leaf_input;
 mod rows;
 mod scrolling;
 mod wrapped_controls;
@@ -30,6 +32,14 @@ use rows::{NodeList, NodeRows};
 use scrolling::NodeScroller;
 
 pub type Layouts = TaffyTree<Size>;
+
+/// What a view set up after the app started is given when the kit mounts it: the frame's time, and the host's state,
+/// which its leaves follow from the start.
+#[derive(Clone, Copy, Debug)]
+pub struct Mounting {
+    pub frame_time: Reactive<HostTime>,
+    pub host_state: Option<HostState>,
+}
 
 /// The kit's side of one mounted view, kept between frames.
 pub struct Node<A> {
@@ -63,7 +73,7 @@ pub struct Node<A> {
     part: u64,
     hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
-    main_control: bool,
+    focused_at_start: bool,
     requests_of_the_gone: Vec<HostRequest>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
@@ -223,7 +233,7 @@ impl<A: Clone + 'static> Node<A> {
             part: 0,
             hover_shown: values.hover_shown,
             root_size: None,
-            main_control: view.main_control,
+            focused_at_start: view.focused_at_start,
             requests_of_the_gone: Vec::new(),
             scope: view.scope,
             layout_id: None,
@@ -326,6 +336,11 @@ impl<A: Clone + 'static> Node<A> {
             .iter()
             .rev()
             .find_map(|child| child.hit_kind_at(point))
+            .or_else(|| {
+                self.leaf
+                    .as_ref()
+                    .and_then(|leaf| leaf.hit_kind(self.in_own_coordinates(point)))
+            })
             .or(self.hit_kind)
     }
 
@@ -342,8 +357,8 @@ impl<A: Clone + 'static> Node<A> {
             .is_some_and(|shown| !shown.get_untracked_for_kit())
     }
 
-    fn in_own_coordinates(&self, point: Point) -> Point {
-        Point::new(point.x - self.drawn_place.x, point.y - self.drawn_place.y)
+    const fn in_own_coordinates(&self, point: Point) -> Point {
+        moved_from_place(point, self.drawn_place)
     }
 
     /// Whether every leaf is at rest.

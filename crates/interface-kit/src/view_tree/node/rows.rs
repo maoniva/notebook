@@ -15,7 +15,7 @@ use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::list::{ListParts, ListSizes, RowReveal, RowSource, RowsParts};
 use crate::view_tree::node::scrolling::NodeScroller;
-use crate::view_tree::node::{Layouts, Node, ParentPlace, compute_layout};
+use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
 
 /// What the view that places a list's rows keeps: where they come from and their sizes.
 pub struct NodeRows<A> {
@@ -307,6 +307,10 @@ impl<A: Clone + 'static> Node<A> {
         let source = Rc::clone(&rows.source);
         let sizes = rows.sizes;
         let wanted = rows_in_view(sizes, source.count(), self.rect, inside.shown);
+        let mounting = Mounting {
+            frame_time: self.frame_time,
+            host_state: inside.host_state,
+        };
         let mut kept: HashMap<u64, Self> = self
             .children
             .drain(..)
@@ -318,7 +322,7 @@ impl<A: Clone + 'static> Node<A> {
             check_row_key(source.list_name(), key, &placed);
             let row = kept
                 .remove(&key)
-                .unwrap_or_else(|| self.mount_row(&source, index, key));
+                .unwrap_or_else(|| self.mount_row(&source, index, key, mounting));
             source.write_row_data(index, key);
             placed.push((index, row));
         }
@@ -332,22 +336,31 @@ impl<A: Clone + 'static> Node<A> {
         );
         for (index, row) in &mut placed {
             let top = pixels_from_f64(sizes.row_top(*index));
-            row.lay_out_as_root(layouts, size);
+            row.lay_out_as_root(layouts, size, mounting);
             row.read_layout(layouts, inside.moved_by(Point::new(sizes.side_inset, top)));
         }
         self.children = placed.into_iter().map(|(_, row)| row).collect();
     }
 
-    fn mount_row(&self, source: &Rc<dyn RowSource<A>>, index: usize, key: u64) -> Self {
+    fn mount_row(
+        &self,
+        source: &Rc<dyn RowSource<A>>,
+        index: usize,
+        key: u64,
+        mounting: Mounting,
+    ) -> Self {
         let mut view = set_up_in_scope_for_kit(self.scope, || source.set_up_row(index));
         if view.press.is_none() {
             view.press = source.press(key);
         }
         view.name = source.list_name();
         view.named_by_builder = false;
-        let mut row = Self::mount(view, self.frame_time, row_path(self.path, key));
+        let mut row = Self::mount(view, mounting.frame_time, row_path(self.path, key));
         row.row_key = Some(key);
         row.set_part(key);
+        if let Some(state) = &mounting.host_state {
+            row.follow_host(state);
+        }
         row
     }
 
@@ -358,8 +371,8 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    fn lay_out_as_root(&mut self, layouts: &mut Layouts, size: Size) {
-        let id = self.update_layout_tree(layouts, self.frame_time);
+    fn lay_out_as_root(&mut self, layouts: &mut Layouts, size: Size, mounting: Mounting) {
+        let id = self.update_layout_tree(layouts, mounting);
         if self.root_size != Some(size) {
             let mut style = self.style.taffy_style();
             style.size = taffy::Size {

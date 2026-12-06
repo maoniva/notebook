@@ -4,13 +4,15 @@ use host_contract::{
 };
 use std::collections::BTreeMap;
 
+use geometry::Point;
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, RowReveal, View, wrapped,
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, RowReveal, View, wrapped,
 };
 use reactive_values::Reactive;
 
+use crate::field_page::{field_page, finish_words_for};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
-use crate::views_page::{PANE_MOVE, ViewsAction, ViewsButton, layer_page, views_page};
+use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
 /// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
@@ -84,10 +86,31 @@ impl ControlsPage {
     }
 }
 
+/// What the pages of views do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ControlsAction {
+    /// A button of the page of views was pressed.
+    Pressed(ViewsButton),
+    /// The field page's text field holds this text after an edit.
+    FieldEdited(String),
+    /// Return or Escape asked the field page's text field to finish.
+    FieldFinished(FieldEnd),
+    /// The pane of the layer page moves right by [`PANE_MOVE`].
+    MovePane,
+    /// A row of the list page, by its key, was pressed, or Return or Space pressed on it.
+    RowPressed(u64),
+    /// One of the actions of a row of the list page was pressed.
+    RowActionPressed(u64, ListPageRowAction),
+    /// A secondary press on a row of the list page asks for its menu at a point of the app area.
+    RowMenuWanted(u64, Point),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ControlsModel {
     page: ControlsPage,
     pressed: Option<ViewsButton>,
+    field_text: String,
+    finish_words: String,
     pane_moves: u16,
     marked_row: Option<u64>,
     revealed_row: Option<RowReveal>,
@@ -98,6 +121,7 @@ struct ControlsModel {
 struct ControlsValues {
     page: ControlsPage,
     pressed: Reactive<Option<ViewsButton>>,
+    finish_words: Reactive<String>,
     pane_offset: Reactive<f32>,
     rows: Reactive<Vec<ListPageRow>>,
     marked_row: Reactive<Option<u64>>,
@@ -112,6 +136,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
     ControlsValues {
         page: model.page,
         pressed: Reactive::new("pressed button", model.pressed),
+        finish_words: Reactive::new("field finish words", model.finish_words.clone()),
         pane_offset: Reactive::new("pane offset", pane_offset(model)),
         rows: Reactive::new("list page rows", list_page_rows(&model.row_second_lines)),
         marked_row: Reactive::new("marked row", model.marked_row),
@@ -121,22 +146,27 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
 
 fn stamp_values(model: &ControlsModel, values: ControlsValues) {
     values.pressed.set(model.pressed);
+    values.finish_words.set(model.finish_words.clone());
     values.pane_offset.set(pane_offset(model));
     values.rows.set(list_page_rows(&model.row_second_lines));
     values.marked_row.set(model.marked_row);
     values.revealed_row.set(model.revealed_row);
 }
 
-fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
+fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
     match action {
-        ViewsAction::Pressed(button) => model.pressed = Some(button),
-        ViewsAction::MovePane => model.pane_moves += 1,
-        ViewsAction::RowPressed(key) => {
+        ControlsAction::Pressed(button) => model.pressed = Some(button),
+        ControlsAction::FieldEdited(text) => model.field_text = text,
+        ControlsAction::FieldFinished(end) => {
+            model.finish_words = finish_words_for(end, &model.field_text);
+        }
+        ControlsAction::MovePane => model.pane_moves += 1,
+        ControlsAction::RowPressed(key) => {
             model.marked_row = Some(key);
             let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
             model.revealed_row = Some(RowReveal { key, asked });
         }
-        ViewsAction::RowActionPressed(key, action) => {
+        ControlsAction::RowActionPressed(key, action) => {
             let label = match action {
                 ListPageRowAction::Pin => "Pin",
                 ListPageRowAction::Remove => "Remove",
@@ -145,7 +175,7 @@ fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
                 .row_second_lines
                 .insert(key, format!("{label} pressed"));
         }
-        ViewsAction::RowMenuWanted(key, at) => {
+        ControlsAction::RowMenuWanted(key, at) => {
             model
                 .row_second_lines
                 .insert(key, format!("Menu wanted at {} {}", at.x, at.y));
@@ -154,13 +184,14 @@ fn apply(mut model: ControlsModel, action: ViewsAction) -> ControlsModel {
     model
 }
 
-const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ViewsAction> {
+const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ControlsAction> {
     None
 }
 
-fn root(values: ControlsValues) -> View<ViewsAction> {
+fn root(values: ControlsValues) -> View<ControlsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
+        ControlsPage::Field => field_page(values.finish_words),
         ControlsPage::Layer => layer_page(values.pane_offset),
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         page => wrapped("controls page", WrappedPage::new(page)),
@@ -169,12 +200,13 @@ fn root(values: ControlsValues) -> View<ViewsAction> {
 
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
-/// It runs on the kit's app: the pages of views and the list page are views, and every other page is one wrapped
+/// It runs on the kit's app: the page of views, the field page and the list page are views, and every other page is
+/// one wrapped
 /// control.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
-    kit: KitApp<ControlsModel, ControlsValues, ViewsAction>,
+    kit: KitApp<ControlsModel, ControlsValues, ControlsAction>,
 }
 
 impl ControlsApp {
@@ -187,6 +219,8 @@ impl ControlsApp {
                 model: ControlsModel {
                     page,
                     pressed: None,
+                    field_text: String::new(),
+                    finish_words: "Nothing Submitted".to_owned(),
                     pane_moves: 0,
                     marked_row: None,
                     revealed_row: None,
@@ -199,17 +233,6 @@ impl ControlsApp {
                 other_events: no_other_events,
             }),
         }
-    }
-
-    /// The selection of the text field that has the keyboard's focus, in UTF-8 bytes of its text.
-    #[must_use]
-    pub fn field_selection(&self) -> Option<host_contract::InputSelection> {
-        self.kit.wrapped_controls().into_iter().find_map(|control| {
-            let control: &dyn std::any::Any = control;
-            control
-                .downcast_ref::<WrappedPage>()
-                .and_then(WrappedPage::field_selection)
-        })
     }
 
     /// The page it shows.
