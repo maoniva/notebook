@@ -72,6 +72,10 @@ These are words for how the code is built. They are defined here and kept out of
 - **Platform view slot**: a display item that says where a platform view, the system's own view, goes among our
   drawing.
 - **Style**: how a view asks to be laid out, in the kit's own type.
+- **Screen**: one of today's parts of Notebook's interface that are not views yet, such as the toolbar or the
+  sidebars, each wrapped as one control under the kit's root. The word goes once every screen is views.
+- **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
+  code every screen shares, behind one shared cell. It shrinks as each screen becomes views.
 
 The glossary's **notebook view** is a view of the tree: a leaf, in `notebook-app`. A **note view** is not a view of the
 tree: it is drawn inside the notebook view's leaf.

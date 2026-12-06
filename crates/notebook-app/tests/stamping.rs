@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use notebook_test_support::ScratchFolder;
+
 const STAMPING: &str = include_str!("../src/interface_values.rs");
 
 fn built_library(deps: &Path, crate_name: &str) -> PathBuf {
@@ -30,16 +32,14 @@ struct Built {
     errors: String,
 }
 
-fn build_stamping(source: &str, name: &str) -> Built {
+fn build_stamping(source: &str) -> Built {
     let test_program = std::env::current_exe().expect("the test knows its own program");
     let deps = test_program
         .parent()
         .expect("the test program lies in its build's folder");
-    let scratch = Path::new("/var/tmp").join(format!(
-        "notebook-app-stamping-{name}-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&scratch).expect("the scratch folder is made");
+    let folder =
+        ScratchFolder::new("tests/notebook-app-stamping").expect("the scratch folder is made");
+    let scratch = folder.path();
     let source_path = scratch.join("interface_values.rs");
     std::fs::write(&source_path, source).expect("the stamping is written to the scratch folder");
     let mut rustc = Command::new("rustc");
@@ -53,8 +53,9 @@ fn build_stamping(source: &str, name: &str) -> Built {
             "--emit",
             "metadata",
         ])
+        .args(["-D", "unused_variables"])
         .arg("--out-dir")
-        .arg(&scratch)
+        .arg(scratch)
         .arg("-L")
         .arg(format!("dependency={}", deps.display()));
     for crate_name in ["notebook_editor", "notebook_model", "reactive_values"] {
@@ -72,7 +73,7 @@ fn build_stamping(source: &str, name: &str) -> Built {
 
 #[test]
 fn the_stamping_builds_on_its_own_with_every_field() {
-    let built = build_stamping(STAMPING, "whole");
+    let built = build_stamping(STAMPING);
 
     assert!(built.succeeded, "{}", built.errors);
 }
@@ -89,14 +90,19 @@ fn a_field_left_out_of_the_stamping_fails_the_build() {
         stamping.replacen(line, "", 1)
     );
 
-    let built = build_stamping(&left_out, "search_text_left_out");
+    let built = build_stamping(&left_out);
 
     assert!(!built.succeeded);
-    assert!(
-        built
-            .errors
-            .contains("pattern does not mention field `search_text`"),
-        "{}",
-        built.errors
-    );
+    assert!(built.errors.contains("`search_text`"), "{}", built.errors);
+}
+
+#[test]
+fn a_field_read_but_not_stamped_fails_the_build() {
+    let line = "    values.search_text.set(search_text.clone());\n";
+    assert_eq!(STAMPING.matches(line).count(), 1);
+
+    let built = build_stamping(&STAMPING.replacen(line, "", 1));
+
+    assert!(!built.succeeded);
+    assert!(built.errors.contains("`search_text`"), "{}", built.errors);
 }

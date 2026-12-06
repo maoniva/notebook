@@ -19,7 +19,6 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 
 impl NotebookShell {
     pub(super) fn dialog_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.last_event_time = event.time;
         self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
         self.dialog_takes_event(event)
     }

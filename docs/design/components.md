@@ -305,6 +305,11 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
   that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
   groups of it and those after it.
 - `Frame::paste_control` is the first that a wrapped control gives through `WrappedControl::paste_control`.
+- An event `other_events` turns into an action is reported `Handled`, whatever applying it does
+  (`docs/not-yet.md`).
+- Drawing a wrapped screen takes the shared state mutably, since the notebook view keeps the last frame's record and
+  decides whether to keep the frame while a far place is read; that drawing changes neither the interface model nor
+  the library is held by a test (`notebook-app`'s `tests/drawing.rs`), no longer by the drawing's type (ADR 0014).
 
 ## Text input
 
