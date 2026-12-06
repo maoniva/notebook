@@ -8,7 +8,7 @@ use reactive_values::{Derived, ScopeId, ScopeOwner, current_scope_id, derived_fo
 use crate::describing::{ControlState, ControlStates, Role};
 use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, LayerKind};
-use crate::view_tree::leaf::{DrawContext, Leaf, TextLeaf, TextLook};
+use crate::view_tree::leaf::{CutTextLeaf, DrawContext, Leaf, TextLeaf, TextLook};
 use crate::view_tree::list::{ListParts, RowsParts};
 use crate::view_tree::property::Property;
 use crate::view_tree::scrolled::ScrollerParts;
@@ -384,6 +384,19 @@ pub fn leaf<A>(name: &'static str, leaf: impl Leaf<A>) -> View<A> {
 #[must_use]
 pub fn text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
     let mut view = leaf("text", TextLeaf::new(look, shown));
+    view.named_by_builder = true;
+    view
+}
+
+/// One line of words that shows a property's text cut to the width its parent gives it, ending in an ellipsis where it
+/// is cut. It takes the room left along a row and the whole width of a column.
+#[must_use]
+pub fn cut_text<A>(look: TextLook, shown: impl Property<String>) -> View<A> {
+    let mut view = leaf("cut text", CutTextLeaf::new(look, shown)).style(Style {
+        grow: 1.0,
+        shrink: 1.0,
+        ..Style::COLUMN
+    });
     view.named_by_builder = true;
     view
 }

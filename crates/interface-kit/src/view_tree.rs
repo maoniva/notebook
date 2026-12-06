@@ -24,6 +24,7 @@ pub use row_swipe::RowSwipe;
 pub use scrolled::{ScrollViewOptions, scroll_view};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
-    Children, View, animation, button, column, component, leaf, row, shown_when, text, wrapped,
+    Children, View, animation, button, column, component, cut_text, leaf, row, shown_when, text,
+    wrapped,
 };
 pub use wrapped::{ViewsSeen, WrappedControl, WrappedShared};

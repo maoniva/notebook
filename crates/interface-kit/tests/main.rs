@@ -3,6 +3,7 @@
 mod animated_drags;
 mod animated_springs;
 mod bar_motion;
+mod cut_text;
 mod describing;
 mod drawing;
 mod easing_numbers;

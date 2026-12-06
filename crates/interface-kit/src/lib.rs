@@ -95,5 +95,5 @@ pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
     LeafContext, Length, ListLook, ListRows, Placing, Property, RowReveal, RowSwipe,
     ScrollViewOptions, Style, TextLook, View, ViewsSeen, WrappedControl, WrappedShared, animation,
-    button, column, component, leaf, list, row, scroll_view, shown_when, text, wrapped,
+    button, column, component, cut_text, leaf, list, row, scroll_view, shown_when, text, wrapped,
 };
