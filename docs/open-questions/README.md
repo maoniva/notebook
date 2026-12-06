@@ -16,3 +16,4 @@ This is not the list of things not built yet (`docs/not-yet.md`) and not the lis
 | [0013 Graphite in place of Ganesh](0013-graphite.md) | A new kind of display item or a view much heavier than today's, a raised Skia version, or a frame or first use budget that fails with Ganesh |
 | [0015 Handles checked by the compiler through lifetimes](0015-handles-checked-by-lifetimes.md) | A dead read is found by a person rather than a script, or the language gains a way to tie a value to a scope without lifetimes on every signature |
 | [0016 Less motion when the platform asks for it](0016-reduced-motion.md) | The owner turns on reduced motion and minds a spring, a screen animates something large, or another app uses the kit's animation |
+| [0017 A derive of our own that writes the stamping](0017-a-derive-for-the-stamping.md) | There are several models stamped into reactive values, or the hand-written stamping is wrong in a way the compiler did not catch |

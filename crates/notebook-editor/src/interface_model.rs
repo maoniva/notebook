@@ -16,6 +16,7 @@ mod blank_notes;
 mod caret_placing;
 mod chrome;
 mod composing;
+mod fields;
 mod following;
 mod gestures;
 mod loaded_notebook;
@@ -35,7 +36,9 @@ use applying::Applying;
 pub use ask::{Ask, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeShowing};
 pub use composing::Composition;
+pub use fields::InterfaceFields;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
+pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
 pub use search::SearchHitPlace;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
@@ -55,7 +58,7 @@ pub struct InterfaceModel {
     composition: Option<Composition>,
     toolbar: ToolbarShowing,
     dragged_list_item: Option<BlockId>,
-    platform_selection_drag: Option<platform_selection_drag::PlatformSelectionDrag>,
+    platform_selection_drag: Option<PlatformSelectionDrag>,
     keyboard_caret_float: bool,
     text_size: u16,
     text_size_steps: TextSizeSteps,

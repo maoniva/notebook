@@ -35,6 +35,15 @@ pub struct ShownWhen<A> {
     pub set_up: Box<dyn Fn() -> View<A>>,
 }
 
+/// Which side of the selection a view draws on, where the host draws the selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectionSide {
+    /// Under the selection, in the frame's display list.
+    Under,
+    /// Over the selection, in the frame's `over_selection`, with every view after it among the root's children.
+    Over,
+}
+
 /// One part of the interface as a set-up returns it, before the kit mounts it into the view tree: its style, its
 /// children, its drawing in its own coordinates, and what it does with input.
 ///
@@ -46,6 +55,7 @@ pub struct View<A> {
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
     pub(crate) wrapped: Option<Box<dyn WrappedControl>>,
+    pub(crate) selection_side: SelectionSide,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<A>,
     pub(crate) haptic_on_press: Option<Haptic>,
@@ -85,6 +95,7 @@ impl<A> View<A> {
             children,
             leaf: None,
             wrapped: None,
+            selection_side: SelectionSide::Under,
             looks: Vec::new(),
             press: None,
             haptic_on_press: None,
@@ -115,6 +126,15 @@ impl<A> View<A> {
     pub const fn named(mut self, name: &'static str) -> Self {
         self.name = name;
         self.named_by_builder = false;
+        self
+    }
+
+    /// The view drawn, with every view after it among the root's children, into the frame's `over_selection` on a host
+    /// that draws the selection, over the platform's selection views. It marks one of the root's children, while the
+    /// platform's views are not yet slots in the display list.
+    #[must_use]
+    pub const fn draws_over_selection(mut self) -> Self {
+        self.selection_side = SelectionSide::Over;
         self
     }
 

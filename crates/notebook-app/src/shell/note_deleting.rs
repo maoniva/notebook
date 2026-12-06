@@ -1,0 +1,254 @@
+use geometry::{Point, Rect};
+use host_contract::{HostRequest, HostTime};
+use notebook_editor::{Action, NamedAction, NoteListShows};
+use notebook_library::OpenLibrary;
+use notebook_model::{NoteId, Time};
+use notebook_notes_sidebar::{
+    NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening,
+};
+use notebook_store::{NotePart, NoteSummary};
+
+use super::NotebookShell;
+use super::toolbar::theme_for;
+use super::view::note_entry;
+
+impl NotebookShell {
+    pub(super) fn take_note_list_ask(&mut self, ask: NoteListAsk, time: HostTime) {
+        self.end_composition_for_own_change();
+        match ask {
+            NoteListAsk::Delete(note) => match self
+                .note_summary(note)
+                .map(|summary| summary.preview.clone())
+            {
+                Some(Some(preview)) => self.open_note_dialog(
+                    NoteDialogAsks::Delete {
+                        note,
+                        preview: Some(preview),
+                    },
+                    time,
+                ),
+                Some(None) => self.delete_note(note, time),
+                None => {}
+            },
+            NoteListAsk::Restore(note) => self.restore_note(note, time),
+            NoteListAsk::DeletePermanently(note) => {
+                let preview = self
+                    .library
+                    .deleted_notes()
+                    .iter()
+                    .find(|deleted| deleted.summary.id == note)
+                    .map(|deleted| deleted.summary.preview.clone());
+                if let Some(preview) = preview {
+                    self.open_note_dialog(
+                        NoteDialogAsks::DeletePermanently { note, preview },
+                        time,
+                    );
+                }
+            }
+            NoteListAsk::Menu { note, at } => self.open_note_row_menu(note, at, time),
+            NoteListAsk::Move { note, to } => self.move_note(note, to, time),
+            NoteListAsk::Copy { note, to } => self.copy_note(note, to, time),
+            NoteListAsk::Duplicate(note) => self.duplicate_note(note, time),
+        }
+    }
+
+    pub(super) fn carry_out_note_dialog(&mut self, asks: &NoteDialogAsks, time: HostTime) {
+        match *asks {
+            NoteDialogAsks::Delete { note, .. } => self.delete_note(note, time),
+            NoteDialogAsks::DeletePermanently { note, .. } => {
+                self.delete_notes_for_good(&[note], time);
+            }
+            NoteDialogAsks::DeleteAll => {
+                let every: Vec<NoteId> = self
+                    .library
+                    .deleted_notes()
+                    .iter()
+                    .map(|deleted| deleted.summary.id)
+                    .collect();
+                self.delete_notes_for_good(&every, time);
+            }
+        }
+    }
+
+    pub(super) fn follow_note_list_shows(&mut self, before: NoteListShows, time: HostTime) {
+        let shows = self.model.note_list_shows();
+        if shows == before {
+            return;
+        }
+        if shows == NoteListShows::RecentlyDeleted {
+            self.save(time);
+            self.library.read_deleted_notes();
+        }
+        self.keep_note_list_in_place(time);
+        self.requests.push(HostRequest::Frame);
+    }
+
+    fn note_summary(&self, note: NoteId) -> Option<&NoteSummary> {
+        self.library
+            .notebook()?
+            .notes
+            .iter()
+            .find(|summary| summary.id == note)
+    }
+
+    fn delete_note(&mut self, note: NoteId, time: HostTime) {
+        self.take_note_out(note, time, |library, wall_time| {
+            library.delete_note(note, wall_time)
+        });
+    }
+
+    pub(super) fn take_note_out(
+        &mut self,
+        note: NoteId,
+        time: HostTime,
+        take_out: impl FnOnce(&mut OpenLibrary, Time) -> bool,
+    ) {
+        let notes: Vec<NoteId> = self
+            .library
+            .notebook()
+            .map(|notebook| notebook.notes.iter().map(|summary| summary.id).collect())
+            .unwrap_or_default();
+        let Some(place) = notes.iter().position(|listed| *listed == note) else {
+            return;
+        };
+        let neighbour = notes
+            .get(place + 1)
+            .or_else(|| notes.get(place.checked_sub(1)?))
+            .copied();
+        if notes.len() == 1 {
+            if self
+                .note_summary(note)
+                .is_some_and(|summary| summary.preview.is_none())
+            {
+                return;
+            }
+            self.apply_action(Action::Named(NamedAction::NewNote), time);
+        } else if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
+            self.apply_action(Action::GoToNote(neighbour), time);
+        }
+        let wall_time = self.wall_time(time);
+        if !take_out(&mut self.library, wall_time) {
+            self.after_notes_changed(time);
+            return;
+        }
+        if self.library.loaded_blocks().is_empty()
+            && let Some(shown) = neighbour
+        {
+            self.take_in_note(shown, NotePart::First(self.blocks_per_screen()));
+        }
+        self.let_go_of_layouts_not_loaded();
+        self.bring_view_up_to_date();
+        if let Some(view) = self.view.as_mut() {
+            view.remove_note(note);
+        }
+        self.after_notes_changed(time);
+    }
+
+    fn restore_note(&mut self, note: NoteId, time: HostTime) {
+        let kept = self.block_kept_on_screen();
+        if !self.library.restore_note(note, kept, self.wall_time(time)) {
+            return;
+        }
+        self.show_note_joined(note, time);
+        self.after_notes_changed(time);
+    }
+
+    pub(super) fn show_note_joined(&mut self, note: NoteId, time: HostTime) {
+        let placed = self.library.notebook().and_then(|notebook| {
+            let index = notebook
+                .notes
+                .iter()
+                .position(|summary| summary.id == note)?;
+            Some((index, notebook.notes[index].clone()))
+        });
+        if let (Some((index, summary)), Some(state)) = (placed, self.host_state) {
+            let environment = self.text_layout_environment(state, self.model.text_size());
+            let saved_heights_hold = self.launch_environment == Some(environment);
+            if let Some(view) = self.view.as_mut() {
+                view.insert_note_entry(
+                    index,
+                    note_entry(&summary, environment, saved_heights_hold),
+                );
+            }
+            self.let_go_of_layouts_not_loaded();
+            self.bring_view_up_to_date();
+            self.apply_action(Action::Named(NamedAction::ShowNotes), time);
+            self.apply_action(Action::GoToNote(note), time);
+            if let Some(note_list) = self.sidebars.note_list.as_mut() {
+                note_list.glide_in(index, time);
+            }
+        }
+    }
+
+    fn delete_notes_for_good(&mut self, notes: &[NoteId], time: HostTime) {
+        self.library
+            .delete_notes_for_good(notes, self.wall_time(time));
+        self.after_notes_changed(time);
+    }
+
+    pub(super) fn after_notes_changed(&mut self, time: HostTime) {
+        self.save(time);
+        self.report_own_change(false);
+        self.keep_note_list_in_place(time);
+        self.requests.push(HostRequest::Frame);
+    }
+
+    fn selection_touches(&self, note: NoteId) -> bool {
+        let Some(selection) = self.model.selection() else {
+            return false;
+        };
+        let loaded_note = |block| {
+            self.library
+                .loaded_note_block(block)
+                .map(|note_block| note_block.note)
+        };
+        let head_note = loaded_note(selection.head.block).or_else(|| {
+            self.selection_head_note
+                .and_then(|known| known.note_of(selection.head.block))
+        });
+        head_note == Some(note) || loaded_note(selection.anchor.block) == Some(note)
+    }
+
+    fn open_note_row_menu(&mut self, note: NoteId, at: Point, time: HostTime) {
+        let Some(state) = self.host_state else {
+            return;
+        };
+        let deleted = self.model.note_list_shows() == NoteListShows::RecentlyDeleted;
+        let current = self.library.notebook().map(|notebook| notebook.id);
+        let mut other_notebooks = self.library.notebooks();
+        other_notebooks.retain(|notebook| Some(notebook.id) != current);
+        let offers = if deleted {
+            NoteRowMenuOffers::Deleted
+        } else {
+            NoteRowMenuOffers::Note {
+                other_notebooks: &other_notebooks,
+            }
+        };
+        let preview = if deleted {
+            self.library
+                .deleted_notes()
+                .iter()
+                .find(|deleted| deleted.summary.id == note)
+                .map(|deleted| deleted.summary.preview.clone())
+        } else {
+            self.note_summary(note)
+                .map(|summary| summary.preview.clone())
+        };
+        let Some(preview) = preview else {
+            return;
+        };
+        let label = preview.as_deref().unwrap_or("New Note");
+        let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        let opening = NoteRowMenuOpening {
+            note,
+            label,
+            offers,
+            at,
+            within,
+            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
+            time,
+        };
+        self.sidebars.note_row_menu = Some(NoteRowMenu::open(opening, &mut self.fonts));
+        self.requests.push(HostRequest::Frame);
+    }
+}

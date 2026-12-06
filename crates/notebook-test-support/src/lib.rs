@@ -59,7 +59,9 @@ mod watched_app;
 
 pub use animation_times::time_animation;
 pub use content::notes_of_lines;
-pub use drawn_items::{DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items};
+pub use drawn_items::{
+    DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items, frames_show_the_same,
+};
 pub use generate_command::generate_library;
 pub use generated_library::{
     GeneratedLibraryError, make_generated_library, make_library_file, refuse_protected_data_folder,

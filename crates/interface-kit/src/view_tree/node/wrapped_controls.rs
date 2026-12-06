@@ -1,23 +1,26 @@
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, TextInputDocument,
+    EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, PlatformPasteControl,
+    TextInputDocument,
 };
 
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
+use crate::view_tree::view::SelectionSide;
 use crate::view_tree::wrapped::WrappedControl;
 
 impl<A: Clone + 'static> Node<A> {
     /// Offers `event` to the wrapped controls, the topmost first, in each one's own coordinates: an event about the
-    /// app, such as a change of the host's state or a wake, to every one, and input until one takes it.
-    pub fn offer_to_wrapped(&mut self, event: &HostEvent) -> EventOutcome {
+    /// app, such as a change of the host's state or a wake, to every one, and input until one settles it. It gives
+    /// how the event ended, used if any control used it, or `None` when none settled it.
+    pub fn offer_to_wrapped(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let reach = event_reach(event);
-        let mut outcome = EventOutcome::Ignored;
+        let mut settled = None;
         for child in self.children.iter_mut().rev() {
-            if child.offer_to_wrapped(event) == EventOutcome::Handled {
-                outcome = EventOutcome::Handled;
+            if let Some(outcome) = child.offer_to_wrapped(event) {
+                settled = Some(used_by_either(settled, outcome));
                 if reach == EventReach::FirstTaker {
-                    return outcome;
+                    return settled;
                 }
             }
         }
@@ -25,12 +28,29 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(position) = event_position(&mut own_event) {
             *position = self.in_own_coordinates(*position);
         }
-        if let Some(wrapped) = &mut self.wrapped
-            && wrapped.handle_event(&own_event) == EventOutcome::Handled
+        if let Some(outcome) = self
+            .wrapped
+            .as_mut()
+            .and_then(|wrapped| wrapped.handle_event(&own_event))
         {
-            outcome = EventOutcome::Handled;
+            settled = Some(used_by_either(settled, outcome));
         }
-        outcome
+        settled
+    }
+
+    /// The place among the children of the first child marked to draw over the selection, if any.
+    pub fn first_child_over_selection(&self) -> Option<usize> {
+        self.children
+            .iter()
+            .position(|child| child.selection_side == SelectionSide::Over)
+    }
+
+    /// The platform paste control of the first wrapped control, in tree order, that gives one.
+    pub fn paste_control(&self) -> Option<PlatformPasteControl> {
+        self.wrapped
+            .as_ref()
+            .and_then(|wrapped| wrapped.paste_control())
+            .or_else(|| self.children.iter().find_map(Self::paste_control))
     }
 
     pub fn advance_wrapped(&mut self, time: HostTime) {
@@ -90,6 +110,14 @@ impl<A: Clone + 'static> Node<A> {
             .iter_mut()
             .find_map(|child| child.has_text_input().then_some(child))
             .and_then(Self::text_input)
+    }
+}
+
+fn used_by_either(settled: Option<EventOutcome>, outcome: EventOutcome) -> EventOutcome {
+    if settled == Some(EventOutcome::Handled) {
+        EventOutcome::Handled
+    } else {
+        outcome
     }
 }
 

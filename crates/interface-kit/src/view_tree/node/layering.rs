@@ -56,6 +56,12 @@ impl NodeLayering {
         }
     }
 
+    /// Whether a value the view's group numbers are worked out from has changed after the stamp `stamp`.
+    pub fn group_numbers_changed_after(&self, stamp: u64) -> bool {
+        self.group_numbers
+            .is_some_and(|numbers| numbers.newest_read_stamp() > stamp)
+    }
+
     /// Reads the view's group numbers for this frame's layout, and keeps them for its group.
     pub fn read_group_numbers(&mut self) -> GroupNumbers {
         self.group_numbers_now = self
@@ -140,6 +146,31 @@ impl<A: Clone + 'static> Node<A> {
             content_number,
             covered: own.covered_rect(),
         })
+    }
+
+    /// The root's group, and the frame's `over_selection` with the groups of the children from `over_selection_from`
+    /// on, drawn as if they were in the root's group, which they are left out of.
+    pub fn root_groups(
+        &mut self,
+        frame: &FrameDrawing,
+        over_selection_from: Option<usize>,
+    ) -> (Group, DisplayList) {
+        let origin = Point::new(0.0, 0.0);
+        let mut over_children = over_selection_from
+            .map(|from| self.children.split_off(from))
+            .unwrap_or_default();
+        let root_group = self.group(frame, origin, &mut LayerContent::new(origin));
+        let mut over_selection = DisplayList::new();
+        let mut over_content = LayerContent::new(origin);
+        for child in &mut over_children {
+            over_selection.push(DisplayItem::Group(child.group(
+                frame,
+                origin,
+                &mut over_content,
+            )));
+        }
+        self.children.append(&mut over_children);
+        (root_group, over_selection)
     }
 
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {

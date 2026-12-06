@@ -279,15 +279,39 @@ app area's size.
 ## The kit's app
 
 `KitApp` implements `host_contract::App` for the `KitParts` an app gives: its model, `make_values`, which makes the
-model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action,
-`root`, the root's set-up given the values, `apply`, and `other_events`, which turns a host event no view takes into
-an action. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
+model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, each event and each frame's advance, `root`,
+the root's set-up, `apply`, and `other_events`, which turns a host event no view takes into an action. `stamp_values`
+and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`, but for a model
+that wrapped controls share and change themselves, as the notebook's screens do (below).
 
-The kit asks the host for a frame when the host's state changes, when an event changed any value of the graph, and after
-a frame while any leaf is not still or any animated value a view keeps is moving (#345), or when a worker value took
-in an answer on the host's wake. The frame's time is a
-reactive value, written before each frame, that a view's drawing reads through its context. `drain_requests` gives the
-views' requests and the wrapped controls'.
+The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
+drawing, group numbers or shown-when value read, and after a frame while any leaf is not still or any animated value a
+view keeps is moving (#345), or when a worker value took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
+wrapped control uses, asks for no frame; the wrapped control asks for its own. The frame's time is a reactive value,
+written before each frame, that a view's drawing reads through its context. `drain_requests` gives the views' requests
+and the wrapped controls'.
+
+**Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
+state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
+`WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. So:
+
+- A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
+  settled event reaches no wrapped control under it, no view, and not `other_events`. The kit offers an event to the
+  wrapped controls the topmost first.
+- The values are stamped after every event and after the wrapped controls move on before a frame, since a wrapped
+  control changes the shared state outside `apply`.
+- `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
+  while a far place is read (ADR 0013).
+  A kept frame skips the focus ring's drawing, the check switch's pass and the wrapped controls' wish for another frame.
+- `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
+  that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
+  groups of it and those after it.
+- `Frame::paste_control` is the first that a wrapped control gives through `WrappedControl::paste_control`.
+- An event `other_events` turns into an action is reported `Handled`, whatever applying it does
+  (`docs/not-yet.md`).
+- Drawing a wrapped screen takes the shared state mutably, since the notebook view keeps the last frame's record and
+  decides whether to keep the frame while a far place is read; that drawing changes neither the interface model nor
+  the library is held by a test (`notebook-app`'s `tests/drawing.rs`), no longer by the drawing's type (ADR 0014).
 
 ## Text input
 
@@ -532,8 +556,8 @@ that glides.
 - Scripts can say which views were drawn again for the last frame: `expect drawn again <view>, <view> ...` and
   `expect nothing drawn again`, and what the layer groups of its display list cover: `expect layer groups covering`.
 - As built (#327): a script on a page of controls turns the check switch on, and the kit's app works out every derived
-  value again after each frame, panicking with the missed read, which fails the script. The scripts of the notebook run
-  with it on once `NotebookApp` runs on the kit's app (#331). A script's time limit on a derived value reads a stopped
+  value again after each frame, panicking with the missed read, which fails the script. Since #331 the scripts of the
+  notebook run with it on too, now that `NotebookApp` runs on the kit's app. A script's time limit on a derived value reads a stopped
   clock, so a slow machine fails no script; the limit is tested in `reactive-values`.
 - As built (#329): with the check switch on, before the derived values are worked out again, the kit fails a frame
   whose display list holds two layer groups of one key, and runs the item check: for each view that shows in a layer

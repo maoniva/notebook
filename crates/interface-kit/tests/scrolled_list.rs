@@ -12,7 +12,7 @@ use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_tim
 use crate::panic_message;
 use crate::scrolled_views::{Drawn, drawn, wheel_lines_at};
 use crate::support::mouse;
-use crate::view_tree::{at, frame_at, state, stopped_clock};
+use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {}
@@ -35,7 +35,7 @@ fn rows_up_to(count: &RowCount) -> Values {
     }
 }
 
-const fn no_stamp(_: &RowCount, _: Values) {}
+const fn no_stamp(_: &RowCount, _: &Values) {}
 
 const fn apply(count: RowCount, _: Action) -> RowCount {
     count
@@ -67,7 +67,7 @@ const LOOK: ListLook = ListLook {
     room_below: 8.0,
 };
 
-fn rows_list(values: Values) -> View<Action> {
+fn rows_list(values: &Values) -> View<Action> {
     list(
         "rows",
         values.rows,
@@ -82,7 +82,7 @@ fn rows_list(values: Values) -> View<Action> {
     )
 }
 
-fn started(count: u64, root: fn(Values) -> View<Action>) -> KitApp<RowCount, Values, Action> {
+fn started(count: u64, root: fn(&Values) -> View<Action>) -> KitApp<RowCount, Values, Action> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = KitApp::new(KitParts {
@@ -92,6 +92,7 @@ fn started(count: u64, root: fn(Values) -> View<Action>) -> KitApp<RowCount, Val
         root,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(
         0,
@@ -206,7 +207,7 @@ fn row_kept_past_itself(key: u64, data: Reactive<TestRow>, props: NoProps) -> Vi
     plain_row(key, data, props)
 }
 
-fn list_keeping_a_handle(values: Values) -> View<Action> {
+fn list_keeping_a_handle(values: &Values) -> View<Action> {
     list(
         "note list",
         values.rows,
@@ -261,7 +262,7 @@ fn badge_values(model: &BadgesShown) -> BadgeValues {
     }
 }
 
-fn stamp_badges(model: &BadgesShown, values: BadgeValues) {
+fn stamp_badges(model: &BadgesShown, values: &BadgeValues) {
     values.badges.set(model.0);
 }
 
@@ -284,7 +285,7 @@ fn row_with_a_badge(_: u64, _: Reactive<TestRow>, badges: Reactive<bool>) -> Vie
     column((shown_when(badges, "badge", (), badge),)).describe(Role::ListRow, "Row")
 }
 
-fn list_of_rows_with_badges(values: BadgeValues) -> View<BadgeAction> {
+fn list_of_rows_with_badges(values: &BadgeValues) -> View<BadgeAction> {
     list(
         "rows",
         values.rows,
@@ -310,6 +311,7 @@ fn a_view_shown_in_a_row_after_the_row_was_set_up_is_described_as_a_part_of_that
         root: list_of_rows_with_badges,
         apply: show_badges,
         other_events: badges_on_a_pointer,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(
         0,
@@ -366,7 +368,7 @@ fn reveal_values(model: &RevealModel) -> RevealValues {
     }
 }
 
-fn stamp_reveal(model: &RevealModel, values: RevealValues) {
+fn stamp_reveal(model: &RevealModel, values: &RevealValues) {
     values.rows.set(rows_of(model));
     values.reveal.set(model.reveal);
 }
@@ -393,7 +395,7 @@ fn reveal_on_a_press(_: &RevealModel, event: &HostEvent) -> Option<RevealAction>
     }
 }
 
-fn revealing_list(values: RevealValues) -> View<RevealAction> {
+fn revealing_list(values: &RevealValues) -> View<RevealAction> {
     list(
         "rows",
         values.rows,
@@ -419,6 +421,7 @@ fn revealing_app(model: RevealModel) -> KitApp<RevealModel, RevealValues, Reveal
         root: revealing_list,
         apply: apply_reveal,
         other_events: reveal_on_a_press,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(
         0,
@@ -470,7 +473,7 @@ fn a_row_asked_to_be_revealed_when_the_app_starts_is_revealed() {
     assert_eq!(content_layer_offset(&frame), Some(Vector::new(0.0, -870.0)));
 }
 
-fn list_of_one_key(values: Values) -> View<Action> {
+fn list_of_one_key(values: &Values) -> View<Action> {
     list(
         "rows",
         values.rows,
@@ -498,7 +501,7 @@ fn a_list_whose_rows_in_view_repeat_a_key_panics_naming_the_list_and_the_key() {
     );
 }
 
-fn list_of_key_0(values: Values) -> View<Action> {
+fn list_of_key_0(values: &Values) -> View<Action> {
     list(
         "rows",
         values.rows,

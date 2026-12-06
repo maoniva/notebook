@@ -438,10 +438,30 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 Saving is a separate matter from the model: the text size is saved when the model's changes, the viewport anchor
 from the notebook view, and the window's place from what the host reports.
 
+## The model's reactive values
+
+Since #331 `NotebookApp` is the kit's app (`docs/design/components.md`, "The kit's app"), and the interface model
+reaches the views as reactive values: one `Reactive` per field, made in the root's scope and named after its field,
+and written again after every event and before every frame. That writing is the stamping. `notebook-app`'s
+`interface_values.rs` holds both the making and the stamping, written by hand:
+
+- `InterfaceModel::fields` gives an `InterfaceFields`, a struct of a shared reference to every field, which both
+  functions destructure without `..`. A field added to the model is added to `InterfaceFields`, and the compiler then
+  refuses both functions until they name it.
+- The file builds on its own, against `notebook-editor`, `notebook-model` and `reactive-values`, so a test builds it
+  with a field left out of the pattern, and with a field read but not stamped, which unused variables refused make an
+  error, and sees each build fail.
+- Every field and `AppNews` are `Send`, as a value's data and an action must be.
+- A value only changes when its field does, since a `Reactive` compares before it takes a new value; a value nothing
+  in the tree reads asks for no frame. No view reads them yet: the screens are wrapped controls that read the shell
+  (`docs/not-yet.md`, "The interface kit").
+
+A derive of our own could write the stamping; `docs/open-questions/0017-a-derive-for-the-stamping.md` weighs it.
+
 ## The step before drawing
 
 `NotebookApp::draw_frame` becomes two steps. `advance_to(time)` advances what moves with time, in this order, and is
-the only step that writes:
+the only step that writes but for the record of the frame drawn:
 
 1. Momentum moves the viewport, on a host that leaves momentum to the app.
 2. While a press is dragged past the viewport's edge, the viewport scrolls toward the pointer, and the gesture sends
@@ -458,6 +478,12 @@ the only step that writes:
 Then a drawing function that takes the models, the view, the layouts and the controls by shared reference gives back
 the frame and a record of what it drew: the blocks with their tops, the caret's rectangle, the bounce and the paper.
 The shell keeps the record as a cache, for hit testing and for scripts. #97 builds this.
+
+Since #331 the kit's app runs these steps: the notebook view's screen advances the shell before each frame, and each
+screen draws its part through `NotebookShell::draw_screen`, which takes the shell mutably, since the notebook view
+keeps the record and decides whether to keep the frame (ADR 0013). Drawing writes nothing else, which a test holds
+(`notebook-app`'s `tests/drawing.rs`) where the shared reference held it before (`docs/design/components.md`, "The
+kit's app").
 
 ## The stages
 
@@ -600,10 +626,11 @@ focus when drawing.
   scroller, keeping the last frame, the list drag's scroll and slides, the input stretch, the new note control's
   fade, the pull, the toolbar's place, and the caret's next wake. While the last frame is kept for a far place
   (ADR 0013), the step stops after deciding to keep it, and drawing gives the kept frame back.
-- **The drawing function** is `NotebookApp::draw`, which takes the whole app by shared reference, so the models,
-  the view, the layouts and the controls with it. It gives back the frame and `LastFrame`: the blocks drawn with
+- **The drawing function** was `NotebookApp::draw`, which took the whole app by shared reference, so the models,
+  the view, the layouts and the controls with it; since #331 it is each screen's `NotebookShell::draw_screen`. It gives back the frame and `LastFrame`: the blocks drawn with
   their tops, where each was drawn and where the lifted item was, the caret's rectangle, the bounce, the paper drawn
-  in place of blocks and the scrolled distance. `App::draw_frame` advances, draws and keeps that record.
+  in place of blocks and the scrolled distance. `App::draw_frame` advanced, drew and kept that record; since #331
+  the kit's app does, through the screens.
 - **Where the controls were placed** stays with each control: the toolbar's place and whether it shows, and the
   rectangles of the new note control and the pull, are set in the step before drawing, which drawing then reads.
 - **The bounce.** `bounced_picture` gives the picture of the viewport with its bounce to drawing, to the rectangles

@@ -163,7 +163,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
     }
 }
 
-fn stamp_values(model: &ControlsModel, values: ControlsValues) {
+fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.pressed.set(model.pressed);
     values.finish_words.set(model.finish_words.clone());
     values.pane_offset.set(pane_offset(model));
@@ -209,7 +209,11 @@ const fn no_other_events(_: &ControlsModel, _: &HostEvent) -> Option<ControlsAct
     None
 }
 
-fn root(values: ControlsValues) -> View<ControlsAction> {
+const fn never_kept(_: &ControlsModel) -> bool {
+    false
+}
+
+fn root(values: &ControlsValues) -> View<ControlsAction> {
     match values.page {
         ControlsPage::Views => views_page(values.pressed),
         ControlsPage::Field => field_page(values.finish_words),
@@ -254,6 +258,7 @@ impl ControlsApp {
                 root,
                 apply,
                 other_events: no_other_events,
+                keeps_last_frame: never_kept,
             }),
         }
     }

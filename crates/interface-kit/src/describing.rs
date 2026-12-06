@@ -212,13 +212,15 @@ impl ControlDescriptions {
         self.unlabelled.extend(own.unlabelled);
     }
 
-    pub(crate) fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
+    /// Changes each description kept, in place, such as to mark the one with the keyboard's focus.
+    pub fn edit(&mut self, mut change: impl FnMut(&mut ControlDescription)) {
         for description in &mut self.descriptions {
             change(description);
         }
     }
 
-    pub(crate) fn append(&mut self, other: Self) {
+    /// Adds `other`'s descriptions after these, with the ids of the controls it refused.
+    pub fn append(&mut self, other: Self) {
         self.descriptions.extend(other.descriptions);
         self.unlabelled.extend(other.unlabelled);
     }

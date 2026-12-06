@@ -69,7 +69,7 @@ impl WrappedPage {
 }
 
 impl WrappedControl for WrappedPage {
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome {
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_state(*state);
         }
@@ -86,11 +86,7 @@ impl WrappedControl for WrappedPage {
         if redraw {
             self.requests.push(HostRequest::Frame);
         }
-        if taken {
-            EventOutcome::Handled
-        } else {
-            EventOutcome::Ignored
-        }
+        taken.then_some(EventOutcome::Handled)
     }
 
     fn advance(&mut self, time: HostTime) {

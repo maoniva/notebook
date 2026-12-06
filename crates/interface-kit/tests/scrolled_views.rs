@@ -11,7 +11,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch, set_time_limit_clock};
 
-use crate::view_tree::{at, frame_at, rect, state, stopped_clock};
+use crate::view_tree::{at, frame_at, never_kept, rect, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {}
@@ -24,13 +24,13 @@ const fn apply(model: NoModel, _: Action) -> NoModel {
 
 const fn no_values(_: &NoModel) {}
 
-const fn no_stamp(_: &NoModel, _: ()) {}
+const fn no_stamp<V>(_: &NoModel, _: &V) {}
 
 const fn no_other_events(_: &NoModel, _: &HostEvent) -> Option<Action> {
     None
 }
 
-fn started(root: fn(()) -> View<Action>, scrolling: Scrolling) -> KitApp<NoModel, (), Action> {
+fn started(root: fn(&()) -> View<Action>, scrolling: Scrolling) -> KitApp<NoModel, (), Action> {
     set_time_limit_clock(stopped_clock);
     set_check_switch(CheckSwitch::On);
     let mut app = KitApp::new(KitParts {
@@ -40,6 +40,7 @@ fn started(root: fn(()) -> View<Action>, scrolling: Scrolling) -> KitApp<NoModel
         root,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     let mut host_state = state(Size::new(200.0, 200.0), 1.0);
     host_state.abilities.scrolling = scrolling;
@@ -70,7 +71,7 @@ const BOXES: ScrollViewOptions = ScrollViewOptions {
     line_length: 40.0,
 };
 
-fn scrolled_boxes(_: ()) -> View<Action> {
+fn scrolled_boxes<V>(_: &V) -> View<Action> {
     column((scroll_view(
         BOXES,
         column((
@@ -226,7 +227,7 @@ fn shown_values(model: &BoxesShown) -> ShownValues {
     }
 }
 
-fn stamp_shown(model: &BoxesShown, values: ShownValues) {
+fn stamp_shown(model: &BoxesShown, values: &ShownValues) {
     values.shown.set(model.0);
 }
 
@@ -252,7 +253,7 @@ fn boxes_in_view(_: ()) -> View<HideAction> {
     })
 }
 
-fn boxes_while_shown(values: ShownValues) -> View<HideAction> {
+fn boxes_while_shown(values: &ShownValues) -> View<HideAction> {
     column((shown_when(values.shown, "boxes", (), boxes_in_view),))
 }
 
@@ -267,6 +268,7 @@ fn a_scroll_view_that_leaves_the_tree_removes_its_host_s_scroller() {
         root: boxes_while_shown,
         apply: hide,
         other_events: hide_on_a_wake,
+        keeps_last_frame: never_kept,
     });
     let mut host_state = state(Size::new(200.0, 200.0), 1.0);
     host_state.abilities.scrolling = Scrolling::HostScroller;
@@ -306,7 +308,7 @@ const fn wide_box() -> Style {
     }
 }
 
-fn sideways_boxes(_: ()) -> View<Action> {
+fn sideways_boxes<V>(_: &V) -> View<Action> {
     column((scroll_view(
         SIDEWAYS,
         row((

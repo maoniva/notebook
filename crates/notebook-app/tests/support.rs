@@ -69,22 +69,37 @@ pub const fn wheel(lines: f32) -> ScrollEvent {
     }
 }
 
+/// Every item a frame draws outside groups, in drawing order, with the offset of the groups around it.
+pub fn items_in_groups(frame: &Frame) -> Vec<(drawing::DisplayItem, Vector)> {
+    fn gather(
+        list: &drawing::DisplayList,
+        offset: Vector,
+        items: &mut Vec<(drawing::DisplayItem, Vector)>,
+    ) {
+        for item in list.items() {
+            if let drawing::DisplayItem::Group(group) = item {
+                gather(
+                    &group.items,
+                    Vector::new(offset.x + group.offset.x, offset.y + group.offset.y),
+                    items,
+                );
+            } else {
+                items.push((item.clone(), offset));
+            }
+        }
+    }
+    let mut items = Vec::new();
+    gather(&frame.display_list, Vector::new(0.0, 0.0), &mut items);
+    items
+}
+
 /// The tops of the glyph runs a frame draws, top to bottom, with repeats left out.
 pub fn glyph_run_tops(frame: &Frame) -> Vec<f32> {
-    let mut tops: Vec<f32> = frame
-        .display_list
-        .items()
-        .iter()
-        .filter_map(|item| match item {
-            drawing::DisplayItem::GlyphRun(run) => Some(run.origin.y),
-            drawing::DisplayItem::FillRect { .. }
-            | drawing::DisplayItem::FillRoundedRect { .. }
-            | drawing::DisplayItem::RoundedRectShadow(_)
-            | drawing::DisplayItem::StrokePath { .. }
-            | drawing::DisplayItem::Clip { .. }
-            | drawing::DisplayItem::FillRectFadingDown { .. }
-            | drawing::DisplayItem::FillRectFadingUp { .. }
-            | drawing::DisplayItem::Group(_) => None,
+    let mut tops: Vec<f32> = items_in_groups(frame)
+        .into_iter()
+        .filter_map(|(item, offset)| match item {
+            drawing::DisplayItem::GlyphRun(run) => Some(run.origin.y + offset.y),
+            _ => None,
         })
         .collect();
     tops.dedup();

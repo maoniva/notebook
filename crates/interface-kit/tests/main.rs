@@ -23,6 +23,7 @@ mod support;
 mod text_field_views;
 mod view_tree;
 mod view_tree_keys;
+mod wrapped_screens;
 mod wrapped_views;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

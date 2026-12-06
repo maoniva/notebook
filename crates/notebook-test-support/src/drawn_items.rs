@@ -85,6 +85,28 @@ pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
     items
 }
 
+/// Whether two frames show the same, as a host presents them.
+///
+/// They show the same with the same size, scale and platform paste control, and the same items drawn under the
+/// selection and over it, whatever key or content number their layer groups carry.
+#[must_use]
+pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
+    let under_selection = |frame: &Frame| Frame {
+        over_selection: DisplayList::new(),
+        ..frame.clone()
+    };
+    let over_selection = |frame: &Frame| Frame {
+        display_list: frame.over_selection.clone(),
+        over_selection: DisplayList::new(),
+        ..frame.clone()
+    };
+    first.size == second.size
+        && first.scale == second.scale
+        && first.paste_control == second.paste_control
+        && drawn_items(&under_selection(first)) == drawn_items(&under_selection(second))
+        && drawn_items(&over_selection(first)) == drawn_items(&over_selection(second))
+}
+
 /// The rectangle each layer group of `frame`'s display list covers, placed in the app area, in drawing order.
 #[must_use]
 pub fn layer_groups_covering(frame: &Frame) -> Vec<Rect> {

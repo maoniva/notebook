@@ -34,6 +34,7 @@ notebook-store = { path = "../notebook-store" }
 notebook-sync-contract = { path = "../notebook-sync-contract" }
 notebook-toolbar = { path = "../notebook-toolbar" }
 notebook-view = { path = "../notebook-view" }
+reactive-values = { path = "../reactive-values" }
 text-layout = { path = "../text-layout" }
 
 [dev-dependencies]

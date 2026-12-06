@@ -7,7 +7,7 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::support::mouse;
-use crate::view_tree::{at, drawn_fills, frame_at, sized, state};
+use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Model {
@@ -31,7 +31,7 @@ fn make_values(model: &Model) -> Values {
     }
 }
 
-fn stamp_values(model: &Model, values: Values) {
+fn stamp_values(model: &Model, values: &Values) {
     values.goal.set(model.goal);
 }
 
@@ -54,7 +54,7 @@ fn draw_at_place(place: f64, _: &DrawContext, display_list: &mut DisplayList) {
     });
 }
 
-fn moving_mark(values: Values) -> View<Move> {
+fn moving_mark(values: &Values) -> View<Move> {
     let place = animated("place", values.goal, values.rests_within);
     column((
         column(()).style(sized(10.0, 10.0)).on_press(Move),
@@ -82,6 +82,7 @@ fn moved_on(damping_percent: u8, rests_within: f64) -> KitApp<Model, Values, Mov
         root: moving_mark,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(
         0,

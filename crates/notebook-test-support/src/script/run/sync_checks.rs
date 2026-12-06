@@ -106,7 +106,7 @@ impl ScriptRun {
         }
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
-        self.names.follow(&notes, app.loaded_run());
+        app.with_loaded_run(|run| self.names.follow(&notes, run));
         Ok(done)
     }
 

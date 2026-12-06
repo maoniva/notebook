@@ -101,10 +101,10 @@ impl ScriptRun {
         let drawn = app.lifted_item_drawn_at().and_then(|recorded| {
             let (lifted, _) = app
                 .blocks_drawn_at()
-                .iter()
+                .into_iter()
                 .find(|(_, drawn_at)| *drawn_at == recorded)?;
             DrawnBlockTexts::of(frame)
-                .corner_of(app, *lifted, recorded)
+                .corner_of(app, lifted, recorded)
                 .place()
         });
         if drawn == expected {

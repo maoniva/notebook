@@ -92,7 +92,7 @@ fn make_values(model: &Model) -> Values {
     }
 }
 
-fn stamp_values(model: &Model, values: Values) {
+fn stamp_values(model: &Model, values: &Values) {
     values.inner_shown.set(model.inner_shown);
     values.pressed.set(model.pressed.clone());
     values.leaf_width.set(model.leaf_width);
@@ -112,12 +112,16 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
     None
 }
 
+pub const fn never_kept<M>(_: &M) -> bool {
+    false
+}
+
 pub const fn stopped_clock() -> Duration {
     Duration::ZERO
 }
 
 pub fn started_app(
-    root: fn(Values) -> View<Action>,
+    root: fn(&Values) -> View<Action>,
     size: Size,
     scale: f32,
 ) -> KitApp<Model, Values, Action> {
@@ -133,6 +137,7 @@ pub fn started_app(
         root,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(0, HostEventKind::Started(state(size, scale))));
     app
@@ -174,7 +179,7 @@ fn draw_presses(pressed: &Vec<Action>, _: &DrawContext, display_list: &mut Displ
     }
 }
 
-fn presses(values: Values) -> View<Action> {
+fn presses(values: &Values) -> View<Action> {
     column(())
         .style(Style {
             placing: Placing::At(Point::new(0.0, 0.0)),
@@ -244,7 +249,7 @@ pub const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
     Rect::new(Point::new(x, y), Size::new(width, height))
 }
 
-fn boxes(_: Values) -> View<Action> {
+fn boxes(_: &Values) -> View<Action> {
     column((
         column(()).style(sized(40.0, 20.0)).draw(fill_box),
         row((
@@ -284,7 +289,7 @@ fn views_are_laid_out_by_their_style_in_columns_and_rows() {
     );
 }
 
-fn pressed_inside(values: Values) -> View<Action> {
+fn pressed_inside(values: &Values) -> View<Action> {
     column((
         column(())
             .style(sized(50.0, 50.0))
@@ -330,7 +335,7 @@ fn the_hit_kind_is_the_topmost_view_s_under_the_point_and_the_background_outside
     assert_eq!(app.hit_kind(Point::new(150.0, 150.0)), HitKind::Background);
 }
 
-fn overlapped(values: Values) -> View<Action> {
+fn overlapped(values: &Values) -> View<Action> {
     column((
         column(())
             .style(sized(50.0, 50.0))
@@ -344,7 +349,7 @@ fn overlapped(values: Values) -> View<Action> {
     ))
 }
 
-fn button_under_overlay(_: Values) -> View<Action> {
+fn button_under_overlay(_: &Values) -> View<Action> {
     column((
         button("Under")
             .style(BUTTON_STYLE)
@@ -379,7 +384,7 @@ fn a_view_over_another_that_takes_nothing_leaves_the_press_and_the_hit_kind_to_t
     assert_eq!(app.hit_kind(Point::new(10.0, 10.0)), HitKind::Control);
 }
 
-fn centred(_: Values) -> View<Action> {
+fn centred(_: &Values) -> View<Action> {
     row((column(()).style(sized(50.0, 10.0)).draw(fill_box),)).style(Style {
         justify_children: Alignment::Centre,
         ..Style::ROW
@@ -394,7 +399,7 @@ fn an_offset_at_rest_is_rounded_to_whole_device_pixels() {
     assert_eq!(drawn_boxes(&frame), vec![rect(25.5, 0.0, 50.0, 10.0)]);
 }
 
-fn nested_quarters(_: Values) -> View<Action> {
+fn nested_quarters(_: &Values) -> View<Action> {
     column((column((column(())
         .style(Style {
             placing: Placing::At(Point::new(0.25, 0.0)),
@@ -421,7 +426,7 @@ pub const BUTTON_STYLE: Style = Style {
     ..Style::ROW
 };
 
-fn two_buttons(_: Values) -> View<Action> {
+fn two_buttons(_: &Values) -> View<Action> {
     row((
         button("Outer")
             .named("outer button")
@@ -468,7 +473,7 @@ impl Leaf<Action> for UntrackedWidth {
     fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
 }
 
-fn untracked_leaf(values: Values) -> View<Action> {
+fn untracked_leaf(values: &Values) -> View<Action> {
     column((
         column(()).style(sized(10.0, 10.0)).on_press(Action::Widen),
         leaf(
@@ -511,7 +516,7 @@ impl Leaf<Action> for Moving {
     }
 }
 
-fn moving(_: Values) -> View<Action> {
+fn moving(_: &Values) -> View<Action> {
     column((leaf("moving", Moving),))
 }
 
@@ -550,8 +555,8 @@ fn inner(outer_count: Reactive<u32>) -> View<Action> {
     column(())
 }
 
-fn nested(values: Values) -> View<Action> {
-    component("outer", values, outer)
+fn nested(values: &Values) -> View<Action> {
+    component("outer", *values, outer)
 }
 
 #[test]
@@ -594,8 +599,8 @@ fn outer_returning_inner(values: Values) -> View<Action> {
     component("inner", values, inner_returned)
 }
 
-fn component_returning_component(values: Values) -> View<Action> {
-    column((component("outer", values, outer_returning_inner),))
+fn component_returning_component(values: &Values) -> View<Action> {
+    column((component("outer", *values, outer_returning_inner),))
 }
 
 #[test]

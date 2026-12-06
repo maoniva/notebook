@@ -12,6 +12,7 @@ use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
+use crate::script::controls_run::check_every_value;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -112,6 +113,7 @@ impl ScriptRun {
             host,
             stored_images,
         } = place;
+        check_every_value();
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
         let save = scene_library_content(scene)?;
@@ -200,7 +202,7 @@ impl ScriptRun {
         self.take_requests();
         let app = self.host.app();
         let notes: Vec<NoteId> = app.notes().iter().map(|summary| summary.id).collect();
-        self.names.follow(&notes, app.loaded_run());
+        app.with_loaded_run(|run| self.names.follow(&notes, run));
         taken.and_then(|()| self.check_every_control_labelled())
     }
 

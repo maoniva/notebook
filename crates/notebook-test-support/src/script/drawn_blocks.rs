@@ -99,7 +99,7 @@ impl DrawnBlockTexts {
 }
 
 fn draws_no_glyphs(app: &NotebookApp, block: BlockId) -> bool {
-    let Some(note_block) = app.loaded_run().block(block) else {
+    let Some(note_block) = app.with_loaded_run(|run| run.block(block).cloned()) else {
         return false;
     };
     let block = &note_block.block;

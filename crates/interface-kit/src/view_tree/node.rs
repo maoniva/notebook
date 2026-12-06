@@ -15,7 +15,9 @@ use crate::theme::Theme;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
-use crate::view_tree::view::{Drag, Look, ShownWhen, View, ViewDescription, ViewMotion};
+use crate::view_tree::view::{
+    Drag, Look, SelectionSide, ShownWhen, View, ViewDescription, ViewMotion,
+};
 use crate::view_tree::wrapped::WrappedControl;
 
 mod focus_and_keys;
@@ -51,6 +53,7 @@ pub struct Node<A> {
     measured_size: Option<Size>,
     leaf: Option<Rc<dyn Leaf<A>>>,
     wrapped: Option<Box<dyn WrappedControl>>,
+    selection_side: SelectionSide,
     looks: Rc<Vec<Look>>,
     drawing: Option<Derived<DisplayList>>,
     drawing_runs: u64,
@@ -226,6 +229,7 @@ impl<A: Clone + 'static> Node<A> {
             measured_size: None,
             leaf,
             wrapped: view.wrapped,
+            selection_side: view.selection_side,
             looks,
             drawing: values.drawing,
             drawing_runs: 0,
@@ -400,6 +404,25 @@ impl<A: Clone + 'static> Node<A> {
                 .all(|value| value.state() != AnimatedState::Moving)
             && self.list.as_ref().is_none_or(NodeList::is_still)
             && self.children.iter().all(Self::is_still)
+    }
+
+    /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
+    pub fn reads_changed_after(&self, stamp: u64) -> bool {
+        let changed = |newest_read_stamp: u64| newest_read_stamp > stamp;
+        self.measured
+            .is_some_and(|measured| changed(measured.newest_read_stamp()))
+            || self
+                .drawing
+                .is_some_and(|drawing| changed(drawing.newest_read_stamp()))
+            || self
+                .shown_when
+                .as_ref()
+                .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
+            || self.layering.group_numbers_changed_after(stamp)
+            || self
+                .children
+                .iter()
+                .any(|child| child.reads_changed_after(stamp))
     }
 
     /// Whether a view of the tree is a handle for a drag of `value`.

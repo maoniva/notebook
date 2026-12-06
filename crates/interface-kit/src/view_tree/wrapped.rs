@@ -1,8 +1,14 @@
 use std::any::Any;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::Point;
-use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime, TextInputDocument};
+use host_contract::{
+    EventOutcome, HitKind, HostEvent, HostRequest, HostTime, PlatformPasteControl,
+    TextInputDocument,
+};
+use reactive_values::Reactive;
 
 use crate::describing::ControlDescriptions;
 
@@ -15,8 +21,9 @@ use crate::describing::ControlDescriptions;
 /// It draws again in every frame, from plain fields that no graph tracks, so the check for missed reads passes over
 /// it. It goes, with the controls, once every screen is a view (`docs/design/components.md`, "The kit's views").
 pub trait WrappedControl: Any {
-    /// Takes one host event, before the views under it, and says whether it used it.
-    fn handle_event(&mut self, event: &HostEvent) -> EventOutcome;
+    /// Takes one host event, before the views under it, and says how the event ended if it settled it, used or not, as
+    /// a dialog settles every input while it shows; `None` offers it on, to the controls and views under it.
+    fn handle_event(&mut self, event: &HostEvent) -> Option<EventOutcome>;
 
     /// Moves its animations on to `time`, before a frame is drawn.
     fn advance(&mut self, time: HostTime) {
@@ -40,5 +47,68 @@ pub trait WrappedControl: Any {
     /// Adds what it shows to `descriptions`.
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         let _ = descriptions;
+    }
+
+    /// The platform's paste control it shows, on a host whose paste control is the platform's, after it was drawn.
+    fn paste_control(&self) -> Option<PlatformPasteControl> {
+        None
+    }
+}
+
+struct SharedCell<T>(Rc<RefCell<T>>);
+
+impl<T> Clone for SharedCell<T> {
+    fn clone(&self) -> Self {
+        Self(Rc::clone(&self.0))
+    }
+}
+
+impl<T> PartialEq for SharedCell<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// A handle to what an app's wrapped controls share with the app while its screens are wrapped: one of today's
+/// controls reaches the rest of the app's state through it, as it did before the tree.
+///
+/// It is made with the model's values, in the root's scope, and the root's set-up hands each wrapped control the
+/// shared state. A value of the graph holds data, not shared state, so it is the kit's own, and it goes with the
+/// wrapped control.
+pub struct WrappedShared<T: 'static> {
+    shared: Reactive<SharedCell<T>>,
+}
+
+impl<T> Clone for WrappedShared<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for WrappedShared<T> {}
+
+impl<T> std::fmt::Debug for WrappedShared<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WrappedShared")
+            .field("shared", &self.shared)
+            .finish()
+    }
+}
+
+impl<T: 'static> WrappedShared<T> {
+    /// The handle named `name` to `shared`, made in the current scope. Panics outside a set-up.
+    #[track_caller]
+    #[must_use]
+    pub fn new(name: &'static str, shared: Rc<RefCell<T>>) -> Self {
+        Self {
+            shared: Reactive::new_for_kit(name, SharedCell(shared)),
+        }
+    }
+
+    /// The shared state, for a wrapped control to keep.
+    #[track_caller]
+    #[must_use]
+    pub fn get(self) -> Rc<RefCell<T>> {
+        self.shared.get_untracked_for_kit().0
     }
 }

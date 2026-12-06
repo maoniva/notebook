@@ -11,7 +11,7 @@ use interface_kit::{
 use reactive_values::{CheckSwitch, Reactive, set_check_switch};
 
 use crate::support::pointer;
-use crate::view_tree::{at, drawn_fills, frame_at, sized, state};
+use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -38,7 +38,7 @@ fn make_values(model: &Model) -> Values {
     }
 }
 
-fn stamp_values(model: &Model, values: Values) {
+fn stamp_values(model: &Model, values: &Values) {
     values.shown.set(model.shown);
     values.releases.set(model.releases);
 }
@@ -93,7 +93,7 @@ fn draw_releases(releases: u8, _: &DrawContext, display_list: &mut DisplayList) 
     });
 }
 
-fn hide_button_and_box(values: Values) -> View<Action> {
+fn hide_button_and_box(values: &Values) -> View<Action> {
     column((
         column(())
             .style(sized(20.0, 20.0))
@@ -127,6 +127,7 @@ fn a_drag_whose_view_goes_away_is_dropped_and_sends_no_release() {
         root: hide_button_and_box,
         apply,
         other_events: no_other_events,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(
         0,

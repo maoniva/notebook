@@ -10,7 +10,7 @@ use interface_kit::{
 use reactive_values::{Reactive, set_time_limit_clock};
 
 use crate::support::mouse;
-use crate::view_tree::{at, frame_at, sized, state, stopped_clock};
+use crate::view_tree::{at, frame_at, never_kept, sized, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FieldsAction {
@@ -78,7 +78,7 @@ fn later_field(_: LaterFieldProps) -> View<FieldsAction> {
     .style(sized(120.0, 28.0))
 }
 
-fn two_fields(values: FieldsValues) -> View<FieldsAction> {
+fn two_fields(values: &FieldsValues) -> View<FieldsAction> {
     column((
         row((
             text_field(
@@ -121,7 +121,7 @@ fn make_values(model: &FieldsModel) -> FieldsValues {
     }
 }
 
-fn stamp_values(model: &FieldsModel, values: FieldsValues) {
+fn stamp_values(model: &FieldsModel, values: &FieldsValues) {
     values.edits.set(edits_words(&model.edits));
     values.later_shown.set(model.later_shown);
 }
@@ -146,6 +146,7 @@ fn started() -> FieldsApp {
         root: two_fields,
         apply,
         other_events: show_later_on_s,
+        keeps_last_frame: never_kept,
     });
     app.handle_event(at(
         0,
