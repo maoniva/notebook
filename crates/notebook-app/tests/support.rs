@@ -1,5 +1,5 @@
 use geometry::{Point, Size, Vector};
-use host_contract::{Frame, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
+use host_contract::{Frame, HostState, Modifiers, ScrollDelta, ScrollEvent, ScrollPhase};
 use host_test::{TestHost, linux_desktop_state};
 use notebook_app::NotebookApp;
 use notebook_model::{BlockId, Time};
@@ -20,6 +20,18 @@ pub fn new_test_folder() -> ScratchFolder {
 /// library's folder, which goes when the test passes.
 pub fn open_small_library(size: Size) -> (TestHost<NotebookApp>, ScratchFolder) {
     open_small_library_with(size, |app| app)
+}
+
+/// As [`open_small_library`], on a host reporting `state`.
+pub fn open_small_library_on(state: HostState) -> (TestHost<NotebookApp>, ScratchFolder) {
+    let test_folder = new_test_folder();
+    let path = test_folder.path().join("library.sqlite");
+    make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");
+    let storage = start_storage_that_answers_at_once().expect("the storage thread starts");
+    let app = NotebookApp::new(storage, path, LAUNCH_TIME, 0)
+        .with_default_text_size(TESTS_WRITTEN_AT_TEXT_SIZE)
+        .with_sidebars_at_first_launch(notebook_editor::OpenSidebars::default());
+    (TestHost::new(app, state), test_folder)
 }
 
 /// As [`open_small_library`], with the app changed by `change` before the host opens it.

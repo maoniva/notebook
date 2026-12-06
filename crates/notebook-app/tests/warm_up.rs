@@ -3,7 +3,9 @@ use geometry::Scale;
 use host_contract::Frame;
 use notebook_test_support::{DrawnShape, drawn_items};
 
-use crate::support::{WINDOW, open_small_library};
+use host_test::ios_state;
+
+use crate::support::{WINDOW, open_small_library, open_small_library_on};
 
 fn frame_of(display_list: &DisplayList) -> Frame {
     Frame {
@@ -47,7 +49,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         text_starts(&host.force_frame().display_list.clone()),
         notebook_view
     );
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 30);
     let [notes_opening, notes_open, notes_closing, info_open] =
         [0, 3, 4, 13].map(|number| text_starts(&views[number]));
     assert_eq!(notes_opening, notebook_view);
@@ -94,8 +96,7 @@ fn shadows(display_list: &DisplayList) -> Vec<DrawnShape> {
 }
 
 #[test]
-fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar_last()
- {
+fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_open_notes_sidebar() {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
@@ -106,7 +107,7 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
         drop: 6.0,
         blur_deviation: 16.0,
     };
-    assert_eq!(views.len(), 24);
+    assert_eq!(views.len(), 30);
     assert_eq!(shadows(&views[3]), [sidebar_shadow.clone(), sidebar_shadow]);
     assert_eq!(
         [20, 21].map(|number| shadows(&views[number])[2..].to_vec()),
@@ -126,56 +127,105 @@ fn the_app_warms_up_with_the_note_order_menu_and_then_a_note_dialog_over_the_ope
 }
 
 #[test]
-fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_fading_last() {
+fn the_app_warms_up_with_the_new_note_control_wholly_shown_and_then_fading() {
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 24);
+    let new_note_control_shadow = DrawnShape::Shadow {
+        corner_radius: 18.0,
+        drop: 6.0,
+        blur_deviation: 16.0,
+    };
+    assert_eq!(views.len(), 30);
     assert_eq!(
-        shadows(&views[22])[2..],
+        [22, 23].map(|number| shadows(&views[number])[2..].to_vec()),
         [
-            DrawnShape::Shadow {
-                corner_radius: 18.0,
-                drop: 6.0,
-                blur_deviation: 16.0
-            },
-            DrawnShape::Shadow {
-                corner_radius: 18.0,
-                drop: 6.0,
-                blur_deviation: 16.0
-            }
+            vec![new_note_control_shadow.clone()],
+            vec![new_note_control_shadow]
         ]
     );
 }
 
-fn control_fills(display_list: &DisplayList) -> Vec<(u8, u8, u8)> {
-    let mut fills: Vec<(u8, u8, u8)> = drawn_items(&frame_of(display_list))
+fn control_fills(display_list: &DisplayList) -> Vec<(f32, f32, (u8, u8, u8))> {
+    let mut fills: Vec<(f32, f32, (u8, u8, u8))> = drawn_items(&frame_of(display_list))
         .into_iter()
         .filter(|item| {
-            matches!(item.shape, DrawnShape::RoundedRect { corner_radius } if (12.0..=13.0).contains(&corner_radius))
+            matches!(item.shape, DrawnShape::RoundedRect { .. })
+                && item.colour.alpha == u8::MAX
+                && item.bounds.size.width >= 20.0
+                && item.bounds.size.height >= 20.0
         })
-        .map(|item| (item.colour.red, item.colour.green, item.colour.blue))
+        .map(|item| {
+            (
+                item.bounds.size.width,
+                item.bounds.size.height,
+                (item.colour.red, item.colour.green, item.colour.blue),
+            )
+        })
         .collect();
-    fills.sort_unstable();
+    fills.sort_by(|one, other| one.partial_cmp(other).expect("no fill is NaN"));
     fills.dedup();
     fills
 }
 
+const HELD: (u8, u8, u8) = (223, 222, 219);
+const ON: (u8, u8, u8) = (229, 228, 225);
+const HOVERED: (u8, u8, u8) = (241, 240, 237);
+const SEGMENTS_TRACK: (u8, u8, u8) = (241, 240, 237);
+
 #[test]
-fn the_app_warms_up_with_the_toolbar_and_the_new_note_control_hovered_held_and_on_last() {
+fn the_app_warms_up_with_each_look_of_the_new_note_control_and_the_toolbar_a_step_of_its_own_last()
+{
     let (mut host, _library_folder) = open_small_library(WINDOW);
     host.refresh();
 
     let views = host.warm_up();
 
-    let held = (223, 222, 219);
-    let on = (229, 228, 225);
-    let hovered = (241, 240, 237);
-    assert_eq!(views.len(), 24);
-    assert_eq!(control_fills(&views[22]), []);
-    assert_eq!(control_fills(&views[23]), [held, on, hovered]);
+    assert_eq!(views.len(), 30);
+    assert_eq!(
+        views[22..].iter().map(control_fills).collect::<Vec<_>>(),
+        [
+            vec![],
+            vec![],
+            vec![(26.0, 26.0, HOVERED)],
+            vec![(26.0, 26.0, HELD)],
+            vec![(26.0, 26.0, ON), (90.0, 24.0, SEGMENTS_TRACK)],
+            vec![(26.0, 26.0, ON)],
+            vec![
+                (26.0, 26.0, ON),
+                (26.0, 26.0, HOVERED),
+                (90.0, 24.0, SEGMENTS_TRACK)
+            ],
+            vec![
+                (26.0, 26.0, HELD),
+                (26.0, 26.0, ON),
+                (90.0, 24.0, SEGMENTS_TRACK)
+            ],
+        ]
+    );
+}
+
+#[test]
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_no_control_hovered() {
+    let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
+    host.refresh();
+
+    let views = host.warm_up();
+
+    assert_eq!(views.len(), 28);
+    assert_eq!(
+        views[22..].iter().map(control_fills).collect::<Vec<_>>(),
+        [
+            vec![],
+            vec![],
+            vec![(26.0, 26.0, HELD)],
+            vec![(38.0, 38.0, ON)],
+            vec![(38.0, 38.0, ON)],
+            vec![(38.0, 38.0, ON), (46.0, 38.0, HELD)],
+        ]
+    );
 }
 
 #[test]

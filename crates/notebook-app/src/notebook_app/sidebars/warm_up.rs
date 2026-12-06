@@ -6,7 +6,7 @@ use host_contract::{
     FrameRequest, HostState, HostTime, Modifiers, PointerButton, PointerEvent, PointerId,
     PointerKind, PointerPhase,
 };
-use interface_kit::BarLook;
+use interface_kit::{BarLook, Row};
 use notebook_editor::{OpenSidebars, Sidebar};
 use notebook_model::{Formats, Id, NoteId, Time};
 use notebook_notes_sidebar::{NoteDialog, NoteDialogAsks};
@@ -35,15 +35,43 @@ enum Shown {
     NoteOrderMenu,
     NoteDialog,
     NewNoteControl,
-    ControlsHoveredHeldAndOn,
+    NewNoteControlFading,
+    NewNoteControlHovered,
+    NewNoteControlHeld,
+    ToolbarOn,
+    ToolbarOnInHalfItsRoom,
+    ToolbarControlHovered,
+    ToolbarControlHeld,
 }
 
-const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 4] = [
+impl Shown {
+    const fn is_hovered(self) -> bool {
+        matches!(
+            self,
+            Self::NewNoteControlHovered | Self::ToolbarControlHovered
+        )
+    }
+}
+
+const SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR: [Shown; 10] = [
     Shown::NoteOrderMenu,
     Shown::NoteDialog,
     Shown::NewNoteControl,
-    Shown::ControlsHoveredHeldAndOn,
+    Shown::NewNoteControlFading,
+    Shown::NewNoteControlHovered,
+    Shown::NewNoteControlHeld,
+    Shown::ToolbarOn,
+    Shown::ToolbarOnInHalfItsRoom,
+    Shown::ToolbarControlHovered,
+    Shown::ToolbarControlHeld,
 ];
+
+fn shown_over_the_open_notes_sidebar(primary_pointer: PointerKind) -> impl Iterator<Item = Shown> {
+    SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR
+        .into_iter()
+        .filter(move |shown| primary_pointer == PointerKind::Mouse || !shown.is_hovered())
+}
+
 const NEW_NOTE_CONTROL_FADING: u8 = 128;
 const WHOLE_TOOLBAR: BarLook = BarLook {
     opacity: u8::MAX,
@@ -81,14 +109,15 @@ const SAMPLE_PREVIEWS: [&str; 4] = [
 
 impl NotebookApp {
     pub(in crate::notebook_app) fn warm_up_view(&mut self, number: usize) -> Option<DisplayList> {
+        let state = self.host_state?;
         let (sidebar, slide, into_the_slide, shown) =
             if let Some(&(sidebar, slide, into_the_slide)) = VIEWS.get(number) {
                 (sidebar, slide, into_the_slide, None)
             } else {
-                let shown = *SHOWN_OVER_THE_OPEN_NOTES_SIDEBAR.get(number - VIEWS.len())?;
+                let shown = shown_over_the_open_notes_sidebar(state.abilities.primary_pointer)
+                    .nth(number - VIEWS.len())?;
                 (Sidebar::Notes, Slide::Opening, WHOLE_SLIDE, Some(shown))
             };
-        let state = self.host_state?;
         let kept_sidebars = self.sidebars.clone();
         let kept_model = self.model.clone();
         let kept_wakes = self.wakes;
@@ -106,14 +135,8 @@ impl NotebookApp {
             HostTime(time.0 + WHOLE_SLIDE)
         });
         let mut frame = self.draw(FrameRequest { time });
-        if shown == Some(Shown::NewNoteControl) {
-            let mut row = Self::new_note_row(state);
-            row.place_at(Point::new(0.0, 0.0));
-            row.draw_faded(u8::MAX, &mut frame.display_list);
-            row.draw_faded(NEW_NOTE_CONTROL_FADING, &mut frame.display_list);
-        }
-        if shown == Some(Shown::ControlsHoveredHeldAndOn) {
-            self.draw_controls_hovered_held_and_on(state, time, &mut frame.display_list);
+        if let Some(shown) = shown {
+            self.draw_control_for_warm_up(shown, state, time, &mut frame.display_list);
         }
         self.sidebars = kept_sidebars;
         self.model = kept_model;
@@ -159,7 +182,14 @@ impl NotebookApp {
     fn show_for_warm_up(&mut self, shown: Shown, time: HostTime) {
         match shown {
             Shown::NoteOrderMenu => self.open_note_order_menu(false, time),
-            Shown::NewNoteControl | Shown::ControlsHoveredHeldAndOn => {}
+            Shown::NewNoteControl
+            | Shown::NewNoteControlFading
+            | Shown::NewNoteControlHovered
+            | Shown::NewNoteControlHeld
+            | Shown::ToolbarOn
+            | Shown::ToolbarOnInHalfItsRoom
+            | Shown::ToolbarControlHovered
+            | Shown::ToolbarControlHeld => {}
             Shown::NoteDialog => {
                 let Some(state) = self.host_state else {
                     return;
@@ -178,20 +208,52 @@ impl NotebookApp {
 }
 
 impl NotebookApp {
-    fn draw_controls_hovered_held_and_on(
+    fn draw_control_for_warm_up(
         &mut self,
+        shown: Shown,
         state: HostState,
         time: HostTime,
         display_list: &mut DisplayList,
     ) {
-        let mut row = Self::new_note_row(state);
-        row.place_at(Point::new(0.0, 0.0));
-        if let Some(control) = row.control_rect(0) {
-            for phase in [PointerPhase::Move, PointerPhase::Down] {
-                row.handle_pointer(&pointed_at_middle_of(control, phase));
+        let pointer = state.abilities.primary_pointer;
+        match shown {
+            Shown::NoteOrderMenu | Shown::NoteDialog => {}
+            Shown::NewNoteControl => new_note_row_at_origin(state).draw(display_list),
+            Shown::NewNoteControlFading => {
+                new_note_row_at_origin(state).draw_faded(NEW_NOTE_CONTROL_FADING, display_list);
+            }
+            Shown::NewNoteControlHovered | Shown::NewNoteControlHeld => {
+                let mut row = new_note_row_at_origin(state);
+                if let Some(control) = row.control_rect(0) {
+                    let (kind, phase) = pointing_for(shown, pointer);
+                    row.handle_pointer(&pointed_at_middle_of(control, kind, phase));
+                }
                 row.draw(display_list);
             }
+            Shown::ToolbarOn | Shown::ToolbarOnInHalfItsRoom => {
+                let mut toolbar = self.toolbar_on_for_warm_up(state);
+                let width = toolbar_width(state);
+                let room_width = if shown == Shown::ToolbarOn {
+                    width
+                } else {
+                    width / 2.0
+                };
+                place_toolbar_at_origin(&mut toolbar, state, room_width);
+                toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+            }
+            Shown::ToolbarControlHovered | Shown::ToolbarControlHeld => {
+                let mut toolbar = self.toolbar_on_for_warm_up(state);
+                place_toolbar_at_origin(&mut toolbar, state, toolbar_width(state));
+                if let Some((_, control)) = toolbar.control_rects().into_iter().next() {
+                    let (kind, phase) = pointing_for(shown, pointer);
+                    toolbar.handle_pointer(&pointed_at_middle_of(control, kind, phase), time);
+                }
+                toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
+            }
         }
+    }
+
+    fn toolbar_on_for_warm_up(&mut self, state: HostState) -> Toolbar {
         let mut toolbar = Toolbar::new(&mut self.fonts, theme_for(state), state.abilities);
         toolbar.show_state(
             &mut self.fonts,
@@ -202,30 +264,36 @@ impl NotebookApp {
                 ..ToolbarState::default()
             },
         );
-        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        let width = toolbar_width(state);
-        for room_width in [width, width / 2.0] {
-            toolbar.arrange_within(room_width);
-            toolbar.place_at(Point::new(0.0, 0.0), area);
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
-        }
-        toolbar.arrange_within(width);
-        toolbar.place_at(Point::new(0.0, 0.0), area);
-        let controls = toolbar.control_rects();
-        for (phase, (_, control)) in [PointerPhase::Move, PointerPhase::Down]
-            .into_iter()
-            .zip(controls)
-        {
-            toolbar.handle_pointer(&pointed_at_middle_of(control, phase), time);
-            toolbar.draw(WHOLE_TOOLBAR, Point::new(0.0, 0.0), display_list);
-        }
+        toolbar
     }
 }
 
-fn pointed_at_middle_of(control: Rect, phase: PointerPhase) -> PointerEvent {
+fn new_note_row_at_origin(state: HostState) -> Row {
+    let mut row = NotebookApp::new_note_row(state);
+    row.place_at(Point::new(0.0, 0.0));
+    row
+}
+
+fn place_toolbar_at_origin(toolbar: &mut Toolbar, state: HostState, room_width: f32) {
+    toolbar.arrange_within(room_width);
+    toolbar.place_at(
+        Point::new(0.0, 0.0),
+        Rect::new(Point::new(0.0, 0.0), state.area.size),
+    );
+}
+
+const fn pointing_for(shown: Shown, primary_pointer: PointerKind) -> (PointerKind, PointerPhase) {
+    if shown.is_hovered() {
+        (PointerKind::Mouse, PointerPhase::Move)
+    } else {
+        (primary_pointer, PointerPhase::Down)
+    }
+}
+
+fn pointed_at_middle_of(control: Rect, kind: PointerKind, phase: PointerPhase) -> PointerEvent {
     PointerEvent {
         pointer: PointerId(0),
-        kind: PointerKind::Mouse,
+        kind,
         phase,
         position: Point::new(
             control.origin.x + control.size.width / 2.0,
