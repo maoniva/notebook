@@ -13,7 +13,7 @@ impl NotebookShell {
         self.fonts.font_data()
     }
 
-    /// The same app, drawing emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
+    /// Draws emoji, and text the bundled fonts cannot draw, in `emoji_font`: the platform's colour
     /// emoji font, which a program finds through its host, sized as the platform's text system sizes it. The bundled
     /// fonts alone draw a box for each code point of an emoji.
     ///
@@ -35,7 +35,7 @@ impl NotebookShell {
         self.model.text_size()
     }
 
-    /// The same app, opening at the text size of the steps nearest `default_text_size` when the library holds none
+    /// Opens at the text size of the steps nearest `default_text_size` when the library holds none
     /// and going back to it with the key for the default text size, in place of the size the platform sets body
     /// text at (`Preferences::body_text_size`).
     ///

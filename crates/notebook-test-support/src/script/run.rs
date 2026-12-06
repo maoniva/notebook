@@ -8,12 +8,11 @@ use host_contract::{
 use notebook_editor::ActionRow;
 use notebook_model::NoteId;
 use notebook_store::Save;
-use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnImage, StoredImages};
 
 use crate::scratch_folder::ScratchFolder;
 use crate::script::clipboard_steps::ScriptClipboard;
-use crate::script::controls_run::stopped_clock;
+use crate::script::controls_run::check_every_value;
 use crate::script::drawn_fills::check_no_fill_drawn;
 use crate::script::drawn_frames::DrawnFrames;
 use crate::script::drawn_in_steps::check_drawn_in;
@@ -114,8 +113,7 @@ impl ScriptRun {
             host,
             stored_images,
         } = place;
-        set_check_switch(CheckSwitch::On);
-        set_time_limit_clock(stopped_clock);
+        check_every_value();
         let line = scene.first_step_line;
         let failure = |message: String| Failure { line, message };
         let save = scene_library_content(scene)?;

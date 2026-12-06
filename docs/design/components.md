@@ -279,9 +279,10 @@ app area's size.
 ## The kit's app
 
 `KitApp` implements `host_contract::App` for the `KitParts` an app gives: its model, `make_values`, which makes the
-model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, `root`,
+model's reactive values in the root's scope, `stamp_values`, which writes the model into them after each action, each event and each frame's advance, `root`,
 the root's set-up, `apply`, and `other_events`, which turns a host event no view takes into an action. `stamp_values`
-and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`.
+and `root` are given the values by reference, since a model's values grow with its fields. An action is applied at once and the values stamped after it, so the model changes only in `apply`, but for a model
+that wrapped controls share and change themselves, as the notebook's screens do (below).
 
 The kit asks the host for a frame when the host's state changes, when an event changed a value that a view's measuring,
 drawing, group numbers or shown-when value read, and after a frame while any leaf is not still or any animated value a
@@ -301,6 +302,7 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
   control changes the shared state outside `apply`.
 - `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
   while a far place is read (ADR 0013).
+  A kept frame skips the focus ring's drawing, the check switch's pass and the wrapped controls' wish for another frame.
 - `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
   that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
   groups of it and those after it.

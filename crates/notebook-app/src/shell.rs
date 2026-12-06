@@ -139,7 +139,7 @@ pub struct NotebookShell {
 }
 
 impl NotebookShell {
-    /// An app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
+    /// The shell of an app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
     /// the random part of new ids from `random_seed`.
     ///
     /// It asks storage to open the file at once, without waiting, so the file opens while the host opens its window.

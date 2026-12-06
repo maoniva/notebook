@@ -111,7 +111,7 @@ impl NotebookShell {
         self.last_frame.paper_in_place_of_blocks
     }
 
-    /// The app, laying out at most `amount` blocks that came from storage in one frame, in place of the app's own
+    /// Lays out at most `amount` blocks that came from storage in one frame, in place of the app's own
     /// amount.
     ///
     /// A script that was written when every block read was laid out in the frame that read it keeps its literals

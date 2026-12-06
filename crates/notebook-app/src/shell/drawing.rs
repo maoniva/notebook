@@ -77,13 +77,13 @@ impl NotebookShell {
 
     pub(super) fn draw_screen(&mut self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
-        let picture = self.bounced_picture(state);
         let time = self.frame_time;
         match screen {
             Screen::NotebookView => self.draw_notebook_view(state, display_list),
             Screen::Sidebars => {
-                self.draw_strip_bottom_fade(picture.theme.paper, display_list);
-                self.draw_sidebars(picture.theme.paper, display_list);
+                let paper = self.bounced_picture(state).theme.paper;
+                self.draw_strip_bottom_fade(paper, display_list);
+                self.draw_sidebars(paper, display_list);
             }
             Screen::Toolbar => self.draw_toolbar(display_list),
             Screen::KeyboardFocus => {
@@ -95,7 +95,9 @@ impl NotebookShell {
             }
             Screen::Menus => self.draw_open_menu(time, display_list),
             Screen::Dialogs => self.draw_dialog(time, display_list),
-            Screen::CoveredTop => draw_fade_under_covered_top(state, picture, display_list),
+            Screen::CoveredTop => {
+                draw_fade_under_covered_top(state, self.bounced_picture(state), display_list);
+            }
         }
     }
 

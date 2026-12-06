@@ -23,13 +23,13 @@ pub struct AppSync {
 }
 
 impl NotebookShell {
-    /// The app, syncing through `engine`: it tells the engine of its lifecycle and of each save, takes in each remote
+    /// Syncs through `engine`: the app tells the engine of its lifecycle and of each save, takes in each remote
     /// change the engine sends as another device's change to the library, and keeps the newest sync status.
     pub fn with_sync_engine(&mut self, engine: SyncEngine) {
         self.sync.engine = Some(engine);
     }
 
-    /// The app, asking the host's key store for the engine under the names `services` gives, in place of
+    /// Asks the host's key store for the engine under the names `services` gives, in place of
     /// [`KeyStoreServices::of_the_app`].
     pub fn with_key_store_services(&mut self, services: KeyStoreServices) {
         self.sync.key_store_services = services;

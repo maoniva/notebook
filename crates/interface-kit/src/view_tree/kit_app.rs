@@ -40,7 +40,8 @@ pub struct KitParts<M, V, A> {
     pub model: M,
     /// Makes the model's reactive values, in the root's scope, from the model.
     pub make_values: fn(&M) -> V,
-    /// Writes the model into its reactive values after an action, each value stamped only if it changed.
+    /// Writes the model into its reactive values after each event, action and frame's advance, each value stamped only
+    /// if it changed.
     pub stamp_values: fn(&M, &V),
     /// Sets up the root view, given the model's values.
     pub root: fn(&V) -> View<A>,
@@ -401,6 +402,7 @@ impl<M, V: Copy, A: Clone + Send + 'static> App for KitApp<M, V, A> {
         if (self.keeps_last_frame)(self.model())
             && let Some(last) = &self.last_frame
         {
+            self.drawn_again.clear();
             return last.clone();
         }
         self.lay_out(state.area.size, state.area.scale.0);

@@ -86,7 +86,7 @@ impl NotebookShell {
         ))
     }
 
-    /// The same app, with `open` as the sidebars open at a first launch, in place of the notes sidebar alone.
+    /// Opens the sidebars `open` at a first launch, in place of the notes sidebar alone.
     ///
     /// Scripts were written before there were sidebars, so this is how they keep the layouts their literals were
     /// worked out at.

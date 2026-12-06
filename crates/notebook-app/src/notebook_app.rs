@@ -29,8 +29,8 @@ struct RootValues {
 }
 
 #[derive(Clone, Debug)]
-enum NotebookAction {
-    AppEvent(HostEvent),
+enum AppNews {
+    Event(HostEvent),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -44,17 +44,17 @@ fn stamp_values(shell: &SharedShell, values: &RootValues) {
     stamp_interface_values(shell.borrow().interface_model(), &values.interface);
 }
 
-fn apply(shell: SharedShell, action: NotebookAction) -> SharedShell {
+fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
     match action {
-        NotebookAction::AppEvent(event) => {
+        AppNews::Event(event) => {
             let _ = shell.borrow_mut().take_app_event(&event);
         }
     }
     shell
 }
 
-fn app_events(_: &SharedShell, event: &HostEvent) -> Option<NotebookAction> {
-    is_app_event(event).then(|| NotebookAction::AppEvent(event.clone()))
+fn app_events(_: &SharedShell, event: &HostEvent) -> Option<AppNews> {
+    is_app_event(event).then(|| AppNews::Event(event.clone()))
 }
 
 fn keeps_last_frame(shell: &SharedShell) -> bool {
@@ -74,17 +74,17 @@ struct ScreenProps {
     shell: WrappedShared<NotebookShell>,
 }
 
-fn wrapped_screen(props: ScreenProps) -> View<NotebookAction> {
+fn wrapped_screen(props: ScreenProps) -> View<AppNews> {
     let ScreenProps { screen, shell } = props;
     wrapped(screen.name(), WrappedScreen::new(screen, shell.get())).style(WHOLE_AREA)
 }
 
-fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<NotebookAction> {
+fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> {
     let props = ScreenProps { screen, shell };
     component(screen.name(), props, wrapped_screen)
 }
 
-fn root(values: &RootValues) -> View<NotebookAction> {
+fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         screen(Screen::NotebookView, values.shell),
         screen(Screen::Sidebars, values.shell).draws_over_selection(),
@@ -185,7 +185,7 @@ fn root(values: &RootValues) -> View<NotebookAction> {
 #[derive(Debug)]
 pub struct NotebookApp {
     shell: SharedShell,
-    kit: KitApp<SharedShell, RootValues, NotebookAction>,
+    kit: KitApp<SharedShell, RootValues, AppNews>,
 }
 
 impl NotebookApp {

@@ -22,7 +22,8 @@ impl NotebookShell {
     /// Whether the last frame drawn was the one before it, kept as it was while the blocks of a far place were
     /// brought in (ADR 0013).
     ///
-    /// A kept frame looks like any other, so this is how a program measuring scrolling tells it apart.
+    /// The kit's app reads it to hand the host the last frame again; a kept frame looks like any other, so this is
+    /// also how a program measuring scrolling tells it apart.
     #[must_use]
     pub const fn drawn_frame_kept(&self) -> bool {
         self.kept_frame.last_was_kept
