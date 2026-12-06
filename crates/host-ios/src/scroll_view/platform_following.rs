@@ -86,18 +86,24 @@ impl HostScrollView {
 
     pub(super) fn follow_announced_keyboard_move(&self, notification: &NSNotification) {
         let keyboard = &self.ivars().keyboard;
-        if let Some(announced) = keyboard.announced_move(notification) {
-            self.note_happening(
-                "keyboard move announced",
-                &format!(
-                    "from={:.1} end={:.1} seconds={:.3} curve={}",
-                    keyboard.top_on_screen(),
-                    announced.end_top,
-                    announced.seconds,
-                    announced.curve
-                ),
-            );
-            keyboard.animate_announced_move(&announced);
+        match keyboard.announced_move(notification) {
+            Ok(announced) => {
+                self.note_happening(
+                    "keyboard move announced",
+                    &format!(
+                        "from={:.1} end={:.1} seconds={:.3} curve={}",
+                        keyboard.top_on_screen(),
+                        announced.end_top,
+                        announced.seconds,
+                        announced.curve
+                    ),
+                );
+                keyboard.animate_announced_move(&announced);
+            }
+            Err(reason) => {
+                self.note_happening("keyboard move not announced", reason);
+                keyboard.end_announced_move();
+            }
         }
     }
 

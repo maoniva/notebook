@@ -1107,7 +1107,9 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit,
   as the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while
   UIKit launches, and the scene's view draws once both are ready. The simulator's Metal device runs Skia's Ganesh as
-  it does the Mac's. A frame equal to the last one presented is not drawn again. Between `Lifecycle(Background)` and
+  it does the Mac's. A frame equal to the last one presented is not drawn again, and stands for its commit's frame:
+  a pass in the same commit that wants another waits for the next refresh, where laying out again at once would
+  run thousands of passes in one commit and keep the keyboard's display link from the main thread (#507). Between `Lifecycle(Background)` and
   `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the
   first layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
@@ -1116,9 +1118,15 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   refresh, and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed
   still for two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the
   same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard
-  interactively (`UIScrollViewKeyboardDismissModeInteractive`), and reporting the rectangle at each refresh is
-  enough to follow that too: a drag of the keyboard down in the simulator brought 51 reports, one a refresh, down
-  to `None`.
+  interactively (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the finger frame by frame
+  while it drags. When a drag that stopped part way is let go, UIKit lays the guide out at the keyboard's end at
+  once, with no animation, and animates only the keyboard the rest of the way, so the guide alone would jump (#507).
+  A second hidden view therefore animates, at each notification, from where the keyboard shows to the end the
+  notification gives, with its duration and curve; it is read in place of the guide's view while it runs and the
+  guide's view is laid out where it shows, and the guide's view is read otherwise (`KeyboardTops`). A notification
+  with no end or no duration, and the start of a drag, stop that animation. The app reveals the caret only when the
+  keyboard rises and no finger drags the text: a keyboard going down, or rising under a finger as it moves back up,
+  leaves the text where the finger holds it.
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
   UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,
   and from ⌘V on a hardware keyboard, which the host hands to UIKit rather than to the app (below). `paste:` reaches

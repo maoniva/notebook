@@ -132,6 +132,7 @@ define_class!(
 
         #[unsafe(method(scrollViewWillBeginDragging:))]
         fn will_begin_dragging(&self, _scroll_view: &UIScrollView) {
+            self.ivars().keyboard.end_announced_move();
             self.start_following_keyboard();
             self.start_moving_refreshes();
         }

@@ -1,4 +1,4 @@
-const GUIDE_SHOWN_AWAY_FROM_LAID_OUT_WHILE_STILL_POINTS: f64 = 0.01;
+const STILL_GUIDE_TOLERANCE_POINTS: f64 = 0.01;
 
 /// Where the on-screen keyboard's top is, in points from the top of the app area, as two hidden views show it.
 ///
@@ -21,8 +21,8 @@ impl KeyboardTops {
     /// runs, or else the guide's.
     #[must_use]
     pub fn on_screen(&self) -> f64 {
-        let guide_animates = (self.guide_shown - self.guide_laid_out).abs()
-            > GUIDE_SHOWN_AWAY_FROM_LAID_OUT_WHILE_STILL_POINTS;
+        let guide_animates =
+            (self.guide_shown - self.guide_laid_out).abs() > STILL_GUIDE_TOLERANCE_POINTS;
         match self.announced_shown {
             Some(announced) if !guide_animates => announced,
             _ => self.guide_shown,
