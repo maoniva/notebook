@@ -392,13 +392,13 @@ fn draw_new_note_circle(
     }
 }
 
-trait WithMenu<A> {
+trait WithOverlays<A> {
     fn with_menu(self, props: NotesSidebarProps<A>, opener: NotesSidebarMenuOpener) -> Self;
 
     fn with_dialog(self, props: NotesSidebarProps<A>, opener: NotesSidebarDialogOpener) -> Self;
 }
 
-impl<A: Clone + 'static> WithMenu<A> for View<A> {
+impl<A: Clone + 'static> WithOverlays<A> for View<A> {
     fn with_menu(self, props: NotesSidebarProps<A>, opener: NotesSidebarMenuOpener) -> Self {
         let menu = NotesSidebarMenuProps {
             look: props.note_list.look,

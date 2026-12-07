@@ -60,14 +60,14 @@ impl NotebookShell {
             return;
         };
         self.sidebars.notes_sidebar_dialog = None;
-        match Some(answered) {
-            Some(NotesSidebarDialogAnswer::Notebook(answer)) => {
+        match answered {
+            NotesSidebarDialogAnswer::Notebook(answer) => {
                 self.take_notebook_dialog_answer(answer, time);
             }
-            Some(NotesSidebarDialogAnswer::Note(Some(asks))) => {
+            NotesSidebarDialogAnswer::Note(Some(asks)) => {
                 self.carry_out_note_dialog(&asks, time);
             }
-            Some(NotesSidebarDialogAnswer::Note(None)) | None => {}
+            NotesSidebarDialogAnswer::Note(None) => {}
         }
         if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
             self.start_text_input();

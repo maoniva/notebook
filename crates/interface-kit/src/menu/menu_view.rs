@@ -24,6 +24,23 @@ pub struct MenuShown<K> {
     pub by_key: bool,
 }
 
+impl<K> MenuShown<K> {
+    /// A menu of no items, for a menu view's property while no menu of its opener is open, since an overlay is set
+    /// up only while it shows but its property is read once more as it closes.
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            content: MenuContent {
+                id: crate::ControlId::new("empty menu", 0),
+                label: String::new(),
+                items: Vec::new(),
+            },
+            from: MenuFrom::Point(geometry::Point::new(0.0, 0.0)),
+            by_key: false,
+        }
+    }
+}
+
 /// The plain functions that make a menu view's actions: one of the key of the item chosen, and one for its closing,
 /// by a choice, Escape, Tab or a press outside it.
 #[derive(Debug)]

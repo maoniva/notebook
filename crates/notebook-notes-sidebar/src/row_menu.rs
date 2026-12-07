@@ -6,7 +6,7 @@ use notebook_model::{NoteId, NotebookId, NotebookSummary};
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::note_list::{NoteListAsk, NoteListLook};
-use crate::sidebar_menus::{NotesSidebarMenuItem, empty_menu};
+use crate::sidebar_menus::NotesSidebarMenuItem;
 
 const ROW_MENU: ControlId = ControlId::new("note row menu", 0);
 
@@ -137,7 +137,7 @@ pub fn note_row_menu<A: 'static>(props: NoteRowMenuProps<A>) -> View<A> {
     let look = props.look;
     let shown = derived("note row menu shown", move || {
         look.with(|look| look.row_menu.as_ref().map(NoteRowMenu::shown))
-            .unwrap_or_else(empty_menu)
+            .unwrap_or_else(MenuShown::empty)
     });
     menu(
         shown,

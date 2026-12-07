@@ -10,7 +10,7 @@ use super::note_list::note_list_rows;
 impl NotebookShell {
     /// Forgets a menu, calendar or dialog of the sidebars once the control it opened from has gone, as its views drop
     /// it then.
-    pub fn forget_menus_of_openers_gone(&mut self) {
+    pub fn forget_overlays_of_openers_gone(&mut self) {
         let opener_shows = self
             .sidebars
             .notes_sidebar_menu

@@ -177,7 +177,7 @@ own result. It holds exactly what its view shows.
   root of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`),
   described after the tree inside the control its opener is described in, and its leaves are told to close once
   `shown` turns false; it is dropped once they are still. A view may own several overlays, such as a button's menu
-  and the dialog one of its items opens; the last of them open lies on top. A view a wrapped control describes, such
+  and the dialog one of its items opens; of those open, the last in the order the view declares them lies on top, and only its first leaf is offered events. A dialog is modal: it settles every input event, taken or not, but typed text it leaves for the host's text input, so nothing under it acts on a key, a pointer or the platform's edit menu. A view a wrapped control describes, such
   as the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described
   inside it. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An
   overlay opened inside another overlay is not laid out (`docs/not-yet.md`).
@@ -185,7 +185,11 @@ own result. It holds exactly what its view shows.
   dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. No script switches the notebook while a row's menu is open, as #339 asked: an open menu takes every event
+  first, and no key or menu bar item switches notebooks, so a switch cannot happen with one open. Another device
+  deleting the open notebook does not switch it either, menu or not, since the shell leaves a gone notebook from a
+  stale list of notebooks (`docs/not-yet.md`). `note-row-menu-goes-with-its-row.script`, in which another device
+  moves the row's note away, and `note-row-menu-goes-when-the-notes-list-hides.script` stand in for it.
 
 **The handle rule**, rule 27 of `docs/architecture.md`: screen code keeps a handle only in its own scope's closures,
 its props and its children, and screen code is functions. `cargo xtask check handle-escapes` reads the written types of

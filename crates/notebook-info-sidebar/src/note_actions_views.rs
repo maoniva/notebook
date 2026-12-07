@@ -119,7 +119,7 @@ fn actions_menu<A: 'static>(props: OverlayProps<A>) -> View<A> {
     let shown = derived("note actions menu shown", move || {
         open.with(|open| match open {
             Some(NoteActionsShows::Menu(shown)) => shown.clone(),
-            _ => empty_menu(),
+            _ => MenuShown::empty(),
         })
     });
     menu(
@@ -157,7 +157,7 @@ fn actions_dialog<A: 'static>(props: OverlayProps<A>) -> View<A> {
     let content = derived("note actions dialog content", move || {
         open.with(|open| match open {
             Some(NoteActionsShows::Dialog(content)) => content.clone(),
-            _ => empty_dialog(),
+            _ => DialogContent::empty(),
         })
     });
     dialog(
@@ -166,18 +166,6 @@ fn actions_dialog<A: 'static>(props: OverlayProps<A>) -> View<A> {
             answered: props.events.answered,
         },
     )
-}
-
-const fn empty_menu() -> MenuShown<NoteActionsItem> {
-    interface_kit::MenuShown {
-        content: interface_kit::MenuContent {
-            id: interface_kit::ControlId::new("empty menu", 0),
-            label: String::new(),
-            items: Vec::new(),
-        },
-        from: interface_kit::MenuFrom::Point(geometry::Point::new(0.0, 0.0)),
-        by_key: false,
-    }
 }
 
 fn empty_calendar(now: notebook_model::Time) -> CalendarShown {
@@ -193,15 +181,5 @@ fn empty_calendar(now: notebook_model::Time) -> CalendarShown {
             geometry::Size::new(0.0, 0.0),
         ),
         by_key: false,
-    }
-}
-
-const fn empty_dialog() -> DialogContent {
-    DialogContent {
-        id: interface_kit::ControlId::new("empty dialog", 0),
-        title: String::new(),
-        message: None,
-        body: interface_kit::DialogBody::Nothing,
-        buttons: Vec::new(),
     }
 }

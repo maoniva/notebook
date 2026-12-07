@@ -57,7 +57,7 @@ pub use sidebar_dialogs::{
 };
 pub use sidebar_menus::{
     NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener, NotesSidebarMenuProps,
-    empty_menu, notes_sidebar_menu,
+    notes_sidebar_menu,
 };
 pub use sidebar_views::{
     NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, StripBacking,

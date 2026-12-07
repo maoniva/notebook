@@ -136,6 +136,21 @@ fn room_of(state: &HostState) -> Rect {
     )
 }
 
+impl DialogContent {
+    /// A dialog of no words and no buttons, for a dialog view's property while no dialog of its opener is open, since
+    /// an overlay is set up only while it shows but its property is read once more as it closes.
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            id: crate::ControlId::new("empty dialog", 0),
+            title: String::new(),
+            message: None,
+            body: super::DialogBody::Nothing,
+            buttons: Vec::new(),
+        }
+    }
+}
+
 impl<A> DialogLeaf<A> {
     fn opened_dialog(&self) -> Option<(RefMut<'_, Dialog>, DialogHost)> {
         let host = self.host.get()?;

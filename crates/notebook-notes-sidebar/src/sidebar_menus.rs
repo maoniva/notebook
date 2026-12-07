@@ -87,7 +87,7 @@ pub fn notes_sidebar_menu<A: 'static>(props: NotesSidebarMenuProps<A>) -> View<A
         look.with(|look| {
             (look.menu.as_ref())
                 .filter(|open| open.opener == opener)
-                .map_or_else(empty_menu, |open| open.shown.clone())
+                .map_or_else(MenuShown::empty, |open| open.shown.clone())
         })
     });
     menu(
@@ -97,18 +97,4 @@ pub fn notes_sidebar_menu<A: 'static>(props: NotesSidebarMenuProps<A>) -> View<A
             closed: props.closed,
         },
     )
-}
-
-/// A menu of no items, which a menu view shows for the moment it is mounted with no menu open.
-#[must_use]
-pub const fn empty_menu<K>() -> MenuShown<K> {
-    MenuShown {
-        content: interface_kit::MenuContent {
-            id: interface_kit::ControlId::new("empty menu", 0),
-            label: String::new(),
-            items: Vec::new(),
-        },
-        from: interface_kit::MenuFrom::Point(geometry::Point::new(0.0, 0.0)),
-        by_key: false,
-    }
 }

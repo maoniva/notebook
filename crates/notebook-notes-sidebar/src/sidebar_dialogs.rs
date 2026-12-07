@@ -182,9 +182,7 @@ pub fn notes_sidebar_dialog<A: 'static>(props: NotesSidebarDialogProps<A>) -> Vi
         open.with(|open| open.as_ref().map(|open| open.content.clone()))
     });
     let content = derived("notes sidebar dialog content", move || {
-        shown
-            .get()
-            .unwrap_or_else(|| note_dialog_content(&NoteDialogAsks::DeleteAll))
+        shown.get().unwrap_or_else(DialogContent::empty)
     });
     let taken = derived("notes sidebar dialog taken names", move || {
         open.with(|open| match open.as_ref().map(|open| &open.asks) {

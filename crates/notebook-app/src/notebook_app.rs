@@ -123,7 +123,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
-    shell.borrow_mut().forget_menus_of_openers_gone();
+    shell.borrow_mut().forget_overlays_of_openers_gone();
     stamp_shell_values(&shell.borrow(), values);
     values.notes_found.with(|_| ());
     shell.borrow_mut().send_search_asked();
