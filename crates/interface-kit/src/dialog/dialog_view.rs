@@ -177,7 +177,7 @@ impl<A> DialogLeaf<A> {
         if let Some(answer) = answer {
             context.send((self.events.answered)(answer));
         }
-        if response.taken || is_input(event) {
+        if response.taken || !is_typed_text(event) {
             EventOutcome::Handled
         } else {
             EventOutcome::Ignored
@@ -232,6 +232,14 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             kind: HostEventKind::Key(key.clone()),
         };
         self.take(&event, context)
+    }
+
+    fn platform_edit(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+        self.take(event, context)
+    }
+
+    fn is_modal(&self) -> bool {
+        true
     }
 
     fn pointer(
@@ -344,19 +352,10 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 }
 
-const fn is_input(event: &HostEvent) -> bool {
-    match &event.kind {
-        HostEventKind::Key(key) => !is_typed_text(key),
-        HostEventKind::Pointer(_)
-        | HostEventKind::TextCommand(_)
-        | HostEventKind::Scroll(_)
-        | HostEventKind::EditMenuWanted { .. }
-        | HostEventKind::PlatformPasteControlPressed => true,
-        _ => false,
-    }
-}
-
-const fn is_typed_text(key: &KeyEvent) -> bool {
+const fn is_typed_text(event: &HostEvent) -> bool {
+    let HostEventKind::Key(key) = &event.kind else {
+        return false;
+    };
     key.text.is_some()
         && !key.modifiers.contains(ModifierKey::Control)
         && !key.modifiers.contains(ModifierKey::Command)

@@ -3,9 +3,9 @@ use std::cell::{RefCell, RefMut};
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, pixels_from_whole_u32};
 use host_contract::{
-    EventOutcome, HitKind, HostState, HostTime, InputChanges, InputContentType, KeyEvent,
-    PlatformPasteControl, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand,
-    TextInputDocument,
+    EventOutcome, HitKind, HostEvent, HostState, HostTime, InputChanges, InputContentType,
+    KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent, ServiceResult,
+    TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -98,6 +98,18 @@ pub trait Leaf<A>: 'static {
     fn text_command(&self, command: TextCommand, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (command, context);
         EventOutcome::Ignored
+    }
+
+    /// Takes the platform's edit menu wanted or its paste control pressed, while it is an open overlay's.
+    fn platform_edit(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
+        let _ = (event, context);
+        EventOutcome::Ignored
+    }
+
+    /// Whether, as an open overlay's, it settles every input event, so that what it does not take goes back to the
+    /// host and reaches nothing under it, as a dialog does.
+    fn is_modal(&self) -> bool {
+        false
     }
 
     /// Whether a press of the pointer on it gives it the keyboard's focus, as on a text field. The focus goes to the

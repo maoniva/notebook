@@ -12,10 +12,11 @@ use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn offer_to_overlay(&mut self, event: &HostEvent) -> bool {
-        let Some((leaf, place)) = self.tree.open_overlay_leaf() else {
-            return false;
-        };
+    /// Offers `event` to the topmost open overlay, and says how it settled, if it did: taken, or for a modal overlay
+    /// an input event it left, which goes back to the host, such as a typed key its field takes through the host's
+    /// text input.
+    pub(super) fn offer_to_overlay(&mut self, event: &HostEvent) -> Option<EventOutcome> {
+        let (leaf, place) = self.tree.open_overlay_leaf()?;
         let mut context = LeafContext::new(&mut self.requests, &leaf, place);
         let outcome = match &event.kind {
             HostEventKind::Pointer(pointer) => {
@@ -34,7 +35,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 };
                 leaf.scroll(&own, &mut context)
             }
-            _ => return false,
+            HostEventKind::EditMenuWanted { .. } | HostEventKind::PlatformPasteControlPressed => {
+                leaf.platform_edit(event, &mut context)
+            }
+            _ => return None,
         };
         let taken = outcome == EventOutcome::Handled;
         if let (true, HostEventKind::Pointer(pointer)) = (taken, &event.kind) {
@@ -46,7 +50,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             };
             self.tree.set_hovered(point, false);
         }
-        taken
+        (taken || leaf.is_modal()).then_some(outcome)
     }
 
     /// The selection of the text field of the kit's views that has the keyboard's focus, an open overlay's first, in
