@@ -54,31 +54,28 @@ impl HostContentView {
             return;
         }
         let frame_log = timing.frame_log.as_ref();
-        match host.warm_up_display_list(warm_up) {
-            Some((number, display_list)) => {
-                let drawn = views.drawing.warm_up(
-                    &display_list,
-                    host.state().area.scale,
-                    host.frame_size(),
+        let (scale, size) = (host.state().area.scale, host.frame_size());
+        let wake = self.ivars().warm_up_step.get();
+        let readied = move || {
+            if let Some(wake) = wake {
+                wake.wake();
+            }
+        };
+        let step =
+            views
+                .drawing
+                .warm_up_step(|| host.warm_up_display_list(warm_up), scale, size, readied);
+        if let Some(frame_log) = frame_log {
+            if let Some((number, drawn)) = step.drawn {
+                frame_log.warm_up_drawn(
+                    number,
+                    drawn.map_err(|not_presented| not_presented.reason()),
+                    None,
                 );
-                if let Some(frame_log) = frame_log {
-                    frame_log.warm_up_drawn(
-                        number,
-                        drawn.map_err(|not_presented| not_presented.reason()),
-                        None,
-                    );
-                }
             }
-            None => {
-                if let Some(frame_log) = frame_log {
-                    frame_log.happening("warm-up ended", "");
-                }
+            if step.ended {
+                frame_log.happening("warm-up ended", "");
             }
-        }
-        if warm_up.has_step_waiting()
-            && let Some(warm_up_step) = self.ivars().warm_up_step.get()
-        {
-            warm_up_step.wake();
         }
     }
 }

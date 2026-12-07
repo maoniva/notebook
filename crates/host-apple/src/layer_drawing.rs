@@ -6,6 +6,8 @@ use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDra
 use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+
+use crate::warm_up_thread::WarmUpThread;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_core_foundation::CGSize;
@@ -56,6 +58,26 @@ pub struct LayerDrawing {
     last_frame: Option<LastFrame>,
     awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
     frames_lost: u32,
+    warm_up_thread: Option<WarmUpThread>,
+    warm_up_view_readying: Option<WarmUpViewReadying>,
+}
+
+struct WarmUpViewReadying {
+    number: usize,
+    display_list: DisplayList,
+    scale: Scale,
+    size: FrameSize,
+    place_on_the_thread: usize,
+}
+
+/// What a warm-up step of [`LayerDrawing::warm_up_step`] did.
+#[derive(Debug)]
+pub struct WarmUpStep {
+    /// The view drawn on the calling thread, by its number, and how long that took there, or `None` when none was
+    /// readied yet.
+    pub drawn: Option<(usize, Result<Duration, NotPresented>)>,
+    /// Whether the warm-up is over: the app gave no more views and every view it gave was drawn.
+    pub ended: bool,
 }
 
 /// Why a frame did not reach a layer, which keeps the last frame presented there.
@@ -106,6 +128,8 @@ impl LayerDrawing {
             last_frame: None,
             awaiting_the_graphics_card: VecDeque::new(),
             frames_lost: 0,
+            warm_up_thread: None,
+            warm_up_view_readying: None,
         }
     }
 
@@ -218,6 +242,66 @@ impl LayerDrawing {
             .warm_up_like(display_list, scale, like_the_layer)
             .map_err(NotPresented::NotDrawn)?;
         Ok(started.elapsed())
+    }
+
+    /// Takes a warm-up step, which compiles nothing on the calling thread after an install: a renderer of its own on a
+    /// thread of its own first draws each view, so that Metal compiles its programs there and keeps them in its
+    /// cache, and only then does the calling thread draw it, as [`Self::warm_up`] does, finding them there.
+    ///
+    /// While the other thread is readying the last view given, the step draws nothing and asks for no view, and
+    /// `readied` is called on the other thread once that view is readied. Otherwise the step draws that view, if any,
+    /// asks `next_view` for the next, at `scale` on a drawable of `size` device pixels, and gives it to the other
+    /// thread, which ends once the app has no more views.
+    pub fn warm_up_step(
+        &mut self,
+        next_view: impl FnOnce() -> Option<(usize, DisplayList)>,
+        scale: Scale,
+        size: FrameSize,
+        readied: impl Fn() + Send + 'static,
+    ) -> WarmUpStep {
+        let drawn = match self.warm_up_view_readying.take() {
+            Some(view) if !self.has_readied(&view) => {
+                self.warm_up_view_readying = Some(view);
+                return WarmUpStep {
+                    drawn: None,
+                    ended: false,
+                };
+            }
+            Some(view) => Some((
+                view.number,
+                self.warm_up(&view.display_list, view.scale, view.size),
+            )),
+            None => None,
+        };
+        let Some((number, display_list)) = next_view() else {
+            self.warm_up_thread = None;
+            return WarmUpStep { drawn, ended: true };
+        };
+        let like_the_layer = TextureLike {
+            size,
+            pixel_format: self.layer.pixelFormat(),
+        };
+        let place_on_the_thread = self
+            .warm_up_thread
+            .get_or_insert_with(|| WarmUpThread::start(readied))
+            .ready(display_list.clone(), scale, like_the_layer);
+        self.warm_up_view_readying = Some(WarmUpViewReadying {
+            number,
+            display_list,
+            scale,
+            size,
+            place_on_the_thread,
+        });
+        WarmUpStep {
+            drawn,
+            ended: false,
+        }
+    }
+
+    fn has_readied(&self, view: &WarmUpViewReadying) -> bool {
+        self.warm_up_thread
+            .as_ref()
+            .is_none_or(|thread| thread.has_readied(view.place_on_the_thread))
     }
 
     fn draw_and_present(

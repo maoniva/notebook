@@ -23,6 +23,8 @@ mod utf16_document;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod wake_timer;
 mod warm_up_steps;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod warm_up_thread;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::path::PathBuf;
@@ -33,7 +35,7 @@ pub use key_rule::{KeyFacts, KeyTaker};
 pub use keychain_signing::signed_for_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::{
-    FinishedFrame, FinishedFrames, LayerDrawing, NotPresented, note_graphics_card_ready,
+    FinishedFrame, FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, note_graphics_card_ready,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};

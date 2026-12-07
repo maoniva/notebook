@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use drawing::{Colour, DisplayItem, DisplayList, FrameSize};
 use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
-use host_apple::{FinishedFrames, LayerDrawing};
+use host_apple::{FinishedFrames, LayerDrawing, WarmUpStep};
 use host_contract::Frame;
 use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, Fonts, Paragraph, ParagraphStyle, TextColours};
@@ -274,4 +274,52 @@ fn an_off_screen_texture_made_like_a_layer_s_drawable_takes_its_size_and_pixel_f
     let made = renderer.off_screen_texture_like(like);
 
     assert_eq!(made.map(|texture| texture.like()), Some(like));
+}
+
+fn filled_in(colour: Colour, number: usize) -> Option<(usize, DisplayList)> {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour,
+    });
+    Some((number, display_list))
+}
+
+fn drawn_number(step: &WarmUpStep) -> Option<usize> {
+    step.drawn.as_ref().map(|(number, _)| *number)
+}
+
+#[test]
+fn a_warm_up_step_draws_on_the_calling_thread_only_a_view_another_thread_readied_first() {
+    let mut drawing = layer_drawing();
+    let (readied, each_readied) = std::sync::mpsc::channel();
+    let wake = move || {
+        let _ = readied.send(());
+    };
+    let mut views = [
+        filled_in(Colour::opaque(200, 0, 0), 0),
+        filled_in(Colour::opaque(0, 0, 200), 1),
+    ]
+    .into_iter();
+    let mut step = |drawing: &mut LayerDrawing| {
+        drawing.warm_up_step(|| views.next().flatten(), Scale(2.0), SIZE, wake.clone())
+    };
+
+    let first = step(&mut drawing);
+    each_readied
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the other thread readies view 0");
+    let second = step(&mut drawing);
+    each_readied
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the other thread readies view 1");
+    let third = step(&mut drawing);
+
+    assert_eq!(drawn_number(&first), None);
+    assert!(!first.ended);
+    assert_eq!(drawn_number(&second), Some(0));
+    assert!(!second.ended);
+    assert_eq!(drawn_number(&third), Some(1));
+    assert!(third.ended);
+    assert!(drawing.last_frame().is_none());
 }
