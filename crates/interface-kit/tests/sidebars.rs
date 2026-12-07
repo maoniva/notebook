@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostRequest, HostTime, PointerPhase, WindowGrowth, WindowGrowthMotion};
 use interface_kit::{
     OpenSidebars, SidebarSide, SidebarWidthRange, SidebarWidths, Sidebars, SidebarsRoom,
@@ -43,6 +43,7 @@ const fn room(width: f32, window_growth: WindowGrowth) -> SidebarsRoom {
         window_growth,
         reduce_motion: false,
         window_buttons: None,
+        scale: Scale(1.0),
     }
 }
 
@@ -99,7 +100,7 @@ fn a_sidebar_with_room_beside_the_middle_part_slides_in_over_the_paper_and_moves
             part_way.left.content,
             part_way.left.progress
         ),
-        (rect(0.0, 160.584_99), rect(-89.415_01, 250.0), 0.642_339_94)
+        (rect(0.0, 161.0), rect(-89.0, 250.0), 0.642_339_94)
     );
     assert_eq!(part_way.middle, rect(256.0, 688.0));
     assert!(!sidebars.is_still());
@@ -132,7 +133,7 @@ fn a_sidebar_without_room_pushes_the_middle_part_and_asks_for_the_rest_on_its_ow
     sidebars.lay_out(room(938.0, WindowGrowth::EitherSide), at(10));
     assert_eq!(sidebars.places().middle, rect(144.0, 688.0));
     sidebars.advance(at(100));
-    assert_eq!(sidebars.places().middle, rect(160.584_99, 688.0));
+    assert_eq!(sidebars.places().middle, rect(161.0, 688.0));
     sidebars.advance(at(600));
     assert_eq!(sidebars.places().middle, rect(250.0, 688.0));
     assert!(sidebars.is_still());
@@ -223,6 +224,23 @@ fn dragging_the_inner_edge_sets_the_width_within_its_range_and_pushes_the_middle
             HostRequest::SetMinimumWindowSize(Size::new(740.0, 360.0)),
             HostRequest::SetMinimumWindowSize(Size::new(840.0, 360.0))
         ]
+    );
+}
+
+#[test]
+fn a_drag_ending_between_pixels_as_a_trackpad_s_can_sets_the_nearest_whole_width_the_sidebar_rests_at() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT).opened(
+        LEFT_OPEN,
+        room(1200.0, WindowGrowth::EitherSide),
+        at(0),
+    );
+    sidebars.handle_pointer(&mouse(PointerPhase::Down, 246.0, 300.0), at(10));
+    sidebars.handle_pointer(&mouse(PointerPhase::Move, 296.3, 310.0), at(20));
+    sidebars.handle_pointer(&mouse(PointerPhase::Up, 296.3, 310.0), at(30));
+
+    assert_eq!(
+        (sidebars.widths().left, sidebars.places().left.shown),
+        (300.0, rect(0.0, 300.0))
     );
 }
 

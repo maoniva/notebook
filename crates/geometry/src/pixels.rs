@@ -1,3 +1,5 @@
+use crate::Scale;
+
 /// The largest whole number of pixels, either side of zero, that an `f32` holds exactly: 2 to the 24th.
 pub const LARGEST_EXACT_WHOLE_PIXELS: i32 = 1 << 24;
 
@@ -86,6 +88,19 @@ pub fn whole_pixels_difference(minuend: u64, subtrahend: u64) -> i64 {
 #[must_use]
 pub fn pixels_from_device(device: f64, scale_factor: f64) -> f32 {
     pixels_from_f64(device / scale_factor)
+}
+
+/// The length nearest to `length` pixels that is a whole number of device pixels at `scale`.
+///
+/// Halves round away from zero, so that an edge drawn there falls between device pixels. At a scale not above zero
+/// it is `length` itself.
+#[must_use]
+pub fn pixels_on_whole_device_pixels(length: f32, scale: Scale) -> f32 {
+    if scale.0 > 0.0 {
+        (length * scale.0).round() / scale.0
+    } else {
+        length
+    }
 }
 
 /// The fewest whole device pixels that cover `length` pixels at `scale` device pixels to a pixel.

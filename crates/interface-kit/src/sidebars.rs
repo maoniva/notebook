@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{HostRequest, HostTime, PointerEvent, WindowGrowth};
 
 use crate::{SpringValue, Theme};
@@ -75,6 +75,8 @@ pub struct SidebarsRoom {
     pub reduce_motion: bool,
     /// Where the platform draws the window's own buttons over the area, which the left sidebar's button sits beside.
     pub window_buttons: Option<Rect>,
+    /// The screen's density, to whose device pixels a sidebar's shown edge is rounded on each frame.
+    pub scale: Scale,
 }
 
 /// Where one sidebar lies at a moment.
@@ -439,7 +441,13 @@ impl Sidebars {
     }
 
     fn shown_width(&self, side: SidebarSide) -> f32 {
-        geometry::pixels_from_f64(f64::from(self.width_of(side)) * self.progress_of(side))
+        let unrounded =
+            geometry::pixels_from_f64(f64::from(self.width_of(side)) * self.progress_of(side));
+        geometry::pixels_on_whole_device_pixels(unrounded, self.scale())
+    }
+
+    fn scale(&self) -> Scale {
+        self.room.map_or(Scale(1.0), |room| room.scale)
     }
 
     fn place_of(&self, side: SidebarSide) -> SidebarPlace {

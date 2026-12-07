@@ -58,7 +58,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
             18.537_11, 24.679_688, 165.152_34, 38.736_33
         ]
     );
-    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.0479]);
+    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.152_34]);
     assert_eq!(
         (
             narrowest_fill_at_the_left_edge(&views[9]),
@@ -74,12 +74,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
     );
     assert_eq!(
         [5, 6, 7, 8].map(|number| narrowest_fill_at_the_left_edge(&views[number])),
-        [
-            Some(8.345_92),
-            Some(4.658_181),
-            Some(1.460_796),
-            Some(0.418_563_84)
-        ]
+        [Some(8.0), Some(5.0), Some(1.0), Some(480.0)]
     );
     assert_eq!(info_open[..9], notebook_view);
     assert_eq!(info_open[9..], [266.5957, 320.5371, 266.8789, 320.5371]);

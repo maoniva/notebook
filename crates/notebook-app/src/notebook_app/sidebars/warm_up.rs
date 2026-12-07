@@ -1,8 +1,7 @@
 use std::time::Duration;
 
 use drawing::DisplayList;
-use geometry::Vector;
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::{
     FrameRequest, HostAbilities, HostEvent, HostEventKind, HostState, HostTime, Modifiers,
     PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, ScrollDelta, ScrollEvent,

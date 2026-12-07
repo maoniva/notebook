@@ -11,16 +11,16 @@ press keys for show or hide notes sidebar
 expect handled
 wait 243 ms
 refresh
-expect notes sidebar shown 0 0 0.6 by 900 progress 0
+expect notes sidebar shown 0 0 0.5 by 900 progress 0
 wait 1 ms
 refresh
-expect notes sidebar shown 0 0 0.51 by 900 progress 0
+expect notes sidebar shown 0 0 0.5 by 900 progress 0
 wait 1 ms
 refresh
-expect notes sidebar shown 0 0 0.42 by 900 progress 0
+expect notes sidebar shown 0 0 0.5 by 900 progress 0
 wait 1 ms
 refresh
-expect notes sidebar shown 0 0 0.33 by 900 progress 0
+expect notes sidebar shown 0 0 0.5 by 900 progress 0
 wait 1 ms
 refresh
 expect notes sidebar shown 0 0 0 by 900 progress 0

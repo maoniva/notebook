@@ -23,7 +23,7 @@ refresh
 press keys for show or hide notes sidebar
 wait 100 ms
 refresh
-expect notes sidebar shown 0 0 160.59 by 800 progress 0.64
+expect notes sidebar shown 0 0 161 by 800 progress 0.64
 expect list "Note List" holds list row "Milk Groceries" marked, list row "Errands"
 expect menu button "Notebook written in a script" reads "2 notes"
 
