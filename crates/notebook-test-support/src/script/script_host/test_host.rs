@@ -3,9 +3,10 @@ use std::time::Duration;
 use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
-    Modifiers, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
-    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
+    InputSelection, KeyEvent, Lifecycle, Modifiers, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion, ScrollerName,
+    ServiceResult, WindowPlace,
 };
 use host_test::{TestHost, TestKeyStore, draw_device_image, draw_image, draw_over_selection_image};
 use notebook_app::NotebookApp;
@@ -19,6 +20,25 @@ use super::ScriptHost;
 impl ScriptHost for TestHost<NotebookApp> {
     fn app(&self) -> &NotebookApp {
         Self::app(self)
+    }
+
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
+        Self::text_input(self).map(|document| document.caret_rect(offset))
+    }
+
+    fn selection_rects_answered(&mut self) -> Option<Vec<Rect>> {
+        Self::text_input(self).map(|document| {
+            let selection = document.selection();
+            let range = InputRange {
+                start: selection.anchor.min(selection.head),
+                end: selection.anchor.max(selection.head),
+            };
+            document
+                .line_rects(range)
+                .into_iter()
+                .map(|line| line.rect)
+                .collect()
+        })
     }
 
     fn state(&self) -> HostState {

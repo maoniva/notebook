@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
+    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines,
     draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
@@ -12,6 +12,31 @@ use notebook_view::{NotebookView, PlacedBlock};
 use super::list_dragging::block_moves;
 use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct NotebookViewDrawing {
+    items: DisplayList,
+    number: u64,
+    due: bool,
+}
+
+impl NotebookViewDrawing {
+    pub(super) const fn draw_for_warm_up(&mut self) {
+        self.due = true;
+    }
+
+    pub(super) fn put_back_after_warm_up(&mut self, kept: Self) {
+        self.due = kept.due;
+        self.take(kept.items);
+    }
+
+    fn take(&mut self, items: DisplayList) {
+        if items != self.items {
+            self.items = items;
+            self.number += 1;
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct LastFrame {
@@ -73,18 +98,91 @@ impl NotebookShell {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);
+        self.notebook_view_drawing.due = true;
     }
 
-    pub(super) fn draw_screen(&mut self, screen: Screen, display_list: &mut DisplayList) {
+    pub(crate) fn draw_notebook_view_when_due(&mut self) {
+        if !std::mem::take(&mut self.notebook_view_drawing.due) || self.drawn_frame_kept() {
+            return;
+        }
+        let Some(state) = self.host_state else {
+            return;
+        };
+        let mut drawn = DisplayList::new();
+        self.draw_notebook_view(state, &mut drawn);
+        if self.notebook_view_out_of_sight(state) {
+            self.last_frame = LastFrame {
+                scrolled_distance: self.last_frame.scrolled_distance,
+                viewport_offset: self.last_frame.viewport_offset,
+                shift: self.last_frame.shift,
+                ..LastFrame::default()
+            };
+        }
+        let place = self.notebook_view_place();
+        let own = if place == Vector::new(0.0, 0.0) {
+            drawn
+        } else {
+            drawn.moved_by(place.reversed())
+        };
+        self.notebook_view_drawing.take(own);
+    }
+
+    fn notebook_view_out_of_sight(&self, state: HostState) -> bool {
+        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        self.strip_places().is_some_and(|places| {
+            places.middle.overlap(area).is_none() && !area.contains(places.middle.origin)
+        })
+    }
+
+    pub(crate) const fn notebook_view_items(&self) -> &DisplayList {
+        &self.notebook_view_drawing.items
+    }
+
+    pub(crate) const fn notebook_view_drawing_number(&self) -> u64 {
+        self.notebook_view_drawing.number
+    }
+
+    pub(crate) fn notebook_view_place(&self) -> Vector {
+        let strip_shift = self.notebook_view_strip_shift();
+        Vector::new(strip_shift, -self.notebook_scroller_fraction())
+    }
+
+    fn notebook_view_strip_shift(&self) -> f32 {
+        let Some(state) = self.host_state else {
+            return 0.0;
+        };
+        let strip_shift = self.strip_places().map_or(0, |_| {
+            let own_column = crate::environment::TextColumn {
+                left: 0.0,
+                ..self.text_column(state)
+            };
+            self.bounced_picture(state).text_left
+                - crate::environment::picture(state, own_column).text_left
+        });
+        geometry::pixels_from_whole(strip_shift)
+    }
+
+    pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
+        self.host_state
+            .map_or(0.0, |state| self.bounced_picture(state).scroller_fraction)
+    }
+
+    pub(crate) fn paper(&self) -> Option<Colour> {
+        self.host_state.map(|state| self.picture(state).theme.paper)
+    }
+
+    pub(super) fn draw_screen(&self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
         match screen {
-            Screen::NotebookView => self.draw_notebook_view(state, display_list),
+            Screen::NotebookViewInput | Screen::Toolbar => {}
             Screen::Sidebars => {
                 let paper = self.bounced_picture(state).theme.paper;
-                self.draw_strip_bottom_fade(paper, display_list);
                 self.draw_sidebars(paper, display_list);
             }
-            Screen::Toolbar => {}
+            Screen::StripFade => {
+                let paper = self.bounced_picture(state).theme.paper;
+                self.draw_strip_bottom_fade(paper, display_list);
+            }
             Screen::KeyboardFocus => {
                 if self.keyboard_focus.shows() && !self.dialog_shows() {
                     let theme = super::toolbar::theme_for(state);
@@ -105,7 +203,7 @@ impl NotebookShell {
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);
         let (mut drawn, places, blocks) = self.view.as_ref().map_or_else(
-            || (draw_paper(picture), Vec::new(), Vec::new()),
+            || (DisplayList::new(), Vec::new(), Vec::new()),
             |view| {
                 let (display_list, places) =
                     draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);

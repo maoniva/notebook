@@ -15,7 +15,7 @@ use notebook_toolbar::{SelectionHolds, Toolbar, ToolbarState};
 
 use super::{ShownSidebars, sides_of};
 use crate::shell::NotebookShell;
-use crate::shell::drawing::LastFrame;
+use crate::shell::drawing::{LastFrame, NotebookViewDrawing};
 use crate::shell::kept_frame::KeptFrame;
 use crate::shell::toolbar::{theme_for, toolbar_width};
 use crate::wakes::Wakes;
@@ -96,6 +96,7 @@ struct KeptForWarmUp {
     frame_time: HostTime,
     last_frame: LastFrame,
     kept_frame: KeptFrame,
+    notebook_view_drawing: NotebookViewDrawing,
 }
 
 impl NotebookShell {
@@ -120,6 +121,7 @@ impl NotebookShell {
             frame_time: self.frame_time,
             last_frame: self.last_frame.clone(),
             kept_frame: self.kept_frame.clone(),
+            notebook_view_drawing: self.notebook_view_drawing.clone(),
         };
         let time = self.slide_for_warm_up(sidebar, slide, into_the_slide);
         let read = self
@@ -134,6 +136,7 @@ impl NotebookShell {
             HostTime(time.0 + WHOLE_SLIDE)
         });
         self.frame_time = time;
+        self.notebook_view_drawing.draw_for_warm_up();
         Some(WarmUpView { time, shown, kept })
     }
 
@@ -162,6 +165,8 @@ impl NotebookShell {
         self.frame_time = kept.frame_time;
         self.last_frame = kept.last_frame;
         self.kept_frame = kept.kept_frame;
+        self.notebook_view_drawing
+            .put_back_after_warm_up(kept.notebook_view_drawing);
     }
 
     fn slide_for_warm_up(

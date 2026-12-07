@@ -3,9 +3,10 @@ use std::time::Duration;
 use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
-    Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion,
-    ScrollerName, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputRange,
+    InputSelection, KeyEvent, Lifecycle, Modifiers, PointerId, PointerPhase, RequestId,
+    ScrollEvent, Scroller, ScrollerMotion, ScrollerName, ServiceResult, TextInputDocument,
+    WindowPlace,
 };
 use notebook_app::NotebookApp;
 use stored_images::DrawnOn;
@@ -23,6 +24,20 @@ mod test_host;
 pub trait ScriptHost {
     /// The app, to read.
     fn app(&self) -> &NotebookApp;
+
+    /// The caret rectangle at `offset` that the text input document the app lends answers, as a host that draws the
+    /// caret asks it, or `None` when the app lends none. A host that cannot ask for the lent document answers from
+    /// the app's own.
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
+        Some(self.app().caret_rect(offset))
+    }
+
+    /// The rectangles of the selection's lines that the text input document the app lends answers, as a host that
+    /// draws the selection asks it, or `None` when the app lends none. A host that cannot ask for the lent document
+    /// answers from the app's own.
+    fn selection_rects_answered(&mut self) -> Option<Vec<Rect>> {
+        Some(selection_rects(self.app()))
+    }
 
     /// The state last sent to the app.
     fn state(&self) -> HostState;
@@ -379,4 +394,17 @@ pub trait ScriptHost {
     fn finish(&mut self) -> Result<(), String> {
         Ok(())
     }
+}
+
+fn selection_rects(document: &dyn TextInputDocument) -> Vec<Rect> {
+    let selection = document.selection();
+    let range = InputRange {
+        start: selection.anchor.min(selection.head),
+        end: selection.anchor.max(selection.head),
+    };
+    document
+        .line_rects(range)
+        .into_iter()
+        .map(|line| line.rect)
+        .collect()
 }

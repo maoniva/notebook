@@ -141,8 +141,15 @@ pub trait Leaf<A>: 'static {
         None
     }
 
+    /// Whether it holds the host's text input without the keyboard's focus, starting and stopping the host's text
+    /// input itself: the kit lends its text input document while no overlay's or focused leaf holds one. At most one
+    /// leaf of a tree holds its own text input at a time; the kit lends the first in the tree's order.
+    fn holds_own_text_input(&self) -> bool {
+        false
+    }
+
     /// Its text input document, in its own coordinates, which the kit lends the host while the leaf has the
-    /// keyboard's focus.
+    /// keyboard's focus, or while it holds its own text input.
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
         None
     }

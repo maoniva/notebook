@@ -27,6 +27,7 @@ use crate::interface_values::{InterfaceValues, make_interface_values, stamp_inte
 use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
+mod notebook_view_leaf;
 mod readers;
 mod sidebar_views;
 mod toolbar_values;
@@ -54,6 +55,7 @@ struct RootValues {
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
+    notebook_view: notebook_view_leaf::NotebookViewValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -118,12 +120,14 @@ fn make_values(shell: &SharedShell) -> RootValues {
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
+        notebook_view: notebook_view_leaf::NotebookViewValues::of(shell),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
     shell.borrow_mut().forget_overlays_of_openers_gone();
+    shell.borrow_mut().draw_notebook_view_when_due();
     stamp_shell_values(&shell.borrow(), values);
     values.notes_found.with(|_| ());
     shell.borrow_mut().send_search_asked();
@@ -148,6 +152,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.sidebars_beside.set(shell.sidebars_beside());
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
+    values.notebook_view.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -215,15 +220,18 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
 
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
-        screen(Screen::NotebookView, values.shell),
-        screen(Screen::Sidebars, values.shell).draws_over_selection(),
+        values.notebook_view.paper_view(),
+        values.notebook_view.view_at_root(),
+        screen(Screen::NotebookViewInput, values.shell),
+        screen(Screen::Sidebars, values.shell),
         shown_when(
             values.sidebars_on_strip,
             "strip",
             sidebar_views::strip_props(values),
-            sidebar_views::strip_panes,
+            |props| sidebar_views::strip_panes(&props),
         )
         .style(WHOLE_AREA),
+        screen(Screen::StripFade, values.shell).draws_over_selection(),
         shown_when(
             values.sidebars_beside,
             "side panels",

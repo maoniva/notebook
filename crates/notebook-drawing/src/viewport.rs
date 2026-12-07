@@ -85,7 +85,12 @@ pub fn draw_viewport<S: BuildHasher>(
         found_word: None,
         moved: &[],
     };
-    draw_viewport_with_moved_blocks(view, layouts, picture, contents).0
+    let mut display_list = draw_paper(picture);
+    let (notes, _) = draw_viewport_with_moved_blocks(view, layouts, picture, contents);
+    for item in notes.into_items() {
+        display_list.push(item);
+    }
+    display_list
 }
 
 /// What a viewport is drawn with besides its blocks at their places.
@@ -100,8 +105,8 @@ pub struct ViewportContents<'a> {
     pub moved: &'a [(BlockId, Vector)],
 }
 
-/// Draws what the viewport of `view` shows as [`draw_viewport`] does, with the blocks `contents` moves drawn away
-/// from their places.
+/// Draws what the viewport of `view` shows as [`draw_viewport`] does, but for the paper, which the notebook view
+/// draws as an item of its own, with the blocks `contents` moves drawn away from their places.
 ///
 /// A moved block is drawn wherever its offset puts it in the viewport, over the others. Gives the display list, and
 /// the top left corner in the area of every block drawn, in notebook order.
@@ -115,7 +120,7 @@ pub fn draw_viewport_with_moved_blocks<S: BuildHasher>(
     let selected_blocks = contents
         .selection
         .and_then(|selection| SelectedBlocks::of(view, selection));
-    let mut display_list = draw_paper(picture);
+    let mut display_list = DisplayList::new();
     let text_left = geometry::pixels_from_whole(picture.text_left);
     draw_separators(view, picture, &mut display_list);
     let mut places = Vec::new();

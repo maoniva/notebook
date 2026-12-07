@@ -85,6 +85,17 @@ impl ScriptHost for WatchedHost {
         self.host.app()
     }
 
+    fn caret_rect_answered(
+        &mut self,
+        offset: host_contract::InputOffset,
+    ) -> Option<geometry::Rect> {
+        ScriptHost::caret_rect_answered(&mut self.host, offset)
+    }
+
+    fn selection_rects_answered(&mut self) -> Option<Vec<geometry::Rect>> {
+        ScriptHost::selection_rects_answered(&mut self.host)
+    }
+
     fn state(&self) -> HostState {
         self.host.state()
     }

@@ -15,6 +15,18 @@ impl DisplayList {
         Self { items: Vec::new() }
     }
 
+    /// The same items, each drawn `by` away from where it was.
+    #[must_use]
+    pub fn moved_by(self, by: Vector) -> Self {
+        Self {
+            items: self
+                .items
+                .into_iter()
+                .map(|item| item.moved_by(by))
+                .collect(),
+        }
+    }
+
     /// Adds an item in front of everything already in the list.
     pub fn push(&mut self, item: DisplayItem) {
         self.items.push(item);
@@ -94,6 +106,68 @@ pub enum DisplayItem {
     /// Items in coordinates of their own, drawn moved, scaled, turned and faded together, and kept as one image
     /// by a renderer that keeps layers when the group is a layer group.
     Group(Group),
+}
+
+impl DisplayItem {
+    /// The item drawn `by` further right and down, with every item it holds: a group's own coordinates move with its
+    /// offset, so its items stay as they are.
+    #[must_use]
+    pub fn moved_by(self, by: Vector) -> Self {
+        let rect_moved = |rect: Rect| Rect::new(rect.origin.moved_by(by), rect.size);
+        match self {
+            Self::FillRect { rect, colour } => Self::FillRect {
+                rect: rect_moved(rect),
+                colour,
+            },
+            Self::FillRectFadingDown { rect, colour } => Self::FillRectFadingDown {
+                rect: rect_moved(rect),
+                colour,
+            },
+            Self::FillRectFadingUp { rect, colour } => Self::FillRectFadingUp {
+                rect: rect_moved(rect),
+                colour,
+            },
+            Self::FillRoundedRect {
+                rect,
+                corner_radius,
+                colour,
+            } => Self::FillRoundedRect {
+                rect: rect_moved(rect),
+                corner_radius,
+                colour,
+            },
+            Self::RoundedRectShadow(shadow) => Self::RoundedRectShadow(RoundedRectShadow {
+                rect: rect_moved(shadow.rect),
+                ..shadow
+            }),
+            Self::GlyphRun(run) => Self::GlyphRun(GlyphRun {
+                origin: run.origin.moved_by(by),
+                ..run
+            }),
+            Self::StrokePath {
+                path,
+                width,
+                colour,
+            } => Self::StrokePath {
+                path: path.moved_by(by),
+                width,
+                colour,
+            },
+            Self::Clip {
+                rect,
+                corner_radius,
+                items,
+            } => Self::Clip {
+                rect: rect_moved(rect),
+                corner_radius,
+                items: items.moved_by(by),
+            },
+            Self::Group(group) => Self::Group(Group {
+                offset: group.offset.plus(by),
+                ..group
+            }),
+        }
+    }
 }
 
 /// Items in coordinates of their own, drawn moved, scaled, turned and faded together. Groups nest.
@@ -201,6 +275,21 @@ impl Path {
     #[must_use]
     pub fn steps(&self) -> &[PathStep] {
         &self.steps
+    }
+
+    fn moved_by(self, by: Vector) -> Self {
+        let steps = self
+            .steps
+            .into_iter()
+            .map(|step| match step {
+                PathStep::MoveTo(to) => PathStep::MoveTo(to.moved_by(by)),
+                PathStep::LineTo(to) => PathStep::LineTo(to.moved_by(by)),
+                PathStep::CubicTo(first, second, to) => {
+                    PathStep::CubicTo(first.moved_by(by), second.moved_by(by), to.moved_by(by))
+                }
+            })
+            .collect();
+        Self { steps }
     }
 }
 

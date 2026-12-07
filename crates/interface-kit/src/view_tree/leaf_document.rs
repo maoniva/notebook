@@ -10,8 +10,9 @@ use host_contract::{
 use crate::describing::{moved_from_place, moved_to_place};
 use crate::view_tree::leaf::Leaf;
 
-/// The focused leaf's text input document as the kit lends it to the host: its rectangles moved from the leaf's own
-/// coordinates into the app area, a point the host gives moved back, and whether the host wrote to it.
+/// The text input document of an overlay's or the focused leaf, or of a leaf that holds its own text input, as the kit
+/// lends it to the host: its rectangles moved from the leaf's own coordinates into the app area, a point the host
+/// gives moved back, and whether the host wrote to it.
 pub struct LeafDocument<A> {
     pub(crate) leaf: Rc<dyn Leaf<A>>,
     pub(crate) place: Point,

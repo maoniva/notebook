@@ -284,8 +284,7 @@ the focus, its text input document and its description. Its trait is given a way
 the host for something, such as a haptic, the clipboard or a scroller; the kit drains every request and gives a reply
 back to the leaf that asked. The kit's text, text field, list and the rest are leaves, and so is the notebook view, in
 `notebook-app`. No screen implements the trait: rule 27 fails a type in a screen crate that does, and since
-`notebook-app` is a screen crate, the ticket that makes the notebook view a leaf adds one line to `exceptions.txt`
-for it.
+`notebook-app` is a screen crate, the notebook view's leaf is one line in `exceptions.txt`.
 
 The trait as built, `Leaf<A>` (#327, #328), has measuring, drawing, whether the leaf is still, a key that reaches it, a
 scroll whose point lies in it, given in its own coordinates, whether a press gives it the keyboard's focus, the reply
@@ -308,6 +307,35 @@ document through a `RefMut` (`text_input`), and is told through `text_input_writ
 wrote to it or the kit ended its composition. A leaf's `ScrollerMoved` still comes with the first leaf that sets a
 scroller (`docs/not-yet.md`). The kit's text leaf lays its words out on one line through `text-layout` (ADR 0005) as a
 derived value, so a change of its words lays it out and measures it again.
+
+### The notebook view's leaf
+
+The notebook view is a leaf in `notebook-app` (#340), with its content declared a layer of the kind `LeafContent`,
+the kind for a leaf that draws a long surface of its own, which the ticket calls the notebook view's. In the strip it
+is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
+side panels' middle part is still empty, it is set up under every other screen at the root. It draws in its own
+coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
+by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
+fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a wrapped screen of its
+own after the strip, where the root's split over the platform's selection falls, so the fade stays over the
+platform's selection while the leaf lies under it. The sidebars screen and the strip's side panes lie under the
+platform's selection too, which is harmless while the panes lie beside the notebook view and the selection lies on
+it, and lasts until the selection views are a slot after the leaf's content layer (#341).
+
+It holds the notebook's text input document, answered in its own coordinates. One vector of the shell's,
+`notebook_view_place`, the strip's shift and the scroller's fraction, takes the app area to the leaf's coordinates, and
+its drawing, its document and its hit kinds all move by it, so what it draws and what it answers agree. The notebook view starts and stops the
+host's text input itself, on a tap and as a dialog or the search field takes it, so its leaf says it holds its own text
+input (`holds_own_text_input`), and the kit lends its document while no focused leaf holds one (see "Text input").
+
+The shell still keeps the open library's blocks, applies the patches and draws the leaf's items once a frame has moved
+it on, in the app area, and moves them into the leaf's coordinates; a number it raises only when those items change
+is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and nothing else. While
+the strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no
+block, caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame
+holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
+asks the shell. Its pointer, scroll, keys and description stay with the wrapped screen `notebook view input screen`
+(`docs/not-yet.md`).
 
 ## The node
 
@@ -408,9 +436,9 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 - `Frame::paste_control` is the first that a view places, in tree order, through the leaf trait's `paste_control`.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
-- Drawing a wrapped screen takes the shared state mutably, since the notebook view keeps the last frame's record and
-  decides whether to keep the frame while a far place is read; that drawing changes neither the interface model nor
-  the library is held by a test (`notebook-app`'s `tests/drawing.rs`), no longer by the drawing's type (ADR 0014).
+- Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
+  record and decides whether to keep the frame while a far place is read; that drawing changes neither the interface
+  model nor the library is held by a test (`notebook-app`'s `tests/drawing.rs`), not by the drawing's type (ADR 0014).
 
 **Views among wrapped screens (#334).** While a screen moves onto views and the others stay wrapped, a child of the
 root that holds no wrapped control lies among the wrapped screens. So:
@@ -438,7 +466,9 @@ root that holds no wrapped control lies among the wrapped screens. So:
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
 from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
 does: the topmost open overlay's leaf that holds a text input document holds the host's text input while it shows,
-before the focused leaf.
+before the focused leaf. A leaf that starts and stops the host's text input itself, as the notebook view does, says
+it holds its own text input (`holds_own_text_input`), and the kit lends its document while no overlay's or focused
+leaf holds one, moved from its own coordinates as a focused leaf's is.
 
 After each event, and after a press moved the focus before the leaf takes the press, the kit starts the host's text
 input with the focused leaf's content type when that leaf holds a document, and asks the host to raise its keyboard

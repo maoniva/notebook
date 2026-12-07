@@ -191,7 +191,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let lent = self
             .text_input_leaf()
             .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some());
-        let Some((_, leaf, place)) = lent else {
+        let Some((leaf, place)) = lent
+            .map(|(_, leaf, place)| (leaf, place))
+            .or_else(|| self.tree.leaf_holding_own_text_input())
+        else {
             return self.tree.text_input();
         };
         let written = self
