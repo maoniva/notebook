@@ -22,7 +22,7 @@ pub const CHECK: Check = Check {
 const RULE: u8 = 27;
 const RULE_WORDS: &str = "screen code keeps a handle only in its own scope's closures, its props and its \
                           children, and screen code is functions";
-const HANDLES: &[&str] = &["Reactive", "Derived", "Worker", "Mapped"];
+const HANDLES: &[&str] = &["Reactive", "Derived", "Worker", "Mapped", "Store"];
 const HOLDERS: &[&str] = &[
     "RefCell",
     "Cell",

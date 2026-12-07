@@ -139,6 +139,37 @@ fn a_handle_inside_a_cell_a_shared_pointer_a_lock_a_collection_or_another_handle
 }
 
 #[test]
+fn a_store_kept_in_a_cell_or_held_in_a_store_model_or_its_action_fails() {
+    let outcome = check_screen_file(
+        "handle_escapes_store",
+        "pub struct Kept {\n    pub form: RefCell<Option<Store<FormModel, FormValues, FormAction, Action>>>,\n}\n\
+         pub struct FormModel {\n    pub draft: Reactive<String>,\n}\n\
+         pub enum FormAction {\n    Opened(Store<FormModel, FormValues, FormAction, Action>),\n}\n\
+         pub struct FormProps {\n    pub form: Store<FormModel, FormValues, FormAction, Action>,\n}\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        [
+            AT,
+            "2 keeps a handle inside `RefCell`, which can outlive the handle's scope",
+            RULE_WORDS,
+            AT,
+            "5 `FormModel` holds a handle; a model or an action holds plain data",
+            RULE_WORDS,
+            AT,
+            "8 `FormAction` holds a handle; a model or an action holds plain data",
+            RULE_WORDS,
+            "handle-escapes: 3 failures\n",
+            NOT_CHECKED,
+            ALLOW_HINT,
+        ]
+        .concat()
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
 fn a_handle_in_a_field_of_a_model_or_an_action_fails() {
     let outcome = check_screen_file(
         "handle_escapes_model_and_action",

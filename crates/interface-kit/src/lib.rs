@@ -94,7 +94,7 @@ pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
     Alignment, Children, Direction, DrawContext, GroupNumbers, KitApp, KitParts, LayerKind, Leaf,
     LeafContext, Length, ListLook, ListRooms, ListRows, Placing, Property, RowGlide, RowReveal,
-    RowSwipe, ScrollViewOptions, Style, TextLook, View, ViewsSeen, WrappedControl, WrappedShared,
-    animation, button, column, component, cut_text, leaf, list, row, scroll_view, shown_when, text,
-    with_kit_fonts, wrapped,
+    RowSwipe, ScrollViewOptions, Store, StoreParts, Style, TextLook, View, ViewsSeen,
+    WrappedControl, WrappedShared, animation, button, column, component, cut_text, leaf, list, row,
+    scroll_view, shown_when, store, text, with_kit_fonts, wrapped,
 };

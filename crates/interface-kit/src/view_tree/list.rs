@@ -12,6 +12,7 @@ use crate::theme::{ControlSizes, Theme};
 use crate::view_tree::property::Property;
 use crate::view_tree::row_swipe::{RowSwipe, RowSwiping, draw_swipe_picture};
 use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
+use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;
 
@@ -189,9 +190,9 @@ pub trait RowSource<A> {
     /// Lets go of the reactive value of the row of `key`, which left the view.
     fn forget_row(&self, key: u64);
     /// The action a press on the row of `key` sends.
-    fn press(&self, key: u64) -> Option<A>;
+    fn press(&self, key: u64) -> Option<Sent<A>>;
     /// The action a secondary press on the row of `key` at `at` sends.
-    fn menu(&self, key: u64, at: Point) -> Option<A>;
+    fn menu(&self, key: u64, at: Point) -> Option<Sent<A>>;
 }
 
 struct KeyedRows<A, D, P, S> {
@@ -248,12 +249,12 @@ where
         self.data.borrow_mut().remove(&key);
     }
 
-    fn press(&self, key: u64) -> Option<A> {
-        self.row.on_press.map(|press| press(key))
+    fn press(&self, key: u64) -> Option<Sent<A>> {
+        self.row.on_press.map(|press| Sent::Action(press(key)))
     }
 
-    fn menu(&self, key: u64, at: Point) -> Option<A> {
-        self.row.on_menu.map(|menu| menu(key, at))
+    fn menu(&self, key: u64, at: Point) -> Option<Sent<A>> {
+        self.row.on_menu.map(|menu| Sent::Action(menu(key, at)))
     }
 }
 
@@ -266,7 +267,7 @@ pub struct RowsParts<A> {
 
 /// A list's swipe of a row, and whether its rows can be swiped now.
 pub struct RowSwipeParts<A> {
-    pub swipe: RowSwipe<A>,
+    pub action: Rc<dyn Fn(u64) -> Sent<A>>,
     pub swipes: Box<dyn Fn() -> bool>,
 }
 
@@ -337,7 +338,7 @@ where
     view
 }
 
-impl<A> View<A> {
+impl<A: 'static> View<A> {
     /// The list's row of the key a property gives marked, or none: described as marked, and where its keys start.
     ///
     /// # Panics
@@ -411,10 +412,15 @@ impl<A> View<A> {
     /// On a view that is not a list.
     #[must_use]
     pub fn row_swipe(mut self, swipe: RowSwipe<A>, swipes: impl Property<bool>) -> Self {
+        let RowSwipe {
+            label,
+            picture,
+            action,
+        } = swipe;
         let list = self.list.as_mut().expect("only a list's rows are swiped");
-        list.swiping.set_look(swipe.label, swipe.picture);
+        list.swiping.set_look(label, picture);
         list.swipe = Some(RowSwipeParts {
-            swipe,
+            action: Rc::new(move |key| Sent::Action(action(key))),
             swipes: Box::new(move || swipes.read_with(|swipes| *swipes)),
         });
         self

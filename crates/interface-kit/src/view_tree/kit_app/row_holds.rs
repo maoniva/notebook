@@ -30,7 +30,7 @@ impl RowHold {
     }
 }
 
-impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn let_go_of_row(&mut self, pointer: &PointerEvent) {
         let Some(hold) = self.row_hold.filter(|hold| hold.pointer == pointer.pointer) else {
             return;

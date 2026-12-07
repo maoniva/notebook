@@ -18,7 +18,7 @@ const PAST_THRESHOLD_SHARE: f32 = 0.35;
 const RETURN_STILL_DISTANCE: f64 = 0.1;
 
 /// What a finger's swipe to the right on a list's row uncovers, and the action letting go past its threshold sends.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct RowSwipe<A> {
     /// What it does, said as the picture shows.
     pub label: &'static str,
@@ -27,6 +27,14 @@ pub struct RowSwipe<A> {
     /// The action letting go past the threshold sends, given the row's key.
     pub action: fn(u64) -> A,
 }
+
+impl<A> Clone for RowSwipe<A> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<A> Copy for RowSwipe<A> {}
 
 /// A row as a swipe moves it, for the list's drawing and its rows' places: its key, its place among the rows unmoved,
 /// how far it has moved, whether letting go now acts, and what its swipe shows.

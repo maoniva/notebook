@@ -13,6 +13,7 @@ use reactive_values::Reactive;
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
+use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use crate::wrapped_page::WrappedPage;
 
@@ -81,6 +82,16 @@ pub enum ControlsPage {
     /// "Grow", "Grown" below them; a box 60 by 20 below it, named `glider`, glides on the theme's spring to where the
     /// panel's growing puts it.
     Animation,
+    /// A store in a scope: a button 100 by 28 at 20 20, named `form button`, labelled "Close Form" while the form
+    /// shows and "Open Form" while it does not, and below it the form, named `form`, which shows at the start. The form
+    /// holds a rounded text field labelled "Name", named `name field`, 240 wide, whose text is the form's draft; the
+    /// words `draft words`, "No Draft" or "Draft" and the draft; a stepper of its own action type, with buttons "Back"
+    /// and "Next", 60 by 28, named `back button` and `next button`, around the words `step words`, "Step 1 of 3" to
+    /// "Step 3 of 3"; and a button "Done", 100 by 28, named `done button`. The draft and the step are the form's store,
+    /// made in its scope, so closing the form drops them. Done, or Return in the field, sends one action up to the
+    /// page, which the words `done words` below the form show, "Nothing Done" or "Done", the name and the step; Escape
+    /// in the field empties the draft.
+    Store,
 }
 
 impl ControlsPage {
@@ -96,6 +107,7 @@ impl ControlsPage {
             "views" => Some(Self::Views),
             "layer" => Some(Self::Layer),
             "animation" => Some(Self::Animation),
+            "store" => Some(Self::Store),
             _ => None,
         }
     }
@@ -120,6 +132,15 @@ pub enum ControlsAction {
     RowMenuWanted(u64, Point),
     /// Something on the animation page.
     Animation(AnimationAction),
+    /// The store page's form opens, or closes, dropping its store.
+    ToggleForm,
+    /// The store page's form was done with this name and step, as its store sent up.
+    FormDone {
+        /// The form's draft.
+        name: String,
+        /// The form's step.
+        step: u8,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +154,8 @@ struct ControlsModel {
     revealed_row: Option<RowReveal>,
     row_second_lines: BTreeMap<u64, String>,
     animation: AnimationGoals,
+    form_open: bool,
+    form_done_words: String,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -145,6 +168,8 @@ struct ControlsValues {
     marked_row: Reactive<Option<u64>>,
     revealed_row: Reactive<Option<RowReveal>>,
     animation: AnimationValues,
+    form_open: Reactive<bool>,
+    form_done_words: Reactive<String>,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -161,6 +186,8 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         marked_row: Reactive::new("marked row", model.marked_row),
         revealed_row: Reactive::new("revealed row", model.revealed_row),
         animation: AnimationValues::new(&model.animation),
+        form_open: Reactive::new("form open", model.form_open),
+        form_done_words: Reactive::new("form done words", model.form_done_words.clone()),
     }
 }
 
@@ -172,6 +199,8 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
     values.marked_row.set(model.marked_row);
     values.revealed_row.set(model.revealed_row);
     values.animation.stamp(&model.animation);
+    values.form_open.set(model.form_open);
+    values.form_done_words.set(model.form_done_words.clone());
 }
 
 fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
@@ -203,6 +232,10 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
                 .insert(key, format!("Menu wanted at {} {}", at.x, at.y));
         }
         ControlsAction::Animation(action) => model.animation = model.animation.apply(action),
+        ControlsAction::ToggleForm => model.form_open = !model.form_open,
+        ControlsAction::FormDone { name, step } => {
+            model.form_done_words = format!("Done {name} at step {step}");
+        }
     }
     model
 }
@@ -222,6 +255,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Layer => layer_page(values.pane_offset),
         ControlsPage::List => list_page(values.rows, values.marked_row, values.revealed_row),
         ControlsPage::Animation => animation_page(values.animation),
+        ControlsPage::Store => store_page(values.form_open, values.form_done_words),
         page => wrapped("controls page", WrappedPage::new(page)),
     }
 }
@@ -241,7 +275,7 @@ impl ControlsApp {
     /// The app showing `page`.
     #[must_use]
     pub fn new(page: ControlsPage) -> Self {
-        Self {
+        let mut app = Self {
             page,
             kit: KitApp::new(KitParts {
                 model: ControlsModel {
@@ -254,6 +288,8 @@ impl ControlsApp {
                     revealed_row: None,
                     row_second_lines: BTreeMap::new(),
                     animation: AnimationGoals::START,
+                    form_open: true,
+                    form_done_words: "Nothing Done".to_owned(),
                 },
                 make_values,
                 stamp_values,
@@ -262,7 +298,9 @@ impl ControlsApp {
                 other_events: no_other_events,
                 keeps_last_frame: never_kept,
             }),
-        }
+        };
+        app.kit.keep_actions_applied();
+        app
     }
 
     /// The page it shows.
@@ -275,6 +313,13 @@ impl ControlsApp {
     #[must_use]
     pub fn drawn_again(&self) -> &[String] {
         self.kit.drawn_again()
+    }
+
+    /// The actions applied for the last frame, in order, each named by the store it went to, or `app` for the page's
+    /// own, as `form: Done`.
+    #[must_use]
+    pub fn actions_applied(&self) -> &[String] {
+        self.kit.actions_applied()
     }
 }
 

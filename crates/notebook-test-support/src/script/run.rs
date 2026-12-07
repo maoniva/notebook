@@ -31,8 +31,8 @@ pub use launching::{DeviceSync, RunPlace};
 pub use sync_checks::DeviceStart;
 use sync_checks::prepared_library;
 
-const NOT_DRAWN_BY_VIEWS: &str = "the notebook is not drawn by views yet: `expect layer groups covering` is a step for a page of \
-     controls";
+const ONLY_ON_A_PAGE_OF_VIEWS: &str = "the notebook is not all views yet: `expect layer groups covering` and `expect actions \
+     applied` are steps for a page of controls";
 
 mod block_checks;
 mod clipboard_checks;
@@ -368,7 +368,9 @@ impl ScriptRun {
             Expectation::NotebookHeight(expected) => self.check_notebook_height(*expected),
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::DrawnAgain(expected) => self.check_drawn_again(expected),
-            Expectation::LayerGroupsCovering(_) => Err(NOT_DRAWN_BY_VIEWS.to_owned()),
+            Expectation::LayerGroupsCovering(_) | Expectation::ActionsApplied(_) => {
+                Err(ONLY_ON_A_PAGE_OF_VIEWS.to_owned())
+            }
             Expectation::Saving(saving) => self.check_saving(saving),
             Expectation::NoteBlockCount(note, count) => self.check_note_block_count(*note, *count),
             Expectation::Window(window) => self.check_window(window),

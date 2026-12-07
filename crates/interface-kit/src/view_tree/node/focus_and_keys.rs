@@ -169,7 +169,7 @@ impl<A: Clone + 'static> Node<A> {
         {
             return true;
         }
-        if let Some(action) = self.on_key.and_then(|on_key| on_key(key)) {
+        if let Some(action) = self.on_key.as_ref().and_then(|on_key| on_key(key)) {
             requests.send(action);
             return true;
         }

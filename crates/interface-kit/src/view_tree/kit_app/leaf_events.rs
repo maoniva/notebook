@@ -11,7 +11,7 @@ use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 
-impl<M, V: Copy, A: Clone + Send + 'static> KitApp<M, V, A> {
+impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route_pointer(
         &mut self,
         pointer: &PointerEvent,
