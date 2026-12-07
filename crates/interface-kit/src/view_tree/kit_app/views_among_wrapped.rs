@@ -2,7 +2,7 @@ use host_contract::{
     EventOutcome, HostEvent, HostEventKind, PointerEvent, PointerId, PointerKind, PointerPhase,
 };
 
-use crate::describing::ControlId;
+use crate::describing::{ControlDescriptions, ControlId};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::event_kinds::{is_about_the_app, is_scroll};
@@ -13,6 +13,23 @@ use crate::view_tree::wrapped::{FocusRequest, FocusSeen, ViewsSeen};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewsFirst {
     views_at: usize,
+}
+
+/// The focus requests the kit took from its wrapped controls and has not yet applied.
+#[derive(Debug, Default)]
+pub struct FocusRequestsHeld {
+    taken: Vec<FocusRequest>,
+    waiting: Option<WaitingFocus>,
+    frames_drawn: u64,
+}
+
+/// A request to move the focus to a control that no view described when the kit tried it, kept until a view describes
+/// it, a newer request replaces it, or a frame drawn after the one it was taken in ends without it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WaitingFocus {
+    control: ControlId,
+    cause: FocusCause,
+    taken_in_frame: u64,
 }
 
 /// A pointer pressed on the views, and whether the wrapped controls under them share it.
@@ -235,21 +252,61 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
+    pub(super) fn take_focus_requests_made_by_actions(&mut self) {
+        let taken_before = self.focus_requests.taken.len();
+        self.tree
+            .take_wrapped_focus_requests(&mut self.focus_requests.taken);
+        if self.focus_requests.taken.len() > taken_before {
+            self.want_frame();
+        }
+    }
+
+    pub(super) fn start_frame_of_focus_requests(&mut self) {
+        self.focus_requests.frames_drawn += 1;
+    }
+
+    pub(super) fn end_frame_of_focus_requests(&mut self) {
+        let frame = self.focus_requests.frames_drawn;
+        if self
+            .focus_requests
+            .waiting
+            .is_some_and(|waiting| waiting.taken_in_frame < frame)
+        {
+            self.focus_requests.waiting = None;
+        }
+    }
+
     fn apply_wrapped_focus_requests(&mut self) -> bool {
-        let mut requests = Vec::new();
+        let mut requests = std::mem::take(&mut self.focus_requests.taken);
         self.tree.take_wrapped_focus_requests(&mut requests);
-        if requests.is_empty() {
+        if requests.is_empty() && self.focus_requests.waiting.is_none() {
             return false;
         }
         let before = (self.focus.focused(), self.focus.ring_shows());
         let described = self.views_descriptions();
+        if let Some(waiting) = self.focus_requests.waiting.take() {
+            self.move_focus_or_wait(waiting, &described);
+        }
+        let taken_in_frame = self.focus_requests.frames_drawn;
         for request in requests {
-            let (control, cause) = match request {
-                FocusRequest::MoveTo { control, cause } => (control, cause),
-                FocusRequest::BackToStart { cause } => (self.focus_at_start, cause),
-            };
-            if self.focus.may_focus(control, &described) {
-                self.focus.move_to(control, cause);
+            self.focus_requests.waiting = None;
+            match request {
+                FocusRequest::MoveTo { control, cause } => {
+                    let waiting = WaitingFocus {
+                        control,
+                        cause,
+                        taken_in_frame,
+                    };
+                    self.move_focus_or_wait(waiting, &described);
+                    if self.focus_requests.waiting.is_some() {
+                        self.want_frame();
+                    }
+                }
+                FocusRequest::BackToStart { cause } => {
+                    if self.focus.may_focus(self.focus_at_start, &described) {
+                        self.focus.move_to(self.focus_at_start, cause);
+                    }
+                }
             }
         }
         if (self.focus.focused(), self.focus.ring_shows()) == before {
@@ -257,5 +314,17 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         self.follow_text_input();
         true
+    }
+
+    fn move_focus_or_wait(&mut self, request: WaitingFocus, described: &ControlDescriptions) {
+        if self.focus.may_focus(request.control, described) {
+            self.focus.move_to(request.control, request.cause);
+        } else if !described
+            .as_slice()
+            .iter()
+            .any(|description| description.id == request.control)
+        {
+            self.focus_requests.waiting = Some(request);
+        }
     }
 }
