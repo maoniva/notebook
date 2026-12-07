@@ -197,7 +197,7 @@ impl NotebookShell {
 
     fn show_for_warm_up(&mut self, shown: Shown, time: HostTime) {
         match shown {
-            Shown::NoteOrderMenu => self.open_note_order_menu(false, time),
+            Shown::NoteOrderMenu => self.open_note_order_menu(false),
             Shown::NewNoteControl | Shown::ControlsHoveredHeldAndOn => {}
             Shown::NoteDialog => {
                 let Some(state) = self.host_state else {

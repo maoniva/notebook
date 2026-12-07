@@ -42,12 +42,12 @@ impl NotebookShell {
         let focused = self.keyboard_focus.focused();
         if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
             self.keyboard_focus.key_used();
-            self.open_switcher_menu(true, time);
+            self.open_switcher_menu(true);
             return Some(EventOutcome::Handled);
         }
         if focused == NOTE_ORDER_BUTTON && opens_menu(key) {
             self.keyboard_focus.key_used();
-            self.open_note_order_menu(true, time);
+            self.open_note_order_menu(true);
             return Some(EventOutcome::Handled);
         }
         let actions_of = self

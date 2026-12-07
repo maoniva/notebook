@@ -13,7 +13,8 @@ use text_layout::TextColours;
 use super::NoteRow;
 use super::row_lists::row_lists;
 use crate::note_list_rows::NotesFound;
-use crate::row_menu::{NoteRowMenu, NoteRowMenuItem, NoteRowMenuProps, note_row_menu};
+use crate::row_menu::{NoteRowMenu, NoteRowMenuProps, note_row_menu};
+use crate::sidebar_menus::NotesSidebarMenuItem;
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
 
@@ -93,10 +94,11 @@ pub struct NoteListProps<A> {
     pub row_pressed: fn(u64) -> A,
     /// The action of a secondary press on a row, at a point of the app area.
     pub row_menu_wanted: fn(u64, Point) -> A,
-    /// The action of an item chosen in the menu open on a row.
-    pub row_menu_chosen: fn(NoteRowMenuItem) -> A,
-    /// The action of the menu open on a row closing.
-    pub row_menu_closed: fn() -> A,
+    /// The action of an item chosen in a menu of the notes sidebar: a row's, the notebook switcher's or the note
+    /// order menu.
+    pub menu_chosen: fn(NotesSidebarMenuItem) -> A,
+    /// The action of a menu of the notes sidebar closing.
+    pub menu_closed: fn() -> A,
     /// The action of a finger's swipe of a row.
     pub row_swiped: fn(u64) -> A,
     /// The action of a press on one of a row's actions, by its place among them.
@@ -188,8 +190,8 @@ pub(super) fn note_row<A: Clone + 'static>(
         "note row menu",
         NoteRowMenuProps {
             look,
-            chosen: props.row_menu_chosen,
-            closed: props.row_menu_closed,
+            chosen: props.menu_chosen,
+            closed: props.menu_closed,
         },
         note_row_menu,
     )

@@ -6,6 +6,7 @@ use notebook_model::{NoteId, NotebookId, NotebookSummary};
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::note_list::{NoteListAsk, NoteListLook};
+use crate::sidebar_menus::{NotesSidebarMenuItem, empty_menu};
 
 const ROW_MENU: ControlId = ControlId::new("note row menu", 0);
 
@@ -86,12 +87,15 @@ impl NoteRowMenu {
         })
     }
 
-    fn shown(&self) -> MenuShown<NoteRowMenuItem> {
+    fn shown(&self) -> MenuShown<NotesSidebarMenuItem> {
         let items = match &self.offers {
             NoteRowMenuOffers::Deleted => vec![
-                MenuItem::item(NoteRowMenuItem::Restore, "Restore"),
-                MenuItem::item(NoteRowMenuItem::DeletePermanently, "Delete Permanently…")
-                    .destructive(),
+                MenuItem::item(row_item(NoteRowMenuItem::Restore), "Restore"),
+                MenuItem::item(
+                    row_item(NoteRowMenuItem::DeletePermanently),
+                    "Delete Permanently…",
+                )
+                .destructive(),
             ],
             NoteRowMenuOffers::Note { other_notebooks } => note_items(other_notebooks),
         };
@@ -114,7 +118,7 @@ pub struct NoteRowMenuProps<A> {
     /// How the note list shows.
     pub look: Reactive<NoteListLook>,
     /// The action of an item chosen.
-    pub chosen: fn(NoteRowMenuItem) -> A,
+    pub chosen: fn(NotesSidebarMenuItem) -> A,
     /// The action of the menu closing.
     pub closed: fn() -> A,
 }
@@ -133,15 +137,7 @@ pub fn note_row_menu<A: 'static>(props: NoteRowMenuProps<A>) -> View<A> {
     let look = props.look;
     let shown = derived("note row menu shown", move || {
         look.with(|look| look.row_menu.as_ref().map(NoteRowMenu::shown))
-            .unwrap_or_else(|| MenuShown {
-                content: MenuContent {
-                    id: ROW_MENU,
-                    label: String::new(),
-                    items: Vec::new(),
-                },
-                from: MenuFrom::Point(Point::new(0.0, 0.0)),
-                by_key: false,
-            })
+            .unwrap_or_else(empty_menu)
     });
     menu(
         shown,
@@ -152,12 +148,16 @@ pub fn note_row_menu<A: 'static>(props: NoteRowMenuProps<A>) -> View<A> {
     )
 }
 
-fn note_items(other_notebooks: &[NotebookSummary]) -> Vec<MenuItem<NoteRowMenuItem>> {
+const fn row_item(item: NoteRowMenuItem) -> NotesSidebarMenuItem {
+    NotesSidebarMenuItem::Row(item)
+}
+
+fn note_items(other_notebooks: &[NotebookSummary]) -> Vec<MenuItem<NotesSidebarMenuItem>> {
     let notebook_items = |item: fn(usize) -> NoteRowMenuItem| {
         other_notebooks
             .iter()
             .enumerate()
-            .map(|(place, notebook)| MenuItem::item(item(place), &notebook.name))
+            .map(|(place, notebook)| MenuItem::item(row_item(item(place)), &notebook.name))
             .collect()
     };
     let mut items = Vec::new();
@@ -171,7 +171,10 @@ fn note_items(other_notebooks: &[NotebookSummary]) -> Vec<MenuItem<NoteRowMenuIt
             items: notebook_items(NoteRowMenuItem::CopyTo),
         });
     }
-    items.push(MenuItem::item(NoteRowMenuItem::Duplicate, "Duplicate"));
-    items.push(MenuItem::item(NoteRowMenuItem::Delete, "Delete").destructive());
+    items.push(MenuItem::item(
+        row_item(NoteRowMenuItem::Duplicate),
+        "Duplicate",
+    ));
+    items.push(MenuItem::item(row_item(NoteRowMenuItem::Delete), "Delete").destructive());
     items
 }

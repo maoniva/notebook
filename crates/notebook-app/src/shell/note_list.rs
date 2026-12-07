@@ -10,8 +10,8 @@ use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListAsk, NoteListBands, NoteListLook, NoteListPlace, NoteListRows,
     NoteRow, NoteRowPress, NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace,
-    NotesSidebarLook, NotesSidebarOnStrip, SEARCH_FIELD, SearchFieldPlace, SwitcherLook,
-    strip_trailing_gutter,
+    NotesSidebarLook, NotesSidebarMenu, NotesSidebarMenuOpener, NotesSidebarOnStrip, SEARCH_FIELD,
+    SearchFieldPlace, SwitcherLook, strip_trailing_gutter,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -93,12 +93,12 @@ impl NotebookShell {
             .notes_sidebar_place()
             .map(super::sidebars::place_in_own_coordinates)
         else {
-            self.place_notebook_switcher(None, time);
+            self.place_notebook_switcher(None);
             return false;
         };
         let on_strip = self.notes_sidebar_on_strip(place.content, time);
-        self.place_notebook_switcher(shows.then_some(place), time);
-        self.place_notes_header_and_search_field((place, on_strip), shows, time);
+        self.place_notebook_switcher(shows.then_some(place));
+        self.place_notes_header_and_search_field((place, on_strip), shows);
         let now = self.wall_time(self.last_event_time);
         let note_read = self.note_read();
         let search_found = self.search_found();
@@ -234,12 +234,12 @@ impl NotebookShell {
 
     /// Opens the note order menu, as a press of its button in the notes sidebar's header, which its views sent, does.
     pub fn press_note_order_in_header(&mut self) {
-        self.open_note_order_menu(false, self.last_event_time);
+        self.open_note_order_menu(false);
     }
 
     /// Opens the notebook switcher's menu, as a press on it, which the notes sidebar's views sent, does.
     pub fn press_notebook_switcher(&mut self) {
-        self.open_switcher_menu(false, self.last_event_time);
+        self.open_switcher_menu(false);
     }
 
     /// How the notebook switcher shows, for the notes sidebar's views.
@@ -251,8 +251,13 @@ impl NotebookShell {
                 self.bounced_picture(state).theme.paper
             });
         self.sidebars.notebook_switcher.as_ref().map_or_else(
-            || NotebookSwitcher::new(interface_kit::Theme::LIGHT).look(paper),
-            |switcher| switcher.look(paper),
+            || NotebookSwitcher::new(interface_kit::Theme::LIGHT).look(paper, false),
+            |switcher| {
+                switcher.look(
+                    paper,
+                    self.notes_sidebar_menu_open(NotesSidebarMenuOpener::NotebookSwitcher),
+                )
+            },
         )
     }
 
@@ -266,17 +271,15 @@ impl NotebookShell {
             .as_ref()
             .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
                 strip_backing,
-                ..header.look(opacity, self.sidebars.search_field)
+                ..header.look(
+                    opacity,
+                    self.sidebars.search_field,
+                    self.notes_sidebar_menu_open(NotesSidebarMenuOpener::NoteOrder),
+                )
             })
     }
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
-            switcher.advance(time);
-        }
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            header.advance(time);
-        }
         self.sidebars.note_actions.advance(time);
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
     }
@@ -331,14 +334,8 @@ impl NotebookShell {
         for description in views.iter().filter(in_header) {
             descriptions.push(description.clone());
         }
-        if let Some(header) = self.sidebars.notes_header.as_ref() {
-            header.describe_menu(descriptions);
-        }
         for description in views.iter().filter(in_search_field) {
             descriptions.push(description.clone());
-        }
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-            switcher.describe_menu(descriptions);
         }
         for description in views
             .iter()
@@ -352,7 +349,6 @@ impl NotebookShell {
         &mut self,
         (place, on_strip): (interface_kit::SidebarPlace, Option<NotesSidebarOnStrip>),
         shows: bool,
-        time: HostTime,
     ) {
         let buttons_top = self.sidebars.sidebars.as_ref().and_then(|sidebars| {
             sidebars
@@ -362,7 +358,7 @@ impl NotebookShell {
         let scrolled = self.scrolled_note_list();
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             match buttons_top.filter(|_| shows) {
-                _ if !shows => header.hide(time),
+                _ if !shows => header.hide(),
                 _ if on_strip.is_some() => {
                     if let Some(room) = on_strip {
                         header.place_on_strip(room, place.shown, scrolled);
@@ -373,7 +369,7 @@ impl NotebookShell {
                     shown: place.shown,
                     buttons_top,
                 }),
-                None => header.hide(time),
+                None => header.hide(),
             }
         }
         let opening = self.model.open_sidebars().notes;
@@ -459,8 +455,25 @@ fn note_list_rows<'a>(
 }
 
 impl NotebookShell {
-    /// Forgets the menu open on a row of the note list once its row has left the list, as its views drop it then.
-    pub fn forget_note_row_menu_of_row_gone(&mut self) {
+    /// Forgets a menu of the notes sidebar once the control it opened from has gone, as its views drop it then.
+    pub fn forget_menus_of_openers_gone(&mut self) {
+        let opener_shows = self
+            .sidebars
+            .notes_sidebar_menu
+            .as_ref()
+            .is_none_or(|menu| match menu.opener {
+                NotesSidebarMenuOpener::NotebookSwitcher => {
+                    self.notebook_switcher_look().is_shown()
+                }
+                NotesSidebarMenuOpener::NoteOrder => self.notes_sidebar_look().note_order.is_some(),
+            });
+        if !opener_shows {
+            self.sidebars.notes_sidebar_menu = None;
+        }
+        self.forget_note_row_menu_of_row_gone();
+    }
+
+    fn forget_note_row_menu_of_row_gone(&mut self) {
         let Some(menu) = self.sidebars.note_row_menu.as_ref() else {
             return;
         };
@@ -484,5 +497,20 @@ impl NotebookShell {
         if !row_stays {
             self.sidebars.note_row_menu = None;
         }
+    }
+}
+
+impl NotebookShell {
+    /// The menu open on the notebook switcher or the note order button, for the notes sidebar's views.
+    #[must_use]
+    pub fn notes_sidebar_menu(&self) -> Option<NotesSidebarMenu> {
+        self.sidebars.notes_sidebar_menu.clone()
+    }
+
+    fn notes_sidebar_menu_open(&self, opener: NotesSidebarMenuOpener) -> bool {
+        self.sidebars
+            .notes_sidebar_menu
+            .as_ref()
+            .is_some_and(|menu| menu.opener == opener)
     }
 }

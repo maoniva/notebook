@@ -241,8 +241,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// Carries out the item chosen in the menu open on a row of the note list.
-    pub fn choose_in_note_row_menu(&mut self, item: NoteRowMenuItem) {
+    pub(super) fn choose_in_note_row_menu(&mut self, item: NoteRowMenuItem) {
         let ask = self
             .sidebars
             .note_row_menu

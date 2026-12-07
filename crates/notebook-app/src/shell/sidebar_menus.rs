@@ -2,12 +2,11 @@ use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime};
 use notebook_editor::NoteListShows;
+use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
-    CountedNotes, HeaderAsk, LibraryNotebooks, NoteDialogAsks, NoteOrderMenuOffers,
-    NotebookDialogKind, NotebookSwitcher, SwitcherChoice, SwitcherPlace,
+    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteOrderMenuOffers, NotebookDialogKind,
+    NotebookSwitcher, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
-
-use interface_kit::MenuOpened;
 
 use super::NotebookShell;
 
@@ -23,7 +22,6 @@ impl NotebookShell {
     pub(super) fn place_notebook_switcher(
         &mut self,
         place: Option<interface_kit::SidebarPlace>,
-        time: HostTime,
     ) {
         let Some(state) = self.host_state else {
             return;
@@ -36,7 +34,7 @@ impl NotebookShell {
             return;
         };
         let (Some(place), Some(notebook)) = (place, self.library.notebook()) else {
-            switcher.hide(time);
+            switcher.hide();
             return;
         };
         let name = notebook.name.as_str();
@@ -71,93 +69,88 @@ impl NotebookShell {
     }
 
     pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        if let Some(outcome) = self.note_actions_take_event(event) {
-            return Some(outcome);
-        }
-        if let Some(response) = self
-            .sidebars
-            .notebook_switcher
-            .as_mut()
-            .and_then(|switcher| switcher.menu_takes_event(event))
-        {
-            let action = match response.choice {
-                Some(SwitcherChoice::Action(action)) => Some(action),
-                Some(SwitcherChoice::NewNotebook) => {
-                    self.open_notebook_dialog(NotebookDialogKind::New, event.time);
-                    None
-                }
-                Some(SwitcherChoice::RenameNotebook) => {
-                    self.open_notebook_dialog(NotebookDialogKind::Rename, event.time);
-                    None
-                }
-                Some(SwitcherChoice::DeleteNotebook) => {
-                    self.open_notebook_dialog(NotebookDialogKind::Delete, event.time);
-                    None
-                }
-                None => None,
-            };
-            return self.follow_menu_choice(response.redraw, action, (response.taken, event.time));
-        }
-        let response = self
-            .sidebars
-            .notes_header
-            .as_mut()?
-            .menu_takes_event(event)?;
-        if response.ask == Some(HeaderAsk::DeleteAll) {
-            self.open_note_dialog(NoteDialogAsks::DeleteAll, event.time);
-        }
-        self.follow_menu_choice(
-            response.redraw,
-            response.action.map(notebook_editor::Action::Named),
-            (response.taken, event.time),
-        )
+        self.note_actions_take_event(event)
     }
 
-    fn follow_menu_choice(
-        &mut self,
-        redraw: bool,
-        action: Option<notebook_editor::Action>,
-        (taken, time): (bool, HostTime),
-    ) -> Option<EventOutcome> {
-        if redraw {
+    /// Carries out the item chosen in a menu of the notes sidebar, which closes it.
+    pub fn choose_in_notes_sidebar_menu(&mut self, item: NotesSidebarMenuItem) {
+        let time = self.last_event_time;
+        self.sidebars.notes_sidebar_menu = None;
+        self.requests.push(HostRequest::Frame);
+        let action = match item {
+            NotesSidebarMenuItem::Row(item) => {
+                self.choose_in_note_row_menu(item);
+                return;
+            }
+            NotesSidebarMenuItem::Notebook(notebook) => Action::SwitchNotebook(notebook),
+            NotesSidebarMenuItem::NewNotebook => {
+                return self.open_notebook_dialog(NotebookDialogKind::New, time);
+            }
+            NotesSidebarMenuItem::RenameNotebook => {
+                return self.open_notebook_dialog(NotebookDialogKind::Rename, time);
+            }
+            NotesSidebarMenuItem::DeleteNotebook => {
+                return self.open_notebook_dialog(NotebookDialogKind::Delete, time);
+            }
+            NotesSidebarMenuItem::NoteOrder(order) => {
+                Action::Named(NamedAction::SetNoteOrder(order))
+            }
+            NotesSidebarMenuItem::RecentlyDeleted => {
+                Action::Named(NamedAction::ShowRecentlyDeleted)
+            }
+            NotesSidebarMenuItem::BackToNotes => Action::Named(NamedAction::ShowNotes),
+            NotesSidebarMenuItem::DeleteAll => {
+                return self.open_note_dialog(NoteDialogAsks::DeleteAll, time);
+            }
+        };
+        self.end_composition_for_own_change();
+        self.apply_action(action, time);
+    }
+
+    /// Forgets the menus of the notes sidebar once one closes.
+    pub fn forget_notes_sidebar_menus(&mut self) {
+        self.forget_note_row_menu();
+        if self.sidebars.notes_sidebar_menu.take().is_some() {
             self.requests.push(HostRequest::Frame);
         }
-        if let Some(action) = action {
-            self.end_composition_for_own_change();
-            self.apply_action(action, time);
-        }
-        taken.then_some(EventOutcome::Handled)
     }
 
-    pub(super) fn open_note_order_menu(&mut self, by_key: bool, time: HostTime) {
-        let Some(state) = self.host_state else {
-            return;
-        };
+    pub(super) fn open_note_order_menu(&mut self, by_key: bool) {
         let offers = NoteOrderMenuOffers {
             current: self.model.note_order(),
             shows: self.model.note_list_shows(),
             any_deleted: !self.library.deleted_notes().is_empty(),
         };
-        let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            header.open_note_order_menu(
-                (offers, within),
-                MenuOpened { by_key, time },
-                &mut self.fonts,
-            );
-            self.requests.push(HostRequest::Frame);
-        }
+        let menu = self
+            .sidebars
+            .notes_header
+            .as_ref()
+            .and_then(|header| header.note_order_menu(offers, by_key));
+        self.show_notes_sidebar_menu(menu);
     }
 
-    pub(super) fn open_switcher_menu(&mut self, by_key: bool, time: HostTime) {
+    pub(super) fn open_switcher_menu(&mut self, by_key: bool) {
         let notebooks = self.library.notebooks();
         let current = self.model.current_notebook();
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
-            let notebooks = LibraryNotebooks {
-                all: &notebooks,
-                current,
-            };
-            switcher.open_menu(notebooks, MenuOpened { by_key, time }, &mut self.fonts);
+        let menu = self
+            .sidebars
+            .notebook_switcher
+            .as_ref()
+            .and_then(|switcher| {
+                switcher.menu(
+                    LibraryNotebooks {
+                        all: &notebooks,
+                        current,
+                    },
+                    by_key,
+                )
+            });
+        self.show_notes_sidebar_menu(menu);
+    }
+
+    fn show_notes_sidebar_menu(&mut self, menu: Option<NotesSidebarMenu>) {
+        if menu.is_some() {
+            self.sidebars.notes_sidebar_menu = menu;
             self.requests.push(HostRequest::Frame);
         }
     }
@@ -167,42 +160,14 @@ impl NotebookShell {
         if self.sidebars.note_actions.close(time) {
             self.requests.push(HostRequest::Frame);
         }
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut()
-            && switcher.menu_is_open()
-        {
-            switcher.close_menu(time);
-            self.requests.push(HostRequest::Frame);
-        }
-        if let Some(header) = self.sidebars.notes_header.as_mut()
-            && header.menu_is_open()
-        {
-            header.close_menu(time);
-            self.requests.push(HostRequest::Frame);
-        }
-        self.forget_note_row_menu();
+        self.forget_notes_sidebar_menus();
     }
 
     pub(super) fn open_menu_contains(&self, point: Point) -> bool {
         self.sidebars.note_actions.contains(point)
-            || self
-                .sidebars
-                .notebook_switcher
-                .as_ref()
-                .is_some_and(|switcher| switcher.menu_contains(point))
-            || self
-                .sidebars
-                .notes_header
-                .as_ref()
-                .is_some_and(|header| header.menu_contains(point))
     }
 
     pub(super) fn draw_open_menu(&self, time: HostTime, display_list: &mut DisplayList) {
         self.sidebars.note_actions.draw(time, display_list);
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
-            switcher.draw_menu(time, display_list);
-        }
-        if let Some(header) = self.sidebars.notes_header.as_ref() {
-            header.draw_menu(time, display_list);
-        }
     }
 }

@@ -45,6 +45,7 @@ pub struct ShownSidebars {
     pub(super) chrome: super::chrome_fading::ChromeFading,
     pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
+    pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
     pub(super) dialog_time: host_contract::HostTime,
     pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
 }
@@ -359,12 +360,6 @@ impl NotebookShell {
             .is_some_and(|strip| !strip.is_still())
         {
             self.requests.push(HostRequest::Frame);
-        }
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
-            switcher.drain_requests(&mut self.requests);
-        }
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            header.drain_requests(&mut self.requests);
         }
         self.sidebars
             .note_actions

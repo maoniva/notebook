@@ -111,6 +111,19 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
+    /// Drops every overlay that is going at once, as a warm-up's view that showed one is put back.
+    pub fn forget_going_overlays(&mut self, layouts: &mut Layouts) {
+        for child in &mut self.children {
+            child.forget_going_overlays(layouts);
+        }
+        if let Some(overlay) = self.overlay.as_mut().filter(|overlay| overlay.going)
+            && let Some(gone) = overlay.mounted.take()
+        {
+            overlay.going = false;
+            gone.forget_layout(layouts, &mut self.removed_scroller_requests);
+        }
+    }
+
     pub(super) fn forget_overlay(
         &mut self,
         layouts: &mut Layouts,
