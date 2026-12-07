@@ -5,11 +5,11 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use drawing_skia::Image;
-use geometry::{Point, Scale, Size};
+use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
-    EventOutcome, Frame, HostAbilities, HostRequest, HostState, KeyEvent, KeyState, Lifecycle,
-    Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostAbilities, HostRequest, HostState, InputOffset, InputRange, KeyEvent,
+    KeyState, Lifecycle, Modifiers, PointerButton, RequestId, ScrollAxis, ScrollDelta, ScrollEvent,
+    Scroller, ScrollerMotion, ScrollerName, ServiceResult, TextInputDocument, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
@@ -153,6 +153,25 @@ impl Drop for DrivenHost {
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {
         self.window.app().app()
+    }
+
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect> {
+        Some(self.app().caret_rect(offset))
+    }
+
+    fn selection_rects_answered(&mut self) -> Option<Vec<Rect>> {
+        let app = self.app();
+        let selection = TextInputDocument::selection(app);
+        let range = InputRange {
+            start: selection.anchor.min(selection.head),
+            end: selection.anchor.max(selection.head),
+        };
+        Some(
+            app.line_rects(range)
+                .into_iter()
+                .map(|line| line.rect)
+                .collect(),
+        )
     }
 
     fn state(&self) -> HostState {
