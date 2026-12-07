@@ -519,9 +519,14 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **How far a pan may go** depends on where the strip rested when it began. From the notes sidebar it goes between
   0 and w, from the info sidebar between -0.6 × w and 0, and from the notebook view anywhere; a pan that begins
   while the strip is still settling may also go back to where the strip then is.
-- **Letting go.** With the finger's sideways speed over 250 a second, the strip goes to the next resting place in
-  that direction beyond where the pan has taken it, or the last one it may reach. Slower, it goes to the nearest
-  it may reach. It sets off at the finger's speed, or still when it was let go against an end. `Panes` gives the
+- **Letting go** is a paged scroll view's (`docs/research/ios-paged-scroll-view.md`, #513). The finger's sideways
+  speed is measured over its places in the last 50 ms, or its last two when it had fewer; a lift where its last
+  move left it keeps that speed, and a finger that rested over 50 ms before lifting is let go at rest. The strip
+  goes to the resting place nearest where a scroll's momentum would bring it to rest, which keeps 0.998 of its
+  speed each millisecond and so carries it about 0.4995 s times the speed further, among the panes next to the one
+  the pan began on and within its reach. So a slow drag changes pane only past halfway, a moderate swipe changes it
+  from well short of halfway, and a flick never goes past the next pane, even one that begins while the strip
+  settles. It sets off at the finger's speed, or still when it was let go against an end. `Panes` gives the
   pane it settles on as `settled`, which the shell applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's scroll view is dragged or decelerating;

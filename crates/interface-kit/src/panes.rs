@@ -3,6 +3,7 @@ use host_contract::{HostTime, PointerEvent, PointerPhase};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::animation::{Animated, AnimatedState, Goal, Motion, SettleTimes, animated};
+use crate::scroll_view::momentum::momentum_distance;
 use crate::view_tree::{GroupNumbers, LayerKind, Length, Placing, Style, View, column};
 
 mod pane_touch;
@@ -52,7 +53,6 @@ pub struct PanesPlace {
 
 const SETTLE: SettleTimes = SettleTimes { frequency: 18 };
 const STILL_WITHIN: f64 = 0.1;
-const FLICK_SPEED: f64 = 250.0;
 const SAME_PLACE_WITHIN: f64 = 0.01;
 
 const fn settling_at(place: f64) -> Goal {
@@ -99,10 +99,11 @@ impl PanesPlace {
 /// Each pane is as wide as its share of the view's width, from the left. The panes rest with a pane's left edge at the
 /// view's left edge, or with the last pane's right edge at the view's right edge where the panes after it are too
 /// narrow to fill the view. A finger's sideways pan moves them, one pane either way from the one they rested on, and on
-/// letting go they head for the nearest resting place, or the next one for a flick faster than 250 a second, on a
-/// spring of frequency 18 damped just enough not to overshoot, which carries on at the finger's speed
-/// ([`Motion::Settle`]). A touch while they settle holds them where they show. The panes keep their widths, so nothing
-/// is laid out again as they move, and their view moves them by their groups' offsets alone.
+/// letting go they head, as a paged scroll view does, for the resting place nearest where a scroll's momentum would
+/// bring them at the finger's speed over its last 50 ms, at most one pane from where the pan began, on a spring of
+/// frequency 18 damped just enough not to overshoot, which carries on at the finger's speed ([`Motion::Settle`]). A
+/// touch while they settle holds them where they show. The panes keep their widths, so nothing is laid out again as
+/// they move, and their view moves them by their groups' offsets alone.
 ///
 /// Its user makes the panes' [`PanesPlace`] in a set-up and hands it to the [`panes`] view, tells it the room and
 /// which pane to show, passes it a finger's events, saying of each touch as it goes down whether it may pan, and reads
@@ -252,6 +253,7 @@ impl Panes {
     fn lift_finger(&mut self, pointer: &PointerEvent, time: HostTime) -> PanesResponse {
         if self
             .touch
+            .as_ref()
             .is_none_or(|touch| touch.pointer != pointer.pointer)
         {
             return PanesResponse::default();
@@ -262,17 +264,17 @@ impl Panes {
             return PanesResponse::default();
         };
         let shift = if pointer.phase == PointerPhase::Up {
-            pan.follow(pointer.position.x, time)
+            pan.lift(pointer.position.x, time)
         } else {
             self.place.shift()
         };
         let speed = if pointer.phase == PointerPhase::Up && !pan.against_an_end {
-            pan.speed()
+            pan.windowed_speed_at_lift(time)
         } else {
             0.0
         };
         let resting = self.resting_shifts();
-        let goal = goal_after_pan(shift, speed, pan.reach, &resting);
+        let goal = goal_after_pan(shift, speed, &pan, &resting);
         self.shown = resting
             .iter()
             .position(|place| same_place(*place, goal))
@@ -326,34 +328,28 @@ fn pane_lefts(shares: &[f64], width: f32) -> Vec<(f64, f64)> {
         .collect()
 }
 
-fn goal_after_pan(shift: f64, speed: f64, reach: Reach, resting: &[f64]) -> f64 {
-    let reachable: Vec<f64> = resting
+fn goal_after_pan(shift: f64, speed: f64, pan: &PanesPan, resting: &[f64]) -> f64 {
+    let projected_rest = shift + momentum_distance(speed);
+    let nearest_to = |target: f64| {
+        move |one: &(usize, f64), other: &(usize, f64)| {
+            (one.1 - target).abs().total_cmp(&(other.1 - target).abs())
+        }
+    };
+    let began_on = resting
         .iter()
         .copied()
-        .filter(|place| (reach.least..=reach.most).contains(place))
-        .collect();
-    let nearest = |places: &[f64]| {
-        places
-            .iter()
-            .copied()
-            .min_by(|one, other| (one - shift).abs().total_cmp(&(other - shift).abs()))
-    };
-    let goal = if speed.abs() > FLICK_SPEED {
-        let ahead: Vec<f64> = reachable
-            .iter()
-            .copied()
-            .filter(|place| (place - shift) * speed > 0.0)
-            .collect();
-        nearest(&ahead).or_else(|| {
-            reachable
-                .iter()
-                .copied()
-                .max_by(|one, other| (one * speed).total_cmp(&(other * speed)))
+        .enumerate()
+        .min_by(nearest_to(pan.shift_from))
+        .map_or(0, |(pane, _)| pane);
+    resting
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(pane, place)| {
+            pane.abs_diff(began_on) <= 1 && (pan.reach.least..=pan.reach.most).contains(place)
         })
-    } else {
-        nearest(&reachable)
-    };
-    goal.unwrap_or(shift)
+        .min_by(nearest_to(projected_rest))
+        .map_or(shift, |(_, place)| place)
 }
 
 fn same_place(one: f64, other: f64) -> bool {
