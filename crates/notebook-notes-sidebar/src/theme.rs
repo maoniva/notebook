@@ -2,6 +2,12 @@ use text_layout::ParagraphStyle;
 
 pub const NOTE_LIST_HEADER_BAND: f32 = 42.0;
 
+pub const STRIP_HAIRLINE_IN_FROM_THE_RIGHT: f32 = 9.0;
+
+pub const STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP: f32 = 40.0;
+
+pub const STRIP_HAIRLINE_FADES_IN_OVER: u16 = 48;
+
 pub const NOTE_LIST_ROOM_ABOVE_ROWS: f32 = 4.0;
 
 pub const NOTE_LIST_ROOM_BELOW_ROWS: f32 = 8.0;

@@ -36,18 +36,21 @@ mod keyboard_focus;
 mod list;
 mod menu;
 mod outline;
+mod panes;
 mod picture;
 mod plus;
 mod row;
 mod scroll_view;
-mod sidebar_strip;
+mod side_panels;
 mod sidebars;
 mod spring_value;
 mod text_field;
 mod theme;
 mod view_tree;
 
-pub use animation::{Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, animated};
+pub use animation::{
+    Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
+};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
@@ -77,10 +80,11 @@ pub use menu::{
     Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
 };
 pub use outline::rounded_path;
+pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesResponse, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
-pub use sidebar_strip::{SidebarStrip, StripResponse, StripRoom};
+pub use side_panels::{SidePanelsPlace, side_panels};
 pub use sidebars::{
     OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
     Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,

@@ -325,6 +325,7 @@ impl NotesSidebarHeader {
             note_order_menu_open: self.menu_is_open(),
             search_field,
             opacity,
+            strip_backing: None,
         }
     }
 

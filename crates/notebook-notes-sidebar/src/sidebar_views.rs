@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
@@ -6,7 +6,7 @@ use interface_kit::{
     HeaderButtonLook, Length, Placing, Property, Role, ShownHeaderButton, Style, TextFieldEvents,
     View, column, shown_when, text_field_following,
 };
-use reactive_values::Reactive;
+use reactive_values::{Reactive, Readable, derived};
 
 use crate::SwitcherLook;
 use crate::header::{
@@ -15,6 +15,10 @@ use crate::header::{
 };
 use crate::note_list::{NoteListProps, note_list};
 use crate::search_field::{SEARCH_FIELD, SEARCH_LABEL, SearchFieldPlace, search_field_look};
+use crate::theme::{
+    STRIP_HAIRLINE_FADES_IN_OVER, STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP,
+    STRIP_HAIRLINE_IN_FROM_THE_RIGHT,
+};
 
 /// The group the notes sidebar's views are described in.
 pub const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
@@ -26,8 +30,21 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-/// How the notes sidebar shows, as its views draw it: its header's buttons, its search field, and how much of it shows
-/// while the chrome fades.
+/// What backs the notes sidebar on a phone's strip, where it is a pane of its own: the paper it is filled with, and the
+/// hairline drawn under its list, 9 in from its trailing edge, which fades in downwards from 40 below the covered top
+/// over 48.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StripBacking {
+    /// The paper it is filled with.
+    pub paper: Colour,
+    /// The hairline's colour at its whole strength.
+    pub hairline: Colour,
+    /// How far down the platform covers the app area at the top.
+    pub covered_top: f32,
+}
+
+/// How the notes sidebar shows, as its views draw it, in its own coordinates: its header's buttons, its search field,
+/// how much of it shows while the chrome fades, and what backs it on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The note order button, while it is placed.
@@ -42,6 +59,8 @@ pub struct NotesSidebarLook {
     pub search_field: Option<SearchFieldPlace>,
     /// How much of the sidebar shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
+    /// What backs it on a phone's strip, and nothing where it lies beside the notebook view.
+    pub strip_backing: Option<StripBacking>,
 }
 
 impl NotesSidebarLook {
@@ -53,6 +72,7 @@ impl NotesSidebarLook {
         note_order_menu_open: false,
         search_field: None,
         opacity: u8::MAX,
+        strip_backing: None,
     };
 }
 
@@ -88,15 +108,27 @@ impl<A> Clone for NotesSidebarProps<A> {
 
 impl<A> Copy for NotesSidebarProps<A> {}
 
-/// The notes sidebar as views over the whole app area, faded with the chrome.
+/// The notes sidebar as views over the whole of the pane or panel it lies in, in its own coordinates, faded with the
+/// chrome.
 ///
-/// It holds the note list, the notebook switcher, its header's note order and New Note buttons and the search field.
-/// The header and the search field are described before the note list, though they draw over it.
+/// It holds what backs it on a phone's strip, the note list, the notebook switcher, its header's note order and New Note
+/// buttons and the search field. The header and the search field are described before the note list, though they draw
+/// over it.
 #[must_use]
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
     let switcher = props.switcher;
+    let strip_backing = derived("notes sidebar strip backing", move || {
+        look.with(|look| look.strip_backing)
+    });
+    let new_note_circle = derived("notes sidebar new note circle", move || {
+        look.with(NewNoteCircle::of)
+    });
     column(vec![
+        column(())
+            .named("notes sidebar strip backing")
+            .style(WHOLE_AREA)
+            .draw_from(strip_backing, draw_strip_backing),
         note_list(props.note_list),
         column(())
             .named("notebook switcher drawing")
@@ -121,8 +153,8 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         .described_before_siblings(),
         column(())
             .named("notes sidebar new note circle")
-            .style_from(look, |look| placed_at(look.new_note_circle))
-            .draw_from(look, draw_new_note_circle),
+            .style_from(new_note_circle, |circle| placed_at(circle.map(|circle| circle.place)))
+            .draw_from(new_note_circle, draw_new_note_circle),
         shown_when(
             look.map(|look| look.new_note.as_ref().and_then(shown_rect).is_some()),
             "notes sidebar new note shown",
@@ -257,16 +289,67 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     });
 }
 
-fn draw_new_note_circle(look: &NotesSidebarLook, _: &DrawContext, display_list: &mut DisplayList) {
-    let (Some(circle), Some(button)) = (look.new_note_circle, look.new_note) else {
+fn draw_strip_backing(
+    backing: &Option<StripBacking>,
+    context: &DrawContext,
+    display_list: &mut DisplayList,
+) {
+    let Some(backing) = backing else {
         return;
     };
-    if shown_rect(&button).is_none() {
-        return;
+    let size = context.size();
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), size),
+        colour: backing.paper,
+    });
+    let x = size.width - STRIP_HAIRLINE_IN_FROM_THE_RIGHT - 1.0;
+    let colour = backing.hairline;
+    let top = backing.covered_top + STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP;
+    for step in 0..STRIP_HAIRLINE_FADES_IN_OVER {
+        let share = f32::from(step + 1) / f32::from(STRIP_HAIRLINE_FADES_IN_OVER + 1);
+        let alpha = geometry::opacity_nearest(f64::from(f32::from(colour.alpha) * share));
+        display_list.push(DisplayItem::FillRect {
+            rect: Rect::new(Point::new(x, top + f32::from(step)), Size::new(1.0, 1.0)),
+            colour: Colour { alpha, ..colour },
+        });
     }
-    draw_round_control(
-        Rect::new(Point::new(0.0, 0.0), circle.size),
-        &button.theme,
-        display_list,
-    );
+    let solid_top = top + f32::from(STRIP_HAIRLINE_FADES_IN_OVER);
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(
+            Point::new(x, solid_top),
+            Size::new(1.0, (size.height - solid_top).max(0.0)),
+        ),
+        colour,
+    });
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NewNoteCircle {
+    place: Rect,
+    theme: interface_kit::Theme,
+}
+
+impl NewNoteCircle {
+    fn of(look: &NotesSidebarLook) -> Option<Self> {
+        let (place, button) = (look.new_note_circle?, look.new_note?);
+        shown_rect(&button)?;
+        Some(Self {
+            place,
+            theme: button.theme,
+        })
+    }
+}
+
+fn draw_new_note_circle(
+    circle: &Option<NewNoteCircle>,
+    _: &DrawContext,
+    display_list: &mut DisplayList,
+) {
+    if let Some(circle) = circle {
+        draw_round_control(
+            Rect::new(Point::new(0.0, 0.0), circle.place.size),
+            &circle.theme,
+            display_list,
+        );
+    }
 }

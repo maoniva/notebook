@@ -89,7 +89,7 @@ impl NotebookShell {
             return false;
         }
         self.sidebars.notes_sidebar_put_away = stays_put_away;
-        let Some(place) = self.notes_sidebar_place() else {
+        let Some(place) = self.notes_sidebar_place().map(super::sidebars::own_place) else {
             self.place_notebook_switcher(None, time);
             return false;
         };
@@ -255,11 +255,13 @@ impl NotebookShell {
     #[must_use]
     pub fn notes_sidebar_look(&self) -> NotesSidebarLook {
         let opacity = self.sidebar_opacity(notebook_editor::Sidebar::Notes);
+        let strip_backing = self.strip_backing();
         self.sidebars
             .notes_header
             .as_ref()
-            .map_or(NotesSidebarLook::HIDDEN, |header| {
-                header.look(opacity, self.sidebars.search_field)
+            .map_or(NotesSidebarLook::HIDDEN, |header| NotesSidebarLook {
+                strip_backing,
+                ..header.look(opacity, self.sidebars.search_field)
             })
     }
 
@@ -291,7 +293,7 @@ impl NotebookShell {
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
         let (Some(state), Some(place)) = (
             self.host_state.filter(|_| self.sidebars.strip.is_some()),
-            self.notes_sidebar_place(),
+            self.notes_sidebar_place().map(super::sidebars::own_place),
         ) else {
             return;
         };
@@ -430,7 +432,7 @@ impl NotebookShell {
             covered_top: area.covered.top,
             covered_bottom: area.covered.bottom,
             keyboard: geometry::pixels_from_f64(rising.value(time)),
-            trailing_gutter: strip_trailing_gutter(&theme_for(state)),
+            trailing_gutter: strip_trailing_gutter(),
         })
     }
 

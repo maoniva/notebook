@@ -3,28 +3,28 @@ use host_contract::{HostTime, PointerId};
 
 const PAN_STARTS_AFTER: f32 = 12.0;
 
-/// The finger on the strip: where it went down, whether it may still become a pan, and the pan once it is one.
+/// The finger on the panes: where it went down, whether it may still become a pan, and the pan once it is one.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StripTouch {
+pub struct PaneTouch {
     pub pointer: PointerId,
     down_at: Point,
     may_pan: bool,
-    pub pan: Option<StripPan>,
+    pub pan: Option<PanesPan>,
 }
 
-/// A pan under way: where the finger and the strip were as it started, how far the strip may go, and the finger's
+/// A pan under way: where the finger and the panes were as it started, how far they may go, and the finger's
 /// last two places, for its speed.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StripPan {
+pub struct PanesPan {
     finger_from: f32,
-    offset_from: f64,
+    shift_from: f64,
     pub reach: Reach,
     last: FingerSample,
     before: Option<FingerSample>,
     pub against_an_end: bool,
 }
 
-/// The least and the most offset a pan may take the strip to.
+/// The least and the most shift a pan may take the panes to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reach {
     pub least: f64,
@@ -37,7 +37,7 @@ struct FingerSample {
     time: HostTime,
 }
 
-impl StripTouch {
+impl PaneTouch {
     pub const fn new(pointer: PointerId, down_at: Point, may_pan: bool) -> Self {
         Self {
             pointer,
@@ -63,11 +63,11 @@ impl StripTouch {
     }
 }
 
-impl StripPan {
-    pub const fn new(finger_from: f32, offset_from: f64, reach: Reach, time: HostTime) -> Self {
+impl PanesPan {
+    pub const fn new(finger_from: f32, shift_from: f64, reach: Reach, time: HostTime) -> Self {
         Self {
             finger_from,
-            offset_from,
+            shift_from,
             reach,
             last: FingerSample {
                 x: finger_from,
@@ -78,7 +78,7 @@ impl StripPan {
         }
     }
 
-    /// The strip's offset with the finger at `x`, kept within the pan's reach.
+    /// The panes' shift with the finger at `x`, kept within the pan's reach.
     pub fn follow(&mut self, x: f32, time: HostTime) -> f64 {
         let sample = FingerSample { x, time };
         if time == self.last.time {
@@ -86,7 +86,7 @@ impl StripPan {
         } else {
             self.before = Some(std::mem::replace(&mut self.last, sample));
         }
-        let wanted = self.offset_from + f64::from(x - self.finger_from);
+        let wanted = self.shift_from + f64::from(x - self.finger_from);
         self.against_an_end = wanted < self.reach.least || wanted > self.reach.most;
         wanted.clamp(self.reach.least, self.reach.most)
     }

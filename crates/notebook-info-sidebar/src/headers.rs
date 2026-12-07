@@ -1,3 +1,4 @@
+use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use interface_kit::Theme;
 use notebook_editor::DatesRead;
@@ -31,7 +32,7 @@ pub struct HeaderNote {
 }
 
 /// How the info sidebar shows, apart from its notes: where its content is laid out, what of it shows, how its dates
-/// read and how much of it shows while the chrome fades.
+/// read, how much of it shows while the chrome fades, and the paper that backs it on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InfoSidebarLook {
     /// Where the sidebar's content is laid out, at its whole width.
@@ -48,6 +49,9 @@ pub struct InfoSidebarLook {
     pub theme: Theme,
     /// How much of it shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
+    /// The paper it is filled with on a phone's strip, where it is a pane of its own with the theme's pane border along
+    /// its leading edge, and nothing where it lies beside the notebook view.
+    pub strip_paper: Option<Colour>,
 }
 
 impl InfoSidebarLook {
@@ -60,6 +64,7 @@ impl InfoSidebarLook {
         dates_read: DatesRead::Full,
         theme: Theme::LIGHT,
         opacity: u8::MAX,
+        strip_paper: None,
     };
 
     /// The part of the sidebar that shows below the pin top, which clips the headers.

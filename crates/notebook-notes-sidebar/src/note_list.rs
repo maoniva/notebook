@@ -1,4 +1,7 @@
-use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS};
+use crate::theme::{
+    NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS, NOTE_LIST_ROOM_BELOW_ROWS,
+    STRIP_HAIRLINE_IN_FROM_THE_RIGHT,
+};
 use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
@@ -66,10 +69,10 @@ pub enum NoteListBands {
 }
 
 /// The gutter a phone's strip keeps between the note list and the notes sidebar's trailing edge: as far in as the
-/// strip's hairline, so that the marked row's border lies over the hairline as one line.
+/// sidebar's hairline, so that the marked row's border lies over the hairline as one line.
 #[must_use]
-pub fn strip_trailing_gutter(theme: &Theme) -> f32 {
-    f32::from(theme.sizes.strip_hairline_in_from_the_right)
+pub const fn strip_trailing_gutter() -> f32 {
+    STRIP_HAIRLINE_IN_FROM_THE_RIGHT
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
@@ -236,7 +239,7 @@ impl NoteList {
                 Rect::new(
                     content.origin,
                     Size::new(
-                        (content.size.width - strip_trailing_gutter(&self.theme)).max(0.0),
+                        (content.size.width - strip_trailing_gutter()).max(0.0),
                         content.size.height,
                     ),
                 ),

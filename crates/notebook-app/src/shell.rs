@@ -80,6 +80,7 @@ use notebook_view_scrolling::NotebookViewScrolling;
 pub use screen_events::is_app_event;
 pub use screens::{Screen, WrappedScreen};
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
+pub use sidebar_strip::STRIP_SHARES;
 use selection_reading::SelectionHeadNote;
 use sidebars::ShownSidebars;
 use text_input::InputStretch;

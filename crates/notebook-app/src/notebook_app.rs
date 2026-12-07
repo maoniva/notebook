@@ -9,8 +9,9 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, Placing, RowGlide,
-    RowReveal, Style, View, WrappedShared, column, component, wrapped,
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, Pane, PanesPlace,
+    Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column, component,
+    panes, panes_place, shown_when, side_panels, wrapped,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
 use notebook_model::{NoteId, Time};
@@ -47,6 +48,10 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+    strip_place: PanesPlace,
+    sidebars_on_strip: Reactive<bool>,
+    sidebars_beside: Reactive<bool>,
+    side_panels_place: Reactive<SidePanelsPlace>,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -94,6 +99,8 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let waiting = SearchRequestWaiting::default();
     let notes_found = make_search(&interface, search_asked_again, &waiting);
     shell.borrow_mut().keep_search(notes_found, waiting);
+    let strip_place = panes_place("strip shift");
+    shell.borrow_mut().keep_strip_place(strip_place);
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -118,6 +125,10 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes(),
         ),
+        strip_place,
+        sidebars_on_strip: Reactive::new("sidebars on strip", shell.borrow().sidebars_on_strip()),
+        sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
+        side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
@@ -143,6 +154,9 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.glided_note_row.set(shell.glided_note_row());
     values.info_sidebar_look.set(shell.info_sidebar_look());
     values.info_sidebar_notes.set(shell.info_sidebar_notes());
+    values.sidebars_on_strip.set(shell.sidebars_on_strip());
+    values.sidebars_beside.set(shell.sidebars_beside());
+    values.side_panels_place.set(shell.side_panels_place());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -193,51 +207,111 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
     component(screen.name(), props, wrapped_screen)
 }
 
+#[derive(Clone, Copy)]
+struct SidebarViewsProps {
+    notes: NotesSidebarProps<AppNews>,
+    info: InfoSidebarProps<AppNews>,
+    strip_place: PanesPlace,
+    side_panels_place: Reactive<SidePanelsPlace>,
+}
+
+fn sidebar_views_props(values: &RootValues) -> SidebarViewsProps {
+    SidebarViewsProps {
+        notes: NotesSidebarProps {
+            look: values.notes_sidebar,
+            new_note: || AppNews::NewNoteInHeader,
+            note_order: || AppNews::NoteOrderInHeader,
+            search_text: values.interface.search_text,
+            search_edited: AppNews::SearchEdited,
+            search_finished: AppNews::SearchFinished,
+            switcher: values.notebook_switcher,
+            switcher_pressed: || AppNews::NotebookSwitcherPressed,
+            note_list: NoteListProps {
+                look: values.note_list,
+                rows: values.note_rows,
+                found: values.notes_found,
+                marked: values.marked_note_row,
+                revealed: values.revealed_note_row,
+                glided: values.glided_note_row,
+                offset: values.note_list_offset,
+                row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
+                row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
+                row_action: |row, action| {
+                    AppNews::NoteRowPressed(NoteRowPress::Action { row, action })
+                },
+            },
+        },
+        info: InfoSidebarProps {
+            look: values.info_sidebar_look,
+            notes: values.info_sidebar_notes,
+            dates_pressed: || AppNews::DatesPressed,
+            note_actions_pressed: AppNews::NoteActionsPressed,
+        },
+        strip_place: values.strip_place,
+        side_panels_place: values.side_panels_place,
+    }
+}
+
+fn notes_sidebar_views(props: SidebarViewsProps) -> View<AppNews> {
+    component("notes sidebar", props.notes, notes_sidebar).named("notes sidebar views")
+}
+
+fn info_sidebar_views(props: SidebarViewsProps) -> View<AppNews> {
+    component("info sidebar", props.info, info_sidebar).named("info sidebar views")
+}
+
+fn strip_panes(props: SidebarViewsProps) -> View<AppNews> {
+    let [notes_share, notebook_share, info_share] = crate::shell::STRIP_SHARES;
+    panes(
+        props.strip_place,
+        vec![
+            Pane {
+                name: "notes pane",
+                share: notes_share,
+                view: notes_sidebar_views(props),
+            },
+            Pane {
+                name: "notebook pane",
+                share: notebook_share,
+                view: column(Vec::new()),
+            },
+            Pane {
+                name: "info pane",
+                share: info_share,
+                view: info_sidebar_views(props),
+            },
+        ],
+    )
+}
+
+fn beside_panels(props: SidebarViewsProps) -> View<AppNews> {
+    side_panels(
+        props.side_panels_place,
+        notes_sidebar_views(props),
+        column(Vec::new()),
+        info_sidebar_views(props),
+    )
+}
+
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         screen(Screen::NotebookView, values.shell),
         screen(Screen::Sidebars, values.shell).draws_over_selection(),
-        component(
-            "notes sidebar",
-            NotesSidebarProps {
-                look: values.notes_sidebar,
-                new_note: || AppNews::NewNoteInHeader,
-                note_order: || AppNews::NoteOrderInHeader,
-                search_text: values.interface.search_text,
-                search_edited: AppNews::SearchEdited,
-                search_finished: AppNews::SearchFinished,
-                switcher: values.notebook_switcher,
-                switcher_pressed: || AppNews::NotebookSwitcherPressed,
-                note_list: NoteListProps {
-                    look: values.note_list,
-                    rows: values.note_rows,
-                    found: values.notes_found,
-                    marked: values.marked_note_row,
-                    revealed: values.revealed_note_row,
-                    glided: values.glided_note_row,
-                    offset: values.note_list_offset,
-                    row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
-                    row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
-                    row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
-                    row_action: |row, action| {
-                        AppNews::NoteRowPressed(NoteRowPress::Action { row, action })
-                    },
-                },
-            },
-            notes_sidebar,
+        shown_when(
+            values.sidebars_on_strip,
+            "strip",
+            sidebar_views_props(values),
+            strip_panes,
         )
-        .named("notes sidebar views"),
-        component(
-            "info sidebar",
-            InfoSidebarProps {
-                look: values.info_sidebar_look,
-                notes: values.info_sidebar_notes,
-                dates_pressed: || AppNews::DatesPressed,
-                note_actions_pressed: AppNews::NoteActionsPressed,
-            },
-            info_sidebar,
+        .style(WHOLE_AREA),
+        shown_when(
+            values.sidebars_beside,
+            "side panels",
+            sidebar_views_props(values),
+            beside_panels,
         )
-        .named("info sidebar views"),
+        .style(WHOLE_AREA),
         screen(Screen::Toolbar, values.shell),
         screen(Screen::KeyboardFocus, values.shell),
         screen(Screen::Menus, values.shell),

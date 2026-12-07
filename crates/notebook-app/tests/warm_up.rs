@@ -58,7 +58,7 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
             18.537_11, 24.679_688, 165.152_34, 38.736_33
         ]
     );
-    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.0479]);
+    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 76.152_34]);
     assert_eq!(
         (
             narrowest_fill_at_the_left_edge(&views[9]),

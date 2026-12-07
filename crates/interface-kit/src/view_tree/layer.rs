@@ -13,7 +13,7 @@ pub enum LayerKind {
     ScrolledContent,
     /// The content of a leaf that draws a long surface of its own.
     LeafContent,
-    /// One of the panes panned between.
+    /// One of the panes panned between, or a side panel or the middle part beside it.
     Pane,
     /// Whatever is inside a running animation.
     Animation,

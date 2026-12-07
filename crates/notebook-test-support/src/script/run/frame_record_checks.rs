@@ -172,6 +172,8 @@ fn is_toolbar_background(item: &DrawnItem, toolbar: Rect, colours: RecordColours
         }
 }
 
+const PANE_ROUNDED_WITHIN: f32 = 0.5 + SAME_PLACE_SLACK;
+
 fn check_sidebars_against_frame(
     app: &NotebookApp,
     laid_out: &[DrawnItem],
@@ -189,25 +191,27 @@ fn check_sidebars_against_frame(
             continue;
         }
         let paper_fills = fills_of(laid_out, paper);
-        if paper_fills
-            .iter()
-            .any(|fill| fill.near(place.shown, SAME_PLACE_SLACK))
-        {
+        let (filled, slack) = if strip_offset.is_some() {
+            (place.content, PANE_ROUNDED_WITHIN)
+        } else {
+            (place.shown, SAME_PLACE_SLACK)
+        };
+        if paper_fills.iter().any(|fill| fill.near(filled, slack)) {
             continue;
         }
         let record = strip_offset.map_or_else(
             || format!("the {name} shown at {}", written_rect(place.shown)),
             |offset| {
                 format!(
-                    "the strip at {}, which shows the {name} at {}",
+                    "the strip at {}, which lays the {name} out at {}",
                     hundredths(offset),
-                    written_rect(place.shown)
+                    written_rect(place.content)
                 )
             },
         );
         let same_height: Vec<Rect> = paper_fills
             .into_iter()
-            .filter(|fill| (fill.size.height - place.shown.size.height).abs() < SAME_PLACE_SLACK)
+            .filter(|fill| (fill.size.height - filled.size.height).abs() < SAME_PLACE_SLACK)
             .collect();
         return Err(disagreement(
             &record,

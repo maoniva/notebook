@@ -62,10 +62,20 @@ impl NotebookShell {
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
+            strip_paper: self
+                .sidebars
+                .strip
+                .is_some()
+                .then_some(picture.theme.paper),
         };
         self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
         self.sidebars.info_sidebar_notes = notes;
-        self.sidebars.info_sidebar_look = look;
+        let own = super::sidebars::own_place(place);
+        self.sidebars.info_sidebar_look = InfoSidebarLook {
+            content: own.content,
+            shown: own.shown,
+            ..look
+        };
         self.wakes.relative_dates = (self.model.dates_read() == DatesRead::Relative).then(|| {
             self.wakes
                 .relative_dates

@@ -5,14 +5,22 @@ use host_contract::{
     PointerPhase,
 };
 use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlStates, OpenSidebars, Role,
-    SidebarStrip, StripRoom,
+    ControlDescription, ControlDescriptions, ControlId, ControlStates, OpenSidebars, Panes,
+    PanesPlace, PanesRoom, Role, SidebarPlace, SidebarPlaces,
 };
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
+
+/// The shares of the screen's width the strip's panes take, from the left: the notes sidebar the whole width, the
+/// notebook view the whole width, and the info sidebar 0.6 of it.
+pub const STRIP_SHARES: [f64; 3] = [1.0, 1.0, 0.6];
+
+const NOTES_PANE: usize = 0;
+const NOTEBOOK_PANE: usize = 1;
+const INFO_PANE: usize = 2;
 
 impl NotebookShell {
     /// How far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook
@@ -21,7 +29,20 @@ impl NotebookShell {
     /// A host sees the frames but not the strip, so this is how a script reads where a pan has taken it.
     #[must_use]
     pub fn strip_offset(&self) -> Option<f32> {
-        self.sidebars.strip.as_ref().map(SidebarStrip::offset)
+        let strip = self.sidebars.strip.as_ref()?;
+        Some(strip.places()[NOTEBOOK_PANE].content.origin.x)
+    }
+
+    /// Keeps `place`, the strip's panes' place, made with the root's values, for the strip to move once the host says
+    /// the pointer is a finger.
+    pub const fn keep_strip_place(&mut self, place: PanesPlace) {
+        self.sidebars.strip_place = Some(place);
+    }
+
+    /// Whether the sidebars lie on a phone's strip with the notebook view.
+    #[must_use]
+    pub const fn sidebars_on_strip(&self) -> bool {
+        self.sidebars.strip.is_some()
     }
 
     pub(super) fn open_strip(&mut self, state: HostState, time: HostTime) {
@@ -29,15 +50,24 @@ impl NotebookShell {
             .model
             .clone()
             .with_sidebar_arrangement(SidebarArrangement::Strip);
-        self.sidebars.strip = Some(SidebarStrip::new(strip_room(state), time));
+        let place = self
+            .sidebars
+            .strip_place
+            .expect("the strip's place is made with the root's values, before the host starts the app");
+        self.sidebars.strip = Some(Panes::new(
+            place,
+            &STRIP_SHARES,
+            strip_room(state),
+            NOTEBOOK_PANE,
+        ));
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_strip(&mut self, state: HostState, time: HostTime) {
+    pub(super) fn follow_room_with_strip(&mut self, state: HostState) {
         if let Some(strip) = self.sidebars.strip.as_mut() {
-            strip.lay_out(strip_room(state), time);
+            strip.lay_out(strip_room(state));
         }
     }
 
@@ -49,10 +79,45 @@ impl NotebookShell {
         let Some(strip) = self.sidebars.strip.as_mut() else {
             return false;
         };
-        strip.set_open(open, time);
+        strip.show(pane_of(open));
         self.follow_text_column();
         self.keep_note_list_in_place(time);
         true
+    }
+
+    pub(super) fn jump_strip_to_open_sidebars(&mut self, open: OpenSidebars) {
+        if let Some(strip) = self.sidebars.strip.as_mut() {
+            strip.jump_to(pane_of(open));
+        }
+    }
+
+    pub(super) fn strip_backing(&self) -> Option<notebook_notes_sidebar::StripBacking> {
+        let state = self.host_state.filter(|_| self.sidebars.strip.is_some())?;
+        Some(notebook_notes_sidebar::StripBacking {
+            paper: self.bounced_picture(state).theme.paper,
+            hairline: theme_for(state).pane_border,
+            covered_top: state.area.covered.top,
+        })
+    }
+
+    pub(super) fn strip_places(&self) -> Option<SidebarPlaces> {
+        let strip = self.sidebars.strip.as_ref()?;
+        let places = strip.places();
+        let (notes, notebook, info) = (places[NOTES_PANE], places[NOTEBOOK_PANE], places[INFO_PANE]);
+        let offset = notebook.content.origin.x;
+        Some(SidebarPlaces {
+            left: SidebarPlace {
+                content: notes.content,
+                shown: notes.shown,
+                progress: (offset / notebook.content.size.width.max(1.0)).clamp(0.0, 1.0),
+            },
+            middle: notebook.content,
+            right: SidebarPlace {
+                content: info.content,
+                shown: info.shown,
+                progress: (-offset / info.content.size.width.max(1.0)).clamp(0.0, 1.0),
+            },
+        })
     }
 
     pub(super) fn strip_takes_pointer(
@@ -73,8 +138,8 @@ impl NotebookShell {
         if response.pan_started {
             self.drop_touch_for_pan(pointer, time);
         }
-        if let Some(open) = response.settled_open {
-            self.apply_action(Action::SettleSidebars(sides_from(open)), time);
+        if let Some(pane) = response.settled {
+            self.apply_action(Action::SettleSidebars(sides_from(pane)), time);
         }
         if !response.taken {
             return None;
@@ -90,8 +155,8 @@ impl NotebookShell {
             return Rect::default();
         };
         let area = state.area.size;
-        let left = self.sidebars.strip.as_ref().map_or(0.0, |strip| {
-            strip.places().middle.origin.x.clamp(0.0, area.width)
+        let left = self.strip_places().map_or(0.0, |places| {
+            places.middle.origin.x.clamp(0.0, area.width)
         });
         Rect::new(
             Point::new(left, 0.0),
@@ -100,17 +165,15 @@ impl NotebookShell {
     }
 
     pub(super) fn strip_holds(&self, point: Point) -> bool {
-        self.sidebars.strip.as_ref().is_some_and(|strip| {
-            let places = strip.places();
+        self.strip_places().is_some_and(|places| {
             places.left.shown.contains(point) || places.right.shown.contains(point)
         })
     }
 
     pub(super) fn describe_strip(&self, descriptions: &mut ControlDescriptions) {
-        let Some(strip) = self.sidebars.strip.as_ref() else {
+        let Some(places) = self.strip_places() else {
             return;
         };
-        let places = strip.places();
         for (place, id, label) in [
             (places.left, "notes sidebar", "Notes Sidebar"),
             (places.right, "info sidebar", "Info Sidebar"),
@@ -131,17 +194,11 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn draw_strip(&self, paper: Colour, display_list: &mut DisplayList) {
-        if let (Some(strip), Some(state)) = (self.sidebars.strip.as_ref(), self.host_state) {
-            strip.draw(paper, &theme_for(state), display_list);
-        }
-    }
-
     pub(super) fn draw_strip_bottom_fade(&self, paper: Colour, display_list: &mut DisplayList) {
-        let (Some(strip), Some(state)) = (self.sidebars.strip.as_ref(), self.host_state) else {
+        let (Some(places), Some(state)) = (self.strip_places(), self.host_state) else {
             return;
         };
-        let middle = strip.places().middle;
+        let middle = places.middle;
         let depth = whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED);
         let bottom = state.area.size.height;
         for row in 0..depth {
@@ -177,17 +234,26 @@ impl NotebookShell {
     }
 }
 
-const fn strip_room(state: HostState) -> StripRoom {
-    StripRoom {
+const fn strip_room(state: HostState) -> PanesRoom {
+    PanesRoom {
         area: state.area.size,
-        covered_top: state.area.covered.top,
         reduce_motion: state.preferences.reduce_motion,
     }
 }
 
-const fn sides_from(open: OpenSidebars) -> notebook_editor::OpenSidebars {
+const fn pane_of(open: OpenSidebars) -> usize {
+    if open.left {
+        NOTES_PANE
+    } else if open.right {
+        INFO_PANE
+    } else {
+        NOTEBOOK_PANE
+    }
+}
+
+const fn sides_from(pane: usize) -> notebook_editor::OpenSidebars {
     notebook_editor::OpenSidebars {
-        notes: open.left,
-        info: open.right,
+        notes: pane == NOTES_PANE,
+        info: pane == INFO_PANE,
     }
 }

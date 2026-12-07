@@ -1,0 +1,30 @@
+# On a desktop the notes sidebar slides open beside the notebook view. Its views are laid out at its whole width in
+# its own place and the slide moves only its group's offset, so once the frame that first shows it has drawn its
+# views, the rest of the slide draws nothing again.
+library small
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide notes sidebar
+wait 1000 ms
+refresh
+expect notes sidebar shown 0 0 0 by 800 progress 0
+
+press keys for show or hide notes sidebar
+expect handled
+wait 50 ms
+refresh
+wait 50 ms
+refresh
+expect notes sidebar shown 0 0 160.58 by 800 progress 0.64
+expect nothing drawn again
+wait 50 ms
+refresh
+expect nothing drawn again
+wait 1000 ms
+refresh
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect nothing drawn again

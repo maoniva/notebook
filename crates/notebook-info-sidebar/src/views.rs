@@ -52,8 +52,9 @@ impl<A> Clone for InfoSidebarProps<A> {
 
 impl<A> Copy for InfoSidebarProps<A> {}
 
-/// The info sidebar's headers as views over the whole app area, faded with the chrome: a header beside each note whose
-/// text is in view, cut to the part of the sidebar that shows below the pin top.
+/// The info sidebar's headers as views over the whole of the pane or panel it lies in, in its own coordinates, faded
+/// with the chrome: a header beside each note whose text is in view, cut to the part of the sidebar that shows below
+/// the pin top, over what backs it on a phone's strip.
 ///
 /// Where the headers lie is a derived value of the notes' places on screen, which follow the notebook view's
 /// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change.
@@ -63,7 +64,20 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
     let headers = derived("info sidebar headers", move || {
         look.with(|look| notes.with(|notes| headers_in_clip(notes, look)))
     });
-    column((column((views_by_key(
+    let strip_backing = derived("info sidebar strip backing", move || {
+        look.with(|look| {
+            look.strip_paper.map(|paper| StripBacking {
+                paper,
+                hairline: look.theme.pane_border,
+            })
+        })
+    });
+    column((
+        column(())
+            .named("info sidebar strip backing")
+            .style(WHOLE_AREA)
+            .draw_from(strip_backing, draw_strip_backing),
+        column((views_by_key(
         "note header",
         headers,
         ListRows {
@@ -75,15 +89,41 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         },
     )
     .style(WHOLE_AREA),))
-    .named("info sidebar shown part")
-    .style_from(look, |look| placed_at(look.clip()))
-    .clips(),))
+        .named("info sidebar shown part")
+        .style_from(look, |look| placed_at(look.clip()))
+        .clips(),
+    ))
     .named("info sidebar views")
     .style(WHOLE_AREA)
     .group_numbers_from(look, |look| GroupNumbers {
         opacity: look.opacity,
         ..GroupNumbers::NONE
     })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StripBacking {
+    paper: Colour,
+    hairline: Colour,
+}
+
+fn draw_strip_backing(
+    backing: &Option<StripBacking>,
+    context: &DrawContext,
+    display_list: &mut DisplayList,
+) {
+    let Some(backing) = backing else {
+        return;
+    };
+    let size = context.size();
+    display_list.push(drawing::DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), size),
+        colour: backing.paper,
+    });
+    display_list.push(drawing::DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(1.0, size.height)),
+        colour: backing.hairline,
+    });
 }
 
 fn headers_in_clip(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {

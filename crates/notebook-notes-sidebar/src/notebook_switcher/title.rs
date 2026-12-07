@@ -56,7 +56,7 @@ impl NotebookSwitcher {
         let left = content.origin.x + TITLE_SIDE_ROOM;
         let room = TITLE_SIDE_ROOM.mul_add(
             -2.0,
-            content.size.width - strip_trailing_gutter(&self.theme),
+            content.size.width - strip_trailing_gutter(),
         );
         let title_style = scaled_style(TITLE_NAME, scale);
         let chevron_size = scaled(TITLE_CHEVRON_SIZE);

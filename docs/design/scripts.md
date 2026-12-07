@@ -309,8 +309,10 @@ them out, before clips, fades and scalings, and checks:
 - the toolbar the app records shown, while its opacity is above 0, against a rounded rectangle in the row fill with
   its shadow at that rectangle, and each control the app records inside it (`NotebookApp::drawn_controls`) against
   an item laid out inside the control's rectangle, but for the platform's paste control, which the host draws;
-- each sidebar that shows, beside the notebook view while its chrome is not faded to nothing, or on the strip, against
-  a fill of the paper at its rectangle, to a hundredth of a pixel; on the strip the failure names the strip's offset.
+- each sidebar that shows beside the notebook view, while its chrome is not faded to nothing, against a fill of the
+  paper at the rectangle it shows, to a hundredth of a pixel; and each sidebar that shows on the strip against a fill
+  of the paper over the whole pane it is laid out in, to half a pixel, since the kit rounds a pane's offset to whole
+  device pixels; there the failure names the strip's offset.
 
 The check reads the frame `ScriptHost::last_frame` gives, so it runs on the script driver too, and not on a host that
 keeps no frame.

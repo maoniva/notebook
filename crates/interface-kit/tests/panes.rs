@@ -1,0 +1,477 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use drawing::{Colour, DisplayItem, DisplayList, Group, Layer};
+use geometry::{Point, Rect, Size, Vector};
+use host_contract::{
+    App, Frame, HostEvent, HostEventKind, HostTime, PointerEvent, PointerKind, PointerPhase,
+};
+use interface_kit::{
+    DrawContext, KitApp, KitParts, Pane, PanePlace, Panes, PanesResponse, PanesRoom, View, column,
+    component, panes, panes_place,
+};
+use reactive_values::{CheckSwitch, set_check_switch};
+
+use crate::support::pointer;
+use crate::view_tree::{at, frame_at, never_kept, state};
+
+const SHARES: [f64; 3] = [1.0, 1.0, 0.6];
+const NOTES: usize = 0;
+const MIDDLE: usize = 1;
+const INFO: usize = 2;
+
+#[derive(Debug)]
+enum Asked {
+    Show(usize),
+    JumpTo(usize),
+    LayOut(PanesRoom),
+}
+
+#[derive(Debug, Default)]
+struct Strip {
+    panes: Option<Panes>,
+    asked: Option<Asked>,
+    may_pan: bool,
+    responses: Vec<PanesResponse>,
+}
+
+type Model = Rc<RefCell<Strip>>;
+
+#[derive(Clone, Copy, Debug)]
+enum Action {
+    Finger(PointerEvent, HostTime),
+    Asked,
+}
+
+#[derive(Clone, Copy)]
+struct Values {
+    place: interface_kit::PanesPlace,
+}
+
+const fn room(width: f32) -> PanesRoom {
+    PanesRoom {
+        area: Size::new(width, 800.0),
+        reduce_motion: false,
+    }
+}
+
+fn make_values(model: &Model) -> Values {
+    let place = panes_place("strip shift");
+    model.borrow_mut().panes = Some(Panes::new(place, &SHARES, room(400.0), MIDDLE));
+    Values { place }
+}
+
+const fn stamp_values(_: &Model, _: &Values) {}
+
+fn apply(model: Model, action: Action) -> Model {
+    {
+        let mut strip = model.borrow_mut();
+        let may_pan = strip.may_pan;
+        let asked = strip.asked.take();
+        let Strip {
+            panes, responses, ..
+        } = &mut *strip;
+        let panes = panes.as_mut().expect("the panes are made at set-up");
+        match (action, asked) {
+            (Action::Finger(finger, time), _) => {
+                responses.push(panes.handle_finger(&finger, may_pan, time));
+            }
+            (Action::Asked, Some(Asked::Show(pane))) => panes.show(pane),
+            (Action::Asked, Some(Asked::JumpTo(pane))) => panes.jump_to(pane),
+            (Action::Asked, Some(Asked::LayOut(room))) => panes.lay_out(room),
+            (Action::Asked, None) => {}
+        }
+    }
+    model
+}
+
+fn other_events(_: &Model, event: &HostEvent) -> Option<Action> {
+    match &event.kind {
+        HostEventKind::Pointer(finger) => Some(Action::Finger(*finger, event.time)),
+        HostEventKind::Wake => Some(Action::Asked),
+        _ => None,
+    }
+}
+
+fn fill_pane(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: Colour::opaque(200, 200, 200),
+    });
+}
+
+fn pane_content(_: ()) -> View<Action> {
+    column(()).named("pane content").draw(fill_pane)
+}
+
+fn strip_of_panes(values: &Values) -> View<Action> {
+    panes(
+        values.place,
+        vec![
+            Pane {
+                name: "notes pane",
+                share: SHARES[NOTES],
+                view: component("notes", (), pane_content),
+            },
+            Pane {
+                name: "middle pane",
+                share: SHARES[MIDDLE],
+                view: component("middle", (), pane_content),
+            },
+            Pane {
+                name: "info pane",
+                share: SHARES[INFO],
+                view: component("info", (), pane_content),
+            },
+        ],
+    )
+}
+
+struct Run {
+    app: KitApp<Model, Values, Action>,
+    model: Model,
+}
+
+fn started() -> Run {
+    set_check_switch(CheckSwitch::On);
+    let model: Model = Rc::new(RefCell::new(Strip {
+        may_pan: true,
+        ..Strip::default()
+    }));
+    let mut app = KitApp::new(KitParts {
+        model: Rc::clone(&model),
+        make_values,
+        stamp_values,
+        root: strip_of_panes,
+        apply,
+        other_events,
+        keeps_last_frame: never_kept,
+    });
+    app.handle_event(at(
+        0,
+        HostEventKind::Started(state(Size::new(400.0, 800.0), 1.0)),
+    ));
+    app.draw_frame(frame_at(0));
+    Run { app, model }
+}
+
+impl Run {
+    fn finger(&mut self, phase: PointerPhase, x: f32, millis: u64) -> PanesResponse {
+        let event = pointer(PointerKind::Finger, phase, x, 300.0);
+        self.app
+            .handle_event(at(millis, HostEventKind::Pointer(event)));
+        self.model
+            .borrow_mut()
+            .responses
+            .pop()
+            .unwrap_or_default()
+    }
+
+    fn ask(&mut self, asked: Asked, millis: u64) {
+        self.model.borrow_mut().asked = Some(asked);
+        self.app.handle_event(at(millis, HostEventKind::Wake));
+    }
+
+    fn places(&self) -> Vec<PanePlace> {
+        self.model
+            .borrow()
+            .panes
+            .as_ref()
+            .map(Panes::places)
+            .unwrap_or_default()
+    }
+
+    fn middle_at(&mut self, millis: u64) -> f32 {
+        self.app.draw_frame(frame_at(millis));
+        (self.places()[MIDDLE].content.origin.x * 100.0).round() / 100.0
+    }
+
+    fn is_still(&self) -> bool {
+        self.model
+            .borrow()
+            .panes
+            .as_ref()
+            .is_some_and(Panes::is_still)
+    }
+}
+
+const fn rect(x: f32, width: f32) -> Rect {
+    Rect::new(Point::new(x, 0.0), Size::new(width, 800.0))
+}
+
+const fn place(content: Rect, shown: Rect) -> PanePlace {
+    PanePlace { content, shown }
+}
+
+#[test]
+fn the_panes_start_on_the_middle_pane_with_one_pane_left_of_it_and_the_narrower_one_right() {
+    let run = started();
+    assert_eq!(
+        run.places(),
+        vec![
+            place(rect(-400.0, 400.0), rect(0.0, 0.0)),
+            place(rect(0.0, 400.0), rect(0.0, 400.0)),
+            place(rect(400.0, 240.0), rect(400.0, 0.0)),
+        ]
+    );
+}
+
+#[test]
+fn a_pan_starts_once_the_finger_moves_twelve_sideways_and_the_panes_follow_it_from_there() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    let short = run.finger(PointerPhase::Move, 210.0, 10);
+    let started = run.finger(PointerPhase::Move, 220.0, 20);
+    assert_eq!((short.pan_started, started.pan_started), (false, true));
+    assert_eq!(run.middle_at(20), 0.0);
+    run.finger(PointerPhase::Move, 320.0, 40);
+    let places = run.places();
+    assert_eq!(places[NOTES].shown, rect(0.0, 100.0));
+    assert_eq!(places[MIDDLE].content, rect(100.0, 400.0));
+}
+
+#[test]
+fn a_slow_pan_let_go_goes_to_the_nearest_resting_place_on_the_settle() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    run.finger(PointerPhase::Move, 220.0, 20);
+    run.finger(PointerPhase::Move, 320.0, 40);
+    run.finger(PointerPhase::Move, 320.0, 300);
+    let up = run.finger(PointerPhase::Up, 320.0, 300);
+    assert_eq!(up.settled, Some(MIDDLE));
+    assert_eq!(run.middle_at(350), 77.25);
+    assert!(!run.is_still());
+    assert_eq!(run.middle_at(1300), 0.0);
+    assert!(run.is_still());
+}
+
+#[test]
+fn a_flick_goes_on_to_the_next_resting_place_at_the_fingers_speed() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.finger(PointerPhase::Move, 120.0, 10);
+    run.finger(PointerPhase::Move, 170.0, 30);
+    run.finger(PointerPhase::Move, 230.0, 50);
+    let up = run.finger(PointerPhase::Up, 230.0, 50);
+    assert_eq!(up.settled, Some(NOTES));
+    assert_eq!(run.middle_at(100), 236.97);
+}
+
+#[test]
+fn a_flick_faster_than_the_settle_would_carry_the_panes_does_not_shoot_past_its_goal() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 100.0, 0);
+    run.finger(PointerPhase::Move, 120.0, 10);
+    run.finger(PointerPhase::Move, 130.0, 30);
+    run.finger(PointerPhase::Move, 230.0, 40);
+    run.finger(PointerPhase::Up, 230.0, 40);
+    let middles: Vec<f32> = [50, 60, 90, 150, 400]
+        .into_iter()
+        .map(|millis| run.middle_at(millis))
+        .collect();
+    assert_eq!(middles, [194.58, 254.49, 348.29, 393.47, 400.0]);
+}
+
+#[test]
+fn a_pan_from_the_left_pane_goes_no_further_than_the_middle_one() {
+    let mut run = started();
+    run.ask(Asked::Show(NOTES), 0);
+    assert_eq!(run.middle_at(2000), 400.0);
+    run.finger(PointerPhase::Down, 300.0, 2000);
+    run.finger(PointerPhase::Move, 320.0, 2010);
+    assert_eq!(run.middle_at(2010), 400.0);
+    run.finger(PointerPhase::Move, -300.0, 2100);
+    assert_eq!(run.middle_at(2100), 0.0);
+}
+
+#[test]
+fn a_pan_from_the_narrower_pane_goes_no_further_than_the_middle_one() {
+    let mut run = started();
+    run.ask(Asked::Show(INFO), 0);
+    assert_eq!(run.middle_at(2000), -240.0);
+    let places = run.places();
+    assert_eq!(places[INFO].shown, rect(160.0, 240.0));
+    assert_eq!(places[MIDDLE].content, rect(-240.0, 400.0));
+    run.finger(PointerPhase::Down, 100.0, 2000);
+    run.finger(PointerPhase::Move, 80.0, 2010);
+    run.finger(PointerPhase::Move, 0.0, 2100);
+    assert_eq!(run.middle_at(2100), -240.0);
+    run.finger(PointerPhase::Move, 500.0, 2200);
+    assert_eq!(run.middle_at(2200), 0.0);
+}
+
+#[test]
+fn a_flick_against_the_end_of_its_reach_settles_there_from_rest() {
+    let mut run = started();
+    run.ask(Asked::Show(INFO), 0);
+    run.middle_at(2000);
+    run.finger(PointerPhase::Down, 100.0, 2000);
+    run.finger(PointerPhase::Move, 80.0, 2010);
+    run.finger(PointerPhase::Move, 40.0, 2020);
+    let up = run.finger(PointerPhase::Up, 40.0, 2020);
+    assert_eq!(up.settled, Some(INFO));
+    assert_eq!(run.middle_at(2030), -240.0);
+    assert!(run.is_still());
+}
+
+#[test]
+fn a_touch_while_the_panes_settle_holds_them_where_they_show_and_a_lift_without_a_pan_lets_them_settle_on()
+ {
+    let mut run = started();
+    run.ask(Asked::Show(NOTES), 0);
+    assert_eq!(run.middle_at(50), 91.01);
+    let down = run.finger(PointerPhase::Down, 200.0, 50);
+    assert!(!down.taken);
+    assert_eq!(run.middle_at(200), 91.01);
+    let up = run.finger(PointerPhase::Up, 200.0, 200);
+    assert_eq!(up.settled, None);
+    assert_eq!(run.middle_at(250), 161.31);
+    assert_eq!(run.middle_at(2000), 400.0);
+}
+
+#[test]
+fn a_touch_that_may_not_pan_moves_nothing_however_far_it_goes() {
+    let mut run = started();
+    run.model.borrow_mut().may_pan = false;
+    run.finger(PointerPhase::Down, 200.0, 0);
+    let moved = run.finger(PointerPhase::Move, 300.0, 20);
+    assert_eq!(moved, PanesResponse::default());
+    assert_eq!(run.middle_at(20), 0.0);
+}
+
+#[test]
+fn a_touch_that_goes_up_and_down_first_is_never_a_pan() {
+    let mut run = started();
+    run.finger(PointerPhase::Down, 200.0, 0);
+    let upright = pointer(PointerKind::Finger, PointerPhase::Move, 205.0, 320.0);
+    run.app
+        .handle_event(at(10, HostEventKind::Pointer(upright)));
+    let moved = run.finger(PointerPhase::Move, 300.0, 20);
+    assert!(!moved.pan_started);
+    assert_eq!(run.middle_at(20), 0.0);
+}
+
+#[test]
+fn showing_a_pane_moves_the_panes_to_its_resting_place_on_the_settle() {
+    let mut run = started();
+    run.ask(Asked::Show(INFO), 0);
+    assert_eq!(run.middle_at(50), -54.6);
+    run.ask(Asked::Show(MIDDLE), 50);
+    assert_eq!(run.middle_at(2000), 0.0);
+}
+
+#[test]
+fn jumping_to_a_pane_puts_the_panes_there_at_once() {
+    let mut run = started();
+    run.ask(Asked::JumpTo(NOTES), 0);
+    assert_eq!(run.middle_at(0), 400.0);
+    assert!(run.is_still());
+}
+
+#[test]
+fn a_new_width_puts_the_panes_at_their_resting_place_at_once() {
+    let mut run = started();
+    run.ask(Asked::Show(INFO), 0);
+    run.ask(Asked::LayOut(room(500.0)), 30);
+    assert_eq!(run.middle_at(30), -300.0);
+    assert_eq!(run.places()[INFO].content, rect(200.0, 300.0));
+}
+
+#[test]
+fn with_less_motion_a_pane_shows_at_once() {
+    let mut run = started();
+    run.ask(
+        Asked::LayOut(PanesRoom {
+            reduce_motion: true,
+            ..room(400.0)
+        }),
+        0,
+    );
+    run.ask(Asked::Show(NOTES), 0);
+    assert_eq!(run.middle_at(0), 400.0);
+}
+
+fn gather_layers(items: &DisplayList, layers: &mut Vec<(Vector, Layer)>) {
+    for item in items.items() {
+        if let DisplayItem::Group(Group {
+            offset,
+            layer,
+            items,
+            ..
+        }) = item
+        {
+            if let Some(layer) = layer {
+                layers.push((*offset, *layer));
+            }
+            gather_layers(items, layers);
+        }
+    }
+}
+
+fn pane_layers(frame: &Frame) -> Vec<(f32, u64, u64)> {
+    let mut layers = Vec::new();
+    gather_layers(&frame.display_list, &mut layers);
+    layers
+        .into_iter()
+        .skip(1)
+        .map(|(offset, layer)| (offset.x, layer.key, layer.content_number))
+        .collect()
+}
+
+fn frame(run: &mut Run, millis: u64) -> Frame {
+    run.app.draw_frame(frame_at(millis))
+}
+
+#[test]
+fn a_pan_moves_only_the_panes_group_offsets_keeping_their_keys_and_drawing_nothing_again_but_a_pane_coming_into_sight()
+ {
+    let mut run = started();
+    let before = pane_layers(&frame(&mut run, 10));
+    run.finger(PointerPhase::Down, 200.0, 20);
+    run.finger(PointerPhase::Move, 220.0, 30);
+    run.finger(PointerPhase::Move, 320.0, 40);
+    let into_sight = pane_layers(&frame(&mut run, 40));
+    let drawn_into_sight = run.app.drawn_again().to_vec();
+    run.finger(PointerPhase::Move, 340.0, 50);
+    let panned = pane_layers(&frame(&mut run, 50));
+    let drawn_while_panned = run.app.drawn_again().to_vec();
+    run.finger(PointerPhase::Up, 340.0, 300);
+    let settling = pane_layers(&frame(&mut run, 350));
+    let drawn_while_settling = run.app.drawn_again().to_vec();
+
+    let keys = |layers: &[(f32, u64, u64)]| -> Vec<u64> {
+        layers.iter().map(|(_, key, _)| *key).collect()
+    };
+    let numbers = |layers: &[(f32, u64, u64)]| -> Vec<u64> {
+        layers.iter().map(|(_, _, number)| *number).collect()
+    };
+    let offsets =
+        |layers: &[(f32, u64, u64)]| -> Vec<f32> { layers.iter().map(|(x, ..)| *x).collect() };
+    assert_eq!(keys(&into_sight), keys(&before));
+    assert_eq!(keys(&panned), keys(&before));
+    assert_eq!(keys(&settling), keys(&before));
+    assert_eq!(numbers(&panned), numbers(&into_sight));
+    assert_eq!(numbers(&settling), numbers(&into_sight));
+    assert_eq!(offsets(&before), [-400.0, 0.0, 400.0]);
+    assert_eq!(offsets(&into_sight), [-300.0, 100.0, 500.0]);
+    assert_eq!(offsets(&panned), [-280.0, 120.0, 520.0]);
+    assert_eq!(offsets(&settling), [-307.0, 93.0, 493.0]);
+    assert_eq!(drawn_into_sight, ["notes pane"]);
+    assert_eq!(drawn_while_panned, Vec::<String>::new());
+    assert_eq!(drawn_while_settling, Vec::<String>::new());
+}
+
+#[test]
+fn the_panes_ask_for_frames_only_while_they_move() {
+    let mut run = started();
+    run.ask(Asked::Show(NOTES), 0);
+    run.app.draw_frame(frame_at(100));
+    let mut requests = Vec::new();
+    run.app.drain_requests(&mut requests);
+    let moving = requests.contains(&host_contract::HostRequest::Frame);
+    run.app.draw_frame(frame_at(5000));
+    let mut requests = Vec::new();
+    run.app.drain_requests(&mut requests);
+    let resting = requests.contains(&host_contract::HostRequest::Frame);
+    assert_eq!((moving, resting), (true, false));
+}
