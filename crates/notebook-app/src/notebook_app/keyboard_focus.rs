@@ -1,6 +1,5 @@
 use host_contract::{
     EventOutcome, HitKind, HostRequest, HostTime, KeyEvent, PointerEvent, PointerPhase,
-    TextInputRequest,
 };
 use interface_kit::{ControlId, DescribesControls, FocusCause, opens_menu, presses_button};
 use notebook_editor::{Action, NamedAction, Sidebar};
@@ -95,6 +94,12 @@ impl NotebookApp {
         self.follow_keyboard_focus(before, time);
     }
 
+    pub(super) fn focus_notebook_view(&mut self, time: HostTime) {
+        let before = self.keyboard_focus.focused();
+        self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
+        self.follow_keyboard_focus(before, time);
+    }
+
     pub(super) fn follow_keyboard_focus(&mut self, before: ControlId, time: HostTime) {
         let focused = self.keyboard_focus.focused();
         if let Some(note_list) = self.sidebars.note_list.as_mut()
@@ -111,11 +116,8 @@ impl NotebookApp {
             self.apply_action(Action::FocusNotebookView(on_notebook_view), time);
             if on_notebook_view {
                 self.start_text_input();
-            } else if self.text_input_started {
-                self.end_composition_for_own_change();
-                self.text_input_started = false;
-                self.requests
-                    .push(HostRequest::TextInput(TextInputRequest::Stop));
+            } else {
+                self.end_composition_and_stop_text_input();
             }
         }
         self.follow_search_field_focus(before);
