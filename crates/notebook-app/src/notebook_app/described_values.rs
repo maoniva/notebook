@@ -43,17 +43,14 @@ impl ShellDescriptionValues {
 
     pub(super) fn new_note_control(self) -> View<AppNews> {
         described_view("new note control described", self.new_note_control)
-            .on_described_key(control_used_by_key_news)
     }
 
     pub(super) fn sidebars(self) -> View<AppNews> {
         described_view("sidebars described", self.sidebars)
-            .on_described_key(control_used_by_key_news)
     }
 
     pub(super) fn info_sidebar(self) -> View<AppNews> {
         described_view("info sidebar described", self.info_sidebar)
-            .on_described_key(control_used_by_key_news)
     }
 }
 
@@ -65,5 +62,6 @@ fn described_view(name: &'static str, described: Reactive<ControlDescriptions>) 
     column(Vec::new())
         .named(name)
         .describe_from(described)
+        .on_described_key(control_used_by_key_news)
         .style(WHOLE_AREA)
 }

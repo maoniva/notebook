@@ -40,7 +40,8 @@ pub fn control_used_by_key(
 
 impl NotebookShell {
     /// Does what a key does to `control`: opens a menu, makes a new note or shows or hides the notes sidebar, and draws
-    /// the keyboard's focus, which the shell draws until the kit's focus is the only one (#526).
+    /// the keyboard's focus, which the shell draws until the kit's focus is the only one (#526). A Note Actions id whose
+    /// note is gone does nothing, and the key, which the kit already took, goes no further.
     pub fn use_control_by_key(&mut self, control: ControlUsedByKey) {
         let time = self.last_event_time;
         match control {

@@ -534,6 +534,8 @@ describe them, and each sends the control the key used as an action of the app. 
 which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send
 one of them for a key without a closure. Until the shell's own focus goes (#526), the shell still marks its focus
 used when it carries out such a key, since it draws the focus ring from its own focus; #526 removes that call.
+Return or Space on the notes sidebar's New Note now does what a press on it does, ending a composition and keeping the
+note list in place, where the shell's focus code made a new note only.
 
 ## The frame
 
