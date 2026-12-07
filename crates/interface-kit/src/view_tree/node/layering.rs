@@ -175,7 +175,7 @@ impl<A: Clone + 'static> Node<A> {
         over_selection_from: Option<usize>,
     ) -> (Group, DisplayList) {
         let origin = Point::new(0.0, 0.0);
-        self.with_over_selection_aside(over_selection_from, |root, over_children| {
+        self.with_children_over_selection_aside(over_selection_from, |root, over_children| {
             let root_group = root.group(frame, origin, &mut LayerContent::new(origin));
             let mut over_selection = DisplayList::new();
             let mut over_content = LayerContent::new(origin);
@@ -190,9 +190,7 @@ impl<A: Clone + 'static> Node<A> {
         })
     }
 
-    /// Runs `run` on the root with its children from `over_selection_from` on, which draw over the selection, set
-    /// aside, and puts them back after.
-    fn with_over_selection_aside<R>(
+    fn with_children_over_selection_aside<R>(
         &mut self,
         over_selection_from: Option<usize>,
         run: impl FnOnce(&mut Self, &mut Vec<Self>) -> R,
@@ -278,7 +276,7 @@ impl<A: Clone + 'static> Node<A> {
         &mut self,
         over_selection_from: Option<usize>,
     ) -> Result<(), String> {
-        self.with_over_selection_aside(over_selection_from, |root, over_children| {
+        self.with_children_over_selection_aside(over_selection_from, |root, over_children| {
             root.check_layer_items(None).and_then(|()| {
                 over_children
                     .iter_mut()
