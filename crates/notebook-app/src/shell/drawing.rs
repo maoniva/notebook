@@ -77,7 +77,6 @@ impl NotebookShell {
 
     pub(super) fn draw_screen(&mut self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
-        let time = self.frame_time;
         match screen {
             Screen::NotebookView => self.draw_notebook_view(state, display_list),
             Screen::Sidebars => {
@@ -87,14 +86,12 @@ impl NotebookShell {
             }
             Screen::Toolbar => {}
             Screen::KeyboardFocus => {
-                if self.keyboard_focus.shows() && !self.any_dialog_shows() {
+                if self.keyboard_focus.shows() && !self.dialog_shows() {
                     let theme = super::toolbar::theme_for(state);
                     let controls = interface_kit::DescribesControls::control_descriptions(self);
                     self.keyboard_focus.draw(&controls, &theme, display_list);
                 }
             }
-            Screen::Menus => self.draw_open_menu(time, display_list),
-            Screen::Dialogs => self.draw_dialog(time, display_list),
             Screen::CoveredTop => {
                 draw_fade_under_covered_top(state, self.bounced_picture(state), display_list);
             }
@@ -167,7 +164,7 @@ impl NotebookShell {
             self.model.window_focused()
                 && self.model.notebook_view_focused()
                 && !self.list_drag.dragging.moves_blocks()
-                && !self.any_dialog_shows()
+                && !self.dialog_shows()
         })
     }
 

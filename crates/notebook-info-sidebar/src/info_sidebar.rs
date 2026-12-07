@@ -62,10 +62,7 @@ impl InfoSidebar {
     #[must_use]
     pub fn note_actions_button_id(&self, note: NoteId) -> Option<ControlId> {
         let header = self.headers.iter().find(|header| header.note == note)?;
-        Some(ControlId::new(
-            HEADER_CONTROL,
-            note_actions_part(header.number),
-        ))
+        Some(note_actions_button(header.number))
     }
 
     /// Describes each header as a group of its note's place in the notebook, inside `parent`, holding a button for
@@ -133,6 +130,10 @@ impl InfoSidebar {
         rect.overlap(self.clip)
             .unwrap_or_else(|| Rect::new(rect.origin, Size::new(0.0, 0.0)))
     }
+}
+
+pub const fn note_actions_button(number: usize) -> ControlId {
+    ControlId::new(HEADER_CONTROL, note_actions_part(number))
 }
 
 const fn note_actions_part(number: usize) -> u64 {

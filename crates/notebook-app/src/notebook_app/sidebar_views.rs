@@ -1,7 +1,9 @@
 use interface_kit::{
     Pane, PanesPlace, SidePanelsPlace, View, column, component, panes, side_panels,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
+use notebook_info_sidebar::{
+    HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
+};
 use notebook_notes_sidebar::{
     NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarButton,
     NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar,
@@ -88,6 +90,13 @@ impl SidebarValues {
             notes: self.info_sidebar_notes,
             dates_pressed: || AppNews::DatesPressed,
             note_actions_pressed: AppNews::NoteActionsPressed,
+            note_actions: NoteActionsEvents {
+                chosen: AppNews::NoteActionChose,
+                closed: || AppNews::NoteActionsClosed,
+                cancelled: || AppNews::WrittenDateCancelled,
+                day_set: AppNews::WrittenDaySet,
+                answered: AppNews::NoteActionsDialogAnswered,
+            },
         };
         component("info sidebar", props, info_sidebar).named("info sidebar views")
     }

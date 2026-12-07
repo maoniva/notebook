@@ -1,11 +1,12 @@
 use std::time::Duration;
 
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{ControlDescriptions, ControlId, MenuOpened};
+use interface_kit::{ControlDescriptions, ControlId};
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
-    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE,
+    HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteActionsShows, NoteTextOnScreen,
+    PIN_TOP_WITH_A_MOUSE,
 };
 use notebook_model::NoteId;
 
@@ -90,13 +91,21 @@ impl NotebookShell {
                 .strip
                 .is_some()
                 .then(|| self.bounced_picture(state).theme.paper),
+            note_actions: None,
         }
     }
 
     /// How the info sidebar shows, as its views draw it, as last placed for a frame.
     #[must_use]
-    pub const fn info_sidebar_look(&self) -> InfoSidebarLook {
-        self.sidebars.info_sidebar_look
+    pub fn info_sidebar_look(&self) -> InfoSidebarLook {
+        InfoSidebarLook {
+            note_actions: self.sidebars.note_actions.clone(),
+            ..self.sidebars.info_sidebar_look.clone()
+        }
+    }
+
+    pub(super) fn info_sidebar_shows(&self) -> bool {
+        self.info_sidebar_place().is_some_and(|place| place.shows())
     }
 
     /// The notes whose headers the info sidebar may show, where their text lies on screen, as last placed for a frame.
@@ -113,14 +122,7 @@ impl NotebookShell {
 
     /// Takes a press on the Note Actions button of `note`'s header, which opens the note's actions menu.
     pub fn press_note_actions(&mut self, note: NoteId) {
-        let time = self.last_event_time;
-        self.open_note_actions_menu(
-            note,
-            MenuOpened {
-                by_key: false,
-                time,
-            },
-        );
+        self.open_note_actions_menu(note, false);
     }
 
     pub(super) fn follow_dates_read(&mut self, before: DatesRead) {
@@ -155,12 +157,11 @@ impl NotebookShell {
         if let Some(info) = self.sidebars.info.as_ref() {
             info.describe(
                 ControlId::new("info sidebar", 0),
-                self.sidebars.note_actions.open_for(),
+                (self.sidebars.note_actions.as_ref())
+                    .filter(|open| !matches!(open.shows, NoteActionsShows::Dialog(_)))
+                    .map(|open| open.note),
                 descriptions,
             );
-            self.sidebars
-                .note_actions
-                .describe(|note| info.note_actions_button_id(note), descriptions);
         }
     }
 }

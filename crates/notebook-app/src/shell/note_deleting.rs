@@ -76,7 +76,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn note_summary(&self, note: NoteId) -> Option<&NoteSummary> {
+    pub(super) fn note_summary(&self, note: NoteId) -> Option<&NoteSummary> {
         self.library
             .notebook()?
             .notes
@@ -84,7 +84,7 @@ impl NotebookShell {
             .find(|summary| summary.id == note)
     }
 
-    fn delete_note(&mut self, note: NoteId, time: HostTime) {
+    pub(super) fn delete_note(&mut self, note: NoteId, time: HostTime) {
         self.take_note_out(note, time, |library, wall_time| {
             library.delete_note(note, wall_time)
         });

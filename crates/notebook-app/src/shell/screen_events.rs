@@ -18,15 +18,6 @@ pub const fn is_app_event(event: &HostEvent) -> bool {
 }
 
 impl NotebookShell {
-    pub(super) fn dialog_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
-        self.dialog_takes_event(event)
-    }
-
-    pub(super) fn menu_screen_takes(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.open_menu_takes_event(event)
-    }
-
     pub(super) fn keyboard_focus_screen_follows(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind {
             self.focus_follows_pointer(pointer, event.time);

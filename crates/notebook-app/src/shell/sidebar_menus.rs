@@ -1,6 +1,5 @@
-use drawing::DisplayList;
 use geometry::{Point, Rect};
-use host_contract::{EventOutcome, HostEvent, HostRequest, HostTime};
+use host_contract::HostRequest;
 use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
@@ -63,10 +62,6 @@ impl NotebookShell {
         } else {
             switcher.place(switcher_place, &mut self.fonts);
         }
-    }
-
-    pub(super) fn open_menu_takes_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.note_actions_take_event(event)
     }
 
     /// Carries out the item chosen in a menu of the notes sidebar, which closes it.
@@ -153,18 +148,7 @@ impl NotebookShell {
     }
 
     pub(super) fn close_open_menu(&mut self) {
-        let time = self.last_event_time;
-        if self.sidebars.note_actions.close(time) {
-            self.requests.push(HostRequest::Frame);
-        }
+        self.close_note_actions();
         self.forget_notes_sidebar_menus();
-    }
-
-    pub(super) fn open_menu_contains(&self, point: Point) -> bool {
-        self.sidebars.note_actions.contains(point)
-    }
-
-    pub(super) fn draw_open_menu(&self, time: HostTime, display_list: &mut DisplayList) {
-        self.sidebars.note_actions.draw(time, display_list);
     }
 }

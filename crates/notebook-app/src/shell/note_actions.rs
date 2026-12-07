@@ -1,89 +1,146 @@
-use geometry::{Point, Rect};
-use host_contract::{EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime};
-use interface_kit::{
-    ControlId, Dialog, DialogBody, DialogButton, DialogButtonKind, DialogContent, MenuOpened,
-};
+use host_contract::{HostRequest, HostTime, PointerKind};
+use interface_kit::{CalendarDay, DialogAnswer};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
-    NoteActionsChoice, NoteActionsOpening, NoteDates, written_date_calendar,
+    NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
+    WRITTEN_DATE_SET,
 };
 use notebook_model::NoteId;
+use notebook_notes_sidebar::{NoteDialogAsks, NotesSidebarDialog, NotesSidebarDialogAnswer};
 
 use super::NotebookShell;
-use super::dialogs::OpenDialog;
-use super::toolbar::theme_for;
-
-pub const CANCEL_BUTTON: u32 = 0;
-pub const SET_BUTTON: u32 = 1;
+use super::keyboard_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
-    pub(super) fn open_note_actions_menu(&mut self, note: NoteId, opened_by: MenuOpened) {
-        self.open_note_actions(note, opened_by, OpenedActions::Menu);
+    pub(super) fn open_note_actions_menu(&mut self, note: NoteId, by_key: bool) {
+        self.open_note_actions(note, by_key, OpenedActions::Menu);
     }
 
-    pub(super) fn open_note_actions_menu_by_key(&mut self, note: NoteId, time: HostTime) {
-        self.open_note_actions(note, MenuOpened { by_key: true, time }, OpenedActions::Menu);
+    /// Carries out the item chosen in a note's actions menu, which closes it.
+    pub fn choose_note_action(&mut self, item: NoteActionsItem) {
+        let Some(open) = self.sidebars.note_actions.as_ref() else {
+            return;
+        };
+        let note = open.note;
+        let by_key = matches!(&open.shows, NoteActionsShows::Menu(shown) if shown.by_key);
+        let time = self.last_event_time;
+        match item {
+            NoteActionsItem::SetWrittenDate => {
+                self.open_note_actions(note, by_key, OpenedActions::Calendar);
+            }
+            NoteActionsItem::ClearWrittenDate => {
+                self.sidebars.note_actions = None;
+                self.set_written_day(note, None, time);
+            }
+            NoteActionsItem::DeleteNote => {
+                self.sidebars.note_actions = None;
+                self.ask_before_deleting_from_note_actions(note, time);
+            }
+            NoteActionsItem::Date => {}
+        }
     }
 
-    pub(super) fn note_actions_take_event(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        let response = self
-            .sidebars
-            .note_actions
-            .take_event(event, &mut self.fonts)?;
-        if response.redraw {
+    /// Forgets a note's actions menu once it closed, unless a choice in it opened the calendar or a dialog.
+    pub fn close_note_actions_menu(&mut self) {
+        self.close_note_actions_showing(|shows| matches!(shows, NoteActionsShows::Menu(_)));
+    }
+
+    /// Forgets the calendar of a note's written day once it was cancelled.
+    pub fn cancel_written_date_calendar(&mut self) {
+        self.close_note_actions_showing(|shows| matches!(shows, NoteActionsShows::Calendar(_)));
+    }
+
+    pub(super) fn close_note_actions(&mut self) {
+        self.close_note_actions_showing(|shows| !matches!(shows, NoteActionsShows::Dialog(_)));
+    }
+
+    fn close_note_actions_showing(&mut self, closes: impl Fn(&NoteActionsShows) -> bool) {
+        if (self.sidebars.note_actions.as_ref()).is_some_and(|open| closes(&open.shows)) {
+            self.sidebars.note_actions = None;
             self.requests.push(HostRequest::Frame);
         }
-        if let Some((note, choice)) = response.choice {
-            let by_key = matches!(event.kind, HostEventKind::Key(_));
-            self.follow_note_actions_choice(
-                note,
-                choice,
-                MenuOpened {
-                    by_key,
-                    time: event.time,
-                },
-            );
-        }
-        response.taken.then_some(EventOutcome::Handled)
     }
 
-    fn follow_note_actions_choice(
-        &mut self,
-        note: NoteId,
-        choice: NoteActionsChoice,
-        opened_by: MenuOpened,
-    ) {
-        let time = opened_by.time;
-        let day = match choice {
-            NoteActionsChoice::SetWrittenDate => {
-                self.open_note_actions(note, opened_by, OpenedActions::Calendar);
-                return;
-            }
-            NoteActionsChoice::ClearWrittenDate => None,
-            NoteActionsChoice::WrittenDaySet(day) => Some(day),
-            NoteActionsChoice::DeleteNote => {
-                self.take_note_list_ask(notebook_notes_sidebar::NoteListAsk::Delete(note), time);
-                return;
-            }
+    /// Sets the written day the calendar of a note's actions set, which closes it.
+    pub fn set_written_day_from_calendar(&mut self, day: CalendarDay) {
+        let Some(open) = self.sidebars.note_actions.take() else {
+            return;
         };
+        let time = self.last_event_time;
+        self.set_written_day(open.note, Some(day.days_since_epoch()), time);
+    }
+
+    /// Carries out the answer of the dialog of a note's actions, which closes it.
+    pub fn answer_note_actions_dialog(&mut self, answer: &DialogAnswer) {
+        let Some(open) = self.sidebars.note_actions.take() else {
+            return;
+        };
+        let time = self.last_event_time;
+        if let Some(asks) = self.sidebars.note_actions_asks.take() {
+            let dialog = NotesSidebarDialog::note(asks);
+            if let Some(NotesSidebarDialogAnswer::Note(Some(asks))) = dialog.answer_of(answer) {
+                self.carry_out_note_dialog(&asks, time);
+            }
+        } else if let Some(day) = answer.day.filter(|_| answer.button == WRITTEN_DATE_SET) {
+            self.set_written_day(open.note, Some(day.days_since_epoch()), time);
+        }
+        if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
+            self.start_text_input();
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn forget_note_actions_of_header_gone(&mut self) {
+        let Some(note) = self.sidebars.note_actions.as_ref().map(|open| open.note) else {
+            return;
+        };
+        let header_shows = self.info_sidebar_shows()
+            && (self.sidebars.info.as_ref())
+                .is_some_and(|info| info.note_actions_button(note).is_some());
+        if !header_shows {
+            self.sidebars.note_actions = None;
+            self.sidebars.note_actions_asks = None;
+        }
+    }
+
+    fn set_written_day(&mut self, note: NoteId, day: Option<i32>, time: HostTime) {
         self.end_composition_for_own_change();
         self.apply_action(Action::SetWrittenDay { note, day }, time);
+        self.requests.push(HostRequest::Frame);
     }
 
-    fn open_note_actions(
-        &mut self,
-        note: NoteId,
-        MenuOpened { by_key, time }: MenuOpened,
-        opened: OpenedActions,
-    ) {
+    fn ask_before_deleting_from_note_actions(&mut self, note: NoteId, time: HostTime) {
+        let preview = self
+            .note_summary(note)
+            .map(|summary| summary.preview.clone());
+        match preview {
+            Some(Some(preview)) => {
+                let asks = NoteDialogAsks::Delete {
+                    note,
+                    preview: Some(preview),
+                };
+                self.end_composition_and_stop_text_input();
+                self.sidebars.note_actions = Some(NoteActionsOverlay {
+                    note,
+                    shows: NoteActionsShows::Dialog(NotesSidebarDialog::note(asks.clone()).content),
+                });
+                self.sidebars.note_actions_asks = Some(asks);
+                self.requests.push(HostRequest::Frame);
+            }
+            Some(None) => {
+                self.end_composition_for_own_change();
+                self.delete_note(note, time);
+            }
+            None => {}
+        }
+    }
+
+    fn open_note_actions(&mut self, note: NoteId, by_key: bool, opened: OpenedActions) {
         let Some(state) = self.host_state else {
             return;
         };
-        let Some(from) = self
-            .sidebars
-            .info
-            .as_ref()
-            .and_then(|info| info.note_actions_button(note))
+        let Some(from) =
+            (self.sidebars.info.as_ref()).and_then(|info| info.note_actions_button(note))
         else {
             return;
         };
@@ -98,80 +155,19 @@ impl NotebookShell {
         let opening = NoteActionsOpening {
             note,
             from,
-            within: Rect::new(Point::new(0.0, 0.0), state.area.size),
             by_key,
-            time,
-            now: self.wall_time(time),
-            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
+            now: self.wall_time(self.last_event_time),
         };
-        if opened == OpenedActions::Calendar
-            && state.abilities.primary_pointer == host_contract::PointerKind::Finger
-        {
-            self.show_written_date_dialog(&opening, dates);
-            return;
-        }
-        let actions = &mut self.sidebars.note_actions;
-        match opened {
-            OpenedActions::Menu => actions.open_menu(opening, dates, &mut self.fonts),
-            OpenedActions::Calendar => actions.open_calendar(opening, dates, &mut self.fonts),
-        }
-        self.requests.push(HostRequest::Frame);
-    }
-}
-
-impl NotebookShell {
-    fn show_written_date_dialog(&mut self, opening: &NoteActionsOpening, dates: NoteDates) {
-        let NoteActionsOpening {
-            note,
-            now,
-            theme,
-            time,
-            ..
-        } = *opening;
-        let content = DialogContent {
-            id: ControlId::new("written date dialog", 0),
-            title: "Written Date".to_owned(),
-            message: None,
-            body: DialogBody::Calendar(Box::new(written_date_calendar(dates, now))),
-            buttons: vec![
-                DialogButton {
-                    key: CANCEL_BUTTON,
-                    label: "Cancel".to_owned(),
-                    kind: DialogButtonKind::Cancel,
-                },
-                DialogButton {
-                    key: SET_BUTTON,
-                    label: "Set".to_owned(),
-                    kind: DialogButtonKind::Default,
-                },
-            ],
+        let overlay = match opened {
+            OpenedActions::Menu => NoteActionsOverlay::menu(opening, dates),
+            OpenedActions::Calendar if state.abilities.primary_pointer == PointerKind::Finger => {
+                self.end_composition_and_stop_text_input();
+                NoteActionsOverlay::written_date_dialog(opening, dates)
+            }
+            OpenedActions::Calendar => NoteActionsOverlay::calendar(opening, dates),
         };
-        let dialog = Dialog::show(content, theme, time);
-        self.show_dialog(OpenDialog::WrittenDate { note, dialog });
-    }
-
-    pub(super) fn take_written_date_answer(
-        &mut self,
-        note: NoteId,
-        day: Option<i32>,
-        time: HostTime,
-    ) {
-        if let Some(shown) = self.sidebars.open_dialog.as_mut() {
-            shown.dialog_mut().close(time);
-        }
-        if let Some(day) = day {
-            self.end_composition_for_own_change();
-            self.apply_action(
-                Action::SetWrittenDay {
-                    note,
-                    day: Some(day),
-                },
-                time,
-            );
-        }
-        if self.keyboard_focus.focused() == super::keyboard_focus::NOTEBOOK_VIEW {
-            self.start_text_input();
-        }
+        self.sidebars.note_actions = Some(overlay);
+        self.sidebars.note_actions_asks = None;
         self.requests.push(HostRequest::Frame);
     }
 }

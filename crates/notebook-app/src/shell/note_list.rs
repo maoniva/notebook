@@ -282,7 +282,6 @@ impl NotebookShell {
     }
 
     pub(super) fn advance_note_list(&mut self, time: HostTime) {
-        self.sidebars.note_actions.advance(time);
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
     }
 
@@ -457,7 +456,8 @@ fn note_list_rows<'a>(
 }
 
 impl NotebookShell {
-    /// Forgets a menu of the notes sidebar once the control it opened from has gone, as its views drop it then.
+    /// Forgets a menu, calendar or dialog of the sidebars once the control it opened from has gone, as its views drop
+    /// it then.
     pub fn forget_menus_of_openers_gone(&mut self) {
         let opener_shows = self
             .sidebars
@@ -481,6 +481,7 @@ impl NotebookShell {
             self.sidebars.note_row_menu = None;
         }
         self.forget_note_row_menu_of_row_gone();
+        self.forget_note_actions_of_header_gone();
     }
 
     fn notes_sidebar_dialog_opener_shows(&self, opener: NotesSidebarDialogOpener) -> bool {

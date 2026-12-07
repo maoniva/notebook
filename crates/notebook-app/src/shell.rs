@@ -28,7 +28,6 @@ mod caret;
 mod chrome_fading;
 mod clipboard;
 mod describing;
-mod dialogs;
 mod drawing;
 mod drawn_toolbar;
 mod editing;
@@ -332,13 +331,6 @@ impl NotebookShell {
     }
 
     fn offer_event_first(&mut self, event: &HostEvent) -> Option<EventOutcome> {
-        self.sidebars.dialog_time = self.sidebars.dialog_time.max(event.time);
-        if let Some(outcome) = self.dialog_takes_event(event) {
-            return Some(outcome);
-        }
-        if let Some(outcome) = self.open_menu_takes_event(event) {
-            return Some(outcome);
-        }
         self.take_scroller_move(event)
     }
 
@@ -348,7 +340,6 @@ impl NotebookShell {
         use_document: impl FnOnce(&mut dyn TextInputDocument) -> R,
     ) -> Option<R> {
         let document: Option<&mut dyn TextInputDocument> = match screen {
-            Screen::Dialogs => self.dialog_document(),
             Screen::NotebookView
                 if !self.dialog_shows()
                     && !self.search_field_has_focus()

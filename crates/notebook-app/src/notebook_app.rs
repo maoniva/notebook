@@ -9,11 +9,11 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts, Length,
-    PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column,
-    component, current_event_time, panes_place, shown_when, wrapped,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
+    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared,
+    column, component, current_event_time, panes_place, shown_when, wrapped,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
@@ -71,6 +71,11 @@ enum AppNews {
     SearchFinished(FieldEnd),
     DatesPressed,
     NoteActionsPressed(NoteId),
+    NoteActionChose(NoteActionsItem),
+    NoteActionsClosed,
+    WrittenDateCancelled,
+    WrittenDaySet(CalendarDay),
+    NoteActionsDialogAnswered(DialogAnswer),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -166,6 +171,13 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),
         AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
+        AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
+        AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),
+        AppNews::WrittenDateCancelled => shell.borrow_mut().cancel_written_date_calendar(),
+        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_day_from_calendar(day),
+        AppNews::NoteActionsDialogAnswered(answer) => {
+            shell.borrow_mut().answer_note_actions_dialog(&answer);
+        }
     }
     shell
 }
@@ -222,8 +234,6 @@ fn root(values: &RootValues) -> View<AppNews> {
         screen(Screen::Toolbar, values.shell),
         component("toolbar", values.toolbar.props(), toolbar_views),
         screen(Screen::KeyboardFocus, values.shell),
-        screen(Screen::Menus, values.shell),
-        screen(Screen::Dialogs, values.shell),
         screen(Screen::CoveredTop, values.shell),
     ])
     .named("notebook")

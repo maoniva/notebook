@@ -48,9 +48,7 @@ impl NotebookApp {
     /// The selection of the open dialog's text field while it has the focus, in UTF-8 bytes of its text.
     #[must_use]
     pub fn dialog_field_selection(&self) -> Option<InputSelection> {
-        self.kit
-            .focused_field_selection()
-            .or_else(|| self.shell().dialog_field_selection())
+        self.kit.focused_field_selection()
     }
 
     /// How far scrolling had moved the viewport through the notebook when the last frame was drawn, towards the end

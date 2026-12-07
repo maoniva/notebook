@@ -11,7 +11,6 @@ use super::NotebookShell;
 #[derive(Debug, Default)]
 pub struct ClipboardRequests {
     paste: Option<RequestId>,
-    pub(super) field_paste: Option<RequestId>,
     cut: Option<(RequestId, Selection)>,
 }
 
@@ -51,16 +50,6 @@ impl NotebookShell {
         time: HostTime,
     ) -> EventOutcome {
         if self.take_key_store_reply(id, &result) {
-            return EventOutcome::Handled;
-        }
-        if self.clipboard.field_paste == Some(id) {
-            self.clipboard.field_paste = None;
-            if let ServiceResult::ClipboardRead(content) = &result
-                && let Some(text) = content.plain_text()
-                && self.dialog_shows()
-            {
-                self.paste_into_dialog(text);
-            }
             return EventOutcome::Handled;
         }
         if self.take_clipboard_check(id, &result)

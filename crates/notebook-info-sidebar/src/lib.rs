@@ -10,6 +10,7 @@ mod header_places;
 mod headers;
 mod info_sidebar;
 mod note_actions;
+mod note_actions_views;
 mod theme;
 mod views;
 
@@ -18,8 +19,9 @@ pub use header_places::{HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers
 pub use headers::{HeaderNote, InfoSidebarLook};
 pub use info_sidebar::InfoSidebar;
 pub use note_actions::{
-    NoteActions, NoteActionsChoice, NoteActionsOpening, NoteActionsResponse, NoteDates,
-    written_date_calendar,
+    NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
+    WRITTEN_DATE_CANCEL, WRITTEN_DATE_SET, written_date_calendar,
 };
+pub use note_actions_views::NoteActionsEvents;
 pub use theme::{HEADER_HEIGHT, PIN_TOP_WITH_A_MOUSE};
 pub use views::{InfoSidebarProps, info_sidebar};

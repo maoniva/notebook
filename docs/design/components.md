@@ -176,8 +176,16 @@ own result. It holds exactly what its view shows.
   event opened the overlay: a row's menu is the row's, a button's dialog the button's. The overlay is laid out as a
   root of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`),
   described after the tree inside the control its opener is described in, and its leaves are told to close once
-  `shown` turns false; it is dropped once they are still. An overlay opened inside another overlay is not laid out
-  (`docs/not-yet.md`).
+  `shown` turns false; it is dropped once they are still. A view may own several overlays, such as a button's menu
+  and the dialog one of its items opens; the last of them open lies on top. A view a wrapped control describes, such
+  as the info sidebar's Note Actions button, names that control with `describe_in`, and its overlays are described
+  inside it. While an overlay takes the pointer, the views under it still follow where the pointer is for hovering. An
+  overlay opened inside another overlay is not laid out (`docs/not-yet.md`).
+- Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
+  dialogs over the switcher, the note order menu and Delete All over the note order button, a row's menu and its
+  Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
+  dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
 
 **The handle rule**, rule 27 of `docs/architecture.md`: screen code keeps a handle only in its own scope's closures,
 its props and its children, and screen code is functions. `cargo xtask check handle-escapes` reads the written types of
@@ -408,9 +416,9 @@ root that holds no wrapped control lies among the wrapped screens. So:
   `WrappedControl::follow_views` what the views describe and the control a view took the focus to, such as by a press.
 - As built (#334): the kit's focus follows the wrapped controls' again after it applies the actions an event sent, so
   that an action that moves the focus, such as a press on a note row, stops a view's text input in the same requests
-  as the wrapped control starts its own. A wrapped control may name a control no view holds, as the notebook names an
-  open dialog, which takes the host's text input without the focus, so that a focused view's text input stops while
-  the dialog shows. Since the kit's requests go to the host before the wrapped controls', a wrapped control whose focus
+  as the wrapped control starts its own. A dialog the notebook opens over one of its controls holds the host's
+  text input while it has a field, so the notebook leaves its own text input started for the field, as it does for the
+  search field, and stops it for a dialog without one. Since the kit's requests go to the host before the wrapped controls', a wrapped control whose focus
   moves onto a view's text field leaves the text input started for the field to start again, sending no stop of its
   own after the field's start.
 
@@ -607,8 +615,9 @@ by the ticket that builds it.
 - **The dialog** (#339): `dialog(content, DialogEvents { answered })` shows today's `Dialog` from a property of a
   `DialogContent`, centred over a scrim in the room the host leaves uncovered, and `dialog_checking(content, checked,
   problem, events)` asks `problem` what is wrong with its field's text against a property it reads, so a name already
-  taken is refused as it is typed. It takes every key and press while it shows, holds the host's text input while it
-  has a field, and sends `answered` with the button pressed, the field's text and the day.
+  taken is refused as it is typed. It takes every press, and every key but one that types text, which it leaves for
+  the host's text input to bring to its field, so a shortcut does nothing under it. It holds the host's text input
+  while it has a field, and sends `answered` with the button pressed, the field's text and the day.
 - **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows today's calendar panel from a
   property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which

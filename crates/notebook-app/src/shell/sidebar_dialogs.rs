@@ -1,6 +1,7 @@
 use host_contract::{HostRequest, HostTime};
 use interface_kit::{DialogAnswer, DialogBody, FocusCause};
 use notebook_editor::Action;
+use notebook_info_sidebar::NoteActionsShows;
 use notebook_notes_sidebar::{
     LibraryNotebooks, NoteDialogAsks, NotebookDialogAnswer, NotebookDialogKind,
     NotebookDialogScene, NotesSidebarDialog, NotesSidebarDialogAnswer,
@@ -10,8 +11,10 @@ use super::NotebookShell;
 use super::keyboard_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
-    pub(super) fn any_dialog_shows(&self) -> bool {
-        self.dialog_shows() || self.sidebars.notes_sidebar_dialog.is_some()
+    pub(super) fn dialog_shows(&self) -> bool {
+        self.sidebars.notes_sidebar_dialog.is_some()
+            || (self.sidebars.note_actions.as_ref())
+                .is_some_and(|open| matches!(open.shows, NoteActionsShows::Dialog(_)))
     }
 
     pub(super) fn open_notebook_dialog(&mut self, kind: NotebookDialogKind, time: HostTime) {

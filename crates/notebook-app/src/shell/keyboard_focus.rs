@@ -12,7 +12,6 @@ use super::NotebookShell;
 pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
-const OPEN_DIALOG: ControlId = ControlId::new("open dialog", 0);
 
 impl NotebookShell {
     pub(super) fn focus_takes_key(
@@ -57,7 +56,7 @@ impl NotebookShell {
             .and_then(|info| info.note_of_actions_button(focused));
         if let Some(note) = actions_of.filter(|_| opens_menu(key)) {
             self.keyboard_focus.key_used();
-            self.open_note_actions_menu_by_key(note, time);
+            self.open_note_actions_menu(note, true);
             return Some(EventOutcome::Handled);
         }
         let pressed = presses_button(key);
@@ -117,12 +116,8 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn focus_given_to_views(&self) -> ControlId {
-        if self.dialog_shows() {
-            OPEN_DIALOG
-        } else {
-            self.keyboard_focus.focused()
-        }
+    pub(super) const fn focus_given_to_views(&self) -> ControlId {
+        self.keyboard_focus.focused()
     }
 
     pub(super) fn follow_focus_of_views(&mut self, focused: ControlId) {
