@@ -520,7 +520,8 @@ by the ticket that builds it.
   `Pane`, and moves them all by the group offset of one animated value, the shift of `place`, a `PanesPlace` made with
   `panes_place(name)` while the app sets up its values. `Panes`, a plain type the app keeps, takes the finger's events
   and moves that value: set directly while the finger pans, let go at the finger's speed on `Motion::Settle`, and
-  settled on the nearest pane or the next one a flick reaches. A pan and a settle draw nothing again
+  settled on the pane nearest where a scroll's momentum would bring them to rest, at most one from where the pan
+  began (#513). A pan and a settle draw nothing again
   (`docs/design/sidebars.md`, "The two views").
 - **The side panels** (#336): `side_panels(place, left, middle, right)` lays out a left and a right panel and a middle
   part each at its size and moves each to where a property of `SidePanelsPlace` says it lies by its group's offset, in a
