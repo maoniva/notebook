@@ -302,7 +302,13 @@ fn record_app(scene: &AppScene, scroll_view: &UIScrollView, argument: &str) {
             .scroll_view()
             .and_then(|scroll_view| scroll_view.window())
             .map_or_else(|| "-".to_owned(), |window| caret_views_on_screen(&window));
-        format!("{} {carets}", text_reading(selection, shown))
+        let children = scene
+            .child_offsets()
+            .iter()
+            .map(|(name, offset)| format!("{}={offset:.3}", name.0))
+            .collect::<Vec<_>>()
+            .join(",");
+        format!("{} {carets} |{children}", text_reading(selection, shown))
     };
     record(scroll_view, argument, Box::new(reading));
 }
