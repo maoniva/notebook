@@ -183,7 +183,9 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect list numbers <n> <n> ...` | The numbers the last frame drew before its numbered items, top to bottom; `expect list numbers none` when it drew none |
 | `expect frame like <name>` | The last frame, drawn into pixels at scale 1, one image pixel per pixel, is the stored image `<name>` by the rule under "Stored images"; it fails at a scene's other scale, where the device pixel expectations are the check |
 | `expect drawing again gives the same frame` | The app draws a frame again, as `force frame` does, and it is the same as the frame drawn before it, pixel for pixel: with nothing changed between them, drawing only reads (#97). It compares the two frames' images, on the test host and on the script driver, so a change in the display list that draws the same pixels passes it. |
-| `expect over the selection like <name>` | What the last frame gave to go over the platform's selection (`Frame::over_selection`), drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; it fails on a host that draws its frames on one layer |
+| `expect over the selection like <name>` | What the last frame draws after its slot for the platform's selection views, the stretches a host draws over those views, drawn alone into pixels that are clear everywhere else, is the stored image `<name>`; clear for a frame with no such slot, and it fails on a host that draws its frames on one layer |
+| `expect slots <view> at <x> <y> <w> by <h>, ...`, `expect no slot` | The platform view slots the last frame's display list holds, as the host recorded them, in drawing order: each by its view, `selection views` or `paste control`, and the rectangle it gives the view in the app area; or that it holds none |
+| `expect surfaces <n>` | How many surfaces the last frame is drawn onto, as the iOS host draws it: 1 under the platform's selection views, and 2 when the frame has a slot for them and draws something after it; 1 for a frame with no slot |
 | `expect caret at note <n> block <n> offset <n>` | The selection is a caret at that text position: the block named by the number of its note in the notebook and its number in the note, both from 1, and the text offset in UTF-8 bytes |
 | `expect selection from <position> to <position>` | The selection runs from that selection anchor to that selection head, each written as `note <n> block <n> offset <n>` as in `expect caret at` |
 | `expect blocks loaded from note <n> block <n> to note <n> block <n>` | Every block of the library from the first named through the second, in notebook order, is loaded; with `and no others` after it, no other block is loaded either |
@@ -223,7 +225,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect toolbar opacity <n>` | How opaque the last frame drew the toolbar as it comes and goes, from 0 for not drawn to 255 for drawn whole |
 | `expect toolbar scale <f> about <x> <y>` | How the last frame scaled the toolbar as it grows in or shrinks away with a finger: by `f`, to four decimal places, 1 at its whole size, about that point of the app area; it fails on a frame that draws no toolbar |
 | `expect toolbar controls <action>, <action> ...` | The controls in the row of the toolbar the last frame drew, scrolled into the bar or not, from the leading end, each by its name (the name of its action, `list next <kind>` for the list control with the kind a press gives next, or `more`), with `on` after it when it was shown on and `disabled` when it could not be pressed, as in `cut, bold on, list next numbered, undo disabled` |
-| `expect paste control at <x> <y> <w> by <h> clipped to <x> <y> <w> by <h> rounded <r>`, `expect no paste control` | Where the last frame named the platform's paste control (`Frame::paste_control`): its whole rectangle, and the rectangle that clips it with the radius of its corners; or that it named none |
+| `expect paste control at <x> <y> <w> by <h> clipped to <x> <y> <w> by <h> rounded <r>`, `expect no paste control` | Where the last frame's slot for the platform's paste control lays it: its whole rectangle, and the rectangle that clips it with the radius of its corners; or that it named none |
 | `expect paste control opacity <n> taking presses`, `... taking no presses` | How opaque the last frame named the platform's paste control, from 0 to 255, as the toolbar comes and goes, and whether it takes presses |
 | `expect paste control scale <f> about <x> <y>` | How the last frame named the platform's paste control scaled as the toolbar grows in or shrinks away: by `f`, to four decimal places, about that point of the app area |
 | `expect paste control ink <r> <g> <b> <a> on <r> <g> <b> <a>` | The colours the last frame named for the platform's paste control's word and for behind it, each as red, green, blue and alpha from 0 to 255 |
@@ -327,7 +329,7 @@ each for a reason `docs/not-yet.md` gives, and those that read a record of a sta
 function and record.
 
 The reading, `notebook_test_support::drawn_items`, turns the frame into a flat list of drawn items in drawing order:
-the display list, then `Frame::over_selection`, which the test host draws after it. It goes down into every clip,
+the display list, slots and all, which draw nothing. It goes down into every clip,
 fade and scaling, and each item comes out as a host would show it: in the app area's coordinates, scaled by every
 scaling around it, cut to every clip around it (an item wholly outside one is left out), and with the opacity of
 every fade around it multiplied into its colour's alpha (an item that ends up clear is left out). Each item is one of

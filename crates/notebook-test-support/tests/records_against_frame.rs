@@ -78,7 +78,6 @@ fn items_changed(
 fn frame_changed(frame: &Frame, change: fn(&DisplayItem) -> Option<DisplayItem>) -> Frame {
     Frame {
         display_list: items_changed(&frame.display_list, change),
-        over_selection: items_changed(&frame.over_selection, change),
         ..frame.clone()
     }
 }

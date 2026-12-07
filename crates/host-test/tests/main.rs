@@ -5,6 +5,7 @@ mod key_store;
 mod moving_rectangle;
 mod recording_app;
 mod requests;
+mod slots;
 mod text_input;
 mod thread_wakes;
 mod time;

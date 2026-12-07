@@ -63,6 +63,7 @@ impl<'list> Walk<'list> {
                     self.visit(items);
                     self.around.pop();
                 }
+                DisplayItem::PlatformViewSlot(_) => {}
                 drawn => self.keep_if_new(drawn),
             }
         }
@@ -128,7 +129,9 @@ fn rough_bounds(drawn: &DisplayItem) -> Option<Rect> {
                 PathStep::CubicTo(first, second, end) => vec![first, second, end],
             })
             .collect(),
-        DisplayItem::Clip { .. } | DisplayItem::Group(_) => Vec::new(),
+        DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => {
+            Vec::new()
+        }
     };
     let left = points.iter().map(|point| point.x).reduce(f32::min)?;
     let top = points.iter().map(|point| point.y).reduce(f32::min)?;

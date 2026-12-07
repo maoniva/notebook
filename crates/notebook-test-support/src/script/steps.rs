@@ -30,6 +30,7 @@ use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
+use crate::script::slot_steps::SLOT_STEPS;
 use crate::script::sync_steps::{SYNC_STEPS, SyncStep};
 use crate::script::toolbar_steps::{TOOLBAR_STEPS, ToolbarStep};
 use crate::script::touch_steps::{TOUCH_STEPS, TouchStep};
@@ -388,6 +389,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         CONTROL_STEPS,
         WINDOW_STEPS,
         TOOLBAR_STEPS,
+        SLOT_STEPS,
         HAPTIC_STEPS,
         TOUCH_STEPS,
         SCROLLER_STEPS,

@@ -162,7 +162,6 @@ impl<B: 'static> View<B> {
                 .collect(),
             leaf: self.leaf.map(|leaf| leaf_across(leaf, map)),
             wrapped: self.wrapped,
-            selection_side: self.selection_side,
             looks: self.looks,
             press: self.press.map(|sent| map.sent(sent)),
             haptic_on_press: self.haptic_on_press,

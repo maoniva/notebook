@@ -3,7 +3,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
@@ -12,16 +11,17 @@ use host_contract::{
     TextInputRequest, ThreadWaker, WindowPlace,
 };
 
-use host_shared::{FirstUse, WarmUp};
-
 use crate::TestKeyStore;
 
 mod key_store;
 mod menu_bar;
 mod scrollers;
+mod slots_laid;
+mod warming_up;
 mod window_sizing;
 
 pub use scrollers::PLATFORM_WHEEL_LINE;
+use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::WindowSizing;
 
@@ -48,6 +48,7 @@ pub struct TestHost<A: App> {
     frame_wanted: bool,
     wake_at: Option<HostTime>,
     last_frame: Option<Frame>,
+    slots_laid: SlotsLaid,
     pressed_keys: HashSet<Key>,
     pub(crate) text_input_content_type: Option<InputContentType>,
     pub(crate) changing_document: bool,
@@ -85,6 +86,7 @@ impl<A: App> TestHost<A> {
             frame_wanted: false,
             wake_at: None,
             last_frame: None,
+            slots_laid: SlotsLaid::default(),
             pressed_keys: HashSet::new(),
             text_input_content_type: None,
             changing_document: false,
@@ -336,26 +338,6 @@ impl<A: App> TestHost<A> {
         self.draw_frame()
     }
 
-    /// Runs a warm-up as a real host does once its first frame is presented and the app is idle
-    /// (`host_shared::WarmUp`), drawing a frame first if none was drawn yet, and gives the display lists the app warms
-    /// up with, in order. The test host has no renderer to warm up, so they are only given back.
-    pub fn warm_up(&mut self) -> Vec<DisplayList> {
-        if self.last_frame.is_none() {
-            self.draw_frame();
-        }
-        let mut warm_up = WarmUp::new(&FirstUse {
-            warm_up: true,
-            keep_pipelines: false,
-        });
-        warm_up.frame_presented();
-        let mut display_lists = Vec::new();
-        while let Some((_, display_list)) = warm_up.next_display_list(&mut self.app) {
-            display_lists.push(display_list);
-        }
-        self.take_app_requests();
-        display_lists
-    }
-
     /// The last frame drawn, if any.
     pub const fn last_frame(&self) -> Option<&Frame> {
         self.last_frame.as_ref()
@@ -373,6 +355,7 @@ impl<A: App> TestHost<A> {
             self.state.area.size,
             self.state.area.scale
         );
+        self.slots_laid = SlotsLaid::of(&frame, self.state);
         self.last_frame.insert(frame)
     }
 

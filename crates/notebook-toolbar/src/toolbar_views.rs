@@ -2,7 +2,7 @@ use geometry::Point;
 use host_contract::PlatformPasteControl;
 use interface_kit::{
     BarComing, BarMotion, GroupNumbers, Length, PlacedRow, Placing, Style, View, animation_with,
-    bar_group_numbers, bar_row, column, paste_control_place,
+    bar_group_numbers, bar_row, column, paste_control_slot,
 };
 use reactive_values::Reactive;
 
@@ -61,7 +61,7 @@ pub fn toolbar_views<A: 'static>(props: ToolbarProps) -> View<A> {
         )
         .named("toolbar animation")
         .style(AT_THE_APP_AREA_ORIGIN),
-        paste_control_place(props.paste_control),
+        paste_control_slot(props.paste_control),
     ))
     .style(AT_THE_APP_AREA_ORIGIN)
 }

@@ -23,9 +23,7 @@ pub fn first_row_drawn(frame: &Frame, row_fill: Colour, row_shadow: Colour) -> O
         placing: Placing::app_area(whole_area),
         scaling: Scaling::NONE,
     };
-    [&frame.display_list, &frame.over_selection]
-        .into_iter()
-        .find_map(|list| find_row(list, around, row_fill, row_shadow))
+    find_row(&frame.display_list, around, row_fill, row_shadow)
 }
 
 #[derive(Clone, Copy)]

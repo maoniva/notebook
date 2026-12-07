@@ -170,6 +170,7 @@ impl KindsOfItem {
                     }
                     self.note(&group.items);
                 }
+                DisplayItem::PlatformViewSlot(_) => {}
             }
         }
     }

@@ -7,7 +7,6 @@ use host_contract::{
 use crate::describing::ControlId;
 use crate::describing::moved_to_place;
 use crate::view_tree::node::Node;
-use crate::view_tree::view::SelectionSide;
 use crate::view_tree::wrapped::{ViewsSeen, WrappedControl};
 
 impl<A: Clone + 'static> Node<A> {
@@ -108,13 +107,6 @@ impl<A: Clone + 'static> Node<A> {
             .as_ref()
             .and_then(|wrapped| wrapped.keyboard_focus())
             .or_else(|| self.children.iter().find_map(Self::wrapped_focus))
-    }
-
-    /// The place among the children of the first child marked to draw over the selection, if any.
-    pub fn first_child_over_selection(&self) -> Option<usize> {
-        self.children
-            .iter()
-            .position(|child| child.selection_side == SelectionSide::Over)
     }
 
     /// The platform paste control of the first view, in tree order, that places one.

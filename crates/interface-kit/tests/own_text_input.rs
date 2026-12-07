@@ -11,7 +11,7 @@ use interface_kit::{DrawContext, Leaf, View, column, leaf};
 use crate::view_tree::{Action, Values, sized, started_app};
 
 #[derive(Default)]
-struct OneWord {
+pub struct OneWord {
     written: String,
 }
 
@@ -67,9 +67,9 @@ impl TextInputDocument for OneWord {
     fn set_selection(&mut self, _: InputSelection) {}
 }
 
-struct OwnInputHolder {
-    holds: Cell<bool>,
-    document: RefCell<OneWord>,
+pub struct OwnInputHolder {
+    pub holds: Cell<bool>,
+    pub document: RefCell<OneWord>,
 }
 
 impl Leaf<Action> for OwnInputHolder {

@@ -329,6 +329,7 @@ impl ScriptRun {
             Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
             Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
+            Expectation::Slots(_) | Expectation::Surfaces(_) => self.check_slots_laid(step),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
             Expectation::Caret(position) => self.check_caret(*position),

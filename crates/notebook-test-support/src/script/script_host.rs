@@ -335,7 +335,18 @@ pub trait ScriptHost {
         Err("this host's keyboard floats no caret".to_owned())
     }
 
-    /// Where the last frame named the platform's paste control, or an error for a host that cannot tell.
+    /// The platform view slots of the last frame, each in the app area, and how many surfaces the host draws it onto,
+    /// as the host recorded them.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot tell.
+    fn slots_laid(&self) -> Result<crate::script::LaidSlots, String> {
+        Err("this host cannot tell where the last frame's platform view slots sit".to_owned())
+    }
+
+    /// The platform's paste control as the last frame's slot for it lays it, if it has one, or an error for a host
+    /// that cannot tell.
     ///
     /// # Errors
     ///
@@ -344,7 +355,7 @@ pub trait ScriptHost {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
-    /// Presses the platform's own paste control the last frame named, which comes to the app as the platform's paste
+    /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's paste
     /// command.
     ///
     /// # Errors

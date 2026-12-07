@@ -269,8 +269,18 @@ impl ScriptHost for TestHost<NotebookApp> {
         Ok(self.send_keyboard_caret_float(started))
     }
 
+    fn slots_laid(&self) -> Result<crate::script::LaidSlots, String> {
+        if self.last_frame().is_none() {
+            return Err("no frame has been drawn".to_owned());
+        }
+        Ok(crate::script::LaidSlots {
+            slots: self.last_slots().to_vec(),
+            surfaces: self.last_surfaces_drawn(),
+        })
+    }
+
     fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
-        Ok(self.last_frame().and_then(|frame| frame.paste_control))
+        Ok(self.last_paste_control_slot())
     }
 
     fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {

@@ -317,10 +317,9 @@ side panels' middle part is still empty, it is set up under every other screen a
 coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a wrapped screen of its
-own after the strip, where the root's split over the platform's selection falls, so the fade stays over the
-platform's selection while the leaf lies under it. The sidebars screen and the strip's side panes lie under the
-platform's selection too, which is harmless while the panes lie beside the notebook view and the selection lies on
-it, and lasts until the selection views are a slot after the leaf's content layer (#341).
+own after the strip. On a host that draws the selection, the slot of its selection views follows the leaf's content
+layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
+it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own.
 
 It holds the notebook's text input document, answered in its own coordinates. One vector of the shell's,
 `notebook_view_place`, the strip's shift and the scroller's fraction, takes the app area to the leaf's coordinates, and
@@ -430,10 +429,12 @@ state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control 
 - `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
   while a far place is read (ADR 0013).
   A kept frame skips the focus ring's drawing, the check switch's pass and the wrapped controls' wish for another frame.
-- `View::draws_over_selection` marks the child of the root from which the views draw over the selection: on a host
-  that draws the selection, the root's group holds the children before it, and `Frame::over_selection` holds the
-  groups of it and those after it.
-- `Frame::paste_control` is the first that a view places, in tree order, through the leaf trait's `paste_control`.
+- On a host that draws the selection, the view of the leaf whose text input document the kit lends the host, the
+  focused leaf that holds one or else a leaf that holds its own, is followed in its parent's group by the slot of the
+  platform's selection views, at the view's laid-out place less its group numbers' offset, clipped to what of it
+  shows. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
+- On a host whose paste control is the platform's, the slot of the paste control that the first view in tree order
+  places, through the leaf trait's `paste_control`, ends the root's list, after every overlay.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
@@ -541,8 +542,12 @@ phone's strip, and come before the list in the focus order.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
-- **Slots.** A platform view slot names a view the host owns, where it goes and what clips it. A view whose subtree
-  holds a slot gets no layer group; the root is the one layer group that may hold slots.
+- **Slots.** A platform view slot names a view the host owns, where it goes and what clips it (#341). A view whose
+  group holds a slot gets no layer group, even when it declares one: the kit adds what its layer would have added up
+  to, its stamps, its wrapped controls' drawing and what it covers, to the layer around it, and the layers inside it
+  stay. The root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
+  the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
+  as no fade or scaling lies around a text holder or the root's end.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).
@@ -646,9 +651,11 @@ by the ticket that builds it.
   origin and where its top left corner goes, laid there at the row's size, or at no size drawing nothing for `None`.
   Its drawing reads only the row, compared by how each control looks. It draws; the row's input stays with its user
   while the old controls stay (`docs/not-yet.md`).
-- **The paste control's place** (#337): `paste_control_place(place)`, a leaf of no size that puts the platform's paste
-  control where a property says into `Frame::paste_control`, through the leaf trait's `paste_control`, the first such
-  view in tree order that gives one, until the platform views are slots (#341).
+- **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
+  the platform's paste control where a property says, on a host whose paste control is the platform's, through the
+  leaf trait's `paste_control`: the first such view in tree order that gives one. The slot goes at the end of the
+  root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
+  that fades or scales.
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows today's `Menu` from a property of a
   `MenuShown`: its content, where it opens from and whether a key opened it. It is meant as an overlay: it opens once,
   when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is

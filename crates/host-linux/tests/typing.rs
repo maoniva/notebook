@@ -74,8 +74,6 @@ impl App for TypingApp {
             size: geometry::Size::new(800.0, 600.0),
             scale: geometry::Scale(1.0),
             display_list: DisplayList::default(),
-            paste_control: None,
-            over_selection: DisplayList::new(),
         }
     }
 

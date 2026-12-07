@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList, Group, Layer};
+use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
 use geometry::{Point, Rect, Size, Vector};
 use reactive_values::{Readable, revision};
 
@@ -33,6 +33,12 @@ pub struct NodeLayering {
     content_number_before: Option<u64>,
     last_drawn: Option<LastDrawn>,
     checked: Option<CheckedItems>,
+}
+
+#[derive(Clone, Copy)]
+struct GroupParent {
+    in_layer: Point,
+    drawn: Point,
 }
 
 #[derive(PartialEq)]
@@ -163,6 +169,11 @@ impl<A: Clone + 'static> Node<A> {
             .as_ref()
             .map(LastDrawn::content_number);
         let covered = own.covered_rect();
+        if group.items.holds_slot() && self.layering.kind != Some(LayerKind::Root) {
+            content.take_in(&own, place_in_layer);
+            self.layering.last_drawn = Some(own.into_last_drawn(content_number));
+            return group;
+        }
         self.layering.last_drawn = Some(own.into_last_drawn(content_number));
         group.layered(Layer {
             key: self.path,
@@ -171,40 +182,45 @@ impl<A: Clone + 'static> Node<A> {
         })
     }
 
-    /// The root's group, and the frame's `over_selection` with the groups of the children from `over_selection_from`
-    /// on, drawn as if they were in the root's group, which they are left out of.
-    pub fn root_groups(
+    fn push_group_and_selection_views_slot(
         &mut self,
         frame: &FrameDrawing,
-        over_selection_from: Option<usize>,
-    ) -> (Group, DisplayList) {
-        let origin = Point::new(0.0, 0.0);
-        self.with_children_over_selection_aside(over_selection_from, |root, over_children| {
-            let root_group = root.group(frame, origin, &mut LayerContent::new(origin));
-            let mut over_selection = DisplayList::new();
-            let mut over_content = LayerContent::new(origin);
-            for child in over_children {
-                over_selection.push(DisplayItem::Group(child.group(
-                    frame,
-                    origin,
-                    &mut over_content,
-                )));
-            }
-            (root_group, over_selection)
-        })
+        parent: GroupParent,
+        content: &mut LayerContent,
+        items: &mut DisplayList,
+    ) {
+        items.push(DisplayItem::Group(self.group(
+            frame,
+            parent.in_layer,
+            content,
+        )));
+        let holds_selection = frame.selection_views_leaf.is_some_and(|holder| {
+            self.leaf
+                .as_ref()
+                .is_some_and(|leaf| std::ptr::addr_eq(Rc::as_ptr(leaf), holder))
+        });
+        if !holds_selection {
+            return;
+        }
+        let offset = self.layering.group_numbers_now.offset;
+        let laid_out = self.rect.moved_by(Vector::new(-offset.x, -offset.y));
+        let shown = laid_out
+            .overlap(frame.shown_area)
+            .unwrap_or_else(|| Rect::new(laid_out.origin, Size::new(0.0, 0.0)));
+        let from_parent = Vector::new(-parent.drawn.x, -parent.drawn.y);
+        items.push(DisplayItem::PlatformViewSlot(
+            PlatformViewSlot::SelectionViews(ClippedPlace {
+                rect: laid_out.moved_by(from_parent),
+                clip: shown.moved_by(from_parent),
+                clip_corner_radius: 0.0,
+            }),
+        ));
     }
 
-    fn with_children_over_selection_aside<R>(
-        &mut self,
-        over_selection_from: Option<usize>,
-        run: impl FnOnce(&mut Self, &mut Vec<Self>) -> R,
-    ) -> R {
-        let mut over_children = over_selection_from
-            .map(|from| self.children.split_off(from))
-            .unwrap_or_default();
-        let result = run(self, &mut over_children);
-        self.children.append(&mut over_children);
-        result
+    /// The root's group.
+    pub fn root_group(&mut self, frame: &FrameDrawing) -> Group {
+        let origin = Point::new(0.0, 0.0);
+        self.group(frame, origin, &mut LayerContent::new(origin))
     }
 
     fn group_in_content(&mut self, frame: &FrameDrawing, content: &mut LayerContent) -> Group {
@@ -235,58 +251,50 @@ impl<A: Clone + 'static> Node<A> {
         if !items.items().is_empty() {
             content.cover(Rect::new(place_in_content, self.rect.size));
         }
-        if self.clips_children() {
-            let clipped = FrameDrawing {
-                shown_area: shown_area
-                    .overlap(self.rect)
-                    .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0))),
-                ..*frame
-            };
-            let mut clipped_items = DisplayList::new();
-            for child in &mut self.children {
-                clipped_items.push(DisplayItem::Group(child.group(
-                    &clipped,
-                    place_in_content,
-                    content,
-                )));
-            }
-            items.push(DisplayItem::Clip {
-                rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
-                corner_radius: 0.0,
-                items: clipped_items,
-            });
-        } else {
-            for child in &mut self.children {
-                items.push(DisplayItem::Group(child.group(
-                    frame,
-                    place_in_content,
-                    content,
-                )));
-            }
-        }
+        self.push_children_groups(frame, content, &mut items);
         Group::new(items)
             .scaled(self.layering.group_numbers_now.scaling)
             .turned(self.layering.group_numbers_now.turn)
             .faded(self.layering.group_numbers_now.opacity)
     }
 
-    /// The item check from the root, whose children from `over_selection_from` on are drawn over the selection, in
-    /// no layer of the root's, and checked only in the layers they declare.
-    ///
-    /// # Errors
-    ///
-    /// The first view, in tree order, whose items or place differ, named with its layer.
-    pub fn check_root_layer_items(
+    fn push_children_groups(
         &mut self,
-        over_selection_from: Option<usize>,
-    ) -> Result<(), String> {
-        self.with_children_over_selection_aside(over_selection_from, |root, over_children| {
-            root.check_layer_items(None).and_then(|()| {
-                over_children
-                    .iter_mut()
-                    .try_for_each(|child| child.check_layer_items(None))
-            })
-        })
+        frame: &FrameDrawing,
+        content: &mut LayerContent,
+        items: &mut DisplayList,
+    ) {
+        let parent = GroupParent {
+            in_layer: self.layering.place_in_content,
+            drawn: self.drawn_place,
+        };
+        if !self.clips_children() {
+            for child in &mut self.children {
+                child.push_group_and_selection_views_slot(frame, parent, content, items);
+            }
+            return;
+        }
+        let clipped = FrameDrawing {
+            shown_area: frame
+                .shown_area
+                .overlap(self.rect)
+                .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0))),
+            ..*frame
+        };
+        let mut clipped_items = DisplayList::new();
+        for child in &mut self.children {
+            child.push_group_and_selection_views_slot(
+                &clipped,
+                parent,
+                content,
+                &mut clipped_items,
+            );
+        }
+        items.push(DisplayItem::Clip {
+            rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
+            corner_radius: 0.0,
+            items: clipped_items,
+        });
     }
 
     /// The item check: for each view that shows inside a layer whose content number is the last frame's, its items,

@@ -125,6 +125,13 @@ pub fn started_app(
     size: Size,
     scale: f32,
 ) -> KitApp<Model, Values, Action> {
+    started_app_on(root, state(size, scale))
+}
+
+pub fn started_app_on(
+    root: fn(&Values) -> View<Action>,
+    host_state: HostState,
+) -> KitApp<Model, Values, Action> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Model {
@@ -139,7 +146,7 @@ pub fn started_app(
         other_events: no_other_events,
         keeps_last_frame: never_kept,
     });
-    app.handle_event(at(0, HostEventKind::Started(state(size, scale))));
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
     app
 }
 

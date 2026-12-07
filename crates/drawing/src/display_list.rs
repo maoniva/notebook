@@ -1,18 +1,25 @@
 use geometry::{Point, Rect, Scaling, Turn, Vector};
 
-use crate::{Colour, FontData};
+use crate::platform_view_slot::slots_held;
+use crate::{Colour, FontData, PlatformViewSlot};
 
 /// What to draw, in order from back to front, in pixels that do not depend on the screen's density.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DisplayList {
     items: Vec<DisplayItem>,
+    holds_slot: bool,
+    holds_layer_group_with_slot: bool,
 }
 
 impl DisplayList {
     /// A display list that draws nothing.
     #[must_use]
     pub const fn new() -> Self {
-        Self { items: Vec::new() }
+        Self {
+            items: Vec::new(),
+            holds_slot: false,
+            holds_layer_group_with_slot: false,
+        }
     }
 
     /// The same items, each drawn `by` away from where it was.
@@ -24,12 +31,31 @@ impl DisplayList {
                 .into_iter()
                 .map(|item| item.moved_by(by))
                 .collect(),
+            ..self
         }
     }
 
     /// Adds an item in front of everything already in the list.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, when the item holds a platform view slot inside a group that is scaled, turned or faded, or
+    /// inside a layer group that would not be at the top level of the list.
     pub fn push(&mut self, item: DisplayItem) {
+        let held = slots_held(&item);
+        self.holds_slot |= held.slot;
+        self.holds_layer_group_with_slot |= held.layer_group_with_slot;
         self.items.push(item);
+    }
+
+    /// Whether a platform view slot is among the items, or inside any of them.
+    #[must_use]
+    pub const fn holds_slot(&self) -> bool {
+        self.holds_slot
+    }
+
+    pub(crate) const fn holds_layer_group_with_slot(&self) -> bool {
+        self.holds_layer_group_with_slot
     }
 
     /// The items, from back to front.
@@ -106,6 +132,9 @@ pub enum DisplayItem {
     /// Items in coordinates of their own, drawn moved, scaled, turned and faded together, and kept as one image
     /// by a renderer that keeps layers when the group is a layer group.
     Group(Group),
+    /// Where a view of the platform's goes, which the renderer draws nothing for: a host lays the view there, over
+    /// what is drawn before the slot and under what is drawn after it.
+    PlatformViewSlot(PlatformViewSlot),
 }
 
 impl DisplayItem {
@@ -166,6 +195,7 @@ impl DisplayItem {
                 offset: group.offset.plus(by),
                 ..group
             }),
+            Self::PlatformViewSlot(slot) => Self::PlatformViewSlot(slot.moved_by(by)),
         }
     }
 }

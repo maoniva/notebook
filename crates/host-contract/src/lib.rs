@@ -15,9 +15,8 @@ mod thread_waker;
 mod utf16;
 mod window_place;
 
-pub use app::{
-    App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, PlatformPasteControl,
-};
+pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
+pub use drawing::{ClippedPlace, PlatformPasteControl, PlatformViewSlot};
 pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use input::{

@@ -16,7 +16,7 @@ use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, SelectionSide, ShownWhen, View,
+    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, ShownWhen, View,
     ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
@@ -62,7 +62,6 @@ pub struct Node<A> {
     measured_size: Option<Size>,
     leaf: Option<Rc<dyn Leaf<A>>>,
     wrapped: Option<Box<dyn WrappedControl>>,
-    selection_side: SelectionSide,
     looks: Rc<Vec<Look>>,
     drawing: Option<Derived<DisplayList>>,
     drawing_runs: u64,
@@ -209,7 +208,6 @@ impl<A: Clone + 'static> Node<A> {
             measured_size: None,
             leaf: view.leaf,
             wrapped: view.wrapped,
-            selection_side: view.selection_side,
             looks,
             drawing: values.drawing,
             drawing_runs: 0,

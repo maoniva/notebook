@@ -27,9 +27,9 @@ takes the toolbar's input:
   layer of the kind `Animation`, covering the bar, only while it runs (`toolbar-fade-draws-nothing-again`). With a
   mouse the fade is the kit's paced motion, and with a finger the grow and the shrink are its spring from rest, both
   below, which keep the timings of "How it comes and goes" to the 255th.
-- **The paste control's place** is a view of no size the toolbar holds, the kit's `paste_control_place`, which puts
-  the platform's paste control into `Frame::paste_control` as a wrapped screen did, with the toolbar's opacity and
-  scaling, until the platform views are slots in the display list (#341).
+- **The paste control's slot** is a view of no size the toolbar holds, the kit's `paste_control_slot`, which emits the
+  slot of the platform's paste control at the end of the root's list, with the toolbar's opacity, scaling and colours,
+  on a host whose paste control is the platform's (#341).
 - **What stays in the shell.** The toolbar's input, its hovering, holding and pressing, its row's scrolling and its
   more menu, its placement, its state and its descriptions stay with `notebook_toolbar::Toolbar`, a plain type the
   shell keeps and the wrapped screen named `toolbar screen` offers input to, as the strip's `Panes` takes a finger's
@@ -394,18 +394,18 @@ bar and pressable.
 - Where the app draws the selection, with a mouse on the Mac and on Linux, the frame draws it before the toolbar,
   so it is beneath it already (`selection-beneath-the-toolbar-with-a-mouse`).
 - Where the host draws it (`HostAbilities::draws_selection`), it draws it in views of its own laid over the frame,
-  so the frame gives what goes over the selection apart, `Frame::over_selection`: the toolbar, and the paper's fade
-  under the covered top, which is drawn after it. The rest of the frame, in its display list, lies beneath the
-  host's selection views, and `over_selection` over them (`selection-beneath-the-toolbar-with-a-finger`). The fade
+  so the frame's display list holds the slot of those views right after the notebook view's content
+  (`docs/design/host-contract.md`, "Frames"), and what is drawn after it goes over the selection: the toolbar, and
+  the paper's fade under the covered top, which is drawn after it. What the list draws before the slot lies beneath the
+  host's selection views (`selection-beneath-the-toolbar-with-a-finger`, `platform-view-slots-on-the-iphone`). The fade
   goes over the selection too, so the highlight fades out under the status bar as the notes do.
 - On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
   input view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws
-  `over_selection` onto a second Metal layer, see-through, in a view laid over the scroll view and under the
+  the stretches after the selection views' slot onto a second Metal layer, see-through, in a view laid over the scroll view and under the
   platform's paste control, which takes no touch (`LayerDrawing::add_layer_over_selection`). Both layers are drawn by
   the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
-  different frames. While a frame gives nothing to go over the selection, as while the person types or scrolls, the
-  second layer is hidden and nothing is drawn onto it, so a frame then costs what it did; while the toolbar shows, a
-  frame is two renders, the second of the toolbar alone.
+  different frames. While a frame draws nothing after that slot, the second layer is hidden and nothing is drawn onto
+  it; otherwise a frame is two renders, the second of what lies over the selection alone.
 
 ## What a host does about the platform's edit menu
 
@@ -425,10 +425,10 @@ bar and pressable.
   that reads the pasteboard for a paste of its own makes iOS ask "Notebook would like to paste from ..."; a paste
   the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
   asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere. With
-  `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame names that
-  place in `Frame::paste_control`, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
+  `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame gives that
+  place in the slot of the paste control, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
   the colour the bar shows over the paper, which its shadow leaves clear, opaque (`UIPasteControl` draws a see-through
-  fill as black), while any of it lies inside the bar (`None` otherwise). The host lays the platform's paste control
+  fill as black), while any of it lies inside the bar (no slot otherwise). The host lays the platform's paste control
   over it, showing only its part inside the clip, and a press on that control reaches the app as
   `HostEventKind::PlatformPasteControlPressed`, which the app applies as the Paste control's own action, so the app's
   `ReadClipboard` follows the platform's own paste. A tap on the part that

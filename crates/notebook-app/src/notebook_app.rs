@@ -231,7 +231,7 @@ fn root(values: &RootValues) -> View<AppNews> {
             |props| sidebar_views::strip_panes(&props),
         )
         .style(WHOLE_AREA),
-        screen(Screen::StripFade, values.shell).draws_over_selection(),
+        screen(Screen::StripFade, values.shell),
         shown_when(
             values.sidebars_beside,
             "side panels",

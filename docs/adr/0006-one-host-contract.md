@@ -20,3 +20,13 @@ folder, and so that the test host can pretend to be any mix of abilities.
   any other check. The owner expects a few of these.
 - The contract's types live in their own small crate, so that shared code depends on the contract without
   compiling any platform's libraries.
+
+## Changes
+
+- **December 2026: a frame is one display list, and the platform's views are slots in it** (issue #341, from Phase
+  3.2's spec, #308). A frame used to carry the platform's paste control and what goes over the selection as fields of
+  its own beside the display list (`Frame::paste_control`, `Frame::over_selection`), each written for the one host that
+  lays such views. It now holds a size, a scale and one display list, and a platform view slot in the list says where a
+  view of the host's own goes and at what depth; a host draws the stretches between the slots. The record stands:
+  whether a host has such a view is still something it provides (`HostAbilities::draws_selection`, `paste_control`),
+  and the app emits a slot only for a host that says so. `docs/design/host-contract.md`, "Frames", has the contract.
