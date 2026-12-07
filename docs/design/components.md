@@ -318,7 +318,8 @@ coordinates: the host scroller's fraction of a pixel is its group's offset, a va
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
 the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
-covered top is a view at the end of the root, named `covered top fade` (#342). On a host that draws the selection, the slot of its selection views follows the leaf's content
+covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
+spans the app area's width rather than the notebook view's. On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
 it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own.
 
@@ -410,7 +411,8 @@ app area's size.
   point that takes the pointer, makes every later event of that pointer its own until the pointer lifts or is
   cancelled, and each such event counts as taken. The toolbar's input views follow the pointer this way.
 - As built (#342): `.on_any_pointer(action)` on the root sends an action for every pointer event that no open menu or
-  dialog takes, before any view or wrapped control takes it, and takes nothing. The notebook's shell follows presses
+  dialog takes, and takes nothing. The action is sent before the event is routed but, like every action, applied after
+  it, so the wrapped screen and the views take the event before the action is followed. The notebook's shell follows presses
   with its keyboard's focus and the pointer with its chrome's fading this way, and draws the focus ring in a view of
   its own, `keyboard focus ring`, in place of a wrapped screen.
 
@@ -431,6 +433,7 @@ and the wrapped controls'.
 
 **Running an app's screens as wrapped controls (#331).** While an app's screens are today's controls, its model is the
 state they share, in an `Rc<RefCell<..>>`, and each screen is a wrapped control under the root that holds it through
+`WrappedShared`; the notebook has one left, `notebook view and sidebars screen`, until #528. A screen is held through
 `WrappedShared`, a value whose handle a set-up passes in its props and which compares by the pointer. So:
 
 - A wrapped control's `handle_event` gives `None` to offer the event on, or an outcome to settle it, used or not; a
