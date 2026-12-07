@@ -292,7 +292,7 @@ pub struct CoveredTopFade {
 
 impl CoveredTopFade {
     /// Draws it over the top of `size`.
-    pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
+    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
         display_list.push(DisplayItem::FillRectFadingDown {
             rect: Rect::new(Point::default(), Size::new(size.width, self.depth)),
             colour: self.paper,

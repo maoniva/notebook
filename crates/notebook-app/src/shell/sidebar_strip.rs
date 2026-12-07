@@ -30,8 +30,8 @@ pub struct StripBottomFade {
 
 impl StripBottomFade {
     /// Draws it over the bottom of `size`.
-    pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
-        let Self { depth, paper } = *self;
+    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
+        let Self { depth, paper } = self;
         for row in 0..depth {
             let share = f64::from(row + 1) / f64::from(depth + 1);
             let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);

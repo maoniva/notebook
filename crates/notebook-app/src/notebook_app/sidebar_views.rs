@@ -12,10 +12,11 @@ use std::rc::Rc;
 
 use reactive_values::{Reactive, Readable, Worker, worker_on};
 
+use super::fades::FadeValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::{AppNews, RootValues, WHOLE_AREA};
 use crate::interface_values::InterfaceValues;
-use crate::shell::{SearchAsked, SearchRequestWaiting, StripBottomFade, ask_for_search};
+use crate::shell::{SearchAsked, SearchRequestWaiting, ask_for_search};
 
 #[derive(Clone, Copy)]
 struct SidebarValues {
@@ -108,7 +109,7 @@ pub(super) struct StripProps {
     sidebars: SidebarValues,
     place: PanesPlace,
     notebook_view: NotebookViewValues,
-    bottom_fade: Reactive<Option<StripBottomFade>>,
+    fades: FadeValues,
 }
 
 #[derive(Clone, Copy)]
@@ -122,7 +123,7 @@ pub(super) const fn strip_props(values: &RootValues) -> StripProps {
         sidebars: SidebarValues::of(values),
         place: values.strip_place,
         notebook_view: values.notebook_view,
-        bottom_fade: values.strip_bottom_fade,
+        fades: values.fades,
     }
 }
 
@@ -148,7 +149,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                 share: notebook_share,
                 view: column(vec![
                     props.notebook_view.view_in_pane(),
-                    strip_bottom_fade(props.bottom_fade),
+                    props.fades.strip_bottom_view(),
                 ])
                 .style(WHOLE_AREA),
             },
@@ -159,17 +160,6 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             },
         ],
     )
-}
-
-fn strip_bottom_fade(fade: Reactive<Option<StripBottomFade>>) -> View<AppNews> {
-    column(Vec::new())
-        .named("strip bottom fade")
-        .draw_from(fade, |fade, context, display_list| {
-            if let Some(fade) = fade {
-                fade.draw(context.size(), display_list);
-            }
-        })
-        .style(WHOLE_AREA)
 }
 
 pub(super) fn beside_panels(props: SidePanelsProps) -> View<AppNews> {
