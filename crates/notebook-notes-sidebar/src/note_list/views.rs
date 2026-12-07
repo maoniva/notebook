@@ -13,6 +13,7 @@ use text_layout::TextColours;
 use super::NoteRow;
 use super::row_lists::row_lists;
 use crate::note_list_rows::NotesFound;
+use crate::row_menu::{NoteRowMenuProps, note_row_menu};
 use crate::sidebar_views::NOTES_SIDEBAR;
 use crate::sidebar_words::SidebarWords;
 
@@ -83,7 +84,9 @@ pub struct NoteListProps<A> {
     /// The action of a press on a row.
     pub row_pressed: fn(u64) -> A,
     /// The action of a secondary press on a row, at a point of the app area.
-    pub row_menu: fn(u64, Point) -> A,
+    pub row_menu_wanted: fn(u64, Point) -> A,
+    /// The menu open on a row, and the actions it sends.
+    pub row_menu: NoteRowMenuProps<A>,
     /// The action of a finger's swipe of a row.
     pub row_swiped: fn(u64) -> A,
     /// The action of a press on one of a row's actions, by its place among them.
@@ -168,6 +171,17 @@ pub(super) fn note_row<A: Clone + 'static>(
     .draw_from(shown, draw_note_row)
     .describe(Role::ListRow, data.map(|row| row.row.first_line.clone()))
     .describe_value(data.map(|row| row.row.second_line.clone().unwrap_or_default()))
+    .overlay(
+        derived("note row menu open", move || {
+            props
+                .row_menu
+                .menu
+                .with(|menu| menu.as_ref().is_some_and(|menu| menu.row == key))
+        }),
+        "note row menu",
+        props.row_menu,
+        note_row_menu,
+    )
 }
 
 fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut DisplayList) {

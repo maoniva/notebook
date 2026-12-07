@@ -76,20 +76,6 @@ impl NotebookShell {
         }
         if let Some(response) = self
             .sidebars
-            .note_row_menu
-            .as_mut()
-            .and_then(|menu| menu.handle_event(event))
-        {
-            if response.redraw {
-                self.requests.push(HostRequest::Frame);
-            }
-            if let Some(ask) = response.ask {
-                self.take_note_list_ask(ask, event.time);
-            }
-            return response.taken.then_some(EventOutcome::Handled);
-        }
-        if let Some(response) = self
-            .sidebars
             .notebook_switcher
             .as_mut()
             .and_then(|switcher| switcher.menu_takes_event(event))
@@ -193,12 +179,7 @@ impl NotebookShell {
             header.close_menu(time);
             self.requests.push(HostRequest::Frame);
         }
-        if let Some(menu) = self.sidebars.note_row_menu.as_mut()
-            && menu.is_open()
-        {
-            menu.close(time);
-            self.requests.push(HostRequest::Frame);
-        }
+        self.forget_note_row_menu();
     }
 
     pub(super) fn open_menu_contains(&self, point: Point) -> bool {
@@ -213,11 +194,6 @@ impl NotebookShell {
                 .notes_header
                 .as_ref()
                 .is_some_and(|header| header.menu_contains(point))
-            || self
-                .sidebars
-                .note_row_menu
-                .as_ref()
-                .is_some_and(|menu| menu.contains(point))
     }
 
     pub(super) fn draw_open_menu(&self, time: HostTime, display_list: &mut DisplayList) {
@@ -227,9 +203,6 @@ impl NotebookShell {
         }
         if let Some(header) = self.sidebars.notes_header.as_ref() {
             header.draw_menu(time, display_list);
-        }
-        if let Some(menu) = self.sidebars.note_row_menu.as_ref() {
-            menu.draw(time, display_list);
         }
     }
 }

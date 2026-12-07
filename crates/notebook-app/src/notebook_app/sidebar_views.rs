@@ -3,8 +3,8 @@ use interface_kit::{
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
-    NotesSidebarProps, SwitcherLook, notes_sidebar,
+    NoteListLook, NoteListProps, NoteRow, NoteRowMenu, NoteRowMenuProps, NoteRowPress, NotesFound,
+    NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar,
 };
 use reactive_values::{Reactive, Worker};
 
@@ -21,6 +21,7 @@ struct SidebarValues {
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<interface_kit::RowReveal>>,
     glided_note_row: Reactive<Option<interface_kit::RowGlide>>,
+    note_row_menu: Reactive<Option<NoteRowMenu>>,
     note_list_offset: Reactive<f64>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
@@ -38,6 +39,7 @@ impl SidebarValues {
             marked_note_row: values.marked_note_row,
             revealed_note_row: values.revealed_note_row,
             glided_note_row: values.glided_note_row,
+            note_row_menu: values.note_row_menu,
             note_list_offset: values.note_list_offset,
             info_sidebar_look: values.info_sidebar_look,
             info_sidebar_notes: values.info_sidebar_notes,
@@ -63,7 +65,12 @@ impl SidebarValues {
                 glided: self.glided_note_row,
                 offset: self.note_list_offset,
                 row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
-                row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                row_menu_wanted: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                row_menu: NoteRowMenuProps {
+                    menu: self.note_row_menu,
+                    chosen: AppNews::NoteRowMenuChose,
+                    closed: || AppNews::NoteRowMenuClosed,
+                },
                 row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
                 row_action: |row, action| {
                     AppNews::NoteRowPressed(NoteRowPress::Action { row, action })

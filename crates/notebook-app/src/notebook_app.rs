@@ -11,12 +11,13 @@ use host_contract::{
 use interface_kit::{
     ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, PanesPlace,
     Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column, component,
-    panes_place, shown_when, wrapped,
+    current_event_time, panes_place, shown_when, wrapped,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, SwitcherLook,
+    NoteListLook, NoteRow, NoteRowMenu, NoteRowMenuItem, NoteRowPress, NotesFound,
+    NotesSidebarLook, SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
@@ -46,6 +47,7 @@ struct RootValues {
     marked_note_row: Reactive<Option<u64>>,
     revealed_note_row: Reactive<Option<RowReveal>>,
     glided_note_row: Reactive<Option<RowGlide>>,
+    note_row_menu: Reactive<Option<NoteRowMenu>>,
     note_list_offset: Reactive<f64>,
     search_asked_again: Reactive<u64>,
     notes_found: Worker<NotesFound>,
@@ -66,6 +68,8 @@ enum AppNews {
     NoteOrderInHeader,
     NotebookSwitcherPressed,
     NoteRowPressed(NoteRowPress),
+    NoteRowMenuChose(NoteRowMenuItem),
+    NoteRowMenuClosed,
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
@@ -122,6 +126,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
         marked_note_row: Reactive::new("marked note row", shell.borrow().marked_note_row()),
         revealed_note_row: Reactive::new("revealed note row", shell.borrow().revealed_note_row()),
         glided_note_row: Reactive::new("glided note row", shell.borrow().glided_note_row()),
+        note_row_menu: Reactive::new("note row menu", shell.borrow().note_row_menu()),
         note_list_offset,
         search_asked_again,
         notes_found,
@@ -140,6 +145,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
+    shell.borrow_mut().forget_note_row_menu_of_row_gone();
     stamp_shell_values(&shell.borrow(), values);
     values.notes_found.with(|_| ());
     shell.borrow_mut().send_search_asked();
@@ -158,6 +164,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.marked_note_row.set(shell.marked_note_row());
     values.revealed_note_row.set(shell.revealed_note_row());
     values.glided_note_row.set(shell.glided_note_row());
+    values.note_row_menu.set(shell.note_row_menu());
     values.info_sidebar_look.set(shell.info_sidebar_look());
     values.info_sidebar_notes.set(shell.info_sidebar_notes());
     values.sidebars_on_strip.set(shell.sidebars_on_strip());
@@ -167,6 +174,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
+    shell.borrow_mut().note_event_time(current_event_time());
     match action {
         AppNews::Event(event) => {
             let _ = shell.borrow_mut().take_app_event(&event);
@@ -175,6 +183,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
+        AppNews::NoteRowMenuChose(item) => shell.borrow_mut().choose_in_note_row_menu(item),
+        AppNews::NoteRowMenuClosed => shell.borrow_mut().forget_note_row_menu(),
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),
@@ -403,7 +413,7 @@ impl App for NotebookApp {
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
-        self.shell.borrow_mut().note_text_input_time(now);
+        self.shell.borrow_mut().note_event_time(now);
         self.kit.text_input()
     }
 

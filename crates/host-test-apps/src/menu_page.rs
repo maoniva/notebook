@@ -3,8 +3,8 @@ use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, KeyEvent};
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, Length, MenuContent, MenuEvents, MenuFrom,
-    MenuItem, MenuShown, Placing, Property, Role, Style, TextLook, Theme, View, column, menu, opens_menu,
-    text,
+    MenuItem, MenuShown, Placing, Property, Role, Style, TextLook, Theme, View, column, menu,
+    opens_menu, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -190,9 +190,9 @@ fn opens(place: MenuPlace) -> fn(&Option<OpenMenu>) -> bool {
     match place {
         MenuPlace::Fruit => |open| open.is_some_and(|open| open.place == MenuPlace::Fruit),
         MenuPlace::LowFruit => |open| open.is_some_and(|open| open.place == MenuPlace::LowFruit),
-        MenuPlace::Point(_) => |open| {
-            open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
-        },
+        MenuPlace::Point(_) => {
+            |open| open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
+        }
     }
 }
 
@@ -202,7 +202,8 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
             ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::LowFruit)(open))
         },
         MenuPlace::Fruit | MenuPlace::Point(_) => |open| {
-            let fruit = opens(MenuPlace::Fruit)(open) || opens(MenuPlace::Point(Point::new(0.0, 0.0)))(open);
+            let fruit = opens(MenuPlace::Fruit)(open)
+                || opens(MenuPlace::Point(Point::new(0.0, 0.0)))(open);
             ControlStates::NONE.with_if(ControlState::Expanded, fruit)
         },
     }
@@ -222,7 +223,12 @@ fn menu_button(
             place,
             by_key: false,
         }))
-        .overlay(open.map(opens(place)), "fruit menu", MenuProps { values }, fruit_menu)
+        .overlay(
+            open.map(opens(place)),
+            "fruit menu",
+            MenuProps { values },
+            fruit_menu,
+        )
 }
 
 fn key_opens_menu(key: &KeyEvent) -> Option<ControlsAction> {
@@ -249,7 +255,12 @@ fn low_place(height: &f32) -> Style {
 pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
     let context_place = MenuPlace::Point(Point::new(0.0, 0.0));
     column((
-        menu_button(values, MenuPlace::Fruit, ("fruit button", "Fruit"), MENU_BUTTON),
+        menu_button(
+            values,
+            MenuPlace::Fruit,
+            ("fruit button", "Fruit"),
+            MENU_BUTTON,
+        ),
         menu_button(
             values,
             MenuPlace::LowFruit,

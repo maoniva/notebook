@@ -45,7 +45,9 @@ pub use notebook_switcher::{
     SwitcherChoice, SwitcherLook, SwitcherPlace, SwitcherResponse, TitlePlace, title_scale,
 };
 pub use row_date::{row_date, row_date_in_order};
-pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening, NoteRowMenuResponse};
+pub use row_menu::{
+    NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers, NoteRowMenuProps, note_row_menu,
+};
 pub use search_field::{SEARCH_FIELD, SearchFieldPlace, search_band};
 pub use search_snippet::search_snippet;
 pub use sidebar_views::{

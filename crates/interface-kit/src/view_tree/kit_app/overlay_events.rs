@@ -38,6 +38,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let taken = outcome == EventOutcome::Handled;
         if taken && matches!(event.kind, HostEventKind::Pointer(_)) {
             self.pointer_holder = None;
+            self.views_pointer = None;
         }
         taken
     }

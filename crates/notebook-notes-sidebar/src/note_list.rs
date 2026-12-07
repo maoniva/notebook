@@ -135,6 +135,8 @@ pub enum NoteListAsk {
     Duplicate(NoteId),
     /// Open the menu of the note's row at a point of the app area.
     Menu {
+        /// The key of the row it opens on.
+        row: u64,
         /// The note.
         note: NoteId,
         /// Where the menu opens.
@@ -378,7 +380,7 @@ impl NoteList {
                 answer.ask = Some(NoteListAsk::Delete(note));
             }
             NoteRowPress::Menu { at, .. } => {
-                answer.ask = Some(NoteListAsk::Menu { note, at });
+                answer.ask = Some(NoteListAsk::Menu { row: key, note, at });
             }
         }
         answer

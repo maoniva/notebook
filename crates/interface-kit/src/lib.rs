@@ -53,6 +53,7 @@ mod view_tree;
 
 pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
+    current_event_time,
 };
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};

@@ -360,7 +360,6 @@ impl NotebookShell {
         {
             self.requests.push(HostRequest::Frame);
         }
-        self.drain_note_list_requests();
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
             switcher.drain_requests(&mut self.requests);
         }

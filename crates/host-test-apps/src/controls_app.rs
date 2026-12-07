@@ -1,6 +1,6 @@
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest, HostTime,
-    TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
+    HostTime, TextInputDocument,
 };
 use std::collections::BTreeMap;
 
@@ -14,9 +14,9 @@ use reactive_values::Reactive;
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::dialog_page::{Asking, DialogPageValues, answered, dialog_page};
-use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
+use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 
@@ -322,9 +322,11 @@ fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) -> C
     model
 }
 
-fn area_sized(_: &ControlsModel, event: &HostEvent) -> Option<ControlsAction> {
+fn area_sized(model: &ControlsModel, event: &HostEvent) -> Option<ControlsAction> {
     match &event.kind {
-        HostEventKind::Started(state) | HostEventKind::StateChanged(state) => {
+        HostEventKind::Started(state) | HostEventKind::StateChanged(state)
+            if model.page == ControlsPage::Menu && state.area.size.height != model.area_height =>
+        {
             Some(ControlsAction::AreaSized(state.area.size.height))
         }
         _ => None,

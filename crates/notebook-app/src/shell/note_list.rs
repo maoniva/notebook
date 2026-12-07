@@ -8,7 +8,7 @@ use notebook_editor::NoteListShows;
 use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
-    FoundNote, NOTES_SIDEBAR, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows,
+    FoundNote, NoteList, NoteListAsk, NoteListBands, NoteListLook, NoteListPlace, NoteListRows,
     NoteRow, NoteRowPress, NotebookSwitcher, NotesSidebarHeader, NotesSidebarHeaderPlace,
     NotesSidebarLook, NotesSidebarOnStrip, SEARCH_FIELD, SearchFieldPlace, SwitcherLook,
     strip_trailing_gutter,
@@ -275,22 +275,8 @@ impl NotebookShell {
         if let Some(header) = self.sidebars.notes_header.as_mut() {
             header.advance(time);
         }
-        if self
-            .sidebars
-            .note_row_menu
-            .as_mut()
-            .is_some_and(|menu| menu.advance(time))
-        {
-            self.sidebars.note_row_menu = None;
-        }
         self.sidebars.note_actions.advance(time);
         let _marked_row_drawn_in_the_frame_being_drawn = self.place_note_list(time, None);
-    }
-
-    pub(super) fn drain_note_list_requests(&mut self) {
-        if let Some(menu) = self.sidebars.note_row_menu.as_mut() {
-            menu.drain_requests(&mut self.requests);
-        }
     }
 
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
@@ -348,9 +334,6 @@ impl NotebookShell {
         }
         for description in views.iter().filter(in_search_field) {
             descriptions.push(description.clone());
-        }
-        if let Some(menu) = self.sidebars.note_row_menu.as_ref() {
-            menu.describe(NOTES_SIDEBAR, descriptions);
         }
         if let Some(switcher) = self.sidebars.notebook_switcher.as_ref() {
             switcher.describe_menu(descriptions);
@@ -470,5 +453,34 @@ fn note_list_rows<'a>(
         }
         (NoteListShows::Notes, None) => NoteListRows::Notes(notes),
         (NoteListShows::RecentlyDeleted, _) => NoteListRows::Deleted(library.deleted_notes()),
+    }
+}
+
+impl NotebookShell {
+    /// Forgets the menu open on a row of the note list once its row has left the list, as its views drop it then.
+    pub fn forget_note_row_menu_of_row_gone(&mut self) {
+        let Some(menu) = self.sidebars.note_row_menu.as_ref() else {
+            return;
+        };
+        let press = NoteRowPress::Menu {
+            row: menu.row,
+            at: menu.at,
+        };
+        let note = menu.note;
+        let search_found = self.search_found();
+        let rows = note_list_rows(
+            &self.library,
+            self.model.note_list_shows(),
+            search_found.as_ref(),
+        );
+        let row_stays = self.sidebars.note_list.as_ref().is_some_and(|note_list| {
+            matches!(
+                note_list.answer(press, rows).ask,
+                Some(NoteListAsk::Menu { note: row_note, .. }) if row_note == note
+            )
+        });
+        if !row_stays {
+            self.sidebars.note_row_menu = None;
+        }
     }
 }

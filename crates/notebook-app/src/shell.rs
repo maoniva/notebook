@@ -360,7 +360,7 @@ impl NotebookShell {
         document.map(use_document)
     }
 
-    pub(crate) fn note_text_input_time(&mut self, now: HostTime) {
+    pub(crate) fn note_event_time(&mut self, now: HostTime) {
         self.last_event_time = self.last_event_time.max(now);
     }
 
