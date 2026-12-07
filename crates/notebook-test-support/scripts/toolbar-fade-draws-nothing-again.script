@@ -3,9 +3,9 @@
 # covering the bar, only while the fade runs. Once the fade ends the layer goes, and the bar's view draws again, to
 # draw nothing.
 #
-# A double click selects "noon", and the toolbar floats 8 above it at 241, 222, as in `toolbar-fades`. The desktop's
-# side panels lie beside the notebook view, each a layer of its own that draws nothing here, since the sidebars are
-# closed and the notebook view is still a wrapped screen.
+# A double click selects "noon", which draws the notebook view again, and the toolbar floats 8 above it at 241, 222,
+# as in `toolbar-fades`. The notebook view's content is a layer of its own over the whole app area, and the desktop's
+# side panels lie beside it, each a layer of its own that draws nothing here, since the sidebars are closed.
 
 note
   body "Lunch with Sam on March 14 at noon."
@@ -18,28 +18,28 @@ click at 398 279
 click at 398 279
 refresh
 expect toolbar opacity 255
-expect drawn again toolbar bar
-expect layer groups covering 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0
+expect drawn again notebook view, toolbar bar
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0
 
 press keys for cancel
 refresh
 expect toolbar opacity 255
 expect nothing drawn again
-expect layer groups covering 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
 wait 60 ms
 refresh
 expect toolbar opacity 108
 expect nothing drawn again
-expect layer groups covering 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
 wait 120 ms
 refresh
 expect toolbar opacity 4
 expect nothing drawn again
-expect layer groups covering 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0, 241 222 326 by 36
 wait 60 ms
 refresh
 expect toolbar opacity 0
 expect drawn again toolbar bar
-expect layer groups covering 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0
+expect layer groups covering 0 0 800 by 600, 0 0 800 by 600, -250 0 0 by 0, 104 0 0 by 0, 800 0 0 by 0
 refresh
 expect no frame

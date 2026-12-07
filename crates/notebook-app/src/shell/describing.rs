@@ -21,7 +21,7 @@ const NOTEBOOK_VIEW_CONTROL: &str = "notebook view";
 impl DescribesControls for NotebookShell {
     fn control_descriptions(&self) -> ControlDescriptions {
         let mut descriptions = ControlDescriptions::default();
-        for screen in [Screen::NotebookView, Screen::Sidebars, Screen::Toolbar] {
+        for screen in [Screen::NotebookViewInput, Screen::Sidebars, Screen::Toolbar] {
             self.describe_screen(screen, Described::WithViews, &mut descriptions);
         }
         descriptions
@@ -37,7 +37,7 @@ impl NotebookShell {
     ) {
         let mut own = ControlDescriptions::default();
         match screen {
-            Screen::NotebookView => {
+            Screen::NotebookViewInput => {
                 self.describe_notebook_view(&mut own);
                 self.describe_new_note_control(&mut own);
             }
@@ -52,7 +52,7 @@ impl NotebookShell {
                     toolbar.describe(&mut own);
                 }
             }
-            Screen::KeyboardFocus | Screen::CoveredTop => {}
+            Screen::StripFade | Screen::KeyboardFocus | Screen::CoveredTop => {}
         }
         let focused = self.keyboard_focus.focused();
         if focused != self.keyboard_focus.main() {

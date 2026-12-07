@@ -17,10 +17,14 @@ use super::screen_events::is_app_event;
 /// order they are drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
-    /// The notebook view, with its caret, the new note control and the pull.
-    NotebookView,
+    /// The notebook view's input, its text input document and its description, with the new note control's and the
+    /// pull's, while its leaf draws it and says what lies under a point of it; and the shell's moving on before each
+    /// frame and its requests, which every wrapped screen shares.
+    NotebookViewInput,
     /// The sidebars, or the strip: the notes sidebar with its search field and note list, and the info sidebar.
     Sidebars,
+    /// The paper's fade over the notebook view's pane of the strip, above the bottom's covered part.
+    StripFade,
     /// The toolbar's input: its controls' presses, hovering and scrolling, while its views draw it.
     Toolbar,
     /// The ring around the control with the keyboard's focus.
@@ -34,8 +38,9 @@ impl Screen {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::NotebookView => "notebook view screen",
+            Self::NotebookViewInput => "notebook view input screen",
             Self::Sidebars => "sidebars screen",
+            Self::StripFade => "strip fade screen",
             Self::Toolbar => "toolbar screen",
             Self::KeyboardFocus => "keyboard focus screen",
             Self::CoveredTop => "covered top screen",
@@ -48,8 +53,8 @@ impl Screen {
 ///
 /// It takes its own part of each input the kit offers it, the topmost screen first, draws its own part of the frame,
 /// says what lies under a point of it, describes what it shows, and holds the text input document while it has the
-/// keyboard's focus. The notebook view, the lowest, moves the shell on before each frame and drains its requests: the
-/// shell's parts move together while they are wrapped, each reading another's.
+/// keyboard's focus. The notebook view's input, the lowest, moves the shell on before each frame and drains its
+/// requests: the shell's parts move together while they are wrapped, each reading another's.
 #[derive(Debug)]
 pub struct WrappedScreen {
     screen: Screen,
@@ -66,7 +71,7 @@ impl WrappedScreen {
         let mut shell = self.shell.borrow_mut();
         shell.last_event_time = event.time;
         let settled = match self.screen {
-            Screen::NotebookView => Some(shell.notebook_view_screen_takes(event))
+            Screen::NotebookViewInput => Some(shell.notebook_view_screen_takes(event))
                 .filter(|outcome| *outcome == EventOutcome::Handled),
             Screen::Sidebars => shell.sidebars_screen_takes(event),
             Screen::Toolbar => shell.toolbar_screen_takes(event),
@@ -74,7 +79,7 @@ impl WrappedScreen {
                 shell.keyboard_focus_screen_follows(event);
                 None
             }
-            Screen::CoveredTop => None,
+            Screen::StripFade | Screen::CoveredTop => None,
         };
         if settled.is_some() {
             shell.remember_selection_head_note();
@@ -99,7 +104,7 @@ impl WrappedControl for WrappedScreen {
     }
 
     fn advance(&mut self, time: HostTime) {
-        if self.screen == Screen::NotebookView {
+        if self.screen == Screen::NotebookViewInput {
             self.shell.borrow_mut().advance_frame(time);
         }
     }
@@ -111,6 +116,9 @@ impl WrappedControl for WrappedScreen {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
+        if self.screen == Screen::NotebookViewInput {
+            return HitKind::Background;
+        }
         self.shell.borrow().kind_of_hit_on(self.screen, point)
     }
 
@@ -122,7 +130,7 @@ impl WrappedControl for WrappedScreen {
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if self.screen == Screen::NotebookView {
+        if self.screen == Screen::NotebookViewInput {
             self.shell.borrow_mut().drain_requests(requests);
         }
     }

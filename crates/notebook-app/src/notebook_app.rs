@@ -8,8 +8,10 @@ use host_contract::{
     InputOffset, InputRange, InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit,
     ThreadWaker, WindowPlace, WritingDirection,
 };
+use drawing::Colour;
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, DrawContext, FieldEnd,
+    KitApp, KitParts,
     Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared,
     column, component, current_event_time, panes_place, shown_when, wrapped,
 };
@@ -25,8 +27,10 @@ use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
 use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
+use notebook_view_leaf::{NotebookViewProps, notebook_view};
 use toolbar_values::ToolbarValues;
 
+mod notebook_view_leaf;
 mod readers;
 mod sidebar_views;
 mod toolbar_values;
@@ -54,6 +58,9 @@ struct RootValues {
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
+    paper: Reactive<Option<Colour>>,
+    notebook_view_at_root: Reactive<bool>,
+    notebook_view: NotebookViewProps,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -89,6 +96,18 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
+    let wrapped_shell = WrappedShared::new("notebook shell", Rc::clone(shell));
+    let notebook_view = NotebookViewProps {
+        shell: wrapped_shell,
+        drawing_number: Reactive::new(
+            "notebook view drawing number",
+            shell.borrow().notebook_view_drawing_number(),
+        ),
+        scroller_fraction: Reactive::new(
+            "notebook scroller fraction",
+            shell.borrow().notebook_scroller_fraction(),
+        ),
+    };
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -118,12 +137,19 @@ fn make_values(shell: &SharedShell) -> RootValues {
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
-        shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
+        paper: Reactive::new("paper", shell.borrow().paper()),
+        notebook_view_at_root: Reactive::new(
+            "notebook view at root",
+            !shell.borrow().sidebars_on_strip(),
+        ),
+        notebook_view,
+        shell: wrapped_shell,
     }
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
     shell.borrow_mut().forget_overlays_of_openers_gone();
+    shell.borrow_mut().draw_notebook_view_when_due();
     stamp_shell_values(&shell.borrow(), values);
     values.notes_found.with(|_| ());
     shell.borrow_mut().send_search_asked();
@@ -148,6 +174,16 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.sidebars_beside.set(shell.sidebars_beside());
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
+    values.paper.set(shell.paper());
+    values.notebook_view_at_root.set(!shell.sidebars_on_strip());
+    values
+        .notebook_view
+        .drawing_number
+        .set(shell.notebook_view_drawing_number());
+    values
+        .notebook_view
+        .scroller_fraction
+        .set(shell.notebook_scroller_fraction());
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -213,10 +249,25 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
     component(screen.name(), props, wrapped_screen)
 }
 
+fn paper_colour(paper: &Option<Colour>, _: &DrawContext) -> Option<Colour> {
+    *paper
+}
+
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
-        screen(Screen::NotebookView, values.shell),
-        screen(Screen::Sidebars, values.shell).draws_over_selection(),
+        column(Vec::new())
+            .named("paper")
+            .fill_from(values.paper, paper_colour)
+            .style(WHOLE_AREA),
+        shown_when(
+            values.notebook_view_at_root,
+            "notebook view at root",
+            values.notebook_view,
+            notebook_view,
+        )
+        .style(WHOLE_AREA),
+        screen(Screen::NotebookViewInput, values.shell),
+        screen(Screen::Sidebars, values.shell),
         shown_when(
             values.sidebars_on_strip,
             "strip",
@@ -224,6 +275,7 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::strip_panes,
         )
         .style(WHOLE_AREA),
+        screen(Screen::StripFade, values.shell).draws_over_selection(),
         shown_when(
             values.sidebars_beside,
             "side panels",

@@ -72,7 +72,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
-use drawing::LastFrame;
+use drawing::{LastFrame, OwnDrawing};
 use kept_frame::KeptFrame;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
@@ -115,6 +115,7 @@ pub struct NotebookShell {
     blocks_laid_out_in_a_frame: usize,
     layout_amount_left_in_frame: Option<usize>,
     last_frame: LastFrame,
+    own_drawing: OwnDrawing,
     frame_time: HostTime,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
@@ -179,6 +180,7 @@ impl NotebookShell {
             blocks_laid_out_in_a_frame: BLOCKS_LAID_OUT_IN_A_FRAME,
             layout_amount_left_in_frame: None,
             last_frame: LastFrame::default(),
+            own_drawing: OwnDrawing::default(),
             frame_time: HostTime::default(),
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
@@ -341,7 +343,7 @@ impl NotebookShell {
         use_document: impl FnOnce(&mut dyn TextInputDocument) -> R,
     ) -> Option<R> {
         let document: Option<&mut dyn TextInputDocument> = match screen {
-            Screen::NotebookView
+            Screen::NotebookViewInput
                 if !self.dialog_shows()
                     && !self.search_field_has_focus()
                     && self.text_input_started =>

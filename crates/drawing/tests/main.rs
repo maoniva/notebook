@@ -93,3 +93,46 @@ fn an_axis_without_a_coordinate_stays_at_its_default_and_a_font_without_axes_has
     let emoji = drawing::FontData::new(std::sync::Arc::new(emoji), 0);
     assert_eq!(emoji.variation_axis_values(&[0]), []);
 }
+
+#[test]
+fn an_item_moved_by_a_vector_is_drawn_that_far_away_with_whatever_it_holds() {
+    use drawing::{DisplayItem, DisplayList, Group, Path, PathStep};
+    use geometry::{Point, Rect, Size, Vector};
+
+    let ink = Colour::opaque(28, 27, 24);
+    let fill = |x: f32, y: f32| DisplayItem::FillRect {
+        rect: Rect::new(Point::new(x, y), Size::new(4.0, 2.0)),
+        colour: ink,
+    };
+    let mut clipped = DisplayList::new();
+    clipped.push(fill(1.0, 1.0));
+    let mut grouped = DisplayList::new();
+    grouped.push(fill(0.0, 0.0));
+    let line = |from: Point, to: Point| DisplayItem::StrokePath {
+        path: Path::new(vec![PathStep::MoveTo(from), PathStep::LineTo(to)]),
+        width: 1.0,
+        colour: ink,
+    };
+    let clip = |x: f32, y: f32, items: DisplayList| DisplayItem::Clip {
+        rect: Rect::new(Point::new(x, y), Size::new(10.0, 10.0)),
+        corner_radius: 2.0,
+        items,
+    };
+
+    let by = Vector::new(-30.0, 0.5);
+    assert_eq!(fill(40.0, 10.0).moved_by(by), fill(10.0, 10.5));
+    assert_eq!(
+        line(Point::new(30.0, 0.0), Point::new(32.0, 4.0)).moved_by(by),
+        line(Point::new(0.0, 0.5), Point::new(2.0, 4.5))
+    );
+    let mut moved_clipped = DisplayList::new();
+    moved_clipped.push(fill(-29.0, 1.5));
+    assert_eq!(
+        clip(30.0, 0.0, clipped).moved_by(by),
+        clip(0.0, 0.5, moved_clipped)
+    );
+    assert_eq!(
+        DisplayItem::Group(Group::new(grouped.clone()).moved(Vector::new(31.0, 1.0))).moved_by(by),
+        DisplayItem::Group(Group::new(grouped).moved(Vector::new(1.0, 1.5)))
+    );
+}

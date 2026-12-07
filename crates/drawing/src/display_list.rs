@@ -96,6 +96,78 @@ pub enum DisplayItem {
     Group(Group),
 }
 
+impl DisplayItem {
+    /// The item drawn `by` further right and down, with every item it holds: a group's own coordinates move with its
+    /// offset, so its items stay as they are.
+    #[must_use]
+    pub fn moved_by(self, by: Vector) -> Self {
+        let rect_moved = |rect: Rect| Rect::new(point_moved(rect.origin, by), rect.size);
+        match self {
+            Self::FillRect { rect, colour } => Self::FillRect {
+                rect: rect_moved(rect),
+                colour,
+            },
+            Self::FillRectFadingDown { rect, colour } => Self::FillRectFadingDown {
+                rect: rect_moved(rect),
+                colour,
+            },
+            Self::FillRectFadingUp { rect, colour } => Self::FillRectFadingUp {
+                rect: rect_moved(rect),
+                colour,
+            },
+            Self::FillRoundedRect {
+                rect,
+                corner_radius,
+                colour,
+            } => Self::FillRoundedRect {
+                rect: rect_moved(rect),
+                corner_radius,
+                colour,
+            },
+            Self::RoundedRectShadow(shadow) => Self::RoundedRectShadow(RoundedRectShadow {
+                rect: rect_moved(shadow.rect),
+                ..shadow
+            }),
+            Self::GlyphRun(run) => Self::GlyphRun(GlyphRun {
+                origin: point_moved(run.origin, by),
+                ..run
+            }),
+            Self::StrokePath {
+                path,
+                width,
+                colour,
+            } => Self::StrokePath {
+                path: path.moved_by(by),
+                width,
+                colour,
+            },
+            Self::Clip {
+                rect,
+                corner_radius,
+                items,
+            } => Self::Clip {
+                rect: rect_moved(rect),
+                corner_radius,
+                items: DisplayList {
+                    items: items
+                        .into_items()
+                        .into_iter()
+                        .map(|item| item.moved_by(by))
+                        .collect(),
+                },
+            },
+            Self::Group(group) => Self::Group(Group {
+                offset: Vector::new(group.offset.x + by.x, group.offset.y + by.y),
+                ..group
+            }),
+        }
+    }
+}
+
+const fn point_moved(point: Point, by: Vector) -> Point {
+    Point::new(point.x + by.x, point.y + by.y)
+}
+
 /// Items in coordinates of their own, drawn moved, scaled, turned and faded together. Groups nest.
 ///
 /// A point of the group's own coordinates is turned about the turn's point, then scaled about the scaling's point,
@@ -201,6 +273,23 @@ impl Path {
     #[must_use]
     pub fn steps(&self) -> &[PathStep] {
         &self.steps
+    }
+
+    fn moved_by(self, by: Vector) -> Self {
+        let steps = self
+            .steps
+            .into_iter()
+            .map(|step| match step {
+                PathStep::MoveTo(to) => PathStep::MoveTo(point_moved(to, by)),
+                PathStep::LineTo(to) => PathStep::LineTo(point_moved(to, by)),
+                PathStep::CubicTo(first, second, to) => PathStep::CubicTo(
+                    point_moved(first, by),
+                    point_moved(second, by),
+                    point_moved(to, by),
+                ),
+            })
+            .collect();
+        Self { steps }
     }
 }
 

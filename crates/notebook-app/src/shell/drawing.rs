@@ -2,7 +2,7 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines, draw_paper,
+    ViewportContents, ViewportPicture, draw_caret, draw_composing_underlines,
     draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
@@ -12,6 +12,29 @@ use notebook_view::{NotebookView, PlacedBlock};
 use super::list_dragging::block_moves;
 use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
+
+/// The notebook view's drawing in its own coordinates, which its leaf draws, and a number that changes with it.
+#[derive(Clone, Debug, Default)]
+pub(super) struct OwnDrawing {
+    items: DisplayList,
+    number: u64,
+    due: bool,
+}
+
+impl OwnDrawing {
+    pub(super) const fn draw_for_warm_up(&mut self) {
+        self.due = true;
+    }
+
+    pub(super) fn put_back_after_warm_up(&mut self, kept: Self) {
+        let number = if kept.items == self.items {
+            self.number
+        } else {
+            self.number + 1
+        };
+        *self = Self { number, ..kept };
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct LastFrame {
@@ -73,18 +96,101 @@ impl NotebookShell {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);
+        self.own_drawing.due = true;
+    }
+
+    /// Draws the notebook view for the frame being drawn, in its own coordinates, once the frame has moved the shell
+    /// on and unless the last frame is kept; its number changes only when what it draws does.
+    pub(crate) fn draw_notebook_view_when_due(&mut self) {
+        if !std::mem::take(&mut self.own_drawing.due) || self.drawn_frame_kept() {
+            return;
+        }
+        let Some(state) = self.host_state else {
+            return;
+        };
+        let mut drawn = DisplayList::new();
+        self.draw_notebook_view(state, &mut drawn);
+        if self.notebook_view_out_of_sight(state) {
+            self.last_frame = LastFrame {
+                scrolled_distance: self.last_frame.scrolled_distance,
+                viewport_offset: self.last_frame.viewport_offset,
+                shift: self.last_frame.shift,
+                ..LastFrame::default()
+            };
+        }
+        let place = self.notebook_view_place();
+        let mut own = DisplayList::new();
+        for item in drawn.into_items() {
+            own.push(item.moved_by(Vector::new(-place.x, -place.y)));
+        }
+        if own != self.own_drawing.items {
+            self.own_drawing.items = own;
+            self.own_drawing.number += 1;
+        }
+    }
+
+    /// Whether the strip holds the notebook view wholly out of the app area, where the frame draws none of it.
+    fn notebook_view_out_of_sight(&self, state: HostState) -> bool {
+        let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
+        self.strip_places().is_some_and(|places| {
+            places.middle.overlap(area).is_none() && !area.contains(places.middle.origin)
+        })
+    }
+
+    /// What the notebook view draws, in its own coordinates.
+    pub(crate) const fn notebook_view_items(&self) -> &DisplayList {
+        &self.own_drawing.items
+    }
+
+    /// A number that changes whenever what the notebook view draws does.
+    pub(crate) const fn notebook_view_drawing_number(&self) -> u64 {
+        self.own_drawing.number
+    }
+
+    /// How far the notebook view's own coordinates lie from the app area's, as its shell places it: right by where
+    /// the strip puts its text, and up by the scroller's fraction of a pixel, which its group's offset carries.
+    pub(crate) fn notebook_view_place(&self) -> Vector {
+        let Some(state) = self.host_state else {
+            return Vector::new(0.0, 0.0);
+        };
+        let picture = self.bounced_picture(state);
+        let strip_shift = self.strip_places().map_or(0, |_| {
+            let own_column = crate::environment::TextColumn {
+                left: 0.0,
+                ..self.text_column(state)
+            };
+            picture.text_left - crate::environment::picture(state, own_column).text_left
+        });
+        Vector::new(
+            geometry::pixels_from_whole(strip_shift),
+            -picture.scroller_fraction,
+        )
+    }
+
+    /// How far a host's scroller lies past the whole pixel under it, which the notebook view's group is moved up by.
+    pub(crate) fn notebook_scroller_fraction(&self) -> f32 {
+        self.host_state
+            .map_or(0.0, |state| self.bounced_picture(state).scroller_fraction)
+    }
+
+    /// The paper under everything, once the host has started the app.
+    pub(crate) fn paper(&self) -> Option<Colour> {
+        self.host_state
+            .map(|state| self.picture(state).theme.paper)
     }
 
     pub(super) fn draw_screen(&mut self, screen: Screen, display_list: &mut DisplayList) {
         let state = self.started_state();
         match screen {
-            Screen::NotebookView => self.draw_notebook_view(state, display_list),
-            Screen::Sidebars => {
+            Screen::NotebookViewInput | Screen::Toolbar => {}
+            Screen::StripFade => {
                 let paper = self.bounced_picture(state).theme.paper;
                 self.draw_strip_bottom_fade(paper, display_list);
+            }
+            Screen::Sidebars => {
+                let paper = self.bounced_picture(state).theme.paper;
                 self.draw_sidebars(paper, display_list);
             }
-            Screen::Toolbar => {}
             Screen::KeyboardFocus => {
                 if self.keyboard_focus.shows() && !self.dialog_shows() {
                     let theme = super::toolbar::theme_for(state);
@@ -105,7 +211,7 @@ impl NotebookShell {
         let moved = block_moves(list_drag);
         let contents = self.viewport_contents(&moved);
         let (mut drawn, places, blocks) = self.view.as_ref().map_or_else(
-            || (draw_paper(picture), Vec::new(), Vec::new()),
+            || (DisplayList::new(), Vec::new(), Vec::new()),
             |view| {
                 let (display_list, places) =
                     draw_viewport_with_moved_blocks(view, &self.layouts, picture, contents);

@@ -1,6 +1,6 @@
 # On the iPhone the notes sidebar, the notebook view and the info sidebar are panes side by side that a finger pans
 # between. Each pane is laid out in its own place and the pan moves only the panes' group offsets, so once a pane has
-# shown, a pan that moves it and the strip settling after it draw nothing again.
+# shown, a pan that moves it and the strip settling after it draw nothing again, the notebook view's pane among them.
 
 note
   body "Monday"
@@ -16,8 +16,8 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# A pan back to the left moves the notes sidebar without drawing it again; the notebook view is still a wrapped
-# screen, which the check of what is drawn again leaves out.
+# A pan back to the left moves the notes sidebar and the notebook view, a leaf in its own coordinates in the middle
+# pane, without drawing either again.
 finger down at 300 400
 wait 10 ms
 finger moves to 280 400

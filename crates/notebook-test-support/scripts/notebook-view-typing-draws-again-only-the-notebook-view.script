@@ -1,0 +1,18 @@
+# The notebook view is a leaf of the view tree, whose content is a layer of its own: typing a letter draws the notebook
+# view again and nothing else, and a frame with nothing changed draws nothing again.
+
+note
+  body "Milk"
+host linux desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+type "s"
+refresh
+expect note 1 blocks body "Milks"
+expect drawn again notebook view
+
+wait 10 ms
+refresh
+expect nothing drawn again
