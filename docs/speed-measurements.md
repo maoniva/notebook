@@ -169,6 +169,18 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   `speed-toolbar` at one sitting: a key press to its frame with the toolbar shown took 99 in 100 within 14.33, 13.36
   and 14.68 ms against its 20, and the toolbar added 0.47 to 0.53 ms at the median to the app's part of a key's frame
   and 0.94 to 1.00 ms from the key to its frame. The budget holds.
+- With the notebook view a leaf of the view tree (ticket #340), on 7 December 2026, three runs each at one sitting at
+  a load average of 2 to 6, alternating with the base, `phase-3.2-component-kit`, for typing. Typing: the work for one
+  keystroke took 95 in 100 within 4.75, 4.88 and 4.73 ms, against the base's 4.63, 4.73 and 4.99 ms in the same
+  hour, so both are over its budget of 3 ms by the same amount: the machine is slower than when Skia measured 2.49 to
+  2.80 ms, and the leaf is not the cause. The leaf adds 0.06 to 0.14 ms at the median to the frame's app part, 1.92 to
+  1.97 ms against the base's 1.83 to 1.86 ms, which copying and comparing the notebook view's items costs. A key
+  press to its frame took 99 in 100 within 13.10, 11.21 and 12.30 ms against its 20, every key in one frame.
+  Scrolling fast through 200 notes, in each note order: in the written order 2.31 and 2.76 frames in 100 over 16.7 ms
+  within 5, the app's part at most 19.1, 20.0 and 18.2 ms within 24; in the created order 2.37, 2.51 and 2.17 in 100,
+  at most 22.5, 22.6 and 21.3 ms; in the edited order 2.36 and 1.94 in 100, at most 21.3 and 21.0 ms. Drift was 0
+  pixels and paper in place of blocks 0 frames in every run, and the last run's edited order was cut off by its time
+  limit. The budget for the work of a keystroke is not raised; it goes to the owner with the phase.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,
