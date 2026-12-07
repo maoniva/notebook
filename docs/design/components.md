@@ -334,8 +334,10 @@ is a reactive value the leaf's drawing reads, so typing a letter draws the noteb
 the strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no
 block, caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame
 holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
-asks the shell. Its pointer, scroll, keys and description stay with the wrapped screen `notebook view and sidebars screen`
-(`docs/not-yet.md`).
+asks the shell. The leaf moves the whole shell on before each frame and drains the shell's requests, through the
+leaf trait's `advance` and `drain_requests`, which the kit calls on every shown leaf, with any place in the requests in
+the app area (#342). Its pointer, scroll, keys and description stay with the wrapped screen
+`notebook view and sidebars screen` (`docs/not-yet.md`).
 
 ## The node
 

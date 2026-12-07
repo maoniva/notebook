@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::Point;
-use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest, HostTime};
+use host_contract::{EventOutcome, HitKind, HostEvent, HostRequest};
 use interface_kit::{ControlDescriptions, ControlId, ViewsSeen, WrappedControl};
 
 use super::NotebookShell;
@@ -54,10 +54,6 @@ impl WrappedControl for WrappedScreen {
         self.take_input(event)
     }
 
-    fn advance(&mut self, time: HostTime) {
-        self.shell.borrow_mut().advance_frame(time);
-    }
-
     fn draw(&mut self, display_list: &mut DisplayList) {
         self.shell.borrow().draw_screen(display_list);
     }
@@ -69,9 +65,7 @@ impl WrappedControl for WrappedScreen {
         HitKind::Background
     }
 
-    fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.shell.borrow_mut().drain_requests(requests);
-    }
+    fn drain_requests(&mut self, _: &mut Vec<HostRequest>) {}
 
     fn describe(&self, descriptions: &mut ControlDescriptions) {
         self.shell

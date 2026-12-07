@@ -121,13 +121,20 @@ impl<A: Clone + 'static> Node<A> {
         if let Some(wrapped) = &mut self.wrapped {
             wrapped.advance(time);
         }
+        if let Some(leaf) = self.leaf.as_ref().filter(|_| !self.is_hidden()) {
+            leaf.advance(time);
+        }
         for child in &mut self.children {
             child.advance_wrapped(time);
         }
     }
 
-    /// Moves the wrapped controls' requests onto `requests`, a scroller's region moved into the app area.
+    /// Moves the leaves' and the wrapped controls' requests onto `requests`, a wrapped control's scroller's region moved
+    /// into the app area.
     pub fn drain_wrapped(&mut self, requests: &mut Vec<HostRequest>) {
+        if let Some(leaf) = self.leaf.as_ref().filter(|_| !self.is_hidden()) {
+            leaf.drain_requests(requests);
+        }
         if let Some(wrapped) = &mut self.wrapped {
             let first_new = requests.len();
             wrapped.drain_requests(requests);

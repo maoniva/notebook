@@ -4,8 +4,8 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, HitKind, HostState, HostTime, InputChanges, InputContentType, KeyEvent,
-    PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
+    EventOutcome, HitKind, HostRequest, HostState, HostTime, InputChanges, InputContentType,
+    KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -65,6 +65,14 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
 
     fn follow_host(&self, state: &HostState) {
         self.inner.follow_host(state);
+    }
+
+    fn advance(&self, time: HostTime) {
+        self.inner.advance(time);
+    }
+
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        self.inner.drain_requests(requests);
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {

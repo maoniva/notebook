@@ -93,7 +93,7 @@ impl NotebookShell {
         &self.model
     }
 
-    pub(super) fn advance_frame(&mut self, time: HostTime) {
+    pub(crate) fn advance_frame(&mut self, time: HostTime) {
         self.remember_selection_head_note();
         self.frame_time = time;
         self.advance_to(time);

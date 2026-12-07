@@ -12,6 +12,7 @@ mod fading;
 mod followed_text_field;
 mod keyboard_focus;
 mod layers;
+mod leaf_frames;
 mod list_rooms;
 mod menu;
 mod overlays;
