@@ -5,6 +5,7 @@ use interface_kit::{
     DrawContext, DrawnHeaderButton, GroupNumbers, HeaderButtonLook, Length, ListRows, Picture,
     PictureStep, Placing, Style, Theme, View, column, views_by_key, with_kit_fonts,
 };
+use notebook_model::NoteId;
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
@@ -39,8 +40,8 @@ pub struct InfoSidebarProps<A> {
     pub notes: Reactive<Vec<HeaderNote>>,
     /// The action of a press on a header's date line, which switches how every date reads.
     pub dates_pressed: fn() -> A,
-    /// The action of a press on a header's Note Actions button, given the header's key.
-    pub note_actions_pressed: fn(u64) -> A,
+    /// The action of a press on a header's Note Actions button, given the header's note.
+    pub note_actions_pressed: fn(NoteId) -> A,
 }
 
 impl<A> Clone for InfoSidebarProps<A> {
@@ -115,11 +116,12 @@ struct ButtonShown {
 }
 
 fn note_header<A: Clone + 'static>(
-    key: u64,
+    _: u64,
     data: Reactive<ShownHeader>,
     props: InfoSidebarProps<A>,
 ) -> View<A> {
     let look = props.look;
+    let note = data.with(|header| header.note);
     let line = |index: usize| {
         let shown = derived("note header line shown", move || LineShown {
             line: data.with(|header| header.lines[index].clone()),
@@ -157,7 +159,7 @@ fn note_header<A: Clone + 'static>(
             .style_from(button_place, |rect| placed_at(*rect))
             .draw_from(button_shown, draw_note_actions)
             .hit_kind(HitKind::Control)
-            .on_press((props.note_actions_pressed)(key)),
+            .on_press((props.note_actions_pressed)(note)),
     ))
     .style_from(data, |header| placed_at(header.place))
 }

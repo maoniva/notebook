@@ -13,7 +13,7 @@ use interface_kit::{
     RowReveal, Style, View, WrappedShared, column, component, wrapped,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
-use notebook_model::Time;
+use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
     NotesSidebarProps, SwitcherLook, notes_sidebar,
@@ -60,7 +60,7 @@ enum AppNews {
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
-    NoteActionsPressed(u64),
+    NoteActionsPressed(NoteId),
 }
 
 fn make_search(

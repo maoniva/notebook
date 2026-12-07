@@ -1,6 +1,7 @@
 # The info sidebar's headers follow the notebook view's scrolling without drawing again: a scroll that brings a
 # note's text into view draws only its header's views, and a scroll that only moves the headers, or slides the
-# header being read under the header band, draws nothing again.
+# header being read under the header band or out of view, draws nothing again; a press that switches how dates read
+# draws again only the date lines of the header that shows.
 note
   body "Monday line 1"
   body "Monday line 2"
@@ -61,3 +62,14 @@ refresh
 expect group 2 "Note Dates" at 670 54, 230 by 17
 expect group 3 "Note Dates" at 670 428, 230 by 44
 expect nothing drawn again
+
+scroll 30 pixels down at 400 300
+refresh
+expect no group 2 "Note Dates"
+expect group 3 "Note Dates" at 670 398, 230 by 44
+expect nothing drawn again
+
+click button "Edited" in group 3 "Note Dates"
+refresh
+expect button "Edited" in group 3 "Note Dates" reads "10 months ago"
+expect drawn again note header first line, note header second line

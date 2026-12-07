@@ -19,8 +19,8 @@ const PARTS_OF_A_HEADER: u64 = 4;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InfoSidebar {
     headers: Vec<ShownHeader>,
-    clip: Option<Rect>,
-    note_actions_size: Option<Size>,
+    clip: Rect,
+    note_actions_size: Size,
     note_count: usize,
 }
 
@@ -30,19 +30,10 @@ impl InfoSidebar {
     pub fn new(notes: &[HeaderNote], look: &InfoSidebarLook, note_count: usize) -> Self {
         Self {
             headers: shown_headers(notes, look),
-            clip: Some(look.clip()),
-            note_actions_size: Some(look.note_actions_size()),
+            clip: look.clip(),
+            note_actions_size: look.note_actions_size(),
             note_count,
         }
-    }
-
-    /// The note whose header's views are kept by `key`, while its header shows.
-    #[must_use]
-    pub fn note_of_key(&self, key: u64) -> Option<NoteId> {
-        self.headers
-            .iter()
-            .find(|header| header.key() == key)
-            .map(|header| header.note)
     }
 
     /// Where the Note Actions button of `note`'s header shows, while its header does.
@@ -54,8 +45,8 @@ impl InfoSidebar {
 
     fn note_actions_shown(&self, header: &ShownHeader) -> Option<Rect> {
         header
-            .note_actions_rect(self.note_actions_size?)
-            .overlap(self.clip?)
+            .note_actions_rect(self.note_actions_size)
+            .overlap(self.clip)
     }
 
     /// The note whose header's Note Actions button is described with `id`.
@@ -139,8 +130,7 @@ impl InfoSidebar {
     }
 
     fn clipped(&self, rect: Rect) -> Rect {
-        self.clip
-            .and_then(|clip| rect.overlap(clip))
+        rect.overlap(self.clip)
             .unwrap_or_else(|| Rect::new(rect.origin, Size::new(0.0, 0.0)))
     }
 }

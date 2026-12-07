@@ -767,7 +767,9 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   the part of the sidebar that shows below the pin top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
   header button, filled while the pointer is over it, and sends the note actions' action with the header's key. The
-  whole fades with the info sidebar's chrome through its group numbers.
+  whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
+  sidebars' buttons rather than inside the panel's faded drawing. The button is filled only while the pointer is over
+  it, so not while its menu or calendar, which the pointer moved onto, is open.
 - **What stays the shell's.** The shell keeps the same headers, worked out by the same function, as `InfoSidebar`:
   it describes them, finds the note of a pressed header's key, opens the Note Actions menu and calendar from the
   button's place, and moves the keyboard's focus among them, as before. The menu and the calendar stay wrapped

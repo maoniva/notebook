@@ -14,9 +14,7 @@ mod views;
 
 pub use dates::{date_with_year_words, date_words, written_day_words};
 pub use header_places::{HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};
-pub use headers::{
-    HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, header_key, shown_headers,
-};
+pub use headers::{HeaderNote, InfoSidebarLook};
 pub use info_sidebar::InfoSidebar;
 pub use note_actions::{
     NoteActions, NoteActionsChoice, NoteActionsOpening, NoteActionsResponse, NoteDates,

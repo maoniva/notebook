@@ -7,20 +7,7 @@ use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::node::rows::check_row_key;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
-/// What a node that holds a view for each item by key keeps.
-pub struct NodeKeyed<A> {
-    pub(super) source: Rc<dyn crate::view_tree::list::RowSource<A>>,
-    pub(super) keys: reactive_values::Derived<Vec<u64>>,
-}
-
-impl<A> NodeKeyed<A> {
-    pub fn new(parts: KeyedParts<A>) -> Self {
-        Self {
-            source: parts.source,
-            keys: parts.keys,
-        }
-    }
-
+impl<A> KeyedParts<A> {
     /// Whether the items changed after the stamp `stamp`.
     pub fn changed_after(&self, stamp: u64) -> bool {
         self.keys.newest_read_stamp() > stamp

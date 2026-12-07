@@ -7,6 +7,7 @@ use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
     HEADER_HEIGHT, HeaderNote, InfoSidebar, InfoSidebarLook, NoteTextOnScreen, PIN_TOP_WITH_A_MOUSE,
 };
+use notebook_model::NoteId;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
@@ -20,8 +21,8 @@ impl NotebookShell {
             .filter(|place| place.shown.size.width > 0.0);
         let (Some(place), Some(view)) = (place, self.view.as_ref()) else {
             self.sidebars.info = None;
-            self.sidebars.info_notes = Vec::new();
-            self.sidebars.info_look = InfoSidebarLook::HIDDEN;
+            self.sidebars.info_sidebar_notes = Vec::new();
+            self.sidebars.info_sidebar_look = InfoSidebarLook::HIDDEN;
             self.wakes.relative_dates = None;
             return;
         };
@@ -60,11 +61,11 @@ impl NotebookShell {
             now: self.wall_time(time),
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
-            opacity: self.info_sidebar_opacity(),
+            opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
         };
         self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
-        self.sidebars.info_notes = notes;
-        self.sidebars.info_look = look;
+        self.sidebars.info_sidebar_notes = notes;
+        self.sidebars.info_sidebar_look = look;
         self.wakes.relative_dates = (self.model.dates_read() == DatesRead::Relative).then(|| {
             self.wakes
                 .relative_dates
@@ -76,28 +77,13 @@ impl NotebookShell {
     /// How the info sidebar shows, as its views draw it, as last placed for a frame.
     #[must_use]
     pub const fn info_sidebar_look(&self) -> InfoSidebarLook {
-        self.sidebars.info_look
+        self.sidebars.info_sidebar_look
     }
 
     /// The notes whose headers the info sidebar may show, where their text lies on screen, as last placed for a frame.
     #[must_use]
     pub fn info_sidebar_notes(&self) -> Vec<HeaderNote> {
-        self.sidebars.info_notes.clone()
-    }
-
-    fn info_sidebar_opacity(&self) -> u8 {
-        if self.sidebars.sidebars.is_some() {
-            geometry::opacity_nearest(
-                self.sidebars
-                    .chrome
-                    .opacity(notebook_editor::ChromeRegion::Sidebar(
-                        notebook_editor::Sidebar::Info,
-                    ))
-                    * 255.0,
-            )
-        } else {
-            u8::MAX
-        }
+        self.sidebars.info_sidebar_notes.clone()
     }
 
     /// Takes a press on a header's date line, which switches how every date reads.
@@ -106,23 +92,16 @@ impl NotebookShell {
         self.apply_action(Action::Named(NamedAction::ToggleRelativeDates), time);
     }
 
-    /// Takes a press on the Note Actions button of the header kept by `key`, which opens the note's actions menu.
-    pub fn press_note_actions(&mut self, key: u64) {
-        let note = self
-            .sidebars
-            .info
-            .as_ref()
-            .and_then(|info| info.note_of_key(key));
-        if let Some(note) = note {
-            let time = self.last_event_time;
-            self.open_note_actions_menu(
-                note,
-                MenuOpened {
-                    by_key: false,
-                    time,
-                },
-            );
-        }
+    /// Takes a press on the Note Actions button of `note`'s header, which opens the note's actions menu.
+    pub fn press_note_actions(&mut self, note: NoteId) {
+        let time = self.last_event_time;
+        self.open_note_actions_menu(
+            note,
+            MenuOpened {
+                by_key: false,
+                time,
+            },
+        );
     }
 
     pub(super) fn follow_dates_read(&mut self, before: DatesRead) {

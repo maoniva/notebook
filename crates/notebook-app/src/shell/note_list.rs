@@ -254,18 +254,7 @@ impl NotebookShell {
     /// How the notes sidebar shows, for its views.
     #[must_use]
     pub fn notes_sidebar_look(&self) -> NotesSidebarLook {
-        let opacity = if self.sidebars.sidebars.is_some() {
-            geometry::opacity_nearest(
-                self.sidebars
-                    .chrome
-                    .opacity(notebook_editor::ChromeRegion::Sidebar(
-                        notebook_editor::Sidebar::Notes,
-                    ))
-                    * 255.0,
-            )
-        } else {
-            u8::MAX
-        };
+        let opacity = self.sidebar_opacity(notebook_editor::Sidebar::Notes);
         self.sidebars
             .notes_header
             .as_ref()

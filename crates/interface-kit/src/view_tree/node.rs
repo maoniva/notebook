@@ -12,6 +12,7 @@ use crate::animation::{Animated, AnimatedState, Glide};
 use crate::describing::moved_from_place;
 use crate::keyboard_focus::draw_focus_ring;
 use crate::theme::Theme;
+use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::style::Style;
@@ -32,7 +33,6 @@ mod scrolling;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
-use keyed_views::NodeKeyed;
 use layering::NodeLayering;
 pub use laying_out::{ParentPlace, compute_layout};
 pub use rows::NodeList;
@@ -81,7 +81,7 @@ pub struct Node<A> {
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
     rows: Option<NodeRows<A>>,
-    keyed: Option<NodeKeyed<A>>,
+    keyed: Option<KeyedParts<A>>,
     row_key: Option<u64>,
     part: u64,
     hover_shown: Option<Reactive<bool>>,
@@ -262,7 +262,7 @@ impl<A: Clone + 'static> Node<A> {
             scroller: view.scroller.map(NodeScroller::new),
             list: view.list.map(NodeList::new),
             rows,
-            keyed: view.keyed.map(NodeKeyed::new),
+            keyed: view.keyed,
             row_key: None,
             part: 0,
             hover_shown: values.hover_shown,

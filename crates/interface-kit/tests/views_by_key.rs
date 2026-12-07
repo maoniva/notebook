@@ -236,7 +236,14 @@ fn an_item_added_sets_up_and_draws_only_its_own_view() {
         app.drawn_again(),
         ["button".to_owned(), "item row 3".to_owned()]
     );
-    assert_eq!(items_described(&app).len(), 3);
+    assert_eq!(
+        items_described(&app),
+        [
+            ("First".to_owned(), item_rect(50.0)),
+            ("Second".to_owned(), item_rect(100.0)),
+            ("Third".to_owned(), item_rect(150.0))
+        ]
+    );
 }
 
 #[test]

@@ -135,14 +135,25 @@ impl NotebookShell {
         }
     }
 
+    fn chrome_region_opacity(&self, region: ChromeRegion) -> u8 {
+        geometry::opacity_nearest(self.sidebars.chrome.opacity(region) * 255.0)
+    }
+
+    pub(super) fn sidebar_opacity(&self, sidebar: Sidebar) -> u8 {
+        if self.sidebars.sidebars.is_some() {
+            self.chrome_region_opacity(ChromeRegion::Sidebar(sidebar))
+        } else {
+            u8::MAX
+        }
+    }
+
     pub(super) fn draw_faded_chrome(
         &self,
         region: ChromeRegion,
         items: DisplayList,
         display_list: &mut DisplayList,
     ) {
-        let opacity = self.sidebars.chrome.opacity(region);
-        let opacity = geometry::opacity_nearest(opacity * 255.0);
+        let opacity = self.chrome_region_opacity(region);
         match opacity {
             0 => {}
             u8::MAX => {
