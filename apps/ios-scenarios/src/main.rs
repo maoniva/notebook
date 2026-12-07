@@ -76,13 +76,13 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-ios-scenarios: {refused}");
     }
-    let first_use = match std::env::var(FIRST_USE_VARIABLE) {
-        Ok(name) => FirstUse::arranged(
-            FirstUseArrangement::named(&name)
-                .ok_or_else(|| format!("{FIRST_USE_VARIABLE} names no arrangement for a first use"))?,
-        ),
-        Err(_) => FirstUse::default(),
-    };
+    let first_use =
+        match std::env::var(FIRST_USE_VARIABLE) {
+            Ok(name) => FirstUse::arranged(FirstUseArrangement::named(&name).ok_or_else(|| {
+                format!("{FIRST_USE_VARIABLE} names no arrangement for a first use")
+            })?),
+            Err(_) => FirstUse::default(),
+        };
     let options = IosOptions {
         frame_log: opened.frame_log,
         scene_watcher: scenario()?.map(scene_watcher),
