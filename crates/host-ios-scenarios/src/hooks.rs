@@ -291,8 +291,6 @@ fn write_scrolled(scroll_view: &UIScrollView, name: &str, children: &str) {
     let _ = std::fs::write(documents().join(format!("scrolled-{name}.txt")), scrolled);
 }
 
-/// Each child scroll view's offset as `<name>=<offset>`, to `decimals` places, joined by `,`. A name may hold a space,
-/// as "note list" does, so a reading that holds them puts them last, after a mark of its own.
 fn child_readings(scene: &AppScene, decimals: usize) -> String {
     scene
         .child_offsets()
