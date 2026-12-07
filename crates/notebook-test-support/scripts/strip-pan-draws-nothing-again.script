@@ -16,7 +16,8 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
-# A pan back to the left moves the notes sidebar and the notebook view without drawing either again.
+# A pan back to the left moves the notes sidebar without drawing it again; the notebook view is still a wrapped
+# screen, which the check of what is drawn again leaves out.
 finger down at 300 400
 wait 10 ms
 finger moves to 280 400
