@@ -60,7 +60,9 @@ impl SidebarValues {
                 NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
                 NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
             },
-            used_by_key: |button| AppNews::UsedByKey(ControlUsedByKey::NotesSidebar(button)),
+            used_by_key: |button| {
+                AppNews::ControlUsedByKey(ControlUsedByKey::ButtonOfNotesSidebar(button))
+            },
             search_text: self.search_text,
             search_edited: AppNews::SearchEdited,
             search_finished: AppNews::SearchFinished,

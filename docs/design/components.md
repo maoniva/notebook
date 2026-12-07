@@ -530,7 +530,10 @@ several controls; then on as a key to the view itself. `.on_keys(keys, action)` 
 function `keys` names, before a press by Return or Space, as a menu button's `opens_menu` does. Each of the shell's
 controls takes its own keys this way: the notebook switcher, the note order button and New Note in the notes
 sidebar's views, and the notes sidebar button, the new note control and each Note Actions button in the views that
-describe them, and each sends the control the key used as an action of the app.
+describe them, and each sends the control the key used as an action of the app. `on_keys` exists beside `on_key`,
+which takes a plain function, so that a component whose actions its user names, such as the notes sidebar, can send
+one of them for a key without a closure. Until the shell's own focus goes (#526), the shell still marks its focus
+used when it carries out such a key, since it draws the focus ring from its own focus; #526 removes that call.
 
 ## The frame
 

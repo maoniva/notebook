@@ -16,7 +16,8 @@ impl<A: 'static> View<A> {
     }
 
     /// The view sending `action` for each key that `keys` names that reaches it, as [`View::on_key`] does, before a
-    /// press by Return or Space, such as a menu button's keys that open its menu.
+    /// press by Return or Space, such as a menu button's keys that open its menu. A view has one function for its keys:
+    /// this one takes the place of an `on_key` set before, and a later `on_key` takes its place.
     #[must_use]
     pub fn on_keys(mut self, keys: fn(&KeyEvent) -> bool, action: A) -> Self
     where

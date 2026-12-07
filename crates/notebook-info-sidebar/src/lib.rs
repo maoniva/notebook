@@ -17,7 +17,7 @@ mod views;
 pub use dates::{date_with_year_words, date_words, written_day_words};
 pub use header_places::{HeaderPlace, HeaderRoom, NoteTextOnScreen, place_headers};
 pub use headers::{HeaderNote, InfoSidebarLook};
-pub use info_sidebar::InfoSidebar;
+pub use info_sidebar::{InfoSidebar, is_note_actions_button};
 pub use note_actions::{
     NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
     WRITTEN_DATE_CANCEL, WRITTEN_DATE_SET, written_date_calendar,

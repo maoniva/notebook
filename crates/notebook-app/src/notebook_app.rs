@@ -71,7 +71,7 @@ enum AppNews {
     NewNoteInHeader,
     NoteOrderInHeader,
     NotebookSwitcherPressed,
-    UsedByKey(crate::shell::ControlUsedByKey),
+    ControlUsedByKey(crate::shell::ControlUsedByKey),
     NoteRowPressed(NoteRowPress),
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
@@ -177,7 +177,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NewNoteInHeader => shell.borrow_mut().press_new_note_in_header(),
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
-        AppNews::UsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
+        AppNews::ControlUsedByKey(control) => shell.borrow_mut().use_control_by_key(control),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
         AppNews::NotesSidebarMenuChose(item) => {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);

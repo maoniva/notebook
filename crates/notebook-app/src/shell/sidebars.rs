@@ -22,6 +22,9 @@ use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
+pub(super) const SHOW_NOTES_SIDEBAR_BUTTON: interface_kit::ControlId =
+    interface_kit::ControlId::new("notes sidebar button", 0);
+
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
 /// leave it, as last laid out, with the menu bar that shows or hides them, as last asked of the host.
 #[derive(Clone, Debug, Default)]
@@ -303,10 +306,7 @@ impl NotebookShell {
             (
                 SidebarSide::Left,
                 ("notes sidebar", "Notes Sidebar"),
-                (
-                    super::controls_by_key::NOTES_SIDEBAR_BUTTON.control,
-                    "Show Notes Sidebar",
-                ),
+                (SHOW_NOTES_SIDEBAR_BUTTON.control, "Show Notes Sidebar"),
             ),
             (
                 SidebarSide::Right,

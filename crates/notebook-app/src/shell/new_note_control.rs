@@ -3,7 +3,7 @@ use geometry::{Point, Rect, Size, pixels_from_whole};
 use host_contract::{
     EventOutcome, HostRequest, HostState, HostTime, PointerEvent, PointerKind, PointerPhase,
 };
-use interface_kit::{Button, ControlDescriptions, Fade, Row};
+use interface_kit::{Button, ControlDescriptions, ControlId, Fade, Row};
 use notebook_drawing::NEW_NOTE_CONTROL_HEIGHT;
 use notebook_editor::{NamedAction, action_named};
 use notebook_view::NotebookView;
@@ -14,7 +14,7 @@ use crate::caret_placing::NotesShift;
 
 const NEW_NOTE_ACTION_NAME: &str = "new note";
 
-use super::controls_by_key::NEW_NOTE_CONTROL;
+pub(super) const NEW_NOTE_CONTROL: ControlId = ControlId::new("new note", 0);
 
 #[derive(Debug, Default)]
 pub struct NewNoteControl {

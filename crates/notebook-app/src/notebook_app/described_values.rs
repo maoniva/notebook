@@ -1,11 +1,9 @@
-use interface_kit::{ControlDescriptions, View, column};
+use host_contract::KeyEvent;
+use interface_kit::{ControlDescription, ControlDescriptions, View, column};
 use reactive_values::Reactive;
 
 use super::{AppNews, WHOLE_AREA};
-use crate::shell::{
-    ControlUsedByKey, NotebookShell, info_sidebar_control_used, new_note_control_used,
-    sidebars_control_used,
-};
+use crate::shell::{NotebookShell, control_used_by_key};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct ShellDescriptionValues {
@@ -45,22 +43,22 @@ impl ShellDescriptionValues {
 
     pub(super) fn new_note_control(self) -> View<AppNews> {
         described_view("new note control described", self.new_note_control)
-            .on_described_key(|described, key| sent(new_note_control_used(described, key)))
+            .on_described_key(control_used_by_key_news)
     }
 
     pub(super) fn sidebars(self) -> View<AppNews> {
         described_view("sidebars described", self.sidebars)
-            .on_described_key(|described, key| sent(sidebars_control_used(described, key)))
+            .on_described_key(control_used_by_key_news)
     }
 
     pub(super) fn info_sidebar(self) -> View<AppNews> {
         described_view("info sidebar described", self.info_sidebar)
-            .on_described_key(|described, key| sent(info_sidebar_control_used(described, key)))
+            .on_described_key(control_used_by_key_news)
     }
 }
 
-fn sent(used: Option<ControlUsedByKey>) -> Option<AppNews> {
-    used.map(AppNews::UsedByKey)
+fn control_used_by_key_news(described: &ControlDescription, key: &KeyEvent) -> Option<AppNews> {
+    control_used_by_key(described, key).map(AppNews::ControlUsedByKey)
 }
 
 fn described_view(name: &'static str, described: Reactive<ControlDescriptions>) -> View<AppNews> {
