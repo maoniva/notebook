@@ -12,9 +12,6 @@ use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    /// Offers `event` to the topmost open overlay, and says how it settled, if it did: taken, or for a modal overlay
-    /// an input event it left, which goes back to the host, such as a typed key its field takes through the host's
-    /// text input.
     pub(super) fn offer_to_overlay(&mut self, event: &HostEvent) -> Option<EventOutcome> {
         let (leaf, place) = self.tree.open_overlay_leaf()?;
         let mut context = LeafContext::new(&mut self.requests, &leaf, place);
