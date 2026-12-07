@@ -16,8 +16,8 @@ use crate::header::{
 use crate::note_list::{NoteListProps, note_list};
 use crate::search_field::{SEARCH_FIELD, SEARCH_LABEL, SearchFieldPlace, search_field_look};
 use crate::theme::{
-    STRIP_HAIRLINE_FADES_IN_OVER, STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP,
-    STRIP_HAIRLINE_IN_FROM_THE_RIGHT,
+    STRIP_HAIRLINE_FADE_STEP_HEIGHT, STRIP_HAIRLINE_FADES_IN_OVER,
+    STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP, STRIP_HAIRLINE_IN_FROM_THE_RIGHT, STRIP_HAIRLINE_WIDTH,
 };
 
 /// The group the notes sidebar's views are described in.
@@ -317,22 +317,29 @@ fn draw_strip_backing(
         rect: Rect::new(Point::new(0.0, 0.0), size),
         colour: backing.paper,
     });
-    let x = size.width - STRIP_HAIRLINE_IN_FROM_THE_RIGHT - 1.0;
+    let x = size.width - STRIP_HAIRLINE_IN_FROM_THE_RIGHT - STRIP_HAIRLINE_WIDTH;
     let colour = backing.hairline;
     let top = backing.covered_top + STRIP_HAIRLINE_HIDDEN_BELOW_THE_TOP;
     for step in 0..STRIP_HAIRLINE_FADES_IN_OVER {
         let share = f32::from(step + 1) / f32::from(STRIP_HAIRLINE_FADES_IN_OVER + 1);
         let alpha = geometry::opacity_nearest(f64::from(f32::from(colour.alpha) * share));
         display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(Point::new(x, top + f32::from(step)), Size::new(1.0, 1.0)),
+            rect: Rect::new(
+                Point::new(
+                    x,
+                    f32::from(step).mul_add(STRIP_HAIRLINE_FADE_STEP_HEIGHT, top),
+                ),
+                Size::new(STRIP_HAIRLINE_WIDTH, STRIP_HAIRLINE_FADE_STEP_HEIGHT),
+            ),
             colour: Colour { alpha, ..colour },
         });
     }
-    let solid_top = top + f32::from(STRIP_HAIRLINE_FADES_IN_OVER);
+    let solid_top =
+        f32::from(STRIP_HAIRLINE_FADES_IN_OVER).mul_add(STRIP_HAIRLINE_FADE_STEP_HEIGHT, top);
     display_list.push(DisplayItem::FillRect {
         rect: Rect::new(
             Point::new(x, solid_top),
-            Size::new(1.0, (size.height - solid_top).max(0.0)),
+            Size::new(STRIP_HAIRLINE_WIDTH, (size.height - solid_top).max(0.0)),
         ),
         colour,
     });

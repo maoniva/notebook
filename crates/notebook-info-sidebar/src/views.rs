@@ -12,6 +12,7 @@ use text_layout::{Paragraph, ParagraphStyle, TextColours};
 use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown_headers};
 use crate::theme::{
     DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH,
+    STRIP_HAIRLINE_WIDTH,
 };
 
 const THREE_DOTS: Picture = Picture {
@@ -124,7 +125,10 @@ fn draw_strip_backing(
         colour: backing.paper,
     });
     display_list.push(drawing::DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), Size::new(1.0, size.height)),
+        rect: Rect::new(
+            Point::new(0.0, 0.0),
+            Size::new(STRIP_HAIRLINE_WIDTH, size.height),
+        ),
         colour: backing.hairline,
     });
 }

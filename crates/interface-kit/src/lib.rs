@@ -13,7 +13,9 @@
 //! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
 //! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
 //! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
-//! narrower by their inner edges, and ask the host for a wider window when there is no room. A [`List`] shows rows of one
+//! narrower by their inner edges, and ask the host for a wider window when there is no room; the views those sidebars
+//! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side that [`Panes`] pans
+//! between with a finger and settles, moving only their group offset. A [`List`] shows rows of one
 //! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButton`] is a
 //! button with a picture and no bar, as a sidebar's header holds. A [`Calendar`] shows a month to choose a day from, and a
 //! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose

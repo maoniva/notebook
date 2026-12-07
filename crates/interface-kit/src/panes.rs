@@ -75,9 +75,7 @@ pub fn panes_place(name: &'static str) -> PanesPlace {
 }
 
 impl PanesPlace {
-    /// How far right of their laid-out place the panes lie in this frame.
-    #[must_use]
-    pub fn shift(self) -> f64 {
+    fn shift(self) -> f64 {
         self.shift.place()
     }
 
@@ -189,30 +187,10 @@ impl Panes {
         }
     }
 
-    /// Gives up the touch that is down before it has become a pan, as when what lies under the finger takes its move,
-    /// letting the panes settle on as a lift would.
-    pub fn let_touch_go(&mut self) {
-        if self.touch.take_if(|touch| touch.pan.is_none()).is_some() {
-            self.let_go_where_held();
-        }
-    }
-
-    /// The pane the panes rest on, or head for.
-    #[must_use]
-    pub const fn shown(&self) -> usize {
-        self.shown
-    }
-
     /// Whether nothing moves the panes without a finger.
     #[must_use]
     pub fn is_still(&self) -> bool {
         !self.place.shift.is_running() || self.place.shift.state() == AnimatedState::Held
-    }
-
-    /// Whether a pan moves the panes now.
-    #[must_use]
-    pub fn is_panning(&self) -> bool {
-        self.touch.is_some_and(|touch| touch.pan.is_some())
     }
 
     /// Where each pane lies now, from the left.

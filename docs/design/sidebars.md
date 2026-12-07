@@ -108,7 +108,7 @@ through.
 
 - **`panes(place, panes)`**, the strip: panes side by side over the whole app area, each `Pane { name, share, view }`
   as wide as its share of the width, laid out once at its place from the left edge, in a layer of the kind `Pane`. The
-  app names its panes, "notes pane", "notebook pane" and "info pane", with the shares 1, 1 and 0.6. A pan and a
+  app names its panes, "strip notes sidebar", "strip notebook view" and "strip info sidebar", with the shares 1, 1 and 0.6. A pan and a
   settle change only the panes' group offset, the shift of `place`, so a pane that has shown once draws nothing again
   while the strip moves, and its rows keep their keys.
 - **`side_panels(place, left, middle, right)`**, the desktop: a left and a right panel beside a middle part, each laid
@@ -510,7 +510,7 @@ moved sideways, and so are the rectangles the text input document gives the plat
   spring with a frequency of 18 a second: with d the distance from the goal and v the speed, after t seconds the
   distance is `(d + (v + 18 × d) × t) × e^(-18 × t)`. When the strip is let go moving towards its goal faster than
   that spring would carry it, the frequency is `-v / d` when that is more than 18, so it does not shoot past. It is
-  settled when it is within 0.1 of the goal and slower than 2 a second, and it never leaves `-0.6 × w` to w.
+  settled when it is within 0.1 of the goal and slower than 0.1 a second, the `rests_within` of its animated value, and it never leaves `-0.6 × w` to w.
 - **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below).
   It starts once the finger has moved 12 from where it went down and has moved further sideways than up or down.
   The 12 is not played back: the strip follows the finger from where the pan started. When it starts, the app
@@ -611,7 +611,7 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 | Field | Type | What it holds | Changed by | The shell follows a change by |
 |---|---|---|---|---|
 | The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it under `Beside` |
-| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `SidebarStrip` |
+| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `Panes` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
 | The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | saving what is unsaved and the choice, then sorting the notes it holds into the new order with no read, keeping the viewport anchor's block on screen (`docs/design/storage.md`, "The note order in every read") |
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |
