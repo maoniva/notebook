@@ -2,11 +2,15 @@ use drawing::{DisplayItem, DisplayList, Group, Layer};
 use geometry::{Point, Rect, Size, Vector};
 use reactive_values::{Readable, revision};
 
-use reactive_values::Derived;
+use reactive_values::{Derived, Reactive};
 
+use crate::keyboard_focus::draw_focus_ring;
+use crate::theme::Theme;
 use crate::view_tree::layer::{FrameDrawing, GroupNumbers, LastDrawn, LayerContent, LayerKind};
-use crate::view_tree::leaf::DrawContext;
-use crate::view_tree::node::{Node, draw_view};
+use crate::view_tree::leaf::{DrawContext, Leaf};
+use crate::view_tree::node::Node;
+use crate::view_tree::view::Look;
+use std::rc::Rc;
 
 /// The layer a view is checked in: its name, and whether its content number is the last frame's.
 pub struct CheckedLayer {
@@ -339,4 +343,27 @@ impl<A: Clone + 'static> Node<A> {
         }
         Ok(())
     }
+}
+
+pub(super) fn draw_view<A: 'static>(
+    looks: &[Look],
+    leaf: Option<&Rc<dyn Leaf<A>>>,
+    context: &DrawContext,
+    focus_ring_shown: Reactive<bool>,
+) -> DisplayList {
+    let mut display_list = DisplayList::new();
+    for look in looks {
+        look(context, &mut display_list);
+    }
+    if let Some(leaf) = leaf {
+        leaf.draw(context, &mut display_list);
+    }
+    if focus_ring_shown.get() {
+        draw_focus_ring(
+            Rect::new(Point::new(0.0, 0.0), context.size()),
+            &Theme::LIGHT,
+            &mut display_list,
+        );
+    }
+    display_list
 }

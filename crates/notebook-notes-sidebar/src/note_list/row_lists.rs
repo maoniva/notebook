@@ -127,7 +127,7 @@ fn rows_list<A: Clone + 'static>(
             props,
             set_up: super::views::note_row,
             on_press: Some(props.row_pressed),
-            on_menu: Some(props.row_menu),
+            on_menu: Some(props.row_menu_wanted),
         },
         ListLook {
             scroller: NOTE_LIST_SCROLLER,

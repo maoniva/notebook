@@ -35,7 +35,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale_stamp: self.scale.changed_at(),
             shown_area: Rect::new(origin, state.area.size),
         };
-        let (root_group, _) = self.tree.root_groups(&frame, None);
+        let (root_group, _) = self.groups_with_overlays(&frame, None);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.tree.gather_drawn_again(&mut Vec::new());
@@ -44,6 +44,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         put_back(self.model(), kept, &mut display_list);
         self.stamp_and_lay_out_at(frame_time);
+        self.tree.forget_going_overlays(&mut self.layouts);
         self.tell_wrapped_of_views(None);
         Some(display_list)
     }

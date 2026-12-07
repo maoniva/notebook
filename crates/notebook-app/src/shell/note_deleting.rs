@@ -1,15 +1,14 @@
-use geometry::{Point, Rect};
+use geometry::Point;
 use host_contract::{HostRequest, HostTime};
 use notebook_editor::{Action, NamedAction, NoteListShows};
 use notebook_library::OpenLibrary;
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening,
+    NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
 };
 use notebook_store::{NotePart, NoteSummary};
 
 use super::NotebookShell;
-use super::toolbar::theme_for;
 use super::view::note_entry;
 
 impl NotebookShell {
@@ -20,13 +19,10 @@ impl NotebookShell {
                 .note_summary(note)
                 .map(|summary| summary.preview.clone())
             {
-                Some(Some(preview)) => self.open_note_dialog(
-                    NoteDialogAsks::Delete {
-                        note,
-                        preview: Some(preview),
-                    },
-                    time,
-                ),
+                Some(Some(preview)) => self.open_note_dialog(NoteDialogAsks::Delete {
+                    note,
+                    preview: Some(preview),
+                }),
                 Some(None) => self.delete_note(note, time),
                 None => {}
             },
@@ -39,13 +35,10 @@ impl NotebookShell {
                     .find(|deleted| deleted.summary.id == note)
                     .map(|deleted| deleted.summary.preview.clone());
                 if let Some(preview) = preview {
-                    self.open_note_dialog(
-                        NoteDialogAsks::DeletePermanently { note, preview },
-                        time,
-                    );
+                    self.open_note_dialog(NoteDialogAsks::DeletePermanently { note, preview });
                 }
             }
-            NoteListAsk::Menu { note, at } => self.open_note_row_menu(note, at, time),
+            NoteListAsk::Menu { row, note, at } => self.open_note_row_menu(row, note, at),
             NoteListAsk::Move { note, to } => self.move_note(note, to, time),
             NoteListAsk::Copy { note, to } => self.copy_note(note, to, time),
             NoteListAsk::Duplicate(note) => self.duplicate_note(note, time),
@@ -83,7 +76,7 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    fn note_summary(&self, note: NoteId) -> Option<&NoteSummary> {
+    pub(super) fn note_summary(&self, note: NoteId) -> Option<&NoteSummary> {
         self.library
             .notebook()?
             .notes
@@ -91,7 +84,7 @@ impl NotebookShell {
             .find(|summary| summary.id == note)
     }
 
-    fn delete_note(&mut self, note: NoteId, time: HostTime) {
+    pub(super) fn delete_note(&mut self, note: NoteId, time: HostTime) {
         self.take_note_out(note, time, |library, wall_time| {
             library.delete_note(note, wall_time)
         });
@@ -209,10 +202,7 @@ impl NotebookShell {
         head_note == Some(note) || loaded_note(selection.anchor.block) == Some(note)
     }
 
-    fn open_note_row_menu(&mut self, note: NoteId, at: Point, time: HostTime) {
-        let Some(state) = self.host_state else {
-            return;
-        };
+    fn open_note_row_menu(&mut self, row: u64, note: NoteId, at: Point) {
         let deleted = self.model.note_list_shows() == NoteListShows::RecentlyDeleted;
         let current = self.library.notebook().map(|notebook| notebook.id);
         let mut other_notebooks = self.library.notebooks();
@@ -220,9 +210,7 @@ impl NotebookShell {
         let offers = if deleted {
             NoteRowMenuOffers::Deleted
         } else {
-            NoteRowMenuOffers::Note {
-                other_notebooks: &other_notebooks,
-            }
+            NoteRowMenuOffers::Note { other_notebooks }
         };
         let preview = if deleted {
             self.library
@@ -237,18 +225,32 @@ impl NotebookShell {
         let Some(preview) = preview else {
             return;
         };
-        let label = preview.as_deref().unwrap_or("New Note");
-        let within = Rect::new(Point::new(0.0, 0.0), state.area.size);
-        let opening = NoteRowMenuOpening {
+        self.sidebars.note_row_menu = Some(NoteRowMenu {
+            row,
             note,
-            label,
+            label: preview.unwrap_or_else(|| "New Note".to_owned()),
             offers,
             at,
-            within,
-            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
-            time,
-        };
-        self.sidebars.note_row_menu = Some(NoteRowMenu::open(opening, &mut self.fonts));
+        });
         self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn choose_in_note_row_menu(&mut self, item: NoteRowMenuItem) {
+        let ask = self
+            .sidebars
+            .note_row_menu
+            .take()
+            .and_then(|menu| menu.ask_of(item));
+        if let Some(ask) = ask {
+            self.take_note_list_ask(ask, self.last_event_time);
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    /// Forgets the menu open on a row of the note list once it closes, or once its row has left the list.
+    pub fn forget_note_row_menu(&mut self) {
+        if self.sidebars.note_row_menu.take().is_some() {
+            self.requests.push(HostRequest::Frame);
+        }
     }
 }

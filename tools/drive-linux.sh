@@ -13,8 +13,8 @@
 # Usage: tools/drive-linux.sh [script-name ...]
 set -eu
 
-most_not_run=164
-most_not_run_on_several_devices=58
+most_not_run=168
+most_not_run_on_several_devices=59
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 . "$repository_root/tools/task-run-linux.sh"

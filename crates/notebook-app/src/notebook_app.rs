@@ -9,24 +9,22 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, PanesPlace,
-    Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column, component,
-    panes_place, shown_when, wrapped,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
+    Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared,
+    column, component, current_event_time, panes_place, shown_when, wrapped,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, NoteActionsItem};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, SwitcherLook,
+    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, NotesSidebarMenuItem,
+    SwitcherLook,
 };
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
-use reactive_values::{Reactive, Readable, Worker, worker_on};
+use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
-use crate::shell::{
-    NotebookShell, Screen, SearchAsked, SearchRequestWaiting, WrappedScreen, ask_for_search,
-    is_app_event,
-};
+use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
 use toolbar_values::ToolbarValues;
 
 mod readers;
@@ -66,33 +64,18 @@ enum AppNews {
     NoteOrderInHeader,
     NotebookSwitcherPressed,
     NoteRowPressed(NoteRowPress),
+    NotesSidebarMenuChose(NotesSidebarMenuItem),
+    NotesSidebarMenuClosed,
+    NotesSidebarDialogAnswered(DialogAnswer),
     SearchEdited(String),
     SearchFinished(FieldEnd),
     DatesPressed,
     NoteActionsPressed(NoteId),
-}
-
-fn make_search(
-    interface: &InterfaceValues,
-    asked_again: Reactive<u64>,
-    waiting: &SearchRequestWaiting,
-) -> Worker<NotesFound> {
-    let (text, notebook, note_order) = (
-        interface.search_text,
-        interface.current_notebook,
-        interface.note_order,
-    );
-    let waiting = Rc::clone(waiting);
-    worker_on(
-        "note list search",
-        move || SearchAsked {
-            text: text.get(),
-            notebook: notebook.get(),
-            note_order: note_order.get(),
-            asked_again: asked_again.get(),
-        },
-        move |request| ask_for_search(&waiting, request),
-    )
+    NoteActionChose(NoteActionsItem),
+    NoteActionsClosed,
+    WrittenDateCancelled,
+    WrittenDaySet(CalendarDay),
+    NoteActionsDialogAnswered(DialogAnswer),
 }
 
 fn make_values(shell: &SharedShell) -> RootValues {
@@ -101,7 +84,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let search_asked_again =
         Reactive::new("search asked again", shell.borrow().search_asked_again());
     let waiting = SearchRequestWaiting::default();
-    let notes_found = make_search(&interface, search_asked_again, &waiting);
+    let notes_found = sidebar_views::make_search(&interface, search_asked_again, &waiting);
     shell.borrow_mut().keep_search(notes_found, waiting);
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
@@ -140,6 +123,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
 }
 
 fn stamp_values(shell: &SharedShell, values: &RootValues) {
+    shell.borrow_mut().forget_overlays_of_openers_gone();
     stamp_shell_values(&shell.borrow(), values);
     values.notes_found.with(|_| ());
     shell.borrow_mut().send_search_asked();
@@ -167,6 +151,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
+    shell.borrow_mut().note_event_time(current_event_time());
     match action {
         AppNews::Event(event) => {
             let _ = shell.borrow_mut().take_app_event(&event);
@@ -175,10 +160,24 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteOrderInHeader => shell.borrow_mut().press_note_order_in_header(),
         AppNews::NotebookSwitcherPressed => shell.borrow_mut().press_notebook_switcher(),
         AppNews::NoteRowPressed(press) => shell.borrow_mut().press_note_row(press),
+        AppNews::NotesSidebarMenuChose(item) => {
+            shell.borrow_mut().choose_in_notes_sidebar_menu(item);
+        }
+        AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::NotesSidebarDialogAnswered(answer) => {
+            shell.borrow_mut().answer_notes_sidebar_dialog(&answer);
+        }
         AppNews::SearchEdited(text) => shell.borrow_mut().edit_search(text),
         AppNews::SearchFinished(end) => shell.borrow_mut().finish_search(end),
         AppNews::DatesPressed => shell.borrow_mut().press_dates(),
         AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
+        AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
+        AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),
+        AppNews::WrittenDateCancelled => shell.borrow_mut().cancel_written_date_calendar(),
+        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_day_from_calendar(day),
+        AppNews::NoteActionsDialogAnswered(answer) => {
+            shell.borrow_mut().answer_note_actions_dialog(&answer);
+        }
     }
     shell
 }
@@ -235,8 +234,6 @@ fn root(values: &RootValues) -> View<AppNews> {
         screen(Screen::Toolbar, values.shell),
         component("toolbar", values.toolbar.props(), toolbar_views),
         screen(Screen::KeyboardFocus, values.shell),
-        screen(Screen::Menus, values.shell),
-        screen(Screen::Dialogs, values.shell),
         screen(Screen::CoveredTop, values.shell),
     ])
     .named("notebook")
@@ -403,7 +400,7 @@ impl App for NotebookApp {
     }
 
     fn text_input_at(&mut self, now: HostTime) -> Option<&mut dyn TextInputDocument> {
-        self.shell.borrow_mut().note_text_input_time(now);
+        self.shell.borrow_mut().note_event_time(now);
         self.kit.text_input()
     }
 

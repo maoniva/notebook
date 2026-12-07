@@ -19,7 +19,8 @@ mod row_lists;
 mod views;
 
 pub use note_row::NoteRow;
-use note_row::{ROWS_REVISIONS, note_list_row, row_key, row_width_in};
+pub use note_row::row_key;
+use note_row::{ROWS_REVISIONS, note_list_row, row_width_in};
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
@@ -135,6 +136,8 @@ pub enum NoteListAsk {
     Duplicate(NoteId),
     /// Open the menu of the note's row at a point of the app area.
     Menu {
+        /// The key of the row it opens on.
+        row: u64,
         /// The note.
         note: NoteId,
         /// Where the menu opens.
@@ -378,7 +381,7 @@ impl NoteList {
                 answer.ask = Some(NoteListAsk::Delete(note));
             }
             NoteRowPress::Menu { at, .. } => {
-                answer.ask = Some(NoteListAsk::Menu { note, at });
+                answer.ask = Some(NoteListAsk::Menu { row: key, note, at });
             }
         }
         answer
@@ -462,6 +465,9 @@ impl NoteList {
             searched: self.searched,
             found_gone,
             over_list,
+            row_menu: None,
+            menu: None,
+            dialog: None,
         }
     }
 }

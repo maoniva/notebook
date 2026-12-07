@@ -7,9 +7,11 @@ use crate::{BarAppearance, ControlId, Theme};
 mod describing;
 mod drawing;
 mod keys;
+mod menu_view;
 mod placing;
 mod pointer;
 
+pub use menu_view::{MenuEvents, MenuShown, menu};
 pub use placing::room_inside;
 
 /// What a menu's user tells its items apart by, such as an enum of its own choices.

@@ -1,9 +1,9 @@
 # The notes sidebar's own store
 
 **Comes up again when:** a value that only the notes sidebar reads and changes appears, such as a section of it that
-opens and closes or a draft in a dialog it opens; the note order menu or the notebook switcher's menu moves onto the
-view tree in the sidebar's scope (#339), with whatever state of their own they bring; or the search text stops being
-emptied by actions of the root, such as New Note from the notebook view.
+opens and closes or a draft in a dialog it opens; a menu or dialog of the sidebar, which are kit overlays in the
+sidebar's scope since #339 while the shell keeps which one is open, comes to keep that or other state of its own; or the
+search text stops being emptied by actions of the root, such as New Note from the notebook view.
 
 **The question:** #346 asked that the notes sidebar's search text, and whatever else belongs only to the sidebar, move
 out of the interface model into a store in the sidebar's scope, as a proof of stores on a real screen. Its own rule,

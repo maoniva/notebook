@@ -1,0 +1,112 @@
+use host_contract::{HostRequest, HostTime};
+use interface_kit::{DialogAnswer, DialogBody, FocusCause};
+use notebook_editor::Action;
+use notebook_info_sidebar::NoteActionsShows;
+use notebook_notes_sidebar::{
+    LibraryNotebooks, NoteDialogAsks, NotebookDialogAnswer, NotebookDialogKind,
+    NotebookDialogScene, NotesSidebarDialog, NotesSidebarDialogAnswer,
+};
+
+use super::NotebookShell;
+use super::keyboard_focus::NOTEBOOK_VIEW;
+
+impl NotebookShell {
+    pub(super) fn dialog_shows(&self) -> bool {
+        self.sidebars.notes_sidebar_dialog.is_some()
+            || (self.sidebars.note_actions.as_ref())
+                .is_some_and(|open| matches!(open.shows, NoteActionsShows::Dialog(_)))
+    }
+
+    pub(super) fn open_notebook_dialog(&mut self, kind: NotebookDialogKind, time: HostTime) {
+        let deleted_note_count = if kind == NotebookDialogKind::Delete {
+            self.save(time);
+            self.library.read_deleted_notes();
+            u64::try_from(self.library.deleted_notes().len()).unwrap_or(u64::MAX)
+        } else {
+            0
+        };
+        let notebooks = self.library.notebooks();
+        let scene = NotebookDialogScene {
+            kind,
+            notebooks: LibraryNotebooks {
+                all: &notebooks,
+                current: self.model.current_notebook(),
+            },
+            deleted_note_count,
+        };
+        self.show_notes_sidebar_dialog(NotesSidebarDialog::notebook(scene));
+    }
+
+    pub(super) fn open_note_dialog(&mut self, asks: NoteDialogAsks) {
+        self.show_notes_sidebar_dialog(NotesSidebarDialog::note(asks));
+    }
+
+    fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
+        if matches!(dialog.content.body, DialogBody::TextField { .. }) {
+            self.end_composition_and_hand_text_input_to_a_kit_field();
+        } else {
+            self.end_composition_and_stop_text_input();
+        }
+        self.sidebars.notes_sidebar_dialog = Some(dialog);
+        self.requests.push(HostRequest::Frame);
+    }
+
+    /// Carries out the answer of the dialog open on one of the notes sidebar's controls, which its views sent.
+    pub fn answer_notes_sidebar_dialog(&mut self, answer: &DialogAnswer) {
+        let time = self.last_event_time;
+        let Some(answered) = (self.sidebars.notes_sidebar_dialog.as_ref())
+            .and_then(|dialog| dialog.answer_of(answer))
+        else {
+            return;
+        };
+        self.sidebars.notes_sidebar_dialog = None;
+        match answered {
+            NotesSidebarDialogAnswer::Notebook(answer) => {
+                self.take_notebook_dialog_answer(answer, time);
+            }
+            NotesSidebarDialogAnswer::Note(Some(asks)) => {
+                self.carry_out_note_dialog(&asks, time);
+            }
+            NotesSidebarDialogAnswer::Note(None) => {}
+        }
+        if self.keyboard_focus.focused() == NOTEBOOK_VIEW {
+            self.start_text_input();
+        }
+        self.requests.push(HostRequest::Frame);
+    }
+
+    fn take_notebook_dialog_answer(&mut self, answer: NotebookDialogAnswer, time: HostTime) {
+        let now = self.wall_time(time);
+        match answer {
+            NotebookDialogAnswer::Make(name) => {
+                let notebook = self.new_ids.notebook_id(now);
+                self.library.make_notebook(notebook, &name, now);
+                self.keyboard_focus.move_to(NOTEBOOK_VIEW, FocusCause::App);
+                self.apply_action(Action::FocusNotebookView(true), time);
+                self.apply_action(Action::SwitchNotebook(notebook), time);
+            }
+            NotebookDialogAnswer::Rename(name) => {
+                self.library.rename_current_notebook(&name, now);
+                self.ask_for_the_save_wake();
+            }
+            NotebookDialogAnswer::Delete => self.delete_current_notebook(time),
+            NotebookDialogAnswer::Cancel => {}
+        }
+    }
+
+    fn delete_current_notebook(&mut self, time: HostTime) {
+        let Some(current) = self.model.current_notebook() else {
+            return;
+        };
+        let other = self
+            .library
+            .notebooks()
+            .into_iter()
+            .find(|notebook| notebook.id != current);
+        let Some(other) = other else {
+            return;
+        };
+        self.library.remove_notebook(current, self.wall_time(time));
+        self.apply_action(Action::SwitchNotebook(other.id), time);
+    }
+}

@@ -12,7 +12,6 @@ use super::NotebookShell;
 pub const NOTEBOOK_VIEW: ControlId = ControlId::new("notebook view", 0);
 const NOTES_SIDEBAR_BUTTON: ControlId = ControlId::new("notes sidebar button", 0);
 const NEW_NOTE: ControlId = ControlId::new("new note", 0);
-const OPEN_DIALOG: ControlId = ControlId::new("open dialog", 0);
 
 impl NotebookShell {
     pub(super) fn focus_takes_key(
@@ -42,12 +41,12 @@ impl NotebookShell {
         let focused = self.keyboard_focus.focused();
         if focused == NOTEBOOK_SWITCHER && opens_menu(key) {
             self.keyboard_focus.key_used();
-            self.open_switcher_menu(true, time);
+            self.open_switcher_menu(true);
             return Some(EventOutcome::Handled);
         }
         if focused == NOTE_ORDER_BUTTON && opens_menu(key) {
             self.keyboard_focus.key_used();
-            self.open_note_order_menu(true, time);
+            self.open_note_order_menu(true);
             return Some(EventOutcome::Handled);
         }
         let actions_of = self
@@ -57,7 +56,7 @@ impl NotebookShell {
             .and_then(|info| info.note_of_actions_button(focused));
         if let Some(note) = actions_of.filter(|_| opens_menu(key)) {
             self.keyboard_focus.key_used();
-            self.open_note_actions_menu_by_key(note, time);
+            self.open_note_actions_menu(note, true);
             return Some(EventOutcome::Handled);
         }
         let pressed = presses_button(key);
@@ -110,19 +109,15 @@ impl NotebookShell {
             if on_notebook_view {
                 self.start_text_input();
             } else if focused == SEARCH_FIELD {
-                self.end_composition_and_hand_text_input_to_the_search_field();
+                self.end_composition_and_hand_text_input_to_a_kit_field();
             } else {
                 self.end_composition_and_stop_text_input();
             }
         }
     }
 
-    pub(super) fn focus_given_to_views(&self) -> ControlId {
-        if self.dialog_shows() {
-            OPEN_DIALOG
-        } else {
-            self.keyboard_focus.focused()
-        }
+    pub(super) const fn focus_given_to_views(&self) -> ControlId {
+        self.keyboard_focus.focused()
     }
 
     pub(super) fn follow_focus_of_views(&mut self, focused: ControlId) {

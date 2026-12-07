@@ -1,14 +1,20 @@
 use interface_kit::{
     Pane, PanesPlace, SidePanelsPlace, View, column, component, panes, side_panels,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
-use notebook_notes_sidebar::{
-    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
-    NotesSidebarProps, SwitcherLook, notes_sidebar,
+use notebook_info_sidebar::{
+    HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
 };
-use reactive_values::{Reactive, Worker};
+use notebook_notes_sidebar::{
+    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarButton,
+    NotesSidebarLook, NotesSidebarProps, SwitcherLook, notes_sidebar,
+};
+use std::rc::Rc;
+
+use reactive_values::{Reactive, Readable, Worker, worker_on};
 
 use super::{AppNews, RootValues};
+use crate::interface_values::InterfaceValues;
+use crate::shell::{SearchAsked, SearchRequestWaiting, ask_for_search};
 
 #[derive(Clone, Copy)]
 struct SidebarValues {
@@ -47,13 +53,15 @@ impl SidebarValues {
     fn notes_sidebar_views(self) -> View<AppNews> {
         let props = NotesSidebarProps {
             look: self.notes_sidebar,
-            new_note: || AppNews::NewNoteInHeader,
-            note_order: || AppNews::NoteOrderInHeader,
+            pressed: |button| match button {
+                NotesSidebarButton::NewNote => AppNews::NewNoteInHeader,
+                NotesSidebarButton::NoteOrder => AppNews::NoteOrderInHeader,
+                NotesSidebarButton::NotebookSwitcher => AppNews::NotebookSwitcherPressed,
+            },
             search_text: self.search_text,
             search_edited: AppNews::SearchEdited,
             search_finished: AppNews::SearchFinished,
             switcher: self.notebook_switcher,
-            switcher_pressed: || AppNews::NotebookSwitcherPressed,
             note_list: NoteListProps {
                 look: self.note_list,
                 rows: self.note_rows,
@@ -63,7 +71,10 @@ impl SidebarValues {
                 glided: self.glided_note_row,
                 offset: self.note_list_offset,
                 row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
-                row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                row_menu_wanted: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                menu_chosen: AppNews::NotesSidebarMenuChose,
+                menu_closed: || AppNews::NotesSidebarMenuClosed,
+                dialog_answered: AppNews::NotesSidebarDialogAnswered,
                 row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
                 row_action: |row, action| {
                     AppNews::NoteRowPressed(NoteRowPress::Action { row, action })
@@ -79,6 +90,13 @@ impl SidebarValues {
             notes: self.info_sidebar_notes,
             dates_pressed: || AppNews::DatesPressed,
             note_actions_pressed: AppNews::NoteActionsPressed,
+            note_actions: NoteActionsEvents {
+                chosen: AppNews::NoteActionChose,
+                closed: || AppNews::NoteActionsClosed,
+                cancelled: || AppNews::WrittenDateCancelled,
+                day_set: AppNews::WrittenDaySet,
+                answered: AppNews::NoteActionsDialogAnswered,
+            },
         };
         component("info sidebar", props, info_sidebar).named("info sidebar views")
     }
@@ -140,5 +158,28 @@ pub(super) fn beside_panels(props: SidePanelsProps) -> View<AppNews> {
         props.sidebars.notes_sidebar_views(),
         column(Vec::new()),
         props.sidebars.info_sidebar_views(),
+    )
+}
+
+pub(super) fn make_search(
+    interface: &InterfaceValues,
+    asked_again: Reactive<u64>,
+    waiting: &SearchRequestWaiting,
+) -> Worker<NotesFound> {
+    let (text, notebook, note_order) = (
+        interface.search_text,
+        interface.current_notebook,
+        interface.note_order,
+    );
+    let waiting = Rc::clone(waiting);
+    worker_on(
+        "note list search",
+        move || SearchAsked {
+            text: text.get(),
+            notebook: notebook.get(),
+            note_order: note_order.get(),
+            asked_again: asked_again.get(),
+        },
+        move |request| ask_for_search(&waiting, request),
     )
 }

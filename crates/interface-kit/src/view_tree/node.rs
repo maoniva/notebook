@@ -8,18 +8,16 @@ use reactive_values::{
 };
 use taffy::{NodeId, TaffyTree};
 
-use crate::animation::{Animated, AnimatedState, Glide};
+use crate::animation::{Animated, AnimatedState};
 use crate::describing::moved_from_place;
-use crate::keyboard_focus::draw_focus_ring;
-use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, Leaf};
 use crate::view_tree::sent::Sent;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
-    Clipping, DescribedPlace, Drag, Look, OnKey, SelectionSide, ShownWhen, View, ViewDescription,
-    ViewMotion,
+    Clipping, DescribedPlace, Drag, Look, OnKey, OnSecondaryPress, SelectionSide, ShownWhen, View,
+    ViewDescription, ViewMotion,
 };
 use crate::view_tree::wrapped::WrappedControl;
 
@@ -28,14 +26,17 @@ mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
+mod overlays;
 mod row_gestures;
 mod rows;
 mod scrolling;
 mod wrapped_controls;
 
 pub use focus_and_keys::{Described, KeyTaken};
-use layering::NodeLayering;
+use layering::{NodeLayering, draw_view};
+use laying_out::with_glide;
 pub use laying_out::{ParentPlace, compute_layout};
+use overlays::NodeOverlay;
 pub use rows::NodeList;
 use rows::NodeRows;
 use scrolling::NodeScroller;
@@ -47,6 +48,7 @@ pub type Layouts = TaffyTree<Size>;
 #[derive(Clone, Copy, Debug)]
 pub struct Mounting {
     pub frame_time: Reactive<HostTime>,
+    pub time: HostTime,
     pub host_state: Option<HostState>,
 }
 
@@ -74,10 +76,12 @@ pub struct Node<A> {
     press: Option<Sent<A>>,
     haptic_on_press: Option<Haptic>,
     on_key: Option<OnKey<A>>,
+    on_secondary_press: Option<OnSecondaryPress<A>>,
     description: Option<ViewDescription>,
     described_place: DescribedPlace,
     hit_kind: Option<HitKind>,
     shown_when: Option<ShownWhen<A>>,
+    overlays: Vec<NodeOverlay<A>>,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     list: Option<NodeList<A>>,
@@ -98,29 +102,6 @@ pub struct Node<A> {
     _scope_owners: Vec<ScopeOwner>,
 }
 
-fn draw_view<A: 'static>(
-    looks: &[Look],
-    leaf: Option<&Rc<dyn Leaf<A>>>,
-    context: &DrawContext,
-    focus_ring_shown: Reactive<bool>,
-) -> DisplayList {
-    let mut display_list = DisplayList::new();
-    for look in looks {
-        look(context, &mut display_list);
-    }
-    if let Some(leaf) = leaf {
-        leaf.draw(context, &mut display_list);
-    }
-    if focus_ring_shown.get() {
-        draw_focus_ring(
-            Rect::new(Point::new(0.0, 0.0), context.size()),
-            &Theme::LIGHT,
-            &mut display_list,
-        );
-    }
-    display_list
-}
-
 struct NodeValues {
     hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
@@ -134,27 +115,33 @@ struct NodeValues {
 }
 
 struct ValuesOf<'view, A> {
+    scope: ScopeId,
+    frame_time: Reactive<HostTime>,
     name: &'static str,
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Option<Rc<Vec<Look>>>,
     shown_while_row_hovered: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
+    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
 }
 
 impl NodeValues {
-    fn new<A: 'static>(
-        view: ValuesOf<'_, A>,
-        frame_time: Reactive<HostTime>,
-        group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
-    ) -> Self {
+    fn in_scope<A: 'static>(view: ValuesOf<'_, A>) -> Self {
+        set_up_in_scope_for_kit(view.scope, || Self::new(view))
+    }
+
+    fn new<A: 'static>(view: ValuesOf<'_, A>) -> Self {
         let ValuesOf {
+            frame_time,
             name,
             leaf,
             rows,
             drawn_looks,
             shown_while_row_hovered,
             style_from,
+            group_numbers,
+            ..
         } = view;
         let hover_shown = shown_while_row_hovered
             .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
@@ -198,49 +185,29 @@ impl NodeValues {
     }
 }
 
-fn with_glide(
-    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
-    glide: Option<Glide>,
-) -> Option<Box<dyn Fn() -> GroupNumbers>> {
-    let Some(glide) = glide else {
-        return group_numbers;
-    };
-    Some(Box::new(move || {
-        let mut numbers = group_numbers
-            .as_ref()
-            .map_or(GroupNumbers::NONE, |numbers| numbers());
-        let offset = glide.group_offset();
-        numbers.offset =
-            geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
-        numbers
-    }))
-}
-
 impl<A: Clone + 'static> Node<A> {
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
     pub fn mount(view: View<A>, frame_time: Reactive<HostTime>, path: u64) -> Self {
         let (rows, looks) = (view.rows.map(NodeRows::new), Rc::new(view.looks));
-        let group_numbers = with_glide(view.group_numbers, view.motion.glide);
-        let (name, leaf, style_from) = (view.name, view.leaf, view.style_from);
-        let values = set_up_in_scope_for_kit(view.scope, || {
-            let of = ValuesOf {
-                name,
-                leaf: leaf.as_ref(),
-                rows: rows.as_ref(),
-                drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
-                shown_while_row_hovered: view.shown_while_row_hovered,
-                style_from,
-            };
-            NodeValues::new(of, frame_time, group_numbers)
+        let values = NodeValues::in_scope(ValuesOf {
+            scope: view.scope,
+            frame_time,
+            name: view.name,
+            leaf: view.leaf.as_ref(),
+            rows: rows.as_ref(),
+            drawn_looks: view.wrapped.is_none().then(|| Rc::clone(&looks)),
+            shown_while_row_hovered: view.shown_while_row_hovered,
+            style_from: view.style_from,
+            group_numbers: with_glide(view.group_numbers, view.motion.glide),
         });
         Self {
-            name,
+            name: view.name,
             style: view.style,
             styled: values.styled,
             children: Self::mount_children(view.children, frame_time, path),
             measured: values.measured,
             measured_size: None,
-            leaf,
+            leaf: view.leaf,
             wrapped: view.wrapped,
             selection_side: view.selection_side,
             looks,
@@ -256,10 +223,12 @@ impl<A: Clone + 'static> Node<A> {
             press: view.press,
             haptic_on_press: view.haptic_on_press,
             on_key: view.on_key,
+            on_secondary_press: view.on_secondary_press,
             description: view.description,
             described_place: view.described_place,
             hit_kind: view.hit_kind,
             shown_when: view.shown_when,
+            overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
             scroller: view.scroller.map(NodeScroller::new),
             list: view.list.map(NodeList::new),
             rows,
@@ -275,8 +244,8 @@ impl<A: Clone + 'static> Node<A> {
             scope: view.scope,
             layout_id: None,
             layout_children: Vec::new(),
-            rect: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
-            drawn_place: Point::new(0.0, 0.0),
+            rect: Rect::default(),
+            drawn_place: Point::default(),
             _scope_owners: view.scope_owners,
         }
     }
@@ -304,6 +273,13 @@ impl<A: Clone + 'static> Node<A> {
         }
         for child in &mut self.children {
             child.gather_drawn_again(drawn_again);
+        }
+        for mounted in self
+            .overlays
+            .iter_mut()
+            .filter_map(NodeOverlay::mounted_mut)
+        {
+            mounted.gather_drawn_again(drawn_again);
         }
     }
 
@@ -443,6 +419,11 @@ impl<A: Clone + 'static> Node<A> {
                 .as_ref()
                 .is_none_or(|rows| !rows.glides_at(self.frame_time.get_untracked_for_kit()))
             && self.children.iter().all(Self::is_still)
+            && self
+                .overlays
+                .iter()
+                .filter_map(NodeOverlay::mounted)
+                .all(Self::is_still)
     }
 
     /// Whether a value this view or one under it lays out, draws or shows from has changed after the stamp `stamp`.
@@ -460,6 +441,12 @@ impl<A: Clone + 'static> Node<A> {
                 .shown_when
                 .as_ref()
                 .is_some_and(|shown_when| changed(shown_when.shown.newest_read_stamp()))
+            || self.overlays.iter().any(|overlay| {
+                changed(overlay.shown_read_stamp())
+                    || overlay
+                        .mounted()
+                        .is_some_and(|mounted| mounted.reads_changed_after(stamp))
+            })
             || self.layering.group_numbers_changed_after(stamp)
             || self
                 .keyed

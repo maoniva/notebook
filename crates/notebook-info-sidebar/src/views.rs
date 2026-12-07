@@ -10,6 +10,8 @@ use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
 
 use crate::headers::{HeaderLine, HeaderNote, InfoSidebarLook, ShownHeader, shown_headers};
+use crate::info_sidebar::note_actions_button;
+use crate::note_actions_views::{NoteActionsEvents, with_note_actions};
 use crate::theme::{
     DATE_INK_PERCENT, DATE_STYLE, LABEL_GAP, LABEL_INK_PERCENT, LABEL_STYLE, LABEL_WIDTH,
     STRIP_HAIRLINE_WIDTH,
@@ -43,6 +45,8 @@ pub struct InfoSidebarProps<A> {
     pub dates_pressed: fn() -> A,
     /// The action of a press on a header's Note Actions button, given the header's note.
     pub note_actions_pressed: fn(NoteId) -> A,
+    /// The actions of what opens over a header's Note Actions button.
+    pub note_actions: NoteActionsEvents<A>,
 }
 
 impl<A> Clone for InfoSidebarProps<A> {
@@ -168,7 +172,7 @@ fn note_header<A: Clone + 'static>(
     props: InfoSidebarProps<A>,
 ) -> View<A> {
     let look = props.look;
-    let note = data.with(|header| header.note);
+    let (note, number) = data.with(|header| (header.note, header.number));
     let line = |index: usize| {
         let shown = derived("note header line shown", move || LineShown {
             line: data.with(|header| header.lines[index].clone()),
@@ -201,12 +205,18 @@ fn note_header<A: Clone + 'static>(
     column((
         line(0),
         line(1),
-        column(())
-            .named("note actions button")
-            .style_from(button_place, |rect| placed_at(*rect))
-            .draw_from(button_shown, draw_note_actions)
-            .hit_kind(HitKind::Control)
-            .on_press((props.note_actions_pressed)(note)),
+        with_note_actions(
+            column(())
+                .named("note actions button")
+                .style_from(button_place, |rect| placed_at(*rect))
+                .draw_from(button_shown, draw_note_actions)
+                .hit_kind(HitKind::Control)
+                .on_press((props.note_actions_pressed)(note))
+                .describe_in(note_actions_button(number)),
+            look,
+            note,
+            props.note_actions,
+        ),
     ))
     .style_from(data, |header| placed_at(header.place))
 }

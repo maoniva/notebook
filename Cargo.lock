@@ -994,7 +994,6 @@ dependencies = [
  "host-contract",
  "interface-kit",
  "reactive-values",
- "text-layout",
 ]
 
 [[package]]

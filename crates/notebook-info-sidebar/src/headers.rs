@@ -6,6 +6,7 @@ use notebook_model::{NoteId, Time};
 
 use crate::dates::{date_words, written_day_words};
 use crate::header_places::{HeaderRoom, NoteTextOnScreen, place_headers};
+use crate::note_actions::NoteActionsOverlay;
 use crate::theme::{
     HEADER_HEIGHT, HEADER_LEFT_PADDING, HEADER_RIGHT_PADDING, LINE_GAP, LINE_HEIGHT,
     NOTE_ACTIONS_GAP_TO_EDGE,
@@ -35,7 +36,7 @@ pub struct HeaderNote {
 ///
 /// It says where its content is laid out, what of it shows, how its dates read, how much of it shows while the chrome
 /// fades, and the paper that backs it on a phone's strip.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct InfoSidebarLook {
     /// Where the sidebar's content is laid out, at its whole width.
     pub content: Rect,
@@ -54,6 +55,8 @@ pub struct InfoSidebarLook {
     /// The paper it is filled with on a phone's strip, where it is a pane of its own with the theme's pane border along
     /// its leading edge, and nothing where it lies beside the notebook view.
     pub strip_paper: Option<Colour>,
+    /// What is open over the Note Actions button of a note's header: its menu, its calendar or a dialog.
+    pub note_actions: Option<NoteActionsOverlay>,
 }
 
 impl InfoSidebarLook {
@@ -67,6 +70,7 @@ impl InfoSidebarLook {
         theme: Theme::LIGHT,
         opacity: u8::MAX,
         strip_paper: None,
+        note_actions: None,
     };
 
     /// The part of the sidebar that shows below the pin top, which clips the headers.

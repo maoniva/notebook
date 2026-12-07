@@ -4,14 +4,14 @@ use crate::theme::{
 };
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{HostEvent, HostRequest, HostTime};
 use interface_kit::{
-    ControlDescriptions, ControlId, Menu, MenuContent, MenuFrom, MenuItem, MenuOpened, MenuOpening,
-    Picture, PictureStep, ShownHeaderButton, Theme,
+    ControlId, MenuContent, MenuFrom, MenuItem, MenuShown, Picture, PictureStep, ShownHeaderButton,
+    Theme,
 };
-use notebook_editor::{NamedAction, NoteListShows};
+use notebook_editor::NoteListShows;
 use notebook_model::NoteOrder;
-use text_layout::Fonts;
+
+use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener};
 
 use crate::{NotesSidebarLook, NotesSidebarOnStrip, SearchFieldPlace};
 
@@ -28,14 +28,6 @@ const NOTE_ORDERS: [(NoteOrder, &str); 3] = [
     (NoteOrder::Created, "Created"),
     (NoteOrder::Modified, "Edited"),
 ];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum NoteOrderMenuItem {
-    Order(NoteOrder),
-    RecentlyDeleted,
-    BackToNotes,
-    DeleteAll,
-}
 
 const SQUARE_AND_PENCIL: Picture = Picture {
     steps: &[
@@ -76,28 +68,6 @@ pub struct NotesSidebarHeaderPlace {
     pub buttons_top: f32,
 }
 
-/// What the notes sidebar's header did with an event.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NotesSidebarHeaderResponse {
-    /// The event was the header's, so nothing under it takes it.
-    pub taken: bool,
-    /// It looks different, so that a frame is wanted.
-    pub redraw: bool,
-    /// The action the event names, such as a new note or a note order chosen in its menu.
-    pub action: Option<NamedAction>,
-    /// What the event asks of the header's user beside an action.
-    pub ask: Option<HeaderAsk>,
-}
-
-/// What a press in the notes sidebar's header asks of its user.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HeaderAsk {
-    /// The note order button was pressed, which opens the note order menu.
-    OpenNoteOrderMenu,
-    /// Delete All… was chosen in the menu, which asks before every note in Recently Deleted is deleted for good.
-    DeleteAll,
-}
-
 /// What the note order menu offers: the note orders and Recently Deleted while the note list shows the notebook's
 /// notes, and the way back to them and Delete All… while it shows Recently Deleted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,9 +89,7 @@ pub struct NoteOrderMenuOffers {
 pub struct NotesSidebarHeader {
     new_note: Option<ShownHeaderButton>,
     note_order: Option<ShownHeaderButton>,
-    menu: Option<Menu<NoteOrderMenuItem>>,
     theme: Theme,
-    time: HostTime,
     new_note_circle: Option<Rect>,
 }
 
@@ -132,9 +100,7 @@ impl NotesSidebarHeader {
         Self {
             new_note: None,
             note_order: None,
-            menu: None,
             theme,
-            time: HostTime(std::time::Duration::ZERO),
             new_note_circle: None,
         }
     }
@@ -188,158 +154,86 @@ impl NotesSidebarHeader {
         self.new_note_circle = Some(new_note);
     }
 
-    /// It stops showing and taking input, and closes its menu at `time`, as the sidebar closes.
-    pub fn hide(&mut self, time: HostTime) {
+    /// It stops showing and taking input, as the sidebar closes, which drops its menu with the note order button.
+    pub const fn hide(&mut self) {
         self.new_note_circle = None;
         self.new_note = None;
         self.note_order = None;
-        self.close_menu(time);
     }
 
-    /// Opens the note order menu below the note order button, with what `offers` says, staying inside `within`, as a
-    /// press on the button or a key does.
-    pub fn open_note_order_menu(
-        &mut self,
-        (offers, within): (NoteOrderMenuOffers, Rect),
-        MenuOpened { by_key, time }: MenuOpened,
-        fonts: &mut Fonts,
-    ) {
-        self.time = self.time.max(time);
-        let Some(button) = self.note_order.as_ref().and_then(shown_rect) else {
-            return;
-        };
+    /// The note order menu below the note order button, with what `offers` says, as a press on the button or a key
+    /// opens it, or nothing while the button is not placed.
+    #[must_use]
+    pub fn note_order_menu(
+        &self,
+        offers: NoteOrderMenuOffers,
+        by_key: bool,
+    ) -> Option<NotesSidebarMenu> {
+        let button = self.note_order.as_ref().and_then(shown_rect)?;
         let items = match offers.shows {
             NoteListShows::Notes => {
-                let mut items: Vec<MenuItem<NoteOrderMenuItem>> = NOTE_ORDERS
+                let mut items: Vec<MenuItem<NotesSidebarMenuItem>> = NOTE_ORDERS
                     .into_iter()
                     .map(|(order, word)| {
-                        MenuItem::item(NoteOrderMenuItem::Order(order), word)
+                        MenuItem::item(NotesSidebarMenuItem::NoteOrder(order), word)
                             .checked(order == offers.current)
                     })
                     .collect();
                 items.push(MenuItem::Section);
                 items.push(MenuItem::item(
-                    NoteOrderMenuItem::RecentlyDeleted,
+                    NotesSidebarMenuItem::RecentlyDeleted,
                     "Recently Deleted",
                 ));
                 items
             }
             NoteListShows::RecentlyDeleted => {
                 let mut items = vec![MenuItem::item(
-                    NoteOrderMenuItem::BackToNotes,
+                    NotesSidebarMenuItem::BackToNotes,
                     "Back to Notes",
                 )];
                 if offers.any_deleted {
                     items.push(MenuItem::Section);
                     items.push(
-                        MenuItem::item(NoteOrderMenuItem::DeleteAll, "Delete All…").destructive(),
+                        MenuItem::item(NotesSidebarMenuItem::DeleteAll, "Delete All…")
+                            .destructive(),
                     );
                 }
                 items
             }
         };
-        self.menu = Some(Menu::open(
-            MenuContent {
-                id: NOTE_ORDER_MENU,
-                label: NOTE_ORDER_LABEL.to_owned(),
-                items,
-            },
-            MenuOpening {
+        Some(NotesSidebarMenu {
+            opener: NotesSidebarMenuOpener::NoteOrder,
+            shown: MenuShown {
+                content: MenuContent {
+                    id: NOTE_ORDER_MENU,
+                    label: NOTE_ORDER_LABEL.to_owned(),
+                    items,
+                },
                 from: MenuFrom::Control(button),
-                within,
                 by_key,
-                time,
             },
-            self.theme,
-            fonts,
-        ));
-    }
-
-    /// Takes an event while its menu is open, which is offered every event first, and turns a choice into the action
-    /// that sets that note order.
-    pub fn menu_takes_event(&mut self, event: &HostEvent) -> Option<NotesSidebarHeaderResponse> {
-        self.time = self.time.max(event.time);
-        let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
-        let response = menu.handle_event(event);
-        let action = response.chosen.and_then(|item| match item {
-            NoteOrderMenuItem::Order(order) => Some(NamedAction::SetNoteOrder(order)),
-            NoteOrderMenuItem::RecentlyDeleted => Some(NamedAction::ShowRecentlyDeleted),
-            NoteOrderMenuItem::BackToNotes => Some(NamedAction::ShowNotes),
-            NoteOrderMenuItem::DeleteAll => None,
-        });
-        Some(NotesSidebarHeaderResponse {
-            taken: response.taken,
-            redraw: response.redraw,
-            action,
-            ask: (response.chosen == Some(NoteOrderMenuItem::DeleteAll))
-                .then_some(HeaderAsk::DeleteAll),
         })
     }
 
-    /// Whether its menu is open.
+    /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`,
+    /// the note order menu open or not.
     #[must_use]
-    pub fn menu_is_open(&self) -> bool {
-        self.menu.as_ref().is_some_and(Menu::is_open)
-    }
-
-    /// Closes its menu at `time`.
-    pub fn close_menu(&mut self, time: HostTime) {
-        if let Some(menu) = self.menu.as_mut() {
-            menu.close(time);
-        }
-    }
-
-    /// Moves its menu on to `time`, and lets go of a menu that has gone.
-    pub fn advance(&mut self, time: HostTime) {
-        self.time = time;
-        if let Some(menu) = self.menu.as_mut() {
-            menu.advance(time);
-            if menu.is_gone(time) {
-                self.menu = None;
-            }
-        }
-    }
-
-    /// What its menu asks of the host, as it was last moved on.
-    pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if let Some(menu) = self.menu.as_mut() {
-            menu.drain_requests(self.time, requests);
-        }
-    }
-
-    /// Whether `point` lies on its open menu.
-    #[must_use]
-    pub fn menu_contains(&self, point: Point) -> bool {
-        self.menu.as_ref().is_some_and(|menu| menu.contains(point))
-    }
-
-    /// How its buttons show, for the sidebar's views, with the search field at `search_field`, faded to `opacity`.
-    #[must_use]
-    pub fn look(&self, opacity: u8, search_field: Option<SearchFieldPlace>) -> NotesSidebarLook {
+    pub fn look(
+        &self,
+        opacity: u8,
+        search_field: Option<SearchFieldPlace>,
+        note_order_menu_open: bool,
+    ) -> NotesSidebarLook {
         NotesSidebarLook {
             note_order: self.note_order,
             new_note: self.new_note,
             new_note_circle: self
                 .new_note_circle
                 .filter(|_| self.new_note.as_ref().and_then(shown_rect).is_some()),
-            note_order_menu_open: self.menu_is_open(),
+            note_order_menu_open,
             search_field,
             opacity,
             strip_backing: None,
-        }
-    }
-
-    /// Adds its open menu to a display list as it looks at `time`, over everything else.
-    pub fn draw_menu(&self, time: HostTime, display_list: &mut DisplayList) {
-        if let Some(menu) = self.menu.as_ref() {
-            menu.draw(time, display_list);
-        }
-    }
-
-    /// Adds its menu, while it is open, inside the note order button, which its view describes.
-    pub fn describe_menu(&self, descriptions: &mut ControlDescriptions) {
-        if let Some(menu) = self.menu.as_ref() {
-            menu.describe(Some(NOTE_ORDER_BUTTON), descriptions);
         }
     }
 }

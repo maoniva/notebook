@@ -2,6 +2,7 @@
 # one a notebook may have. Create makes the notebook, saves what was unsaved, and opens the new notebook with the
 # caret in its blank note and the keyboard's focus on the notebook view, so typing goes into it. The switcher and the
 # note list show it at once, and the library file holds it once the note typed into it is saved.
+# The name is typed through the platform's text input, which the dialog's field holds while it has the focus.
 notebook "Journal"
 note
   body "Monday"
@@ -17,10 +18,12 @@ refresh
 window gains focus
 click menu button "Journal"
 refresh
+expect text input requests start, changed geometry
 expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 click menu item "New Notebook…"
 expect handled
 refresh
+expect text input requests start, raise keyboard
 expect dialog "New Notebook" is modal
 expect dialog "New Notebook" holds text field "Name" focused, button "Cancel", button "Create" disabled
 expect text field "Name" has no problem
@@ -31,6 +34,8 @@ expect frame like new-notebook-dialog
 expect drawn in 0 0 10 by 10 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill scrim 0 0 1200 by 800 and no others
 
 type "Travel"
+expect text field "Name" reads "Travel"
+expect field selection 6 to 6
 expect button "Create" is plain
 press key return
 refresh

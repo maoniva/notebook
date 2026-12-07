@@ -7,8 +7,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Key, KeyEvent, NamedKey, TextInputDocument, ThreadWaker,
 };
 use reactive_values::{
-    CheckSwitch, Reactive, ScopeOwner, check_derived_values, check_switch, revision, scope,
-    set_interface_thread_wake, take_in_answers,
+    Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
 };
 use taffy::TaffyTree;
 use taffy::prelude::length;
@@ -17,7 +16,7 @@ use crate::animation::set_current_frame_time;
 use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::dragging::Dragging;
-use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::leaf_document::LeafDocument;
@@ -31,7 +30,9 @@ use crate::view_tree::wrapped::WrappedControl;
 mod applying;
 mod drag_events;
 mod event_kinds;
+mod frame_parts;
 mod leaf_events;
+mod overlay_events;
 mod row_holds;
 mod views_among_wrapped;
 mod warming_up;
@@ -87,6 +88,7 @@ pub struct KitApp<M, V, A> {
     layouts: Layouts,
     laid_out_area: Option<Size>,
     frame_time: Reactive<HostTime>,
+    now: HostTime,
     scale: Reactive<f32>,
     state: Option<HostState>,
     focus: KeyboardFocus,
@@ -152,6 +154,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             layouts,
             laid_out_area: None,
             frame_time,
+            now: HostTime::default(),
             scale,
             state: None,
             focus,
@@ -194,6 +197,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mut descriptions = ControlDescriptions::default();
         self.tree.describe(
             None,
+            self.focus.focused(),
+            Described::ViewsAndLeaves,
+            &mut descriptions,
+        );
+        self.tree.describe_overlays(
             self.focus.focused(),
             Described::ViewsAndLeaves,
             &mut descriptions,
@@ -297,6 +305,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     fn lay_out(&mut self, area: Size, scale: f32) {
         let mounting = Mounting {
             frame_time: self.frame_time,
+            time: self.now,
             host_state: self.state,
         };
         let root = self.tree.update_layout_tree(&mut self.layouts, mounting);
@@ -313,17 +322,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
         compute_layout(&mut self.layouts, root, area);
         let origin = Point::new(0.0, 0.0);
-        self.tree.read_layout(
-            &mut self.layouts,
-            ParentPlace {
-                origin,
-                in_layer: origin,
-                layer_drawn: origin,
-                shown: Rect::new(origin, area),
-                scale,
-                host_state: self.state,
-            },
-        );
+        let place = ParentPlace {
+            origin,
+            in_layer: origin,
+            layer_drawn: origin,
+            shown: Rect::new(origin, area),
+            scale,
+            host_state: self.state,
+        };
+        self.tree.read_layout(&mut self.layouts, place);
+        for overlay in self.tree.overlays_mut() {
+            overlay.lay_out_overlay(&mut self.layouts, area, place);
+        }
     }
 
     fn want_frame(&mut self) {
@@ -334,6 +344,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, V, A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         set_current_frame_time(self.frame_time, event.time);
+        self.now = event.time;
         let revision_before = revision();
         self.take_written_text_input();
         self.take_finger_held(event.time);
@@ -370,6 +381,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             self.want_frame();
             if let Some(state) = self.state {
                 self.lay_out(state.area.size, state.area.scale.0);
+                self.follow_text_input();
                 self.tell_wrapped_of_views(None);
             }
         }
@@ -380,14 +392,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn draw_frame(&mut self, request: FrameRequest) -> Frame {
-        set_current_frame_time(self.frame_time, request.time);
-        self.frame_time.set(request.time);
-        if let Some(pending) = &mut self.actions_pending {
-            self.actions_applied = std::mem::take(pending);
-        }
-        self.tree.advance_wrapped(request.time);
-        self.tree.advance_scrollers(request.time);
-        self.stamp();
+        self.move_on_to_frame(request.time);
         let state = self
             .state
             .expect("the host starts the app before asking for a frame");
@@ -398,6 +403,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             return last.clone();
         }
         self.lay_out(state.area.size, state.area.scale.0);
+        self.follow_text_input();
         self.tell_wrapped_of_views(None);
         self.scale.set(state.area.scale.0);
         let origin = Point::new(0.0, 0.0);
@@ -412,20 +418,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
             .draws_selection
             .then(|| self.tree.first_child_over_selection())
             .flatten();
-        let (root_group, over_selection) = self.tree.root_groups(&frame, over_selection_from);
+        let (root_group, over_selection) = self.groups_with_overlays(&frame, over_selection_from);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.drawn_again.clear();
         self.tree.gather_drawn_again(&mut self.drawn_again);
-        if check_switch() == CheckSwitch::On
-            && let Err(failure) = check_layer_keys(&display_list)
-                .and_then(|()| self.tree.check_root_layer_items(over_selection_from))
-        {
-            panic!("{failure}");
-        }
-        if let Err(missed) = check_derived_values() {
-            panic!("{missed}");
-        }
+        self.check_frame(&display_list, over_selection_from);
         if !self.tree.is_still() {
             self.want_frame();
         }
@@ -445,7 +443,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
-        self.tree.hit_kind_at(point).unwrap_or(HitKind::Background)
+        self.tree
+            .topmost_open_overlay()
+            .and_then(|overlay| overlay.hit_kind_at(point))
+            .or_else(|| self.tree.hit_kind_at(point))
+            .unwrap_or(HitKind::Background)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
@@ -482,6 +484,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> DescribesControls
         let mut descriptions = ControlDescriptions::default();
         self.tree.describe(
             None,
+            self.focus.focused(),
+            Described::Everything,
+            &mut descriptions,
+        );
+        self.tree.describe_overlays(
             self.focus.focused(),
             Described::Everything,
             &mut descriptions,

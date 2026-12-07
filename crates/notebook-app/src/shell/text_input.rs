@@ -60,7 +60,7 @@ impl NotebookShell {
         self.stop_text_input();
     }
 
-    pub(super) fn end_composition_and_hand_text_input_to_the_search_field(&mut self) {
+    pub(super) fn end_composition_and_hand_text_input_to_a_kit_field(&mut self) {
         if !self.text_input_started {
             return;
         }

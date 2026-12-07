@@ -41,11 +41,12 @@ pub struct ShownSidebars {
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
     pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
     pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
-    pub(super) note_actions: notebook_info_sidebar::NoteActions,
+    pub(super) note_actions: Option<notebook_info_sidebar::NoteActionsOverlay>,
+    pub(super) note_actions_asks: Option<notebook_notes_sidebar::NoteDialogAsks>,
     pub(super) chrome: super::chrome_fading::ChromeFading,
-    pub(super) open_dialog: Option<super::dialogs::OpenDialog>,
     pub(super) note_row_menu: Option<notebook_notes_sidebar::NoteRowMenu>,
-    pub(super) dialog_time: host_contract::HostTime,
+    pub(super) notes_sidebar_menu: Option<notebook_notes_sidebar::NotesSidebarMenu>,
+    pub(super) notes_sidebar_dialog: Option<notebook_notes_sidebar::NotesSidebarDialog>,
     pub(super) menu_bar_asked: Option<Vec<host_contract::MenuBarMenu>>,
 }
 
@@ -360,17 +361,6 @@ impl NotebookShell {
         {
             self.requests.push(HostRequest::Frame);
         }
-        self.drain_note_list_requests();
-        if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
-            switcher.drain_requests(&mut self.requests);
-        }
-        if let Some(header) = self.sidebars.notes_header.as_mut() {
-            header.drain_requests(&mut self.requests);
-        }
-        self.sidebars
-            .note_actions
-            .drain_requests(self.last_event_time, &mut self.requests);
-        self.drain_dialog_requests();
         self.ask_for_menu_bar();
     }
 

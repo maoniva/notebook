@@ -1,15 +1,14 @@
+use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener};
 use crate::theme::{
     SWITCHER_CHEVRONS_SIZE, SWITCHER_COUNT, SWITCHER_GAP, SWITCHER_HEIGHT, SWITCHER_INSET,
     SWITCHER_NAME, SWITCHER_ROOM_BELOW, SWITCHER_SIDE_ROOM,
 };
 use drawing::{DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
-use host_contract::{HostEvent, HostRequest, HostTime};
 use interface_kit::{
-    ControlDescriptions, ControlId, ControlState, ControlStates, Menu, MenuContent, MenuFrom,
-    MenuItem, MenuOpened, MenuOpening, Picture, PictureStep, Theme,
+    ControlId, ControlState, ControlStates, MenuContent, MenuFrom, MenuItem, MenuShown, Picture,
+    PictureStep, Theme,
 };
-use notebook_editor::Action;
 use notebook_model::{NotebookId, NotebookSummary};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, TextColours};
 
@@ -61,19 +60,6 @@ pub enum CountedNotes {
     SearchHits(usize),
 }
 
-/// What a choice in the notebook switcher's menu asks for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SwitcherChoice {
-    /// The action that opens another notebook.
-    Action(Action),
-    /// The dialog that makes a notebook.
-    NewNotebook,
-    /// The dialog that renames the current notebook.
-    RenameNotebook,
-    /// The dialog that deletes the current notebook.
-    DeleteNotebook,
-}
-
 /// Every notebook of the library, by name without regard to case, and the current one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LibraryNotebooks<'a> {
@@ -81,25 +67,6 @@ pub struct LibraryNotebooks<'a> {
     pub all: &'a [NotebookSummary],
     /// The notebook the person is in.
     pub current: Option<NotebookId>,
-}
-
-/// What the notebook switcher did with an event.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SwitcherResponse {
-    /// The event was the switcher's or its menu's, so nothing under it takes it.
-    pub taken: bool,
-    /// It looks different, so that a frame is wanted.
-    pub redraw: bool,
-    /// What its menu's choice asks for.
-    pub choice: Option<SwitcherChoice>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SwitcherMenuItem {
-    Notebook(NotebookId),
-    NewNotebook,
-    RenameNotebook,
-    DeleteNotebook,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -121,20 +88,13 @@ struct Shown {
 pub struct NotebookSwitcher {
     theme: Theme,
     shown: Option<Shown>,
-    menu: Option<Menu<SwitcherMenuItem>>,
-    time: HostTime,
 }
 
 impl NotebookSwitcher {
     /// A switcher in `theme`, placed nowhere.
     #[must_use]
     pub const fn new(theme: Theme) -> Self {
-        Self {
-            theme,
-            shown: None,
-            menu: None,
-            time: HostTime(std::time::Duration::ZERO),
-        }
+        Self { theme, shown: None }
     }
 
     /// Puts it at the foot of the notes sidebar as `place` says, laying out its words when they changed.
@@ -183,146 +143,61 @@ impl NotebookSwitcher {
         });
     }
 
-    /// It stops showing and taking input, and closes its menu, as the sidebar closes.
-    pub fn hide(&mut self, time: HostTime) {
+    /// It stops showing and taking input, as the sidebar closes, which drops its menu with its view.
+    pub fn hide(&mut self) {
         self.shown = None;
-        if let Some(menu) = self.menu.as_mut() {
-            menu.close(time);
-        }
     }
 
-    /// Closes its menu at `time`.
-    pub fn close_menu(&mut self, time: HostTime) {
-        if let Some(menu) = self.menu.as_mut() {
-            menu.close(time);
-        }
-    }
-
-    /// Whether its menu is open.
+    /// Its menu of every notebook, with a check mark on the current one, as a press on it or a key opens it, or
+    /// nothing while it is not placed.
     #[must_use]
-    pub fn menu_is_open(&self) -> bool {
-        self.menu.as_ref().is_some_and(Menu::is_open)
-    }
-
-    /// Opens its menu of every notebook, with a check mark on the current one, as a press on it or a key does.
-    pub fn open_menu(
-        &mut self,
-        notebooks: LibraryNotebooks<'_>,
-        MenuOpened { by_key, time }: MenuOpened,
-        fonts: &mut Fonts,
-    ) {
-        self.time = self.time.max(time);
-        let Some(shown) = self.shown.as_ref() else {
-            return;
-        };
-        let mut items: Vec<MenuItem<SwitcherMenuItem>> = notebooks
+    pub fn menu(&self, notebooks: LibraryNotebooks<'_>, by_key: bool) -> Option<NotesSidebarMenu> {
+        let shown = self.shown.as_ref()?;
+        let mut items: Vec<MenuItem<NotesSidebarMenuItem>> = notebooks
             .all
             .iter()
             .map(|notebook| {
-                MenuItem::item(SwitcherMenuItem::Notebook(notebook.id), &notebook.name)
+                MenuItem::item(NotesSidebarMenuItem::Notebook(notebook.id), &notebook.name)
                     .checked(Some(notebook.id) == notebooks.current)
             })
             .collect();
         items.push(MenuItem::Section);
         items.push(MenuItem::item(
-            SwitcherMenuItem::NewNotebook,
+            NotesSidebarMenuItem::NewNotebook,
             "New Notebook…",
         ));
         items.push(MenuItem::item(
-            SwitcherMenuItem::RenameNotebook,
+            NotesSidebarMenuItem::RenameNotebook,
             "Rename Notebook…",
         ));
         if notebooks.all.len() > 1 {
             items.push(MenuItem::item(
-                SwitcherMenuItem::DeleteNotebook,
+                NotesSidebarMenuItem::DeleteNotebook,
                 "Delete Notebook…",
             ));
         }
-        let label = shown.words.0.clone();
-        self.menu = Some(Menu::open(
-            MenuContent {
-                id: MENU,
-                label,
-                items,
-            },
-            MenuOpening {
+        Some(NotesSidebarMenu {
+            opener: NotesSidebarMenuOpener::NotebookSwitcher,
+            shown: MenuShown {
+                content: MenuContent {
+                    id: MENU,
+                    label: shown.words.0.clone(),
+                    items,
+                },
                 from: MenuFrom::Control(shown.rect),
-                within: shown.within,
                 by_key,
-                time,
             },
-            self.theme,
-            fonts,
-        ));
-    }
-
-    /// Takes an event while its menu is open, which is offered every event first, and turns a choice into the action
-    /// that opens that notebook, or the dialog it asks for.
-    pub fn menu_takes_event(&mut self, event: &HostEvent) -> Option<SwitcherResponse> {
-        self.time = self.time.max(event.time);
-        let menu = self.menu.as_mut().filter(|menu| menu.is_open())?;
-        let response = menu.handle_event(event);
-        let choice = response.chosen.map(|item| match item {
-            SwitcherMenuItem::Notebook(notebook) => {
-                SwitcherChoice::Action(Action::SwitchNotebook(notebook))
-            }
-            SwitcherMenuItem::NewNotebook => SwitcherChoice::NewNotebook,
-            SwitcherMenuItem::RenameNotebook => SwitcherChoice::RenameNotebook,
-            SwitcherMenuItem::DeleteNotebook => SwitcherChoice::DeleteNotebook,
-        });
-        Some(SwitcherResponse {
-            taken: response.taken,
-            redraw: response.redraw,
-            choice,
         })
     }
 
-    /// Moves its menu on to `time`, and lets go of a menu that has gone.
-    pub fn advance(&mut self, time: HostTime) {
-        self.time = time;
-        if let Some(menu) = self.menu.as_mut() {
-            menu.advance(time);
-            if menu.is_gone(time) {
-                self.menu = None;
-            }
-        }
-    }
-
-    /// What its menu asks of the host, as it was last moved on.
-    pub fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        if let Some(menu) = self.menu.as_mut() {
-            menu.drain_requests(self.time, requests);
-        }
-    }
-
-    /// Whether `point` lies on its open menu.
+    /// How it shows, drawn on `paper`, its menu open or not, for the notes sidebar's views.
     #[must_use]
-    pub fn menu_contains(&self, point: Point) -> bool {
-        self.menu.as_ref().is_some_and(|menu| menu.contains(point))
-    }
-
-    /// How it shows, drawn on `paper`, for the notes sidebar's views.
-    #[must_use]
-    pub fn look(&self, paper: drawing::Colour) -> SwitcherLook {
+    pub fn look(&self, paper: drawing::Colour, menu_open: bool) -> SwitcherLook {
         SwitcherLook {
             shown: self.shown.clone(),
             theme: self.theme,
-            menu_open: self.menu_is_open(),
+            menu_open,
             paper,
-        }
-    }
-
-    /// Adds its open menu to a display list as it looks at `time`, over everything else.
-    pub fn draw_menu(&self, time: HostTime, display_list: &mut DisplayList) {
-        if let Some(menu) = self.menu.as_ref() {
-            menu.draw(time, display_list);
-        }
-    }
-
-    /// Adds its open menu inside itself, the menu button its views describe.
-    pub fn describe_menu(&self, descriptions: &mut ControlDescriptions) {
-        if let Some(menu) = self.menu.as_ref() {
-            menu.describe(Some(NOTEBOOK_SWITCHER), descriptions);
         }
     }
 }

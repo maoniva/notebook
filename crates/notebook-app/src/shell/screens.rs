@@ -25,10 +25,6 @@ pub enum Screen {
     Toolbar,
     /// The ring around the control with the keyboard's focus.
     KeyboardFocus,
-    /// The open menu.
-    Menus,
-    /// The open dialog.
-    Dialogs,
     /// The fade under a covered top.
     CoveredTop,
 }
@@ -42,8 +38,6 @@ impl Screen {
             Self::Sidebars => "sidebars screen",
             Self::Toolbar => "toolbar screen",
             Self::KeyboardFocus => "keyboard focus screen",
-            Self::Menus => "menus screen",
-            Self::Dialogs => "dialogs screen",
             Self::CoveredTop => "covered top screen",
         }
     }
@@ -80,8 +74,6 @@ impl WrappedScreen {
                 shell.keyboard_focus_screen_follows(event);
                 None
             }
-            Screen::Menus => shell.menu_screen_takes(event),
-            Screen::Dialogs => shell.dialog_screen_takes(event),
             Screen::CoveredTop => None,
         };
         if settled.is_some() {

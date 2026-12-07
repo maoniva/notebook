@@ -19,6 +19,9 @@ use crate::view_tree::wrapped::WrappedControl;
 
 mod describing_views;
 mod motion_views;
+mod overlay_views;
+
+pub use overlay_views::{OnSecondaryPress, ShownWhen};
 mod paste_control_views;
 
 pub use motion_views::{Drag, ViewMotion, animation, animation_with};
@@ -62,12 +65,6 @@ pub struct ViewDescription {
     pub states_from: Option<Box<dyn Fn() -> ControlStates>>,
 }
 
-/// What a view that shows a component while a value is true keeps, to set the component up again later.
-pub struct ShownWhen<A> {
-    pub shown: Derived<bool>,
-    pub set_up: Box<dyn Fn() -> View<A>>,
-}
-
 /// Which side of the selection a view draws on, where the host draws the selection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SelectionSide {
@@ -94,9 +91,11 @@ pub struct View<A> {
     pub(crate) press: Option<Sent<A>>,
     pub(crate) haptic_on_press: Option<Haptic>,
     pub(crate) on_key: Option<OnKey<A>>,
+    pub(crate) on_secondary_press: Option<OnSecondaryPress<A>>,
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit_kind: Option<HitKind>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
+    pub(crate) overlays: Vec<ShownWhen<A>>,
     pub(crate) layer: Option<LayerKind>,
     pub(crate) layer_while: Option<Derived<bool>>,
     pub(crate) motion: ViewMotion<A>,
@@ -138,9 +137,11 @@ impl<A> View<A> {
             press: None,
             haptic_on_press: None,
             on_key: None,
+            on_secondary_press: None,
             description: None,
             hit_kind: None,
             shown_when: None,
+            overlays: Vec::new(),
             layer: None,
             layer_while: None,
             motion: ViewMotion::still(),

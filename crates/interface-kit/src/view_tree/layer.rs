@@ -17,6 +17,8 @@ pub enum LayerKind {
     Pane,
     /// Whatever is inside a running animation.
     Animation,
+    /// A view mounted away from the view that opened it, laid out on top of everything, such as a menu or a dialog.
+    Overlay,
 }
 
 /// How a view's group is moved, scaled, turned and faded, worked out apart from its drawing, so that a move, a fade

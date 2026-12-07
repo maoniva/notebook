@@ -1,0 +1,51 @@
+# A notebook dialog opened by the keyboard alone takes what is typed into its field, spaces too: Return on the
+# notebook switcher opens its menu, Return on Rename Notebook… opens the dialog, and a space typed into its name is
+# the name's, not a press of the switcher the focus was on before the dialog opened. Under the dialog, the switcher
+# opens no menu, and once the dialog is answered the focus is back on the switcher.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press key control tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+press key tab
+refresh
+expect menu button "Journal" is focused
+press key return
+refresh
+expect menu "Journal" holds menu item "Journal" on focused, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key down
+press key down
+press key down
+press key return
+refresh
+expect no menu "Journal"
+expect dialog "Rename Notebook" holds text field "Name" focused, button "Cancel", button "Rename"
+expect field selection 0 to 7
+
+type "My Diary"
+refresh
+expect text field "Name" reads "My Diary"
+expect no menu "Journal"
+expect dialog "Rename Notebook" is modal
+press key return
+refresh
+expect no dialog "Rename Notebook"
+expect menu button "My Diary" reads "1 note"
+expect menu button "My Diary" is focused
+wait 300 ms
+refresh

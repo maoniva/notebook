@@ -3,6 +3,9 @@ use host_contract::{HostRequest, HostState};
 use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
+use crate::animation::Glide;
+use crate::view_tree::layer::GroupNumbers;
+
 use crate::view_tree::layer::child_path;
 use crate::view_tree::node::{Layouts, Mounting, Node};
 
@@ -54,6 +57,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     pub(super) fn forget_layout(mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
+        self.forget_overlays(layouts, requests);
         requests.append(&mut self.removed_scroller_requests);
         for child in std::mem::take(&mut self.children) {
             child.forget_layout(layouts, requests);
@@ -72,6 +76,7 @@ impl<A: Clone + 'static> Node<A> {
     /// tracked read.
     pub fn update_layout_tree(&mut self, layouts: &mut Layouts, mounting: Mounting) -> NodeId {
         self.update_shown(layouts, mounting);
+        self.update_overlays(layouts, mounting);
         self.update_keyed_views(layouts, mounting);
         let id = if let Some(id) = self.layout_id {
             id
@@ -210,4 +215,22 @@ pub fn compute_layout(layouts: &mut Layouts, root: NodeId, size: Size) {
             )
         })
         .expect("the layout tree lays out");
+}
+
+pub(super) fn with_glide(
+    group_numbers: Option<Box<dyn Fn() -> GroupNumbers>>,
+    glide: Option<Glide>,
+) -> Option<Box<dyn Fn() -> GroupNumbers>> {
+    let Some(glide) = glide else {
+        return group_numbers;
+    };
+    Some(Box::new(move || {
+        let mut numbers = group_numbers
+            .as_ref()
+            .map_or(GroupNumbers::NONE, |numbers| numbers());
+        let offset = glide.group_offset();
+        numbers.offset =
+            geometry::Vector::new(numbers.offset.x + offset.x, numbers.offset.y + offset.y);
+        numbers
+    }))
 }

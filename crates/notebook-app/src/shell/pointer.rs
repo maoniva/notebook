@@ -179,30 +179,15 @@ impl NotebookShell {
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
-        [
-            Screen::Dialogs,
-            Screen::Menus,
-            Screen::Toolbar,
-            Screen::Sidebars,
-            Screen::NotebookView,
-        ]
-        .into_iter()
-        .map(|screen| self.kind_of_hit_on(screen, point))
-        .find(|kind| *kind != HitKind::Background)
-        .unwrap_or(HitKind::Background)
+        [Screen::Toolbar, Screen::Sidebars, Screen::NotebookView]
+            .into_iter()
+            .map(|screen| self.kind_of_hit_on(screen, point))
+            .find(|kind| *kind != HitKind::Background)
+            .unwrap_or(HitKind::Background)
     }
 
     pub(super) fn kind_of_hit_on(&self, screen: Screen, point: Point) -> HitKind {
-        let dialog_shows = self.dialog_shows();
         match screen {
-            Screen::Dialogs if dialog_shows => {
-                if self.dialog_text_contains(point) {
-                    HitKind::Text
-                } else {
-                    HitKind::Toolbar
-                }
-            }
-            Screen::Menus if self.open_menu_contains(point) => HitKind::Toolbar,
             Screen::Toolbar if self.toolbar_contains(point) => HitKind::Toolbar,
             Screen::Sidebars if self.sidebars_hold(point) => HitKind::Control,
             Screen::NotebookView => self.kind_of_hit_on_notebook_view(point),

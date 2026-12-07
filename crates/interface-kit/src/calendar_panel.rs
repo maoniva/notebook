@@ -9,7 +9,10 @@ use crate::calendar::{Calendar, CalendarContent, CalendarDay};
 use crate::list::width_of;
 use crate::{BarAppearance, ControlId, Theme};
 
+mod calendar_view;
 mod drawing;
+
+pub use calendar_view::{CalendarEvents, CalendarShown, calendar};
 
 const CANCEL: usize = 0;
 const SET: usize = 1;
