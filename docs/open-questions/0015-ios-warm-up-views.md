@@ -22,17 +22,45 @@ be steps of their own, and were left for the small gain. The notes sidebar's fir
 #517's warm-up and 46.9 to 55.0 ms with #508's, the middle runs 47.5 and 47.7 ms. What is left open is the slides of
 the strip that a pan shows on iOS, and whether a shadow drawn another way would compile faster.
 
-**The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through, and draw the
-shadows of the toolbar and the new note control in a way that compiles faster.
+**What #521 settled** (6 December 2026, `docs/speed-measurements.md`, "The shadow drawn from an image in the
+simulator"): the toolbar's shadow cost so much because Ganesh blurs a rounded rectangle on the graphics card with seven
+programs, a mask of the rectangle, two passes of a Gaussian, the textures between them and the clip that keeps the
+shadow outside the bar, each compiled by Metal on the main thread after an install. Of the three ways weighed:
+
+- **Kept: an image of the shadow, blurred on the processor and stretched.** `drawing-skia` blurs each shadow once on
+  the processor, with Skia's same blur, in device pixels, cut out where its rectangle is, and draws it as quads of
+  that image, its middle row and column stretched to the shadow's size; the image is kept between frames. The graphics
+  card compiles one program for it, which draws textured quads, and no blur. Its pixels differ from the blur's by at
+  most 2 levels in a channel, in the scripts' stored images and the renderer's own, so it looks the same on every
+  host, in light and dark, which have images of their own. The toolbar's shadow alone took 3.9 to 4.1 ms, against
+  284 to 337 ms.
+- Skia's analytic shadow for a rounded rectangle (`SkShadowUtils`) models a light above the shape, not a Gaussian of
+  a given deviation, so its edge would look different, and keeping it outside the bar still needs the clip's
+  program.
+- Compiling on another thread before the first frame would ready every program, not only the shadow's, but needs a
+  second Skia context drawing the warm-up's views while the main thread draws the app's, and relies on Metal finding
+  in its cache what that context compiled. It stays the idea below.
+
+The toolbar with its controls on still takes 118 to 146 ms after an install, not under a refresh: what is left in it
+is two strokes, the bar's edge, 60 to 90 ms alone, and a control's picture inside its round clip, 47 to 61 ms alone,
+each one program Metal compiles. The new note row fading, which draws the first shadow, still takes about 140 ms: its
+shadow alone took 101 to 111 ms, the first image drawn inside a fade, whose programs are new. The steps after an
+install took 344 to 555 ms in all, against 597 to 621 ms.
+
+**The idea:** give iOS views of its own, the strip of sidebars at the places a pan passes through, and ready the
+programs the warm-up's views compile on another thread with a Skia context of its own, so that the main thread's
+steps find them in Metal's cache.
 
 **For it:**
 
 - Views that show what a pan shows could take the rest of the first opening's stutter away.
-- The toolbar's shadow alone blocks the main thread for about 0.3 s after an install.
+- The strokes of the toolbar and the first image drawn in a fade still block the main thread for 50 to 110 ms each
+  after an install, which no way of drawing one item takes away.
 
 **Against it:**
 
 - The app's warm-up list would branch on the host, where today it branches only on whether the pointer is a finger.
-- A shadow drawn another way must still look the same, on every host.
+- A second context on another thread doubles what Skia holds in memory while it lives, and whether Metal's cache
+  serves one context what another compiled in the same process is not measured.
 - The simulator is not a phone: on the iPhone the steps and the stutter may be smaller or larger, and nothing is
   measured there yet.

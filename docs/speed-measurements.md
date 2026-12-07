@@ -629,6 +629,57 @@ the owner's programs held a core each throughout, at load averages of 5 to 10 wh
   above; its slowest step was 32 to 82 ms shorter than `main`'s, run for run in the order they ran.
   A later launch's steps took 43.8, 48.3 and 45.7 ms in all, none over 10.4 ms.
 
+### The shadow drawn from an image in the simulator
+
+Measured on 6 December 2026 by #521 on the same simulator, with `NOTEBOOK_FIRST_USE` set to `warm-up`, three runs
+after an install of this ticket's build at `498184d1`, whose shadows are drawn from an image blurred on the processor
+and kept (`drawing-skia`, `ShadowImages`). On Ganesh a rounded rectangle's blurred shadow compiled seven programs: a
+mask of the rectangle (`CircleGeometryProcessor + Coverage Set Op`), two passes of a Gaussian
+(`GaussianBlur1D`), two texture draws and the clip that keeps it outside its rectangle (`CircularRRect`), named on
+Linux's software driver; drawn from an image it compiles one, `QuadPerEdgeAAGeometryProcessor + Porter Duff`.
+
+| Step after an install | #517, three runs | #521, three runs |
+|---|---|---|
+| The 22 views before | 0.8 to 3.7 ms each | 0.8 to 4.4 ms each |
+| The new note row fading | 124.6, 131.8, 164.0 ms | 361.3, 142.3, 138.8 ms |
+| The new note row pulled on | 38.7, 37.0, 40.3 ms | 29.6, 38.4, 42.9 ms |
+| The toolbar with its controls on | 420.5, 413.4, 356.0 ms | 118.4, 122.5, 145.7 ms |
+| The toolbar with a control held | 3.8, 3.5, 2.9 ms | 5.1, 3.9, 4.0 ms |
+| The steps in all | 621.3, 618.8, 596.7 ms | 554.9, 344.2, 363.5 ms |
+
+- The notes sidebar's first opening took 49.4, 44.6 and 41.4 ms, against 46.3 to 49.9 ms with #517; the cold opens
+  took 1764.1, 1633.1 and 1291.0 ms. Every run held both of the simulator's frame budgets: 95 in 100 frames drew
+  within 4.632 to 4.892 ms, and at most 12 of 2219 refreshes that wanted a frame got none.
+- Two runs of #517's probe on this build, one item a step, found the toolbar's shadow alone at 3.9 and 4.1 ms,
+  against 284 to 337 ms. What is left of the toolbar's step is two strokes, each a program Metal compiles: its edge,
+  59.5 and 90.1 ms alone, and a control's picture inside its round clip, 46.6 and 60.6 ms alone. So the toolbar's step
+  is still over a refresh, 16.7 ms, and no budget holds it.
+- The new note row fading draws the warm-up's first shadow, inside a fade: its shadow alone took 101.1 and 111.4 ms
+  in the probe, about what it took blurred (96 to 119 ms), since the first image drawn inside a fade compiles programs
+  of its own. The first run's 361.3 ms for the step was alone of its kind: that run's cold open, 1764.1 ms, was the
+  slowest too.
+
+#### On the Mac
+
+Measured the same day by `FIRST_USE_LAUNCHES=3 tools/first-use-mac.sh warm-up` on the M1 Mac's agent display, once
+for `main` at `d8018eb2` and once for this ticket's build at `8787a635`, straight after one another. The Mac draws the
+same shadows through Metal. Four of its warm-up's 30 steps were faster in every launch, and none slower by more than
+the spread between launches; which of the four draw a shadow first was not probed.
+
+| Step after an install, in three launches | `main` | #521 |
+|---|---|---|
+| The notes sidebar opening, the first view | 226.6, 173.0, 169.5 ms | 146.5, 98.4, 99.4 ms |
+| The notes sidebar sliding shut, at 200 ms | 53.2, 54.0, 51.6 ms | 3.1, 3.3, 5.2 ms |
+| The note order menu | 163.5, 123.4, 121.7 ms | 53.3, 51.4, 67.2 ms |
+| The new note control wholly shown | 56.1, 86.8, 54.6 ms | 2.9, 2.5, 3.4 ms |
+| The steps in all | 803.9, 692.6, 662.7 ms | 464.1, 405.4, 447.1 ms |
+
+- No launch drew a frame after the first over two refreshes, with either build: the slowest after an install were
+  8.4, 7.8 and 19.9 ms on `main` and 12.6, 6.9 and 6.8 ms with #521, and later 13.8, 7.2 and 8.4 ms against 6.9, 14.5
+  and 14.9 ms. The cold opens after an install had medians of 794.2 and 576.4 ms, each with one launch over 1.2 s.
+- The toolbar's steps took the same with both builds, 24 to 31 ms: on the Mac the new note control's steps draw a
+  shadow before the toolbar's, so the toolbar compiled nothing for its shadow on `main` either.
+
 ## Scrolling on the Mac
 
 The Mac's budget for scrolling was set on 19 November 2026 by ticket #75 from the platform's own `NSTextView`, the
