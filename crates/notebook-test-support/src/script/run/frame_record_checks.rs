@@ -13,8 +13,14 @@ use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::{carets_of, fills_of, toolbars_of};
 use crate::script::drawn_in_steps::{themes, written_rect};
 use crate::script::sidebar_steps::hundredths;
+use crate::script::slot_steps::check_laid_slots;
+use crate::script::steps::Expectation;
 
 impl ScriptRun {
+    pub(super) fn check_slots_laid(&self, step: &Expectation) -> Result<(), String> {
+        check_laid_slots(&self.host.slots_laid()?, step)
+    }
+
     pub(super) fn check_records_against_frame(&self) -> Result<(), String> {
         let Some(frame) = self.host.last_frame() else {
             return Ok(());

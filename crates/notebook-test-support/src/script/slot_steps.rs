@@ -99,7 +99,10 @@ pub fn check_laid_slots(laid: &LaidSlots, step: &Expectation) -> Result<(), Stri
             "expected {expected} surfaces drawn, but the last frame is drawn onto {}",
             laid.surfaces
         )),
-        _ => Ok(()),
+        Expectation::Surfaces(_) => Ok(()),
+        other => Err(format!(
+            "expected {other:?} of the slots laid, which they cannot tell"
+        )),
     }
 }
 

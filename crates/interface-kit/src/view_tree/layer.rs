@@ -171,10 +171,7 @@ impl LayerContent {
     pub fn take_in(&mut self, inner: &Self, place: Point) {
         self.note_stamp(inner.newest_stamp);
         if let Some(covered) = inner.covered {
-            self.cover(Rect::new(
-                Point::new(place.x + covered.origin.x, place.y + covered.origin.y),
-                covered.size,
-            ));
+            self.cover(covered.moved_by(Vector::new(place.x, place.y)));
         }
         for drawn in inner.wrapped_drawn.iter().flatten() {
             self.note_wrapped_drawn(drawn);

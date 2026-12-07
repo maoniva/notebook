@@ -10,8 +10,8 @@ use crate::{Colour, DisplayItem, DisplayList, Group};
 /// no layer group but one at the top level, the root's. The display list refuses any other place in debug builds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformViewSlot {
-    /// The platform's selection views, its highlight, caret, handles and loupe, over the text of the view that holds
-    /// the platform's text input, which is where the slot says.
+    /// The platform's selection views, its highlight, caret, handles and loupe, at the slot's depth: over what the list
+    /// draws before the slot, the text of the view that holds the platform's text input among it.
     SelectionViews(ClippedPlace),
     /// The platform's own paste control.
     PasteControl(PlatformPasteControl),

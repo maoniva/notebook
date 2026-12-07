@@ -329,8 +329,8 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   renderer draws nothing for a slot. A host that lays views of the platform's splits the list at its slots
   (`DisplayList::split_at_slots`) into the **stretches** between them and draws them onto surfaces with each slot's view
   between, joining stretches that no view of its own separates (`SplitAtSlots::around_selection_views`); a host that
-  lays none draws the whole list as one stretch. The slots and these
-  types live in `drawing`, beside the list that holds them, and `host-contract` names them from there.
+  lays none draws the whole list as one stretch. The slots and these types live in `drawing`, beside the list that
+  holds them, and `host-contract` names them from there.
 - **Where a slot may sit.** A slot sits at the top level of the list, or inside groups and clips whose groups are not
   scaled, turned or faded, since a host lays its view unscaled, unturned and unfaded, and inside no layer group but one
   at the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list refuses any
@@ -338,15 +338,17 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   `DisplayList::slots` and the split give each slot in the app area.
 - **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
   the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
-  `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails a frame
-  that gives it a slot for a view it does not have.
+  `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
+  a frame that gives it a slot for a view it does not have.
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
-  view's content or a focused text field, at that view's laid-out place and clipped to what of it shows. The host lays
-  its highlight, handles, caret and loupe there, so what is drawn after it, the toolbar among it, lies over the
-  selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host draws the list onto two
-  surfaces, the stretches up to this slot on one Metal layer under its selection views and the rest on a second layer
-  over them. It takes only the slot's depth: UIKit places its selection views itself, from the geometry the text input
-  reports, and the slot's place waits for a host that lays them by it.
+  view's content or a focused text field, at that view's laid-out place and clipped to what of it shows. The host's
+  highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the toolbar among
+  it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host draws the
+  list onto two surfaces, the stretches up to this slot on one Metal layer under its selection views and the rest on a
+  second layer over them; a frame with no such slot, when no leaf lends the text input and the platform shows no
+  selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
+  places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
+  that lays them by it.
 - **The paste control's slot** ends the root's list, over everything, where a host whose `paste_control` is
   `Platform` lays the platform's own paste control over the toolbar's Paste control. Its `ClippedPlace` is the
   control's whole rectangle in the app area and the rounded rectangle that clips it, the toolbar's bar, so that a
