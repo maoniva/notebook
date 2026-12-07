@@ -5,9 +5,10 @@
 # scrolled to is recorded at each refresh of the screen from just before the first pull, after the reading's "|" as
 # "note list=<offset>", into app-scrolled-recording.txt. Only the app runs it, on a library made by
 # `generate-library --text note.txt`, whose one note is shorter than the list, so both pulls rest at its start, 0.
-# For each pull the last lines give where the scroll view went once let go, the largest step of the last half second
-# of its way back, and where it came to rest; the last line says whether both rested at 0 with no step of the last
-# half second larger than a point.
+# For each pull the last lines give where the scroll view went once let go, refresh by refresh, and its last step into
+# its rest; the last line says whether both came back to 0 without once moving away from it, the last step no larger
+# than a point. Before #512's fix each eased to the safe area's inset past the start, 62.667 on an iPhone 17 Pro, and
+# then jumped the whole inset back to 0 in one step.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -43,12 +44,12 @@ for number, pull in enumerate(pulls, 1):
     offsets = [offset for _, offset in pull]
     farthest = max(offsets, key=abs)
     let_go = offsets.index(farthest)
-    ending = pull[-1][0]
-    tail = [abs(after - before) for (at, after), (_, before) in zip(pull[1:], pull) if at > ending - 0.5]
-    largest = max(tail, default=0.0)
-    results.append(pull[-1][1] == 0.0 and largest <= 1.0)
+    way_back = offsets[let_go:]
+    toward_rest = all(abs(after) <= abs(before) for before, after in zip(way_back, way_back[1:]))
+    last_step = abs(way_back[-1] - way_back[-2]) if len(way_back) > 1 else 0.0
+    results.append(way_back[-1] == 0.0 and toward_rest and last_step <= 1.0)
     print(f"pull {number}: farthest {farthest:.3f}; way back "
-          + " ".join(f"{offset:.3f}" for offset in offsets[let_go:])
-          + f"; largest step of the last half second {largest:.3f}; rests at {pull[-1][1]:.3f}")
+          + " ".join(f"{offset:.3f}" for offset in way_back)
+          + f"; last step {last_step:.3f}; rests at {way_back[-1]:.3f}")
 print("as expected" if len(results) == 2 and all(results) else "NOT as expected")
 PY
