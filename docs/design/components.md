@@ -327,7 +327,8 @@ The shell still keeps the open library's blocks, applies the patches and draws t
 it on, in the app area, and moves them into the leaf's coordinates; a number it raises only when those items change
 is a reactive value the leaf's drawing reads, so typing a letter draws the notebook view again and nothing else. While
 the strip holds the notebook view wholly out of the app area, where the kit draws none of it, the shell records no
-block, caret or selection as drawn. Asked what lies under a point, the leaf moves the point back into the app area and
+block, caret or selection as drawn, since the frame shows none of them, and the test host's check after every frame
+holds the blocks recorded to the glyphs the frame drew. Asked what lies under a point, the leaf moves the point back into the app area and
 asks the shell. Its pointer, scroll, keys and description stay with the wrapped screen `notebook view input screen`
 (`docs/not-yet.md`).
 
