@@ -316,8 +316,9 @@ is the middle pane, so a pan moves only the panes' group offsets and draws it ag
 side panels' middle part is still empty, it is set up under every other screen at the root. It draws in its own
 coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
-fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a wrapped screen of its
-own after the strip. On a host that draws the selection, the slot of its selection views follows the leaf's content
+fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
+the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
+covered top is a view at the end of the root, named `covered top fade` (#342). On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
 it, lies over the platform's selection, and the pane that holds the leaf gets no layer group of its own.
 
