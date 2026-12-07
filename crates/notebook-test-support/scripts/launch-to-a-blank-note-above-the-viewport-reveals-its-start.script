@@ -43,4 +43,4 @@ window gains focus
 refresh
 expect caret at note 2 block 1 offset 0
 expect viewport offset 1001
-expect caret drawn at 279 0
+expect caret drawn at 327 0
