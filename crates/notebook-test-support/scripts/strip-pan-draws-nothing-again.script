@@ -1,0 +1,44 @@
+# On the iPhone the notes sidebar, the notebook view and the info sidebar are panes side by side that a finger pans
+# between. Each pane is laid out in its own place and the pan moves only the panes' group offsets, so once a pane has
+# shown, a pan that moves it and the strip settling after it draw nothing again.
+
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# A pan back to the left moves the notes sidebar without drawing it again; the notebook view is still a wrapped
+# screen, which the check of what is drawn again leaves out.
+finger down at 300 400
+wait 10 ms
+finger moves to 280 400
+wait 20 ms
+finger moves to 200 400
+refresh
+expect strip offset 320
+expect nothing drawn again
+wait 20 ms
+finger moves to 150 400
+refresh
+expect strip offset 270
+expect nothing drawn again
+
+# Let go slowly nearer the notes sidebar, the strip settles back on it, drawing nothing again on the way.
+wait 300 ms
+finger up at 150 400
+wait 50 ms
+refresh
+expect nothing drawn again
+wait 1000 ms
+refresh
+expect strip offset 400
+expect nothing drawn again

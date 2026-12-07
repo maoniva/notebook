@@ -3,7 +3,10 @@ use std::time::Duration;
 use host_contract::HostTime;
 
 use crate::eased::Ease;
-use crate::spring_value::{SpringTimes, spring_bound_and_rate, spring_motion};
+use crate::spring_value::{
+    SpringTimes, just_damped_bound_and_rate, just_damped_motion, spring_bound_and_rate,
+    spring_motion,
+};
 
 const LEAST_RESTS_WITHIN: f64 = 1e-9;
 const LONGEST_MOVE_SECONDS: f64 = 60.0;
@@ -27,6 +30,25 @@ impl CoastTimes {
     }
 }
 
+/// How a settle fades: the frequency, a second, of a spring damped just enough not to overshoot its goal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SettleTimes {
+    /// How fast its motion fades, a second: from `d` away and still, after `t` seconds it is `(d + f·d·t)e^(-f·t)`
+    /// away.
+    pub frequency: u16,
+}
+
+impl SettleTimes {
+    fn frequency_from(self, away: f64, speed: f64) -> f64 {
+        let own = f64::from(self.frequency);
+        if away == 0.0 {
+            own
+        } else {
+            (-speed / away).max(own)
+        }
+    }
+}
+
 /// How an animated value moves to its goal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -36,6 +58,9 @@ pub enum Motion {
     Spring(SpringTimes),
     /// Slowing down from a starting speed, the one that brings it to rest at its goal.
     Coast(CoastTimes),
+    /// On a spring damped just enough not to overshoot, keeping the speed it has, and quickened to that speed when it
+    /// heads for its goal faster than the spring would carry it, so that it never passes its goal.
+    Settle(SettleTimes),
 }
 
 /// Where an animated value goes, and how it gets there.
@@ -116,6 +141,11 @@ impl AnimatedMove {
                 let left = away * (-seconds / constant).exp();
                 (self.goal + left, -left / constant)
             }
+            Motion::Settle(times) => {
+                let decay = times.frequency_from(away, self.speed);
+                let (away, speed) = just_damped_motion(away, self.speed, seconds, decay);
+                (self.goal + away, speed)
+            }
         }
     }
 
@@ -159,11 +189,41 @@ impl AnimatedMove {
                 let constant = times.time_constant_seconds();
                 (away * (1.0 / constant).max(1.0), 1.0 / constant)
             }
+            Motion::Settle(times) => {
+                let away = self.from - self.goal;
+                just_damped_bound_and_rate(away, self.speed, times.frequency_from(away, self.speed))
+            }
         };
         let seconds = (bound / rests_within).ln() / rate;
         if seconds.is_nan() {
             return Duration::ZERO;
         }
-        Duration::from_secs_f64((seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0)
+        let at_the_latest = Duration::from_secs_f64(
+            (seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0,
+        );
+        match self.motion {
+            Motion::Settle(_) => self.first_millisecond_at_rest(at_the_latest, rests_within),
+            Motion::Eased(_) | Motion::Spring(_) | Motion::Coast(_) => at_the_latest,
+        }
+    }
+
+    fn first_millisecond_at_rest(&self, at_the_latest: Duration, rests_within: f64) -> Duration {
+        let at_rest = |millis: u64| {
+            let (away, speed) = self.place_and_speed_after(Duration::from_millis(millis));
+            (away - self.goal).abs() <= rests_within && speed.abs() <= rests_within
+        };
+        let mut millis = u64::try_from(at_the_latest.as_millis()).unwrap_or(u64::MAX);
+        while millis > 0 && at_rest(millis - 1) {
+            millis -= 1;
+        }
+        Duration::from_millis(millis)
+    }
+
+    fn place_and_speed_after(&self, after: Duration) -> (f64, f64) {
+        let resting = Self {
+            rests_at: HostTime(self.started_at.0 + after + Duration::from_millis(1)),
+            ..*self
+        };
+        resting.place_and_speed(HostTime(self.started_at.0 + after))
     }
 }

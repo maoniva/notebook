@@ -249,8 +249,8 @@ refresh
             }
         }),
         Err(
-            "9: the app records the strip at 348.16, which shows the notes sidebar at 0 0 348.16 by 800, but the frame it \
-             drew fills the paper as tall as it at 1 0 400 by 800, 1 0 348.16 by 800"
+            "9: the app records the strip at 348.16, which lays the notes sidebar out at -51.84 0 400 by 800, but the \
+             frame it drew fills the paper as tall as it at 1 0 400 by 800, -51 0 400 by 800"
                 .to_owned()
         )
     );

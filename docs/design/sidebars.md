@@ -31,7 +31,7 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 
 | Crate | Owns |
 |---|---|
-| `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the pan, the drag of an edge, and what it asks of the host's window. It holds no Notebook type, so it says left and right, never notes and info. |
+| `interface-kit` | `Sidebars`, one control for a middle part between a left and a right sidebar: where each lies, how wide, how far open, the spring, the swipe, the drag of an edge, and what it asks of the host's window. `Panes`, the finger's pan between panes side by side. The two views those move, `panes` and `side_panels` ("The two views"). It holds no Notebook type, so it says left and right, or names no pane at all, never notes and info. |
 | `notebook-notes-sidebar`, new, layer 4 | What the notes sidebar shows: its header, the notebook switcher, search and the note list, built from the kit's controls, each naming an action, and since #334 a function returning the kit's views ("The notes sidebar as views"). |
 | `notebook-info-sidebar`, new, layer 4 | What the info sidebar shows: where each note's header sits beside its note, and the header's lines. |
 | `notebook-editor` | The fields this note adds to the interface model and the actions that change them. |
@@ -89,13 +89,40 @@ pub struct SidebarsResponse { pub taken: bool, pub settled_open: Option<OpenSide
 The names are a starting point for #126, which may change them as the code asks; the split of what is behind the
 
 **As built.** #126 made `Sidebars` the desktop's arrangement alone. #140 made the strip a kit control of its own,
-`SidebarStrip`, which shares no state with `Sidebars` and gives the same `SidebarPlaces`, so the note list and the info
-sidebar are placed from either the same way: it holds the offset, its spring, the finger's pan and its reach, and
-takes `handle_finger(pointer, may_pan, time)`, where the shell says as a touch goes down whether it may pan
-(`StripResponse { taken, pan_started, settled_open }`). The model's arrangement is set as the model is made, from
+which shares no state with `Sidebars`, and #336 made it `Panes`, which knows no sidebar: it holds the finger's pan and
+its reach over panes of the shares it is given, and takes `handle_finger(pointer, may_pan, time)`, where the shell
+says as a touch goes down whether it may pan (`PanesResponse { taken, pan_started, settled }`, `settled` naming the
+pane the strip settled on). Its shift is the kit's animated value (`docs/design/components.md`, "Animation"), kept in a
+`PanesPlace` made with the root's values. The shell turns the panes' places into the same `SidebarPlaces` as
+`Sidebars` gives, so the note list and the info sidebar are placed from either the same way. The model's arrangement is set as the model is made, from
 `primary_pointer`, by `InterfaceModel::with_sidebar_arrangement`; a change of `primary_pointer` while the app runs is
 not followed (`docs/not-yet.md`), so there is no `ArrangeSidebars` action.
 interface and what the shell is told is the decision.
+
+## The two views
+
+#336 (spec #308, the component kit) made the two arrangements two views of the kit that know nothing of what they
+hold. `notebook-app`'s root shows one of them, as the arrangement is: each takes the notes sidebar's views and the info
+sidebar's views, each a component in a scope of its own, and an empty part where the wrapped notebook view shows
+through.
+
+- **`panes(place, panes)`**, the strip: panes side by side over the whole app area, each `Pane { name, share, view }`
+  as wide as its share of the width, laid out once at its place from the left edge, in a layer of the kind `Pane`. The
+  app names its panes, "strip notes sidebar", "strip notebook view" and "strip info sidebar", with the shares 1, 1
+  and 0.6. A pan and a settle change only the panes' group offset, the shift of `place`, so a pane that has shown once
+  draws nothing again while the strip moves, and its rows keep their keys.
+- **`side_panels(place, left, middle, right)`**, the desktop: a left and a right panel beside a middle part, each laid
+  out at its size from the view's corner and moved to where it lies by its group's offset, in a layer of the kind
+  `Pane`. `place` is a property of the three rectangles, which `notebook-app` reads from `Sidebars` for each frame, so
+  a panel sliding open or shut draws nothing again but what newly shows. `Sidebars` still moves the panels and draws
+  their buttons, fills, hairlines and resize handles in the wrapped sidebars screen (`docs/not-yet.md`).
+- **Each sidebar is laid out in its own coordinates.** The shell gives the sidebars' views their looks with the
+  content at the origin and all of it shown, and keeps the place on screen for whether a sidebar shows, its
+  descriptions and the scripts. A menu the notes sidebar's header or switcher opens is placed from those own
+  coordinates, which are the screen's while the sidebar is open (`docs/not-yet.md`).
+- **What backs a pane** is the sidebar's own drawing: on the strip the notes sidebar fills its pane with the paper and
+  draws its hairline under its list, with the hairline's sizes in `notebook-notes-sidebar`'s theme, and the info
+  sidebar fills its pane and draws the pane border down its left edge. Neither view of the kit draws a hairline.
 
 ## The desktop: three parts side by side
 
@@ -478,11 +505,13 @@ moved sideways, and so are the rectangles the text input document gives the plat
 - **The model** has at most one sidebar open in this arrangement: opening one closes the other. The strip rests
   with the notes sidebar open at w, the info sidebar open at -0.6 × w, and neither at 0. It always starts at 0;
   what a device keeps about open sidebars belongs to the `Beside` arrangement.
-- **The spring** is not the desktop's, because it must carry on at the finger's speed. It is a critically damped
+- **The spring** is not the desktop's, because it must carry on at the finger's speed. It is the kit's
+  `Motion::Settle(SettleTimes { frequency: 18 })`, which the panes' animated value moves on: a critically damped
   spring with a frequency of 18 a second: with d the distance from the goal and v the speed, after t seconds the
   distance is `(d + (v + 18 × d) × t) × e^(-18 × t)`. When the strip is let go moving towards its goal faster than
   that spring would carry it, the frequency is `-v / d` when that is more than 18, so it does not shoot past. It is
-  settled when it is within 0.1 of the goal and slower than 2 a second, and it never leaves `-0.6 × w` to w.
+  settled when it is within 0.1 of the goal and slower than 0.1 a second, the `rests_within` of its animated value,
+  and it never leaves `-0.6 × w` to w.
 - **The pan** is a finger's `PointerEvent`s, which the host leaves to the app when no scroller takes them (below).
   It starts once the finger has moved 12 from where it went down and has moved further sideways than up or down.
   The 12 is not played back: the strip follows the finger from where the pan started. When it starts, the app
@@ -492,8 +521,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   while the strip is still settling may also go back to where the strip then is.
 - **Letting go.** With the finger's sideways speed over 250 a second, the strip goes to the next resting place in
   that direction beyond where the pan has taken it, or the last one it may reach. Slower, it goes to the nearest
-  it may reach. It sets off at the finger's speed, or still when it was let go against an end. `Sidebars` gives the
-  outcome as `settled_open`.
+  it may reach. It sets off at the finger's speed, or still when it was let go against an end. `Panes` gives the
+  pane it settles on as `settled`, which the shell applies as `SettleSidebars`.
 - **A pan may not start**:
   - while the notebook's scroll view is dragged or decelerating;
   - where the finger went down on the toolbar, which is where `hit_kind` answers `Toolbar`;
@@ -502,9 +531,10 @@ moved sideways, and so are the rectangles the text input document gives the plat
     where a selection owns the drag;
   - while a menu, a dialog or the calendar of the kit shows.
 
-  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, #141
-  gives up the strip's touch before it becomes a pan once `NoteList::finger_leans_into_swipe` says the finger holds a
-  row and has moved to the right more than up or down, so a pan to the left from a row still moves the strip. A menu
+  As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fourth. For the third, the
+  kit's app cancels the wrapped screens' touch, the strip's among them, before it becomes a pan once the list's
+  `finger_leans_into_swipe` says the finger holds a row and has moved to the right more than up or down, so a pan to
+  the left from a row still moves the strip. A menu
   and a dialog take every press first while they show (#129, #130). A pan that starts also
   hides the toolbar, and on the strip a sidebar that opens hides it in the model, since the toolbar belongs to the
   notebook view sliding aside. Text input starts again with the action that settles the pan, without raising the
@@ -516,8 +546,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   change of the app area's width puts the strip at its resting place for the new width at once.
 - **The edges.** The notebook view fades into the paper over the bottom safe area and 10 more at the bottom, and at
   the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). The notes
-  sidebar's hairline is drawn 9 in from its right edge, and fades in downwards over 48, starting 40 below the top
-  safe area; the info sidebar's runs the whole height of its left edge (`Root/iOS/PhoneContentView.swift`, read for
+  sidebar draws its own hairline, under its list, 9 in from its right edge, fading in downwards over 48, starting 40
+  below the top safe area, sizes kept in `notebook-notes-sidebar`'s theme; the info sidebar's runs the whole height of its left edge (`Root/iOS/PhoneContentView.swift`, read for
   #140: an earlier draft of this line gave the notes sidebar's hairline to the info sidebar).
 - **No resize, no chrome fading and no buttons** in this arrangement.
 
@@ -582,8 +612,8 @@ after an action. The ticket that adds a field adds it to the glossary's **Interf
 
 | Field | Type | What it holds | Changed by | The shell follows a change by |
 |---|---|---|---|---|
-| The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it under `Beside` |
-| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `SidebarStrip` |
+| The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `Sidebars::set_open`, and saving it, under `Beside`; `Panes::show`, or `Panes::jump_to` on a change of notebook, under `Strip` |
+| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | making its `Sidebars` or its `Panes` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
 | The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | saving what is unsaved and the choice, then sorting the notes it holds into the new order with no read, keeping the viewport anchor's block on screen (`docs/design/storage.md`, "The note order in every read") |
 | The search text | `String` | What the note list is searched for; empty when it is not | `Search`; `NewNote` and `ShowRecentlyDeleted` empty it. `SwitchNotebook` keeps it, so the notebook switched to is searched for it, as ticket #136 asks, where the Swift app emptied it | asking storage for the hits after saving what is unsaved, searching again after each save and switch, and dropping an answer to an older text |

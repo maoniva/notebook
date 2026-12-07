@@ -160,6 +160,11 @@ average of 2 to 12, `main` saved 95 in 100 within 2.99, 3.28 and 3.24 ms and the
   action ran only at the next wake, so the found notes reached the note list a wake late. With the answer taken in
   after the actions and before the stamp, three runs at one sitting under the quiet lease, at a load average of 3 to
   15 from work outside `livetree`, searched in 23.36 to 23.78 ms, the median 10.32 to 10.98 ms, as before.
+- With the sidebars' views in the kit's side panels and the strip's in its panes (ticket #336), on 7 December 2026,
+  three runs of `speed-sidebars` at one sitting: opening and closing a sidebar took 99 frames in 100 within 1.04, 0.98
+  and 1.02 ms against its 2, the median 0.34 to 0.35 ms and the slowest 1.45 to 1.62 ms, against 0.97 to 1.47 ms for
+  99 in 100 with the note list on the kit's views (#334). The budget holds. Each frame of a slide now draws none of
+  the sidebar's views again; the frame that first shows it draws them all.
 - The time limit on a derived value's own time, 4 ms in a debug build (ticket #334, 6 December 2026): over every
   script on the test host, in the test profile, which leaves the workspace's crates unoptimised and builds the
   libraries they use at `opt-level = 2` (`[profile.dev.package."*"]` in `Cargo.toml`), timed on the wall clock with the scripts' fixed clock set aside, 310 runs took over 50 µs,

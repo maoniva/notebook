@@ -4,6 +4,8 @@ pub const HEADER_LEFT_PADDING: f32 = 16.0;
 
 pub const HEADER_RIGHT_PADDING: f32 = 8.0;
 
+pub const STRIP_HAIRLINE_WIDTH: f32 = 1.0;
+
 pub const LINE_HEIGHT: f32 = 16.0;
 
 pub const LINE_GAP: f32 = 2.0;

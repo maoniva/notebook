@@ -13,7 +13,9 @@
 //! to a newly chosen segment, and draws them into a display list, faded part way when a [`Fade`] says so. A [`ScrollView`] is one region that scrolls along one axis, through the host's
 //! scroller where the host has scrollers and with momentum of its own where it has none. [`Sidebars`] divides the
 //! area between a middle part and a sidebar on each side, which open and close on a [`SpringValue`], drag wider and
-//! narrower by their inner edges, and ask the host for a wider window when there is no room. A [`List`] shows rows of one
+//! narrower by their inner edges, and ask the host for a wider window when there is no room; the views those sidebars
+//! hold lie in [`side_panels`], moved by their groups' offsets. [`panes`] lays panes side by side that [`Panes`] pans
+//! between with a finger and settles, moving only their group offset. A [`List`] shows rows of one
 //! height in a column that scrolls, builds only the rows on screen, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButton`] is a
 //! button with a picture and no bar, as a sidebar's header holds. A [`Calendar`] shows a month to choose a day from, and a
 //! [`CalendarPanel`] holds one with Cancel and Set beside the control it opened from. Every size, colour and timing comes from its [`Theme`], whose
@@ -36,18 +38,21 @@ mod keyboard_focus;
 mod list;
 mod menu;
 mod outline;
+mod panes;
 mod picture;
 mod plus;
 mod row;
 mod scroll_view;
-mod sidebar_strip;
+mod side_panels;
 mod sidebars;
 mod spring_value;
 mod text_field;
 mod theme;
 mod view_tree;
 
-pub use animation::{Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, animated};
+pub use animation::{
+    Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleTimes, animated,
+};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use button::{Button, ButtonShape, Letters};
 pub use calendar::{
@@ -77,10 +82,11 @@ pub use menu::{
     Menu, MenuContent, MenuFrom, MenuItem, MenuItemKey, MenuOpened, MenuOpening, MenuResponse,
 };
 pub use outline::rounded_path;
+pub use panes::{Pane, PanePlace, Panes, PanesPlace, PanesResponse, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use row::{ControlLook, PointerLook, Row, RowItem, RowResponse};
 pub use scroll_view::{FINGER_DRAG_DISTANCE, ScrollPlace, ScrollResponse, ScrollView};
-pub use sidebar_strip::{SidebarStrip, StripResponse, StripRoom};
+pub use side_panels::{SidePanelsPlace, side_panels};
 pub use sidebars::{
     OpenSidebars, SidebarPlace, SidebarPlaces, SidebarSide, SidebarWidthRange, SidebarWidths,
     Sidebars, SidebarsResponse, SidebarsRoom, SidebarsSizes,

@@ -28,7 +28,8 @@ use crate::environment::TextColumn;
 #[derive(Clone, Debug, Default)]
 pub struct ShownSidebars {
     pub(super) sidebars: Option<Sidebars>,
-    pub(super) strip: Option<interface_kit::SidebarStrip>,
+    pub(super) strip: Option<interface_kit::Panes>,
+    pub(super) strip_place: Option<interface_kit::PanesPlace>,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
     pub(super) notes_sidebar_put_away: bool,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
@@ -65,15 +66,10 @@ impl NotebookShell {
     }
 
     pub(super) fn sidebar_places(&self) -> Option<interface_kit::SidebarPlaces> {
-        self.sidebars.sidebars.as_ref().map_or_else(
-            || {
-                self.sidebars
-                    .strip
-                    .as_ref()
-                    .map(interface_kit::SidebarStrip::places)
-            },
-            |sidebars| Some(sidebars.places()),
-        )
+        self.sidebars
+            .sidebars
+            .as_ref()
+            .map_or_else(|| self.strip_places(), |sidebars| Some(sidebars.places()))
     }
 
     /// The text column as it lies now: the part of the app area the notebook view lays its text in.
@@ -176,7 +172,7 @@ impl NotebookShell {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.lay_out(room(state), time);
         }
-        self.follow_room_with_strip(state, time);
+        self.follow_room_with_strip(state);
     }
 
     pub(super) fn follow_open_sidebars(&mut self, before: OpenSidebars, time: HostTime) {
@@ -198,9 +194,6 @@ impl NotebookShell {
     pub(super) fn advance_sidebars(&mut self, time: HostTime) {
         if let Some(sidebars) = self.sidebars.sidebars.as_mut() {
             sidebars.advance(time);
-        }
-        if let Some(strip) = self.sidebars.strip.as_mut() {
-            strip.advance(time);
         }
         self.follow_text_column();
     }
@@ -336,7 +329,6 @@ impl NotebookShell {
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
-            self.draw_strip(paper, display_list);
             return;
         };
         let mut notes = DisplayList::new();
@@ -360,8 +352,13 @@ impl NotebookShell {
             sidebars.drain_requests(&mut self.requests);
         }
         self.chrome_frames();
-        if let Some(strip) = self.sidebars.strip.as_mut() {
-            strip.drain_requests(&mut self.requests);
+        if self
+            .sidebars
+            .strip
+            .as_ref()
+            .is_some_and(|strip| !strip.is_still())
+        {
+            self.requests.push(HostRequest::Frame);
         }
         self.drain_note_list_requests();
         if let Some(switcher) = self.sidebars.notebook_switcher.as_mut() {
@@ -431,5 +428,41 @@ const fn room(state: HostState) -> SidebarsRoom {
         window_growth: state.abilities.window_growth,
         reduce_motion: state.preferences.reduce_motion,
         window_buttons: state.area.window_buttons,
+    }
+}
+
+impl NotebookShell {
+    /// Whether the sidebars lie beside the notebook view, as on a desktop.
+    #[must_use]
+    pub const fn sidebars_beside(&self) -> bool {
+        self.sidebars.sidebars.is_some()
+    }
+
+    /// Where the side panels' contents and the part between them lie, where the sidebars lie beside the notebook
+    /// view.
+    #[must_use]
+    pub fn side_panels_place(&self) -> interface_kit::SidePanelsPlace {
+        self.sidebars.sidebars.as_ref().map_or_else(
+            interface_kit::SidePanelsPlace::default,
+            |sidebars| {
+                let places = sidebars.places();
+                interface_kit::SidePanelsPlace {
+                    left: places.left.content,
+                    middle: places.middle,
+                    right: places.right.content,
+                }
+            },
+        )
+    }
+}
+
+pub(super) const fn place_in_own_coordinates(
+    place: interface_kit::SidebarPlace,
+) -> interface_kit::SidebarPlace {
+    let content = geometry::Rect::new(geometry::Point::new(0.0, 0.0), place.content.size);
+    interface_kit::SidebarPlace {
+        content,
+        shown: content,
+        progress: place.progress,
     }
 }

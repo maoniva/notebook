@@ -54,7 +54,30 @@ impl NotebookShell {
                 })
             })
             .collect();
-        let look = InfoSidebarLook {
+        let look = self.info_sidebar_look_at(place, state, time);
+        self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
+        self.sidebars.info_sidebar_notes = notes;
+        let own = super::sidebars::place_in_own_coordinates(place);
+        self.sidebars.info_sidebar_look = InfoSidebarLook {
+            content: own.content,
+            shown: own.shown,
+            ..look
+        };
+        self.wakes.relative_dates = (self.model.dates_read() == DatesRead::Relative).then(|| {
+            self.wakes
+                .relative_dates
+                .filter(|due| *due > time)
+                .unwrap_or(HostTime(time.0 + RELATIVE_DATES_AGAIN_AFTER))
+        });
+    }
+
+    fn info_sidebar_look_at(
+        &self,
+        place: interface_kit::SidebarPlace,
+        state: HostState,
+        time: HostTime,
+    ) -> InfoSidebarLook {
+        InfoSidebarLook {
             content: place.content,
             shown: place.shown,
             pin_top: PIN_TOP_WITH_A_MOUSE,
@@ -62,16 +85,12 @@ impl NotebookShell {
             dates_read: self.model.dates_read(),
             theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
-        };
-        self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
-        self.sidebars.info_sidebar_notes = notes;
-        self.sidebars.info_sidebar_look = look;
-        self.wakes.relative_dates = (self.model.dates_read() == DatesRead::Relative).then(|| {
-            self.wakes
-                .relative_dates
-                .filter(|due| *due > time)
-                .unwrap_or(HostTime(time.0 + RELATIVE_DATES_AGAIN_AFTER))
-        });
+            strip_paper: self
+                .sidebars
+                .strip
+                .is_some()
+                .then(|| self.bounced_picture(state).theme.paper),
+        }
     }
 
     /// How the info sidebar shows, as its views draw it, as last placed for a frame.

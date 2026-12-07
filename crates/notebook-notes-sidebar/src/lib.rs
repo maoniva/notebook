@@ -7,7 +7,7 @@
 //! notebook's name and note count and opens a menu of every notebook, with the items that make, rename and delete
 //! one, each through a [`NotebookDialog`]. The search field below the header searches the note list, whose rows
 //! are then the notes found, each over a [`search_snippet`]. Where the sidebar lies and how it moves is the interface
-//! kit's `Sidebars`.
+//! kit's panes on a phone's strip and its side panels beside the notebook view.
 
 mod dialog_buttons;
 mod header;
@@ -48,5 +48,7 @@ pub use row_date::{row_date, row_date_in_order};
 pub use row_menu::{NoteRowMenu, NoteRowMenuOffers, NoteRowMenuOpening, NoteRowMenuResponse};
 pub use search_field::{SEARCH_FIELD, SearchFieldPlace, search_band};
 pub use search_snippet::search_snippet;
-pub use sidebar_views::{NOTES_SIDEBAR, NotesSidebarLook, NotesSidebarProps, notes_sidebar};
+pub use sidebar_views::{
+    NOTES_SIDEBAR, NotesSidebarLook, NotesSidebarProps, StripBacking, notes_sidebar,
+};
 pub use strip_layout::NotesSidebarOnStrip;

@@ -2,7 +2,8 @@
 //! button, as views that follow the notebook view's scrolling.
 //!
 //! `docs/design/sidebars.md` holds the design. Where the sidebar lies and how it moves is the interface kit's
-//! `Sidebars`.
+//! `Sidebars` beside the notebook view and its `Panes` on a phone's strip, where the sidebar fills its own pane with
+//! the paper and draws the pane border down its left edge.
 
 mod dates;
 mod header_places;
