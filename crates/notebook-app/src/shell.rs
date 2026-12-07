@@ -49,6 +49,7 @@ mod note_deleting;
 mod note_list;
 mod note_order;
 mod notebook_view_scrolling;
+mod openers_gone;
 mod pointer;
 mod revealing;
 mod saving;
