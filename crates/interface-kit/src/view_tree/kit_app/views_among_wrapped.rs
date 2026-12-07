@@ -6,7 +6,7 @@ use crate::describing::ControlId;
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::event_kinds::{is_about_the_app, is_scroll};
-use crate::view_tree::wrapped::ViewsSeen;
+use crate::view_tree::wrapped::{FocusRequest, FocusSeen, ViewsSeen};
 
 /// Where the root's children split for an event while views lie among wrapped controls: the wrapped controls in the
 /// children from `views_at` up are offered it first, then the views, then the wrapped controls under them.
@@ -213,13 +213,49 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return;
         }
         let focused = self.focus.focused();
-        let views = ViewsSeen {
-            descriptions: self.views_descriptions(),
-            focused_by_views: focused_before
-                .filter(|before| *before != focused)
-                .map(|_| focused),
-        };
-        self.tree.tell_wrapped(&views);
+        self.apply_wrapped_focus_requests();
+        let focused_by_views = focused_before
+            .filter(|before| *before != focused && self.focus.focused() == focused)
+            .map(|_| focused);
+        self.tree.tell_wrapped(&self.views_seen(focused_by_views));
+        if self.apply_wrapped_focus_requests() {
+            self.tree.tell_wrapped(&self.views_seen(None));
+        }
         self.follow_wrapped_focus();
+    }
+
+    fn views_seen(&self, focused_by_views: Option<ControlId>) -> ViewsSeen {
+        ViewsSeen {
+            descriptions: self.views_descriptions(),
+            focus: FocusSeen {
+                focused: self.focus.focused(),
+                ring_shows: self.focus.ring_shows(),
+            },
+            focused_by_views,
+        }
+    }
+
+    fn apply_wrapped_focus_requests(&mut self) -> bool {
+        let mut requests = Vec::new();
+        self.tree.take_wrapped_focus_requests(&mut requests);
+        if requests.is_empty() {
+            return false;
+        }
+        let before = (self.focus.focused(), self.focus.ring_shows());
+        let described = self.views_descriptions();
+        for request in requests {
+            let (control, cause) = match request {
+                FocusRequest::MoveTo { control, cause } => (control, cause),
+                FocusRequest::BackToStart { cause } => (self.focus_at_start, cause),
+            };
+            if self.focus.may_focus(control, &described) {
+                self.focus.move_to(control, cause);
+            }
+        }
+        if (self.focus.focused(), self.focus.ring_shows()) == before {
+            return false;
+        }
+        self.follow_text_input();
+        true
     }
 }

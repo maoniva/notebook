@@ -95,6 +95,7 @@ pub struct KitApp<M, V, A> {
     scale: Reactive<f32>,
     state: Option<HostState>,
     focus: KeyboardFocus,
+    focus_at_start: ControlId,
     requests: KitRequests<A>,
     pointer_holder: Option<(Rc<dyn Leaf<A>>, Point)>,
     text_input_control: Option<ControlId>,
@@ -146,8 +147,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let mut layouts = TaffyTree::new();
         layouts.disable_rounding();
         let mut focus = KeyboardFocus::new(ControlId::new(tree.name, 0));
-        if let Some(control) = tree.focused_at_start() {
-            focus.move_to(control, FocusCause::App);
+        let focus_at_start = tree.focused_at_start().unwrap_or_else(|| focus.main());
+        if focus_at_start != focus.main() {
+            focus.move_to(focus_at_start, FocusCause::App);
         }
         Self {
             model: Some(model),
@@ -165,6 +167,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale,
             state: None,
             focus,
+            focus_at_start,
             requests: KitRequests::new(),
             pointer_holder: None,
             text_input_control: None,
@@ -296,9 +299,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     fn show_focus(&self) {
-        let focused = self.focus.focused();
         self.tree
-            .show_focus(focused, self.focus.shows() && focused != self.focus.main());
+            .show_focus(self.focus.focused(), self.focus.ring_shows());
     }
 
     fn lay_out(&mut self, area: Size, scale: f32) {

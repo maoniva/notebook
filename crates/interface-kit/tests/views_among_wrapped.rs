@@ -7,8 +7,9 @@ use host_contract::{
     Modifiers, NamedKey, PointerKind, PointerPhase, ScrollerName,
 };
 use interface_kit::{
-    ControlId, DescribesControls, KitApp, KitParts, Length, ListLook, ListRows, Picture, Placing,
-    Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, button, column, list, wrapped,
+    ControlId, DescribesControls, FocusRequest, KitApp, KitParts, Length, ListLook, ListRows,
+    Picture, Placing, Role, RowSwipe, Style, View, ViewsSeen, WrappedControl, button, column, list,
+    wrapped,
 };
 use reactive_values::{Reactive, set_time_limit_clock};
 
@@ -17,15 +18,16 @@ use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_cl
 
 thread_local! {
     static TAKEN: RefCell<Vec<(&'static str, PointerPhase)>> = const { RefCell::new(Vec::new()) };
-    static PRESSED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+    pub static PRESSED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
     static FOCUS_HELD: RefCell<Option<ControlId>> = const { RefCell::new(None) };
-    static VIEWS_SEEN: RefCell<Vec<ViewsSeen>> = const { RefCell::new(Vec::new()) };
+    pub static VIEWS_SEEN: RefCell<Vec<ViewsSeen>> = const { RefCell::new(Vec::new()) };
+    pub static FOCUS_ASKED: RefCell<Option<FocusRequest>> = const { RefCell::new(None) };
 }
 
-struct Taker {
-    name: &'static str,
-    size: Size,
-    hit: HitKind,
+pub struct Taker {
+    pub name: &'static str,
+    pub size: Size,
+    pub hit: HitKind,
 }
 
 impl WrappedControl for Taker {
@@ -60,6 +62,14 @@ impl WrappedControl for Taker {
         }
     }
 
+    fn take_focus_request(&mut self) -> Option<FocusRequest> {
+        if self.name == "ground" {
+            FOCUS_ASKED.with_borrow_mut(Option::take)
+        } else {
+            None
+        }
+    }
+
     fn keyboard_focus(&self) -> Option<ControlId> {
         if self.name == "ground" {
             FOCUS_HELD.with_borrow(Clone::clone)
@@ -70,7 +80,7 @@ impl WrappedControl for Taker {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Values {
+pub struct Values {
     rows: Reactive<Vec<u64>>,
     marked: Reactive<Option<u64>>,
 }
@@ -79,9 +89,9 @@ struct Values {
 struct NoProps;
 
 #[derive(Debug)]
-struct Model;
+pub struct Model;
 
-const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
+pub const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
     Style {
         placing: Placing::At(Point::new(x, y)),
         width: Length::Fixed(width),
@@ -178,11 +188,13 @@ const fn no_other_events(_: &Model, _: &HostEvent) -> Option<&'static str> {
     None
 }
 
-fn started() -> KitApp<Model, Values, &'static str> {
+pub fn started() -> KitApp<Model, Values, &'static str> {
     started_with(button_between_wrapped)
 }
 
-fn started_with(root: fn(&Values) -> View<&'static str>) -> KitApp<Model, Values, &'static str> {
+pub fn started_with(
+    root: fn(&Values) -> View<&'static str>,
+) -> KitApp<Model, Values, &'static str> {
     set_time_limit_clock(stopped_clock);
     let mut app = KitApp::new(KitParts {
         model: Model,
@@ -217,7 +229,7 @@ fn finger(
     ));
 }
 
-fn pointer(
+pub fn pointer(
     app: &mut KitApp<Model, Values, &'static str>,
     millis: u64,
     phase: PointerPhase,
@@ -227,7 +239,7 @@ fn pointer(
     app.handle_event(at(millis, HostEventKind::Pointer(mouse(phase, x, y))));
 }
 
-fn key(app: &mut KitApp<Model, Values, &'static str>, millis: u64, named: NamedKey) {
+pub fn key(app: &mut KitApp<Model, Values, &'static str>, millis: u64, named: NamedKey) {
     app.handle_event(at(
         millis,
         HostEventKind::Key(KeyEvent {

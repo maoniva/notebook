@@ -156,15 +156,25 @@ impl KeyboardFocus {
     /// Puts the focus right after the controls changed: a focused control that is gone or disabled gives the focus
     /// to the main control.
     pub fn keep_among(&mut self, controls: &ControlDescriptions) {
-        if self.focused == self.main {
-            return;
-        }
-        let usable = controls.as_slice().iter().any(|description| {
-            description.id == self.focused && !description.states.contains(ControlState::Disabled)
-        });
-        if !usable {
+        if !self.may_focus(self.focused, controls) {
             self.return_to_main();
         }
+    }
+
+    /// Whether `control` may have the focus among `controls`: it is the main control, or `controls` describe it and
+    /// it is not disabled.
+    #[must_use]
+    pub fn may_focus(&self, control: ControlId, controls: &ControlDescriptions) -> bool {
+        control == self.main
+            || controls.as_slice().iter().any(|description| {
+                description.id == control && !description.states.contains(ControlState::Disabled)
+            })
+    }
+
+    /// Whether the ring around the focused control is drawn: the focus shows and is not on the main control.
+    #[must_use]
+    pub fn ring_shows(&self) -> bool {
+        self.shows && self.focused != self.main
     }
 
     /// Adds a ring around the focused control as `controls` describe it, while the focus is drawn and is not on the
