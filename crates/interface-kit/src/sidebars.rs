@@ -91,10 +91,11 @@ pub struct SidebarPlace {
 }
 
 impl SidebarPlace {
-    /// Whether any of it shows: it is open, or opening or closing and past the first thousandth of the way.
+    /// Whether any of it shows: it is open, or opening or closing past the first thousandth of the way and shown at
+    /// least a device pixel wide.
     #[must_use]
     pub fn shows(&self) -> bool {
-        f64::from(self.progress) > SHOWN_PROGRESS
+        f64::from(self.progress) > SHOWN_PROGRESS && self.shown.size.width > 0.0
     }
 }
 
@@ -360,11 +361,12 @@ impl Sidebars {
     /// Draws the sidebar of `side`, if it shows, as a panel of `fill` with a hairline along its inner edge, so that
     /// its user may draw each sidebar and button apart, as when they fade apart.
     pub fn draw_panel(&self, side: SidebarSide, fill: Colour, display_list: &mut DisplayList) {
-        if self.progress_of(side) <= SHOWN_PROGRESS {
+        let place = self.place_of(side);
+        if !place.shows() {
             return;
         }
         let hairline = f32::from(self.theme.sizes.sidebar_hairline_width);
-        let shown = self.place_of(side).shown;
+        let shown = place.shown;
         display_list.push(DisplayItem::FillRect {
             rect: shown,
             colour: fill,
@@ -438,16 +440,6 @@ impl Sidebars {
             SidebarSide::Left => self.widths.left,
             SidebarSide::Right => self.widths.right,
         }
-    }
-
-    fn shown_width(&self, side: SidebarSide) -> f32 {
-        let unrounded =
-            geometry::pixels_from_f64(f64::from(self.width_of(side)) * self.progress_of(side));
-        geometry::pixels_on_whole_device_pixels(unrounded, self.scale())
-    }
-
-    fn scale(&self) -> Scale {
-        self.room.map_or(Scale(1.0), |room| room.scale)
     }
 
     fn place_of(&self, side: SidebarSide) -> SidebarPlace {

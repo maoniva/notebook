@@ -118,6 +118,43 @@ fn a_sidebar_with_room_beside_the_middle_part_slides_in_over_the_paper_and_moves
 }
 
 #[test]
+fn a_sidebar_part_way_open_at_a_scale_of_2_is_shown_to_a_half_pixel() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT);
+    sidebars.lay_out(
+        SidebarsRoom {
+            scale: Scale(2.0),
+            ..room(1200.0, WindowGrowth::EitherSide)
+        },
+        at(0),
+    );
+    sidebars.set_open(LEFT_OPEN, at(0));
+    sidebars.advance(at(100));
+
+    assert_eq!(sidebars.places().left.shown, rect(0.0, 160.5));
+}
+
+#[test]
+fn a_sidebar_wholly_open_at_a_scale_of_1_25_keeps_its_width_rather_than_the_nearest_device_pixel() {
+    let mut sidebars = Sidebars::new(SIZES, WIDTHS, Theme::LIGHT);
+    sidebars.lay_out(
+        SidebarsRoom {
+            scale: Scale(1.25),
+            ..room(1200.0, WindowGrowth::EitherSide)
+        },
+        at(0),
+    );
+    sidebars.set_open(LEFT_OPEN, at(0));
+    sidebars.advance(at(100));
+    let part_way = sidebars.places().left.shown;
+    sidebars.advance(at(5_000));
+
+    assert_eq!(
+        (part_way, sidebars.places().left.shown),
+        (rect(0.0, 160.8), rect(0.0, 250.0))
+    );
+}
+
+#[test]
 fn a_sidebar_without_room_pushes_the_middle_part_and_asks_for_the_rest_on_its_own_side() {
     let mut sidebars = closed_in(900.0, WindowGrowth::EitherSide);
     assert_eq!(sidebars.places().middle, rect(106.0, 688.0));

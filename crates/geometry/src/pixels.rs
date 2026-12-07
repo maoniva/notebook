@@ -92,8 +92,8 @@ pub fn pixels_from_device(device: f64, scale_factor: f64) -> f32 {
 
 /// The length nearest to `length` pixels that is a whole number of device pixels at `scale`.
 ///
-/// Halves round away from zero, so that an edge drawn there falls between device pixels. At a scale not above zero
-/// it is `length` itself.
+/// An edge drawn there falls between device pixels. A length exactly halfway between two such lengths takes the one
+/// further from zero. At a scale not above zero it is `length` itself.
 #[must_use]
 pub fn pixels_on_whole_device_pixels(length: f32, scale: Scale) -> f32 {
     if scale.0 > 0.0 {
