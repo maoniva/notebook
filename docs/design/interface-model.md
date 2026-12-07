@@ -321,7 +321,7 @@ Every named action but the moves of the notebook's ends, new note, undo, redo, t
 | `CutWritten(Selection)` | The shell, when the clipboard says a cut's content is written | When the selection is still the one cut, an `Alone` edit that deletes it; asks `Reveal`, `TellTextInput(TextAndSelection)`. |
 | `FocusWindow(WindowFocus)` | The shell, on the host's `WindowFocus` | Sets window focus, `Gained` or `Lost`. Drawing leaves out the caret while it is lost (#101). |
 | `ShowToolbar` | The shell, for #99's mouse move while the selection holds characters | Shows the toolbar. |
-| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar | Hides the toolbar. |
+| `HideToolbar` | The shell, for a scroll by the person, a scroller dragged or decelerating, and a finger touching down outside the toolbar and, where the platform runs the selection gestures, outside the text | Hides the toolbar. |
 | `EditMenuWanted { after_tap_in_place }` | The host's `EditMenuWanted`, at each moment the platform would show its own edit menu | Shows the toolbar, but hides it when `after_tap_in_place`, the selection is a caret and the toolbar shows (#98, `docs/design/toolbar.md`). During the platform's selection drag it shows nothing, and notes that it came. |
 | `StartPlatformSelectionDrag` | The host's `PlatformSelectionDragStarted`, on a host whose platform runs the selection gestures | Starts the platform's selection drag, noting whether the toolbar showed, and hides the toolbar. |
 | `EndPlatformSelectionDrag` | The host's `PlatformSelectionDragEnded`, when the finger lifts or the platform takes it | Ends the platform's selection drag, and shows the toolbar when it showed as the drag started and the selection holds characters, or when the platform wanted its edit menu during the drag; taken only during a drag (`docs/design/toolbar.md`). |
@@ -378,7 +378,7 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | The host's `EditMenuWanted` | `EditMenuWanted` |
 | The host's `PlatformSelectionDragStarted` and `PlatformSelectionDragEnded`, where the platform runs the selection gestures | `StartPlatformSelectionDrag`, `EndPlatformSelectionDrag` |
 | The host's `KeyboardCaretFloatStarted` and `KeyboardCaretFloatEnded`, where the platform runs the selection gestures | `StartKeyboardCaretFloat`, `EndKeyboardCaretFloat` |
-| A finger touching down anywhere but the toolbar | `HideToolbar`, and the touch goes on to whatever takes it |
+| A finger touching down anywhere but the toolbar and, where the platform runs the selection gestures, the text | `HideToolbar`, and the touch goes on to whatever takes it |
 | Window focus gained or lost | `FocusWindow` |
 | The notebook view opening with no selection | `PlaceCaretAtLaunch`, at the caret `caret_at_launch` finds, by the rule below |
 | An empty notebook after the read at launch | `NewNote`, as `give_empty_library_its_first_note` adds a note today |
@@ -665,9 +665,10 @@ shell, each applying `ShowToolbar` or `HideToolbar` (`docs/not-yet.md`, "The int
 
 - **Scrolling.** A scroll by the person, and a move of the notebook's scroller while it is dragged or decelerating,
   hide the toolbar. Raw scrolls and the scrolled place stay outside the model, so no action carries them.
-- **A finger touching down** anywhere but the toolbar hides it, before whatever takes the touch. A finger's press on
-  text is the platform's gesture on iOS, not a `Press`, and its outcome reaches the model later, as
-  `SelectFromPlatform` or `EditMenuWanted`.
+- **A finger touching down** anywhere but the toolbar hides it, before whatever takes the touch, except on the text
+  where the platform runs the selection gestures, as on iOS. There a finger's press is the platform's gesture, not a
+  `Press`, and leaves the toolbar as it is: its outcome reaches the model later, as `SelectFromPlatform` or
+  `EditMenuWanted`, so that a second tap on the caret in place hides the toolbar it showed.
 - **A mouse move** with no button held shows the toolbar while the selection holds characters, except over the
   selection Escape last hid it over, which the shell keeps.
 

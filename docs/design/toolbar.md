@@ -66,8 +66,10 @@ A host whose `edit_menu` is `OnRequest` never shows the platform's edit menu by 
 short tap that left the selection as it was came just before (`after_tap_in_place`). Applying it shows the toolbar,
 except that it hides the toolbar when it came after a tap in place, the selection is a caret and the toolbar shows.
 The platform moving the selection somewhere new hides the toolbar, and a finger touching down anywhere but the
-toolbar does too; the platform asks for its edit menu after it selects, so selecting a word hides the toolbar and
-shows it again.
+toolbar and the text does too; the platform asks for its edit menu after it selects, so selecting a word hides the
+toolbar and shows it again. A finger on the text leaves the toolbar to what the platform says the touch did: a
+selection, an ask for the edit menu or a drag of the scroller; a touch the platform cancels leaves it as it was
+(`docs/research/ios-text-input.md` has why).
 
 **While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
 drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
@@ -111,8 +113,9 @@ On iOS, UIKit asks for the edit menu through `editMenuForTextRange:suggestedActi
 menu, so UIKit shows nothing and asks again at the next tap on the caret. It tells a tap in place as the Swift app
 did: a gesture recognizer that recognizes nothing watches every touch on the text input view, and a tap is in place
 when no touch is down, the last ended less than 0.5 s before the ask, it was held under 0.35 s, and the platform has
-not changed the selection since it began. A touch on the paper, which UIKit's gestures do not take, is passed to the
-app as a finger going down, and on to UIKit as before.
+not changed the selection since it began. A touch on the paper, which UIKit's gestures do not take, and a touch on
+the text are each passed to the app as a finger going down, and on to UIKit as before; the app hides the toolbar for
+the first and leaves the second to what UIKit then reports.
 
 ### A tap on the caret
 

@@ -505,6 +505,36 @@ later, alike in both arrangements.
 - Before the point at 350 ms joined the slivers, a build of 18 views drew that vanishing frame in 41 to 58 ms in all 15
   launches after an install of three runs; the build of 14 views, without the slivers, in 1 of 5 (78.0 ms).
 
+### With the sidebars, the strip and the toolbar on the component kit
+
+Measured on 7 December 2026 by `tools/speed-mac.sh` (#338), three runs at one sitting, on the same M1 Mac, display
+and library, at commit `f9d23e8a` of `phase-3.2-component-kit`: the notes sidebar, the info sidebar, the strip and the
+toolbar drawn by the kit's views, the rest of the app still wrapped screens. The load average was 2.8 to 4.7 at the
+end of each run, falling from 10 over the sitting (1 and 15 minutes). Every run exited 0 with every budget holding.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs | Budget |
+|---|---|---|---|
+| The work for one keystroke | `TYPING_WORK` | 95 in 100 within 2.62, 2.61 and 2.53 ms, the median 2.39 to 2.46 ms | 3 ms |
+| A key press to its frame | `KEY_TO_FRAME` | 99 in 100 within 5.33, 5.57 and 5.50 ms, the median 4.76 to 4.87 ms, every key in one frame | 99 in 100 within 20 ms |
+| Select All in the 8,200-block note, from the key to its frame | none | 550.8, 549.7 and 547.5 ms, of which handling the key 547.2, 546.4 and 544.3 ms, and its frame's app part 2.2 or 2.3 ms and drawing 0.9 ms | none |
+| Saving 3 unsaved blocks | `SAVING` | 95 in 100 within 1.47, 1.53 and 1.57 ms | 3 ms |
+| A frame's drawing | `MAC_FRAME_DRAWING` | 95 in 100 within 6.40 to 6.61 ms scrolling the notebook view, 6.56 to 6.80 ms scrolling the note list, 3.00 to 3.16 ms typing | 95 in 100 within 9 ms |
+| Refreshes that wanted a frame and got none | `MAC_REFRESHES_WITHOUT_A_FRAME` | 38, 32, 32, 53, 33, 33, 57, 42 and 19 of 318 to 356 scrolling the notebook view, at most 16.0 in 100; 1 of 240 scrolling the note list; 1 or 2 of 201 or 202 typing | At most 19 in 100 |
+| Cold open, the first launch after an install, the median of 6 | `MAC_COLD_OPEN_AFTER_INSTALL_MILLISECONDS` | 627.2, 622.6 and 624.5 ms | 1000 ms |
+| Cold open, a later launch, the median of 10 | `MAC_COLD_OPEN_LATER_LAUNCH_MILLISECONDS` | 189.3, 189.5 and 189.5 ms | 300 ms |
+
+- The work for one keystroke is slower than at #502's sitting, 2.53 to 2.62 ms for 95 in 100 against 1.58 to 1.62,
+  and still within its 3 ms; the rest are about the same or faster. Which part of a key's work grew is not measured:
+  the toolbar, which a key hides, is the kit's views since #337, and a frame of the kit's app stamps the interface
+  model's values.
+- The notebook view's refreshes without a frame, at most 16.0 in 100 against #502's 13.8, follow where the wheel
+  clicks fall on the 75 Hz display's beat (#501, above).
+- One more run after #338's fix, in which a layer holding wrapped controls keeps its content number while they draw
+  the same items, so that the host skips presenting again a frame equal to the last, held every budget: the work for
+  one keystroke 95 in 100 within 2.63 ms, a key press to its frame 99 in 100 within 8.06 ms, saving within 1.54 ms,
+  a frame's drawing within 6.29 to 6.73 ms, 48, 29 and 34 refreshes without a frame of 328 to 347 scrolling the
+  notebook view, and cold opens of 620.9 and 189.0 ms.
+
 ## In the iOS simulator
 
 Measured on 20 November 2026 by ticket #55 on the owner's M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro
@@ -585,6 +615,27 @@ notes sidebar, its first opening, was the slowest frame of every run after an in
   them are the sidebars' slides of Linux and the Mac, and whether those show on iOS what a pan of the strip shows is
   not checked. On a later launch the steps took 42 to 44 ms in all, the slowest 12.1 ms.
 - A simulator is not a phone: no run on the iPhone measured a first use, which the owner tries on the phone.
+
+### With the sidebars, the strip and the toolbar on the component kit
+
+Measured on 7 December 2026 by #338 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, by three runs of
+`tools/measuring-simulator.sh` at commit `f9d23e8a` of `phase-3.2-component-kit`: the measuring build driving itself
+through its whole pass, built in release, Skia on Metal, the large generated library, each run a first launch after an
+install, with the kept arrangement for a first use, the warm-up. Each run held both budgets, passed every section and
+recorded no problem. The load average was 3.6 at the end, 6.9 over 15 minutes.
+
+| What | Entry in `xtask/src/speed_budgets.rs` | Three runs |
+|---|---|---|
+| Each frame's drawing, the main thread and the graphics card together, 95 in 100 within | `SIMULATOR_FRAME_DRAWING`, 6 ms | 2.718, 2.776 and 2.912 ms over 2407, 2412 and 2409 frames |
+| Refreshes that wanted a frame and got none, of those that wanted one | `SIMULATOR_REFRESHES_WITHOUT_A_FRAME`, 2 in 100 | 0 of 2386, 0 of 2391 and 0 of 2388 |
+| The strip's pans: 18 in each run, to the notes sidebar, to the info sidebar and back to the notebook view | none | 618, 622 and 619 frames, none taking two refreshes or more and no refresh that wanted a frame getting none; each pan's drawing 95 in 100 within 1.63 to 6.49 ms, the slowest frame 6.8, 8.3 and 9.1 ms, each the first pan to the notes sidebar; the app's part 95 in 100 within 0.33 to 1.48 ms |
+| The notes sidebar's first opening, and the slowest frame after the first | none | 7.6, 9.0 and 9.8 ms, and 8.0, 9.0 and 9.8 ms |
+| Cold open, a first launch after installing | none | 1298.9, 1017.0 and 973.3 ms |
+| The warm-up's slowest step, of 24 views drawn | none | 468.5, 426.3 and 396.6 ms |
+
+- Faster than #508's runs on the warm-up, which drew 95 frames in 100 within 4.480 to 4.877 ms and lost up to 44 of
+  2237 refreshes: the frames drawn here are the kit's, but no part of the pass was measured apart to say which change
+  made the difference.
 
 ## Scrolling on the Mac
 
