@@ -99,7 +99,8 @@ define_class!(
         }
 
         #[unsafe(method(keyboardWillChangeFrame:))]
-        fn keyboard_will_change_frame(&self, _notification: &NSNotification) {
+        fn keyboard_will_change_frame(&self, notification: &NSNotification) {
+            self.follow_announced_keyboard_move(notification);
             self.start_following_keyboard();
         }
 
@@ -135,6 +136,7 @@ define_class!(
 
         #[unsafe(method(scrollViewWillBeginDragging:))]
         fn will_begin_dragging(&self, _scroll_view: &UIScrollView) {
+            self.ivars().keyboard.end_announced_move();
             self.start_following_keyboard();
             self.start_moving_refreshes();
         }
