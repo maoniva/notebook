@@ -219,10 +219,10 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
             let _ = std::fs::write(documents().join("kinds.txt"), kinds);
         }
         "scrolled" => {
-            let children: String = child_readings(scene, 1)
-                .iter()
-                .map(|reading| format!(",{reading}"))
-                .collect();
+            let mut children = String::new();
+            for reading in child_readings(scene, 1) {
+                let _ = write!(children, ",{reading}");
+            }
             write_scrolled(scroll_view, argument, &children);
         }
         "record" => record_app(scene, scroll_view, argument),
