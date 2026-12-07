@@ -19,7 +19,6 @@ use notebook_view::ViewportAnchor;
 mod warm_up;
 
 use super::NotebookShell;
-use super::describing::Described;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 
@@ -292,15 +291,9 @@ impl NotebookShell {
         response.taken
     }
 
-    pub(super) fn describe_sidebars(
-        &self,
-        described: Described,
-        descriptions: &mut interface_kit::ControlDescriptions,
-    ) {
+    pub(super) fn describe_sidebars(&self, descriptions: &mut interface_kit::ControlDescriptions) {
         self.describe_strip(descriptions);
         let Some(sidebars) = self.sidebars.sidebars.as_ref() else {
-            self.describe_note_list(described, descriptions);
-            self.describe_info_sidebar(descriptions);
             return;
         };
         for (side, sidebar, button) in [
@@ -324,8 +317,6 @@ impl NotebookShell {
                 descriptions.push(description);
             }
         }
-        self.describe_note_list(described, descriptions);
-        self.describe_info_sidebar(descriptions);
     }
 
     pub(super) fn draw_sidebars(&self, paper: Colour, display_list: &mut DisplayList) {

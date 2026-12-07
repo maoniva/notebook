@@ -75,6 +75,7 @@ use clipboard::ClipboardRequests;
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
 use kept_frame::KeptFrame;
+pub use keyboard_focus::NOTEBOOK_ROOT;
 use list_dragging::ListDrag;
 use new_note_control::NewNoteControl;
 use new_note_pull::PulledNewNoteControl;

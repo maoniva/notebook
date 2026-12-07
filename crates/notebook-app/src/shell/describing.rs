@@ -1,57 +1,18 @@
 use geometry::{Point, Rect};
-use interface_kit::{
-    ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates,
-    DescribesControls, Role,
-};
+use interface_kit::{ControlDescription, ControlDescriptions, ControlState, ControlStates, Role};
 
 use super::NotebookShell;
-
-/// Whether the shell's descriptions take in what the views beside its screens describe, as the order the keyboard's
-/// focus moves in does, or leave them to the views, as the host is told.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Described {
-    /// The shell's own controls.
-    OwnOnly,
-    /// The shell's controls with the views' in their places among them.
-    WithViews,
-}
-
-const NOTEBOOK_VIEW_CONTROL: &str = "notebook view";
-
-impl DescribesControls for NotebookShell {
-    fn control_descriptions(&self) -> ControlDescriptions {
-        let mut descriptions = ControlDescriptions::default();
-        self.describe_screen(Described::WithViews, &mut descriptions);
-        descriptions.append(self.toolbar_descriptions());
-        descriptions
-    }
-}
+use super::keyboard_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
-    pub(super) fn describe_screen(
-        &self,
-        described: Described,
-        descriptions: &mut ControlDescriptions,
-    ) {
-        let mut own = ControlDescriptions::default();
-        self.describe_notebook_view(&mut own);
-        self.describe_new_note_control(&mut own);
-        self.describe_sidebars(described, &mut own);
-        let focused = self.keyboard_focus.focused();
-        if focused != self.keyboard_focus.main() {
-            own.edit(|description| {
-                if description.id == focused {
-                    description.states = description.states.with(ControlState::Focused);
-                }
-            });
-        }
-        descriptions.append(own);
-    }
-
-    fn describe_notebook_view(&self, descriptions: &mut ControlDescriptions) {
+    /// The notebook view, as a text area over the app area, focused while the window and the notebook view are; none
+    /// before it opens.
+    #[must_use]
+    pub fn notebook_view_described(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
         if let (Some(_), Some(state)) = (&self.view, self.host_state) {
             descriptions.push(ControlDescription {
-                id: ControlId::new(NOTEBOOK_VIEW_CONTROL, 0),
+                id: NOTEBOOK_VIEW,
                 parent: None,
                 role: Role::TextArea,
                 label: "Notebook".to_owned(),
@@ -65,5 +26,30 @@ impl NotebookShell {
                 problem: None,
             });
         }
+        descriptions
+    }
+
+    /// The new note control, while it is drawn.
+    #[must_use]
+    pub fn new_note_control_described(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        self.describe_new_note_control(&mut descriptions);
+        descriptions
+    }
+
+    /// The strip's two groups, or the desktop sidebars' panels and buttons.
+    #[must_use]
+    pub fn sidebars_described(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        self.describe_sidebars(&mut descriptions);
+        descriptions
+    }
+
+    /// The info sidebar's note headers, their lines and their Note Actions buttons.
+    #[must_use]
+    pub fn info_sidebar_described(&self) -> ControlDescriptions {
+        let mut descriptions = ControlDescriptions::default();
+        self.describe_info_sidebar(&mut descriptions);
+        descriptions
     }
 }
