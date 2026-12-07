@@ -315,11 +315,16 @@ the kind for a leaf that draws a long surface of its own, which the ticket calls
 is the middle pane, so a pan moves only the panes' group offsets and draws it again no more; on the desktop, where the
 side panels' middle part is still empty, it is set up under every other screen at the root. It draws in its own
 coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
-by less than a pixel draws it again no more. The paper is an item of its own, a view under it that fills the app
-area, and the strip's fade at the bottom is a wrapped screen of its own after the strip, where the root's split over
-the platform's selection falls, so the fade stays over the platform's selection while the leaf lies under it.
+by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
+fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a wrapped screen of its
+own after the strip, where the root's split over the platform's selection falls, so the fade stays over the
+platform's selection while the leaf lies under it. The sidebars screen and the strip's side panes lie under the
+platform's selection too, which is harmless while the panes lie beside the notebook view and the selection lies on
+it, and lasts until the selection views are a slot after the leaf's content layer (#341).
 
-It holds the notebook's text input document, answered in its own coordinates. The notebook view starts and stops the
+It holds the notebook's text input document, answered in its own coordinates. One vector of the shell's,
+`notebook_view_place`, the strip's shift and the scroller's fraction, takes the app area to the leaf's coordinates, and
+its drawing, its document and its hit kinds all move by it, so what it draws and what it answers agree. The notebook view starts and stops the
 host's text input itself, on a tap and as a dialog or the search field takes it, so its leaf says it holds its own text
 input (`holds_own_text_input`), and the kit lends its document while no focused leaf holds one (see "Text input").
 

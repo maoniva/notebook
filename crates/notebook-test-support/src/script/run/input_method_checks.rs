@@ -40,11 +40,17 @@ impl ScriptRun {
     }
 
     pub(super) fn check_caret_rect_answered(
-        &self,
+        &mut self,
         offset: InputOffset,
         expected: Rect,
     ) -> Result<(), String> {
-        let answered = self.host.app().caret_rect(offset);
+        let Some(answered) = self.host.caret_rect_answered(offset) else {
+            return Err(format!(
+                "expected the caret rect at {} answered at {}, but the app lends no text input document",
+                offset.0,
+                said_rect(expected)
+            ));
+        };
         if answered == expected {
             return Ok(());
         }
@@ -92,18 +98,16 @@ impl ScriptRun {
         ))
     }
 
-    pub(super) fn check_selection_rects_answered(&self, expected: &[Rect]) -> Result<(), String> {
-        let app = self.host.app();
-        let selection = TextInputDocument::selection(app);
-        let range = InputRange {
-            start: selection.anchor.min(selection.head),
-            end: selection.anchor.max(selection.head),
+    pub(super) fn check_selection_rects_answered(
+        &mut self,
+        expected: &[Rect],
+    ) -> Result<(), String> {
+        let Some(answered) = self.host.selection_rects_answered() else {
+            return Err(
+                "expected the selection rects answered, but the app lends no text input document"
+                    .to_owned(),
+            );
         };
-        let answered: Vec<Rect> = app
-            .line_rects(range)
-            .into_iter()
-            .map(|line| line.rect)
-            .collect();
         if answered == expected {
             return Ok(());
         }

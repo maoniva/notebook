@@ -144,7 +144,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
             Pane {
                 name: "strip notebook view",
                 share: notebook_share,
-                view: props.notebook_view.in_pane(),
+                view: props.notebook_view.view_in_pane(),
             },
             Pane {
                 name: "strip info sidebar",

@@ -18,12 +18,12 @@ impl NotebookViewDocument {
         Self { shell }
     }
 
-    fn origin(&self) -> Vector {
-        self.shell.borrow().notebook_view_origin()
+    fn place(&self) -> Vector {
+        self.shell.borrow().notebook_view_place()
     }
 
     fn in_own_coordinates(&self, rect: Rect) -> Rect {
-        Rect::new(rect.origin.moved_by(self.origin().reversed()), rect.size)
+        rect.moved_by(self.place().reversed())
     }
 
     fn rects_in_own_coordinates(&self, rects: Vec<RangeRect>) -> Vec<RangeRect> {
@@ -70,7 +70,7 @@ impl TextInputDocument for NotebookViewDocument {
     }
 
     fn offset_at_point(&self, point: Point) -> InputOffset {
-        let in_area = point.moved_by(self.origin());
+        let in_area = point.moved_by(self.place());
         self.shell.borrow().offset_at_point(in_area)
     }
 

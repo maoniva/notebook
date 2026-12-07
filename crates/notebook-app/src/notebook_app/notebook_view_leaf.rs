@@ -68,7 +68,7 @@ impl NotebookViewValues {
             .style(WHOLE_AREA)
     }
 
-    pub(super) fn at_root(self) -> View<AppNews> {
+    pub(super) fn view_at_root(self) -> View<AppNews> {
         shown_when(
             self.at_root,
             "notebook view at root",
@@ -78,10 +78,16 @@ impl NotebookViewValues {
         .style(WHOLE_AREA)
     }
 
-    pub(super) fn in_pane(self) -> View<AppNews> {
+    pub(super) fn view_in_pane(self) -> View<AppNews> {
         notebook_view(self.leaf_props)
     }
 }
+
+const FILLS_ITS_PLACE: Style = Style {
+    width: Length::Fill,
+    height: Length::Fill,
+    ..Style::COLUMN
+};
 
 struct NotebookViewLeaf {
     shell: Rc<RefCell<NotebookShell>>,
@@ -109,7 +115,7 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         let shell = self.shell.borrow();
-        let in_area = point.moved_by(shell.notebook_view_origin());
+        let in_area = point.moved_by(shell.notebook_view_place());
         Some(shell.kind_of_hit_on_notebook_view(in_area))
     }
 
@@ -125,11 +131,7 @@ impl Leaf<AppNews> for NotebookViewLeaf {
 }
 
 fn notebook_view(props: NotebookViewProps) -> View<AppNews> {
-    component("notebook view", props, notebook_view_leaf).style(Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        ..Style::COLUMN
-    })
+    component("notebook view", props, notebook_view_leaf).style(FILLS_ITS_PLACE)
 }
 
 fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
@@ -152,9 +154,5 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
         offset: Vector::new(0.0, -fraction),
         ..GroupNumbers::NONE
     })
-    .style(Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        ..Style::COLUMN
-    })
+    .style(FILLS_ITS_PLACE)
 }

@@ -73,3 +73,13 @@ fn a_point_moved_by_a_vector_lies_that_far_away_and_vectors_add_and_turn_back() 
     );
     assert_eq!(Vector::new(4.0, -6.5).reversed(), Vector::new(-4.0, 6.5));
 }
+
+#[test]
+fn a_rectangle_moved_by_a_vector_keeps_its_size() {
+    use geometry::Vector;
+
+    assert_eq!(
+        BAR.moved_by(Vector::new(-16.0, 0.5)),
+        rect(0.0, 286.5, 358.0, 50.0)
+    );
+}

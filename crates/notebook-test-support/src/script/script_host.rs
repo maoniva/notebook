@@ -3,9 +3,9 @@ use std::time::Duration;
 use drawing_skia::Image;
 use geometry::{Insets, Point, Rect, Size, Vector};
 use host_contract::{
-    Appearance, EventOutcome, Frame, HostRequest, HostState, InputSelection, KeyEvent, Lifecycle,
-    Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller, ScrollerMotion,
-    ScrollerName, ServiceResult, WindowPlace,
+    Appearance, EventOutcome, Frame, HostRequest, HostState, InputOffset, InputSelection, KeyEvent,
+    Lifecycle, Modifiers, PointerId, PointerPhase, RequestId, ScrollEvent, Scroller,
+    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
 };
 use notebook_app::NotebookApp;
 use stored_images::DrawnOn;
@@ -23,6 +23,14 @@ mod test_host;
 pub trait ScriptHost {
     /// The app, to read.
     fn app(&self) -> &NotebookApp;
+
+    /// The caret rectangle at `offset` that the text input document the app lends answers, as a host that draws the
+    /// caret asks it, or `None` when the app lends none.
+    fn caret_rect_answered(&mut self, offset: InputOffset) -> Option<Rect>;
+
+    /// The rectangles of the selection's lines that the text input document the app lends answers, as a host that
+    /// draws the selection asks it, or `None` when the app lends none.
+    fn selection_rects_answered(&mut self) -> Option<Vec<Rect>>;
 
     /// The state last sent to the app.
     fn state(&self) -> HostState;

@@ -118,13 +118,11 @@ impl NotebookShell {
                 ..LastFrame::default()
             };
         }
-        let fraction = self.notebook_scroller_fraction();
-        let origin = self.notebook_view_origin();
-        let by = Vector::new(-origin.x, fraction);
-        let own = if by == Vector::new(0.0, 0.0) {
+        let place = self.notebook_view_place();
+        let own = if place == Vector::new(0.0, 0.0) {
             drawn
         } else {
-            drawn.moved_by(by)
+            drawn.moved_by(place.reversed())
         };
         self.notebook_view_drawing.take(own);
     }
@@ -144,9 +142,14 @@ impl NotebookShell {
         self.notebook_view_drawing.number
     }
 
-    pub(crate) fn notebook_view_origin(&self) -> Vector {
+    pub(crate) fn notebook_view_place(&self) -> Vector {
+        let strip_shift = self.notebook_view_strip_shift();
+        Vector::new(strip_shift, -self.notebook_scroller_fraction())
+    }
+
+    fn notebook_view_strip_shift(&self) -> f32 {
         let Some(state) = self.host_state else {
-            return Vector::new(0.0, 0.0);
+            return 0.0;
         };
         let strip_shift = self.strip_places().map_or(0, |_| {
             let own_column = crate::environment::TextColumn {
@@ -156,7 +159,7 @@ impl NotebookShell {
             self.bounced_picture(state).text_left
                 - crate::environment::picture(state, own_column).text_left
         });
-        Vector::new(geometry::pixels_from_whole(strip_shift), 0.0)
+        geometry::pixels_from_whole(strip_shift)
     }
 
     pub(crate) fn notebook_scroller_fraction(&self) -> f32 {

@@ -76,6 +76,12 @@ impl Rect {
         Self { origin, size }
     }
 
+    /// The same rectangle `by` away.
+    #[must_use]
+    pub const fn moved_by(self, by: Vector) -> Self {
+        Self::new(self.origin.moved_by(by), self.size)
+    }
+
     /// Whether `point` lies in the rectangle: from its top left corner up to, and not on, its right and bottom
     /// edges.
     #[must_use]
