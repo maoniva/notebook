@@ -169,7 +169,15 @@ own result. It holds exactly what its view shows.
   that the list writes, and the list's props, in a scope named after the list and the row's key (#332, "The kit's
   views").
 - **A view mounted away from its opener**, such as a menu, a popover or a dialog, is set up in a scope inside the
-  opener's, though the kit lays it out on top of everything, so it closes when its opener goes.
+  opener's, though the kit lays it out on top of everything, so it closes when its opener goes. As built (#339):
+  `view.overlay(shown, name, props, set_up)` sets up the component while `shown` is true, in the scope of the view it
+  is called on, and that view's node owns it, so dropping the opener, such as a row whose key left its list, drops the
+  overlay and its scope with it and nothing reads a dropped handle. The opener's scope is the scope of the view whose
+  event opened the overlay: a row's menu is the row's, a button's dialog the button's. The overlay is laid out as a
+  root of its own over the whole app area, drawn in a group of its own above everything (`LayerKind::Overlay`),
+  described after the tree inside the control its opener is described in, and its leaves are told to close once
+  `shown` turns false; it is dropped once they are still. An overlay opened inside another overlay is not laid out
+  (`docs/not-yet.md`).
 
 **The handle rule**, rule 27 of `docs/architecture.md`: screen code keeps a handle only in its own scope's closures,
 its props and its children, and screen code is functions. `cargo xtask check handle-escapes` reads the written types of
@@ -311,7 +319,8 @@ app area's size.
 
 - A pointer is routed by hit testing down the tree, the topmost view that takes it first; a scroll likewise. A key
   goes to the focused view, then up through its parents, then to the app's actions that apply wherever the focus is.
-  An open menu or dialog is offered everything first.
+  An open menu or dialog is offered everything first: the topmost open overlay's leaf takes each pointer, key, text
+  command and scroll before any view or wrapped control, and one it takes lets go of what held the pointer under it.
 - The focus follows today's rules (`docs/design/controls.md`, "The keyboard's focus"), with the focus order read
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the
@@ -409,7 +418,8 @@ root that holds no wrapped control lies among the wrapped screens. So:
 
 Text input belongs to the focused leaf that holds a text input document, and the kit answers the host's text input
 from it (ADR 0007), so the app checks nothing. A dialog's field gets the platform's text input as the notebook view
-does.
+does: the topmost open overlay's leaf that holds a text input document holds the host's text input while it shows,
+before the focused leaf.
 
 After each event, and after a press moved the focus before the leaf takes the press, the kit starts the host's text
 input with the focused leaf's content type when that leaf holds a document, and asks the host to raise its keyboard
@@ -588,6 +598,19 @@ by the ticket that builds it.
 - **The paste control's place** (#337): `paste_control_place(place)`, a leaf of no size that puts the platform's paste
   control where a property says into `Frame::paste_control`, through the leaf trait's `paste_control`, the first such
   view in tree order that gives one, until the platform views are slots (#341).
+- **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows today's `Menu` from a property of a
+  `MenuShown`: its content, where it opens from and whether a key opened it. It is meant as an overlay: it opens once,
+  when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is
+  open, since a press outside it closes it, and its keys, and takes no focus. It sends `chosen(key)` with an item
+  chosen and `closed()` when it closes, after which its opener's value turns false and it fades. `on_secondary_press`
+  gives any view the action of a secondary press at a point, as a list's `on_menu` gives a row.
+- **The dialog** (#339): `dialog(content, DialogEvents { answered })` shows today's `Dialog` from a property of a
+  `DialogContent`, centred over a scrim in the room the host leaves uncovered, and `dialog_checking(content, checked,
+  problem, events)` asks `problem` what is wrong with its field's text against a property it reads, so a name already
+  taken is refused as it is typed. It takes every key and press while it shows, holds the host's text input while it
+  has a field, and sends `answered` with the button pressed, the field's text and the day.
+- **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows today's calendar panel from a
+  property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
 - **The wrapped control** (#327): `wrapped(name, control)` holds a value of the kit's `WrappedControl` trait, which
   takes every host event before the views, moves its animations on before each frame, draws in its view's
   coordinates, and answers the hit kind, the text input document, its requests and its descriptions as today's
