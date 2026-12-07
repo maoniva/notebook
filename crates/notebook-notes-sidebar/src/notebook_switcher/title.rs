@@ -54,10 +54,7 @@ impl NotebookSwitcher {
         let scaled = |length: f32| geometry::pixels_from_f64(f64::from(length) * scale);
         let band_top = content.origin.y + place.covered_top + TITLE_BELOW_COVERED_TOP;
         let left = content.origin.x + TITLE_SIDE_ROOM;
-        let room = TITLE_SIDE_ROOM.mul_add(
-            -2.0,
-            content.size.width - strip_trailing_gutter(),
-        );
+        let room = TITLE_SIDE_ROOM.mul_add(-2.0, content.size.width - strip_trailing_gutter());
         let title_style = scaled_style(TITLE_NAME, scale);
         let chevron_size = scaled(TITLE_CHEVRON_SIZE);
         let name_room = room - scaled(TITLE_CHEVRON_GAP) - chevron_size;

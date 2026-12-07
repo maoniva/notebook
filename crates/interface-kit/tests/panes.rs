@@ -85,7 +85,7 @@ fn apply(model: Model, action: Action) -> Model {
     model
 }
 
-fn other_events(_: &Model, event: &HostEvent) -> Option<Action> {
+const fn other_events(_: &Model, event: &HostEvent) -> Option<Action> {
     match &event.kind {
         HostEventKind::Pointer(finger) => Some(Action::Finger(*finger, event.time)),
         HostEventKind::Wake => Some(Action::Asked),
@@ -160,11 +160,7 @@ impl Run {
         let event = pointer(PointerKind::Finger, phase, x, 300.0);
         self.app
             .handle_event(at(millis, HostEventKind::Pointer(event)));
-        self.model
-            .borrow_mut()
-            .responses
-            .pop()
-            .unwrap_or_default()
+        self.model.borrow_mut().responses.pop().unwrap_or_default()
     }
 
     fn ask(&mut self, asked: Asked, millis: u64) {

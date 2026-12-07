@@ -442,22 +442,23 @@ impl NotebookShell {
     /// view.
     #[must_use]
     pub fn side_panels_place(&self) -> interface_kit::SidePanelsPlace {
-        self.sidebars
-            .sidebars
-            .as_ref()
-            .map_or_else(interface_kit::SidePanelsPlace::default, |sidebars| {
+        self.sidebars.sidebars.as_ref().map_or_else(
+            interface_kit::SidePanelsPlace::default,
+            |sidebars| {
                 let places = sidebars.places();
                 interface_kit::SidePanelsPlace {
                     left: places.left.content,
                     middle: places.middle,
                     right: places.right.content,
                 }
-            })
+            },
+        )
     }
 }
 
-/// `place` in the sidebar's own coordinates, where its views lay it out: its content at the origin, all of it shown.
-pub(super) fn own_place(place: interface_kit::SidebarPlace) -> interface_kit::SidebarPlace {
+pub(super) const fn place_in_own_coordinates(
+    place: interface_kit::SidebarPlace,
+) -> interface_kit::SidebarPlace {
     let content = geometry::Rect::new(geometry::Point::new(0.0, 0.0), place.content.size);
     interface_kit::SidebarPlace {
         content,

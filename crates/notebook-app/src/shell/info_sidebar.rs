@@ -54,23 +54,10 @@ impl NotebookShell {
                 })
             })
             .collect();
-        let look = InfoSidebarLook {
-            content: place.content,
-            shown: place.shown,
-            pin_top: PIN_TOP_WITH_A_MOUSE,
-            now: self.wall_time(time),
-            dates_read: self.model.dates_read(),
-            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
-            opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
-            strip_paper: self
-                .sidebars
-                .strip
-                .is_some()
-                .then_some(picture.theme.paper),
-        };
+        let look = self.info_sidebar_look_at(place, state, time);
         self.sidebars.info = Some(InfoSidebar::new(&notes, &look, summaries.len()));
         self.sidebars.info_sidebar_notes = notes;
-        let own = super::sidebars::own_place(place);
+        let own = super::sidebars::place_in_own_coordinates(place);
         self.sidebars.info_sidebar_look = InfoSidebarLook {
             content: own.content,
             shown: own.shown,
@@ -82,6 +69,28 @@ impl NotebookShell {
                 .filter(|due| *due > time)
                 .unwrap_or(HostTime(time.0 + RELATIVE_DATES_AGAIN_AFTER))
         });
+    }
+
+    fn info_sidebar_look_at(
+        &self,
+        place: interface_kit::SidebarPlace,
+        state: HostState,
+        time: HostTime,
+    ) -> InfoSidebarLook {
+        InfoSidebarLook {
+            content: place.content,
+            shown: place.shown,
+            pin_top: PIN_TOP_WITH_A_MOUSE,
+            now: self.wall_time(time),
+            dates_read: self.model.dates_read(),
+            theme: theme_for(state).for_pointer(state.abilities.primary_pointer),
+            opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
+            strip_paper: self
+                .sidebars
+                .strip
+                .is_some()
+                .then(|| self.bounced_picture(state).theme.paper),
+        }
     }
 
     /// How the info sidebar shows, as its views draw it, as last placed for a frame.

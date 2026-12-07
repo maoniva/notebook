@@ -52,9 +52,10 @@ impl<A> Clone for InfoSidebarProps<A> {
 
 impl<A> Copy for InfoSidebarProps<A> {}
 
-/// The info sidebar's headers as views over the whole of the pane or panel it lies in, in its own coordinates, faded
-/// with the chrome: a header beside each note whose text is in view, cut to the part of the sidebar that shows below
-/// the pin top, over what backs it on a phone's strip.
+/// The info sidebar's headers as views over the whole of the pane or panel it lies in, in its own coordinates.
+///
+/// They fade with the chrome: a header beside each note whose text is in view, cut to the part of the sidebar that
+/// shows below the pin top, over what backs it on a phone's strip.
 ///
 /// Where the headers lie is a derived value of the notes' places on screen, which follow the notebook view's
 /// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change.
@@ -76,19 +77,21 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         column(())
             .named("info sidebar strip backing")
             .style(WHOLE_AREA)
-            .draw_from(strip_backing, draw_strip_backing),
+            .draw_from(strip_backing, |backing, context, display_list| {
+                draw_strip_backing(backing.as_ref(), context, display_list);
+            }),
         column((views_by_key(
-        "note header",
-        headers,
-        ListRows {
-            key_of: ShownHeader::key,
-            props,
-            set_up: note_header,
-            on_press: None,
-            on_menu: None,
-        },
-    )
-    .style(WHOLE_AREA),))
+            "note header",
+            headers,
+            ListRows {
+                key_of: ShownHeader::key,
+                props,
+                set_up: note_header,
+                on_press: None,
+                on_menu: None,
+            },
+        )
+        .style(WHOLE_AREA),))
         .named("info sidebar shown part")
         .style_from(look, |look| placed_at(look.clip()))
         .clips(),
@@ -108,7 +111,7 @@ struct StripBacking {
 }
 
 fn draw_strip_backing(
-    backing: &Option<StripBacking>,
+    backing: Option<&StripBacking>,
     context: &DrawContext,
     display_list: &mut DisplayList,
 ) {

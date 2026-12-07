@@ -39,9 +39,6 @@ pub struct SettleTimes {
 }
 
 impl SettleTimes {
-    /// The frequency of a settle from `away` at `speed` a second: its own, or, when the value heads for its goal faster
-    /// than that spring would carry it, the speed over the distance, so that it slows down to its goal and never passes
-    /// it.
     fn frequency_from(self, away: f64, speed: f64) -> f64 {
         let own = f64::from(self.frequency);
         if away == 0.0 {
@@ -201,17 +198,15 @@ impl AnimatedMove {
         if seconds.is_nan() {
             return Duration::ZERO;
         }
-        let at_the_latest =
-            Duration::from_secs_f64((seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0);
+        let at_the_latest = Duration::from_secs_f64(
+            (seconds.clamp(0.0, LONGEST_MOVE_SECONDS) * 1000.0).ceil() / 1000.0,
+        );
         match self.motion {
             Motion::Settle(_) => self.first_millisecond_at_rest(at_the_latest, rests_within),
             Motion::Eased(_) | Motion::Spring(_) | Motion::Coast(_) => at_the_latest,
         }
     }
 
-    /// The first whole millisecond from which it stays within `rests_within` of its goal and slower than
-    /// `rests_within` a second, up to `at_the_latest`, by which its bound says it rests: a settle's bound is loose, and
-    /// a frame asked for after the value is still shows nothing new.
     fn first_millisecond_at_rest(&self, at_the_latest: Duration, rests_within: f64) -> Duration {
         let at_rest = |millis: u64| {
             let (away, speed) = self.place_and_speed_after(Duration::from_millis(millis));

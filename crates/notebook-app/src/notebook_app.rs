@@ -9,15 +9,14 @@ use host_contract::{
     ThreadWaker, WindowPlace, WritingDirection,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, Pane, PanesPlace,
+    ControlDescriptions, DescribesControls, FieldEnd, KitApp, KitParts, Length, PanesPlace,
     Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared, column, component,
-    panes, panes_place, shown_when, side_panels, wrapped,
+    panes_place, shown_when, wrapped,
 };
-use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
-    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
-    NotesSidebarProps, SwitcherLook, notes_sidebar,
+    NoteListLook, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook, SwitcherLook,
 };
 use notebook_store::Storage;
 use reactive_values::{Reactive, Readable, Worker, worker_on};
@@ -29,6 +28,7 @@ use crate::shell::{
 };
 
 mod readers;
+mod sidebar_views;
 
 type SharedShell = Rc<RefCell<NotebookShell>>;
 
@@ -207,93 +207,6 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
     component(screen.name(), props, wrapped_screen)
 }
 
-#[derive(Clone, Copy)]
-struct SidebarViewsProps {
-    notes: NotesSidebarProps<AppNews>,
-    info: InfoSidebarProps<AppNews>,
-    strip_place: PanesPlace,
-    side_panels_place: Reactive<SidePanelsPlace>,
-}
-
-fn sidebar_views_props(values: &RootValues) -> SidebarViewsProps {
-    SidebarViewsProps {
-        notes: NotesSidebarProps {
-            look: values.notes_sidebar,
-            new_note: || AppNews::NewNoteInHeader,
-            note_order: || AppNews::NoteOrderInHeader,
-            search_text: values.interface.search_text,
-            search_edited: AppNews::SearchEdited,
-            search_finished: AppNews::SearchFinished,
-            switcher: values.notebook_switcher,
-            switcher_pressed: || AppNews::NotebookSwitcherPressed,
-            note_list: NoteListProps {
-                look: values.note_list,
-                rows: values.note_rows,
-                found: values.notes_found,
-                marked: values.marked_note_row,
-                revealed: values.revealed_note_row,
-                glided: values.glided_note_row,
-                offset: values.note_list_offset,
-                row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
-                row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
-                row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
-                row_action: |row, action| {
-                    AppNews::NoteRowPressed(NoteRowPress::Action { row, action })
-                },
-            },
-        },
-        info: InfoSidebarProps {
-            look: values.info_sidebar_look,
-            notes: values.info_sidebar_notes,
-            dates_pressed: || AppNews::DatesPressed,
-            note_actions_pressed: AppNews::NoteActionsPressed,
-        },
-        strip_place: values.strip_place,
-        side_panels_place: values.side_panels_place,
-    }
-}
-
-fn notes_sidebar_views(props: SidebarViewsProps) -> View<AppNews> {
-    component("notes sidebar", props.notes, notes_sidebar).named("notes sidebar views")
-}
-
-fn info_sidebar_views(props: SidebarViewsProps) -> View<AppNews> {
-    component("info sidebar", props.info, info_sidebar).named("info sidebar views")
-}
-
-fn strip_panes(props: SidebarViewsProps) -> View<AppNews> {
-    let [notes_share, notebook_share, info_share] = crate::shell::STRIP_SHARES;
-    panes(
-        props.strip_place,
-        vec![
-            Pane {
-                name: "notes pane",
-                share: notes_share,
-                view: notes_sidebar_views(props),
-            },
-            Pane {
-                name: "notebook pane",
-                share: notebook_share,
-                view: column(Vec::new()),
-            },
-            Pane {
-                name: "info pane",
-                share: info_share,
-                view: info_sidebar_views(props),
-            },
-        ],
-    )
-}
-
-fn beside_panels(props: SidebarViewsProps) -> View<AppNews> {
-    side_panels(
-        props.side_panels_place,
-        notes_sidebar_views(props),
-        column(Vec::new()),
-        info_sidebar_views(props),
-    )
-}
-
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
         screen(Screen::NotebookView, values.shell),
@@ -301,15 +214,15 @@ fn root(values: &RootValues) -> View<AppNews> {
         shown_when(
             values.sidebars_on_strip,
             "strip",
-            sidebar_views_props(values),
-            strip_panes,
+            sidebar_views::strip_props(values),
+            sidebar_views::strip_panes,
         )
         .style(WHOLE_AREA),
         shown_when(
             values.sidebars_beside,
             "side panels",
-            sidebar_views_props(values),
-            beside_panels,
+            sidebar_views::side_panels_props(values),
+            sidebar_views::beside_panels,
         )
         .style(WHOLE_AREA),
         screen(Screen::Toolbar, values.shell),

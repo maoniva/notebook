@@ -31,8 +31,10 @@ pub struct HeaderNote {
     pub written: Option<i32>,
 }
 
-/// How the info sidebar shows, apart from its notes: where its content is laid out, what of it shows, how its dates
-/// read, how much of it shows while the chrome fades, and the paper that backs it on a phone's strip.
+/// How the info sidebar shows, apart from its notes.
+///
+/// It says where its content is laid out, what of it shows, how its dates read, how much of it shows while the chrome
+/// fades, and the paper that backs it on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InfoSidebarLook {
     /// Where the sidebar's content is laid out, at its whole width.

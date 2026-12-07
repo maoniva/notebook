@@ -18,9 +18,9 @@ use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 /// notebook view the whole width, and the info sidebar 0.6 of it.
 pub const STRIP_SHARES: [f64; 3] = [1.0, 1.0, 0.6];
 
-const NOTES_PANE: usize = 0;
-const NOTEBOOK_PANE: usize = 1;
-const INFO_PANE: usize = 2;
+const STRIP_NOTES_SIDEBAR: usize = 0;
+const STRIP_NOTEBOOK_VIEW: usize = 1;
+const STRIP_INFO_SIDEBAR: usize = 2;
 
 impl NotebookShell {
     /// How far right the strip of the notes sidebar, the notebook view and the info sidebar lies of where the notebook
@@ -30,7 +30,7 @@ impl NotebookShell {
     #[must_use]
     pub fn strip_offset(&self) -> Option<f32> {
         let strip = self.sidebars.strip.as_ref()?;
-        Some(strip.places()[NOTEBOOK_PANE].content.origin.x)
+        Some(strip.places()[STRIP_NOTEBOOK_VIEW].content.origin.x)
     }
 
     /// Keeps `place`, the strip's panes' place, made with the root's values, for the strip to move once the host says
@@ -50,15 +50,14 @@ impl NotebookShell {
             .model
             .clone()
             .with_sidebar_arrangement(SidebarArrangement::Strip);
-        let place = self
-            .sidebars
-            .strip_place
-            .expect("the strip's place is made with the root's values, before the host starts the app");
+        let place = self.sidebars.strip_place.expect(
+            "the strip's place is made with the root's values, before the host starts the app",
+        );
         self.sidebars.strip = Some(Panes::new(
             place,
             &STRIP_SHARES,
             strip_room(state),
-            NOTEBOOK_PANE,
+            STRIP_NOTEBOOK_VIEW,
         ));
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
@@ -103,7 +102,11 @@ impl NotebookShell {
     pub(super) fn strip_places(&self) -> Option<SidebarPlaces> {
         let strip = self.sidebars.strip.as_ref()?;
         let places = strip.places();
-        let (notes, notebook, info) = (places[NOTES_PANE], places[NOTEBOOK_PANE], places[INFO_PANE]);
+        let (notes, notebook, info) = (
+            places[STRIP_NOTES_SIDEBAR],
+            places[STRIP_NOTEBOOK_VIEW],
+            places[STRIP_INFO_SIDEBAR],
+        );
         let offset = notebook.content.origin.x;
         Some(SidebarPlaces {
             left: SidebarPlace {
@@ -155,9 +158,9 @@ impl NotebookShell {
             return Rect::default();
         };
         let area = state.area.size;
-        let left = self.strip_places().map_or(0.0, |places| {
-            places.middle.origin.x.clamp(0.0, area.width)
-        });
+        let left = self
+            .strip_places()
+            .map_or(0.0, |places| places.middle.origin.x.clamp(0.0, area.width));
         Rect::new(
             Point::new(left, 0.0),
             Size::new(area.width - left, area.height),
@@ -243,17 +246,17 @@ const fn strip_room(state: HostState) -> PanesRoom {
 
 const fn pane_of(open: OpenSidebars) -> usize {
     if open.left {
-        NOTES_PANE
+        STRIP_NOTES_SIDEBAR
     } else if open.right {
-        INFO_PANE
+        STRIP_INFO_SIDEBAR
     } else {
-        NOTEBOOK_PANE
+        STRIP_NOTEBOOK_VIEW
     }
 }
 
 const fn sides_from(pane: usize) -> notebook_editor::OpenSidebars {
     notebook_editor::OpenSidebars {
-        notes: pane == NOTES_PANE,
-        info: pane == INFO_PANE,
+        notes: pane == STRIP_NOTES_SIDEBAR,
+        info: pane == STRIP_INFO_SIDEBAR,
     }
 }

@@ -1,0 +1,144 @@
+use interface_kit::{
+    Pane, PanesPlace, SidePanelsPlace, View, column, component, panes, side_panels,
+};
+use notebook_info_sidebar::{HeaderNote, InfoSidebarLook, InfoSidebarProps, info_sidebar};
+use notebook_notes_sidebar::{
+    NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
+    NotesSidebarProps, SwitcherLook, notes_sidebar,
+};
+use reactive_values::{Reactive, Worker};
+
+use super::{AppNews, RootValues};
+
+#[derive(Clone, Copy)]
+struct SidebarValues {
+    notes_sidebar: Reactive<NotesSidebarLook>,
+    search_text: Reactive<String>,
+    notebook_switcher: Reactive<SwitcherLook>,
+    note_list: Reactive<NoteListLook>,
+    note_rows: Reactive<Vec<NoteRow>>,
+    notes_found: Worker<NotesFound>,
+    marked_note_row: Reactive<Option<u64>>,
+    revealed_note_row: Reactive<Option<interface_kit::RowReveal>>,
+    glided_note_row: Reactive<Option<interface_kit::RowGlide>>,
+    note_list_offset: Reactive<f64>,
+    info_sidebar_look: Reactive<InfoSidebarLook>,
+    info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+}
+
+impl SidebarValues {
+    const fn of(values: &RootValues) -> Self {
+        Self {
+            notes_sidebar: values.notes_sidebar,
+            search_text: values.interface.search_text,
+            notebook_switcher: values.notebook_switcher,
+            note_list: values.note_list,
+            note_rows: values.note_rows,
+            notes_found: values.notes_found,
+            marked_note_row: values.marked_note_row,
+            revealed_note_row: values.revealed_note_row,
+            glided_note_row: values.glided_note_row,
+            note_list_offset: values.note_list_offset,
+            info_sidebar_look: values.info_sidebar_look,
+            info_sidebar_notes: values.info_sidebar_notes,
+        }
+    }
+
+    fn notes_sidebar_views(self) -> View<AppNews> {
+        let props = NotesSidebarProps {
+            look: self.notes_sidebar,
+            new_note: || AppNews::NewNoteInHeader,
+            note_order: || AppNews::NoteOrderInHeader,
+            search_text: self.search_text,
+            search_edited: AppNews::SearchEdited,
+            search_finished: AppNews::SearchFinished,
+            switcher: self.notebook_switcher,
+            switcher_pressed: || AppNews::NotebookSwitcherPressed,
+            note_list: NoteListProps {
+                look: self.note_list,
+                rows: self.note_rows,
+                found: self.notes_found,
+                marked: self.marked_note_row,
+                revealed: self.revealed_note_row,
+                glided: self.glided_note_row,
+                offset: self.note_list_offset,
+                row_pressed: |row| AppNews::NoteRowPressed(NoteRowPress::Row(row)),
+                row_menu: |row, at| AppNews::NoteRowPressed(NoteRowPress::Menu { row, at }),
+                row_swiped: |row| AppNews::NoteRowPressed(NoteRowPress::Swiped(row)),
+                row_action: |row, action| {
+                    AppNews::NoteRowPressed(NoteRowPress::Action { row, action })
+                },
+            },
+        };
+        component("notes sidebar", props, notes_sidebar).named("notes sidebar views")
+    }
+
+    fn info_sidebar_views(self) -> View<AppNews> {
+        let props = InfoSidebarProps {
+            look: self.info_sidebar_look,
+            notes: self.info_sidebar_notes,
+            dates_pressed: || AppNews::DatesPressed,
+            note_actions_pressed: AppNews::NoteActionsPressed,
+        };
+        component("info sidebar", props, info_sidebar).named("info sidebar views")
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct StripProps {
+    sidebars: SidebarValues,
+    place: PanesPlace,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct SidePanelsProps {
+    sidebars: SidebarValues,
+    place: Reactive<SidePanelsPlace>,
+}
+
+pub(super) const fn strip_props(values: &RootValues) -> StripProps {
+    StripProps {
+        sidebars: SidebarValues::of(values),
+        place: values.strip_place,
+    }
+}
+
+pub(super) const fn side_panels_props(values: &RootValues) -> SidePanelsProps {
+    SidePanelsProps {
+        sidebars: SidebarValues::of(values),
+        place: values.side_panels_place,
+    }
+}
+
+pub(super) fn strip_panes(props: StripProps) -> View<AppNews> {
+    let [notes_share, notebook_share, info_share] = crate::shell::STRIP_SHARES;
+    panes(
+        props.place,
+        vec![
+            Pane {
+                name: "strip notes sidebar",
+                share: notes_share,
+                view: props.sidebars.notes_sidebar_views(),
+            },
+            Pane {
+                name: "strip notebook view",
+                share: notebook_share,
+                view: column(Vec::new()),
+            },
+            Pane {
+                name: "strip info sidebar",
+                share: info_share,
+                view: props.sidebars.info_sidebar_views(),
+            },
+        ],
+    )
+}
+
+pub(super) fn beside_panels(props: SidePanelsProps) -> View<AppNews> {
+    side_panels(
+        props.place,
+        props.sidebars.notes_sidebar_views(),
+        column(Vec::new()),
+        props.sidebars.info_sidebar_views(),
+    )
+}

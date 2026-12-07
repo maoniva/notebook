@@ -89,7 +89,10 @@ impl NotebookShell {
             return false;
         }
         self.sidebars.notes_sidebar_put_away = stays_put_away;
-        let Some(place) = self.notes_sidebar_place().map(super::sidebars::own_place) else {
+        let Some(place) = self
+            .notes_sidebar_place()
+            .map(super::sidebars::place_in_own_coordinates)
+        else {
             self.place_notebook_switcher(None, time);
             return false;
         };
@@ -293,7 +296,8 @@ impl NotebookShell {
     fn draw_strip_list_fades(&self, paper: Colour, display_list: &mut DisplayList) {
         let (Some(state), Some(place)) = (
             self.host_state.filter(|_| self.sidebars.strip.is_some()),
-            self.notes_sidebar_place().map(super::sidebars::own_place),
+            self.notes_sidebar_place()
+                .map(super::sidebars::place_in_own_coordinates),
         ) else {
             return;
         };

@@ -39,8 +39,10 @@ pub struct PanePlace {
     pub shown: Rect,
 }
 
-/// Where the panes lie: the width they are laid out at, and how far right of their laid-out place a finger or a settle
-/// has moved them, an animated value. It is made in a set-up, and read by the panes' view and moved by their [`Panes`].
+/// Where the panes lie.
+///
+/// It holds the width they are laid out at, and how far right of their laid-out place a finger or a settle has moved
+/// them, an animated value. It is made in a set-up, and read by the panes' view and moved by their [`Panes`].
 #[derive(Clone, Copy, Debug)]
 pub struct PanesPlace {
     width: Reactive<f32>,
@@ -322,8 +324,8 @@ impl Panes {
 
     fn reach_from(&self, current: f64) -> Reach {
         let resting = self.resting_shifts();
-        let last = resting.len().saturating_sub(1);
-        let least = resting.get((self.shown + 1).min(last)).copied();
+        let final_pane = resting.len().saturating_sub(1);
+        let least = resting.get((self.shown + 1).min(final_pane)).copied();
         let most = resting.get(self.shown.saturating_sub(1)).copied();
         Reach {
             least: least.unwrap_or(current).min(current),
@@ -398,7 +400,7 @@ struct PaneLaidOut {
     width: f32,
 }
 
-const fn pane_style(laid_out: &PaneLaidOut) -> Style {
+const fn pane_style(laid_out: PaneLaidOut) -> Style {
     Style {
         width: Length::Fixed(laid_out.width),
         height: Length::Fill,
@@ -407,9 +409,9 @@ const fn pane_style(laid_out: &PaneLaidOut) -> Style {
     }
 }
 
-fn shifted(shift: &f64) -> GroupNumbers {
+fn shifted(shift: f64) -> GroupNumbers {
     GroupNumbers {
-        offset: Vector::new(geometry::pixels_from_f64(*shift), 0.0),
+        offset: Vector::new(geometry::pixels_from_f64(shift), 0.0),
         ..GroupNumbers::NONE
     }
 }
@@ -438,8 +440,8 @@ pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
             });
             column((pane.view,))
                 .named(pane.name)
-                .style_from(laid_out, pane_style)
-                .group_numbers_from(place.shift, shifted)
+                .style_from(laid_out, |laid_out| pane_style(*laid_out))
+                .group_numbers_from(place.shift, |shift| shifted(*shift))
                 .layer(LayerKind::Pane)
         })
         .collect::<Vec<_>>();

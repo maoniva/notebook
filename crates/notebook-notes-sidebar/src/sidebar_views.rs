@@ -30,9 +30,10 @@ const WHOLE_AREA: Style = Style {
     ..Style::COLUMN
 };
 
-/// What backs the notes sidebar on a phone's strip, where it is a pane of its own: the paper it is filled with, and the
-/// hairline drawn under its list, 9 in from its trailing edge, which fades in downwards from 40 below the covered top
-/// over 48.
+/// What backs the notes sidebar on a phone's strip, where it is a pane of its own.
+///
+/// It is the paper it is filled with, and the hairline drawn under its list, 9 in from its trailing edge, which fades
+/// in downwards from 40 below the covered top over 48.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StripBacking {
     /// The paper it is filled with.
@@ -118,17 +119,8 @@ impl<A> Copy for NotesSidebarProps<A> {}
 pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
     let switcher = props.switcher;
-    let strip_backing = derived("notes sidebar strip backing", move || {
-        look.with(|look| look.strip_backing)
-    });
-    let new_note_circle = derived("notes sidebar new note circle", move || {
-        look.with(NewNoteCircle::of)
-    });
     column(vec![
-        column(())
-            .named("notes sidebar strip backing")
-            .style(WHOLE_AREA)
-            .draw_from(strip_backing, draw_strip_backing),
+        strip_backing(look),
         note_list(props.note_list),
         column(())
             .named("notebook switcher drawing")
@@ -151,10 +143,7 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         )
         .style(WHOLE_AREA)
         .described_before_siblings(),
-        column(())
-            .named("notes sidebar new note circle")
-            .style_from(new_note_circle, |circle| placed_at(circle.map(|circle| circle.place)))
-            .draw_from(new_note_circle, draw_new_note_circle),
+        new_note_circle(look),
         shown_when(
             look.map(|look| look.new_note.as_ref().and_then(shown_rect).is_some()),
             "notes sidebar new note shown",
@@ -289,8 +278,34 @@ fn draw_header_button(shown: &PlacedButton, context: &DrawContext, display_list:
     });
 }
 
+fn strip_backing<A: 'static>(look: Reactive<NotesSidebarLook>) -> View<A> {
+    let backing = derived("notes sidebar strip backing", move || {
+        look.with(|look| look.strip_backing)
+    });
+    column(())
+        .named("notes sidebar strip backing")
+        .style(WHOLE_AREA)
+        .draw_from(backing, |backing, context, display_list| {
+            draw_strip_backing(backing.as_ref(), context, display_list);
+        })
+}
+
+fn new_note_circle<A: 'static>(look: Reactive<NotesSidebarLook>) -> View<A> {
+    let circle = derived("notes sidebar new note circle", move || {
+        look.with(NewNoteCircle::of)
+    });
+    column(())
+        .named("notes sidebar new note circle")
+        .style_from(circle, |circle| {
+            placed_at(circle.map(|circle| circle.place))
+        })
+        .draw_from(circle, |circle, context, display_list| {
+            draw_new_note_circle(circle.as_ref(), context, display_list);
+        })
+}
+
 fn draw_strip_backing(
-    backing: &Option<StripBacking>,
+    backing: Option<&StripBacking>,
     context: &DrawContext,
     display_list: &mut DisplayList,
 ) {
@@ -341,7 +356,7 @@ impl NewNoteCircle {
 }
 
 fn draw_new_note_circle(
-    circle: &Option<NewNoteCircle>,
+    circle: Option<&NewNoteCircle>,
     _: &DrawContext,
     display_list: &mut DisplayList,
 ) {
