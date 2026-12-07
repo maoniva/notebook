@@ -8,10 +8,8 @@ use host_contract::{
     InputOffset, InputRange, InputSelection, RangeRect, TextDirection, TextInputDocument, TextUnit,
     ThreadWaker, WindowPlace, WritingDirection,
 };
-use drawing::Colour;
 use interface_kit::{
-    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd,
-    KitApp, KitParts,
+    CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
     Length, PanesPlace, Placing, RowGlide, RowReveal, SidePanelsPlace, Style, View, WrappedShared,
     column, component, current_event_time, panes_place, shown_when, wrapped,
 };
@@ -27,7 +25,7 @@ use reactive_values::{Reactive, Readable, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values, stamp_interface_values};
 use crate::shell::{NotebookShell, Screen, SearchRequestWaiting, WrappedScreen, is_app_event};
-use notebook_view_leaf::{NotebookViewProps, notebook_view};
+use notebook_view_leaf::NotebookViewValues;
 use toolbar_values::ToolbarValues;
 
 mod notebook_view_leaf;
@@ -58,8 +56,7 @@ struct RootValues {
     sidebars_beside: Reactive<bool>,
     side_panels_place: Reactive<SidePanelsPlace>,
     toolbar: ToolbarValues,
-    paper: Reactive<Option<Colour>>,
-    notebook_view: NotebookViewProps,
+    notebook_view: NotebookViewValues,
     shell: WrappedShared<NotebookShell>,
 }
 
@@ -95,15 +92,6 @@ fn make_values(shell: &SharedShell) -> RootValues {
     let strip_place = panes_place("strip shift");
     shell.borrow_mut().keep_strip_place(strip_place);
     let toolbar = ToolbarValues::of(shell);
-    let wrapped_shell = WrappedShared::new("notebook shell", Rc::clone(shell));
-    let notebook_view = NotebookViewProps {
-        shell: wrapped_shell,
-        drawing_number: Reactive::new(
-            "notebook view drawing number",
-            shell.borrow().notebook_view_drawing_number(),
-        ),
-        place: Reactive::new("notebook view place", shell.borrow().notebook_view_place()),
-    };
     RootValues {
         interface,
         notes_sidebar: Reactive::new("notes sidebar look", shell.borrow().notes_sidebar_look()),
@@ -133,9 +121,8 @@ fn make_values(shell: &SharedShell) -> RootValues {
         sidebars_beside: Reactive::new("sidebars beside", shell.borrow().sidebars_beside()),
         side_panels_place: Reactive::new("side panels place", shell.borrow().side_panels_place()),
         toolbar,
-        paper: Reactive::new("paper", shell.borrow().paper()),
-        notebook_view,
-        shell: wrapped_shell,
+        notebook_view: NotebookViewValues::of(shell),
+        shell: WrappedShared::new("notebook shell", Rc::clone(shell)),
     }
 }
 
@@ -166,12 +153,7 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
     values.sidebars_beside.set(shell.sidebars_beside());
     values.side_panels_place.set(shell.side_panels_place());
     values.toolbar.stamp(shell);
-    values.paper.set(shell.paper());
-    values
-        .notebook_view
-        .drawing_number
-        .set(shell.notebook_view_drawing_number());
-    values.notebook_view.place.set(shell.notebook_view_place());
+    values.notebook_view.stamp(shell);
 }
 
 fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
@@ -239,11 +221,8 @@ fn screen(screen: Screen, shell: WrappedShared<NotebookShell>) -> View<AppNews> 
 
 fn root(values: &RootValues) -> View<AppNews> {
     column(vec![
-        column(Vec::new())
-            .named("paper")
-            .fill_from(values.paper, |paper, _| *paper)
-            .style(WHOLE_AREA),
-        notebook_view(values.notebook_view).style(WHOLE_AREA),
+        values.notebook_view.paper_view(),
+        values.notebook_view.notebook_view(),
         screen(Screen::NotebookViewInput, values.shell),
         screen(Screen::Sidebars, values.shell).draws_over_selection(),
         shown_when(

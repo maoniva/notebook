@@ -13,7 +13,6 @@ use super::list_dragging::block_moves;
 use super::{NotebookShell, Screen};
 use crate::caret_placing::NotesShift;
 
-/// The notebook view's drawing in its own coordinates, which its leaf draws, and a number that changes with it.
 #[derive(Clone, Debug, Default)]
 pub(super) struct OwnDrawing {
     items: DisplayList,
@@ -99,8 +98,6 @@ impl NotebookShell {
         self.own_drawing.due = true;
     }
 
-    /// Draws the notebook view for the frame being drawn, in its own coordinates, once the frame has moved the shell
-    /// on and unless the last frame is kept; its number changes only when what it draws does.
     pub(crate) fn draw_notebook_view_when_due(&mut self) {
         if !std::mem::take(&mut self.own_drawing.due) || self.drawn_frame_kept() {
             return;
@@ -129,7 +126,6 @@ impl NotebookShell {
         }
     }
 
-    /// Whether the strip holds the notebook view wholly out of the app area, where the frame draws none of it.
     fn notebook_view_out_of_sight(&self, state: HostState) -> bool {
         let area = Rect::new(Point::new(0.0, 0.0), state.area.size);
         self.strip_places().is_some_and(|places| {
@@ -137,18 +133,14 @@ impl NotebookShell {
         })
     }
 
-    /// What the notebook view draws, in its own coordinates.
     pub(crate) const fn notebook_view_items(&self) -> &DisplayList {
         &self.own_drawing.items
     }
 
-    /// A number that changes whenever what the notebook view draws does.
     pub(crate) const fn notebook_view_drawing_number(&self) -> u64 {
         self.own_drawing.number
     }
 
-    /// How far the notebook view's own coordinates lie from the app area's, which its group's offset carries: right by
-    /// how far the strip moves its text, and up by the scroller's fraction of a pixel.
     pub(crate) fn notebook_view_place(&self) -> Vector {
         let Some(state) = self.host_state else {
             return Vector::new(0.0, 0.0);
@@ -167,10 +159,8 @@ impl NotebookShell {
         )
     }
 
-    /// The paper under everything, once the host has started the app.
     pub(crate) fn paper(&self) -> Option<Colour> {
-        self.host_state
-            .map(|state| self.picture(state).theme.paper)
+        self.host_state.map(|state| self.picture(state).theme.paper)
     }
 
     pub(super) fn draw_screen(&self, screen: Screen, display_list: &mut DisplayList) {

@@ -1,30 +1,69 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use drawing::DisplayList;
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
-    DrawContext, GroupNumbers, LayerKind, Leaf, Length, Style, View, WrappedShared, component,
-    leaf,
+    DrawContext, GroupNumbers, LayerKind, Leaf, Length, Style, View, WrappedShared, column,
+    component, leaf,
 };
 use reactive_values::{Reactive, Readable};
 
-use super::AppNews;
+use super::{AppNews, WHOLE_AREA};
 use crate::shell::NotebookShell;
 
-/// What the notebook view's leaf reads: the shell that draws it, the number that changes with its drawing, and how far
-/// its own coordinates lie from the app area's, which moves its group.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct NotebookViewProps {
-    pub(super) shell: WrappedShared<NotebookShell>,
-    pub(super) drawing_number: Reactive<u64>,
-    pub(super) place: Reactive<Vector>,
+struct NotebookViewProps {
+    shell: WrappedShared<NotebookShell>,
+    drawing_number: Reactive<u64>,
+    place_in_area: Reactive<Vector>,
 }
 
-/// The notebook view as a leaf of the view tree: it draws the shell's drawing of it in its own coordinates, its
-/// content a layer of its own, and says what lies under a point of it (`docs/design/components.md`, "The notebook
-/// view's leaf").
+#[derive(Clone, Copy, Debug)]
+pub(super) struct NotebookViewValues {
+    leaf_props: NotebookViewProps,
+    paper: Reactive<Option<Colour>>,
+}
+
+impl NotebookViewValues {
+    pub(super) fn of(shared: &Rc<RefCell<NotebookShell>>) -> Self {
+        let shell = shared.borrow();
+        Self {
+            leaf_props: NotebookViewProps {
+                shell: WrappedShared::new("notebook view's shell", Rc::clone(shared)),
+                drawing_number: Reactive::new(
+                    "notebook view drawing number",
+                    shell.notebook_view_drawing_number(),
+                ),
+                place_in_area: Reactive::new("notebook view place", shell.notebook_view_place()),
+            },
+            paper: Reactive::new("paper", shell.paper()),
+        }
+    }
+
+    pub(super) fn stamp(self, shell: &NotebookShell) {
+        self.paper.set(shell.paper());
+        self.leaf_props
+            .drawing_number
+            .set(shell.notebook_view_drawing_number());
+        self.leaf_props
+            .place_in_area
+            .set(shell.notebook_view_place());
+    }
+
+    pub(super) fn paper_view(self) -> View<AppNews> {
+        column(Vec::new())
+            .named("paper")
+            .fill_from(self.paper, |paper, _| *paper)
+            .style(WHOLE_AREA)
+    }
+
+    pub(super) fn notebook_view(self) -> View<AppNews> {
+        component("notebook view", self.leaf_props, notebook_view_leaf).style(WHOLE_AREA)
+    }
+}
+
 struct NotebookViewLeaf {
     shell: Rc<RefCell<NotebookShell>>,
     drawing_number: Reactive<u64>,
@@ -53,7 +92,7 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
     let NotebookViewProps {
         shell,
         drawing_number,
-        place,
+        place_in_area,
     } = props;
     leaf(
         "notebook view",
@@ -63,7 +102,7 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
         },
     )
     .layer(LayerKind::LeafContent)
-    .group_numbers_from(place, |place| GroupNumbers {
+    .group_numbers_from(place_in_area, |place| GroupNumbers {
         offset: *place,
         ..GroupNumbers::NONE
     })
@@ -72,9 +111,4 @@ fn notebook_view_leaf(props: NotebookViewProps) -> View<AppNews> {
         height: Length::Fill,
         ..Style::COLUMN
     })
-}
-
-/// The notebook view, set up in a scope of its own.
-pub(super) fn notebook_view(props: NotebookViewProps) -> View<AppNews> {
-    component("notebook view", props, notebook_view_leaf)
 }
