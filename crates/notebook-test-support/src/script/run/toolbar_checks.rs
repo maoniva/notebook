@@ -4,7 +4,7 @@ use super::ScriptRun;
 use crate::drawn_items::{DrawnRow, first_row_drawn, laid_out_items};
 use crate::script::drawn_fills::toolbars_of;
 use crate::script::drawn_in_steps::themes;
-use crate::script::slot_steps::check_slots;
+use crate::script::slot_steps::check_laid_slots;
 use crate::script::steps::Expectation;
 use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
 
@@ -171,14 +171,7 @@ impl ScriptRun {
     }
 
     pub(super) fn check_slots_laid(&self, step: &Expectation) -> Result<(), String> {
-        let (slots, stretches) = self.host.slots_laid()?;
-        match step {
-            Expectation::Slots(expected) => check_slots(&slots, expected),
-            Expectation::Stretches(expected) if stretches != *expected => Err(format!(
-                "expected {expected} stretches drawn, but the last frame draws {stretches}"
-            )),
-            _ => Ok(()),
-        }
+        check_laid_slots(&self.host.slots_laid()?, step)
     }
 
     pub(super) fn check_over_selection_like(&mut self, name: &str) -> Result<(), String> {

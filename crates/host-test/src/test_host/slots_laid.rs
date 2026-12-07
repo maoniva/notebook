@@ -2,11 +2,12 @@ use host_contract::{App, Frame, HostState, PasteControl, PlatformPasteControl, P
 
 use crate::TestHost;
 
-/// The platform view slots of a frame, each in the app area, and how many stretches between them draw something.
+/// The platform view slots of a frame, each in the app area, and how many surfaces a host draws the frame onto.
 #[derive(Debug, Default)]
 pub struct SlotsLaid {
     slots: Vec<PlatformViewSlot>,
-    stretches_drawn: usize,
+    paste_control: Option<PlatformPasteControl>,
+    surfaces_drawn: usize,
 }
 
 impl SlotsLaid {
@@ -29,15 +30,13 @@ impl SlotsLaid {
                 "the app gave a slot for a view of the platform's that this host does not lay: {slot:?}"
             );
         }
-        let stretches_drawn = split
-            .stretches
-            .iter()
-            .filter(|stretch| !stretch.items().is_empty())
-            .count()
-            .max(1);
+        let over_selection_drawn = split
+            .around_selection_views()
+            .is_some_and(|(_, over)| !over.items().is_empty());
         Self {
+            paste_control: frame.display_list.paste_control_slot(),
             slots: split.slots,
-            stretches_drawn,
+            surfaces_drawn: 1 + usize::from(over_selection_drawn),
         }
     }
 }
@@ -50,19 +49,17 @@ impl<A: App> TestHost<A> {
         &self.slots_laid.slots
     }
 
-    /// How many stretches between the last frame's slots draw something, each onto a surface of its own, as a host
-    /// that lays the platform's views between them draws them: one with no slot, none before a frame is drawn.
+    /// How many surfaces the last frame is drawn onto, as the iOS host draws it: one under the platform's selection
+    /// views, and one over them when the frame has a slot for them and draws something after it. None before a frame
+    /// is drawn.
     #[must_use]
-    pub const fn last_stretches_drawn(&self) -> usize {
-        self.slots_laid.stretches_drawn
+    pub const fn last_surfaces_drawn(&self) -> usize {
+        self.slots_laid.surfaces_drawn
     }
 
     /// The platform's paste control as the last frame's slot for it lays it, if it has one.
     #[must_use]
-    pub fn last_paste_control_slot(&self) -> Option<PlatformPasteControl> {
-        self.slots_laid.slots.iter().find_map(|slot| match slot {
-            PlatformViewSlot::PasteControl(control) => Some(*control),
-            PlatformViewSlot::SelectionViews(_) => None,
-        })
+    pub const fn last_paste_control_slot(&self) -> Option<PlatformPasteControl> {
+        self.slots_laid.paste_control
     }
 }

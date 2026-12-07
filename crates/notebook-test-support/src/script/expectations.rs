@@ -34,7 +34,7 @@ pub enum Expectation {
     SameFrameDrawnAgain,
     OverSelectionLike(String),
     Slots(Vec<ExpectedSlot>),
-    Stretches(usize),
+    Surfaces(usize),
     Bounce(i32),
     NoDrift,
     Caret(PositionName),

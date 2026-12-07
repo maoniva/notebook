@@ -1,8 +1,9 @@
 use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, PlatformViewSlot, TextInputDocument,
+    HostRequest, HostState, PasteControl, PlatformPasteControl, PlatformViewSlot,
+    TextInputDocument,
 };
 use host_test::{TestHost, ios_state, linux_desktop_state};
 
@@ -10,6 +11,15 @@ const PLACE: ClippedPlace = ClippedPlace {
     rect: Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0)),
     clip: Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0)),
     clip_corner_radius: 0.0,
+};
+
+const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
+    place: PLACE,
+    ink: Colour::BLACK,
+    fill: Colour::WHITE,
+    opacity: u8::MAX,
+    scaling: Scaling::NONE,
+    takes_presses: true,
 };
 
 struct SlotGiver {
@@ -39,7 +49,13 @@ impl App for SlotGiver {
                 PlatformViewSlot::SelectionViews(PLACE),
             ));
         }
-        display_list.push(fill);
+        display_list.push(fill.clone());
+        if state.abilities.paste_control == PasteControl::Platform {
+            display_list.push(DisplayItem::PlatformViewSlot(
+                PlatformViewSlot::PasteControl(PASTE_CONTROL),
+            ));
+            display_list.push(fill);
+        }
         Frame {
             size: state.area.size,
             scale: state.area.scale,
@@ -68,19 +84,26 @@ const fn giver() -> SlotGiver {
 }
 
 #[test]
-fn the_test_host_records_each_slot_of_the_last_frame_and_the_stretches_it_draws() {
+fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_over_the_selection_views()
+ {
     let mut host = TestHost::new(giver(), ios_state(Size::new(390.0, 600.0)));
     host.refresh();
 
-    assert_eq!(host.last_slots(), [PlatformViewSlot::SelectionViews(PLACE)]);
-    assert_eq!(host.last_stretches_drawn(), 2);
+    assert_eq!(
+        host.last_slots(),
+        [
+            PlatformViewSlot::SelectionViews(PLACE),
+            PlatformViewSlot::PasteControl(PASTE_CONTROL)
+        ]
+    );
+    assert_eq!(host.last_surfaces_drawn(), 2);
 }
 
 #[test]
-fn a_host_without_the_platform_s_views_records_no_slot_and_one_stretch() {
+fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
     let mut host = TestHost::new(giver(), linux_desktop_state(Size::new(390.0, 600.0)));
     host.refresh();
 
     assert_eq!(host.last_slots(), []);
-    assert_eq!(host.last_stretches_drawn(), 1);
+    assert_eq!(host.last_surfaces_drawn(), 1);
 }

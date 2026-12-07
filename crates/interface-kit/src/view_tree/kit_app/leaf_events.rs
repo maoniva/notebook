@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use geometry::Point;
 use host_contract::{
     EventOutcome, HostRequest, HostTime, PointerButton, PointerEvent, PointerKind, PointerPhase,
     TextCommand, TextInputDocument, TextInputRequest,
@@ -10,6 +11,7 @@ use crate::describing::{ControlId, moved_from_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::dragging::Dragging;
 use crate::view_tree::kit_app::KitApp;
+use crate::view_tree::leaf::Leaf;
 use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::leaf_document::LeafDocument;
 
@@ -190,25 +192,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn text_input_holder(&self) -> Option<*const ()> {
+        self.leaf_lending_text_input()
+            .map(|(leaf, _)| Rc::as_ptr(&leaf).cast::<()>())
+    }
+
+    fn leaf_lending_text_input(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         self.text_input_leaf()
             .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some())
-            .map(|(_, leaf, _)| leaf)
-            .or_else(|| {
-                self.tree
-                    .leaf_holding_own_text_input()
-                    .map(|(leaf, _)| leaf)
-            })
-            .map(|leaf| Rc::as_ptr(&leaf).cast::<()>())
+            .map(|(_, leaf, place)| (leaf, place))
+            .or_else(|| self.tree.leaf_holding_own_text_input())
     }
 
     pub(super) fn lend_text_input(&mut self) -> Option<&mut dyn TextInputDocument> {
-        let lent = self
-            .text_input_leaf()
-            .filter(|(_, leaf, _)| leaf.text_input_content_type().is_some());
-        let Some((leaf, place)) = lent
-            .map(|(_, leaf, place)| (leaf, place))
-            .or_else(|| self.tree.leaf_holding_own_text_input())
-        else {
+        let Some((leaf, place)) = self.leaf_lending_text_input() else {
             return self.tree.text_input();
         };
         let written = self

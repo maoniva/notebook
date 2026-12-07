@@ -80,8 +80,8 @@ impl ClippedPlace {
     #[must_use]
     pub const fn moved_by(self, by: Vector) -> Self {
         Self {
-            rect: Rect::new(self.rect.origin.moved_by(by), self.rect.size),
-            clip: Rect::new(self.clip.origin.moved_by(by), self.clip.size),
+            rect: self.rect.moved_by(by),
+            clip: self.clip.moved_by(by),
             ..self
         }
     }
@@ -102,26 +102,30 @@ pub struct SplitAtSlots {
 }
 
 impl SplitAtSlots {
-    /// The stretches in `range` as one list, each drawn over the one before, as a host that lays no view between them
-    /// draws them onto one surface.
+    /// The list split around the slot for the platform's selection views, if it has one: the stretches before the
+    /// slot joined into the list drawn under the views, and those after it into the list drawn over them, as a host
+    /// that lays only the selection views between its surfaces draws them.
     #[must_use]
-    pub fn joined(&self, range: std::ops::Range<usize>) -> DisplayList {
-        let mut joined = DisplayList::new();
-        for stretch in &self.stretches[range] {
-            for item in stretch.items() {
-                joined.push(item.clone());
-            }
-        }
-        joined
-    }
-
-    /// Where the slot for the platform's selection views is among the slots, if the list has one.
-    #[must_use]
-    pub fn selection_views_slot(&self) -> Option<usize> {
-        self.slots
+    pub fn around_selection_views(&self) -> Option<(DisplayList, DisplayList)> {
+        let slot = self
+            .slots
             .iter()
-            .position(|slot| matches!(slot, PlatformViewSlot::SelectionViews(_)))
+            .position(|slot| matches!(slot, PlatformViewSlot::SelectionViews(_)))?;
+        Some((
+            joined(&self.stretches[..=slot]),
+            joined(&self.stretches[slot + 1..]),
+        ))
     }
+}
+
+fn joined(stretches: &[DisplayList]) -> DisplayList {
+    let mut joined = DisplayList::new();
+    for stretch in stretches {
+        for item in stretch.items() {
+            joined.push(item.clone());
+        }
+    }
+    joined
 }
 
 enum Piece {
@@ -136,6 +140,15 @@ impl DisplayList {
         let mut slots = Vec::new();
         gather_slots(self, Vector::new(0.0, 0.0), &mut slots);
         slots
+    }
+
+    /// The slot for the platform's own paste control, if the list has one, in the coordinates of its top level.
+    #[must_use]
+    pub fn paste_control_slot(&self) -> Option<PlatformPasteControl> {
+        self.slots().into_iter().find_map(|slot| match slot {
+            PlatformViewSlot::PasteControl(control) => Some(control),
+            PlatformViewSlot::SelectionViews(_) => None,
+        })
     }
 
     /// The list split at its platform view slots.

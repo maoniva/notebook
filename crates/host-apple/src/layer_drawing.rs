@@ -260,12 +260,7 @@ impl LayerDrawing {
 
     fn around_selection(&self, display_list: &DisplayList) -> Option<(DisplayList, DisplayList)> {
         self.over_selection.as_ref()?;
-        let split = display_list.split_at_slots();
-        let slot = split.selection_views_slot()?;
-        Some((
-            split.joined(0..slot + 1),
-            split.joined(slot + 1..split.stretches.len()),
-        ))
+        display_list.split_at_slots().around_selection_views()
     }
 
     fn draw_onto(

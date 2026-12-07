@@ -79,6 +79,8 @@ These are words for how the code is built. They are defined here and kept out of
   draws the items it drew in the last frame at the same place in the layer.
 - **Platform view slot**: a display item that says where a platform view, the system's own view, goes among our
   drawing.
+- **Stretch** of a display list: what the list draws between two of its platform view slots, or before the first or
+  after the last, with the groups and clips around it; a list with no slot is one stretch.
 - **Style**: how a view asks to be laid out, in the kit's own type.
 - **Screen**: one of today's parts of Notebook's interface that are not views yet, such as the toolbar or the
   sidebars, each wrapped as one control under the kit's root. The word goes once every screen is views.

@@ -203,18 +203,15 @@ impl<A: Clone + 'static> Node<A> {
             return;
         }
         let offset = self.layering.group_numbers_now.offset;
-        let laid_out = Rect::new(
-            Point::new(self.rect.origin.x - offset.x, self.rect.origin.y - offset.y),
-            self.rect.size,
-        );
+        let laid_out = self.rect.moved_by(Vector::new(-offset.x, -offset.y));
         let shown = laid_out
             .overlap(frame.shown_area)
             .unwrap_or_else(|| Rect::new(laid_out.origin, Size::new(0.0, 0.0)));
         let from_parent = Vector::new(-parent.drawn.x, -parent.drawn.y);
         items.push(DisplayItem::PlatformViewSlot(
             PlatformViewSlot::SelectionViews(ClippedPlace {
-                rect: Rect::new(laid_out.origin.moved_by(from_parent), laid_out.size),
-                clip: Rect::new(shown.origin.moved_by(from_parent), shown.size),
+                rect: laid_out.moved_by(from_parent),
+                clip: shown.moved_by(from_parent),
                 clip_corner_radius: 0.0,
             }),
         ));

@@ -29,12 +29,11 @@ pub fn draw_device_image(frame: &Frame) -> Image {
 /// It is drawn at one image pixel per pixel.
 #[must_use]
 pub fn draw_over_selection_image(frame: &Frame) -> Image {
-    let split = frame.display_list.split_at_slots();
-    let over_selection = split
-        .selection_views_slot()
-        .map_or_else(DisplayList::new, |slot| {
-            split.joined(slot + 1..split.stretches.len())
-        });
+    let over_selection = frame
+        .display_list
+        .split_at_slots()
+        .around_selection_views()
+        .map_or_else(DisplayList::new, |(_, over)| over);
     draw_list_at(frame, &over_selection, Scale(1.0))
 }
 

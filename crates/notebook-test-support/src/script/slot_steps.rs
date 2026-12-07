@@ -29,16 +29,25 @@ impl SlotView {
     }
 }
 
-/// The steps that say where the last frame's platform view slots sit, and how many stretches between them draw
-/// something.
+/// The platform view slots of a frame as a host laid them, each in the app area, and how many surfaces it drew the
+/// frame onto.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LaidSlots {
+    /// The slots, from back to front.
+    pub slots: Vec<PlatformViewSlot>,
+    /// How many surfaces the frame is drawn onto, one under the platform's selection views and perhaps one over them.
+    pub surfaces: usize,
+}
+
+/// The steps that say where the last frame's platform view slots sit, and how many surfaces it is drawn onto.
 pub const SLOT_STEPS: &[(&str, ReadStep)] = &[
     ("expect slots", read_slots),
     ("expect no slot", |_| {
         Ok(Step::Expect(Expectation::Slots(Vec::new())))
     }),
-    ("expect stretches", |values| {
-        Ok(Step::Expect(Expectation::Stretches(
-            values.number("a count of stretches")?,
+    ("expect surfaces", |values| {
+        Ok(Step::Expect(Expectation::Surfaces(
+            values.number("a count of surfaces")?,
         )))
     }),
 ];
@@ -78,12 +87,23 @@ fn said_slots(slots: &[ExpectedSlot]) -> String {
     format!("slots {}", said.join(", "))
 }
 
-/// Checks the last frame's slots, as the host recorded them, against `expected`, in drawing order.
+/// Checks the last frame's slots or surfaces, as the host recorded them, against what `step` expects.
 ///
 /// # Errors
 ///
 /// Returns how they differ.
-pub fn check_slots(laid: &[PlatformViewSlot], expected: &[ExpectedSlot]) -> Result<(), String> {
+pub fn check_laid_slots(laid: &LaidSlots, step: &Expectation) -> Result<(), String> {
+    match step {
+        Expectation::Slots(expected) => check_slots(&laid.slots, expected),
+        Expectation::Surfaces(expected) if laid.surfaces != *expected => Err(format!(
+            "expected {expected} surfaces drawn, but the last frame is drawn onto {}",
+            laid.surfaces
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn check_slots(laid: &[PlatformViewSlot], expected: &[ExpectedSlot]) -> Result<(), String> {
     let found: Vec<ExpectedSlot> = laid
         .iter()
         .map(|slot| ExpectedSlot {

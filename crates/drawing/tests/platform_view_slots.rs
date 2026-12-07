@@ -164,7 +164,8 @@ fn a_slot_moved_by_a_vector_moves_its_place_and_the_point_it_is_scaled_about() {
 }
 
 #[test]
-fn stretches_joined_draw_one_over_another_as_one_list() {
+fn the_stretches_around_the_selection_views_slot_are_joined_into_the_list_under_it_and_the_list_over_it()
+ {
     let frame = list(vec![
         fill(0.0, 0.0),
         selection_views(0.0, 0.0),
@@ -173,18 +174,40 @@ fn stretches_joined_draw_one_over_another_as_one_list() {
         fill(2.0, 2.0),
     ]);
 
-    let split = frame.split_at_slots();
-
-    assert_eq!(split.selection_views_slot(), Some(0));
-    assert_eq!(split.joined(0..1), list(vec![fill(0.0, 0.0)]));
     assert_eq!(
-        split.joined(1..3),
-        list(vec![fill(1.0, 1.0), fill(2.0, 2.0)])
+        frame.split_at_slots().around_selection_views(),
+        Some((
+            list(vec![fill(0.0, 0.0)]),
+            list(vec![fill(1.0, 1.0), fill(2.0, 2.0)])
+        ))
     );
+}
+
+#[test]
+fn a_list_with_no_selection_views_slot_has_nothing_around_one() {
+    let frame = list(vec![
+        fill(0.0, 0.0),
+        DisplayItem::PlatformViewSlot(PlatformViewSlot::PasteControl(paste_control(30.0, 40.0))),
+    ]);
+
+    assert_eq!(frame.split_at_slots().around_selection_views(), None);
+}
+
+#[test]
+fn a_list_gives_its_paste_control_slot_in_its_top_level_coordinates() {
+    let frame = list(vec![
+        selection_views(0.0, 0.0),
+        DisplayItem::Group(
+            Group::new(list(vec![DisplayItem::PlatformViewSlot(
+                PlatformViewSlot::PasteControl(paste_control(30.0, 40.0)),
+            )]))
+            .moved(Vector::new(-20.0, 5.0)),
+        ),
+    ]);
+
+    assert_eq!(frame.paste_control_slot(), Some(paste_control(10.0, 45.0)));
     assert_eq!(
-        list(vec![fill(0.0, 0.0)])
-            .split_at_slots()
-            .selection_views_slot(),
+        list(vec![selection_views(0.0, 0.0)]).paste_control_slot(),
         None
     );
 }
